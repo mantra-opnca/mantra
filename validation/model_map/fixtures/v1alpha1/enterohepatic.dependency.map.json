@@ -1,0 +1,511 @@
+{
+  "schema_version": "mantra.model-map/v1alpha1",
+  "scientific_model": "parent-metabolite-enterohepatic-recirculation",
+  "semantic_hash": "d56a6760f4dc9cce4ea5e5be06c84bb85fee8dd89c37681ab859982615283532",
+  "component": "PK",
+  "component_kind": "matrix_exponential",
+  "profile": "dependency",
+  "direction": "row_source_to_column_target",
+  "nodes": [
+    {
+      "id": "input:iv",
+      "role": "input",
+      "label": "iv",
+      "details": [
+        "accepts: intravenous bolus, intravenous finite-duration"
+      ]
+    },
+    {
+      "id": "input:extravascular",
+      "role": "input",
+      "label": "extravascular",
+      "details": [
+        "accepts: extravascular finite-duration"
+      ]
+    },
+    {
+      "id": "state:Gut",
+      "role": "state",
+      "label": "Gut"
+    },
+    {
+      "id": "state:CentralParent",
+      "role": "state",
+      "label": "CentralParent"
+    },
+    {
+      "id": "state:PeripheralTissue",
+      "role": "state",
+      "label": "PeripheralTissue"
+    },
+    {
+      "id": "state:Liver",
+      "role": "state",
+      "label": "Liver"
+    },
+    {
+      "id": "state:BileDuct",
+      "role": "state",
+      "label": "BileDuct"
+    },
+    {
+      "id": "state:Gallbladder",
+      "role": "state",
+      "label": "Gallbladder"
+    },
+    {
+      "id": "state:CentralMetabolite",
+      "role": "state",
+      "label": "CentralMetabolite"
+    },
+    {
+      "id": "endpoint:DV_Parent",
+      "role": "endpoint",
+      "label": "DV_Parent"
+    },
+    {
+      "id": "sink:outside",
+      "role": "sink",
+      "label": "outside"
+    }
+  ],
+  "relations": [
+    {
+      "id": "input:iv->Gut",
+      "display_id": "I1",
+      "kind": "input",
+      "source": "input:iv",
+      "target": "state:Gut",
+      "provenance": "route_table",
+      "details": [
+        "from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "input:extravascular->Gut",
+      "display_id": "I2",
+      "kind": "input",
+      "source": "input:extravascular",
+      "target": "state:Gut",
+      "provenance": "route_table",
+      "details": [
+        "from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "transfer:Gut->CentralParent",
+      "display_id": "T1",
+      "kind": "transfer",
+      "source": "state:Gut",
+      "target": "state:CentralParent",
+      "equation": "rate = k_a * Gut",
+      "reads": [
+        "k_a"
+      ],
+      "provenance": "declared_transfer"
+    },
+    {
+      "id": "transfer:CentralParent->PeripheralTissue",
+      "display_id": "T2",
+      "kind": "transfer",
+      "source": "state:CentralParent",
+      "target": "state:PeripheralTissue",
+      "equation": "rate = k_dist_p * CentralParent",
+      "reads": [
+        "k_dist_p"
+      ],
+      "provenance": "declared_transfer"
+    },
+    {
+      "id": "transfer:CentralParent->Liver",
+      "display_id": "T3",
+      "kind": "transfer",
+      "source": "state:CentralParent",
+      "target": "state:Liver",
+      "equation": "rate = k_hep * CentralParent",
+      "reads": [
+        "k_hep"
+      ],
+      "provenance": "declared_transfer"
+    },
+    {
+      "id": "observe:CentralParent->DV_Parent",
+      "display_id": "O1",
+      "kind": "observe",
+      "source": "state:CentralParent",
+      "target": "endpoint:DV_Parent",
+      "equation": "additive_normal(SIGMA_ADD)",
+      "reads": [
+        "SIGMA_ADD"
+      ],
+      "provenance": "endpoint_likelihood"
+    },
+    {
+      "id": "removal:CentralParent->outside",
+      "display_id": "R1",
+      "kind": "removal",
+      "source": "state:CentralParent",
+      "target": "sink:outside",
+      "equation": "rate = k_el_p * CentralParent",
+      "reads": [
+        "k_el_p"
+      ],
+      "provenance": "declared_elimination"
+    },
+    {
+      "id": "transfer:PeripheralTissue->CentralParent",
+      "display_id": "T4",
+      "kind": "transfer",
+      "source": "state:PeripheralTissue",
+      "target": "state:CentralParent",
+      "equation": "rate = k_redist_p * PeripheralTissue",
+      "reads": [
+        "k_redist_p"
+      ],
+      "provenance": "declared_transfer"
+    },
+    {
+      "id": "transfer:Liver->BileDuct",
+      "display_id": "T5",
+      "kind": "transfer",
+      "source": "state:Liver",
+      "target": "state:BileDuct",
+      "equation": "rate = k_biliary * Liver",
+      "reads": [
+        "k_biliary"
+      ],
+      "provenance": "declared_transfer"
+    },
+    {
+      "id": "transfer:Liver->CentralMetabolite",
+      "display_id": "T6",
+      "kind": "transfer",
+      "source": "state:Liver",
+      "target": "state:CentralMetabolite",
+      "equation": "rate = k_met * Liver",
+      "reads": [
+        "k_met"
+      ],
+      "provenance": "declared_transfer"
+    },
+    {
+      "id": "transfer:BileDuct->Gallbladder",
+      "display_id": "T7",
+      "kind": "transfer",
+      "source": "state:BileDuct",
+      "target": "state:Gallbladder",
+      "equation": "rate = k_gallbladder * BileDuct",
+      "reads": [
+        "k_gallbladder"
+      ],
+      "provenance": "declared_transfer"
+    },
+    {
+      "id": "transfer:Gallbladder->Gut",
+      "display_id": "T8",
+      "kind": "transfer",
+      "source": "state:Gallbladder",
+      "target": "state:Gut",
+      "equation": "rate = k_ehc * Gallbladder",
+      "reads": [
+        "k_ehc"
+      ],
+      "provenance": "declared_transfer"
+    },
+    {
+      "id": "removal:CentralMetabolite->outside",
+      "display_id": "R2",
+      "kind": "removal",
+      "source": "state:CentralMetabolite",
+      "target": "sink:outside",
+      "equation": "rate = k_el_m * CentralMetabolite",
+      "reads": [
+        "k_el_m"
+      ],
+      "provenance": "declared_elimination"
+    }
+  ],
+  "omissions": [
+    {
+      "code": "dependency_profile",
+      "reason": "individual parameters are not inputs: each read names the individual parameters it passes through (`via`); `mantra model show` lists their expressions"
+    }
+  ],
+  "dependencies": {
+    "direction": "row_input_to_column_consumer",
+    "consumers": [
+      "transfer:Gut->CentralParent",
+      "transfer:CentralParent->PeripheralTissue",
+      "transfer:CentralParent->Liver",
+      "observe:CentralParent->DV_Parent",
+      "removal:CentralParent->outside",
+      "transfer:PeripheralTissue->CentralParent",
+      "transfer:Liver->BileDuct",
+      "transfer:Liver->CentralMetabolite",
+      "transfer:BileDuct->Gallbladder",
+      "transfer:Gallbladder->Gut",
+      "removal:CentralMetabolite->outside"
+    ],
+    "inputs": [
+      {
+        "id": "parameter:KA",
+        "role": "population_parameter",
+        "label": "KA",
+        "details": [
+          "role: structural",
+          "unit: 1/h"
+        ]
+      },
+      {
+        "id": "parameter:CL_RENAL",
+        "role": "population_parameter",
+        "label": "CL_RENAL",
+        "details": [
+          "role: structural",
+          "unit: L/h"
+        ]
+      },
+      {
+        "id": "parameter:V_PARENT",
+        "role": "population_parameter",
+        "label": "V_PARENT",
+        "details": [
+          "role: structural",
+          "unit: L"
+        ]
+      },
+      {
+        "id": "parameter:Q_TISSUE",
+        "role": "population_parameter",
+        "label": "Q_TISSUE",
+        "details": [
+          "role: structural",
+          "unit: L/h"
+        ]
+      },
+      {
+        "id": "parameter:V_TISSUE",
+        "role": "population_parameter",
+        "label": "V_TISSUE",
+        "details": [
+          "role: structural",
+          "unit: L"
+        ]
+      },
+      {
+        "id": "parameter:CL_HEPATIC",
+        "role": "population_parameter",
+        "label": "CL_HEPATIC",
+        "details": [
+          "role: structural",
+          "unit: L/h"
+        ]
+      },
+      {
+        "id": "parameter:K_BILIARY",
+        "role": "population_parameter",
+        "label": "K_BILIARY",
+        "details": [
+          "role: structural",
+          "unit: 1/h"
+        ]
+      },
+      {
+        "id": "parameter:K_GALLBLADDER",
+        "role": "population_parameter",
+        "label": "K_GALLBLADDER",
+        "details": [
+          "role: structural",
+          "unit: 1/h"
+        ]
+      },
+      {
+        "id": "parameter:K_EHC",
+        "role": "population_parameter",
+        "label": "K_EHC",
+        "details": [
+          "role: structural",
+          "unit: 1/h"
+        ]
+      },
+      {
+        "id": "parameter:K_MET",
+        "role": "population_parameter",
+        "label": "K_MET",
+        "details": [
+          "role: structural",
+          "unit: 1/h"
+        ]
+      },
+      {
+        "id": "parameter:CL_MET",
+        "role": "population_parameter",
+        "label": "CL_MET",
+        "details": [
+          "role: structural",
+          "unit: L/h"
+        ]
+      },
+      {
+        "id": "parameter:V_MET",
+        "role": "population_parameter",
+        "label": "V_MET",
+        "details": [
+          "role: structural",
+          "unit: L"
+        ]
+      },
+      {
+        "id": "parameter:SIGMA_ADD",
+        "role": "population_parameter",
+        "label": "SIGMA_ADD",
+        "details": [
+          "role: residual",
+          "unit: mg"
+        ]
+      },
+      {
+        "id": "random_effect:ETA_CL_RENAL",
+        "role": "random_effect",
+        "label": "ETA_CL_RENAL",
+        "details": [
+          "block: IIV, level: subject"
+        ]
+      }
+    ],
+    "reads": [
+      {
+        "input": "parameter:KA",
+        "consumer": "transfer:Gut->CentralParent",
+        "via": [
+          "KA_i",
+          "k_a"
+        ]
+      },
+      {
+        "input": "parameter:CL_RENAL",
+        "consumer": "removal:CentralParent->outside",
+        "via": [
+          "CL_RENAL_i",
+          "k_el_p"
+        ]
+      },
+      {
+        "input": "parameter:V_PARENT",
+        "consumer": "transfer:CentralParent->PeripheralTissue",
+        "via": [
+          "V_PARENT_i",
+          "k_dist_p"
+        ]
+      },
+      {
+        "input": "parameter:V_PARENT",
+        "consumer": "transfer:CentralParent->Liver",
+        "via": [
+          "V_PARENT_i",
+          "k_hep"
+        ]
+      },
+      {
+        "input": "parameter:V_PARENT",
+        "consumer": "removal:CentralParent->outside",
+        "via": [
+          "V_PARENT_i",
+          "k_el_p"
+        ]
+      },
+      {
+        "input": "parameter:Q_TISSUE",
+        "consumer": "transfer:CentralParent->PeripheralTissue",
+        "via": [
+          "Q_TISSUE_i",
+          "k_dist_p"
+        ]
+      },
+      {
+        "input": "parameter:Q_TISSUE",
+        "consumer": "transfer:PeripheralTissue->CentralParent",
+        "via": [
+          "Q_TISSUE_i",
+          "k_redist_p"
+        ]
+      },
+      {
+        "input": "parameter:V_TISSUE",
+        "consumer": "transfer:PeripheralTissue->CentralParent",
+        "via": [
+          "V_TISSUE_i",
+          "k_redist_p"
+        ]
+      },
+      {
+        "input": "parameter:CL_HEPATIC",
+        "consumer": "transfer:CentralParent->Liver",
+        "via": [
+          "CL_HEPATIC_i",
+          "k_hep"
+        ]
+      },
+      {
+        "input": "parameter:K_BILIARY",
+        "consumer": "transfer:Liver->BileDuct",
+        "via": [
+          "K_BILIARY_i",
+          "k_biliary"
+        ]
+      },
+      {
+        "input": "parameter:K_GALLBLADDER",
+        "consumer": "transfer:BileDuct->Gallbladder",
+        "via": [
+          "K_GALLBLADDER_i",
+          "k_gallbladder"
+        ]
+      },
+      {
+        "input": "parameter:K_EHC",
+        "consumer": "transfer:Gallbladder->Gut",
+        "via": [
+          "K_EHC_i",
+          "k_ehc"
+        ]
+      },
+      {
+        "input": "parameter:K_MET",
+        "consumer": "transfer:Liver->CentralMetabolite",
+        "via": [
+          "K_MET_i",
+          "k_met"
+        ]
+      },
+      {
+        "input": "parameter:CL_MET",
+        "consumer": "removal:CentralMetabolite->outside",
+        "via": [
+          "CL_MET_i",
+          "k_el_m"
+        ]
+      },
+      {
+        "input": "parameter:V_MET",
+        "consumer": "removal:CentralMetabolite->outside",
+        "via": [
+          "V_MET_i",
+          "k_el_m"
+        ]
+      },
+      {
+        "input": "parameter:SIGMA_ADD",
+        "consumer": "observe:CentralParent->DV_Parent"
+      },
+      {
+        "input": "random_effect:ETA_CL_RENAL",
+        "consumer": "removal:CentralParent->outside",
+        "via": [
+          "CL_RENAL_i",
+          "k_el_p"
+        ]
+      }
+    ]
+  }
+}

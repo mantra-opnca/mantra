@@ -1,0 +1,373 @@
+{
+  "schema_version": "mantra.model-map/v1alpha1",
+  "scientific_model": "global_start_full_tmdd",
+  "semantic_hash": "25bd40336b23da7d7bf53774422f5df70c5745bbe3480e05a57a0802d9af6e3c",
+  "component": "TMDD",
+  "component_kind": "generic_ode",
+  "profile": "dependency",
+  "direction": "row_source_to_column_target",
+  "nodes": [
+    {
+      "id": "input:iv",
+      "role": "input",
+      "label": "iv",
+      "details": [
+        "accepts: intravenous bolus, intravenous finite-duration"
+      ]
+    },
+    {
+      "id": "state:C",
+      "role": "state",
+      "label": "C",
+      "details": [
+        "d(C)/dt = -(KEL_i * C) + -(KON_i * C * R) + KOFF_i * RC",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:R",
+      "role": "state",
+      "label": "R",
+      "details": [
+        "initial = R0_i",
+        "d(R)/dt = KSYN_i + -(KDEG_i * R) + -(KON_i * C * R) + KOFF_i * RC",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:RC",
+      "role": "state",
+      "label": "RC",
+      "details": [
+        "d(RC)/dt = KON_i * C * R + -((KOFF_i + KINT_i) * RC)",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "readout:RTOT",
+      "role": "readout",
+      "label": "RTOT",
+      "details": [
+        "RTOT = R + RC"
+      ]
+    },
+    {
+      "id": "endpoint:FREE_DRUG",
+      "role": "endpoint",
+      "label": "FREE_DRUG"
+    },
+    {
+      "id": "endpoint:TOTAL_TARGET",
+      "role": "endpoint",
+      "label": "TOTAL_TARGET"
+    }
+  ],
+  "relations": [
+    {
+      "id": "input:iv->C",
+      "display_id": "I1",
+      "kind": "input",
+      "source": "input:iv",
+      "target": "state:C",
+      "provenance": "route_table",
+      "details": [
+        "from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "state_dependency:C->R",
+      "display_id": "P1",
+      "kind": "state_dependency",
+      "source": "state:C",
+      "target": "state:R",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:C->RC",
+      "display_id": "P2",
+      "kind": "state_dependency",
+      "source": "state:C",
+      "target": "state:RC",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "observe:C->FREE_DRUG",
+      "display_id": "O1",
+      "kind": "observe",
+      "source": "state:C",
+      "target": "endpoint:FREE_DRUG",
+      "equation": "proportional_normal(PROP_C)",
+      "reads": [
+        "PROP_C"
+      ],
+      "provenance": "endpoint_likelihood"
+    },
+    {
+      "id": "state_dependency:R->C",
+      "display_id": "P3",
+      "kind": "state_dependency",
+      "source": "state:R",
+      "target": "state:C",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:R->RC",
+      "display_id": "P4",
+      "kind": "state_dependency",
+      "source": "state:R",
+      "target": "state:RC",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "derive:R->RTOT",
+      "display_id": "D1",
+      "kind": "derive",
+      "source": "state:R",
+      "target": "readout:RTOT",
+      "provenance": "output_reads_state"
+    },
+    {
+      "id": "state_dependency:RC->C",
+      "display_id": "P5",
+      "kind": "state_dependency",
+      "source": "state:RC",
+      "target": "state:C",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:RC->R",
+      "display_id": "P6",
+      "kind": "state_dependency",
+      "source": "state:RC",
+      "target": "state:R",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "derive:RC->RTOT",
+      "display_id": "D2",
+      "kind": "derive",
+      "source": "state:RC",
+      "target": "readout:RTOT",
+      "provenance": "output_reads_state"
+    },
+    {
+      "id": "observe:RTOT->TOTAL_TARGET",
+      "display_id": "O2",
+      "kind": "observe",
+      "source": "readout:RTOT",
+      "target": "endpoint:TOTAL_TARGET",
+      "equation": "proportional_normal(PROP_RTOT)",
+      "reads": [
+        "PROP_RTOT"
+      ],
+      "provenance": "endpoint_likelihood"
+    }
+  ],
+  "omissions": [
+    {
+      "code": "generic_ode_flows_not_inferred",
+      "reason": "a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal"
+    },
+    {
+      "code": "dependency_profile",
+      "reason": "individual parameters are not inputs: each read names the individual parameters it passes through (`via`); `mantra model show` lists their expressions"
+    }
+  ],
+  "dependencies": {
+    "direction": "row_input_to_column_consumer",
+    "consumers": [
+      "state:C",
+      "observe:C->FREE_DRUG",
+      "state:R",
+      "state:RC",
+      "observe:RTOT->TOTAL_TARGET"
+    ],
+    "inputs": [
+      {
+        "id": "parameter:KEL",
+        "role": "population_parameter",
+        "label": "KEL",
+        "details": [
+          "role: structural",
+          "unit: 1/h"
+        ]
+      },
+      {
+        "id": "parameter:KON",
+        "role": "population_parameter",
+        "label": "KON",
+        "details": [
+          "role: structural",
+          "unit: 1/(nmol.h)"
+        ]
+      },
+      {
+        "id": "parameter:KOFF",
+        "role": "population_parameter",
+        "label": "KOFF",
+        "details": [
+          "role: structural",
+          "unit: 1/h"
+        ]
+      },
+      {
+        "id": "parameter:KSYN",
+        "role": "population_parameter",
+        "label": "KSYN",
+        "details": [
+          "role: structural",
+          "unit: nmol/h"
+        ]
+      },
+      {
+        "id": "parameter:KDEG",
+        "role": "population_parameter",
+        "label": "KDEG",
+        "details": [
+          "role: structural",
+          "unit: 1/h"
+        ]
+      },
+      {
+        "id": "parameter:KINT",
+        "role": "population_parameter",
+        "label": "KINT",
+        "details": [
+          "role: structural",
+          "unit: 1/h"
+        ]
+      },
+      {
+        "id": "parameter:PROP_C",
+        "role": "population_parameter",
+        "label": "PROP_C",
+        "details": [
+          "role: residual",
+          "unit: 1"
+        ]
+      },
+      {
+        "id": "parameter:PROP_RTOT",
+        "role": "population_parameter",
+        "label": "PROP_RTOT",
+        "details": [
+          "role: residual",
+          "unit: 1"
+        ]
+      },
+      {
+        "id": "random_effect:ETA_KEL",
+        "role": "random_effect",
+        "label": "ETA_KEL",
+        "details": [
+          "block: IIV, level: subject"
+        ]
+      },
+      {
+        "id": "random_effect:ETA_KSYN",
+        "role": "random_effect",
+        "label": "ETA_KSYN",
+        "details": [
+          "block: IIV, level: subject"
+        ]
+      }
+    ],
+    "reads": [
+      {
+        "input": "parameter:KEL",
+        "consumer": "state:C",
+        "via": [
+          "KEL_i"
+        ]
+      },
+      {
+        "input": "parameter:KON",
+        "consumer": "state:C",
+        "via": [
+          "KON_i"
+        ]
+      },
+      {
+        "input": "parameter:KON",
+        "consumer": "state:R",
+        "via": [
+          "KON_i"
+        ]
+      },
+      {
+        "input": "parameter:KON",
+        "consumer": "state:RC",
+        "via": [
+          "KON_i"
+        ]
+      },
+      {
+        "input": "parameter:KOFF",
+        "consumer": "state:C",
+        "via": [
+          "KOFF_i"
+        ]
+      },
+      {
+        "input": "parameter:KOFF",
+        "consumer": "state:R",
+        "via": [
+          "KOFF_i"
+        ]
+      },
+      {
+        "input": "parameter:KOFF",
+        "consumer": "state:RC",
+        "via": [
+          "KOFF_i"
+        ]
+      },
+      {
+        "input": "parameter:KSYN",
+        "consumer": "state:R",
+        "via": [
+          "KSYN_i",
+          "R0_i"
+        ]
+      },
+      {
+        "input": "parameter:KDEG",
+        "consumer": "state:R",
+        "via": [
+          "KDEG_i",
+          "R0_i"
+        ]
+      },
+      {
+        "input": "parameter:KINT",
+        "consumer": "state:RC",
+        "via": [
+          "KINT_i"
+        ]
+      },
+      {
+        "input": "parameter:PROP_C",
+        "consumer": "observe:C->FREE_DRUG"
+      },
+      {
+        "input": "parameter:PROP_RTOT",
+        "consumer": "observe:RTOT->TOTAL_TARGET"
+      },
+      {
+        "input": "random_effect:ETA_KEL",
+        "consumer": "state:C",
+        "via": [
+          "KEL_i"
+        ]
+      },
+      {
+        "input": "random_effect:ETA_KSYN",
+        "consumer": "state:R",
+        "via": [
+          "KSYN_i",
+          "R0_i"
+        ]
+      }
+    ]
+  }
+}

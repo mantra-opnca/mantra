@@ -9,6 +9,11 @@
 //! flux decomposition, so it gives state dependencies and never a flow. And a closed-form
 //! absorption history is not an addressable compartment, so it is a tagged input relation and
 //! never a node.
+//!
+//! The wire format is `mantra.model-map/v1alpha2` (issue #334, decision 8): each dose quantity a
+//! route reads is a `dose_modifier` node with a `modify` relation into its input node
+//! (`modifiers.rs`). `v1alpha1`, which stated them as detail lines of the input relation, is a
+//! read-only migration input ([`read`], `v1alpha1.rs`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -23,16 +28,19 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::expression_text::{print, Declarations};
+use modifiers::Modifier;
 
 mod dependency;
+mod modifiers;
 mod tables;
 mod text;
+pub mod v1alpha1;
 
 pub use dependency::{DependencyInput, DependencyProfile, DependencyRead, InputRole};
-pub use tables::{tables, ModelMapTables, TABLES_SCHEMA_VERSION};
+pub use tables::{map_of_tables, tables, ModelMapTables, TABLES_SCHEMA_VERSION};
 pub use text::{render, Charset};
 
-pub const SCHEMA_VERSION: &str = "mantra.model-map/v1alpha1";
+pub const SCHEMA_VERSION: &str = "mantra.model-map/v1alpha2";
 
 /// What a node is. The order of the variants is the order of the lanes.
 #[derive(
@@ -40,6 +48,9 @@ pub const SCHEMA_VERSION: &str = "mantra.model-map/v1alpha1";
 )]
 #[serde(rename_all = "snake_case")]
 pub enum NodeRole {
+    /// A dose quantity a route reads (amount, rate, duration, lag, bioavailability, a lag spread,
+    /// a depot's release window), supplied by the model or by the dose record (issue #334).
+    DoseModifier,
     /// A dose route the compiled route table admits.
     Input,
     /// An addressable compartment of the structural component.
@@ -57,6 +68,7 @@ impl NodeRole {
     /// The letter a matrix puts on the diagonal.
     pub fn letter(self) -> char {
         match self {
+            Self::DoseModifier => 'M',
             Self::Input => 'I',
             Self::State => 'S',
             Self::Readout => 'A',
@@ -67,12 +79,28 @@ impl NodeRole {
 
     pub fn name(self) -> &'static str {
         match self {
+            Self::DoseModifier => "dose_modifier",
             Self::Input => "input",
             Self::State => "state",
             Self::Readout => "readout",
             Self::Endpoint => "endpoint",
             Self::Sink => "sink",
         }
+    }
+
+    /// Every role, in lane order.
+    pub const ALL: [Self; 6] = [
+        Self::DoseModifier,
+        Self::Input,
+        Self::State,
+        Self::Readout,
+        Self::Endpoint,
+        Self::Sink,
+    ];
+
+    /// The role a name spells, as [`NodeRole::name`] writes it.
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|role| role.name() == name)
     }
 }
 
@@ -83,6 +111,9 @@ impl NodeRole {
 )]
 #[serde(rename_all = "snake_case")]
 pub enum RelationKind {
+    /// The source dose modifier sets a quantity of each dose of the target route (issue #334).
+    /// Never a flow.
+    Modify,
     /// A dose of the source route lands in the target.
     Input,
     /// Amount moves from the source compartment to the target, as the component declares.
@@ -101,6 +132,7 @@ impl RelationKind {
     /// The letter of a display id.
     pub fn letter(self) -> char {
         match self {
+            Self::Modify => 'M',
             Self::Input => 'I',
             Self::Transfer => 'T',
             Self::Removal => 'R',
@@ -112,6 +144,7 @@ impl RelationKind {
 
     pub fn name(self) -> &'static str {
         match self {
+            Self::Modify => "modify",
             Self::Input => "input",
             Self::Transfer => "transfer",
             Self::Removal => "removal",
@@ -119,6 +152,22 @@ impl RelationKind {
             Self::StateDependency => "state_dependency",
             Self::Observe => "observe",
         }
+    }
+
+    /// Every kind.
+    pub const ALL: [Self; 7] = [
+        Self::Modify,
+        Self::Input,
+        Self::Transfer,
+        Self::Removal,
+        Self::Derive,
+        Self::StateDependency,
+        Self::Observe,
+    ];
+
+    /// The kind a name spells, as [`RelationKind::name`] writes it.
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.name() == name)
     }
 }
 
@@ -132,7 +181,19 @@ pub struct MapNode {
     pub label: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit: Option<String>,
-    /// What the ledger says of the node: an initial value, a derivative, the accepted dose shapes.
+    /// A dose modifier's expression text (`lag = ALAG_i = ALAG * exp(ETA_ALAG)`, or what the
+    /// dose record supplies); absent on every other role.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equation: Option<String>,
+    /// The model ids a dose modifier's equation names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reads: Vec<String>,
+    /// The fact a dose modifier was read from: `model_supplied`, `dose_record`, `depot_release`
+    /// or `lag_spread`; absent on every other role.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provenance: Option<String>,
+    /// What the ledger says of the node: an initial value, a derivative, the accepted dose shapes,
+    /// which of its route's landings a dose modifier modifies.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub details: Vec<String>,
     /// What the model does to or reads at this node that is not a relation of the map (issue
@@ -155,16 +216,11 @@ pub struct MapRelation {
     pub target: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equation: Option<String>,
-    /// The model ids the relation's equation and details name.
+    /// The model ids the relation's equation names.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reads: Vec<String>,
     /// The fact of the compiled plan the relation was read from.
     pub provenance: String,
-    /// Ledger lines beside the equation (issue #334): an input relation's dose modifiers
-    /// (bioavailability, lag, release window, dose values from the record or the model, a lag
-    /// spread), each with its expression text.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub details: Vec<String>,
     /// What the relation's equation reads that is not a node of the map (issue #334).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub annotations: Vec<MapAnnotation>,
@@ -273,6 +329,8 @@ struct Builder<'a> {
     /// What each node or relation (by id) reads, for the dependency walk: model ids and
     /// expressions.
     roots: BTreeMap<String, Vec<dependency::Root>>,
+    /// Each input relation's dose modifiers, made nodes once the matrix is in order.
+    modifiers: BTreeMap<String, Vec<Modifier>>,
 }
 
 fn state(name: &str) -> String {
@@ -292,6 +350,9 @@ impl Builder<'_> {
                 role,
                 label: name.to_string(),
                 unit: None,
+                equation: None,
+                reads: Vec::new(),
+                provenance: None,
                 details: Vec::new(),
                 annotations: Vec::new(),
             });
@@ -358,7 +419,6 @@ impl Builder<'_> {
             equation,
             reads: reads.iter().map(|id| id.0.clone()).collect(),
             provenance: provenance.to_string(),
-            details: Vec::new(),
             annotations: Vec::new(),
         });
     }
@@ -759,70 +819,61 @@ compartments: it is an input relation into the compartment it feeds, never nodes
             let node = self.node(NodeRole::Input, route.label());
             self.detail(&node, format!("accepts: {}", accepted.join(", ")));
             for (target, equation, provenance, reads) in landings {
-                let (details, modifiers) = self.dose_modifiers(route, &provenance, &target);
-                let mut all: Vec<&SemanticId> = reads.iter().collect();
-                for id in &modifiers {
-                    if !all.contains(&id) {
-                        all.push(id);
-                    }
-                }
+                let modifiers = self.dose_modifiers(route, &provenance, &target);
+                let reads: Vec<&SemanticId> = reads.iter().collect();
                 self.relate(
                     RelationKind::Input,
                     &node,
                     &state(&target),
                     equation,
-                    &all,
+                    &reads,
                     &provenance,
                 );
-                self.relations
-                    .last_mut()
+                let id = self
+                    .relations
+                    .last()
                     .expect("the input relation was just added")
-                    .details = details;
+                    .id
+                    .clone();
+                self.modifiers.insert(id, modifiers);
             }
         }
     }
 
-    /// A dose value source as a ledger line, `None` for one the dose record supplies.
-    fn source_line(
-        &self,
-        slot: &str,
-        source: Option<&DoseValueSource>,
-    ) -> Option<(String, Option<SemanticId>)> {
-        match source? {
-            DoseValueSource::Event => None,
-            DoseValueSource::Literal { value } => Some((format!("{slot} = {value}"), None)),
+    /// A model-supplied dose value as a modifier, `None` for one the dose record supplies.
+    fn source_line(&self, slot: &str, source: Option<&DoseValueSource>) -> Option<Modifier> {
+        let (equation, reads) = match source? {
+            DoseValueSource::Event => return None,
+            DoseValueSource::Literal { value } => (format!("{slot} = {value}"), Vec::new()),
             DoseValueSource::Individual { id } => {
                 let line = match self.individual_text(id) {
                     Some(text) => format!("{slot} = {} = {text}", id.0),
                     None => format!("{slot} = {}", id.0),
                 };
-                Some((line, Some(id.clone())))
+                (line, vec![id.0.clone()])
             }
-        }
+        };
+        Some(Modifier {
+            slot: slot.to_string(),
+            equation,
+            reads,
+            provenance: modifiers::MODEL_SUPPLIED,
+        })
     }
 
     /// The dose modifiers of one input relation (issue #334): which dose quantities the model
     /// sources and with what expression, which the dose record supplies, a depot's release
     /// window and a lag spread. Read from the same declarations the engine reads; nothing is
     /// inferred.
-    fn dose_modifiers(
-        &self,
-        route: DoseRoute,
-        provenance: &str,
-        target: &str,
-    ) -> (Vec<String>, Vec<SemanticId>) {
+    fn dose_modifiers(&self, route: DoseRoute, provenance: &str, target: &str) -> Vec<Modifier> {
         let plan = self.plan;
-        let mut lines = Vec::new();
-        let mut reads = Vec::new();
+        let mut lines: Vec<Modifier> = Vec::new();
         let mut from_record: Vec<&str> = Vec::new();
-        let mut take = |line: Option<(String, Option<SemanticId>)>,
-                        slot: &'static str,
-                        lines: &mut Vec<String>,
-                        from_record: &mut Vec<&str>| match line {
-            Some((text, id)) => {
-                lines.push(text);
-                reads.extend(id);
-            }
+        let take = |line: Option<Modifier>,
+                    slot: &'static str,
+                    lines: &mut Vec<Modifier>,
+                    from_record: &mut Vec<&str>| match line {
+            Some(modifier) => lines.push(modifier),
             None => from_record.push(slot),
         };
         // A closed-form submodel other than transit owns every dose slot itself.
@@ -868,10 +919,15 @@ compartments: it is an input relation into the compartment it feeds, never nodes
                     }
                 }
                 if let Some(spread) = &sources.lag_spread {
-                    lines.push(format!(
-                        "lag spread: a triangular arrival of width {} {} about the lagged dose time",
-                        spread.width, spread.unit.symbol
-                    ));
+                    lines.push(Modifier {
+                        slot: "lag_spread".to_string(),
+                        equation: format!(
+                            "a triangular arrival of width {} {} about the lagged dose time",
+                            spread.width, spread.unit.symbol
+                        ),
+                        reads: Vec::new(),
+                        provenance: modifiers::LAG_SPREAD,
+                    });
                 }
             }
         }
@@ -885,33 +941,29 @@ compartments: it is an input relation into the compartment it feeds, never nodes
                     .and_then(|i| dosing.depots().get(i - 1))
                     .and_then(|d| d.release.as_ref())
                 {
-                    let duration = self
-                        .source_line("duration", Some(&release.duration))
-                        .map_or_else(|| "duration from the record".to_string(), |l| l.0);
-                    let lag = self
-                        .source_line("lag", release.lag.as_ref())
-                        .map_or_else(|| "lag = 0".to_string(), |l| l.0);
-                    lines.push(format!(
-                        "release window: its share enters at a constant rate over {duration}, after {lag}"
-                    ));
-                    for source in [Some(&release.duration), release.lag.as_ref()]
+                    let duration = self.source_line("duration", Some(&release.duration));
+                    let lag = self.source_line("lag", release.lag.as_ref());
+                    let reads = [&duration, &lag]
                         .into_iter()
                         .flatten()
-                    {
-                        if let DoseValueSource::Individual { id } = source {
-                            reads.push(id.clone());
-                        }
-                    }
+                        .flat_map(|m| m.reads.iter().cloned())
+                        .collect();
+                    let duration = duration
+                        .map_or_else(|| "duration from the record".to_string(), |m| m.equation);
+                    let lag = lag.map_or_else(|| "lag = 0".to_string(), |m| m.equation);
+                    lines.push(Modifier {
+                        slot: "release".to_string(),
+                        equation: format!(
+                            "its share enters at a constant rate over {duration}, after {lag}"
+                        ),
+                        reads,
+                        provenance: modifiers::DEPOT_RELEASE,
+                    });
                 }
             }
         }
-        if !from_record.is_empty() {
-            lines.push(format!(
-                "from the dose record: {} (bioavailability 1 and lag 0 where it gives none)",
-                from_record.join(", ")
-            ));
-        }
-        (lines, reads)
+        lines.extend(from_record.into_iter().map(Modifier::record));
+        lines
     }
 
     /// The bioavailability a transit absorption history declares itself.
@@ -1208,6 +1260,109 @@ fn transit_reads(rate: &SemanticId, n: &CompiledTransitShape) -> Vec<SemanticId>
     reads
 }
 
+/// Puts nodes and relations in matrix order and numbers the relations: lanes in role order (within
+/// a lane the order they were added, a stable sort), relations row-major and within a cell by kind
+/// then id, each display id its kind's letter and ordinal; annotations sorted, each once.
+fn arrange(nodes: &mut [MapNode], relations: &mut [MapRelation]) {
+    nodes.sort_by_key(|node| node.role);
+    let position: BTreeMap<String, usize> = nodes
+        .iter()
+        .enumerate()
+        .map(|(i, node)| (node.id.clone(), i))
+        .collect();
+    relations.sort_by(|a, b| {
+        (position[&a.source], position[&a.target], a.kind, &a.id).cmp(&(
+            position[&b.source],
+            position[&b.target],
+            b.kind,
+            &b.id,
+        ))
+    });
+    let mut ordinals: BTreeMap<RelationKind, usize> = BTreeMap::new();
+    for relation in relations.iter_mut() {
+        let ordinal = ordinals.entry(relation.kind).or_insert(0);
+        *ordinal += 1;
+        relation.display_id = format!("{}{ordinal}", relation.kind.letter());
+        relation.annotations.sort();
+        relation.annotations.dedup();
+    }
+    for node in nodes.iter_mut() {
+        node.annotations.sort();
+        node.annotations.dedup();
+    }
+}
+
+/// Reads a model map document: `mantra.model-map/v1alpha2` as it is, a `v1alpha1` map migrated
+/// to v1alpha2 ([`v1alpha1::migrate`]), or the flat tables of either version
+/// (`mantra.model-map-tables/v1alpha2` or `v1alpha1`) put back into the map they were printed
+/// from. Anything else is refused by name.
+pub fn read(bytes: &[u8]) -> Result<ModelMap, String> {
+    let value: Value =
+        serde_json::from_slice(bytes).map_err(|e| format!("a model map document is JSON: {e}"))?;
+    let version = value
+        .get("schema_version")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let shape = |e: serde_json::Error| format!("not a {version} document: {e}");
+    let map = match version.as_str() {
+        SCHEMA_VERSION => serde_json::from_value::<ModelMap>(value).map_err(shape)?,
+        v1alpha1::SCHEMA_VERSION => {
+            v1alpha1::migrate(serde_json::from_value(value).map_err(shape)?)?
+        }
+        TABLES_SCHEMA_VERSION => map_of_tables(serde_json::from_value(value).map_err(shape)?)?,
+        v1alpha1::TABLES_SCHEMA_VERSION => v1alpha1::migrate(v1alpha1::map_of_tables(
+            serde_json::from_value(value).map_err(shape)?,
+        )?)?,
+        other => {
+            return Err(format!(
+                "`{other}` is no model map this reader knows ({SCHEMA_VERSION}, \
+{TABLES_SCHEMA_VERSION}, and the read-only {} and {})",
+                v1alpha1::SCHEMA_VERSION,
+                v1alpha1::TABLES_SCHEMA_VERSION
+            ))
+        }
+    };
+    map.check()?;
+    Ok(map)
+}
+
+impl ModelMap {
+    /// Refuses a map whose relations or dependency reads name what it does not hold.
+    fn check(&self) -> Result<(), String> {
+        if self.schema_version != SCHEMA_VERSION {
+            return Err(format!(
+                "the map names `{}`, which is not {SCHEMA_VERSION}",
+                self.schema_version
+            ));
+        }
+        for relation in &self.relations {
+            for end in [&relation.source, &relation.target] {
+                if self.index_of(end).is_none() {
+                    return Err(format!(
+                        "the relation `{}` names `{end}`, which is no node of the map",
+                        relation.id
+                    ));
+                }
+            }
+        }
+        if let Some(profile) = &self.dependencies {
+            for read in &profile.reads {
+                let consumer = profile.consumers.contains(&read.consumer)
+                    && (self.index_of(&read.consumer).is_some()
+                        || self.relations.iter().any(|r| r.id == read.consumer));
+                if !consumer || !profile.inputs.iter().any(|i| i.id == read.input) {
+                    return Err(format!(
+                        "the dependency read of `{}` by `{}` names what the map does not hold",
+                        read.input, read.consumer
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Projects a compiled plan under the structural profile. `scientific_model` and
 /// `semantic_hash` are the package's.
 pub fn project_plan(
@@ -1232,6 +1387,7 @@ pub fn project_plan_with(
         relations: Vec::new(),
         omissions: Vec::new(),
         roots: BTreeMap::new(),
+        modifiers: BTreeMap::new(),
     };
     let states = plan.kernel.compartment_names();
     for name in &states {
@@ -1256,9 +1412,28 @@ pub fn project_plan_with(
     builder.model_event_annotations();
     builder.structure_omissions();
 
-    let walk = dependency::Walk::new(&plan.model, &builder.declarations);
-    let reached: BTreeMap<String, dependency::Reached> = builder
-        .roots
+    let Builder {
+        declarations,
+        mut nodes,
+        mut relations,
+        mut omissions,
+        mut roots,
+        modifiers,
+        ..
+    } = builder;
+    arrange(&mut nodes, &mut relations);
+    modifiers::attach(&mut nodes, &mut relations, &modifiers);
+    for node in nodes.iter().filter(|n| n.role == NodeRole::DoseModifier) {
+        for read in &node.reads {
+            roots
+                .entry(node.id.clone())
+                .or_default()
+                .push(dependency::Root::Id(read.clone()));
+        }
+    }
+
+    let walk = dependency::Walk::new(&plan.model, &declarations);
+    let reached: BTreeMap<String, dependency::Reached> = roots
         .iter()
         .map(|(consumer, roots)| (consumer.clone(), walk.reach(roots)))
         .collect();
@@ -1267,48 +1442,13 @@ pub fn project_plan_with(
         if annotations.is_empty() {
             continue;
         }
-        if let Some(node) = builder.nodes.iter_mut().find(|n| n.id == *consumer) {
+        if let Some(node) = nodes.iter_mut().find(|n| n.id == *consumer) {
             node.annotations.extend(annotations);
-        } else if let Some(relation) = builder.relations.iter_mut().find(|r| r.id == *consumer) {
+        } else if let Some(relation) = relations.iter_mut().find(|r| r.id == *consumer) {
             relation.annotations.extend(annotations);
         }
     }
-
-    let Builder {
-        mut nodes,
-        mut relations,
-        mut omissions,
-        ..
-    } = builder;
-    // Lanes in role order; within a lane, the order the plan gave (a stable sort).
-    nodes.sort_by_key(|node| node.role);
-    let position: BTreeMap<String, usize> = nodes
-        .iter()
-        .enumerate()
-        .map(|(i, node)| (node.id.clone(), i))
-        .collect();
-    relations.sort_by(|a, b| {
-        (position[&a.source], position[&a.target], a.kind, &a.id).cmp(&(
-            position[&b.source],
-            position[&b.target],
-            b.kind,
-            &b.id,
-        ))
-    });
-    let mut ordinals: BTreeMap<RelationKind, usize> = BTreeMap::new();
-    for relation in &mut relations {
-        let ordinal = ordinals.entry(relation.kind).or_insert(0);
-        *ordinal += 1;
-        relation.display_id = format!("{}{ordinal}", relation.kind.letter());
-    }
-    for node in &mut nodes {
-        node.annotations.sort();
-        node.annotations.dedup();
-    }
-    for relation in &mut relations {
-        relation.annotations.sort();
-        relation.annotations.dedup();
-    }
+    arrange(&mut nodes, &mut relations);
     let dependencies = (profile == Profile::Dependency).then(|| {
         let structural = omissions
             .iter_mut()

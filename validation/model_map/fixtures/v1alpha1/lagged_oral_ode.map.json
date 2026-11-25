@@ -1,0 +1,105 @@
+{
+  "schema_version": "mantra.model-map/v1alpha1",
+  "scientific_model": "pk-oral-lagged",
+  "semantic_hash": "92d1ef7023c5845ceca85bc307c5f8d65b2df2b8962773a7f093174f8c638827",
+  "component": "PK",
+  "component_kind": "generic_ode",
+  "profile": "structural",
+  "direction": "row_source_to_column_target",
+  "nodes": [
+    {
+      "id": "input:extravascular",
+      "role": "input",
+      "label": "extravascular",
+      "details": [
+        "accepts: extravascular instantaneous"
+      ]
+    },
+    {
+      "id": "state:central",
+      "role": "state",
+      "label": "central",
+      "details": [
+        "d(central)/dt = KA_i * depot - (CL_i / V_i) * central",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:depot",
+      "role": "state",
+      "label": "depot",
+      "details": [
+        "d(depot)/dt = -(KA_i * depot)",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "readout:CP",
+      "role": "readout",
+      "label": "CP",
+      "details": [
+        "CP = central / V_i"
+      ]
+    },
+    {
+      "id": "endpoint:CONC",
+      "role": "endpoint",
+      "label": "CONC"
+    }
+  ],
+  "relations": [
+    {
+      "id": "input:extravascular->depot",
+      "display_id": "I1",
+      "kind": "input",
+      "source": "input:extravascular",
+      "target": "state:depot",
+      "reads": [
+        "ALAG_i"
+      ],
+      "provenance": "route_table",
+      "details": [
+        "lag = ALAG_i = ALAG * exp(ETA_ALAG)",
+        "from the dose record: amount, bioavailability (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "derive:central->CP",
+      "display_id": "D1",
+      "kind": "derive",
+      "source": "state:central",
+      "target": "readout:CP",
+      "provenance": "output_reads_state"
+    },
+    {
+      "id": "state_dependency:depot->central",
+      "display_id": "P1",
+      "kind": "state_dependency",
+      "source": "state:depot",
+      "target": "state:central",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "observe:CP->CONC",
+      "display_id": "O1",
+      "kind": "observe",
+      "source": "readout:CP",
+      "target": "endpoint:CONC",
+      "equation": "proportional_normal(SIGMA_CONC)",
+      "reads": [
+        "SIGMA_CONC"
+      ],
+      "provenance": "endpoint_likelihood"
+    }
+  ],
+  "omissions": [
+    {
+      "code": "generic_ode_flows_not_inferred",
+      "reason": "a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal"
+    },
+    {
+      "code": "structural_profile",
+      "reason": "individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression"
+    }
+  ]
+}

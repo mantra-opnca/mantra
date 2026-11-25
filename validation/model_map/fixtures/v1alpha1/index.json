@@ -1,0 +1,86 @@
+{
+  "description": "v1alpha1 model maps and tables printed by `mantra model show --view map` at the revision before mantra.model-map/v1alpha2 (issue #334, decision 8): the read-only migration input's fixtures. Each must migrate to the v1alpha2 map of the same model.",
+  "revision": "815660ec",
+  "fixtures": [
+    {
+      "name": "oral_one_compartment",
+      "model": "fixtures/one_compartment_oral.model.json",
+      "map": "oral_one_compartment.map.json",
+      "dependency": "oral_one_compartment.dependency.map.json"
+    },
+    {
+      "name": "michaelis_menten",
+      "model": "fixtures/one_compartment_michaelis_menten_multi_dose.model.json",
+      "map": "michaelis_menten.map.json",
+      "dependency": "michaelis_menten.dependency.map.json"
+    },
+    {
+      "name": "zero_order",
+      "model": "fixtures/one_compartment_zero_order_elimination_multi_dose.model.json",
+      "map": "zero_order.map.json",
+      "dependency": "zero_order.dependency.map.json"
+    },
+    {
+      "name": "mammillary_multi_route",
+      "model": "fixtures/mammillary_multi_route_depot.model.json",
+      "map": "mammillary_multi_route.map.json",
+      "dependency": "mammillary_multi_route.dependency.map.json"
+    },
+    {
+      "name": "mammillary_complex",
+      "model": "fixtures/mammillary_complex_transit_late_depot.model.json",
+      "map": "mammillary_complex.map.json",
+      "dependency": "mammillary_complex.dependency.map.json",
+      "tables": "mammillary_complex.tables.json"
+    },
+    {
+      "name": "transit_savic",
+      "model": "fixtures/two_compartment_transit_savic.model.json",
+      "map": "transit_savic.map.json",
+      "dependency": "transit_savic.dependency.map.json"
+    },
+    {
+      "name": "enterohepatic",
+      "model": "fixtures/parent_metabolite_enterohepatic.model.json",
+      "map": "enterohepatic.map.json",
+      "dependency": "enterohepatic.dependency.map.json"
+    },
+    {
+      "name": "tmdd",
+      "model": "validation/global_start/fixtures/full_tmdd.model.json",
+      "map": "tmdd.map.json",
+      "dependency": "tmdd.dependency.map.json"
+    },
+    {
+      "name": "lagged_oral_ode",
+      "model": "validation/model_composition/fixtures/pk_oral_lagged.model.json",
+      "map": "lagged_oral_ode.map.json",
+      "dependency": "lagged_oral_ode.dependency.map.json"
+    },
+    {
+      "name": "group_occasion",
+      "model": "fixtures/one_compartment_iv_bolus_group_iov.model.json",
+      "map": "group_occasion.map.json",
+      "dependency": "group_occasion.dependency.map.json"
+    },
+    {
+      "name": "event_rescue",
+      "model": "validation/model_events/fixtures/reached.model.json",
+      "map": "event_rescue.map.json",
+      "dependency": "event_rescue.dependency.map.json"
+    },
+    {
+      "name": "clock_readout",
+      "model": "validation/clocks/fixtures/one_value.model.json",
+      "map": "clock_readout.map.json",
+      "dependency": "clock_readout.dependency.map.json"
+    },
+    {
+      "name": "platelet",
+      "model": "validation/model_events/fixtures/platelet.model.json",
+      "map": "platelet.map.json",
+      "dependency": "platelet.dependency.map.json",
+      "tables": "platelet.tables.json"
+    }
+  ]
+}

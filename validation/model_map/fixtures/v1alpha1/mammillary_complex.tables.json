@@ -1,0 +1,652 @@
+{
+  "schema_version": "mantra.model-map-tables/v1alpha1",
+  "map_schema_version": "mantra.model-map/v1alpha1",
+  "scientific_model": "mammillary-complex-transit-late-depot",
+  "semantic_hash": "6df6963ef280251ceb761dc0943e2f53c1df39c5d09d6684420aa467f8994e5b",
+  "component": "PK",
+  "component_kind": "mammillary_linear",
+  "profile": "dependency",
+  "direction": "row_source_to_column_target",
+  "nodes": [
+    {
+      "index": 1,
+      "id": "input:extravascular",
+      "role": "input",
+      "label": "extravascular",
+      "unit": null
+    },
+    {
+      "index": 2,
+      "id": "state:central",
+      "role": "state",
+      "label": "central",
+      "unit": null
+    },
+    {
+      "index": 3,
+      "id": "state:peripheral_1",
+      "role": "state",
+      "label": "peripheral_1",
+      "unit": null
+    },
+    {
+      "index": 4,
+      "id": "state:depot_1",
+      "role": "state",
+      "label": "depot_1",
+      "unit": null
+    },
+    {
+      "index": 5,
+      "id": "readout:central_concentration",
+      "role": "readout",
+      "label": "central_concentration",
+      "unit": null
+    },
+    {
+      "index": 6,
+      "id": "endpoint:DV",
+      "role": "endpoint",
+      "label": "DV",
+      "unit": null
+    },
+    {
+      "index": 7,
+      "id": "sink:outside",
+      "role": "sink",
+      "label": "outside",
+      "unit": null
+    }
+  ],
+  "node_details": [
+    {
+      "owner": "input:extravascular",
+      "ordinal": 1,
+      "text": "accepts: extravascular instantaneous"
+    }
+  ],
+  "relations": [
+    {
+      "id": "input:extravascular->central",
+      "display_id": "I1",
+      "kind": "input",
+      "source": "input:extravascular",
+      "target": "state:central",
+      "row": 1,
+      "column": 2,
+      "equation": "closed-form transit absorption history, fraction = F_TRANSIT_i",
+      "provenance": "absorption_history"
+    },
+    {
+      "id": "input:extravascular->depot_1",
+      "display_id": "I2",
+      "kind": "input",
+      "source": "input:extravascular",
+      "target": "state:depot_1",
+      "row": 1,
+      "column": 4,
+      "equation": "fraction = F_LATE_i, zero-order release over a declared duration",
+      "provenance": "declared_depot"
+    },
+    {
+      "id": "transfer:central->peripheral_1",
+      "display_id": "T1",
+      "kind": "transfer",
+      "source": "state:central",
+      "target": "state:peripheral_1",
+      "row": 2,
+      "column": 3,
+      "equation": "rate = Q_i / V_i * central",
+      "provenance": "declared_peripheral"
+    },
+    {
+      "id": "derive:central->central_concentration",
+      "display_id": "D1",
+      "kind": "derive",
+      "source": "state:central",
+      "target": "readout:central_concentration",
+      "row": 2,
+      "column": 5,
+      "equation": "central_concentration = central / V_i",
+      "provenance": "central_concentration_prediction"
+    },
+    {
+      "id": "removal:central->outside",
+      "display_id": "R1",
+      "kind": "removal",
+      "source": "state:central",
+      "target": "sink:outside",
+      "row": 2,
+      "column": 7,
+      "equation": "rate = CL_i / V_i * central",
+      "provenance": "declared_clearance"
+    },
+    {
+      "id": "transfer:peripheral_1->central",
+      "display_id": "T2",
+      "kind": "transfer",
+      "source": "state:peripheral_1",
+      "target": "state:central",
+      "row": 3,
+      "column": 2,
+      "equation": "rate = Q_i / VP_i * peripheral_1",
+      "provenance": "declared_peripheral"
+    },
+    {
+      "id": "transfer:depot_1->central",
+      "display_id": "T3",
+      "kind": "transfer",
+      "source": "state:depot_1",
+      "target": "state:central",
+      "row": 4,
+      "column": 2,
+      "equation": "rate = KA_LATE_i * depot_1",
+      "provenance": "declared_depot"
+    },
+    {
+      "id": "observe:central_concentration->DV",
+      "display_id": "O1",
+      "kind": "observe",
+      "source": "readout:central_concentration",
+      "target": "endpoint:DV",
+      "row": 5,
+      "column": 6,
+      "equation": "combined_normal(SIGMA_ADD, SIGMA_PROP)",
+      "provenance": "endpoint_likelihood"
+    }
+  ],
+  "relation_reads": [
+    {
+      "relation": "input:extravascular->central",
+      "ordinal": 1,
+      "id": "F_TRANSIT_i"
+    },
+    {
+      "relation": "input:extravascular->depot_1",
+      "ordinal": 1,
+      "id": "F_LATE_i"
+    },
+    {
+      "relation": "input:extravascular->depot_1",
+      "ordinal": 2,
+      "id": "D_LATE_i"
+    },
+    {
+      "relation": "input:extravascular->depot_1",
+      "ordinal": 3,
+      "id": "LAG_LATE_i"
+    },
+    {
+      "relation": "transfer:central->peripheral_1",
+      "ordinal": 1,
+      "id": "Q_i"
+    },
+    {
+      "relation": "transfer:central->peripheral_1",
+      "ordinal": 2,
+      "id": "V_i"
+    },
+    {
+      "relation": "derive:central->central_concentration",
+      "ordinal": 1,
+      "id": "V_i"
+    },
+    {
+      "relation": "removal:central->outside",
+      "ordinal": 1,
+      "id": "CL_i"
+    },
+    {
+      "relation": "removal:central->outside",
+      "ordinal": 2,
+      "id": "V_i"
+    },
+    {
+      "relation": "transfer:peripheral_1->central",
+      "ordinal": 1,
+      "id": "Q_i"
+    },
+    {
+      "relation": "transfer:peripheral_1->central",
+      "ordinal": 2,
+      "id": "VP_i"
+    },
+    {
+      "relation": "transfer:depot_1->central",
+      "ordinal": 1,
+      "id": "KA_LATE_i"
+    },
+    {
+      "relation": "observe:central_concentration->DV",
+      "ordinal": 1,
+      "id": "SIGMA_ADD"
+    },
+    {
+      "relation": "observe:central_concentration->DV",
+      "ordinal": 2,
+      "id": "SIGMA_PROP"
+    }
+  ],
+  "relation_details": [
+    {
+      "owner": "input:extravascular->central",
+      "ordinal": 1,
+      "text": "from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)"
+    },
+    {
+      "owner": "input:extravascular->depot_1",
+      "ordinal": 1,
+      "text": "release window: its share enters at a constant rate over duration = D_LATE_i = D_LATE, after lag = LAG_LATE_i = LAG_LATE"
+    },
+    {
+      "owner": "input:extravascular->depot_1",
+      "ordinal": 2,
+      "text": "from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)"
+    }
+  ],
+  "annotations": [],
+  "omissions": [
+    {
+      "code": "absorption_history_not_addressable",
+      "reason": "the closed-form absorption history is dose-history state, not addressable compartments: it is an input relation into the compartment it feeds, never nodes"
+    },
+    {
+      "code": "dependency_profile",
+      "reason": "individual parameters are not inputs: each read names the individual parameters it passes through (`via`); `mantra model show` lists their expressions"
+    }
+  ],
+  "dependency_inputs": [
+    {
+      "index": 1,
+      "id": "parameter:CL",
+      "role": "population_parameter",
+      "label": "CL"
+    },
+    {
+      "index": 2,
+      "id": "parameter:V",
+      "role": "population_parameter",
+      "label": "V"
+    },
+    {
+      "index": 3,
+      "id": "parameter:Q",
+      "role": "population_parameter",
+      "label": "Q"
+    },
+    {
+      "index": 4,
+      "id": "parameter:VP",
+      "role": "population_parameter",
+      "label": "VP"
+    },
+    {
+      "index": 5,
+      "id": "parameter:KA_LATE",
+      "role": "population_parameter",
+      "label": "KA_LATE"
+    },
+    {
+      "index": 6,
+      "id": "parameter:F_LATE",
+      "role": "population_parameter",
+      "label": "F_LATE"
+    },
+    {
+      "index": 7,
+      "id": "parameter:D_LATE",
+      "role": "population_parameter",
+      "label": "D_LATE"
+    },
+    {
+      "index": 8,
+      "id": "parameter:LAG_LATE",
+      "role": "population_parameter",
+      "label": "LAG_LATE"
+    },
+    {
+      "index": 9,
+      "id": "parameter:SIGMA_ADD",
+      "role": "population_parameter",
+      "label": "SIGMA_ADD"
+    },
+    {
+      "index": 10,
+      "id": "parameter:SIGMA_PROP",
+      "role": "population_parameter",
+      "label": "SIGMA_PROP"
+    },
+    {
+      "index": 11,
+      "id": "random_effect:ETA_CL",
+      "role": "random_effect",
+      "label": "ETA_CL"
+    },
+    {
+      "index": 12,
+      "id": "random_effect:ETA_V",
+      "role": "random_effect",
+      "label": "ETA_V"
+    }
+  ],
+  "dependency_input_details": [
+    {
+      "owner": "parameter:CL",
+      "ordinal": 1,
+      "text": "role: structural"
+    },
+    {
+      "owner": "parameter:CL",
+      "ordinal": 2,
+      "text": "unit: L/h"
+    },
+    {
+      "owner": "parameter:V",
+      "ordinal": 1,
+      "text": "role: structural"
+    },
+    {
+      "owner": "parameter:V",
+      "ordinal": 2,
+      "text": "unit: L"
+    },
+    {
+      "owner": "parameter:Q",
+      "ordinal": 1,
+      "text": "role: structural"
+    },
+    {
+      "owner": "parameter:Q",
+      "ordinal": 2,
+      "text": "unit: L/h"
+    },
+    {
+      "owner": "parameter:VP",
+      "ordinal": 1,
+      "text": "role: structural"
+    },
+    {
+      "owner": "parameter:VP",
+      "ordinal": 2,
+      "text": "unit: L"
+    },
+    {
+      "owner": "parameter:KA_LATE",
+      "ordinal": 1,
+      "text": "role: structural"
+    },
+    {
+      "owner": "parameter:KA_LATE",
+      "ordinal": 2,
+      "text": "unit: 1/h"
+    },
+    {
+      "owner": "parameter:F_LATE",
+      "ordinal": 1,
+      "text": "role: structural"
+    },
+    {
+      "owner": "parameter:F_LATE",
+      "ordinal": 2,
+      "text": "unit: 1"
+    },
+    {
+      "owner": "parameter:D_LATE",
+      "ordinal": 1,
+      "text": "role: structural"
+    },
+    {
+      "owner": "parameter:D_LATE",
+      "ordinal": 2,
+      "text": "unit: h"
+    },
+    {
+      "owner": "parameter:LAG_LATE",
+      "ordinal": 1,
+      "text": "role: structural"
+    },
+    {
+      "owner": "parameter:LAG_LATE",
+      "ordinal": 2,
+      "text": "unit: h"
+    },
+    {
+      "owner": "parameter:SIGMA_ADD",
+      "ordinal": 1,
+      "text": "role: residual"
+    },
+    {
+      "owner": "parameter:SIGMA_ADD",
+      "ordinal": 2,
+      "text": "unit: mg/L"
+    },
+    {
+      "owner": "parameter:SIGMA_PROP",
+      "ordinal": 1,
+      "text": "role: residual"
+    },
+    {
+      "owner": "parameter:SIGMA_PROP",
+      "ordinal": 2,
+      "text": "unit: 1"
+    },
+    {
+      "owner": "random_effect:ETA_CL",
+      "ordinal": 1,
+      "text": "block: IIV, level: subject"
+    },
+    {
+      "owner": "random_effect:ETA_V",
+      "ordinal": 1,
+      "text": "block: IIV, level: subject"
+    }
+  ],
+  "dependency_reads": [
+    {
+      "input": "parameter:CL",
+      "consumer": "removal:central->outside",
+      "row": 1,
+      "column": 5
+    },
+    {
+      "input": "parameter:V",
+      "consumer": "transfer:central->peripheral_1",
+      "row": 2,
+      "column": 3
+    },
+    {
+      "input": "parameter:V",
+      "consumer": "derive:central->central_concentration",
+      "row": 2,
+      "column": 4
+    },
+    {
+      "input": "parameter:V",
+      "consumer": "removal:central->outside",
+      "row": 2,
+      "column": 5
+    },
+    {
+      "input": "parameter:Q",
+      "consumer": "transfer:central->peripheral_1",
+      "row": 3,
+      "column": 3
+    },
+    {
+      "input": "parameter:Q",
+      "consumer": "transfer:peripheral_1->central",
+      "row": 3,
+      "column": 6
+    },
+    {
+      "input": "parameter:VP",
+      "consumer": "transfer:peripheral_1->central",
+      "row": 4,
+      "column": 6
+    },
+    {
+      "input": "parameter:KA_LATE",
+      "consumer": "transfer:depot_1->central",
+      "row": 5,
+      "column": 7
+    },
+    {
+      "input": "parameter:F_LATE",
+      "consumer": "input:extravascular->central",
+      "row": 6,
+      "column": 1
+    },
+    {
+      "input": "parameter:F_LATE",
+      "consumer": "input:extravascular->depot_1",
+      "row": 6,
+      "column": 2
+    },
+    {
+      "input": "parameter:D_LATE",
+      "consumer": "input:extravascular->depot_1",
+      "row": 7,
+      "column": 2
+    },
+    {
+      "input": "parameter:LAG_LATE",
+      "consumer": "input:extravascular->depot_1",
+      "row": 8,
+      "column": 2
+    },
+    {
+      "input": "parameter:SIGMA_ADD",
+      "consumer": "observe:central_concentration->DV",
+      "row": 9,
+      "column": 8
+    },
+    {
+      "input": "parameter:SIGMA_PROP",
+      "consumer": "observe:central_concentration->DV",
+      "row": 10,
+      "column": 8
+    },
+    {
+      "input": "random_effect:ETA_CL",
+      "consumer": "removal:central->outside",
+      "row": 11,
+      "column": 5
+    },
+    {
+      "input": "random_effect:ETA_V",
+      "consumer": "transfer:central->peripheral_1",
+      "row": 12,
+      "column": 3
+    },
+    {
+      "input": "random_effect:ETA_V",
+      "consumer": "derive:central->central_concentration",
+      "row": 12,
+      "column": 4
+    },
+    {
+      "input": "random_effect:ETA_V",
+      "consumer": "removal:central->outside",
+      "row": 12,
+      "column": 5
+    }
+  ],
+  "dependency_via": [
+    {
+      "input": "parameter:CL",
+      "consumer": "removal:central->outside",
+      "ordinal": 1,
+      "individual_parameter": "CL_i"
+    },
+    {
+      "input": "parameter:V",
+      "consumer": "transfer:central->peripheral_1",
+      "ordinal": 1,
+      "individual_parameter": "V_i"
+    },
+    {
+      "input": "parameter:V",
+      "consumer": "derive:central->central_concentration",
+      "ordinal": 1,
+      "individual_parameter": "V_i"
+    },
+    {
+      "input": "parameter:V",
+      "consumer": "removal:central->outside",
+      "ordinal": 1,
+      "individual_parameter": "V_i"
+    },
+    {
+      "input": "parameter:Q",
+      "consumer": "transfer:central->peripheral_1",
+      "ordinal": 1,
+      "individual_parameter": "Q_i"
+    },
+    {
+      "input": "parameter:Q",
+      "consumer": "transfer:peripheral_1->central",
+      "ordinal": 1,
+      "individual_parameter": "Q_i"
+    },
+    {
+      "input": "parameter:VP",
+      "consumer": "transfer:peripheral_1->central",
+      "ordinal": 1,
+      "individual_parameter": "VP_i"
+    },
+    {
+      "input": "parameter:KA_LATE",
+      "consumer": "transfer:depot_1->central",
+      "ordinal": 1,
+      "individual_parameter": "KA_LATE_i"
+    },
+    {
+      "input": "parameter:F_LATE",
+      "consumer": "input:extravascular->central",
+      "ordinal": 1,
+      "individual_parameter": "F_TRANSIT_i"
+    },
+    {
+      "input": "parameter:F_LATE",
+      "consumer": "input:extravascular->depot_1",
+      "ordinal": 1,
+      "individual_parameter": "F_LATE_i"
+    },
+    {
+      "input": "parameter:D_LATE",
+      "consumer": "input:extravascular->depot_1",
+      "ordinal": 1,
+      "individual_parameter": "D_LATE_i"
+    },
+    {
+      "input": "parameter:LAG_LATE",
+      "consumer": "input:extravascular->depot_1",
+      "ordinal": 1,
+      "individual_parameter": "LAG_LATE_i"
+    },
+    {
+      "input": "random_effect:ETA_CL",
+      "consumer": "removal:central->outside",
+      "ordinal": 1,
+      "individual_parameter": "CL_i"
+    },
+    {
+      "input": "random_effect:ETA_V",
+      "consumer": "transfer:central->peripheral_1",
+      "ordinal": 1,
+      "individual_parameter": "V_i"
+    },
+    {
+      "input": "random_effect:ETA_V",
+      "consumer": "derive:central->central_concentration",
+      "ordinal": 1,
+      "individual_parameter": "V_i"
+    },
+    {
+      "input": "random_effect:ETA_V",
+      "consumer": "removal:central->outside",
+      "ordinal": 1,
+      "individual_parameter": "V_i"
+    }
+  ]
+}

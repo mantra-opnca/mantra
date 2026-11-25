@@ -325,8 +325,9 @@ pub fn render(map: &ModelMap, charset: Charset, width: usize) -> String {
             let _ = write!(text, " [{unit}]");
         }
         let mut lines = node
-            .details
+            .equation
             .iter()
+            .chain(&node.details)
             .map(|d| charset.text(d))
             .chain(node.annotations.iter().map(|a| annotation_line(charset, a)));
         rows.push(vec![
@@ -354,12 +355,11 @@ pub fn render(map: &ModelMap, charset: Charset, width: usize) -> String {
             ),
             charset.text(relation.equation.as_deref().unwrap_or("")),
         ]);
-        for line in relation.details.iter().map(|d| charset.text(d)).chain(
-            relation
-                .annotations
-                .iter()
-                .map(|a| annotation_line(charset, a)),
-        ) {
+        for line in relation
+            .annotations
+            .iter()
+            .map(|a| annotation_line(charset, a))
+        {
             rows.push(vec![String::new(), String::new(), String::new(), line]);
         }
     }

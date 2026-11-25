@@ -1,0 +1,212 @@
+{
+  "schema_version": "mantra.model-map/v1alpha1",
+  "scientific_model": "group-occasion-cli-smoke",
+  "semantic_hash": "32cac2b36b3f23e262d082c4148485fcd7640f31e9ca2bd3e09d59f1c9a368e3",
+  "component": "PK",
+  "component_kind": "one_compartment_linear",
+  "profile": "dependency",
+  "direction": "row_source_to_column_target",
+  "nodes": [
+    {
+      "id": "input:iv",
+      "role": "input",
+      "label": "iv",
+      "details": [
+        "accepts: intravenous bolus"
+      ]
+    },
+    {
+      "id": "state:central",
+      "role": "state",
+      "label": "central"
+    },
+    {
+      "id": "readout:central_concentration",
+      "role": "readout",
+      "label": "central_concentration"
+    },
+    {
+      "id": "endpoint:DV",
+      "role": "endpoint",
+      "label": "DV"
+    },
+    {
+      "id": "sink:outside",
+      "role": "sink",
+      "label": "outside"
+    }
+  ],
+  "relations": [
+    {
+      "id": "input:iv->central",
+      "display_id": "I1",
+      "kind": "input",
+      "source": "input:iv",
+      "target": "state:central",
+      "provenance": "route_table",
+      "details": [
+        "from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "derive:central->central_concentration",
+      "display_id": "D1",
+      "kind": "derive",
+      "source": "state:central",
+      "target": "readout:central_concentration",
+      "equation": "central_concentration = central / V_i",
+      "reads": [
+        "V_i"
+      ],
+      "provenance": "central_concentration_prediction"
+    },
+    {
+      "id": "removal:central->outside",
+      "display_id": "R1",
+      "kind": "removal",
+      "source": "state:central",
+      "target": "sink:outside",
+      "equation": "rate = CL_i / V_i * central",
+      "reads": [
+        "CL_i",
+        "V_i"
+      ],
+      "provenance": "declared_clearance"
+    },
+    {
+      "id": "observe:central_concentration->DV",
+      "display_id": "O1",
+      "kind": "observe",
+      "source": "readout:central_concentration",
+      "target": "endpoint:DV",
+      "equation": "additive_normal(SIGMA_ADD)",
+      "reads": [
+        "SIGMA_ADD"
+      ],
+      "provenance": "endpoint_likelihood"
+    }
+  ],
+  "omissions": [
+    {
+      "code": "dependency_profile",
+      "reason": "individual parameters are not inputs: each read names the individual parameters it passes through (`via`); `mantra model show` lists their expressions"
+    },
+    {
+      "code": "occasion_effects",
+      "reason": "occasion- or period-level random effects; the dependency profile states each effect's level"
+    },
+    {
+      "code": "group_effects",
+      "reason": "group-level random effects; the dependency profile states each effect's level"
+    }
+  ],
+  "dependencies": {
+    "direction": "row_input_to_column_consumer",
+    "consumers": [
+      "derive:central->central_concentration",
+      "removal:central->outside",
+      "observe:central_concentration->DV"
+    ],
+    "inputs": [
+      {
+        "id": "parameter:CL",
+        "role": "population_parameter",
+        "label": "CL",
+        "details": [
+          "role: structural",
+          "unit: L/h"
+        ]
+      },
+      {
+        "id": "parameter:V",
+        "role": "population_parameter",
+        "label": "V",
+        "details": [
+          "role: structural",
+          "unit: L"
+        ]
+      },
+      {
+        "id": "parameter:SIGMA_ADD",
+        "role": "population_parameter",
+        "label": "SIGMA_ADD",
+        "details": [
+          "role: residual",
+          "unit: mg/L"
+        ]
+      },
+      {
+        "id": "random_effect:ETA_CL",
+        "role": "random_effect",
+        "label": "ETA_CL",
+        "details": [
+          "block: IIV, level: subject"
+        ]
+      },
+      {
+        "id": "random_effect:KAPPA_CL",
+        "role": "random_effect",
+        "label": "KAPPA_CL",
+        "details": [
+          "block: IOV, level: occasion"
+        ]
+      },
+      {
+        "id": "random_effect:KAPPA_SITE",
+        "role": "random_effect",
+        "label": "KAPPA_SITE",
+        "details": [
+          "block: IOG, level: group"
+        ]
+      }
+    ],
+    "reads": [
+      {
+        "input": "parameter:CL",
+        "consumer": "removal:central->outside",
+        "via": [
+          "CL_i"
+        ]
+      },
+      {
+        "input": "parameter:V",
+        "consumer": "derive:central->central_concentration",
+        "via": [
+          "V_i"
+        ]
+      },
+      {
+        "input": "parameter:V",
+        "consumer": "removal:central->outside",
+        "via": [
+          "V_i"
+        ]
+      },
+      {
+        "input": "parameter:SIGMA_ADD",
+        "consumer": "observe:central_concentration->DV"
+      },
+      {
+        "input": "random_effect:ETA_CL",
+        "consumer": "removal:central->outside",
+        "via": [
+          "CL_i"
+        ]
+      },
+      {
+        "input": "random_effect:KAPPA_CL",
+        "consumer": "removal:central->outside",
+        "via": [
+          "CL_i"
+        ]
+      },
+      {
+        "input": "random_effect:KAPPA_SITE",
+        "consumer": "removal:central->outside",
+        "via": [
+          "CL_i"
+        ]
+      }
+    ]
+  }
+}

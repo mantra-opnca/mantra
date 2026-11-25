@@ -1,0 +1,478 @@
+{
+  "schema_version": "mantra.model-map/v1alpha1",
+  "scientific_model": "mammillary-multi-route-depot",
+  "semantic_hash": "c224c17ab07a3e1546d357a756d6c7bce0c57096eea7b963389c72c7e130261e",
+  "component": "PK",
+  "component_kind": "mammillary_linear",
+  "profile": "dependency",
+  "direction": "row_source_to_column_target",
+  "nodes": [
+    {
+      "id": "input:iv",
+      "role": "input",
+      "label": "iv",
+      "details": [
+        "accepts: intravenous bolus, intravenous finite-duration"
+      ]
+    },
+    {
+      "id": "input:extravascular",
+      "role": "input",
+      "label": "extravascular",
+      "details": [
+        "accepts: extravascular instantaneous"
+      ]
+    },
+    {
+      "id": "state:central",
+      "role": "state",
+      "label": "central"
+    },
+    {
+      "id": "state:peripheral_1",
+      "role": "state",
+      "label": "peripheral_1"
+    },
+    {
+      "id": "state:peripheral_2",
+      "role": "state",
+      "label": "peripheral_2"
+    },
+    {
+      "id": "state:peripheral_3",
+      "role": "state",
+      "label": "peripheral_3"
+    },
+    {
+      "id": "state:depot_1",
+      "role": "state",
+      "label": "depot_1"
+    },
+    {
+      "id": "readout:central_concentration",
+      "role": "readout",
+      "label": "central_concentration"
+    },
+    {
+      "id": "endpoint:DV",
+      "role": "endpoint",
+      "label": "DV"
+    },
+    {
+      "id": "sink:outside",
+      "role": "sink",
+      "label": "outside"
+    }
+  ],
+  "relations": [
+    {
+      "id": "input:iv->central",
+      "display_id": "I1",
+      "kind": "input",
+      "source": "input:iv",
+      "target": "state:central",
+      "provenance": "route_table",
+      "details": [
+        "from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "input:extravascular->depot_1",
+      "display_id": "I2",
+      "kind": "input",
+      "source": "input:extravascular",
+      "target": "state:depot_1",
+      "provenance": "declared_depot",
+      "details": [
+        "from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "transfer:central->peripheral_1",
+      "display_id": "T1",
+      "kind": "transfer",
+      "source": "state:central",
+      "target": "state:peripheral_1",
+      "equation": "rate = Q1_i / V_i * central",
+      "reads": [
+        "Q1_i",
+        "V_i"
+      ],
+      "provenance": "declared_peripheral"
+    },
+    {
+      "id": "transfer:central->peripheral_2",
+      "display_id": "T2",
+      "kind": "transfer",
+      "source": "state:central",
+      "target": "state:peripheral_2",
+      "equation": "rate = Q2_i / V_i * central",
+      "reads": [
+        "Q2_i",
+        "V_i"
+      ],
+      "provenance": "declared_peripheral"
+    },
+    {
+      "id": "transfer:central->peripheral_3",
+      "display_id": "T3",
+      "kind": "transfer",
+      "source": "state:central",
+      "target": "state:peripheral_3",
+      "equation": "rate = Q3_i / V_i * central",
+      "reads": [
+        "Q3_i",
+        "V_i"
+      ],
+      "provenance": "declared_peripheral"
+    },
+    {
+      "id": "derive:central->central_concentration",
+      "display_id": "D1",
+      "kind": "derive",
+      "source": "state:central",
+      "target": "readout:central_concentration",
+      "equation": "central_concentration = central / V_i",
+      "reads": [
+        "V_i"
+      ],
+      "provenance": "central_concentration_prediction"
+    },
+    {
+      "id": "removal:central->outside",
+      "display_id": "R1",
+      "kind": "removal",
+      "source": "state:central",
+      "target": "sink:outside",
+      "equation": "rate = CL_i / V_i * central",
+      "reads": [
+        "CL_i",
+        "V_i"
+      ],
+      "provenance": "declared_clearance"
+    },
+    {
+      "id": "transfer:peripheral_1->central",
+      "display_id": "T4",
+      "kind": "transfer",
+      "source": "state:peripheral_1",
+      "target": "state:central",
+      "equation": "rate = Q1_i / V2_i * peripheral_1",
+      "reads": [
+        "Q1_i",
+        "V2_i"
+      ],
+      "provenance": "declared_peripheral"
+    },
+    {
+      "id": "transfer:peripheral_2->central",
+      "display_id": "T5",
+      "kind": "transfer",
+      "source": "state:peripheral_2",
+      "target": "state:central",
+      "equation": "rate = Q2_i / V3_i * peripheral_2",
+      "reads": [
+        "Q2_i",
+        "V3_i"
+      ],
+      "provenance": "declared_peripheral"
+    },
+    {
+      "id": "transfer:peripheral_3->central",
+      "display_id": "T6",
+      "kind": "transfer",
+      "source": "state:peripheral_3",
+      "target": "state:central",
+      "equation": "rate = Q3_i / V4_i * peripheral_3",
+      "reads": [
+        "Q3_i",
+        "V4_i"
+      ],
+      "provenance": "declared_peripheral"
+    },
+    {
+      "id": "transfer:depot_1->central",
+      "display_id": "T7",
+      "kind": "transfer",
+      "source": "state:depot_1",
+      "target": "state:central",
+      "equation": "rate = Ka_i * depot_1",
+      "reads": [
+        "Ka_i"
+      ],
+      "provenance": "declared_depot"
+    },
+    {
+      "id": "observe:central_concentration->DV",
+      "display_id": "O1",
+      "kind": "observe",
+      "source": "readout:central_concentration",
+      "target": "endpoint:DV",
+      "equation": "combined_normal(SIGMA_ADD, SIGMA_PROP)",
+      "reads": [
+        "SIGMA_ADD",
+        "SIGMA_PROP"
+      ],
+      "provenance": "endpoint_likelihood"
+    }
+  ],
+  "omissions": [
+    {
+      "code": "dependency_profile",
+      "reason": "individual parameters are not inputs: each read names the individual parameters it passes through (`via`); `mantra model show` lists their expressions"
+    }
+  ],
+  "dependencies": {
+    "direction": "row_input_to_column_consumer",
+    "consumers": [
+      "transfer:central->peripheral_1",
+      "transfer:central->peripheral_2",
+      "transfer:central->peripheral_3",
+      "derive:central->central_concentration",
+      "removal:central->outside",
+      "transfer:peripheral_1->central",
+      "transfer:peripheral_2->central",
+      "transfer:peripheral_3->central",
+      "transfer:depot_1->central",
+      "observe:central_concentration->DV"
+    ],
+    "inputs": [
+      {
+        "id": "parameter:CL",
+        "role": "population_parameter",
+        "label": "CL",
+        "details": [
+          "role: structural",
+          "unit: L/h"
+        ]
+      },
+      {
+        "id": "parameter:V",
+        "role": "population_parameter",
+        "label": "V",
+        "details": [
+          "role: structural",
+          "unit: L"
+        ]
+      },
+      {
+        "id": "parameter:Q1",
+        "role": "population_parameter",
+        "label": "Q1",
+        "details": [
+          "role: structural",
+          "unit: L/h"
+        ]
+      },
+      {
+        "id": "parameter:V2",
+        "role": "population_parameter",
+        "label": "V2",
+        "details": [
+          "role: structural",
+          "unit: L"
+        ]
+      },
+      {
+        "id": "parameter:Q2",
+        "role": "population_parameter",
+        "label": "Q2",
+        "details": [
+          "role: structural",
+          "unit: L/h"
+        ]
+      },
+      {
+        "id": "parameter:V3",
+        "role": "population_parameter",
+        "label": "V3",
+        "details": [
+          "role: structural",
+          "unit: L"
+        ]
+      },
+      {
+        "id": "parameter:Q3",
+        "role": "population_parameter",
+        "label": "Q3",
+        "details": [
+          "role: structural",
+          "unit: L/h"
+        ]
+      },
+      {
+        "id": "parameter:V4",
+        "role": "population_parameter",
+        "label": "V4",
+        "details": [
+          "role: structural",
+          "unit: L"
+        ]
+      },
+      {
+        "id": "parameter:Ka",
+        "role": "population_parameter",
+        "label": "Ka",
+        "details": [
+          "role: structural",
+          "unit: 1/h"
+        ]
+      },
+      {
+        "id": "parameter:SIGMA_ADD",
+        "role": "population_parameter",
+        "label": "SIGMA_ADD",
+        "details": [
+          "role: residual",
+          "unit: mg/L"
+        ]
+      },
+      {
+        "id": "parameter:SIGMA_PROP",
+        "role": "population_parameter",
+        "label": "SIGMA_PROP",
+        "details": [
+          "role: residual",
+          "unit: 1"
+        ]
+      },
+      {
+        "id": "random_effect:ETA_CL",
+        "role": "random_effect",
+        "label": "ETA_CL",
+        "details": [
+          "block: IIV, level: subject"
+        ]
+      }
+    ],
+    "reads": [
+      {
+        "input": "parameter:CL",
+        "consumer": "removal:central->outside",
+        "via": [
+          "CL_i"
+        ]
+      },
+      {
+        "input": "parameter:V",
+        "consumer": "transfer:central->peripheral_1",
+        "via": [
+          "V_i"
+        ]
+      },
+      {
+        "input": "parameter:V",
+        "consumer": "transfer:central->peripheral_2",
+        "via": [
+          "V_i"
+        ]
+      },
+      {
+        "input": "parameter:V",
+        "consumer": "transfer:central->peripheral_3",
+        "via": [
+          "V_i"
+        ]
+      },
+      {
+        "input": "parameter:V",
+        "consumer": "derive:central->central_concentration",
+        "via": [
+          "V_i"
+        ]
+      },
+      {
+        "input": "parameter:V",
+        "consumer": "removal:central->outside",
+        "via": [
+          "V_i"
+        ]
+      },
+      {
+        "input": "parameter:Q1",
+        "consumer": "transfer:central->peripheral_1",
+        "via": [
+          "Q1_i"
+        ]
+      },
+      {
+        "input": "parameter:Q1",
+        "consumer": "transfer:peripheral_1->central",
+        "via": [
+          "Q1_i"
+        ]
+      },
+      {
+        "input": "parameter:V2",
+        "consumer": "transfer:peripheral_1->central",
+        "via": [
+          "V2_i"
+        ]
+      },
+      {
+        "input": "parameter:Q2",
+        "consumer": "transfer:central->peripheral_2",
+        "via": [
+          "Q2_i"
+        ]
+      },
+      {
+        "input": "parameter:Q2",
+        "consumer": "transfer:peripheral_2->central",
+        "via": [
+          "Q2_i"
+        ]
+      },
+      {
+        "input": "parameter:V3",
+        "consumer": "transfer:peripheral_2->central",
+        "via": [
+          "V3_i"
+        ]
+      },
+      {
+        "input": "parameter:Q3",
+        "consumer": "transfer:central->peripheral_3",
+        "via": [
+          "Q3_i"
+        ]
+      },
+      {
+        "input": "parameter:Q3",
+        "consumer": "transfer:peripheral_3->central",
+        "via": [
+          "Q3_i"
+        ]
+      },
+      {
+        "input": "parameter:V4",
+        "consumer": "transfer:peripheral_3->central",
+        "via": [
+          "V4_i"
+        ]
+      },
+      {
+        "input": "parameter:Ka",
+        "consumer": "transfer:depot_1->central",
+        "via": [
+          "Ka_i"
+        ]
+      },
+      {
+        "input": "parameter:SIGMA_ADD",
+        "consumer": "observe:central_concentration->DV"
+      },
+      {
+        "input": "parameter:SIGMA_PROP",
+        "consumer": "observe:central_concentration->DV"
+      },
+      {
+        "input": "random_effect:ETA_CL",
+        "consumer": "removal:central->outside",
+        "via": [
+          "CL_i"
+        ]
+      }
+    ]
+  }
+}

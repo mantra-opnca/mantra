@@ -1,0 +1,107 @@
+{
+  "schema_version": "mantra.model-map/v1alpha1",
+  "scientific_model": "model-events-reached-leaf",
+  "semantic_hash": "a4382dfbc4b3b7a5416aca8479f4c064f796f7cad0617e1487e94d326faf91b9",
+  "component": "PK",
+  "component_kind": "generic_ode",
+  "profile": "structural",
+  "direction": "row_source_to_column_target",
+  "nodes": [
+    {
+      "id": "input:iv",
+      "role": "input",
+      "label": "iv",
+      "details": [
+        "accepts: intravenous bolus, intravenous finite-duration"
+      ],
+      "annotations": [
+        {
+          "code": "model_event_dose",
+          "text": "rule rescue (event 1) gives doses of this route at times the model computes"
+        }
+      ]
+    },
+    {
+      "id": "input:extravascular",
+      "role": "input",
+      "label": "extravascular",
+      "details": [
+        "accepts: extravascular finite-duration"
+      ]
+    },
+    {
+      "id": "state:A",
+      "role": "state",
+      "label": "A",
+      "details": [
+        "d(A)/dt = -(K_i * (1.0 + C_i * select(cmp=ge, lhs=has_time_anchor(time_since(state_start, select=first, side=after, unit=h)), rhs=1.0, then=select(cmp=ge, lhs=time_since(state_start, select=first, side=after, unit=h), rhs=TRES_i, then=1.0, otherwise=0.0), otherwise=0.0)) * A)",
+        "its derivative reads the state itself"
+      ],
+      "annotations": [
+        {
+          "code": "reads_clock",
+          "text": "its equation reads time: time_since"
+        }
+      ]
+    },
+    {
+      "id": "endpoint:DV",
+      "role": "endpoint",
+      "label": "DV"
+    }
+  ],
+  "relations": [
+    {
+      "id": "input:iv->A",
+      "display_id": "I1",
+      "kind": "input",
+      "source": "input:iv",
+      "target": "state:A",
+      "provenance": "route_table",
+      "details": [
+        "from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "input:extravascular->A",
+      "display_id": "I2",
+      "kind": "input",
+      "source": "input:extravascular",
+      "target": "state:A",
+      "provenance": "route_table",
+      "details": [
+        "from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "observe:A->DV",
+      "display_id": "O1",
+      "kind": "observe",
+      "source": "state:A",
+      "target": "endpoint:DV",
+      "equation": "proportional_normal(SIGMA_PROP)",
+      "reads": [
+        "SIGMA_PROP"
+      ],
+      "provenance": "endpoint_likelihood"
+    }
+  ],
+  "omissions": [
+    {
+      "code": "generic_ode_flows_not_inferred",
+      "reason": "a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal"
+    },
+    {
+      "code": "structural_profile",
+      "reason": "individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression"
+    },
+    {
+      "code": "clocks",
+      "reason": "the model reads time through declared clocks; a node or relation whose equation reads one is annotated `reads_clock`"
+    },
+    {
+      "code": "model_events",
+      "reason": "model-triggered events are no relations: a rule's doses and resets are annotations on the input and state nodes they act on; `mantra model-events` writes their trace"
+    }
+  ]
+}

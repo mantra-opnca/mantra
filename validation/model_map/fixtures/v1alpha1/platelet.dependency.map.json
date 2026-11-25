@@ -1,0 +1,1081 @@
+{
+  "schema_version": "mantra.model-map/v1alpha1",
+  "scientific_model": "valemetostat-platelet-monitoring",
+  "semantic_hash": "e5a5cace7af543c733d0094c764b4e73e51943642e0df45c6a0465efff43693f",
+  "component": "PKPD",
+  "component_kind": "generic_ode",
+  "profile": "dependency",
+  "direction": "row_source_to_column_target",
+  "nodes": [
+    {
+      "id": "input:iv",
+      "role": "input",
+      "label": "iv",
+      "details": [
+        "accepts: intravenous bolus, intravenous finite-duration"
+      ]
+    },
+    {
+      "id": "input:extravascular",
+      "role": "input",
+      "label": "extravascular",
+      "details": [
+        "accepts: extravascular finite-duration"
+      ]
+    },
+    {
+      "id": "state:DEPOT",
+      "role": "state",
+      "label": "DEPOT",
+      "details": [
+        "d(DEPOT)/dt = -(KA_i * DEPOT)",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:CENT",
+      "role": "state",
+      "label": "CENT",
+      "details": [
+        "d(CENT)/dt = KA_i * DEPOT + (Q3 / V3) * PERIPH + (Q4 / V4) * PERIPH2 - (CL_i / V2 + Q3 / V2 + Q4 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2)",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:PERIPH",
+      "role": "state",
+      "label": "PERIPH",
+      "details": [
+        "d(PERIPH)/dt = (Q3 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2) - (Q3 / V3) * PERIPH",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:PERIPH2",
+      "role": "state",
+      "label": "PERIPH2",
+      "details": [
+        "d(PERIPH2)/dt = (Q4 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2) - (Q4 / V4) * PERIPH2",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:CIRC",
+      "role": "state",
+      "label": "CIRC",
+      "details": [
+        "initial = BASE_i",
+        "d(CIRC)/dt = (4.0 / MTT) * T3 - (4.0 / MTT) * CIRC",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:PP1",
+      "role": "state",
+      "label": "PP1",
+      "details": [
+        "initial = PP1_0",
+        "d(PP1)/dt = (4.0 / MTT) * PP1 * (1.0 - (max(CE, 1e-30) / EC501) ^ GAM1 / ((max(CE, 1e-30) / EC501) ^ GAM1 + 1.0)) * (BASE_i / CIRC) ^ GAMP_i - (4.0 / MTT) * PP1",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:PP2",
+      "role": "state",
+      "label": "PP2",
+      "details": [
+        "initial = PP2_0",
+        "d(PP2)/dt = (4.0 / MTT) * PP2 * (1.0 - (max(0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2)), 1e-30) / EC502_i) ^ GAM2 / ((max(0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2)), 1e-30) / EC502_i) ^ GAM2 + 1.0)) * (BASE_i / CIRC) ^ GAMP_i - (4.0 / MTT) * PP2",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:T1",
+      "role": "state",
+      "label": "T1",
+      "details": [
+        "initial = BASE_i",
+        "d(T1)/dt = (4.0 / MTT) * (PP1 + PP2) - (4.0 / MTT) * T1",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:T2",
+      "role": "state",
+      "label": "T2",
+      "details": [
+        "initial = BASE_i",
+        "d(T2)/dt = (4.0 / MTT) * (T1 - T2)",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:T3",
+      "role": "state",
+      "label": "T3",
+      "details": [
+        "initial = BASE_i",
+        "d(T3)/dt = (4.0 / MTT) * (T2 - T3)",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:CE",
+      "role": "state",
+      "label": "CE",
+      "details": [
+        "d(CE)/dt = (0.6931471805599453 / THALF) * (0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2)) - CE)",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "endpoint:PLT",
+      "role": "endpoint",
+      "label": "PLT"
+    }
+  ],
+  "relations": [
+    {
+      "id": "input:iv->DEPOT",
+      "display_id": "I1",
+      "kind": "input",
+      "source": "input:iv",
+      "target": "state:DEPOT",
+      "reads": [
+        "DOSE_i",
+        "D1_i",
+        "GIVEN_i"
+      ],
+      "provenance": "route_table",
+      "details": [
+        "amount = DOSE_i = select(cmp=ge, lhs=register(count), rhs=3.0, then=DOSE1 - 2.0 * STEP, otherwise=select(cmp=ge, lhs=register(count), rhs=2.0, then=DOSE1 - STEP, otherwise=DOSE1))",
+        "duration = D1_i = D1 * exp(ED1)",
+        "bioavailability = GIVEN_i = F1_i * (1.0 - register(hold)) * (1.0 - register(term))",
+        "from the dose record: rate, lag (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "input:extravascular->DEPOT",
+      "display_id": "I2",
+      "kind": "input",
+      "source": "input:extravascular",
+      "target": "state:DEPOT",
+      "reads": [
+        "DOSE_i",
+        "D1_i",
+        "GIVEN_i"
+      ],
+      "provenance": "route_table",
+      "details": [
+        "amount = DOSE_i = select(cmp=ge, lhs=register(count), rhs=3.0, then=DOSE1 - 2.0 * STEP, otherwise=select(cmp=ge, lhs=register(count), rhs=2.0, then=DOSE1 - STEP, otherwise=DOSE1))",
+        "duration = D1_i = D1 * exp(ED1)",
+        "bioavailability = GIVEN_i = F1_i * (1.0 - register(hold)) * (1.0 - register(term))",
+        "from the dose record: rate, lag (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "state_dependency:DEPOT->CENT",
+      "display_id": "P1",
+      "kind": "state_dependency",
+      "source": "state:DEPOT",
+      "target": "state:CENT",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:CENT->PERIPH",
+      "display_id": "P2",
+      "kind": "state_dependency",
+      "source": "state:CENT",
+      "target": "state:PERIPH",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:CENT->PERIPH2",
+      "display_id": "P3",
+      "kind": "state_dependency",
+      "source": "state:CENT",
+      "target": "state:PERIPH2",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:CENT->PP2",
+      "display_id": "P4",
+      "kind": "state_dependency",
+      "source": "state:CENT",
+      "target": "state:PP2",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:CENT->CE",
+      "display_id": "P5",
+      "kind": "state_dependency",
+      "source": "state:CENT",
+      "target": "state:CE",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:PERIPH->CENT",
+      "display_id": "P6",
+      "kind": "state_dependency",
+      "source": "state:PERIPH",
+      "target": "state:CENT",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:PERIPH2->CENT",
+      "display_id": "P7",
+      "kind": "state_dependency",
+      "source": "state:PERIPH2",
+      "target": "state:CENT",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:CIRC->PP1",
+      "display_id": "P8",
+      "kind": "state_dependency",
+      "source": "state:CIRC",
+      "target": "state:PP1",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:CIRC->PP2",
+      "display_id": "P9",
+      "kind": "state_dependency",
+      "source": "state:CIRC",
+      "target": "state:PP2",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "observe:CIRC->PLT",
+      "display_id": "O1",
+      "kind": "observe",
+      "source": "state:CIRC",
+      "target": "endpoint:PLT",
+      "equation": "proportional_normal(SIGMA_PROP)",
+      "reads": [
+        "SIGMA_PROP"
+      ],
+      "provenance": "endpoint_likelihood"
+    },
+    {
+      "id": "state_dependency:PP1->T1",
+      "display_id": "P10",
+      "kind": "state_dependency",
+      "source": "state:PP1",
+      "target": "state:T1",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:PP2->T1",
+      "display_id": "P11",
+      "kind": "state_dependency",
+      "source": "state:PP2",
+      "target": "state:T1",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:T1->T2",
+      "display_id": "P12",
+      "kind": "state_dependency",
+      "source": "state:T1",
+      "target": "state:T2",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:T2->T3",
+      "display_id": "P13",
+      "kind": "state_dependency",
+      "source": "state:T2",
+      "target": "state:T3",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:T3->CIRC",
+      "display_id": "P14",
+      "kind": "state_dependency",
+      "source": "state:T3",
+      "target": "state:CIRC",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:CE->PP1",
+      "display_id": "P15",
+      "kind": "state_dependency",
+      "source": "state:CE",
+      "target": "state:PP1",
+      "provenance": "derivative_reads_state"
+    }
+  ],
+  "omissions": [
+    {
+      "code": "generic_ode_flows_not_inferred",
+      "reason": "a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal"
+    },
+    {
+      "code": "dependency_profile",
+      "reason": "individual parameters are not inputs: each read names the individual parameters it passes through (`via`); `mantra model show` lists their expressions"
+    },
+    {
+      "code": "clocks",
+      "reason": "the model reads time through declared clocks; a node or relation whose equation reads one is annotated `reads_clock`"
+    },
+    {
+      "code": "model_events",
+      "reason": "model-triggered events are no relations: a rule's doses and resets are annotations on the input and state nodes they act on; `mantra model-events` writes their trace"
+    }
+  ],
+  "dependencies": {
+    "direction": "row_input_to_column_consumer",
+    "consumers": [
+      "input:iv->DEPOT",
+      "input:extravascular->DEPOT",
+      "state:DEPOT",
+      "state:CENT",
+      "state:PERIPH",
+      "state:PERIPH2",
+      "state:CIRC",
+      "observe:CIRC->PLT",
+      "state:PP1",
+      "state:PP2",
+      "state:T1",
+      "state:T2",
+      "state:T3",
+      "state:CE"
+    ],
+    "inputs": [
+      {
+        "id": "parameter:CL",
+        "role": "population_parameter",
+        "label": "CL",
+        "details": [
+          "role: structural",
+          "unit: L/h"
+        ]
+      },
+      {
+        "id": "parameter:V2",
+        "role": "population_parameter",
+        "label": "V2",
+        "details": [
+          "role: structural",
+          "unit: L"
+        ]
+      },
+      {
+        "id": "parameter:Q3",
+        "role": "population_parameter",
+        "label": "Q3",
+        "details": [
+          "role: structural",
+          "unit: L/h"
+        ]
+      },
+      {
+        "id": "parameter:V3",
+        "role": "population_parameter",
+        "label": "V3",
+        "details": [
+          "role: structural",
+          "unit: L"
+        ]
+      },
+      {
+        "id": "parameter:Q4",
+        "role": "population_parameter",
+        "label": "Q4",
+        "details": [
+          "role: structural",
+          "unit: L/h"
+        ]
+      },
+      {
+        "id": "parameter:V4",
+        "role": "population_parameter",
+        "label": "V4",
+        "details": [
+          "role: structural",
+          "unit: L"
+        ]
+      },
+      {
+        "id": "parameter:KA",
+        "role": "population_parameter",
+        "label": "KA",
+        "details": [
+          "role: structural",
+          "unit: 1/h"
+        ]
+      },
+      {
+        "id": "parameter:D1",
+        "role": "population_parameter",
+        "label": "D1",
+        "details": [
+          "role: structural",
+          "unit: h"
+        ]
+      },
+      {
+        "id": "parameter:F1",
+        "role": "population_parameter",
+        "label": "F1",
+        "details": [
+          "role: structural",
+          "unit: 1"
+        ]
+      },
+      {
+        "id": "parameter:KSS",
+        "role": "population_parameter",
+        "label": "KSS",
+        "details": [
+          "role: structural",
+          "unit: mg/L"
+        ]
+      },
+      {
+        "id": "parameter:RMAX",
+        "role": "population_parameter",
+        "label": "RMAX",
+        "details": [
+          "role: structural",
+          "unit: mg/L"
+        ]
+      },
+      {
+        "id": "parameter:BASE",
+        "role": "population_parameter",
+        "label": "BASE",
+        "details": [
+          "role: structural",
+          "unit: 10*9/L"
+        ]
+      },
+      {
+        "id": "parameter:GAMP",
+        "role": "population_parameter",
+        "label": "GAMP",
+        "details": [
+          "role: structural",
+          "unit: 1"
+        ]
+      },
+      {
+        "id": "parameter:EC501",
+        "role": "population_parameter",
+        "label": "EC501",
+        "details": [
+          "role: structural",
+          "unit: mg/L"
+        ]
+      },
+      {
+        "id": "parameter:EC502",
+        "role": "population_parameter",
+        "label": "EC502",
+        "details": [
+          "role: structural",
+          "unit: mg/L"
+        ]
+      },
+      {
+        "id": "parameter:GAM1",
+        "role": "population_parameter",
+        "label": "GAM1",
+        "details": [
+          "role: structural",
+          "unit: 1"
+        ]
+      },
+      {
+        "id": "parameter:GAM2",
+        "role": "population_parameter",
+        "label": "GAM2",
+        "details": [
+          "role: structural",
+          "unit: 1"
+        ]
+      },
+      {
+        "id": "parameter:MTT",
+        "role": "population_parameter",
+        "label": "MTT",
+        "details": [
+          "role: structural",
+          "unit: h"
+        ]
+      },
+      {
+        "id": "parameter:RATIO",
+        "role": "population_parameter",
+        "label": "RATIO",
+        "details": [
+          "role: structural",
+          "unit: 1"
+        ]
+      },
+      {
+        "id": "parameter:THALF",
+        "role": "population_parameter",
+        "label": "THALF",
+        "details": [
+          "role: structural",
+          "unit: h"
+        ]
+      },
+      {
+        "id": "parameter:DOSE1",
+        "role": "population_parameter",
+        "label": "DOSE1",
+        "details": [
+          "role: structural",
+          "unit: mg"
+        ]
+      },
+      {
+        "id": "parameter:STEP",
+        "role": "population_parameter",
+        "label": "STEP",
+        "details": [
+          "role: structural",
+          "unit: mg"
+        ]
+      },
+      {
+        "id": "parameter:SIGMA_PROP",
+        "role": "population_parameter",
+        "label": "SIGMA_PROP",
+        "details": [
+          "role: residual",
+          "unit: 1"
+        ]
+      },
+      {
+        "id": "random_effect:ETA_BASE",
+        "role": "random_effect",
+        "label": "ETA_BASE",
+        "details": [
+          "block: IIV, level: subject"
+        ]
+      },
+      {
+        "id": "random_effect:ETA_EC50",
+        "role": "random_effect",
+        "label": "ETA_EC50",
+        "details": [
+          "block: IIV, level: subject"
+        ]
+      },
+      {
+        "id": "random_effect:ETA_GAMP",
+        "role": "random_effect",
+        "label": "ETA_GAMP",
+        "details": [
+          "block: IIV, level: subject"
+        ]
+      },
+      {
+        "id": "random_effect:ECL",
+        "role": "random_effect",
+        "label": "ECL",
+        "details": [
+          "block: IIV, level: subject"
+        ]
+      },
+      {
+        "id": "random_effect:EKA",
+        "role": "random_effect",
+        "label": "EKA",
+        "details": [
+          "block: IIV, level: subject"
+        ]
+      },
+      {
+        "id": "random_effect:ERM",
+        "role": "random_effect",
+        "label": "ERM",
+        "details": [
+          "block: IIV, level: subject"
+        ]
+      },
+      {
+        "id": "random_effect:EF1",
+        "role": "random_effect",
+        "label": "EF1",
+        "details": [
+          "block: IIV, level: subject"
+        ]
+      },
+      {
+        "id": "random_effect:ED1",
+        "role": "random_effect",
+        "label": "ED1",
+        "details": [
+          "block: IIV, level: subject"
+        ]
+      }
+    ],
+    "reads": [
+      {
+        "input": "parameter:CL",
+        "consumer": "state:CENT",
+        "via": [
+          "CL_i"
+        ]
+      },
+      {
+        "input": "parameter:V2",
+        "consumer": "state:CENT"
+      },
+      {
+        "input": "parameter:V2",
+        "consumer": "state:PERIPH"
+      },
+      {
+        "input": "parameter:V2",
+        "consumer": "state:PERIPH2"
+      },
+      {
+        "input": "parameter:V2",
+        "consumer": "state:PP2"
+      },
+      {
+        "input": "parameter:V2",
+        "consumer": "state:CE"
+      },
+      {
+        "input": "parameter:Q3",
+        "consumer": "state:CENT"
+      },
+      {
+        "input": "parameter:Q3",
+        "consumer": "state:PERIPH"
+      },
+      {
+        "input": "parameter:V3",
+        "consumer": "state:CENT"
+      },
+      {
+        "input": "parameter:V3",
+        "consumer": "state:PERIPH"
+      },
+      {
+        "input": "parameter:Q4",
+        "consumer": "state:CENT"
+      },
+      {
+        "input": "parameter:Q4",
+        "consumer": "state:PERIPH2"
+      },
+      {
+        "input": "parameter:V4",
+        "consumer": "state:CENT"
+      },
+      {
+        "input": "parameter:V4",
+        "consumer": "state:PERIPH2"
+      },
+      {
+        "input": "parameter:KA",
+        "consumer": "state:DEPOT",
+        "via": [
+          "KA_i"
+        ]
+      },
+      {
+        "input": "parameter:KA",
+        "consumer": "state:CENT",
+        "via": [
+          "KA_i"
+        ]
+      },
+      {
+        "input": "parameter:D1",
+        "consumer": "input:iv->DEPOT",
+        "via": [
+          "D1_i"
+        ]
+      },
+      {
+        "input": "parameter:D1",
+        "consumer": "input:extravascular->DEPOT",
+        "via": [
+          "D1_i"
+        ]
+      },
+      {
+        "input": "parameter:F1",
+        "consumer": "input:iv->DEPOT",
+        "via": [
+          "F1_i",
+          "GIVEN_i"
+        ]
+      },
+      {
+        "input": "parameter:F1",
+        "consumer": "input:extravascular->DEPOT",
+        "via": [
+          "F1_i",
+          "GIVEN_i"
+        ]
+      },
+      {
+        "input": "parameter:KSS",
+        "consumer": "state:CENT"
+      },
+      {
+        "input": "parameter:KSS",
+        "consumer": "state:PERIPH"
+      },
+      {
+        "input": "parameter:KSS",
+        "consumer": "state:PERIPH2"
+      },
+      {
+        "input": "parameter:KSS",
+        "consumer": "state:PP2"
+      },
+      {
+        "input": "parameter:KSS",
+        "consumer": "state:CE"
+      },
+      {
+        "input": "parameter:RMAX",
+        "consumer": "state:CENT",
+        "via": [
+          "RMAX_i"
+        ]
+      },
+      {
+        "input": "parameter:RMAX",
+        "consumer": "state:PERIPH",
+        "via": [
+          "RMAX_i"
+        ]
+      },
+      {
+        "input": "parameter:RMAX",
+        "consumer": "state:PERIPH2",
+        "via": [
+          "RMAX_i"
+        ]
+      },
+      {
+        "input": "parameter:RMAX",
+        "consumer": "state:PP2",
+        "via": [
+          "RMAX_i"
+        ]
+      },
+      {
+        "input": "parameter:RMAX",
+        "consumer": "state:CE",
+        "via": [
+          "RMAX_i"
+        ]
+      },
+      {
+        "input": "parameter:BASE",
+        "consumer": "state:CIRC",
+        "via": [
+          "BASE_i"
+        ]
+      },
+      {
+        "input": "parameter:BASE",
+        "consumer": "state:PP1",
+        "via": [
+          "BASE_i",
+          "PP1_0"
+        ]
+      },
+      {
+        "input": "parameter:BASE",
+        "consumer": "state:PP2",
+        "via": [
+          "BASE_i",
+          "PP2_0"
+        ]
+      },
+      {
+        "input": "parameter:BASE",
+        "consumer": "state:T1",
+        "via": [
+          "BASE_i"
+        ]
+      },
+      {
+        "input": "parameter:BASE",
+        "consumer": "state:T2",
+        "via": [
+          "BASE_i"
+        ]
+      },
+      {
+        "input": "parameter:BASE",
+        "consumer": "state:T3",
+        "via": [
+          "BASE_i"
+        ]
+      },
+      {
+        "input": "parameter:GAMP",
+        "consumer": "state:PP1",
+        "via": [
+          "GAMP_i"
+        ]
+      },
+      {
+        "input": "parameter:GAMP",
+        "consumer": "state:PP2",
+        "via": [
+          "GAMP_i"
+        ]
+      },
+      {
+        "input": "parameter:EC501",
+        "consumer": "state:PP1"
+      },
+      {
+        "input": "parameter:EC502",
+        "consumer": "state:PP2",
+        "via": [
+          "EC502_i"
+        ]
+      },
+      {
+        "input": "parameter:GAM1",
+        "consumer": "state:PP1"
+      },
+      {
+        "input": "parameter:GAM2",
+        "consumer": "state:PP2"
+      },
+      {
+        "input": "parameter:MTT",
+        "consumer": "state:CIRC"
+      },
+      {
+        "input": "parameter:MTT",
+        "consumer": "state:PP1"
+      },
+      {
+        "input": "parameter:MTT",
+        "consumer": "state:PP2"
+      },
+      {
+        "input": "parameter:MTT",
+        "consumer": "state:T1"
+      },
+      {
+        "input": "parameter:MTT",
+        "consumer": "state:T2"
+      },
+      {
+        "input": "parameter:MTT",
+        "consumer": "state:T3"
+      },
+      {
+        "input": "parameter:RATIO",
+        "consumer": "state:PP1",
+        "via": [
+          "PP1_0"
+        ]
+      },
+      {
+        "input": "parameter:RATIO",
+        "consumer": "state:PP2",
+        "via": [
+          "PP2_0"
+        ]
+      },
+      {
+        "input": "parameter:THALF",
+        "consumer": "state:CE"
+      },
+      {
+        "input": "parameter:DOSE1",
+        "consumer": "input:iv->DEPOT",
+        "via": [
+          "DOSE_i"
+        ]
+      },
+      {
+        "input": "parameter:DOSE1",
+        "consumer": "input:extravascular->DEPOT",
+        "via": [
+          "DOSE_i"
+        ]
+      },
+      {
+        "input": "parameter:STEP",
+        "consumer": "input:iv->DEPOT",
+        "via": [
+          "DOSE_i"
+        ]
+      },
+      {
+        "input": "parameter:STEP",
+        "consumer": "input:extravascular->DEPOT",
+        "via": [
+          "DOSE_i"
+        ]
+      },
+      {
+        "input": "parameter:SIGMA_PROP",
+        "consumer": "observe:CIRC->PLT"
+      },
+      {
+        "input": "random_effect:ETA_BASE",
+        "consumer": "state:CIRC",
+        "via": [
+          "BASE_i"
+        ]
+      },
+      {
+        "input": "random_effect:ETA_BASE",
+        "consumer": "state:PP1",
+        "via": [
+          "BASE_i",
+          "PP1_0"
+        ]
+      },
+      {
+        "input": "random_effect:ETA_BASE",
+        "consumer": "state:PP2",
+        "via": [
+          "BASE_i",
+          "PP2_0"
+        ]
+      },
+      {
+        "input": "random_effect:ETA_BASE",
+        "consumer": "state:T1",
+        "via": [
+          "BASE_i"
+        ]
+      },
+      {
+        "input": "random_effect:ETA_BASE",
+        "consumer": "state:T2",
+        "via": [
+          "BASE_i"
+        ]
+      },
+      {
+        "input": "random_effect:ETA_BASE",
+        "consumer": "state:T3",
+        "via": [
+          "BASE_i"
+        ]
+      },
+      {
+        "input": "random_effect:ETA_EC50",
+        "consumer": "state:PP2",
+        "via": [
+          "EC502_i"
+        ]
+      },
+      {
+        "input": "random_effect:ETA_GAMP",
+        "consumer": "state:PP1",
+        "via": [
+          "GAMP_i"
+        ]
+      },
+      {
+        "input": "random_effect:ETA_GAMP",
+        "consumer": "state:PP2",
+        "via": [
+          "GAMP_i"
+        ]
+      },
+      {
+        "input": "random_effect:ECL",
+        "consumer": "state:CENT",
+        "via": [
+          "CL_i"
+        ]
+      },
+      {
+        "input": "random_effect:EKA",
+        "consumer": "state:DEPOT",
+        "via": [
+          "KA_i"
+        ]
+      },
+      {
+        "input": "random_effect:EKA",
+        "consumer": "state:CENT",
+        "via": [
+          "KA_i"
+        ]
+      },
+      {
+        "input": "random_effect:ERM",
+        "consumer": "state:CENT",
+        "via": [
+          "RMAX_i"
+        ]
+      },
+      {
+        "input": "random_effect:ERM",
+        "consumer": "state:PERIPH",
+        "via": [
+          "RMAX_i"
+        ]
+      },
+      {
+        "input": "random_effect:ERM",
+        "consumer": "state:PERIPH2",
+        "via": [
+          "RMAX_i"
+        ]
+      },
+      {
+        "input": "random_effect:ERM",
+        "consumer": "state:PP2",
+        "via": [
+          "RMAX_i"
+        ]
+      },
+      {
+        "input": "random_effect:ERM",
+        "consumer": "state:CE",
+        "via": [
+          "RMAX_i"
+        ]
+      },
+      {
+        "input": "random_effect:EF1",
+        "consumer": "input:iv->DEPOT",
+        "via": [
+          "F1_i",
+          "GIVEN_i"
+        ]
+      },
+      {
+        "input": "random_effect:EF1",
+        "consumer": "input:extravascular->DEPOT",
+        "via": [
+          "F1_i",
+          "GIVEN_i"
+        ]
+      },
+      {
+        "input": "random_effect:ED1",
+        "consumer": "input:iv->DEPOT",
+        "via": [
+          "D1_i"
+        ]
+      },
+      {
+        "input": "random_effect:ED1",
+        "consumer": "input:extravascular->DEPOT",
+        "via": [
+          "D1_i"
+        ]
+      }
+    ]
+  }
+}

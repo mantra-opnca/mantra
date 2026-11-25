@@ -1,0 +1,130 @@
+{
+  "schema_version": "mantra.model-map/v1alpha1",
+  "scientific_model": "clocks-one-value",
+  "semantic_hash": "53defd93cadac746090d87a4f92150abd5513e3eedc5e8a45e27c0fad34892e9",
+  "component": "PK",
+  "component_kind": "generic_ode",
+  "profile": "structural",
+  "direction": "row_source_to_column_target",
+  "nodes": [
+    {
+      "id": "input:iv",
+      "role": "input",
+      "label": "iv",
+      "details": [
+        "accepts: intravenous bolus, intravenous finite-duration"
+      ]
+    },
+    {
+      "id": "state:A",
+      "role": "state",
+      "label": "A",
+      "details": [
+        "d(A)/dt = -(K_i * A)",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:T",
+      "role": "state",
+      "label": "T",
+      "details": [
+        "d(T)/dt = 1.0"
+      ]
+    },
+    {
+      "id": "readout:TIME_GAP",
+      "role": "readout",
+      "label": "TIME_GAP",
+      "details": [
+        "TIME_GAP = time(h) - T"
+      ],
+      "annotations": [
+        {
+          "code": "reads_clock",
+          "text": "its equation reads time: time"
+        }
+      ]
+    },
+    {
+      "id": "endpoint:DV",
+      "role": "endpoint",
+      "label": "DV"
+    },
+    {
+      "id": "endpoint:GAP",
+      "role": "endpoint",
+      "label": "GAP"
+    }
+  ],
+  "relations": [
+    {
+      "id": "input:iv->A",
+      "display_id": "I1",
+      "kind": "input",
+      "source": "input:iv",
+      "target": "state:A",
+      "reads": [
+        "DOSE_i"
+      ],
+      "provenance": "route_table",
+      "details": [
+        "amount = DOSE_i = DRATE * time(h)",
+        "from the dose record: rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)"
+      ],
+      "annotations": [
+        {
+          "code": "reads_clock",
+          "text": "its equation reads time: time"
+        }
+      ]
+    },
+    {
+      "id": "observe:A->DV",
+      "display_id": "O1",
+      "kind": "observe",
+      "source": "state:A",
+      "target": "endpoint:DV",
+      "equation": "custom(SLOPE, SIG)",
+      "reads": [
+        "SLOPE",
+        "SIG"
+      ],
+      "provenance": "endpoint_likelihood"
+    },
+    {
+      "id": "derive:T->TIME_GAP",
+      "display_id": "D1",
+      "kind": "derive",
+      "source": "state:T",
+      "target": "readout:TIME_GAP",
+      "provenance": "output_reads_state"
+    },
+    {
+      "id": "observe:TIME_GAP->GAP",
+      "display_id": "O2",
+      "kind": "observe",
+      "source": "readout:TIME_GAP",
+      "target": "endpoint:GAP",
+      "equation": "additive_normal(SIGMA_GAP)",
+      "reads": [
+        "SIGMA_GAP"
+      ],
+      "provenance": "endpoint_likelihood"
+    }
+  ],
+  "omissions": [
+    {
+      "code": "generic_ode_flows_not_inferred",
+      "reason": "a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal"
+    },
+    {
+      "code": "structural_profile",
+      "reason": "individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression"
+    },
+    {
+      "code": "clocks",
+      "reason": "the model reads time through declared clocks; a node or relation whose equation reads one is annotated `reads_clock`"
+    }
+  ]
+}

@@ -1,0 +1,327 @@
+{
+  "schema_version": "mantra.model-map/v1alpha1",
+  "scientific_model": "valemetostat-platelet-monitoring",
+  "semantic_hash": "e5a5cace7af543c733d0094c764b4e73e51943642e0df45c6a0465efff43693f",
+  "component": "PKPD",
+  "component_kind": "generic_ode",
+  "profile": "structural",
+  "direction": "row_source_to_column_target",
+  "nodes": [
+    {
+      "id": "input:iv",
+      "role": "input",
+      "label": "iv",
+      "details": [
+        "accepts: intravenous bolus, intravenous finite-duration"
+      ]
+    },
+    {
+      "id": "input:extravascular",
+      "role": "input",
+      "label": "extravascular",
+      "details": [
+        "accepts: extravascular finite-duration"
+      ]
+    },
+    {
+      "id": "state:DEPOT",
+      "role": "state",
+      "label": "DEPOT",
+      "details": [
+        "d(DEPOT)/dt = -(KA_i * DEPOT)",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:CENT",
+      "role": "state",
+      "label": "CENT",
+      "details": [
+        "d(CENT)/dt = KA_i * DEPOT + (Q3 / V3) * PERIPH + (Q4 / V4) * PERIPH2 - (CL_i / V2 + Q3 / V2 + Q4 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2)",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:PERIPH",
+      "role": "state",
+      "label": "PERIPH",
+      "details": [
+        "d(PERIPH)/dt = (Q3 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2) - (Q3 / V3) * PERIPH",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:PERIPH2",
+      "role": "state",
+      "label": "PERIPH2",
+      "details": [
+        "d(PERIPH2)/dt = (Q4 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2) - (Q4 / V4) * PERIPH2",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:CIRC",
+      "role": "state",
+      "label": "CIRC",
+      "details": [
+        "initial = BASE_i",
+        "d(CIRC)/dt = (4.0 / MTT) * T3 - (4.0 / MTT) * CIRC",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:PP1",
+      "role": "state",
+      "label": "PP1",
+      "details": [
+        "initial = PP1_0",
+        "d(PP1)/dt = (4.0 / MTT) * PP1 * (1.0 - (max(CE, 1e-30) / EC501) ^ GAM1 / ((max(CE, 1e-30) / EC501) ^ GAM1 + 1.0)) * (BASE_i / CIRC) ^ GAMP_i - (4.0 / MTT) * PP1",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:PP2",
+      "role": "state",
+      "label": "PP2",
+      "details": [
+        "initial = PP2_0",
+        "d(PP2)/dt = (4.0 / MTT) * PP2 * (1.0 - (max(0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2)), 1e-30) / EC502_i) ^ GAM2 / ((max(0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2)), 1e-30) / EC502_i) ^ GAM2 + 1.0)) * (BASE_i / CIRC) ^ GAMP_i - (4.0 / MTT) * PP2",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:T1",
+      "role": "state",
+      "label": "T1",
+      "details": [
+        "initial = BASE_i",
+        "d(T1)/dt = (4.0 / MTT) * (PP1 + PP2) - (4.0 / MTT) * T1",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:T2",
+      "role": "state",
+      "label": "T2",
+      "details": [
+        "initial = BASE_i",
+        "d(T2)/dt = (4.0 / MTT) * (T1 - T2)",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:T3",
+      "role": "state",
+      "label": "T3",
+      "details": [
+        "initial = BASE_i",
+        "d(T3)/dt = (4.0 / MTT) * (T2 - T3)",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:CE",
+      "role": "state",
+      "label": "CE",
+      "details": [
+        "d(CE)/dt = (0.6931471805599453 / THALF) * (0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2)) - CE)",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "endpoint:PLT",
+      "role": "endpoint",
+      "label": "PLT"
+    }
+  ],
+  "relations": [
+    {
+      "id": "input:iv->DEPOT",
+      "display_id": "I1",
+      "kind": "input",
+      "source": "input:iv",
+      "target": "state:DEPOT",
+      "reads": [
+        "DOSE_i",
+        "D1_i",
+        "GIVEN_i"
+      ],
+      "provenance": "route_table",
+      "details": [
+        "amount = DOSE_i = select(cmp=ge, lhs=register(count), rhs=3.0, then=DOSE1 - 2.0 * STEP, otherwise=select(cmp=ge, lhs=register(count), rhs=2.0, then=DOSE1 - STEP, otherwise=DOSE1))",
+        "duration = D1_i = D1 * exp(ED1)",
+        "bioavailability = GIVEN_i = F1_i * (1.0 - register(hold)) * (1.0 - register(term))",
+        "from the dose record: rate, lag (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "input:extravascular->DEPOT",
+      "display_id": "I2",
+      "kind": "input",
+      "source": "input:extravascular",
+      "target": "state:DEPOT",
+      "reads": [
+        "DOSE_i",
+        "D1_i",
+        "GIVEN_i"
+      ],
+      "provenance": "route_table",
+      "details": [
+        "amount = DOSE_i = select(cmp=ge, lhs=register(count), rhs=3.0, then=DOSE1 - 2.0 * STEP, otherwise=select(cmp=ge, lhs=register(count), rhs=2.0, then=DOSE1 - STEP, otherwise=DOSE1))",
+        "duration = D1_i = D1 * exp(ED1)",
+        "bioavailability = GIVEN_i = F1_i * (1.0 - register(hold)) * (1.0 - register(term))",
+        "from the dose record: rate, lag (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "state_dependency:DEPOT->CENT",
+      "display_id": "P1",
+      "kind": "state_dependency",
+      "source": "state:DEPOT",
+      "target": "state:CENT",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:CENT->PERIPH",
+      "display_id": "P2",
+      "kind": "state_dependency",
+      "source": "state:CENT",
+      "target": "state:PERIPH",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:CENT->PERIPH2",
+      "display_id": "P3",
+      "kind": "state_dependency",
+      "source": "state:CENT",
+      "target": "state:PERIPH2",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:CENT->PP2",
+      "display_id": "P4",
+      "kind": "state_dependency",
+      "source": "state:CENT",
+      "target": "state:PP2",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:CENT->CE",
+      "display_id": "P5",
+      "kind": "state_dependency",
+      "source": "state:CENT",
+      "target": "state:CE",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:PERIPH->CENT",
+      "display_id": "P6",
+      "kind": "state_dependency",
+      "source": "state:PERIPH",
+      "target": "state:CENT",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:PERIPH2->CENT",
+      "display_id": "P7",
+      "kind": "state_dependency",
+      "source": "state:PERIPH2",
+      "target": "state:CENT",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:CIRC->PP1",
+      "display_id": "P8",
+      "kind": "state_dependency",
+      "source": "state:CIRC",
+      "target": "state:PP1",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:CIRC->PP2",
+      "display_id": "P9",
+      "kind": "state_dependency",
+      "source": "state:CIRC",
+      "target": "state:PP2",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "observe:CIRC->PLT",
+      "display_id": "O1",
+      "kind": "observe",
+      "source": "state:CIRC",
+      "target": "endpoint:PLT",
+      "equation": "proportional_normal(SIGMA_PROP)",
+      "reads": [
+        "SIGMA_PROP"
+      ],
+      "provenance": "endpoint_likelihood"
+    },
+    {
+      "id": "state_dependency:PP1->T1",
+      "display_id": "P10",
+      "kind": "state_dependency",
+      "source": "state:PP1",
+      "target": "state:T1",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:PP2->T1",
+      "display_id": "P11",
+      "kind": "state_dependency",
+      "source": "state:PP2",
+      "target": "state:T1",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:T1->T2",
+      "display_id": "P12",
+      "kind": "state_dependency",
+      "source": "state:T1",
+      "target": "state:T2",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:T2->T3",
+      "display_id": "P13",
+      "kind": "state_dependency",
+      "source": "state:T2",
+      "target": "state:T3",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:T3->CIRC",
+      "display_id": "P14",
+      "kind": "state_dependency",
+      "source": "state:T3",
+      "target": "state:CIRC",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "state_dependency:CE->PP1",
+      "display_id": "P15",
+      "kind": "state_dependency",
+      "source": "state:CE",
+      "target": "state:PP1",
+      "provenance": "derivative_reads_state"
+    }
+  ],
+  "omissions": [
+    {
+      "code": "generic_ode_flows_not_inferred",
+      "reason": "a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal"
+    },
+    {
+      "code": "structural_profile",
+      "reason": "individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression"
+    },
+    {
+      "code": "clocks",
+      "reason": "the model reads time through declared clocks; a node or relation whose equation reads one is annotated `reads_clock`"
+    },
+    {
+      "code": "model_events",
+      "reason": "model-triggered events are no relations: a rule's doses and resets are annotations on the input and state nodes they act on; `mantra model-events` writes their trace"
+    }
+  ]
+}

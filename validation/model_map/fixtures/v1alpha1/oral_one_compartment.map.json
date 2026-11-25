@@ -1,0 +1,113 @@
+{
+  "schema_version": "mantra.model-map/v1alpha1",
+  "scientific_model": "oral-one-compartment",
+  "semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+  "component": "PK",
+  "component_kind": "one_compartment_linear",
+  "profile": "structural",
+  "direction": "row_source_to_column_target",
+  "nodes": [
+    {
+      "id": "input:extravascular",
+      "role": "input",
+      "label": "extravascular",
+      "details": [
+        "accepts: extravascular instantaneous"
+      ]
+    },
+    {
+      "id": "state:central",
+      "role": "state",
+      "label": "central"
+    },
+    {
+      "id": "state:depot",
+      "role": "state",
+      "label": "depot"
+    },
+    {
+      "id": "readout:central_concentration",
+      "role": "readout",
+      "label": "central_concentration"
+    },
+    {
+      "id": "endpoint:DV",
+      "role": "endpoint",
+      "label": "DV"
+    },
+    {
+      "id": "sink:outside",
+      "role": "sink",
+      "label": "outside"
+    }
+  ],
+  "relations": [
+    {
+      "id": "input:extravascular->depot",
+      "display_id": "I1",
+      "kind": "input",
+      "source": "input:extravascular",
+      "target": "state:depot",
+      "provenance": "route_table",
+      "details": [
+        "from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "derive:central->central_concentration",
+      "display_id": "D1",
+      "kind": "derive",
+      "source": "state:central",
+      "target": "readout:central_concentration",
+      "equation": "central_concentration = central / V_i",
+      "reads": [
+        "V_i"
+      ],
+      "provenance": "central_concentration_prediction"
+    },
+    {
+      "id": "removal:central->outside",
+      "display_id": "R1",
+      "kind": "removal",
+      "source": "state:central",
+      "target": "sink:outside",
+      "equation": "rate = CL_i / V_i * central",
+      "reads": [
+        "CL_i",
+        "V_i"
+      ],
+      "provenance": "declared_clearance"
+    },
+    {
+      "id": "transfer:depot->central",
+      "display_id": "T1",
+      "kind": "transfer",
+      "source": "state:depot",
+      "target": "state:central",
+      "equation": "rate = Ka_i * depot",
+      "reads": [
+        "Ka_i"
+      ],
+      "provenance": "declared_absorption_rate"
+    },
+    {
+      "id": "observe:central_concentration->DV",
+      "display_id": "O1",
+      "kind": "observe",
+      "source": "readout:central_concentration",
+      "target": "endpoint:DV",
+      "equation": "combined_normal(SIGMA_ADD, SIGMA_PROP)",
+      "reads": [
+        "SIGMA_ADD",
+        "SIGMA_PROP"
+      ],
+      "provenance": "endpoint_likelihood"
+    }
+  ],
+  "omissions": [
+    {
+      "code": "structural_profile",
+      "reason": "individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression"
+    }
+  ]
+}

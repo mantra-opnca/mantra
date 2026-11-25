@@ -1,0 +1,262 @@
+{
+  "schema_version": "mantra.model-map/v1alpha1",
+  "scientific_model": "pk-oral-lagged",
+  "semantic_hash": "92d1ef7023c5845ceca85bc307c5f8d65b2df2b8962773a7f093174f8c638827",
+  "component": "PK",
+  "component_kind": "generic_ode",
+  "profile": "dependency",
+  "direction": "row_source_to_column_target",
+  "nodes": [
+    {
+      "id": "input:extravascular",
+      "role": "input",
+      "label": "extravascular",
+      "details": [
+        "accepts: extravascular instantaneous"
+      ]
+    },
+    {
+      "id": "state:central",
+      "role": "state",
+      "label": "central",
+      "details": [
+        "d(central)/dt = KA_i * depot - (CL_i / V_i) * central",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "state:depot",
+      "role": "state",
+      "label": "depot",
+      "details": [
+        "d(depot)/dt = -(KA_i * depot)",
+        "its derivative reads the state itself"
+      ]
+    },
+    {
+      "id": "readout:CP",
+      "role": "readout",
+      "label": "CP",
+      "details": [
+        "CP = central / V_i"
+      ]
+    },
+    {
+      "id": "endpoint:CONC",
+      "role": "endpoint",
+      "label": "CONC"
+    }
+  ],
+  "relations": [
+    {
+      "id": "input:extravascular->depot",
+      "display_id": "I1",
+      "kind": "input",
+      "source": "input:extravascular",
+      "target": "state:depot",
+      "reads": [
+        "ALAG_i"
+      ],
+      "provenance": "route_table",
+      "details": [
+        "lag = ALAG_i = ALAG * exp(ETA_ALAG)",
+        "from the dose record: amount, bioavailability (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "derive:central->CP",
+      "display_id": "D1",
+      "kind": "derive",
+      "source": "state:central",
+      "target": "readout:CP",
+      "provenance": "output_reads_state"
+    },
+    {
+      "id": "state_dependency:depot->central",
+      "display_id": "P1",
+      "kind": "state_dependency",
+      "source": "state:depot",
+      "target": "state:central",
+      "provenance": "derivative_reads_state"
+    },
+    {
+      "id": "observe:CP->CONC",
+      "display_id": "O1",
+      "kind": "observe",
+      "source": "readout:CP",
+      "target": "endpoint:CONC",
+      "equation": "proportional_normal(SIGMA_CONC)",
+      "reads": [
+        "SIGMA_CONC"
+      ],
+      "provenance": "endpoint_likelihood"
+    }
+  ],
+  "omissions": [
+    {
+      "code": "generic_ode_flows_not_inferred",
+      "reason": "a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal"
+    },
+    {
+      "code": "dependency_profile",
+      "reason": "individual parameters are not inputs: each read names the individual parameters it passes through (`via`); `mantra model show` lists their expressions"
+    }
+  ],
+  "dependencies": {
+    "direction": "row_input_to_column_consumer",
+    "consumers": [
+      "input:extravascular->depot",
+      "state:central",
+      "state:depot",
+      "readout:CP",
+      "observe:CP->CONC"
+    ],
+    "inputs": [
+      {
+        "id": "parameter:CL",
+        "role": "population_parameter",
+        "label": "CL",
+        "details": [
+          "role: structural",
+          "unit: L/h"
+        ]
+      },
+      {
+        "id": "parameter:V",
+        "role": "population_parameter",
+        "label": "V",
+        "details": [
+          "role: structural",
+          "unit: L"
+        ]
+      },
+      {
+        "id": "parameter:KA",
+        "role": "population_parameter",
+        "label": "KA",
+        "details": [
+          "role: structural",
+          "unit: 1/h"
+        ]
+      },
+      {
+        "id": "parameter:ALAG",
+        "role": "population_parameter",
+        "label": "ALAG",
+        "details": [
+          "role: structural",
+          "unit: h"
+        ]
+      },
+      {
+        "id": "parameter:SIGMA_CONC",
+        "role": "population_parameter",
+        "label": "SIGMA_CONC",
+        "details": [
+          "role: residual",
+          "unit: 1"
+        ]
+      },
+      {
+        "id": "random_effect:ETA_CL",
+        "role": "random_effect",
+        "label": "ETA_CL",
+        "details": [
+          "block: IIV, level: subject"
+        ]
+      },
+      {
+        "id": "random_effect:ETA_V",
+        "role": "random_effect",
+        "label": "ETA_V",
+        "details": [
+          "block: IIV, level: subject"
+        ]
+      },
+      {
+        "id": "random_effect:ETA_ALAG",
+        "role": "random_effect",
+        "label": "ETA_ALAG",
+        "details": [
+          "block: IIV, level: subject"
+        ]
+      }
+    ],
+    "reads": [
+      {
+        "input": "parameter:CL",
+        "consumer": "state:central",
+        "via": [
+          "CL_i"
+        ]
+      },
+      {
+        "input": "parameter:V",
+        "consumer": "state:central",
+        "via": [
+          "V_i"
+        ]
+      },
+      {
+        "input": "parameter:V",
+        "consumer": "readout:CP",
+        "via": [
+          "V_i"
+        ]
+      },
+      {
+        "input": "parameter:KA",
+        "consumer": "state:central",
+        "via": [
+          "KA_i"
+        ]
+      },
+      {
+        "input": "parameter:KA",
+        "consumer": "state:depot",
+        "via": [
+          "KA_i"
+        ]
+      },
+      {
+        "input": "parameter:ALAG",
+        "consumer": "input:extravascular->depot",
+        "via": [
+          "ALAG_i"
+        ]
+      },
+      {
+        "input": "parameter:SIGMA_CONC",
+        "consumer": "observe:CP->CONC"
+      },
+      {
+        "input": "random_effect:ETA_CL",
+        "consumer": "state:central",
+        "via": [
+          "CL_i"
+        ]
+      },
+      {
+        "input": "random_effect:ETA_V",
+        "consumer": "state:central",
+        "via": [
+          "V_i"
+        ]
+      },
+      {
+        "input": "random_effect:ETA_V",
+        "consumer": "readout:CP",
+        "via": [
+          "V_i"
+        ]
+      },
+      {
+        "input": "random_effect:ETA_ALAG",
+        "consumer": "input:extravascular->depot",
+        "via": [
+          "ALAG_i"
+        ]
+      }
+    ]
+  }
+}

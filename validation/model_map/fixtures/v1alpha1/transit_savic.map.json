@@ -1,0 +1,160 @@
+{
+  "schema_version": "mantra.model-map/v1alpha1",
+  "scientific_model": "two-compartment-transit-savic",
+  "semantic_hash": "8d376ca773713a37576ef704a07cd1f1fbbf03c49f54b088d0ec89da028caf9c",
+  "component": "PK",
+  "component_kind": "transit_absorption_linear",
+  "profile": "structural",
+  "direction": "row_source_to_column_target",
+  "nodes": [
+    {
+      "id": "input:iv",
+      "role": "input",
+      "label": "iv",
+      "details": [
+        "accepts: intravenous bolus"
+      ]
+    },
+    {
+      "id": "input:extravascular",
+      "role": "input",
+      "label": "extravascular",
+      "details": [
+        "accepts: extravascular instantaneous"
+      ]
+    },
+    {
+      "id": "state:central",
+      "role": "state",
+      "label": "central"
+    },
+    {
+      "id": "state:peripheral_1",
+      "role": "state",
+      "label": "peripheral_1"
+    },
+    {
+      "id": "readout:central_concentration",
+      "role": "readout",
+      "label": "central_concentration"
+    },
+    {
+      "id": "endpoint:DV",
+      "role": "endpoint",
+      "label": "DV"
+    },
+    {
+      "id": "sink:outside",
+      "role": "sink",
+      "label": "outside"
+    }
+  ],
+  "relations": [
+    {
+      "id": "input:iv->central",
+      "display_id": "I1",
+      "kind": "input",
+      "source": "input:iv",
+      "target": "state:central",
+      "equation": "closed-form transit absorption history (rate = KTR_i, n = NN_i)",
+      "reads": [
+        "KTR_i",
+        "NN_i"
+      ],
+      "provenance": "absorption_history",
+      "details": [
+        "from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "input:extravascular->central",
+      "display_id": "I2",
+      "kind": "input",
+      "source": "input:extravascular",
+      "target": "state:central",
+      "equation": "closed-form transit absorption history (rate = KTR_i, n = NN_i)",
+      "reads": [
+        "KTR_i",
+        "NN_i"
+      ],
+      "provenance": "absorption_history",
+      "details": [
+        "from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "transfer:central->peripheral_1",
+      "display_id": "T1",
+      "kind": "transfer",
+      "source": "state:central",
+      "target": "state:peripheral_1",
+      "equation": "rate = Q_i / V_i * central",
+      "reads": [
+        "Q_i",
+        "V_i"
+      ],
+      "provenance": "declared_peripheral"
+    },
+    {
+      "id": "derive:central->central_concentration",
+      "display_id": "D1",
+      "kind": "derive",
+      "source": "state:central",
+      "target": "readout:central_concentration",
+      "equation": "central_concentration = central / V_i",
+      "reads": [
+        "V_i"
+      ],
+      "provenance": "central_concentration_prediction"
+    },
+    {
+      "id": "removal:central->outside",
+      "display_id": "R1",
+      "kind": "removal",
+      "source": "state:central",
+      "target": "sink:outside",
+      "equation": "rate = CL_i / V_i * central",
+      "reads": [
+        "CL_i",
+        "V_i"
+      ],
+      "provenance": "declared_clearance"
+    },
+    {
+      "id": "transfer:peripheral_1->central",
+      "display_id": "T2",
+      "kind": "transfer",
+      "source": "state:peripheral_1",
+      "target": "state:central",
+      "equation": "rate = Q_i / V2_i * peripheral_1",
+      "reads": [
+        "Q_i",
+        "V2_i"
+      ],
+      "provenance": "declared_peripheral"
+    },
+    {
+      "id": "observe:central_concentration->DV",
+      "display_id": "O1",
+      "kind": "observe",
+      "source": "readout:central_concentration",
+      "target": "endpoint:DV",
+      "equation": "combined_normal(SIGMA_ADD, SIGMA_PROP)",
+      "reads": [
+        "SIGMA_ADD",
+        "SIGMA_PROP"
+      ],
+      "provenance": "endpoint_likelihood"
+    }
+  ],
+  "omissions": [
+    {
+      "code": "absorption_history_not_addressable",
+      "reason": "the closed-form absorption history is dose-history state, not addressable compartments: it is an input relation into the compartment it feeds, never nodes"
+    },
+    {
+      "code": "structural_profile",
+      "reason": "individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression"
+    }
+  ]
+}

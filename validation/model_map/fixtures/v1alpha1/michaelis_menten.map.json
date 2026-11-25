@@ -1,0 +1,96 @@
+{
+  "schema_version": "mantra.model-map/v1alpha1",
+  "scientific_model": "one-compartment-michaelis-menten-multi-dose",
+  "semantic_hash": "4d8f599d491c0e6479afdfdec2b7cb5495746f155616f9c3750c08c40b84191e",
+  "component": "PK",
+  "component_kind": "one_compartment_michaelis_menten",
+  "profile": "structural",
+  "direction": "row_source_to_column_target",
+  "nodes": [
+    {
+      "id": "input:iv",
+      "role": "input",
+      "label": "iv",
+      "details": [
+        "accepts: intravenous bolus"
+      ]
+    },
+    {
+      "id": "state:central",
+      "role": "state",
+      "label": "central"
+    },
+    {
+      "id": "readout:central_concentration",
+      "role": "readout",
+      "label": "central_concentration"
+    },
+    {
+      "id": "endpoint:DV",
+      "role": "endpoint",
+      "label": "DV"
+    },
+    {
+      "id": "sink:outside",
+      "role": "sink",
+      "label": "outside"
+    }
+  ],
+  "relations": [
+    {
+      "id": "input:iv->central",
+      "display_id": "I1",
+      "kind": "input",
+      "source": "input:iv",
+      "target": "state:central",
+      "provenance": "route_table",
+      "details": [
+        "from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)"
+      ]
+    },
+    {
+      "id": "derive:central->central_concentration",
+      "display_id": "D1",
+      "kind": "derive",
+      "source": "state:central",
+      "target": "readout:central_concentration",
+      "equation": "central_concentration = central / V_i",
+      "reads": [
+        "V_i"
+      ],
+      "provenance": "central_concentration_prediction"
+    },
+    {
+      "id": "removal:central->outside",
+      "display_id": "R1",
+      "kind": "removal",
+      "source": "state:central",
+      "target": "sink:outside",
+      "equation": "michaelis_menten(vmax = Vmax_i, km = Km_i, volume = V_i)",
+      "reads": [
+        "Vmax_i",
+        "Km_i",
+        "V_i"
+      ],
+      "provenance": "declared_elimination"
+    },
+    {
+      "id": "observe:central_concentration->DV",
+      "display_id": "O1",
+      "kind": "observe",
+      "source": "readout:central_concentration",
+      "target": "endpoint:DV",
+      "equation": "additive_normal(SIGMA_ADD)",
+      "reads": [
+        "SIGMA_ADD"
+      ],
+      "provenance": "endpoint_likelihood"
+    }
+  ],
+  "omissions": [
+    {
+      "code": "structural_profile",
+      "reason": "individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression"
+    }
+  ]
+}

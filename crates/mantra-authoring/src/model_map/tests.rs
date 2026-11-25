@@ -364,6 +364,9 @@ fn lanes_are_in_role_order_and_states_in_the_plan_s_order() {
     assert_eq!(
         node_ids(&map),
         [
+            "dose_modifier:amount",
+            "dose_modifier:lag",
+            "dose_modifier:bioavailability",
             "input:extravascular",
             "state:central",
             "state:depot",
@@ -375,6 +378,9 @@ fn lanes_are_in_role_order_and_states_in_the_plan_s_order() {
     assert_eq!(
         ids(&map),
         [
+            "modify:amount->extravascular",
+            "modify:lag->extravascular",
+            "modify:bioavailability->extravascular",
             "input:extravascular->depot",
             "derive:central->central_concentration",
             "removal:central->outside",
@@ -532,6 +538,7 @@ fn every_fixture_that_compiles_projects_to_a_consistent_map() {
             let role = |id: &str| map.nodes[map.index_of(id).unwrap()].role;
             let (from, to) = (role(&relation.source), role(&relation.target));
             let expected = match relation.kind {
+                RelationKind::Modify => (NodeRole::DoseModifier, NodeRole::Input),
                 RelationKind::Input => (NodeRole::Input, NodeRole::State),
                 RelationKind::Transfer | RelationKind::StateDependency => {
                     (NodeRole::State, NodeRole::State)
@@ -575,6 +582,45 @@ fn every_fixture_that_compiles_projects_to_a_consistent_map() {
             "{name}"
         );
         assert!(endpoints > 0, "{name}");
+        // A dose modifier has an equation, a provenance and only `modify` relations, at least one;
+        // no other node has an equation; every route is modified (its amount at least).
+        for node in &map.nodes {
+            let out: Vec<&MapRelation> = map
+                .relations
+                .iter()
+                .filter(|r| r.source == node.id)
+                .collect();
+            if node.role == NodeRole::DoseModifier {
+                assert!(
+                    node.equation.is_some() && node.provenance.is_some(),
+                    "{name}"
+                );
+                assert!(!out.is_empty(), "{name}: {} modifies nothing", node.id);
+                assert!(out.iter().all(|r| r.kind == RelationKind::Modify), "{name}");
+            } else {
+                assert!(node.equation.is_none() && node.reads.is_empty(), "{name}");
+            }
+            if node.role == NodeRole::Input {
+                assert!(
+                    map.relations
+                        .iter()
+                        .any(|r| r.target == node.id && r.kind == RelationKind::Modify),
+                    "{name}: {} has no modifier",
+                    node.id
+                );
+            }
+        }
+        // A map is the map its tables were printed from, under either profile, and reads back.
+        let dependency = project_with(&package, Profile::Dependency).unwrap();
+        for map in [&map, &dependency] {
+            assert_eq!(&map_of_tables(tables(map)).unwrap(), map, "{name}");
+            for bytes in [
+                serde_json::to_vec(map).unwrap(),
+                serde_json::to_vec(&tables(map)).unwrap(),
+            ] {
+                assert_eq!(&read(&bytes).unwrap(), map, "{name}");
+            }
+        }
         for width in [100, 20] {
             let text = render(&map, Charset::Ascii, width);
             assert!(text.is_ascii(), "{name}");
@@ -672,8 +718,8 @@ fn a_matrix_wider_than_the_page_is_tiled_in_matrix_order_and_reads_back_to_the_s
         assert_eq!(
             headers,
             [
-                "tile 1 of 2: columns 1-10 (next: tile 2, columns 11-14)",
-                "tile 2 of 2: columns 11-14 (previous: tile 1, columns 1-10)",
+                "tile 1 of 2: columns 1-10 (next: tile 2, columns 11-19)",
+                "tile 2 of 2: columns 11-19 (previous: tile 1, columns 1-10)",
             ]
         );
         let matrix = &text[..text.find("\nnodes:\n").unwrap()];
@@ -863,56 +909,163 @@ fn a_generic_ode_s_derivatives_and_outputs_are_consumers_and_levels_and_covariat
     assert!(covariates.windows(2).all(|w| w[0] < w[1]), "{covariates:?}");
 }
 
-#[test]
-fn an_input_relation_carries_its_dose_modifiers_with_their_expressions() {
-    let map = map_of("validation/model_composition/fixtures/pk_oral_lagged.model.json");
-    let input = relation(&map, "input:extravascular->depot");
-    assert_eq!(input.details[0], "lag = ALAG_i = ALAG * exp(ETA_ALAG)");
-    assert!(input.details[1].starts_with("from the dose record: amount, bioavailability"));
-    assert!(input.reads.contains(&"ALAG_i".to_string()));
+fn node<'a>(map: &'a ModelMap, id: &str) -> &'a MapNode {
+    map.nodes
+        .iter()
+        .find(|n| n.id == id)
+        .unwrap_or_else(|| panic!("no node {id} among {:?}", node_ids(map)))
+}
 
-    let map = map_of("fixtures/mammillary_complex_transit_late_depot.model.json");
-    let late = relation(&map, "input:extravascular->depot_1");
-    assert!(
-        late.details.iter().any(|d| d.starts_with(
-            "release window: its share enters at a constant rate over duration = D_LATE_i"
-        )),
-        "{:?}",
-        late.details
+#[test]
+fn every_dose_quantity_a_route_reads_is_a_modifier_node_with_its_expression() {
+    // A model-supplied lag: its expression, the individual parameter it names, and a `modify`
+    // relation from its row into the input node's column. The input relation keeps no read of it.
+    let map = map_of("validation/model_composition/fixtures/pk_oral_lagged.model.json");
+    let lag = node(&map, "dose_modifier:lag");
+    assert_eq!(lag.role, NodeRole::DoseModifier);
+    assert_eq!(
+        lag.equation.as_deref(),
+        Some("lag = ALAG_i = ALAG * exp(ETA_ALAG)")
     );
-    assert!(late.reads.contains(&"LAG_LATE_i".to_string()));
-    let history = relation(&map, "input:extravascular->central");
+    assert_eq!(lag.reads, ["ALAG_i"]);
+    assert_eq!(lag.provenance.as_deref(), Some("model_supplied"));
+    let modify = relation(&map, "modify:lag->extravascular");
+    assert_eq!(modify.source, lag.id);
+    assert_eq!(modify.target, "input:extravascular");
+    let (row, column) = (
+        map.index_of(&modify.source).unwrap(),
+        map.index_of(&modify.target).unwrap(),
+    );
+    assert!(map.cells()[&(row, column)].contains(&modify.display_id));
+    assert!(modify.display_id.starts_with('M'));
+    assert!(relation(&map, "input:extravascular->depot")
+        .reads
+        .is_empty());
+    // What the record supplies is a node too, with the default the engine takes.
+    let amount = node(&map, "dose_modifier:amount");
+    assert_eq!(
+        amount.equation.as_deref(),
+        Some("amount from the dose record")
+    );
+    assert_eq!(amount.provenance.as_deref(), Some("dose_record"));
+    assert!(amount.reads.is_empty());
+    assert_eq!(
+        node(&map, "dose_modifier:bioavailability")
+            .equation
+            .as_deref(),
+        Some("bioavailability from the dose record (1 where it gives none)")
+    );
+
+    // A depot's release window modifies that depot's share alone and says so; a quantity every
+    // landing shares is one node with one relation.
+    let map = map_of("fixtures/mammillary_complex_transit_late_depot.model.json");
+    let release = node(&map, "dose_modifier:depot_1.release");
     assert!(
-        history
+        release
             .equation
             .as_deref()
             .unwrap()
-            .starts_with("closed-form transit absorption history"),
+            .starts_with("its share enters at a constant rate over duration = D_LATE_i = "),
         "{:?}",
-        history.equation
+        release.equation
     );
-
-    let map = map_of("validation/model_events/fixtures/platelet.model.json");
-    let iv = relation(&map, "input:iv->DEPOT");
-    assert!(iv
-        .details
-        .iter()
-        .any(|d| d.starts_with("amount = DOSE_i = ")));
-    assert!(iv
-        .details
-        .iter()
-        .any(|d| d.starts_with("bioavailability = GIVEN_i = ")));
-    // Every detail is in the text ledger.
-    let text = render(&map, Charset::Ascii, 200);
-    for detail in &iv.details {
-        assert!(text.contains(detail.as_str()), "{detail}");
-    }
-    // Only a route that takes a finite-duration dose lists a rate or a duration from the record.
-    let oral = map_of("fixtures/one_compartment_oral.model.json");
+    assert_eq!(release.reads, ["D_LATE_i", "LAG_LATE_i"]);
+    assert_eq!(release.provenance.as_deref(), Some("depot_release"));
     assert_eq!(
-        relation(&oral, "input:extravascular->depot").details,
-        ["from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)"]
+        release.details,
+        ["modifies the doses of extravascular that land in depot_1"]
     );
+    let amount = node(&map, "dose_modifier:amount");
+    assert!(amount.details.is_empty(), "{:?}", amount.details);
+    assert_eq!(
+        of_kind(&map, RelationKind::Modify)
+            .iter()
+            .filter(|r| r.source == amount.id)
+            .count(),
+        1
+    );
+    let history = relation(&map, "input:extravascular->central");
+    assert!(history
+        .equation
+        .as_deref()
+        .unwrap()
+        .starts_with("closed-form transit absorption history"));
+    assert_eq!(history.reads, ["F_TRANSIT_i"]);
+
+    // Model-supplied amount and bioavailability; a route that takes a finite-duration dose reads
+    // a duration (here the model's) and a rate (here the record's).
+    let map = map_of("validation/model_events/fixtures/platelet.model.json");
+    assert!(node(&map, "dose_modifier:amount")
+        .equation
+        .as_deref()
+        .unwrap()
+        .starts_with("amount = DOSE_i = "));
+    assert!(node(&map, "dose_modifier:bioavailability")
+        .equation
+        .as_deref()
+        .unwrap()
+        .starts_with("bioavailability = GIVEN_i = "));
+    assert_eq!(
+        node(&map, "dose_modifier:rate").equation.as_deref(),
+        Some("rate from the dose record")
+    );
+    // Every modifier's equation is in the text ledger, on its node's line.
+    let text = render(&map, Charset::Ascii, 200);
+    for modifier in map
+        .nodes
+        .iter()
+        .filter(|n| n.role == NodeRole::DoseModifier)
+    {
+        let line = text
+            .lines()
+            .find(|l| l.contains(&format!("[M]  {}", modifier.id)))
+            .unwrap_or_else(|| panic!("{} is not in the ledger", modifier.id));
+        assert!(
+            line.ends_with(modifier.equation.as_deref().unwrap()),
+            "{line}"
+        );
+    }
+    // Only a route that takes a finite-duration dose reads a rate or a duration.
+    let oral = map_of("fixtures/one_compartment_oral.model.json");
+    let slots: Vec<&str> = oral
+        .nodes
+        .iter()
+        .filter(|n| n.role == NodeRole::DoseModifier)
+        .map(|n| n.label.as_str())
+        .collect();
+    assert_eq!(slots, ["amount", "lag", "bioavailability"]);
+}
+
+#[test]
+fn a_dose_modifier_is_a_consumer_of_the_dependency_profile() {
+    let package = package_of(document(
+        "validation/model_composition/fixtures/pk_oral_lagged.model.json",
+    ));
+    let map = project_with(&package, Profile::Dependency).unwrap();
+    let profile = map.dependencies.as_ref().unwrap();
+    let lag = "dose_modifier:lag";
+    // The first consumer: the modifier lane is the first of the matrix.
+    assert_eq!(profile.consumers[0], lag);
+    let reads: BTreeSet<(&str, Vec<String>)> = profile
+        .reads
+        .iter()
+        .filter(|r| r.consumer == lag)
+        .map(|r| (r.input.as_str(), r.via.clone()))
+        .collect();
+    assert_eq!(
+        reads,
+        [
+            ("parameter:ALAG", vec!["ALAG_i".to_string()]),
+            ("random_effect:ETA_ALAG", vec!["ALAG_i".to_string()]),
+        ]
+        .into_iter()
+        .collect()
+    );
+    // Nothing reads the lag through the input relation any more.
+    assert!(!profile
+        .consumers
+        .iter()
+        .any(|c| c.starts_with("input:extravascular->")));
 }
 
 #[test]
@@ -939,8 +1092,10 @@ fn model_events_clocks_and_processed_values_are_annotations_never_relations() {
     let map = map_of("validation/clocks/fixtures/one_value.model.json");
     let readout = &map.nodes[map.index_of("readout:TIME_GAP").unwrap()];
     assert_eq!(readout.annotations[0].code, "reads_clock");
-    let dose = relation(&map, "input:iv->A");
+    // The dose amount reads the clock: its modifier node carries it, not the input relation.
+    let dose = node(&map, "dose_modifier:amount");
     assert!(dose.annotations.iter().any(|x| x.code == "reads_clock"));
+    assert!(relation(&map, "input:iv->A").annotations.is_empty());
     let text = render(&map, Charset::Ascii, 200);
     for annotation in readout.annotations.iter().chain(&dose.annotations) {
         let line = format!("{}: {}", annotation.code, annotation.text);
@@ -1019,8 +1174,17 @@ fn the_tables_hold_every_row_of_the_map_with_ids_as_join_keys() {
     for r in &t.relations {
         assert!(nodes.contains(r.source.as_str()) && nodes.contains(r.target.as_str()));
     }
-    let details: usize = map.relations.iter().map(|r| r.details.len()).sum();
-    assert_eq!(t.relation_details.len(), details);
+    let details: usize = map.nodes.iter().map(|n| n.details.len()).sum();
+    assert_eq!(t.node_details.len(), details);
+    let node_reads: usize = map.nodes.iter().map(|n| n.reads.len()).sum();
+    assert_eq!(t.node_reads.len(), node_reads);
+    // A dose modifier's row carries its equation and provenance; no other row does.
+    for (row, node) in t.nodes.iter().zip(&map.nodes) {
+        assert_eq!(row.equation, node.equation);
+        assert_eq!(row.provenance, node.provenance);
+        assert_eq!(row.role == "dose_modifier", row.equation.is_some());
+    }
+    assert!(t.node_reads.iter().any(|r| r.id == "D_LATE_i"));
     let reads: usize = map.relations.iter().map(|r| r.reads.len()).sum();
     assert_eq!(t.relation_reads.len(), reads);
     let profile = map.dependencies.as_ref().unwrap();
@@ -1094,4 +1258,623 @@ fn the_dependency_matrix_reads_back_from_the_text_at_every_width() {
         }
         assert_eq!(shown, expected, "width {width}");
     }
+}
+
+/// The committed v1alpha1 documents (`validation/model_map/fixtures/v1alpha1/`, printed by the
+/// binary before v1alpha2): each fixture's map under both profiles, and two fixtures' tables.
+fn v1alpha1_index() -> Vec<Value> {
+    let index: Value = serde_json::from_slice(&fixture(
+        "validation/model_map/fixtures/v1alpha1/index.json",
+    ))
+    .unwrap();
+    index["fixtures"].as_array().unwrap().clone()
+}
+
+fn v1alpha1_document(file: &str) -> Value {
+    serde_json::from_slice(&fixture(&format!(
+        "validation/model_map/fixtures/v1alpha1/{file}"
+    )))
+    .unwrap()
+}
+
+#[test]
+fn a_v1alpha1_map_migrates_to_the_v1alpha2_map_of_the_same_model() {
+    let mut details = 0;
+    let mut tables_read = 0;
+    for entry in v1alpha1_index() {
+        let model = entry["model"].as_str().unwrap();
+        let package = package_of(document(model));
+        let mut documents = vec![
+            (entry["map"].as_str().unwrap(), Profile::Structural),
+            (entry["dependency"].as_str().unwrap(), Profile::Dependency),
+        ];
+        if let Some(file) = entry["tables"].as_str() {
+            documents.push((file, Profile::Dependency));
+            tables_read += 1;
+        }
+        for (file, profile) in documents {
+            let old = v1alpha1_document(file);
+            assert!(old["schema_version"]
+                .as_str()
+                .unwrap()
+                .ends_with("/v1alpha1"));
+            details += old["relations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| r["details"].as_array().map_or(0, Vec::len))
+                .sum::<usize>()
+                + old["relation_details"].as_array().map_or(0, Vec::len);
+            let migrated =
+                read(&serde_json::to_vec(&old).unwrap()).unwrap_or_else(|e| panic!("{file}: {e}"));
+            let projected = project_with(&package, profile).unwrap();
+            if migrated != projected {
+                let (a, b) = (
+                    serde_json::to_value(&migrated).unwrap(),
+                    serde_json::to_value(&projected).unwrap(),
+                );
+                panic!(
+                    "{file}: the migration differs at {}",
+                    first_difference(&a, &b, "")
+                );
+            }
+        }
+    }
+    // The documents carry the detail lines the migration turns into nodes.
+    assert!(details > 30, "{details}");
+    assert_eq!(tables_read, 2);
+}
+
+/// Where two JSON values first differ, as a path with both values.
+fn first_difference(a: &Value, b: &Value, at: &str) -> String {
+    match (a, b) {
+        (Value::Object(x), Value::Object(y)) => {
+            for key in x.keys().chain(y.keys()) {
+                let (u, v) = (&x.get(key), &y.get(key));
+                if u != v {
+                    return match (u, v) {
+                        (Some(u), Some(v)) => first_difference(u, v, &format!("{at}.{key}")),
+                        _ => format!("{at}.{key}: {u:?} / {v:?}"),
+                    };
+                }
+            }
+            String::new()
+        }
+        (Value::Array(x), Value::Array(y)) if x.len() == y.len() => x
+            .iter()
+            .zip(y)
+            .enumerate()
+            .find(|(_, (u, v))| u != v)
+            .map(|(i, (u, v))| first_difference(u, v, &format!("{at}[{i}]")))
+            .unwrap_or_default(),
+        _ => format!("{at}: {a} / {b}"),
+    }
+}
+
+fn complex_v1alpha1(profile: &str) -> Value {
+    let entry = v1alpha1_index()
+        .into_iter()
+        .find(|e| e["name"] == "mammillary_complex")
+        .unwrap();
+    v1alpha1_document(entry[profile].as_str().unwrap())
+}
+
+fn refusal(document: &Value) -> String {
+    read(&serde_json::to_vec(document).unwrap()).unwrap_err()
+}
+
+#[test]
+fn a_v1alpha1_document_that_does_not_say_who_reads_what_is_refused_by_name() {
+    // The late depot's relation reads its fraction itself and its release window through a
+    // modifier: an annotation on it could be either's.
+    let mut old = complex_v1alpha1("map");
+    let late = old["relations"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|r| r["id"] == "input:extravascular->depot_1")
+        .unwrap();
+    late["annotations"] = serde_json::json!([{"code": "reads_clock", "text": "t"}]);
+    let error = refusal(&old);
+    assert!(error.contains("does not say which"), "{error}");
+
+    // A read through the fraction and the release window at once cannot be split.
+    let mut old = complex_v1alpha1("dependency");
+    let read = old["dependencies"]["reads"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|r| r["consumer"] == "input:extravascular->depot_1")
+        .expect("the late depot's relation reads an input");
+    read["via"] = serde_json::json!(["D_LATE_i", "F_LATE_i"]);
+    let error = refusal(&old);
+    assert!(
+        error.contains("passes through 2 of its quantities"),
+        "{error}"
+    );
+    // ... and one no quantity reaches is no read of the relation.
+    read_mut(&mut old)["via"] = serde_json::json!(["NOT_A_PARAMETER"]);
+    let error = refusal(&old);
+    assert!(
+        error.contains("passes through 0 of its quantities"),
+        "{error}"
+    );
+
+    // A detail line that is no dose modifier, or a detail on another kind of relation.
+    for (index, line) in [
+        (0, "a line the projection never wrote"),
+        (0, "from the dose record: amount (no default stated)"),
+        (0, "release window: over a day"),
+        (0, "two words = x"),
+    ] {
+        let mut old = complex_v1alpha1("map");
+        old["relations"][index]["details"] = serde_json::json!([line]);
+        let error = refusal(&old);
+        assert!(
+            error.contains("is no dose modifier this reader knows"),
+            "{error}"
+        );
+    }
+    let mut old = complex_v1alpha1("map");
+    let transfer = old["relations"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|r| r["kind"] == "transfer")
+        .unwrap();
+    transfer["details"] = serde_json::json!(["lag = 1"]);
+    assert!(refusal(&old).contains("only an input relation's dose modifiers"));
+    // A v1alpha2 role or kind is no v1alpha1 one.
+    let mut old = complex_v1alpha1("map");
+    old["nodes"][0]["role"] = serde_json::json!("dose_modifier");
+    assert!(refusal(&old).starts_with("not a mantra.model-map/v1alpha1 document"));
+    let old = complex_v1alpha1("map");
+    let wrong: v1alpha1::ModelMap = serde_json::from_value(old).unwrap();
+    let mut renamed = wrong.clone();
+    renamed.schema_version = SCHEMA_VERSION.to_string();
+    assert!(v1alpha1::migrate(renamed)
+        .unwrap_err()
+        .contains("is not mantra.model-map/v1alpha1"));
+}
+
+fn read_mut(old: &mut Value) -> &mut Value {
+    old["dependencies"]["reads"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|r| r["consumer"] == "input:extravascular->depot_1")
+        .unwrap()
+}
+
+#[test]
+fn a_document_the_reader_does_not_know_or_that_names_what_it_lacks_is_refused() {
+    let map = project_with(
+        &package_of(document(
+            "fixtures/mammillary_complex_transit_late_depot.model.json",
+        )),
+        Profile::Dependency,
+    )
+    .unwrap();
+    assert!(read(b"not json")
+        .unwrap_err()
+        .starts_with("a model map document is JSON"));
+    let error = read(br#"{"schema_version": "mantra.model-map/v0"}"#).unwrap_err();
+    assert!(error.contains("no model map this reader knows"), "{error}");
+    assert!(error.contains("mantra.model-map/v1alpha1"), "{error}");
+    assert!(read(br#"{"schema_version": "mantra.model-map/v1alpha2"}"#)
+        .unwrap_err()
+        .starts_with("not a mantra.model-map/v1alpha2 document"));
+
+    let refused = |edit: &dyn Fn(&mut Value)| -> String {
+        let mut value = serde_json::to_value(&map).unwrap();
+        edit(&mut value);
+        refusal(&value)
+    };
+    let error = refused(&|v| v["relations"][0]["target"] = serde_json::json!("state:nowhere"));
+    assert!(error.contains("which is no node of the map"), "{error}");
+    let error = refused(&|v| {
+        v["dependencies"]["reads"][0]["consumer"] = serde_json::json!("state:nowhere")
+    });
+    assert!(
+        error.contains("names what the map does not hold"),
+        "{error}"
+    );
+    let error = refused(&|v| {
+        v["dependencies"]["reads"][0]["input"] = serde_json::json!("parameter:NOWHERE")
+    });
+    assert!(
+        error.contains("names what the map does not hold"),
+        "{error}"
+    );
+
+    // Tables: a role, a kind or an input role no map has; a column named twice or left empty;
+    // a map version that is not the tables'.
+    let tabled = |edit: &dyn Fn(&mut Value)| -> String {
+        let mut value = serde_json::to_value(tables(&map)).unwrap();
+        edit(&mut value);
+        refusal(&value)
+    };
+    assert!(
+        tabled(&|v| v["nodes"][0]["role"] = serde_json::json!("vat"))
+            .contains("`vat` is no node role")
+    );
+    assert!(
+        tabled(&|v| v["relations"][0]["kind"] = serde_json::json!("flux"))
+            .contains("`flux` is no relation kind")
+    );
+    assert!(
+        tabled(&|v| v["dependency_inputs"][0]["role"] = serde_json::json!("constant"))
+            .contains("`constant` is no dependency input role")
+    );
+    let error = tabled(&|v| {
+        let first = v["dependency_reads"][0]["column"].clone();
+        let other = v["dependency_reads"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|r| r["column"] != first)
+            .unwrap();
+        v["dependency_reads"][other]["column"] = first;
+    });
+    assert!(error.contains("names both"), "{error}");
+    let error = tabled(&|v| {
+        for read in v["dependency_reads"].as_array_mut().unwrap() {
+            let column = read["column"].as_u64().unwrap();
+            read["column"] = serde_json::json!(column + 1);
+        }
+    });
+    assert!(error.contains("leave a column with no consumer"), "{error}");
+    let error =
+        tabled(&|v| v["map_schema_version"] = serde_json::json!("mantra.model-map/v1alpha1"));
+    assert!(
+        error.contains("which is not mantra.model-map/v1alpha2"),
+        "{error}"
+    );
+    let mut wrong = tables(&map);
+    wrong.schema_version = "mantra.model-map-tables/v1alpha1".to_string();
+    assert!(map_of_tables(wrong)
+        .unwrap_err()
+        .contains("is not mantra.model-map-tables/v1alpha2"));
+
+    // v1alpha1 tables: an unknown role or kind; the wrong version handed to its reader.
+    let entry = v1alpha1_index()
+        .into_iter()
+        .find(|e| e["tables"].is_string())
+        .unwrap();
+    let old = v1alpha1_document(entry["tables"].as_str().unwrap());
+    let mut bad = old.clone();
+    bad["nodes"][0]["role"] = serde_json::json!("dose_modifier");
+    assert!(refusal(&bad).contains("is no v1alpha1 node role"));
+    let mut bad = old.clone();
+    bad["relations"][0]["kind"] = serde_json::json!("modify");
+    assert!(refusal(&bad).contains("is no v1alpha1 relation kind"));
+    let mut wrong: v1alpha1::ModelMapTables = serde_json::from_value(old).unwrap();
+    wrong.schema_version = TABLES_SCHEMA_VERSION.to_string();
+    assert!(v1alpha1::map_of_tables(wrong)
+        .unwrap_err()
+        .contains("is not mantra.model-map-tables/v1alpha1"));
+}
+
+#[test]
+fn what_an_equation_reads_beyond_the_map_is_named_on_its_reader() {
+    let dependency_of =
+        |path: &str| project_with(&package_of(document(path)), Profile::Dependency).unwrap();
+    // A processed value read by an equation is an annotation on that node or relation.
+    let map = map_of("validation/model_composition/flattened/auc_window_driven.model.json");
+    let annotated: Vec<&MapAnnotation> = map
+        .nodes
+        .iter()
+        .flat_map(|n| &n.annotations)
+        .chain(map.relations.iter().flat_map(|r| &r.annotations))
+        .filter(|a| a.code == "reads_processed")
+        .collect();
+    assert!(!annotated.is_empty());
+    assert!(annotated
+        .iter()
+        .all(|a| a.text.contains("processing.AUC24")));
+    // An `omega` leaf is an input of its own, a covariance cell.
+    let profile =
+        dependency_of("validation/omega_sigma_leaves/fixtures/omega_mean_scale_sd_form.model.json")
+            .dependencies
+            .unwrap();
+    let cell = profile
+        .inputs
+        .iter()
+        .find(|i| i.id.starts_with("parameter:omega["))
+        .expect("the omega leaf is an input");
+    assert_eq!(cell.details, ["a covariance cell an `omega` leaf reads"]);
+    // A covariate's declared imputation is its detail; an occurrence test reads the covariate.
+    let profile = dependency_of(
+        "validation/covariates_time_varying/fixtures/oracle_smooth_log_one_compartment_linear.model.json",
+    )
+    .dependencies
+    .unwrap();
+    let weight = profile
+        .inputs
+        .iter()
+        .find(|i| i.id == "covariate:WT")
+        .unwrap();
+    assert_eq!(
+        weight.details,
+        ["declared imputation: {\"smooth\":{\"curve\":\"log\"}}"]
+    );
+    let profile =
+        dependency_of("validation/categorical_covariates/fixtures/truth_marker.model.json")
+            .dependencies
+            .unwrap();
+    assert!(profile.inputs.iter().any(|i| i.id == "covariate:ADA"));
+
+    // The walk itself: a mixture class, a model event's switch, a categorical selection and an
+    // individual parameter that reads itself (the walk stops rather than loop).
+    let package = package_of(document("fixtures/one_compartment_oral.model.json"));
+    let mut model = package.scientific_model.clone();
+    let first = model.individual_parameters[0].id.0.clone();
+    model.individual_parameters[0].expression =
+        serde_json::from_value(serde_json::json!({"op": "individual", "id": first})).unwrap();
+    let declarations = Declarations::of_model(&model);
+    let walk = dependency::Walk::new(&model, &declarations);
+    let reach = walk.reach(&[
+        dependency::Root::Expr(serde_json::json!({"op": "mixture_class_equals", "class": "A"})),
+        dependency::Root::Expr(serde_json::json!({"op": "model_event_reached", "rule": "r"})),
+        dependency::Root::Expr(
+            serde_json::json!({"op": "categorical_select", "covariate": "SEX", "cases": []}),
+        ),
+        dependency::Root::Id(first),
+        dependency::Root::Id("NOT_DECLARED".to_string()),
+    ]);
+    let codes: Vec<String> = reach.annotations().into_iter().map(|a| a.code).collect();
+    assert_eq!(codes, ["reads_model_event_switch", "reads_mixture_class"]);
+}
+
+#[test]
+fn a_submodel_a_transit_history_and_a_lag_spread_supply_their_own_modifiers() {
+    // A closed-form submodel other than transit declares every dose slot itself: the history's
+    // slots are the submodel's, named for the one route that reads them where the slot has
+    // several nodes, and the record's amount is still one node across both routes.
+    let map = map_of("fixtures/mammillary_multi_route_absorption.model.json");
+    let rate = node(&map, "dose_modifier:extravascular.rate");
+    assert_eq!(rate.equation.as_deref(), Some("rate = Ka_i = Ka"));
+    assert_eq!(rate.provenance.as_deref(), Some("model_supplied"));
+    assert_eq!(
+        node(&map, "dose_modifier:iv.rate").equation.as_deref(),
+        Some("rate from the dose record")
+    );
+    let amount: Vec<&str> = of_kind(&map, RelationKind::Modify)
+        .iter()
+        .filter(|r| r.source == "dose_modifier:amount")
+        .map(|r| r.target.as_str())
+        .collect();
+    assert_eq!(amount, ["input:iv", "input:extravascular"]);
+
+    // A transit history's own bioavailability is the history's modifier where the record would
+    // supply it.
+    let mut source = document("fixtures/one_compartment_transit_fixed_n.model.json");
+    let model = &mut source["scientific_model"];
+    model["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "id": "F", "value": 0.7, "unit": {"symbol": "1"},
+            "domain": {"bounded": {"lower": 0.0, "upper": 1.0}}, "role": "structural"
+        }));
+    model["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "id": "F_i", "unit": {"symbol": "1"}, "expression": {"op": "fixed", "id": "F"}
+        }));
+    model["components"][0]["absorption"]["bioavailability"] = serde_json::json!("F_i");
+    let map = project(&package_of(source)).expect("the transit model with F compiles");
+    let f = node(&map, "dose_modifier:bioavailability");
+    assert_eq!(f.equation.as_deref(), Some("bioavailability = F_i = F"));
+    assert_eq!(f.reads, ["F_i"]);
+
+    // A declared lag spread is a modifier of its own.
+    let mut source = document("validation/model_composition/fixtures/pk_oral_lagged.model.json");
+    source["scientific_model"]["components"][0]["dosing"]["extravascular"]["dose_values"]
+        ["lag_spread"] = serde_json::json!({"width": 0.2, "unit": {"symbol": "h"}});
+    let map = project(&package_of(source)).expect("the spread lag compiles");
+    let spread = node(&map, "dose_modifier:lag_spread");
+    assert_eq!(
+        spread.equation.as_deref(),
+        Some("a triangular arrival of width 0.2 h about the lagged dose time")
+    );
+    assert_eq!(spread.provenance.as_deref(), Some("lag_spread"));
+    let order: Vec<&str> = map
+        .nodes
+        .iter()
+        .filter(|n| n.role == NodeRole::DoseModifier)
+        .map(|n| n.label.as_str())
+        .collect();
+    assert_eq!(order, ["amount", "lag", "lag_spread", "bioavailability"]);
+}
+
+#[test]
+fn a_relation_that_reads_a_mixture_class_is_annotated_in_every_rendering() {
+    // CL_i chooses between two classes' clearances: the removal reads the subject's class. The
+    // grammar's `mixture_condition` is what the plan keeps, so the walk names it.
+    let map = map_of("validation/population_mixture/fixtures/two_class_recovery.model.json");
+    let removal = relation(&map, "removal:central->outside");
+    assert_eq!(
+        removal.annotations,
+        [MapAnnotation {
+            code: "reads_mixture_class".to_string(),
+            text: "its equation reads the subject's mixture class".to_string(),
+        }]
+    );
+    let text = render(&map, Charset::Ascii, 200);
+    assert!(text.contains("reads_mixture_class: its equation reads the subject's mixture class"));
+    let t = tables(&map);
+    assert!(t
+        .annotations
+        .iter()
+        .any(|a| a.owner == removal.id && a.code == "reads_mixture_class"));
+    assert_eq!(map_of_tables(t).unwrap(), map);
+}
+
+#[test]
+fn two_endpoints_on_one_readout_share_its_node_and_its_derive_relations() {
+    let mut source = document("validation/global_start/fixtures/full_tmdd.model.json");
+    let model = &mut source["scientific_model"];
+    model["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "id": "PROP_RTOT2", "value": 0.1, "unit": {"symbol": "1"},
+            "domain": "nonnegative", "role": "residual"
+        }));
+    model["endpoints"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "id": "TOTAL_AGAIN", "component": "TMDD",
+            "prediction": {"output": {"id": "RTOT"}},
+            "likelihood": {"kind": "proportional_normal", "sigma_prop": "PROP_RTOT2"}
+        }));
+    let map = project(&package_of(source)).expect("the second endpoint compiles");
+    let readouts: Vec<&str> = map
+        .nodes
+        .iter()
+        .filter(|n| n.role == NodeRole::Readout)
+        .map(|n| n.id.as_str())
+        .collect();
+    assert_eq!(readouts, ["readout:RTOT"]);
+    assert_eq!(of_kind(&map, RelationKind::Derive).len(), 2);
+    let observed: Vec<&str> = of_kind(&map, RelationKind::Observe)
+        .iter()
+        .filter(|r| r.source == "readout:RTOT")
+        .map(|r| r.target.as_str())
+        .collect();
+    assert_eq!(observed, ["endpoint:TOTAL_TARGET", "endpoint:TOTAL_AGAIN"]);
+
+    // The same for the central concentration of a closed-form kernel.
+    let mut source = document("fixtures/one_compartment_oral.model.json");
+    let model = &mut source["scientific_model"];
+    model["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "id": "SIGMA_2", "value": 0.1, "unit": {"symbol": "1"},
+            "domain": "nonnegative", "role": "residual"
+        }));
+    model["endpoints"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "id": "DV2", "component": "PK", "prediction": "central_concentration",
+            "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_2"}
+        }));
+    let map = project(&package_of(source)).expect("the second endpoint compiles");
+    assert_eq!(of_kind(&map, RelationKind::Derive).len(), 1);
+    assert_eq!(of_kind(&map, RelationKind::Observe).len(), 2);
+    // `project_plan` is `project` on a plan already compiled.
+    let package = package_of(document("fixtures/one_compartment_oral.model.json"));
+    let plan = package.compile().unwrap();
+    assert_eq!(
+        project_plan(
+            &plan,
+            &package.scientific_model.id.0,
+            package.semantic_hash().ok()
+        ),
+        project(&package).unwrap()
+    );
+    for profile in [Profile::Structural, Profile::Dependency] {
+        assert_eq!(Profile::parse(profile.name()), Some(profile));
+    }
+    assert_eq!(Profile::parse("flux"), None);
+    for role in NodeRole::ALL {
+        assert_eq!(NodeRole::parse(role.name()), Some(role));
+    }
+    for kind in RelationKind::ALL {
+        assert_eq!(RelationKind::parse(kind.name()), Some(kind));
+    }
+}
+
+#[test]
+fn an_extravascular_event_dose_and_a_reset_of_every_state_annotate_their_nodes() {
+    let mut source = document("validation/model_events/fixtures/reached.model.json");
+    let model = &mut source["scientific_model"];
+    let events = model["model_events"][0]["events"].as_array_mut().unwrap();
+    let mut reset = events[0].clone();
+    reset["action"] = serde_json::json!({"kind": "reset", "compartments": "all"});
+    events.push(reset);
+    let map = project(&package_of(source)).expect("the reset of every state compiles");
+    for state in map.nodes.iter().filter(|n| n.role == NodeRole::State) {
+        assert!(
+            state
+                .annotations
+                .iter()
+                .any(|a| a.code == "model_event_reset" && a.text.contains("(event 2)")),
+            "{}",
+            state.id
+        );
+    }
+}
+
+#[test]
+fn a_v1alpha1_lag_spread_and_an_annotation_on_the_relation_itself_migrate() {
+    // The lagged oral model's v1alpha1 map with a lag spread line where the projection wrote it
+    // (after the model's lines, before the record's) migrates to the map of the spread model.
+    let entry = v1alpha1_index()
+        .into_iter()
+        .find(|e| e["name"] == "lagged_oral_ode")
+        .unwrap();
+    let mut old = v1alpha1_document(entry["map"].as_str().unwrap());
+    let details = old["relations"][0]["details"].as_array_mut().unwrap();
+    assert!(details[0].as_str().unwrap().starts_with("lag = "));
+    details.insert(
+        1,
+        serde_json::json!(
+            "lag spread: a triangular arrival of width 0.2 h about the lagged dose time"
+        ),
+    );
+    let mut migrated = read(&serde_json::to_vec(&old).unwrap()).unwrap();
+    let mut source = document("validation/model_composition/fixtures/pk_oral_lagged.model.json");
+    source["scientific_model"]["components"][0]["dosing"]["extravascular"]["dose_values"]
+        ["lag_spread"] = serde_json::json!({"width": 0.2, "unit": {"symbol": "h"}});
+    let mut projected = project(&package_of(source)).unwrap();
+    // The spread changes the package and so its hash, and makes the plan read time (a `clocks`
+    // omission the unspread model's document cannot have); nothing else of the map.
+    migrated.semantic_hash = None;
+    projected.semantic_hash = None;
+    let codes: Vec<&str> = projected
+        .omissions
+        .iter()
+        .map(|o| o.code.as_str())
+        .collect();
+    assert_eq!(
+        codes,
+        [
+            "generic_ode_flows_not_inferred",
+            "structural_profile",
+            "clocks"
+        ]
+    );
+    migrated.omissions = projected.omissions.clone();
+    let (a, b) = (
+        serde_json::to_value(&migrated).unwrap(),
+        serde_json::to_value(&projected).unwrap(),
+    );
+    assert_eq!(a, b, "{}", first_difference(&a, &b, ""));
+
+    // A v1alpha1 annotation on an input relation whose only reader is its own equation (the
+    // history's transit rate; its modifiers are the record's) stays on the relation.
+    let mut old = complex_v1alpha1("map");
+    let history = old["relations"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|r| r["id"] == "input:extravascular->central")
+        .unwrap();
+    history["annotations"] = serde_json::json!([{"code": "reads_clock", "text": "t"}]);
+    let migrated = read(&serde_json::to_vec(&old).unwrap()).unwrap();
+    assert_eq!(
+        relation(&migrated, "input:extravascular->central").annotations,
+        [MapAnnotation {
+            code: "reads_clock".to_string(),
+            text: "t".to_string()
+        }]
+    );
+    let text = render(&migrated, Charset::Unicode, 200);
+    assert!(text.contains("reads_clock: t"));
 }

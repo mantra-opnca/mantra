@@ -40,6 +40,17 @@ impl InputRole {
         }
     }
 
+    /// The role a name spells, as [`InputRole::name`] writes it.
+    pub fn parse(name: &str) -> Option<Self> {
+        [
+            Self::PopulationParameter,
+            Self::RandomEffect,
+            Self::Covariate,
+        ]
+        .into_iter()
+        .find(|role| role.name() == name)
+    }
+
     /// The prefix of an input's id.
     fn prefix(self) -> &'static str {
         match self {
@@ -281,7 +292,9 @@ impl<'a> Walk<'a> {
                             out.switches.insert(rule.to_string());
                         }
                     }
-                    Some("mixture_class_equals") => out.mixture = true,
+                    Some("mixture_class_equals" | "mixture_select" | "mixture_condition") => {
+                        out.mixture = true
+                    }
                     Some(op) if CLOCKS.contains(&op) => {
                         out.clocks.insert(op.to_string());
                     }
@@ -374,6 +387,42 @@ pub(super) fn profile(
             }
         }
     }
+    DependencyProfile {
+        direction: "row_input_to_column_consumer".to_string(),
+        consumers,
+        inputs,
+        reads,
+    }
+}
+
+/// The consumers of `reads` in the structural matrix's order (each node, then the relations of its
+/// row) and the reads in row-major order of the dependency matrix: the order [`profile`] gives,
+/// for reads that were reassigned (a v1alpha1 input relation's, issue #334).
+pub(super) fn reorder(
+    nodes: &[MapNode],
+    relations: &[MapRelation],
+    inputs: Vec<DependencyInput>,
+    mut reads: Vec<DependencyRead>,
+) -> DependencyProfile {
+    let reads_any = |id: &str| reads.iter().any(|r| r.consumer == id);
+    let mut consumers = Vec::new();
+    for node in nodes {
+        if reads_any(&node.id) {
+            consumers.push(node.id.clone());
+        }
+        for relation in relations.iter().filter(|r| r.source == node.id) {
+            if reads_any(&relation.id) {
+                consumers.push(relation.id.clone());
+            }
+        }
+    }
+    let rank = |read: &DependencyRead| {
+        (
+            inputs.iter().position(|i| i.id == read.input),
+            consumers.iter().position(|c| *c == read.consumer),
+        )
+    };
+    reads.sort_by_key(|r| rank(r));
     DependencyProfile {
         direction: "row_input_to_column_consumer".to_string(),
         consumers,
