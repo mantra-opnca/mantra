@@ -496,6 +496,21 @@ pub enum PlotCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// A model's structural map (`mantra model show --view map`) as a figure: the matrix, row
+    /// source -> column target, its cells filled by relation kind, and the ledger as notes. With
+    /// `--tile-columns`, one tile of that many whole columns in the map's order.
+    ModelMap {
+        /// A model package.
+        model: PathBuf,
+        /// Columns per tile; the whole matrix where absent.
+        #[arg(long)]
+        tile_columns: Option<usize>,
+        /// Which tile, from 1 (with `--tile-columns`).
+        #[arg(long, default_value_t = 1)]
+        tile: usize,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Draw a figure as SVG or PNG under a theme, and print the rendering record.
     Render {
         /// A `mantra.plot-spec` figure (v1alpha2, or v1alpha1 migrated on reading).
@@ -565,6 +580,7 @@ impl PlotCommand {
             Self::Ridgeline { .. } => "plot-ridgeline",
             Self::Vpc { .. } => "plot-vpc",
             Self::NcaCheck { .. } => "plot-nca-check",
+            Self::ModelMap { .. } => "plot-model-map",
             Self::Render { .. } => "plot-render",
             Self::Validate { .. } => "plot-validate",
             Self::Migrate { .. } => "plot-migrate",
@@ -1555,6 +1571,33 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             }
             .map_err(anyhow::Error::msg)?;
             stamp_source(&mut figure, &read);
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::ModelMap {
+            model,
+            tile_columns,
+            tile,
+            output,
+        } => {
+            let package = super::model_cli::load_package(&model)?;
+            let map =
+                mantra_api::authoring::model_map::project(&package).map_err(anyhow::Error::msg)?;
+            let tiles = tile_columns.map(|per| plot::model_map::tiles(&map, per));
+            if tile_columns == Some(0) {
+                bail!("--tile-columns: at least one");
+            }
+            if tile == 0 || (tiles.is_none() && tile != 1) {
+                bail!("--tile counts from 1 and is read with --tile-columns");
+            }
+            let mut figure =
+                plot::model_map::figure(&map, tiles.as_deref().map(|bands| (tile - 1, bands)))
+                    .map_err(anyhow::Error::msg)?;
+            let bytes = fs::read(&model).with_context(|| format!("read {}", model.display()))?;
+            figure.provenance.sources.push(SourceRef {
+                kind: "model_package".to_string(),
+                id: Some(map.scientific_model.clone()),
+                digest: Some(plot::bytes_digest(&bytes)),
+            });
             write_figure(ctx, &figure, output.as_deref())?;
         }
         PlotCommand::Render {
