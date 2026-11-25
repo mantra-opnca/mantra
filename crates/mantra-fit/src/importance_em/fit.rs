@@ -892,9 +892,7 @@ fn fit_in_region(
         initial,
         population,
         WHAT,
-        crate::expectation_maximization::Consumer::DrawMStep(
-            crate::expectation_maximization::DrawSource::Importance,
-        ),
+        crate::expectation_maximization::Consumer::DrawMStep,
     )?;
     let rules = config.importance_em.clone().unwrap_or_default();
     rules.validate()?;

@@ -356,22 +356,26 @@ fn saem_and_importance_em_recover_the_exact_estimate_on_censored_and_count_recor
         )
         .unwrap();
         let mut models = vec![("SAEM", saem.model)];
-        // Importance-sampling EM takes the censored records and refuses the counts (the
-        // refusal test below).
-        if family == Family::Censored {
-            let importance = fit_importance_em(
-                &start,
-                &population,
-                &RuntimePolicy::default(),
-                &FitConfig {
-                    population_objective: PopulationObjective::ImportanceSamplingEm,
-                    importance_em: Some(ImportanceEmPolicy::default()),
-                    ..FitConfig::default()
-                },
-            )
-            .unwrap();
-            models.push(("importance EM", importance.model));
-        }
+        // Importance-sampling EM takes both: on the counts a far-tail draw keeps a positive
+        // weight where the rate is below `1e-154`, and the M-step's second-order pass over it is
+        // finite (issue #356).
+        let importance = fit_importance_em(
+            &start,
+            &population,
+            &RuntimePolicy::default(),
+            &FitConfig {
+                population_objective: PopulationObjective::ImportanceSamplingEm,
+                importance_em: Some(ImportanceEmPolicy::default()),
+                ..FitConfig::default()
+            },
+        )
+        .unwrap();
+        assert!(
+            importance.failures.is_empty(),
+            "{family:?}: {:?}",
+            importance.failures
+        );
+        models.push(("importance EM", importance.model));
         for (label, model) in &models {
             let estimate = chart_of(family, model);
             let rms = ((0..estimate.len())
@@ -427,20 +431,10 @@ fn the_draw_m_step_takes_censored_and_count_records_and_refuses_the_rest_by_name
     for family in FAMILIES {
         let (population, _) = simulate(family, 10, 355);
         let plan = record_families::plan(family, family.start());
-        // SAEM runs on both; importance-sampling EM on the censored records, and it refuses the
-        // counts, naming the curvature that overflows at a far-tail draw.
+        // SAEM and importance-sampling EM run on both (issue #356 lifted importance-sampling
+        // EM's refusal of the counts).
         fit_saem(&plan, &population, &policy, &saem_config(short.clone())).unwrap();
-        match family {
-            Family::Censored => {
-                fit_importance_em(&plan, &population, &policy, &importance).unwrap();
-            }
-            Family::Poisson => {
-                let error = fit_importance_em(&plan, &population, &policy, &importance)
-                    .unwrap_err()
-                    .to_string();
-                assert!(error.contains("y / lambda^2, overflows"), "{error}");
-            }
-        }
+        fit_importance_em(&plan, &population, &policy, &importance).unwrap();
         // The iterative two-stage stage keeps its refusal: its spread term is not derived for
         // these records.
         let error = fit_iterative_two_stage(&plan, &population, &policy, &two_stage)
@@ -500,10 +494,7 @@ fn the_draw_m_step_takes_censored_and_count_records_and_refuses_the_rest_by_name
             .to_string();
         for needle in needles {
             assert!(saem.contains(needle), "{needle}: {saem}");
-            // Importance-sampling EM refuses a poisson endpoint before it reads a record.
-            if !importance_em.contains("y / lambda^2") {
-                assert!(importance_em.contains(needle), "{needle}: {importance_em}");
-            }
+            assert!(importance_em.contains(needle), "{needle}: {importance_em}");
         }
         assert!(saem.contains("SAEM"), "{saem}");
     }

@@ -636,9 +636,7 @@ fn fit_in_region(
         initial,
         population,
         WHAT,
-        crate::expectation_maximization::Consumer::DrawMStep(
-            crate::expectation_maximization::DrawSource::Chains,
-        ),
+        crate::expectation_maximization::Consumer::DrawMStep,
     )?;
     let rules = config.saem.clone().unwrap_or_default();
     rules.validate()?;

@@ -335,24 +335,23 @@ fn the_draw_stages_on_censored_and_count_records_are_thread_invariant() {
                     .unwrap(),
             )
         });
-        if family == Family::Censored {
-            let rules = mantra_fit::ImportanceEmPolicy {
-                draws: 40,
-                iterations: 3,
-                ..mantra_fit::ImportanceEmPolicy::default()
-            };
-            invariant(|policy| {
-                bytes(
-                    &mantra_fit::fit_importance_em(
-                        &start,
-                        &population,
-                        policy,
-                        &importance_em_config(rules.clone()),
-                    )
-                    .unwrap(),
+        // Importance-sampling EM on both (issue #356 lifted its refusal of the counts).
+        let rules = mantra_fit::ImportanceEmPolicy {
+            draws: 40,
+            iterations: 3,
+            ..mantra_fit::ImportanceEmPolicy::default()
+        };
+        invariant(|policy| {
+            bytes(
+                &mantra_fit::fit_importance_em(
+                    &start,
+                    &population,
+                    policy,
+                    &importance_em_config(rules.clone()),
                 )
-            });
-        }
+                .unwrap(),
+            )
+        });
     }
 }
 

@@ -39,29 +39,19 @@ pub(crate) enum Consumer {
     /// surrogate over them is the plain Monte Carlo EM objective, which reads only the observation
     /// term's value and its second-order joint pass at each draw (`covariance: None`). The
     /// closed form reads the draws' moments alone. Censored records on a built-in normal
-    /// residual error are taken from both sources and `poisson` likelihoods from chains (issue
-    /// #355, `validation/saem/README.md` section 7); every other record family is refused,
-    /// naming what is not shown or what fails.
-    DrawMStep(DrawSource),
+    /// residual error and `poisson` likelihoods are taken from chains and from importance draws
+    /// (issues #355 and #356, `validation/saem/README.md` section 7); every other record family
+    /// is refused, naming what is not shown.
+    DrawMStep,
     PosteriorSampling,
     Nonparametric,
-}
-
-/// Where the M-step over draws gets its draws.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum DrawSource {
-    /// Metropolis-Hastings chain states (SAEM): every point was accepted on the target density.
-    Chains,
-    /// Importance draws from a heavy-tailed proposal (importance-sampling EM): every draw with a
-    /// positive weight is a point, however far in the proposal's tail.
-    Importance,
 }
 
 impl Consumer {
     /// What a refused feature lacks.
     fn lacks(self) -> &'static str {
         match self {
-            Self::MomentMStep | Self::DrawMStep(_) => "has no derived M-step",
+            Self::MomentMStep | Self::DrawMStep => "has no derived M-step",
             Self::PosteriorSampling => "is not part of the posterior sampler's target (issue #308)",
             Self::Nonparametric => "is not part of NPAG's support likelihood (issue #308)",
         }
@@ -82,27 +72,14 @@ pub(crate) fn refuse_unsupported(
 /// (issue #355). Every family here is scored by the production record terms the draws' surrogate
 /// and the sampler's target read, so a refusal names the evidence that is missing, never a term
 /// the surrogate lacks.
-fn draw_m_step_family_refusal(
-    family: LikelihoodFamily,
-    source: DrawSource,
-) -> Option<&'static str> {
+fn draw_m_step_family_refusal(family: LikelihoodFamily) -> Option<&'static str> {
     match family {
-        // Recovered from chains against the exact marginal likelihood by an independent
-        // quadrature (`validation/saem/README.md` section 7).
-        LikelihoodFamily::Poisson => match source {
-            DrawSource::Chains => None,
-            // A count's record term is differentiated in its rate, where its curvature
-            // `y / lambda^2` overflows once `lambda` is below about `1e-154`, while its value
-            // `lambda - y ln lambda` is still finite: a far-tail draw keeps a positive weight and
-            // its second-order pass fails, which refuses the M-step. A chain never accepts a
-            // state there; an importance draw is a point wherever it lands.
-            DrawSource::Importance => Some(
-                "a draw far in the proposal's tail keeps a positive weight where the count's \
-                 curvature in its rate, y / lambda^2, overflows (lambda below about 1e-154) while \
-                 its value is finite, so the M-step over that draw is refused (issue #355: one \
-                 of two seeds on the poisson fixture stopped at m_step_failed)",
-            ),
-        },
+        // Recovered from chains and from importance draws against the exact marginal likelihood
+        // by an independent quadrature (`validation/saem/README.md` section 7). A far-tail
+        // importance draw keeps a positive weight where the rate is tiny; the record's
+        // second-order pass is taken in the rate's binary units there (issue #356), so it is
+        // finite wherever the record's value is.
+        LikelihoodFamily::Poisson => None,
         // A continuous library family was never refused: the stage's first release covered it.
         LikelihoodFamily::Distribution(family) if !family.is_discrete() => None,
         LikelihoodFamily::NegativeBinomial
@@ -174,7 +151,7 @@ pub(crate) fn refuse_unsupported_for(
     }
     if plan.omega_held.iter().any(|group| group.zero) {
         return Err(MantraError::Unsupported(match consumer {
-            Consumer::MomentMStep | Consumer::DrawMStep(_) => format!(
+            Consumer::MomentMStep | Consumer::DrawMStep => format!(
                 "{what}: a held-zero random effect has no whitened conditional mode to read"
             ),
             Consumer::PosteriorSampling => {
@@ -190,7 +167,7 @@ pub(crate) fn refuse_unsupported_for(
             let id = &plan.model.endpoints[endpoint].id.0;
             let family = custom.family.name();
             let why = match consumer {
-                Consumer::DrawMStep(source) => draw_m_step_family_refusal(custom.family, source),
+                Consumer::DrawMStep => draw_m_step_family_refusal(custom.family),
                 Consumer::MomentMStep | Consumer::PosteriorSampling | Consumer::Nonparametric => {
                     continuous_only_refuses(custom.family)
                         .then_some("the first release covers continuous likelihoods only")
@@ -211,7 +188,7 @@ pub(crate) fn refuse_unsupported_for(
                     // tail probability (`-ln Phi`) in the sampler's target, in the draws'
                     // surrogate and in the Laplace evaluations alike: one record term,
                     // `censored_nll_joint_derivatives` (issue #355's evidence).
-                    Consumer::DrawMStep(_) => {
+                    Consumer::DrawMStep => {
                         let endpoint = plan.endpoint_index(record.endpoint.as_ref())?;
                         match plan.endpoint_residual(endpoint) {
                             ResidualError::Custom(custom) => Some(format!(
@@ -237,7 +214,7 @@ pub(crate) fn refuse_unsupported_for(
                     if lloq.is_some() || uloq.is_some() =>
                 {
                     Some(match consumer {
-                        Consumer::DrawMStep(_) => "a censored aggregate record is scored by its \
+                        Consumer::DrawMStep => "a censored aggregate record is scored by its \
                                                 aggregate likelihood's terms, and the stage's \
                                                 recovery on one is not shown (issue #355)"
                             .to_string(),
