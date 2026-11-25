@@ -128,9 +128,39 @@
       ],
       "type": "object"
     },
+    "NodeReadRow": {
+      "additionalProperties": false,
+      "description": "A model id a node's equation names.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "node": {
+          "type": "string"
+        },
+        "ordinal": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "node",
+        "ordinal",
+        "id"
+      ],
+      "type": "object"
+    },
     "NodeRow": {
       "additionalProperties": false,
       "properties": {
+        "equation": {
+          "description": "A dose modifier's expression text; `null` for every other node.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "type": "string"
         },
@@ -142,6 +172,13 @@
         },
         "label": {
           "type": "string"
+        },
+        "provenance": {
+          "description": "The fact a dose modifier was read from; `null` for every other node.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "role": {
           "type": "string"
@@ -252,7 +289,7 @@
       "type": "object"
     }
   },
-  "$id": "mantra.model-map-tables/v1alpha1",
+  "$id": "mantra.model-map-tables/v1alpha2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -306,6 +343,12 @@
       },
       "type": "array"
     },
+    "node_reads": {
+      "items": {
+        "$ref": "#/$defs/NodeReadRow"
+      },
+      "type": "array"
+    },
     "nodes": {
       "items": {
         "$ref": "#/$defs/NodeRow"
@@ -321,12 +364,6 @@
     "profile": {
       "type": "string"
     },
-    "relation_details": {
-      "items": {
-        "$ref": "#/$defs/DetailRow"
-      },
-      "type": "array"
-    },
     "relation_reads": {
       "items": {
         "$ref": "#/$defs/RelationReadRow"
@@ -340,7 +377,7 @@
       "type": "array"
     },
     "schema_version": {
-      "const": "mantra.model-map-tables/v1alpha1"
+      "const": "mantra.model-map-tables/v1alpha2"
     },
     "scientific_model": {
       "type": "string"
@@ -362,9 +399,9 @@
     "direction",
     "nodes",
     "node_details",
+    "node_reads",
     "relations",
     "relation_reads",
-    "relation_details",
     "annotations",
     "omissions",
     "dependency_inputs",
