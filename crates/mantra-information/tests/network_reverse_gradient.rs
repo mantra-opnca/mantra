@@ -226,3 +226,67 @@ fn the_network_reverse_gradient_is_bitwise_thread_invariant() {
     assert_eq!(one, run(2));
     assert_eq!(one, run(8));
 }
+
+/// Issue #103: a network read once per subject whose output feeds a nonlinear `generic_ode`
+/// (saturable elimination, so the integrator runs, never the matrix exponential) is the same
+/// bottleneck: `network_reverse` differentiates through the ODE's own sensitivities on the reduced
+/// plan, and agrees with the forward-jet adjoint and the full closure within the solver's
+/// tolerance (the three integrate different augmented systems, so not to rounding: about `3e-8`
+/// of the gradient's largest entry, measured).
+#[test]
+fn network_reverse_is_the_implicit_adjoint_gradient_through_a_nonlinear_ode() {
+    let mut model = example();
+    let state = |id: &str| json!({"op": "state", "id": id});
+    let individual = |id: &str| json!({"op": "individual", "id": id});
+    let elimination = json!({"op": "divide",
+        "numerator": {"op": "multiply", "args": [
+            {"op": "divide", "numerator": individual("CL_i"), "denominator": individual("V_i")},
+            state("Central")]},
+        "denominator": {"op": "add", "args": [{"op": "constant", "value": 1.0},
+            {"op": "divide", "numerator": state("Central"),
+             "denominator": {"op": "multiply", "args": [individual("V_i"), {"op": "constant", "value": 2.0}]}}]}});
+    let absorption = json!({"op": "multiply", "args": [individual("Ka_i"), state("Depot")]});
+    model["scientific_model"]["components"] = json!([{
+        "id": "PK", "kind": "generic_ode", "compartments": ["Depot", "Central"],
+        "derivatives": [
+            {"op": "negate", "arg": absorption},
+            {"op": "subtract", "left": absorption, "right": elimination}
+        ],
+        "dosing": {"mode": "routes", "extravascular": {"compartment": "Depot", "kind": "direct"}}
+    }]);
+    model["scientific_model"]["endpoints"][0]["prediction"] =
+        json!({"compartment": {"id": "Central"}});
+    let plan = plan_of(&model);
+    let population = population();
+    let policy = RuntimePolicy::default();
+    let network = population_laplace_nll_implicit_adjoint_gradient_network_reverse(
+        &plan,
+        &population,
+        &policy,
+        None,
+    )
+    .unwrap()
+    .expect("a call reading only covariates is reducible through an ODE");
+    let adjoint = population_laplace_nll_implicit_adjoint_gradient_cached_shared(
+        &plan,
+        &population,
+        &policy,
+        None,
+        None,
+    )
+    .unwrap();
+    let (closure, _) =
+        population_laplace_nll_implicit_function_theorem_closure(&plan, &population, &policy)
+            .unwrap();
+    let names = &network.gradient.gradient.parameters;
+    assert!(network.failed_subjects.is_empty());
+    for (label, other) in [
+        (
+            "vs the forward-jet adjoint",
+            &adjoint.gradient.gradient.values,
+        ),
+        ("vs the full closure", &closure.gradient.values),
+    ] {
+        assert_close(label, names, &network.gradient.gradient.values, other, 1e-6);
+    }
+}
