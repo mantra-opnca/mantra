@@ -888,7 +888,14 @@ fn fit_in_region(
     let bound = crate::dispatch::bind_for_fit(initial, population)?;
     let initial = bound.as_ref();
     crate::catalog::validate_plan_structure(initial, ENTRY_POINT)?;
-    crate::expectation_maximization::refuse_unsupported(initial, population, WHAT)?;
+    crate::expectation_maximization::refuse_unsupported_for(
+        initial,
+        population,
+        WHAT,
+        crate::expectation_maximization::Consumer::DrawMStep(
+            crate::expectation_maximization::DrawSource::Importance,
+        ),
+    )?;
     let rules = config.importance_em.clone().unwrap_or_default();
     rules.validate()?;
     let floor = config.covariance_pivot_floor()?;
