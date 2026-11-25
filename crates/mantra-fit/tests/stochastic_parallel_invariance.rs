@@ -1,7 +1,7 @@
 //! Issue #54's parallel-invariance smoke: every stochastic path (the SAEM stage, the Louis
 //! information, the importance-sampling evaluation, importance-sampling EM, the two posterior
 //! samplers and NPAG (issue #304), and a pipeline of them) gives the same bytes at 1, 2 and 8 threads, on
-//! the failure paths as on the clean ones.
+//! the failure paths as on the clean ones, and on left-censored and count records (issue #355).
 //!
 //! It is one small test target (a few seconds) so that it can run on every change, and in a CI
 //! job of its own once there is one: `just stochastic-invariance-smoke`. A thread count is
@@ -15,6 +15,8 @@ mod linear_gaussian;
 use linear_gaussian::{lmm_data, plan, root, Normals, LMM_MODEL, TIMES};
 #[path = "support/linear_gaussian_posterior.rs"]
 mod linear_gaussian_posterior;
+#[path = "support/record_families.rs"]
+mod record_families;
 #[path = "support/tail_posterior.rs"]
 mod tail_posterior;
 
@@ -277,6 +279,81 @@ fn the_importance_sampling_evaluation_is_thread_invariant_with_failed_draws() {
         assert!(result.failed_draws > 0);
         bytes(&result)
     });
+}
+
+/// Issue #355: SAEM, importance-sampling EM, the importance-sampling evaluation and the Louis
+/// information on left-censored records and on counts, at every thread count, with the counts'
+/// failed draws and proposals (a rate that underflows to zero far in a tail) in the bytes.
+#[test]
+fn the_draw_stages_on_censored_and_count_records_are_thread_invariant() {
+    use record_families::{simulate, Family};
+    for family in [Family::Censored, Family::Poisson] {
+        let (population, _) = simulate(family, 12, 355);
+        let start = record_families::plan(family, family.start());
+        invariant(|policy| {
+            bytes(&fit_saem(&start, &population, policy, &saem_config(saem_rules())).unwrap())
+        });
+        let wide = ImportanceSamplingPolicy {
+            draws: 100,
+            proposal_scale: 6.0,
+            minimum_effective_sample_size: 1.0,
+            ..ImportanceSamplingPolicy::default()
+        };
+        let evaluation = invariant(|policy| {
+            bytes(
+                &evaluate_importance_sampling(
+                    &start,
+                    &population,
+                    policy,
+                    &importance_config(wide.clone()),
+                )
+                .unwrap(),
+            )
+        });
+        if family == Family::Poisson {
+            assert!(evaluation.contains("log expression received a non-positive value"));
+        }
+        let design = MuDesign::new(
+            &start,
+            population
+                .subjects
+                .iter()
+                .map(mantra_engine::covariates::resolve_subject_covariates)
+                .collect(),
+        );
+        let centering = latent_centering(&start, &design).unwrap();
+        let request = LouisRequest {
+            seed: 3,
+            chains: 2,
+            burn_in_sweeps: 8,
+            draws: 10,
+            ..LouisRequest::default()
+        };
+        invariant(|policy| {
+            bytes(
+                &complete_data_louis_information(&start, &population, policy, &centering, &request)
+                    .unwrap(),
+            )
+        });
+        if family == Family::Censored {
+            let rules = mantra_fit::ImportanceEmPolicy {
+                draws: 40,
+                iterations: 3,
+                ..mantra_fit::ImportanceEmPolicy::default()
+            };
+            invariant(|policy| {
+                bytes(
+                    &mantra_fit::fit_importance_em(
+                        &start,
+                        &population,
+                        policy,
+                        &importance_em_config(rules.clone()),
+                    )
+                    .unwrap(),
+                )
+            });
+        }
+    }
 }
 
 fn importance_em_config(rules: mantra_fit::ImportanceEmPolicy) -> FitConfig {
