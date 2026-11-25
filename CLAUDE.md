@@ -730,7 +730,12 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `model_map.rs`) prints the compiled plan as an N2 matrix (row source -> column target) with a
   relation ledger, `mantra.model-map/v1alpha1`: presentation data, never in a package or its hash;
   a `generic_ode` gives state dependencies and never an inferred flow, an absorption history an
-  input relation and never nodes.
+  input relation and never nodes. Issue #334 added, from the same `ModelMap`: `--profile dependency`
+  (a second matrix of parameters, effects and covariates by the nodes and relations that read them,
+  `via` individual parameters), `--format tables` (`mantra.model-map-tables/v1alpha1`, flat rows),
+  tiles of whole columns in compiled order, dose modifiers as input-relation `details`, events,
+  clocks and processed values as annotations (never relations), and `mantra plot model-map`, a
+  plot-spec figure drawn by `mantra-plot-render`; `validation/model_map` is the evidence.
 - A `frem` section (#212, `docs/frem.md`) declares baseline covariates modelled jointly with the
   response effects: one Gaussian coordinate per covariate (a fixed `identity`/`log` transform with
   a declared reference and unit) as a trailing row of the single subject block, and a

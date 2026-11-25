@@ -383,8 +383,9 @@ scrollable text in the main column:
 - **listing**: `mantra model show`'s text, from `mantra_authoring::render::render`;
 - **map** (issue #223, `docs/model-map.md`): the N2 matrix of the compiled plan, read row source
   -> column target, with its node list, relation ledger and "not drawn" list, from
-  `model_map::project` and `model_map::render` at the panel's own width (the coordinate list
-  where the matrix is wider) and in the theme's charset. A model that does not compile has no
+  `model_map::project` and `model_map::render` at the panel's own width (tiles of whole columns
+  where the matrix is wider, the coordinate list where one column does not fit; issue #334) and in
+  the theme's charset. A model that does not compile has no
   map: the panel and the status line give the projection's refusal and point at the listing.
 
 Any other word after `model` is a `mantra model` leaf with the CLI's own arguments, the model
