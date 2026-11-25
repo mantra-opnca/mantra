@@ -676,6 +676,9 @@
   "model-events-structured-recovery": {
    "class": "heavy"
   },
+  "model-map-evidence": {
+   "class": "core"
+  },
   "nca-check-comparison": {
    "class": "record",
    "external": "opnca and R with the PKNCA package"
