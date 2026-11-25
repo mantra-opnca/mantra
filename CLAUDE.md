@@ -901,7 +901,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   through by the affine proof). `mantra model add-network` (`add_network`) writes the weights
   `<ID>_L<l>_W<j>_<k>`/`_B<j>` drawn by the recipe; `fixtures/neural_covariate` and
   `fixtures/neural_hybrid_ode` are the runnable examples (`validation/scripts/neural_network_examples.py`).
-  The scalable fitting route for moderate networks is #103; a fit's parameter uncertainty is
+  The scalable fitting route for moderate networks is #103 (`network_reverse` for a call read once
+  per subject, `network_forward` in the dynamics; the tested envelope and what is not claimed are
+  `docs/neural-networks.md`, "The supported envelope"); a fit's parameter uncertainty is
   conditional on the weights held at their estimates by default (`network_weights`, never
   qualified), and the full fourth-order closure is refused by name past
   `FULL_CLOSURE_SUBJECT_BYTES_LIMIT`.

@@ -891,3 +891,76 @@ fn the_relaxed_mode_is_thread_invariant_named_and_ends_where_strict_does() {
     );
     close(&b, &a, 1e-7).unwrap();
 }
+
+/// Issue #56/#103: a network's output reaches its individual parameter only through the synthetic
+/// `__network::` definitions it is lowered to, so on `CL * network(WT, AGE) * exp(ETA_CL)` the
+/// mu-reference proves `CL` with no covariate term: no weight is ever a regressed coefficient,
+/// whatever the network's shape. The M-step's closed form moves `CL` (the shear keeps the network
+/// factor as it is) and the surrogate moves the weights, and the Laplace value falls.
+#[test]
+fn a_network_parameter_is_mu_referenced_without_terms_and_its_weights_are_the_surrogates() {
+    let package = load_model_package(include_bytes!(
+        "../../../fixtures/neural_covariate.model.json"
+    ))
+    .unwrap()
+    .package;
+    let weights: Vec<String> = package.scientific_model.networks[0]
+        .parameters()
+        .iter()
+        .map(|id| id.0.clone())
+        .collect();
+    let events = load_event_document(include_bytes!(
+        "../../../fixtures/neural_covariate.events.json"
+    ))
+    .unwrap();
+    let population = compile_event_document(&events.document).unwrap();
+    let plan = package.compile().unwrap();
+    let result =
+        fit_iterative_two_stage(&plan, &population, &RuntimePolicy::default(), &config(4)).unwrap();
+
+    let cl = result
+        .mu_reference
+        .referenced
+        .iter()
+        .find(|r| r.parameter.0 == "CL_i")
+        .expect("CL_i is mu-referenced");
+    assert_eq!(cl.population.0, "CL");
+    assert!(cl.covariate_terms.is_empty(), "{:?}", cl.covariate_terms);
+    for weight in &weights {
+        assert!(!result.regressed_coefficients.contains(weight), "{weight}");
+        assert!(
+            result
+                .unregressed_coefficients
+                .iter()
+                .all(|(id, _)| id != weight),
+            "{weight}"
+        );
+    }
+
+    let first = &result.iterations[0];
+    assert!(first.accepted, "{:?}", first.refusal);
+    assert!(first
+        .population_moves
+        .iter()
+        .any(|m| m.population.0 == "CL" && m.from != m.to));
+    let before = |id: &str| {
+        package
+            .scientific_model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == id)
+            .unwrap()
+            .value
+    };
+    let after = |id: &str| {
+        result
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == id)
+            .unwrap()
+            .value
+    };
+    assert!(weights.iter().any(|w| after(w) != before(w)));
+    assert!(result.objective < first.laplace_objective);
+}

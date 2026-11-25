@@ -268,3 +268,54 @@ network fit and its uncertainty report are byte-identical at every thread count
 (`crates/mantra-fit/tests/network_parallel_invariance.rs`, 1, 2 and 8 threads, in `just check`).
 `validation/neural_fit_scaling/README.md` ("Thread and build invariance") records it, with the
 old-build versus new-build gate run across the network work.
+
+**The EM stages.** A network's output reaches its individual parameter only through the synthetic
+`__network::` definitions it is lowered to, so the mu-reference analysis (`mantra-model`'s
+`mu_reference.rs`) proves `CL * network(...) * exp(ETA_CL)` mu-referenced in `CL` with no covariate
+term: the network factor is a summand of another shape on the log chart, and no weight is ever a
+regressed coefficient, whatever the network's shape. The shared M-step's closed form then moves `CL`
+by the shear, which leaves the network factor as it is, and the conditional-Gaussian moment surrogate
+moves the weights with every other parameter outside a mu (`a_network_parameter_is_mu_referenced_
+without_terms_and_its_weights_are_the_surrogates`, `crates/mantra-fit/tests/iterative_two_stage.rs`).
+On `fixtures/neural_covariate` the iterative two-stage stage lowers the Laplace value at every
+iteration, from 45.86 to 36.60 in 28 iterations, and stops on `laplace_increase`; `lbfgs` reaches
+36.38 in the same default budget of 30.
+
+### The supported envelope
+
+What #103's evidence covers, and so what is claimed:
+
+| | tested | evidence |
+|:---|:---|:---|
+| covariate networks (`network_reverse`) | 31 to 977 weights, one or two `tanh` hidden layers, one or three random effects, 50 to 1000 subjects | gradient equal to the forward-jet adjoint and the full closure to `4e-15`; cost slope 0.67 to 0.72 from 63 to 977 weights; 37 MiB at 977 weights and 200 subjects (`validation/neural_fit_scaling`) |
+| networks in the dynamics (`network_forward`) | 33 to 981 weights in a `generic_ode` right-hand side, one or two random effects, 50 or 200 subjects | gradient equal to the forward jet on the same stepper to `1.4e-12`, to the full closure within the ODE tolerance (`1.3e-6`); slope 1.03; about 470 MiB per thread at 981 weights (`validation/neural_fit_scaling`, "Networks inside the right-hand side") |
+| fits | `lbfgs`, `bfgs` and `rbfgs` at 31 and 33 weights, and `lbfgs` at 261 (which ran out its 3000-iteration budget); `rtr`, on the full closure, at 31 and 33 weights; RTR and RBFGS stop on the gradient test in every covariate fit, L-BFGS's `no_step` stops are at optima; a 33-weight dynamics network converges in 143 (RTR) to 1974 (L-BFGS) iterations | `validation/neural_prediction`, "Which optimizer fits these networks" |
+| parameters beside the network | their intervals, conditional on the weights, cover as the mechanistic model's do (31 weights, 200 subjects) | `validation/neural_calibration`, C1 |
+| prediction | held-out 90% prediction intervals within 0.02 of the truth's | `validation/neural_calibration`, C3 |
+| every network fit | byte-identical at 1, 2 and 8 threads, uncertainty report included | `crates/mantra-fit/tests/network_parallel_invariance.rs` |
+
+What is not claimed:
+
+- **The learned function's uncertainty.** A subject bootstrap of a penalized network is an interval
+  for the penalized fit, not for the true curve: its spread was right and its coverage of the true
+  typical clearance 8 to 36 of 40, because the penalty biases the curve
+  (`validation/neural_calibration`, C2). No interval for a network's output is offered as calibrated.
+- **The weights' uncertainty.** The default report is conditional on them and never qualified; the
+  full information is refused above `FULL_CLOSURE_SUBJECT_BYTES_LIMIT`.
+- **One answer per data set.** The objective of an over-parameterized network has several optima
+  that are not relabellings of each other; which one a fit reaches depends on its seed and its
+  optimizer and sets its held-out error (`validation/neural_prediction`, E2, O2, O3).
+- **`joint-simultaneous`** is not a route for networks: its merit's stationary point is not the
+  marginal optimum and its covariate fits stop short.
+- **Beyond the envelope** (issues #55, #58, #177, generation X): general variational inference,
+  networks of `10^4` weights and more, accelerators, amortized inference, and uncertainty of a
+  network's output called calibrated.
+
+**No EM/ECM route was built for networks (route C, issue #103).** The plan built one only on a
+measured initialization or resource problem in the implicit-adjoint route, and none was measured:
+the gradient is linear in the weights at tens of MiB, the quasi-Newton and trust-region fits stop on
+their own tests or at optima, and what the fits disagree on is which of several optima they reach, a
+property of the objective that an EM path does not remove. The posterior-averaged ECM it would have
+been exists already as the declared EM stages over the shared M-step (`iterative-two-stage`, `saem`,
+`importance-em`), and the iterative two-stage stage runs on a network model as shown above, so a
+pipeline can use it as an initializer.
