@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="790" height="760" viewBox="0 0 790 760" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">Model map: valemetostat-platelet-monitoring, columns 1-7</title>
+  <desc id="figure-desc">Model map: valemetostat-platelet-monitoring, columns 1-7. analysis model_map. x: target (column); y: source (row). layers: cell (reference, polygon, 224 rows); node (reference, polygon, 28 rows); relation (other, polygon, 32 rows); display id (other, text, 15 rows). notes: row -&gt; column: the row&#39;s node is the source, the column&#39;s node the target; a cell holds the display ids of its relations, the diagonal its node&#39;s role letter; tile 1 of 2: columns 1-7 (next: tile 2, columns 8-14); 6 rows have nothing in these columns and are left out; 1 [I] input:iv: accepts: intravenous bolus, intravenous finite-duration; 2 [I] input:extravascular: accepts: extravascular finite-duration; 3 [S] state:DEPOT: d(DEPOT)/dt = -(KA_i * DEPOT); its derivative reads the state itself; 4 [S] state:CENT: d(CENT)/dt = KA_i * DEPOT + (Q3 / V3) * PERIPH + (Q4 / V4) * PERIPH2 - (CL_i / V2 + Q3 / V2 + Q4 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2); its derivative reads the state itself; 5 [S] state:PERIPH: d(PERIPH)/dt = (Q3 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2) - (Q3 / V3) * PERIPH; its derivative reads the state itself; 6 [S] state:PERIPH2: d(PERIPH2)/dt = (Q4 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2) - (Q4 / V4) * PERIPH2; its derivative reads the state itself; 7 [S] state:CIRC: initial = BASE_i; d(CIRC)/dt = (4.0 / MTT) * T3 - (4.0 / MTT) * CIRC; its derivative reads the state itself; 12 [S] state:T3: initial = BASE_i; d(T3)/dt = (4.0 / MTT) * (T2 - T3); its derivative reads the state itself; I1 input: 1 iv -&gt; 3 DEPOT: amount = DOSE_i = select(cmp=ge, lhs=register(count), rhs=3.0, then=DOSE1 - 2.0 * STEP, otherwise=select(cmp=ge, lhs=register(count), rhs=2.0, then=DOSE1 - STEP, otherwise=DOSE1)); duration = D1_i = D1 * exp(ED1); bioavailability = GIVEN_i = F1_i * (1.0 - register(hold)) * (1.0 - register(term)); from the dose record: rate, lag (bioavailability 1 and lag 0 where it gives none); I2 input: 2 extravascular -&gt; 3 DEPOT: amount = DOSE_i = select(cmp=ge, lhs=register(count), rhs=3.0, then=DOSE1 - 2.0 * STEP, otherwise=select(cmp=ge, lhs=register(count), rhs=2.0, then=DOSE1 - STEP, otherwise=DOSE1)); duration = D1_i = D1 * exp(ED1); bioavailability = GIVEN_i = F1_i * (1.0 - register(hold)) * (1.0 - register(term)); from the dose record: rate, lag (bioavailability 1 and lag 0 where it gives none); P1 state_dependency: 3 DEPOT -&gt; 4 CENT; P2 state_dependency: 4 CENT -&gt; 5 PERIPH; P3 state_dependency: 4 CENT -&gt; 6 PERIPH2; P6 state_dependency: 5 PERIPH -&gt; 4 CENT; P7 state_dependency: 6 PERIPH2 -&gt; 4 CENT; P14 state_dependency: 12 T3 -&gt; 7 CIRC; not drawn: generic_ode_flows_not_inferred: a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal; not drawn: structural_profile: individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression; not drawn: clocks: the model reads time through declared clocks; a node or relation whose equation reads one is annotated `reads_clock`; not drawn: model_events: model-triggered events are no relations: a rule&#39;s doses and resets are annotations on the input and state nodes they act on; `mantra model-events` writes their trace</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:79053f9bb06f5cfc32af4aa6ed5031445a88716b99430a73f92c6face6af8b46","figure_id":null,"footer":"Model map: valemetostat-platelet-monitoring, columns 1-7 [model_map] · model valemetostat-platelet-monitoring e5a5cace7af5","notes":["row -> column: the row's node is the source, the column's node the target; a cell holds the display ids of its relations, the diagonal its node's role letter","tile 1 of 2: columns 1-7 (next: tile 2, columns 8-14)","6 rows have nothing in these columns and are left out","1 [I] input:iv: accepts: intravenous bolus, intravenous finite-duration","2 [I] input:extravascular: accepts: extravascular finite-duration","3 [S] state:DEPOT: d(DEPOT)/dt = -(KA_i * DEPOT); its derivative reads the state itself","4 [S] state:CENT: d(CENT)/dt = KA_i * DEPOT + (Q3 / V3) * PERIPH + (Q4 / V4) * PERIPH2 - (CL_i / V2 + Q3 / V2 + Q4 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2); its derivative reads the state itself","5 [S] state:PERIPH: d(PERIPH)/dt = (Q3 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2) - (Q3 / V3) * PERIPH; its derivative reads the state itself","6 [S] state:PERIPH2: d(PERIPH2)/dt = (Q4 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2) - (Q4 / V4) * PERIPH2; its derivative reads the state itself","7 [S] state:CIRC: initial = BASE_i; d(CIRC)/dt = (4.0 / MTT) * T3 - (4.0 / MTT) * CIRC; its derivative reads the state itself","12 [S] state:T3: initial = BASE_i; d(T3)/dt = (4.0 / MTT) * (T2 - T3); its derivative reads the state itself","I1 input: 1 iv -> 3 DEPOT: amount = DOSE_i = select(cmp=ge, lhs=register(count), rhs=3.0, then=DOSE1 - 2.0 * STEP, otherwise=select(cmp=ge, lhs=register(count), rhs=2.0, then=DOSE1 - STEP, otherwise=DOSE1)); duration = D1_i = D1 * exp(ED1); bioavailability = GIVEN_i = F1_i * (1.0 - register(hold)) * (1.0 - register(term)); from the dose record: rate, lag (bioavailability 1 and lag 0 where it gives none)","I2 input: 2 extravascular -> 3 DEPOT: amount = DOSE_i = select(cmp=ge, lhs=register(count), rhs=3.0, then=DOSE1 - 2.0 * STEP, otherwise=select(cmp=ge, lhs=register(count), rhs=2.0, then=DOSE1 - STEP, otherwise=DOSE1)); duration = D1_i = D1 * exp(ED1); bioavailability = GIVEN_i = F1_i * (1.0 - register(hold)) * (1.0 - register(term)); from the dose record: rate, lag (bioavailability 1 and lag 0 where it gives none)","P1 state_dependency: 3 DEPOT -> 4 CENT","P2 state_dependency: 4 CENT -> 5 PERIPH","P3 state_dependency: 4 CENT -> 6 PERIPH2","P6 state_dependency: 5 PERIPH -> 4 CENT","P7 state_dependency: 6 PERIPH2 -> 4 CENT","P14 state_dependency: 12 T3 -> 7 CIRC","not drawn: generic_ode_flows_not_inferred: a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal","not drawn: structural_profile: individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression","not drawn: clocks: the model reads time through declared clocks; a node or relation whose equation reads one is annotated `reads_clock`","not drawn: model_events: model-triggered events are no relations: a rule's doses and resets are annotations on the input and state nodes they act on; `mantra model-events` writes their trace"],"provenance":{"builder":{"name":"mantra-plot::model_map","version":"0.1.0"},"model_id":"valemetostat-platelet-monitoring","model_semantic_hash":"e5a5cace7af543c733d0094c764b4e73e51943642e0df45c6a0465efff43693f","sources":[{"digest":"sha256:80cae50b110f84f741eb6b13fc96ab449dcdde88e4ae48ebeac435b1bcc1ae2f","id":"valemetostat-platelet-monitoring","kind":"model_package"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":144.0,"font":"DejaVu Sans","height":760.0,"width":790.0},"status":null,"theme":{"base":"light","digest":"sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="121.77" y="41" width="509.11" height="146.54"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="790" height="760" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">Model map: valemetostat-platelet-monitoring, columns 1-7</text>
+  <g id="panel-all" class="panel">
+    <rect x="121.77" y="41" width="509.11" height="146.54" fill="#FFFFFF"/>
+    <path d="M164.2 41 L164.2 187.54 M234.91 41 L234.91 187.54 M305.62 41 L305.62 187.54 M376.33 41 L376.33 187.54 M447.04 41 L447.04 187.54 M517.75 41 L517.75 187.54 M588.46 41 L588.46 187.54 M121.77 51.72 L630.88 51.72 M121.77 69.59 L630.88 69.59 M121.77 87.46 L630.88 87.46 M121.77 105.33 L630.88 105.33 M121.77 123.2 L630.88 123.2 M121.77 141.07 L630.88 141.07 M121.77 158.94 L630.88 158.94 M121.77 176.81 L630.88 176.81" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-l0-all" class="layer role-reference" data-layer="l0" data-table="grid">
+        <title>cell</title>
+        <path d="M128.85 60.66 L199.56 60.66 L199.56 42.79 L128.85 42.79 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M199.56 60.66 L270.26 60.66 L270.26 42.79 L199.56 42.79 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M270.26 60.66 L340.97 60.66 L340.97 42.79 L270.26 42.79 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M340.97 60.66 L411.68 60.66 L411.68 42.79 L340.97 42.79 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M411.68 60.66 L482.39 60.66 L482.39 42.79 L411.68 42.79 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M482.39 60.66 L553.1 60.66 L553.1 42.79 L482.39 42.79 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M553.1 60.66 L623.81 60.66 L623.81 42.79 L553.1 42.79 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M128.85 78.53 L199.56 78.53 L199.56 60.66 L128.85 60.66 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M199.56 78.53 L270.26 78.53 L270.26 60.66 L199.56 60.66 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M270.26 78.53 L340.97 78.53 L340.97 60.66 L270.26 60.66 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M340.97 78.53 L411.68 78.53 L411.68 60.66 L340.97 60.66 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M411.68 78.53 L482.39 78.53 L482.39 60.66 L411.68 60.66 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M482.39 78.53 L553.1 78.53 L553.1 60.66 L482.39 60.66 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M553.1 78.53 L623.81 78.53 L623.81 60.66 L553.1 60.66 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M128.85 96.4 L199.56 96.4 L199.56 78.53 L128.85 78.53 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M199.56 96.4 L270.26 96.4 L270.26 78.53 L199.56 78.53 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M270.26 96.4 L340.97 96.4 L340.97 78.53 L270.26 78.53 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M340.97 96.4 L411.68 96.4 L411.68 78.53 L340.97 78.53 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M411.68 96.4 L482.39 96.4 L482.39 78.53 L411.68 78.53 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M482.39 96.4 L553.1 96.4 L553.1 78.53 L482.39 78.53 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M553.1 96.4 L623.81 96.4 L623.81 78.53 L553.1 78.53 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M128.85 114.27 L199.56 114.27 L199.56 96.4 L128.85 96.4 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M199.56 114.27 L270.26 114.27 L270.26 96.4 L199.56 96.4 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M270.26 114.27 L340.97 114.27 L340.97 96.4 L270.26 96.4 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M340.97 114.27 L411.68 114.27 L411.68 96.4 L340.97 96.4 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M411.68 114.27 L482.39 114.27 L482.39 96.4 L411.68 96.4 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M482.39 114.27 L553.1 114.27 L553.1 96.4 L482.39 96.4 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M553.1 114.27 L623.81 114.27 L623.81 96.4 L553.1 96.4 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M128.85 132.14 L199.56 132.14 L199.56 114.27 L128.85 114.27 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M199.56 132.14 L270.26 132.14 L270.26 114.27 L199.56 114.27 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M270.26 132.14 L340.97 132.14 L340.97 114.27 L270.26 114.27 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M340.97 132.14 L411.68 132.14 L411.68 114.27 L340.97 114.27 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M411.68 132.14 L482.39 132.14 L482.39 114.27 L411.68 114.27 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M482.39 132.14 L553.1 132.14 L553.1 114.27 L482.39 114.27 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M553.1 132.14 L623.81 132.14 L623.81 114.27 L553.1 114.27 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M128.85 150.01 L199.56 150.01 L199.56 132.14 L128.85 132.14 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M199.56 150.01 L270.26 150.01 L270.26 132.14 L199.56 132.14 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M270.26 150.01 L340.97 150.01 L340.97 132.14 L270.26 132.14 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M340.97 150.01 L411.68 150.01 L411.68 132.14 L340.97 132.14 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M411.68 150.01 L482.39 150.01 L482.39 132.14 L411.68 132.14 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M482.39 150.01 L553.1 150.01 L553.1 132.14 L482.39 132.14 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M553.1 150.01 L623.81 150.01 L623.81 132.14 L553.1 132.14 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M128.85 167.88 L199.56 167.88 L199.56 150.01 L128.85 150.01 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M199.56 167.88 L270.26 167.88 L270.26 150.01 L199.56 150.01 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M270.26 167.88 L340.97 167.88 L340.97 150.01 L270.26 150.01 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M340.97 167.88 L411.68 167.88 L411.68 150.01 L340.97 150.01 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M411.68 167.88 L482.39 167.88 L482.39 150.01 L411.68 150.01 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M482.39 167.88 L553.1 167.88 L553.1 150.01 L482.39 150.01 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M553.1 167.88 L623.81 167.88 L623.81 150.01 L553.1 150.01 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M128.85 185.75 L199.56 185.75 L199.56 167.88 L128.85 167.88 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M199.56 185.75 L270.26 185.75 L270.26 167.88 L199.56 167.88 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M270.26 185.75 L340.97 185.75 L340.97 167.88 L270.26 167.88 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M340.97 185.75 L411.68 185.75 L411.68 167.88 L340.97 167.88 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M411.68 185.75 L482.39 185.75 L482.39 167.88 L411.68 167.88 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M482.39 185.75 L553.1 185.75 L553.1 167.88 L482.39 167.88 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M553.1 185.75 L623.81 185.75 L623.81 167.88 L553.1 167.88 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-all" class="layer role-reference" data-layer="l1" data-table="nodes">
+        <title>node</title>
+        <path d="M128.85 60.66 L199.56 60.66 L199.56 42.79 L128.85 42.79 Z" fill="#000000" fill-opacity="0.25"/>
+        <path d="M199.56 78.53 L270.26 78.53 L270.26 60.66 L199.56 60.66 Z" fill="#000000" fill-opacity="0.25"/>
+        <path d="M270.26 96.4 L340.97 96.4 L340.97 78.53 L270.26 78.53 Z" fill="#000000" fill-opacity="0.25"/>
+        <path d="M340.97 114.27 L411.68 114.27 L411.68 96.4 L340.97 96.4 Z" fill="#000000" fill-opacity="0.25"/>
+        <path d="M411.68 132.14 L482.39 132.14 L482.39 114.27 L411.68 114.27 Z" fill="#000000" fill-opacity="0.25"/>
+        <path d="M482.39 150.01 L553.1 150.01 L553.1 132.14 L482.39 132.14 Z" fill="#000000" fill-opacity="0.25"/>
+        <path d="M553.1 167.88 L623.81 167.88 L623.81 150.01 L553.1 150.01 Z" fill="#000000" fill-opacity="0.25"/>
+      </g>
+      <g id="layer-l2-all" class="layer role-other" data-layer="l2" data-table="relations">
+        <title>relation</title>
+        <path d="M270.26 60.66 L340.97 60.66 L340.97 42.79 L270.26 42.79 Z" fill="#0072B2" fill-opacity="0.55"/>
+        <path d="M270.26 78.53 L340.97 78.53 L340.97 60.66 L270.26 60.66 Z" fill="#0072B2" fill-opacity="0.55"/>
+        <path d="M340.97 96.4 L411.68 96.4 L411.68 78.53 L340.97 78.53 Z" fill="#D55E00" fill-opacity="0.55"/>
+        <path d="M411.68 114.27 L482.39 114.27 L482.39 96.4 L411.68 96.4 Z" fill="#D55E00" fill-opacity="0.55"/>
+        <path d="M482.39 114.27 L553.1 114.27 L553.1 96.4 L482.39 96.4 Z" fill="#D55E00" fill-opacity="0.55"/>
+        <path d="M340.97 132.14 L411.68 132.14 L411.68 114.27 L340.97 114.27 Z" fill="#D55E00" fill-opacity="0.55"/>
+        <path d="M340.97 150.01 L411.68 150.01 L411.68 132.14 L340.97 132.14 Z" fill="#D55E00" fill-opacity="0.55"/>
+        <path d="M553.1 185.75 L623.81 185.75 L623.81 167.88 L553.1 167.88 Z" fill="#D55E00" fill-opacity="0.55"/>
+      </g>
+      <g id="layer-l3-all" class="layer role-other" data-layer="l3" data-table="labels">
+        <title>display id</title>
+        <text x="164.2" y="54.97" font-size="10" fill="#1A1A1A" text-anchor="middle">[I]</text>
+        <text x="305.62" y="54.97" font-size="10" fill="#FFFFFF" text-anchor="middle">I1</text>
+        <text x="234.91" y="72.84" font-size="10" fill="#1A1A1A" text-anchor="middle">[I]</text>
+        <text x="305.62" y="72.84" font-size="10" fill="#FFFFFF" text-anchor="middle">I2</text>
+        <text x="305.62" y="90.71" font-size="10" fill="#1A1A1A" text-anchor="middle">[S]</text>
+        <text x="376.33" y="90.71" font-size="10" fill="#000000" text-anchor="middle">P1</text>
+        <text x="376.33" y="108.58" font-size="10" fill="#1A1A1A" text-anchor="middle">[S]</text>
+        <text x="447.04" y="108.58" font-size="10" fill="#000000" text-anchor="middle">P2</text>
+        <text x="517.75" y="108.58" font-size="10" fill="#000000" text-anchor="middle">P3</text>
+        <text x="376.33" y="126.45" font-size="10" fill="#000000" text-anchor="middle">P6</text>
+        <text x="447.04" y="126.45" font-size="10" fill="#1A1A1A" text-anchor="middle">[S]</text>
+        <text x="376.33" y="144.32" font-size="10" fill="#000000" text-anchor="middle">P7</text>
+        <text x="517.75" y="144.32" font-size="10" fill="#1A1A1A" text-anchor="middle">[S]</text>
+        <text x="588.46" y="162.19" font-size="10" fill="#1A1A1A" text-anchor="middle">[S]</text>
+        <text x="588.46" y="180.06" font-size="10" fill="#000000" text-anchor="middle">P14</text>
+      </g>
+    </g>
+    <path d="M121.77 41 L121.77 187.54 L630.88 187.54" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="167.12" y="197.38" font-size="10.5" fill="#1A1A1A" text-anchor="end" transform="rotate(-40 167.12 197.38)">1 iv</text>
+    <text x="237.83" y="197.38" font-size="10.5" fill="#1A1A1A" text-anchor="end" transform="rotate(-40 237.83 197.38)">2 extravascular</text>
+    <text x="308.54" y="197.38" font-size="10.5" fill="#1A1A1A" text-anchor="end" transform="rotate(-40 308.54 197.38)">3 DEPOT</text>
+    <text x="379.25" y="197.38" font-size="10.5" fill="#1A1A1A" text-anchor="end" transform="rotate(-40 379.25 197.38)">4 CENT</text>
+    <text x="449.96" y="197.38" font-size="10.5" fill="#1A1A1A" text-anchor="end" transform="rotate(-40 449.96 197.38)">5 PERIPH</text>
+    <text x="520.67" y="197.38" font-size="10.5" fill="#1A1A1A" text-anchor="end" transform="rotate(-40 520.67 197.38)">6 PERIPH2</text>
+    <text x="591.38" y="197.38" font-size="10.5" fill="#1A1A1A" text-anchor="end" transform="rotate(-40 591.38 197.38)">7 CIRC</text>
+    <text x="114.77" y="55.13" font-size="10.5" fill="#1A1A1A" text-anchor="end">1 iv</text>
+    <text x="114.77" y="73" font-size="10.5" fill="#1A1A1A" text-anchor="end">2 extravascular</text>
+    <text x="114.77" y="90.87" font-size="10.5" fill="#1A1A1A" text-anchor="end">3 DEPOT</text>
+    <text x="114.77" y="108.74" font-size="10.5" fill="#1A1A1A" text-anchor="end">4 CENT</text>
+    <text x="114.77" y="126.61" font-size="10.5" fill="#1A1A1A" text-anchor="end">5 PERIPH</text>
+    <text x="114.77" y="144.48" font-size="10.5" fill="#1A1A1A" text-anchor="end">6 PERIPH2</text>
+    <text x="114.77" y="162.35" font-size="10.5" fill="#1A1A1A" text-anchor="end">7 CIRC</text>
+    <text x="114.77" y="180.23" font-size="10.5" fill="#1A1A1A" text-anchor="end">12 T3</text>
+    <path d="M164.2 187.54 L164.2 191.54 M234.91 187.54 L234.91 191.54 M305.62 187.54 L305.62 191.54 M376.33 187.54 L376.33 191.54 M447.04 187.54 L447.04 191.54 M517.75 187.54 L517.75 191.54 M588.46 187.54 L588.46 191.54 M117.77 51.72 L121.77 51.72 M117.77 69.59 L121.77 69.59 M117.77 87.46 L121.77 87.46 M117.77 105.33 L121.77 105.33 M117.77 123.2 L121.77 123.2 M117.77 141.07 L121.77 141.07 M117.77 158.94 L121.77 158.94 M117.77 176.81 L121.77 176.81" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="376.33" y="272.89" font-size="12" fill="#1A1A1A" text-anchor="middle">target (column)</text>
+  <text x="25.14" y="114.27" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 114.27)">source (row)</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <text x="646.88" y="62.21" font-size="11" fill="#1A1A1A">relation kind</text>
+    <rect x="646.88" y="69.6" width="14" height="11" fill="#0072B2"/>
+    <text x="666.88" y="78.28" font-size="11" fill="#1A1A1A">input</text>
+    <rect x="646.88" y="87.2" width="14" height="11" fill="#D55E00"/>
+    <text x="666.88" y="95.88" font-size="11" fill="#1A1A1A">state_dependency</text>
+    <rect x="646.88" y="104.8" width="14" height="11" fill="#009E73"/>
+    <text x="666.88" y="113.48" font-size="11" fill="#1A1A1A">derive</text>
+    <rect x="646.88" y="122.4" width="14" height="11" fill="#CA73A3"/>
+    <text x="666.88" y="131.08" font-size="11" fill="#1A1A1A">observe</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="292.23" font-size="10" fill="#555555">row -&gt; column: the row&#39;s node is the source, the column&#39;s node the target; a cell holds the display ids of its relations, the diagonal its node&#39;s role letter</text>
+    <text x="14" y="305.73" font-size="10" fill="#555555">tile 1 of 2: columns 1-7 (next: tile 2, columns 8-14)</text>
+    <text x="14" y="319.23" font-size="10" fill="#555555">6 rows have nothing in these columns and are left out</text>
+    <text x="14" y="332.73" font-size="10" fill="#555555">1 [I] input:iv: accepts: intravenous bolus, intravenous finite-duration</text>
+    <text x="14" y="346.23" font-size="10" fill="#555555">2 [I] input:extravascular: accepts: extravascular finite-duration</text>
+    <text x="14" y="359.73" font-size="10" fill="#555555">3 [S] state:DEPOT: d(DEPOT)/dt = -(KA_i * DEPOT); its derivative reads the state itself</text>
+    <text x="14" y="373.23" font-size="10" fill="#555555">4 [S] state:CENT: d(CENT)/dt = KA_i * DEPOT + (Q3 / V3) * PERIPH + (Q4 / V4) * PERIPH2 - (CL_i / V2 + Q3 / V2 + Q4 / V2) * ((0.5 * (CENT / V2 - RMAX_i</text>
+    <text x="14" y="386.73" font-size="10" fill="#555555">- KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2); its derivative reads the state itself</text>
+    <text x="14" y="400.23" font-size="10" fill="#555555">5 [S] state:PERIPH: d(PERIPH)/dt = (Q3 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) +</text>
+    <text x="14" y="413.73" font-size="10" fill="#555555">4.0 * KSS * (CENT / V2))) * V2) - (Q3 / V3) * PERIPH; its derivative reads the state itself</text>
+    <text x="14" y="427.23" font-size="10" fill="#555555">6 [S] state:PERIPH2: d(PERIPH2)/dt = (Q4 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS)</text>
+    <text x="14" y="440.73" font-size="10" fill="#555555">+ 4.0 * KSS * (CENT / V2))) * V2) - (Q4 / V4) * PERIPH2; its derivative reads the state itself</text>
+    <text x="14" y="454.23" font-size="10" fill="#555555">7 [S] state:CIRC: initial = BASE_i; d(CIRC)/dt = (4.0 / MTT) * T3 - (4.0 / MTT) * CIRC; its derivative reads the state itself</text>
+    <text x="14" y="467.73" font-size="10" fill="#555555">12 [S] state:T3: initial = BASE_i; d(T3)/dt = (4.0 / MTT) * (T2 - T3); its derivative reads the state itself</text>
+    <text x="14" y="481.23" font-size="10" fill="#555555">I1 input: 1 iv -&gt; 3 DEPOT: amount = DOSE_i = select(cmp=ge, lhs=register(count), rhs=3.0, then=DOSE1 - 2.0 * STEP, otherwise=select(cmp=ge,</text>
+    <text x="14" y="494.73" font-size="10" fill="#555555">lhs=register(count), rhs=2.0, then=DOSE1 - STEP, otherwise=DOSE1)); duration = D1_i = D1 * exp(ED1); bioavailability = GIVEN_i = F1_i * (1.0 -</text>
+    <text x="14" y="508.23" font-size="10" fill="#555555">register(hold)) * (1.0 - register(term)); from the dose record: rate, lag (bioavailability 1 and lag 0 where it gives none)</text>
+    <text x="14" y="521.73" font-size="10" fill="#555555">I2 input: 2 extravascular -&gt; 3 DEPOT: amount = DOSE_i = select(cmp=ge, lhs=register(count), rhs=3.0, then=DOSE1 - 2.0 * STEP,</text>
+    <text x="14" y="535.23" font-size="10" fill="#555555">otherwise=select(cmp=ge, lhs=register(count), rhs=2.0, then=DOSE1 - STEP, otherwise=DOSE1)); duration = D1_i = D1 * exp(ED1); bioavailability =</text>
+    <text x="14" y="548.73" font-size="10" fill="#555555">GIVEN_i = F1_i * (1.0 - register(hold)) * (1.0 - register(term)); from the dose record: rate, lag (bioavailability 1 and lag 0 where it gives none)</text>
+    <text x="14" y="562.23" font-size="10" fill="#555555">P1 state_dependency: 3 DEPOT -&gt; 4 CENT</text>
+    <text x="14" y="575.73" font-size="10" fill="#555555">P2 state_dependency: 4 CENT -&gt; 5 PERIPH</text>
+    <text x="14" y="589.23" font-size="10" fill="#555555">P3 state_dependency: 4 CENT -&gt; 6 PERIPH2</text>
+    <text x="14" y="602.73" font-size="10" fill="#555555">P6 state_dependency: 5 PERIPH -&gt; 4 CENT</text>
+    <text x="14" y="616.23" font-size="10" fill="#555555">P7 state_dependency: 6 PERIPH2 -&gt; 4 CENT</text>
+    <text x="14" y="629.73" font-size="10" fill="#555555">P14 state_dependency: 12 T3 -&gt; 7 CIRC</text>
+    <text x="14" y="643.23" font-size="10" fill="#555555">not drawn: generic_ode_flows_not_inferred: a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which</text>
+    <text x="14" y="656.73" font-size="10" fill="#555555">states each derivative reads, never a transfer or a removal</text>
+    <text x="14" y="670.23" font-size="10" fill="#555555">not drawn: structural_profile: individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second</text>
+    <text x="14" y="683.73" font-size="10" fill="#555555">matrix and `mantra model show` lists each with its expression</text>
+    <text x="14" y="697.23" font-size="10" fill="#555555">not drawn: clocks: the model reads time through declared clocks; a node or relation whose equation reads one is annotated `reads_clock`</text>
+    <text x="14" y="710.73" font-size="10" fill="#555555">not drawn: model_events: model-triggered events are no relations: a rule&#39;s doses and resets are annotations on the input and state nodes they act on;</text>
+    <text x="14" y="724.23" font-size="10" fill="#555555">`mantra model-events` writes their trace</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="742.2" font-size="9" fill="#555555">Model map: valemetostat-platelet-monitoring, columns 1-7 [model_map] · model valemetostat-platelet-monitoring e5a5cace7af5</text>
+  </g>
+</svg>

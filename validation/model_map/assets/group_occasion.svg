@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="610" viewBox="0 0 760 610" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">Model map: group-occasion-cli-smoke</title>
+  <desc id="figure-desc">Model map: group-occasion-cli-smoke. analysis model_map. x: target (column); y: source (row). layers: cell (reference, polygon, 100 rows); node (reference, polygon, 20 rows); relation (other, polygon, 16 rows); display id (other, text, 9 rows). notes: row -&gt; column: the row&#39;s node is the source, the column&#39;s node the target; a cell holds the display ids of its relations, the diagonal its node&#39;s role letter; 1 [I] input:iv: accepts: intravenous bolus; 2 [S] state:central; 3 [A] readout:central_concentration; 4 [E] endpoint:DV; 5 [X] sink:outside; I1 input: 1 iv -&gt; 2 central: from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none); D1 derive: 2 central -&gt; 3 central_concentration: central_concentration = central / V_i; R1 removal: 2 central -&gt; 5 outside: rate = CL_i / V_i * central; O1 observe: 3 central_concentration -&gt; 4 DV: additive_normal(SIGMA_ADD); not drawn: structural_profile: individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression; not drawn: occasion_effects: occasion- or period-level random effects; the dependency profile states each effect&#39;s level; not drawn: group_effects: group-level random effects; the dependency profile states each effect&#39;s level</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:c51a4425eb65b3addb94caacb5cd231f30a67b3de99abffa3b6b474cbccedf48","figure_id":null,"footer":"Model map: group-occasion-cli-smoke [model_map] · model group-occasion-cli-smoke 32cac2b36b3f","notes":["row -> column: the row's node is the source, the column's node the target; a cell holds the display ids of its relations, the diagonal its node's role letter","1 [I] input:iv: accepts: intravenous bolus","2 [S] state:central","3 [A] readout:central_concentration","4 [E] endpoint:DV","5 [X] sink:outside","I1 input: 1 iv -> 2 central: from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)","D1 derive: 2 central -> 3 central_concentration: central_concentration = central / V_i","R1 removal: 2 central -> 5 outside: rate = CL_i / V_i * central","O1 observe: 3 central_concentration -> 4 DV: additive_normal(SIGMA_ADD)","not drawn: structural_profile: individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression","not drawn: occasion_effects: occasion- or period-level random effects; the dependency profile states each effect's level","not drawn: group_effects: group-level random effects; the dependency profile states each effect's level"],"provenance":{"builder":{"name":"mantra-plot::model_map","version":"0.1.0"},"model_id":"group-occasion-cli-smoke","model_semantic_hash":"32cac2b36b3f23e262d082c4148485fcd7640f31e9ca2bd3e09d59f1c9a368e3","sources":[{"digest":"sha256:ca7458362978274118877dbcac4ef6a9d36a28a4128477e16d1e3acb2537b692","id":"group-occasion-cli-smoke","kind":"model_package"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":144.0,"font":"DejaVu Sans","height":610.0,"width":760.0},"status":null,"theme":{"base":"light","digest":"sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="164.66" y="41" width="488.3" height="211.97"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="760" height="610" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">Model map: group-occasion-cli-smoke</text>
+  <g id="panel-all" class="panel">
+    <rect x="164.66" y="41" width="488.3" height="211.97" fill="#FFFFFF"/>
+    <path d="M221 41 L221 252.97 M314.91 41 L314.91 252.97 M408.81 41 L408.81 252.97 M502.72 41 L502.72 252.97 M596.62 41 L596.62 252.97 M164.66 65.46 L652.97 65.46 M164.66 106.22 L652.97 106.22 M164.66 146.98 L652.97 146.98 M164.66 187.75 L652.97 187.75 M164.66 228.51 L652.97 228.51" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-l0-all" class="layer role-reference" data-layer="l0" data-table="grid">
+        <title>cell</title>
+        <path d="M174.05 85.84 L267.96 85.84 L267.96 45.08 L174.05 45.08 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M267.96 85.84 L361.86 85.84 L361.86 45.08 L267.96 45.08 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M361.86 85.84 L455.77 85.84 L455.77 45.08 L361.86 45.08 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M455.77 85.84 L549.67 85.84 L549.67 45.08 L455.77 45.08 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M549.67 85.84 L643.57 85.84 L643.57 45.08 L549.67 45.08 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M174.05 126.6 L267.96 126.6 L267.96 85.84 L174.05 85.84 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M267.96 126.6 L361.86 126.6 L361.86 85.84 L267.96 85.84 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M361.86 126.6 L455.77 126.6 L455.77 85.84 L361.86 85.84 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M455.77 126.6 L549.67 126.6 L549.67 85.84 L455.77 85.84 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M549.67 126.6 L643.57 126.6 L643.57 85.84 L549.67 85.84 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M174.05 167.37 L267.96 167.37 L267.96 126.6 L174.05 126.6 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M267.96 167.37 L361.86 167.37 L361.86 126.6 L267.96 126.6 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M361.86 167.37 L455.77 167.37 L455.77 126.6 L361.86 126.6 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M455.77 167.37 L549.67 167.37 L549.67 126.6 L455.77 126.6 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M549.67 167.37 L643.57 167.37 L643.57 126.6 L549.67 126.6 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M174.05 208.13 L267.96 208.13 L267.96 167.37 L174.05 167.37 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M267.96 208.13 L361.86 208.13 L361.86 167.37 L267.96 167.37 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M361.86 208.13 L455.77 208.13 L455.77 167.37 L361.86 167.37 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M455.77 208.13 L549.67 208.13 L549.67 167.37 L455.77 167.37 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M549.67 208.13 L643.57 208.13 L643.57 167.37 L549.67 167.37 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M174.05 248.89 L267.96 248.89 L267.96 208.13 L174.05 208.13 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M267.96 248.89 L361.86 248.89 L361.86 208.13 L267.96 208.13 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M361.86 248.89 L455.77 248.89 L455.77 208.13 L361.86 208.13 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M455.77 248.89 L549.67 248.89 L549.67 208.13 L455.77 208.13 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M549.67 248.89 L643.57 248.89 L643.57 208.13 L549.67 208.13 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-all" class="layer role-reference" data-layer="l1" data-table="nodes">
+        <title>node</title>
+        <path d="M174.05 85.84 L267.96 85.84 L267.96 45.08 L174.05 45.08 Z" fill="#000000" fill-opacity="0.25"/>
+        <path d="M267.96 126.6 L361.86 126.6 L361.86 85.84 L267.96 85.84 Z" fill="#000000" fill-opacity="0.25"/>
+        <path d="M361.86 167.37 L455.77 167.37 L455.77 126.6 L361.86 126.6 Z" fill="#000000" fill-opacity="0.25"/>
+        <path d="M455.77 208.13 L549.67 208.13 L549.67 167.37 L455.77 167.37 Z" fill="#000000" fill-opacity="0.25"/>
+        <path d="M549.67 248.89 L643.57 248.89 L643.57 208.13 L549.67 208.13 Z" fill="#000000" fill-opacity="0.25"/>
+      </g>
+      <g id="layer-l2-all" class="layer role-other" data-layer="l2" data-table="relations">
+        <title>relation</title>
+        <path d="M267.96 85.84 L361.86 85.84 L361.86 45.08 L267.96 45.08 Z" fill="#0072B2" fill-opacity="0.55"/>
+        <path d="M361.86 126.6 L455.77 126.6 L455.77 85.84 L361.86 85.84 Z" fill="#009E73" fill-opacity="0.55"/>
+        <path d="M549.67 126.6 L643.57 126.6 L643.57 85.84 L549.67 85.84 Z" fill="#5A5A5A" fill-opacity="0.55"/>
+        <path d="M455.77 167.37 L549.67 167.37 L549.67 126.6 L455.77 126.6 Z" fill="#CA73A3" fill-opacity="0.55"/>
+      </g>
+      <g id="layer-l3-all" class="layer role-other" data-layer="l3" data-table="labels">
+        <title>display id</title>
+        <text x="221" y="68.71" font-size="10" fill="#1A1A1A" text-anchor="middle">[I]</text>
+        <text x="314.91" y="68.71" font-size="10" fill="#FFFFFF" text-anchor="middle">I1</text>
+        <text x="314.91" y="109.47" font-size="10" fill="#1A1A1A" text-anchor="middle">[S]</text>
+        <text x="408.81" y="109.47" font-size="10" fill="#000000" text-anchor="middle">D1</text>
+        <text x="596.62" y="109.47" font-size="10" fill="#FFFFFF" text-anchor="middle">R1</text>
+        <text x="408.81" y="150.23" font-size="10" fill="#1A1A1A" text-anchor="middle">[A]</text>
+        <text x="502.72" y="150.23" font-size="10" fill="#000000" text-anchor="middle">O1</text>
+        <text x="502.72" y="191" font-size="10" fill="#1A1A1A" text-anchor="middle">[E]</text>
+        <text x="596.62" y="231.76" font-size="10" fill="#1A1A1A" text-anchor="middle">[X]</text>
+      </g>
+    </g>
+    <path d="M164.66 41 L164.66 252.97 L652.97 252.97" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="223.93" y="262.82" font-size="10.5" fill="#1A1A1A" text-anchor="end" transform="rotate(-40 223.93 262.82)">1 iv</text>
+    <text x="317.83" y="262.82" font-size="10.5" fill="#1A1A1A" text-anchor="end" transform="rotate(-40 317.83 262.82)">2 central</text>
+    <text x="411.74" y="262.82" font-size="10.5" fill="#1A1A1A" text-anchor="end" transform="rotate(-40 411.74 262.82)">3 central_concentration</text>
+    <text x="505.64" y="262.82" font-size="10.5" fill="#1A1A1A" text-anchor="end" transform="rotate(-40 505.64 262.82)">4 DV</text>
+    <text x="599.55" y="262.82" font-size="10.5" fill="#1A1A1A" text-anchor="end" transform="rotate(-40 599.55 262.82)">5 outside</text>
+    <text x="157.66" y="68.87" font-size="10.5" fill="#1A1A1A" text-anchor="end">1 iv</text>
+    <text x="157.66" y="109.63" font-size="10.5" fill="#1A1A1A" text-anchor="end">2 central</text>
+    <text x="157.66" y="150.4" font-size="10.5" fill="#1A1A1A" text-anchor="end">3 central_concentration</text>
+    <text x="157.66" y="191.16" font-size="10.5" fill="#1A1A1A" text-anchor="end">4 DV</text>
+    <text x="157.66" y="231.92" font-size="10.5" fill="#1A1A1A" text-anchor="end">5 outside</text>
+    <path d="M221 252.97 L221 256.97 M314.91 252.97 L314.91 256.97 M408.81 252.97 L408.81 256.97 M502.72 252.97 L502.72 256.97 M596.62 252.97 L596.62 256.97 M160.66 65.46 L164.66 65.46 M160.66 106.22 L164.66 106.22 M160.66 146.98 L164.66 146.98 M160.66 187.75 L164.66 187.75 M160.66 228.51 L164.66 228.51" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="408.81" y="365.89" font-size="12" fill="#1A1A1A" text-anchor="middle">target (column)</text>
+  <text x="25.14" y="146.98" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 146.98)">source (row)</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <text x="668.97" y="62.21" font-size="11" fill="#1A1A1A">relation kind</text>
+    <rect x="668.97" y="69.6" width="14" height="11" fill="#0072B2"/>
+    <text x="688.97" y="78.28" font-size="11" fill="#1A1A1A">input</text>
+    <rect x="668.97" y="87.2" width="14" height="11" fill="#D55E00"/>
+    <text x="688.97" y="95.88" font-size="11" fill="#1A1A1A">transfer</text>
+    <rect x="668.97" y="104.8" width="14" height="11" fill="#009E73"/>
+    <text x="688.97" y="113.48" font-size="11" fill="#1A1A1A">derive</text>
+    <rect x="668.97" y="122.4" width="14" height="11" fill="#CA73A3"/>
+    <text x="688.97" y="131.08" font-size="11" fill="#1A1A1A">observe</text>
+    <rect x="668.97" y="140" width="14" height="11" fill="#5A5A5A"/>
+    <text x="688.97" y="148.68" font-size="11" fill="#1A1A1A">removal</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="385.23" font-size="10" fill="#555555">row -&gt; column: the row&#39;s node is the source, the column&#39;s node the target; a cell holds the display ids of its relations, the diagonal its node&#39;s role</text>
+    <text x="14" y="398.73" font-size="10" fill="#555555">letter</text>
+    <text x="14" y="412.23" font-size="10" fill="#555555">1 [I] input:iv: accepts: intravenous bolus</text>
+    <text x="14" y="425.73" font-size="10" fill="#555555">2 [S] state:central</text>
+    <text x="14" y="439.23" font-size="10" fill="#555555">3 [A] readout:central_concentration</text>
+    <text x="14" y="452.73" font-size="10" fill="#555555">4 [E] endpoint:DV</text>
+    <text x="14" y="466.23" font-size="10" fill="#555555">5 [X] sink:outside</text>
+    <text x="14" y="479.73" font-size="10" fill="#555555">I1 input: 1 iv -&gt; 2 central: from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)</text>
+    <text x="14" y="493.23" font-size="10" fill="#555555">D1 derive: 2 central -&gt; 3 central_concentration: central_concentration = central / V_i</text>
+    <text x="14" y="506.73" font-size="10" fill="#555555">R1 removal: 2 central -&gt; 5 outside: rate = CL_i / V_i * central</text>
+    <text x="14" y="520.23" font-size="10" fill="#555555">O1 observe: 3 central_concentration -&gt; 4 DV: additive_normal(SIGMA_ADD)</text>
+    <text x="14" y="533.73" font-size="10" fill="#555555">not drawn: structural_profile: individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second</text>
+    <text x="14" y="547.23" font-size="10" fill="#555555">matrix and `mantra model show` lists each with its expression</text>
+    <text x="14" y="560.73" font-size="10" fill="#555555">not drawn: occasion_effects: occasion- or period-level random effects; the dependency profile states each effect&#39;s level</text>
+    <text x="14" y="574.23" font-size="10" fill="#555555">not drawn: group_effects: group-level random effects; the dependency profile states each effect&#39;s level</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="592.2" font-size="9" fill="#555555">Model map: group-occasion-cli-smoke [model_map] · model group-occasion-cli-smoke 32cac2b36b3f</text>
+  </g>
+</svg>

@@ -1,0 +1,99 @@
+model map two-compartment-transit-savic (mantra.model-map/v1alpha1, dependency profile)
+component PK: transit_absorption_linear
+row -> column: the row's node is the source, the column's node the target
+
+                         | 1   2   3   4   5   6   7
+----------------------------------------------------
+ 1 iv                    | [I] .   I1  .   .   .   .
+ 2 extravascular         | .   [I] I2  .   .   .   .
+ 3 central               | .   .   [S] T1  D1  .   R1
+ 4 peripheral_1          | .   .   T2  [S] .   .   .
+ 5 central_concentration | .   .   .   .   [A] O1  .
+ 6 DV                    | .   .   .   .   .   [E] .
+ 7 outside               | .   .   .   .   .   .   [X]
+
+nodes:
+  1  [I]  input:iv                       accepts: intravenous bolus
+  2  [I]  input:extravascular            accepts: extravascular instantaneous
+  3  [S]  state:central
+  4  [S]  state:peripheral_1
+  5  [A]  readout:central_concentration
+  6  [E]  endpoint:DV
+  7  [X]  sink:outside
+
+relations:
+  I1  input     1 iv -> 3 central                     closed-form transit absorption history (rate = KTR_i, n = NN_i)
+                                                      from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  I2  input     2 extravascular -> 3 central          closed-form transit absorption history (rate = KTR_i, n = NN_i)
+                                                      from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  T1  transfer  3 central -> 4 peripheral_1           rate = Q_i / V_i * central
+  D1  derive    3 central -> 5 central_concentration  central_concentration = central / V_i
+  R1  removal   3 central -> 7 outside                rate = CL_i / V_i * central
+  T2  transfer  4 peripheral_1 -> 3 central           rate = Q_i / V2_i * peripheral_1
+  O1  observe   5 central_concentration -> 6 DV       combined_normal(SIGMA_ADD, SIGMA_PROP)
+
+dependencies (row -> column: the row's input is read by the column's node, by number, or relation, by display id):
+
+              | I1 I2 T1 D1 R1 T2 O1
+------------------------------------
+ 1 CL         | .  .  .  .  x  .  .
+ 2 V          | .  .  x  x  x  .  .
+ 3 Q          | .  .  x  .  .  x  .
+ 4 V2         | .  .  .  .  .  x  .
+ 5 KTR        | x  x  .  .  .  .  .
+ 6 NN         | x  x  .  .  .  .  .
+ 7 SIGMA_ADD  | .  .  .  .  .  .  x
+ 8 SIGMA_PROP | .  .  .  .  .  .  x
+ 9 ETA_CL     | .  .  .  .  x  .  .
+10 ETA_V      | .  .  x  x  x  .  .
+11 ETA_KTR    | x  x  .  .  .  .  .
+12 ETA_NN     | x  x  .  .  .  .  .
+
+inputs:
+  1   [P]  parameter:CL           role: structural
+                                  unit: L/h
+  2   [P]  parameter:V            role: structural
+                                  unit: L
+  3   [P]  parameter:Q            role: structural
+                                  unit: L/h
+  4   [P]  parameter:V2           role: structural
+                                  unit: L
+  5   [P]  parameter:KTR          role: structural
+                                  unit: 1/h
+  6   [P]  parameter:NN           role: structural
+                                  unit: 1
+  7   [P]  parameter:SIGMA_ADD    role: residual
+                                  unit: mg/L
+  8   [P]  parameter:SIGMA_PROP   role: residual
+                                  unit: 1
+  9   [R]  random_effect:ETA_CL   block: IIV, level: subject
+  10  [R]  random_effect:ETA_V    block: IIV, level: subject
+  11  [R]  random_effect:ETA_KTR  block: IIV, level: subject
+  12  [R]  random_effect:ETA_NN   block: IIV, level: subject
+
+reads:
+  1 CL -> R1          removal:central->outside               via CL_i
+  2 V -> T1           transfer:central->peripheral_1         via V_i
+  2 V -> D1           derive:central->central_concentration  via V_i
+  2 V -> R1           removal:central->outside               via V_i
+  3 Q -> T1           transfer:central->peripheral_1         via Q_i
+  3 Q -> T2           transfer:peripheral_1->central         via Q_i
+  4 V2 -> T2          transfer:peripheral_1->central         via V2_i
+  5 KTR -> I1         input:iv->central                      via KTR_i
+  5 KTR -> I2         input:extravascular->central           via KTR_i
+  6 NN -> I1          input:iv->central                      via NN_i
+  6 NN -> I2          input:extravascular->central           via NN_i
+  7 SIGMA_ADD -> O1   observe:central_concentration->DV      direct
+  8 SIGMA_PROP -> O1  observe:central_concentration->DV      direct
+  9 ETA_CL -> R1      removal:central->outside               via CL_i
+  10 ETA_V -> T1      transfer:central->peripheral_1         via V_i
+  10 ETA_V -> D1      derive:central->central_concentration  via V_i
+  10 ETA_V -> R1      removal:central->outside               via V_i
+  11 ETA_KTR -> I1    input:iv->central                      via KTR_i
+  11 ETA_KTR -> I2    input:extravascular->central           via KTR_i
+  12 ETA_NN -> I1     input:iv->central                      via NN_i
+  12 ETA_NN -> I2     input:extravascular->central           via NN_i
+
+not drawn:
+  absorption_history_not_addressable  the closed-form absorption history is dose-history state, not addressable compartments: it is an input relation into the compartment it feeds, never nodes
+  dependency_profile                  individual parameters are not inputs: each read names the individual parameters it passes through (`via`); `mantra model show` lists their expressions

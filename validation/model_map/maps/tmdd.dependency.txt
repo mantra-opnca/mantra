@@ -1,0 +1,95 @@
+model map global_start_full_tmdd (mantra.model-map/v1alpha1, dependency profile)
+component TMDD: generic_ode
+row -> column: the row's node is the source, the column's node the target
+
+                | 1   2   3   4   5   6   7
+-------------------------------------------
+ 1 iv           | [I] I1  .   .   .   .   .
+ 2 C            | .   [S] P1  P2  .   O1  .
+ 3 R            | .   P3  [S] P4  D1  .   .
+ 4 RC           | .   P5  P6  [S] D2  .   .
+ 5 RTOT         | .   .   .   .   [A] .   O2
+ 6 FREE_DRUG    | .   .   .   .   .   [E] .
+ 7 TOTAL_TARGET | .   .   .   .   .   .   [E]
+
+nodes:
+  1  [I]  input:iv               accepts: intravenous bolus, intravenous finite-duration
+  2  [S]  state:C                d(C)/dt = -(KEL_i * C) + -(KON_i * C * R) + KOFF_i * RC
+                                 its derivative reads the state itself
+  3  [S]  state:R                initial = R0_i
+                                 d(R)/dt = KSYN_i + -(KDEG_i * R) + -(KON_i * C * R) + KOFF_i * RC
+                                 its derivative reads the state itself
+  4  [S]  state:RC               d(RC)/dt = KON_i * C * R + -((KOFF_i + KINT_i) * RC)
+                                 its derivative reads the state itself
+  5  [A]  readout:RTOT           RTOT = R + RC
+  6  [E]  endpoint:FREE_DRUG
+  7  [E]  endpoint:TOTAL_TARGET
+
+relations:
+  I1  input             1 iv -> 2 C
+                                                  from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  P1  state_dependency  2 C -> 3 R
+  P2  state_dependency  2 C -> 4 RC
+  O1  observe           2 C -> 6 FREE_DRUG        proportional_normal(PROP_C)
+  P3  state_dependency  3 R -> 2 C
+  P4  state_dependency  3 R -> 4 RC
+  D1  derive            3 R -> 5 RTOT
+  P5  state_dependency  4 RC -> 2 C
+  P6  state_dependency  4 RC -> 3 R
+  D2  derive            4 RC -> 5 RTOT
+  O2  observe           5 RTOT -> 7 TOTAL_TARGET  proportional_normal(PROP_RTOT)
+
+dependencies (row -> column: the row's input is read by the column's node, by number, or relation, by display id):
+
+             | 2 O1 3 4 O2
+--------------------------
+ 1 KEL       | x .  . . .
+ 2 KON       | x .  x x .
+ 3 KOFF      | x .  x x .
+ 4 KSYN      | . .  x . .
+ 5 KDEG      | . .  x . .
+ 6 KINT      | . .  . x .
+ 7 PROP_C    | . x  . . .
+ 8 PROP_RTOT | . .  . . x
+ 9 ETA_KEL   | x .  . . .
+10 ETA_KSYN  | . .  x . .
+
+inputs:
+  1   [P]  parameter:KEL           role: structural
+                                   unit: 1/h
+  2   [P]  parameter:KON           role: structural
+                                   unit: 1/(nmol.h)
+  3   [P]  parameter:KOFF          role: structural
+                                   unit: 1/h
+  4   [P]  parameter:KSYN          role: structural
+                                   unit: nmol/h
+  5   [P]  parameter:KDEG          role: structural
+                                   unit: 1/h
+  6   [P]  parameter:KINT          role: structural
+                                   unit: 1/h
+  7   [P]  parameter:PROP_C        role: residual
+                                   unit: 1
+  8   [P]  parameter:PROP_RTOT     role: residual
+                                   unit: 1
+  9   [R]  random_effect:ETA_KEL   block: IIV, level: subject
+  10  [R]  random_effect:ETA_KSYN  block: IIV, level: subject
+
+reads:
+  1 KEL -> 2         state:C                     via KEL_i
+  2 KON -> 2         state:C                     via KON_i
+  2 KON -> 3         state:R                     via KON_i
+  2 KON -> 4         state:RC                    via KON_i
+  3 KOFF -> 2        state:C                     via KOFF_i
+  3 KOFF -> 3        state:R                     via KOFF_i
+  3 KOFF -> 4        state:RC                    via KOFF_i
+  4 KSYN -> 3        state:R                     via KSYN_i, R0_i
+  5 KDEG -> 3        state:R                     via KDEG_i, R0_i
+  6 KINT -> 4        state:RC                    via KINT_i
+  7 PROP_C -> O1     observe:C->FREE_DRUG        direct
+  8 PROP_RTOT -> O2  observe:RTOT->TOTAL_TARGET  direct
+  9 ETA_KEL -> 2     state:C                     via KEL_i
+  10 ETA_KSYN -> 3   state:R                     via KSYN_i, R0_i
+
+not drawn:
+  generic_ode_flows_not_inferred  a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal
+  dependency_profile              individual parameters are not inputs: each read names the individual parameters it passes through (`via`); `mantra model show` lists their expressions

@@ -1,0 +1,1195 @@
+{
+  "component_kinds": [
+    "generic_ode",
+    "mammillary_linear",
+    "matrix_exponential",
+    "one_compartment_linear",
+    "one_compartment_michaelis_menten",
+    "one_compartment_zero_order_elimination",
+    "transit_absorption_linear"
+  ],
+  "fixtures": [
+    {
+      "annotations": [],
+      "cells": 5,
+      "component_kind": "one_compartment_linear",
+      "dependency": {
+        "consumers": 4,
+        "inputs": 8,
+        "reads": 10,
+        "text_agrees": {
+          "1000": true,
+          "60": true
+        }
+      },
+      "figures": [
+        {
+          "columns": 6,
+          "figure_digest": "sha256:71ceaef6c1ab4f2acea1fd77ff45d66e2b895a611b2da177c1a796870f6482bd",
+          "metadata_semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+          "name": "oral_one_compartment",
+          "notes": 13,
+          "renders": {
+            "png": {
+              "bytes": 94804,
+              "digest": "sha256:93d069d0e0c1b04b7adbf9b2f20196ff2f78bc716483b60be07c11ea47560cf7",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                760,
+                660
+              ]
+            },
+            "svg": {
+              "bytes": 19203,
+              "digest": "sha256:a96ac0575d2ea618770891b8e459944a814760d1478452b8dcecf1fcfb4ec256",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                760,
+                660
+              ]
+            }
+          },
+          "rows": 6
+        }
+      ],
+      "fixture": "fixtures/one_compartment_oral.model.json",
+      "input_details": 1,
+      "map_names_package_hash": true,
+      "name": "oral_one_compartment",
+      "nodes": 6,
+      "omissions": [
+        "structural_profile"
+      ],
+      "package_unchanged": true,
+      "readings": {
+        "SVG": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "ascii at 20 width": {
+          "agrees": true,
+          "layout": "list"
+        },
+        "ascii at 60 width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "ascii at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "figure table": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "tables": {
+          "agrees": true,
+          "layout": "rows"
+        },
+        "unicode at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        }
+      },
+      "relations": 5
+    },
+    {
+      "annotations": [],
+      "cells": 4,
+      "component_kind": "one_compartment_michaelis_menten",
+      "dependency": {
+        "consumers": 3,
+        "inputs": 5,
+        "reads": 6,
+        "text_agrees": {
+          "1000": true,
+          "60": true
+        }
+      },
+      "figures": [
+        {
+          "columns": 5,
+          "figure_digest": "sha256:fc5792aa812ceba26a9d53e800f5327c2b6f195b2a4d30f4c5a2f6e6324feb2e",
+          "metadata_semantic_hash": "4d8f599d491c0e6479afdfdec2b7cb5495746f155616f9c3750c08c40b84191e",
+          "name": "michaelis_menten",
+          "notes": 11,
+          "renders": {
+            "png": {
+              "bytes": 86449,
+              "committed": false,
+              "digest": "sha256:47bb9c38e07ab28fc2609449ec2079a4e7707c8f00dcabf71118e00e24ccbe2d",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                760,
+                610
+              ]
+            },
+            "svg": {
+              "bytes": 16240,
+              "digest": "sha256:a79b2c2b7f491b55f8e842e06b9c68b8d487606e2acf399c750e8da06d90648b",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                760,
+                610
+              ]
+            }
+          },
+          "rows": 5
+        }
+      ],
+      "fixture": "fixtures/one_compartment_michaelis_menten_multi_dose.model.json",
+      "input_details": 1,
+      "map_names_package_hash": true,
+      "name": "michaelis_menten",
+      "nodes": 5,
+      "omissions": [
+        "structural_profile"
+      ],
+      "package_unchanged": true,
+      "readings": {
+        "SVG": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "ascii at 20 width": {
+          "agrees": true,
+          "layout": "list"
+        },
+        "ascii at 60 width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "ascii at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "figure table": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "tables": {
+          "agrees": true,
+          "layout": "rows"
+        },
+        "unicode at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        }
+      },
+      "relations": 4
+    },
+    {
+      "annotations": [],
+      "cells": 4,
+      "component_kind": "one_compartment_zero_order_elimination",
+      "dependency": {
+        "consumers": 3,
+        "inputs": 4,
+        "reads": 5,
+        "text_agrees": {
+          "1000": true,
+          "60": true
+        }
+      },
+      "figures": [
+        {
+          "columns": 5,
+          "figure_digest": "sha256:f83aa8efaa10b30cfbe820758a1714aafc5f5d49da29aa2c949e87373726445e",
+          "metadata_semantic_hash": "8441e19d21032aae1bd07622abb99ecbb1d556b35fb468e566b9ef6869788d1d",
+          "name": "zero_order",
+          "notes": 11,
+          "renders": {
+            "png": {
+              "bytes": 86821,
+              "committed": false,
+              "digest": "sha256:a1683291c08e249da78a8b7dcbd7cc9965fb30677af19bf7e457605dc5bf2143",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                760,
+                610
+              ]
+            },
+            "svg": {
+              "bytes": 16231,
+              "digest": "sha256:292ffcb407408d3c997e7bd3e82493bd02cba0c50af98a325a70979d5928d081",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                760,
+                610
+              ]
+            }
+          },
+          "rows": 5
+        }
+      ],
+      "fixture": "fixtures/one_compartment_zero_order_elimination_multi_dose.model.json",
+      "input_details": 1,
+      "map_names_package_hash": true,
+      "name": "zero_order",
+      "nodes": 5,
+      "omissions": [
+        "structural_profile"
+      ],
+      "package_unchanged": true,
+      "readings": {
+        "SVG": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "ascii at 20 width": {
+          "agrees": true,
+          "layout": "list"
+        },
+        "ascii at 60 width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "ascii at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "figure table": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "tables": {
+          "agrees": true,
+          "layout": "rows"
+        },
+        "unicode at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        }
+      },
+      "relations": 4
+    },
+    {
+      "annotations": [],
+      "cells": 12,
+      "component_kind": "mammillary_linear",
+      "dependency": {
+        "consumers": 10,
+        "inputs": 12,
+        "reads": 19,
+        "text_agrees": {
+          "1000": true,
+          "60": true
+        }
+      },
+      "figures": [
+        {
+          "columns": 10,
+          "figure_digest": "sha256:45cc025766da902e091cf1d360411e3428cc9e454ce12e318b0a8e9fc4b13a1a",
+          "metadata_semantic_hash": "c224c17ab07a3e1546d357a756d6c7bce0c57096eea7b963389c72c7e130261e",
+          "name": "mammillary_multi_route",
+          "notes": 24,
+          "renders": {
+            "png": {
+              "bytes": 154217,
+              "committed": false,
+              "digest": "sha256:2f5cf93bb9c550b01a27537464e5a6cf1a41a549fc83733bc6663e6deee92bdc",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                1000,
+                860
+              ]
+            },
+            "svg": {
+              "bytes": 37424,
+              "digest": "sha256:abcf835b3f0965c8d9595b3a650740681c3dfda69ac1fb7447bc0e98ba8d6cc6",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                1000,
+                860
+              ]
+            }
+          },
+          "rows": 10
+        }
+      ],
+      "fixture": "fixtures/mammillary_multi_route_depot.model.json",
+      "input_details": 2,
+      "map_names_package_hash": true,
+      "name": "mammillary_multi_route",
+      "nodes": 10,
+      "omissions": [
+        "structural_profile"
+      ],
+      "package_unchanged": true,
+      "readings": {
+        "SVG": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "ascii at 20 width": {
+          "agrees": true,
+          "layout": "list"
+        },
+        "ascii at 60 width": {
+          "agrees": true,
+          "layout": "2 tiles"
+        },
+        "ascii at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "figure table": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "tables": {
+          "agrees": true,
+          "layout": "rows"
+        },
+        "unicode at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        }
+      },
+      "relations": 12
+    },
+    {
+      "annotations": [],
+      "cells": 8,
+      "component_kind": "mammillary_linear",
+      "dependency": {
+        "consumers": 8,
+        "inputs": 12,
+        "reads": 18,
+        "text_agrees": {
+          "1000": true,
+          "60": true
+        }
+      },
+      "figures": [
+        {
+          "columns": 7,
+          "figure_digest": "sha256:e362ac7c04312f25ae45dc48fed061ed8e46588a14e1e42c1dc254929f397148",
+          "metadata_semantic_hash": "6df6963ef280251ceb761dc0943e2f53c1df39c5d09d6684420aa467f8994e5b",
+          "name": "mammillary_complex",
+          "notes": 18,
+          "renders": {
+            "png": {
+              "bytes": 139944,
+              "committed": false,
+              "digest": "sha256:60febf1b1abb649b684058fb9e59c0be01ef72188b91c3b5581f4044a29c0d05",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                790,
+                710
+              ]
+            },
+            "svg": {
+              "bytes": 25796,
+              "digest": "sha256:4148ac8fab1af8200f3f54fc20a2778988bb3551ccf9810ec75da2ec146b8da9",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                790,
+                710
+              ]
+            }
+          },
+          "rows": 7
+        }
+      ],
+      "fixture": "fixtures/mammillary_complex_transit_late_depot.model.json",
+      "input_details": 3,
+      "map_names_package_hash": true,
+      "name": "mammillary_complex",
+      "nodes": 7,
+      "omissions": [
+        "absorption_history_not_addressable",
+        "structural_profile"
+      ],
+      "package_unchanged": true,
+      "readings": {
+        "SVG": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "ascii at 20 width": {
+          "agrees": true,
+          "layout": "list"
+        },
+        "ascii at 60 width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "ascii at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "figure table": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "tables": {
+          "agrees": true,
+          "layout": "rows"
+        },
+        "unicode at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        }
+      },
+      "relations": 8
+    },
+    {
+      "annotations": [],
+      "cells": 7,
+      "component_kind": "transit_absorption_linear",
+      "dependency": {
+        "consumers": 7,
+        "inputs": 12,
+        "reads": 21,
+        "text_agrees": {
+          "1000": true,
+          "60": true
+        }
+      },
+      "figures": [
+        {
+          "columns": 7,
+          "figure_digest": "sha256:57aa65d30c1dd3bfcf49801262300fc051cc28197fdda3cd27fe3f14d3cbc9fe",
+          "metadata_semantic_hash": "8d376ca773713a37576ef704a07cd1f1fbbf03c49f54b088d0ec89da028caf9c",
+          "name": "transit_savic",
+          "notes": 17,
+          "renders": {
+            "png": {
+              "bytes": 129226,
+              "committed": false,
+              "digest": "sha256:272440e132e7d6b8a5d9cebf7f685a24790a985b52f4009cf44a698d9593f981",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                790,
+                710
+              ]
+            },
+            "svg": {
+              "bytes": 24828,
+              "digest": "sha256:0fc7f1321911adff841884b9a2b0199e165ca60fd585035337c4a7e3b831a9b4",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                790,
+                710
+              ]
+            }
+          },
+          "rows": 7
+        }
+      ],
+      "fixture": "fixtures/two_compartment_transit_savic.model.json",
+      "input_details": 2,
+      "map_names_package_hash": true,
+      "name": "transit_savic",
+      "nodes": 7,
+      "omissions": [
+        "absorption_history_not_addressable",
+        "structural_profile"
+      ],
+      "package_unchanged": true,
+      "readings": {
+        "SVG": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "ascii at 20 width": {
+          "agrees": true,
+          "layout": "list"
+        },
+        "ascii at 60 width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "ascii at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "figure table": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "tables": {
+          "agrees": true,
+          "layout": "rows"
+        },
+        "unicode at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        }
+      },
+      "relations": 7
+    },
+    {
+      "annotations": [],
+      "cells": 13,
+      "component_kind": "matrix_exponential",
+      "dependency": {
+        "consumers": 11,
+        "inputs": 14,
+        "reads": 17,
+        "text_agrees": {
+          "1000": true,
+          "60": true
+        }
+      },
+      "figures": [
+        {
+          "columns": 11,
+          "figure_digest": "sha256:9a6603579fcc927689b6d66c2a22f93b61345deb07336fce77ec784c3403302c",
+          "metadata_semantic_hash": "d56a6760f4dc9cce4ea5e5be06c84bb85fee8dd89c37681ab859982615283532",
+          "name": "enterohepatic",
+          "notes": 26,
+          "renders": {
+            "png": {
+              "bytes": 169123,
+              "digest": "sha256:57d9e94a8c8e420be2e05cee3b50ca4cc4374acf7ca929d82e04b9771fdbdb2d",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                1070,
+                910
+              ]
+            },
+            "svg": {
+              "bytes": 42546,
+              "digest": "sha256:fc9adead78364449f7ef4ca3320d4bb0784eb9bdc0149fa803bbd56c6678957a",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                1070,
+                910
+              ]
+            }
+          },
+          "rows": 11
+        }
+      ],
+      "fixture": "fixtures/parent_metabolite_enterohepatic.model.json",
+      "input_details": 2,
+      "map_names_package_hash": true,
+      "name": "enterohepatic",
+      "nodes": 11,
+      "omissions": [
+        "structural_profile"
+      ],
+      "package_unchanged": true,
+      "readings": {
+        "SVG": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "ascii at 20 width": {
+          "agrees": true,
+          "layout": "list"
+        },
+        "ascii at 60 width": {
+          "agrees": true,
+          "layout": "2 tiles"
+        },
+        "ascii at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "figure table": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "tables": {
+          "agrees": true,
+          "layout": "rows"
+        },
+        "unicode at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        }
+      },
+      "relations": 13
+    },
+    {
+      "annotations": [],
+      "cells": 11,
+      "component_kind": "generic_ode",
+      "dependency": {
+        "consumers": 5,
+        "inputs": 10,
+        "reads": 14,
+        "text_agrees": {
+          "1000": true,
+          "60": true
+        }
+      },
+      "figures": [
+        {
+          "columns": 7,
+          "figure_digest": "sha256:bf101ee9823060871dde896f7741ef5749a5ab3f08d01105cff295eacd2cf35e",
+          "metadata_semantic_hash": "25bd40336b23da7d7bf53774422f5df70c5745bbe3480e05a57a0802d9af6e3c",
+          "name": "tmdd",
+          "notes": 21,
+          "renders": {
+            "png": {
+              "bytes": 128420,
+              "digest": "sha256:69692ad36aae424a8b0bd24aff85e3f32450a823fca0ecc0c5ab72a3dc7d0042",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                790,
+                710
+              ]
+            },
+            "svg": {
+              "bytes": 25585,
+              "digest": "sha256:f14c4453419b5316a8c9ed8cbb8c3bd6f3289a41c2e090374ed9421def660720",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                790,
+                710
+              ]
+            }
+          },
+          "rows": 7
+        }
+      ],
+      "fixture": "validation/global_start/fixtures/full_tmdd.model.json",
+      "input_details": 1,
+      "map_names_package_hash": true,
+      "name": "tmdd",
+      "nodes": 7,
+      "omissions": [
+        "generic_ode_flows_not_inferred",
+        "structural_profile"
+      ],
+      "package_unchanged": true,
+      "readings": {
+        "SVG": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "ascii at 20 width": {
+          "agrees": true,
+          "layout": "list"
+        },
+        "ascii at 60 width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "ascii at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "figure table": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "tables": {
+          "agrees": true,
+          "layout": "rows"
+        },
+        "unicode at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        }
+      },
+      "relations": 11
+    },
+    {
+      "annotations": [],
+      "cells": 4,
+      "component_kind": "generic_ode",
+      "dependency": {
+        "consumers": 5,
+        "inputs": 8,
+        "reads": 11,
+        "text_agrees": {
+          "1000": true,
+          "60": true
+        }
+      },
+      "figures": [
+        {
+          "columns": 5,
+          "figure_digest": "sha256:53c74b7b5e00e3619d65ba10aac14a40f085cf1a382bc30be6c2ec01c1764a8d",
+          "metadata_semantic_hash": "92d1ef7023c5845ceca85bc307c5f8d65b2df2b8962773a7f093174f8c638827",
+          "name": "lagged_oral_ode",
+          "notes": 12,
+          "renders": {
+            "png": {
+              "bytes": 96472,
+              "committed": false,
+              "digest": "sha256:0ab8971490855fbb67a31c3823b024450034f312672954e6983122073a8cf277",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                760,
+                610
+              ]
+            },
+            "svg": {
+              "bytes": 16758,
+              "digest": "sha256:34d084fe307050eaf062beaef1faea069fd1a79f4fb2427403d1655c77181aa8",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                760,
+                610
+              ]
+            }
+          },
+          "rows": 5
+        }
+      ],
+      "fixture": "validation/model_composition/fixtures/pk_oral_lagged.model.json",
+      "input_details": 2,
+      "map_names_package_hash": true,
+      "name": "lagged_oral_ode",
+      "nodes": 5,
+      "omissions": [
+        "generic_ode_flows_not_inferred",
+        "structural_profile"
+      ],
+      "package_unchanged": true,
+      "readings": {
+        "SVG": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "ascii at 20 width": {
+          "agrees": true,
+          "layout": "list"
+        },
+        "ascii at 60 width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "ascii at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "figure table": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "tables": {
+          "agrees": true,
+          "layout": "rows"
+        },
+        "unicode at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        }
+      },
+      "relations": 4
+    },
+    {
+      "annotations": [],
+      "cells": 4,
+      "component_kind": "one_compartment_linear",
+      "dependency": {
+        "consumers": 3,
+        "inputs": 6,
+        "reads": 7,
+        "text_agrees": {
+          "1000": true,
+          "60": true
+        }
+      },
+      "figures": [
+        {
+          "columns": 5,
+          "figure_digest": "sha256:dbf50df078d2a1732ae23edce5025207d7f69252c4164dae23fa3af245dcb118",
+          "metadata_semantic_hash": "32cac2b36b3f23e262d082c4148485fcd7640f31e9ca2bd3e09d59f1c9a368e3",
+          "name": "group_occasion",
+          "notes": 13,
+          "renders": {
+            "png": {
+              "bytes": 93986,
+              "committed": false,
+              "digest": "sha256:8b4f159423406cb167efd9d1c856e4dfc8ef87fdd21f4f6304670a496e82fb5e",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                760,
+                610
+              ]
+            },
+            "svg": {
+              "bytes": 16794,
+              "digest": "sha256:e690b6718a4305008664178c8b358291613a71ff1c943c505058012b9631bd94",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                760,
+                610
+              ]
+            }
+          },
+          "rows": 5
+        }
+      ],
+      "fixture": "fixtures/one_compartment_iv_bolus_group_iov.model.json",
+      "input_details": 1,
+      "map_names_package_hash": true,
+      "name": "group_occasion",
+      "nodes": 5,
+      "omissions": [
+        "structural_profile",
+        "occasion_effects",
+        "group_effects"
+      ],
+      "package_unchanged": true,
+      "readings": {
+        "SVG": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "ascii at 20 width": {
+          "agrees": true,
+          "layout": "list"
+        },
+        "ascii at 60 width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "ascii at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "figure table": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "tables": {
+          "agrees": true,
+          "layout": "rows"
+        },
+        "unicode at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        }
+      },
+      "relations": 4
+    },
+    {
+      "annotations": [
+        "model_event_dose",
+        "reads_clock"
+      ],
+      "cells": 3,
+      "component_kind": "generic_ode",
+      "dependency": {
+        "consumers": 2,
+        "inputs": 6,
+        "reads": 6,
+        "text_agrees": {
+          "1000": true,
+          "60": true
+        }
+      },
+      "figures": [
+        {
+          "columns": 4,
+          "figure_digest": "sha256:4bc5cc1c32756808d70c209e15fed53cb919133b7725916423c40374cb652bec",
+          "metadata_semantic_hash": "a4382dfbc4b3b7a5416aca8479f4c064f796f7cad0617e1487e94d326faf91b9",
+          "name": "event_rescue",
+          "notes": 12,
+          "renders": {
+            "png": {
+              "bytes": 121057,
+              "committed": false,
+              "digest": "sha256:554c8bbef4d3372eb01eab5942f3319cdd079515088d72da0035901ef64e654f",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                760,
+                560
+              ]
+            },
+            "svg": {
+              "bytes": 16746,
+              "digest": "sha256:58227f0a3340c6daf71513da5ee4e9f7300caa4e43555ee70a2e63a7b6b8f8df",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                760,
+                560
+              ]
+            }
+          },
+          "rows": 4
+        }
+      ],
+      "fixture": "validation/model_events/fixtures/reached.model.json",
+      "input_details": 2,
+      "map_names_package_hash": true,
+      "name": "event_rescue",
+      "nodes": 4,
+      "omissions": [
+        "generic_ode_flows_not_inferred",
+        "structural_profile",
+        "clocks",
+        "model_events"
+      ],
+      "package_unchanged": true,
+      "readings": {
+        "SVG": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "ascii at 20 width": {
+          "agrees": true,
+          "layout": "list"
+        },
+        "ascii at 60 width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "ascii at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "figure table": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "tables": {
+          "agrees": true,
+          "layout": "rows"
+        },
+        "unicode at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        }
+      },
+      "relations": 3
+    },
+    {
+      "annotations": [
+        "reads_clock"
+      ],
+      "cells": 4,
+      "component_kind": "generic_ode",
+      "dependency": {
+        "consumers": 4,
+        "inputs": 6,
+        "reads": 6,
+        "text_agrees": {
+          "1000": true,
+          "60": true
+        }
+      },
+      "figures": [
+        {
+          "columns": 6,
+          "figure_digest": "sha256:41ff1b6c8a3e86a2b604a7067a67d53e292ee5022603590c74671dcb61cec50f",
+          "metadata_semantic_hash": "53defd93cadac746090d87a4f92150abd5513e3eedc5e8a45e27c0fad34892e9",
+          "name": "clock_readout",
+          "notes": 14,
+          "renders": {
+            "png": {
+              "bytes": 103548,
+              "committed": false,
+              "digest": "sha256:215f569ee5bbfb0e91c43880d1ac51b4de4843fa7aa1be0bfcdc39fca6845890",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                760,
+                660
+              ]
+            },
+            "svg": {
+              "bytes": 19815,
+              "digest": "sha256:7861ec1044a4c7345ea2c317dcabaa3a6f25f3d3f5740788e4a51f8fab7ba9d1",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                760,
+                660
+              ]
+            }
+          },
+          "rows": 6
+        }
+      ],
+      "fixture": "validation/clocks/fixtures/one_value.model.json",
+      "input_details": 2,
+      "map_names_package_hash": true,
+      "name": "clock_readout",
+      "nodes": 6,
+      "omissions": [
+        "generic_ode_flows_not_inferred",
+        "structural_profile",
+        "clocks"
+      ],
+      "package_unchanged": true,
+      "readings": {
+        "SVG": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "ascii at 20 width": {
+          "agrees": true,
+          "layout": "6 tiles"
+        },
+        "ascii at 60 width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "ascii at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "figure table": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "tables": {
+          "agrees": true,
+          "layout": "rows"
+        },
+        "unicode at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        }
+      },
+      "relations": 4
+    },
+    {
+      "annotations": [],
+      "cells": 18,
+      "component_kind": "generic_ode",
+      "dependency": {
+        "consumers": 14,
+        "inputs": 31,
+        "reads": 77,
+        "text_agrees": {
+          "1000": true,
+          "60": true
+        }
+      },
+      "figures": [
+        {
+          "columns": 7,
+          "figure_digest": "sha256:36f7b567166df643dfb95bab474310629d92dea3140a480bfa87c890dc812172",
+          "metadata_semantic_hash": "e5a5cace7af543c733d0094c764b4e73e51943642e0df45c6a0465efff43693f",
+          "name": "platelet_tile_1",
+          "notes": 23,
+          "renders": {
+            "png": {
+              "bytes": 210775,
+              "digest": "sha256:0e439ffe29b6705b9e17e01d061bdc95e6059693acf7cd19218f32bd616dab7e",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                790,
+                760
+              ]
+            },
+            "svg": {
+              "bytes": 32304,
+              "digest": "sha256:2909acdd0bbabfebcf17e3cbed45edf37fe049da83f99f55f15f63494c9c79e5",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                790,
+                760
+              ]
+            }
+          },
+          "rows": 8
+        },
+        {
+          "columns": 7,
+          "figure_digest": "sha256:aa6a18a35f41e5c40b2e7ae1c06281b9f70c703c021b0816bfdb28e575905f35",
+          "metadata_semantic_hash": "e5a5cace7af543c733d0094c764b4e73e51943642e0df45c6a0465efff43693f",
+          "name": "platelet_tile_2",
+          "notes": 26,
+          "renders": {
+            "png": {
+              "bytes": 202810,
+              "committed": false,
+              "digest": "sha256:0642bff3da8e7e800a37aa9c79596979271eb049a4edd54a59b7271529bd00a4",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                790,
+                810
+              ]
+            },
+            "svg": {
+              "bytes": 33438,
+              "digest": "sha256:5440757edb87824f83ac0476f3e7da7e02ea4a0903a683d1b503dd5d5ab55a68",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                790,
+                810
+              ]
+            }
+          },
+          "rows": 9
+        }
+      ],
+      "fixture": "validation/model_events/fixtures/platelet.model.json",
+      "input_details": 8,
+      "map_names_package_hash": true,
+      "name": "platelet",
+      "nodes": 14,
+      "omissions": [
+        "generic_ode_flows_not_inferred",
+        "structural_profile",
+        "clocks",
+        "model_events"
+      ],
+      "package_unchanged": true,
+      "readings": {
+        "SVG": {
+          "agrees": true,
+          "layout": "2 figure(s)"
+        },
+        "ascii at 20 width": {
+          "agrees": true,
+          "layout": "list"
+        },
+        "ascii at 60 width": {
+          "agrees": true,
+          "layout": "2 tiles"
+        },
+        "ascii at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "figure table": {
+          "agrees": true,
+          "layout": "2 figure(s)"
+        },
+        "tables": {
+          "agrees": true,
+          "layout": "rows"
+        },
+        "unicode at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        }
+      },
+      "relations": 18
+    }
+  ],
+  "head": "3dc90b9cee608e69aaa136aa77714b4f101ad353",
+  "list_width": 20,
+  "narrow_width": 60,
+  "schema": "mantra.model-map-evidence/v1alpha1",
+  "working_tree_dirty": false
+}

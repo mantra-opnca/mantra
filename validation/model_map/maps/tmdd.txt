@@ -1,0 +1,44 @@
+model map global_start_full_tmdd (mantra.model-map/v1alpha1, structural profile)
+component TMDD: generic_ode
+row -> column: the row's node is the source, the column's node the target
+
+                | 1   2   3   4   5   6   7
+-------------------------------------------
+ 1 iv           | [I] I1  .   .   .   .   .
+ 2 C            | .   [S] P1  P2  .   O1  .
+ 3 R            | .   P3  [S] P4  D1  .   .
+ 4 RC           | .   P5  P6  [S] D2  .   .
+ 5 RTOT         | .   .   .   .   [A] .   O2
+ 6 FREE_DRUG    | .   .   .   .   .   [E] .
+ 7 TOTAL_TARGET | .   .   .   .   .   .   [E]
+
+nodes:
+  1  [I]  input:iv               accepts: intravenous bolus, intravenous finite-duration
+  2  [S]  state:C                d(C)/dt = -(KEL_i * C) + -(KON_i * C * R) + KOFF_i * RC
+                                 its derivative reads the state itself
+  3  [S]  state:R                initial = R0_i
+                                 d(R)/dt = KSYN_i + -(KDEG_i * R) + -(KON_i * C * R) + KOFF_i * RC
+                                 its derivative reads the state itself
+  4  [S]  state:RC               d(RC)/dt = KON_i * C * R + -((KOFF_i + KINT_i) * RC)
+                                 its derivative reads the state itself
+  5  [A]  readout:RTOT           RTOT = R + RC
+  6  [E]  endpoint:FREE_DRUG
+  7  [E]  endpoint:TOTAL_TARGET
+
+relations:
+  I1  input             1 iv -> 2 C
+                                                  from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  P1  state_dependency  2 C -> 3 R
+  P2  state_dependency  2 C -> 4 RC
+  O1  observe           2 C -> 6 FREE_DRUG        proportional_normal(PROP_C)
+  P3  state_dependency  3 R -> 2 C
+  P4  state_dependency  3 R -> 4 RC
+  D1  derive            3 R -> 5 RTOT
+  P5  state_dependency  4 RC -> 2 C
+  P6  state_dependency  4 RC -> 3 R
+  D2  derive            4 RC -> 5 RTOT
+  O2  observe           5 RTOT -> 7 TOTAL_TARGET  proportional_normal(PROP_RTOT)
+
+not drawn:
+  generic_ode_flows_not_inferred  a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal
+  structural_profile              individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression

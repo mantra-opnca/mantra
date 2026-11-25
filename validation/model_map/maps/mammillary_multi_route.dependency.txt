@@ -1,0 +1,110 @@
+model map mammillary-multi-route-depot (mantra.model-map/v1alpha1, dependency profile)
+component PK: mammillary_linear
+row -> column: the row's node is the source, the column's node the target
+
+                         | 1   2   3   4   5   6   7   8   9   10
+-----------------------------------------------------------------
+ 1 iv                    | [I] .   I1  .   .   .   .   .   .   .
+ 2 extravascular         | .   [I] .   .   .   .   I2  .   .   .
+ 3 central               | .   .   [S] T1  T2  T3  .   D1  .   R1
+ 4 peripheral_1          | .   .   T4  [S] .   .   .   .   .   .
+ 5 peripheral_2          | .   .   T5  .   [S] .   .   .   .   .
+ 6 peripheral_3          | .   .   T6  .   .   [S] .   .   .   .
+ 7 depot_1               | .   .   T7  .   .   .   [S] .   .   .
+ 8 central_concentration | .   .   .   .   .   .   .   [A] O1  .
+ 9 DV                    | .   .   .   .   .   .   .   .   [E] .
+10 outside               | .   .   .   .   .   .   .   .   .   [X]
+
+nodes:
+  1   [I]  input:iv                       accepts: intravenous bolus, intravenous finite-duration
+  2   [I]  input:extravascular            accepts: extravascular instantaneous
+  3   [S]  state:central
+  4   [S]  state:peripheral_1
+  5   [S]  state:peripheral_2
+  6   [S]  state:peripheral_3
+  7   [S]  state:depot_1
+  8   [A]  readout:central_concentration
+  9   [E]  endpoint:DV
+  10  [X]  sink:outside
+
+relations:
+  I1  input     1 iv -> 3 central
+                                                      from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  I2  input     2 extravascular -> 7 depot_1
+                                                      from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  T1  transfer  3 central -> 4 peripheral_1           rate = Q1_i / V_i * central
+  T2  transfer  3 central -> 5 peripheral_2           rate = Q2_i / V_i * central
+  T3  transfer  3 central -> 6 peripheral_3           rate = Q3_i / V_i * central
+  D1  derive    3 central -> 8 central_concentration  central_concentration = central / V_i
+  R1  removal   3 central -> 10 outside               rate = CL_i / V_i * central
+  T4  transfer  4 peripheral_1 -> 3 central           rate = Q1_i / V2_i * peripheral_1
+  T5  transfer  5 peripheral_2 -> 3 central           rate = Q2_i / V3_i * peripheral_2
+  T6  transfer  6 peripheral_3 -> 3 central           rate = Q3_i / V4_i * peripheral_3
+  T7  transfer  7 depot_1 -> 3 central                rate = Ka_i * depot_1
+  O1  observe   8 central_concentration -> 9 DV       combined_normal(SIGMA_ADD, SIGMA_PROP)
+
+dependencies (row -> column: the row's input is read by the column's node, by number, or relation, by display id):
+
+              | T1 T2 T3 D1 R1 T4 T5 T6 T7 O1
+---------------------------------------------
+ 1 CL         | .  .  .  .  x  .  .  .  .  .
+ 2 V          | x  x  x  x  x  .  .  .  .  .
+ 3 Q1         | x  .  .  .  .  x  .  .  .  .
+ 4 V2         | .  .  .  .  .  x  .  .  .  .
+ 5 Q2         | .  x  .  .  .  .  x  .  .  .
+ 6 V3         | .  .  .  .  .  .  x  .  .  .
+ 7 Q3         | .  .  x  .  .  .  .  x  .  .
+ 8 V4         | .  .  .  .  .  .  .  x  .  .
+ 9 Ka         | .  .  .  .  .  .  .  .  x  .
+10 SIGMA_ADD  | .  .  .  .  .  .  .  .  .  x
+11 SIGMA_PROP | .  .  .  .  .  .  .  .  .  x
+12 ETA_CL     | .  .  .  .  x  .  .  .  .  .
+
+inputs:
+  1   [P]  parameter:CL          role: structural
+                                 unit: L/h
+  2   [P]  parameter:V           role: structural
+                                 unit: L
+  3   [P]  parameter:Q1          role: structural
+                                 unit: L/h
+  4   [P]  parameter:V2          role: structural
+                                 unit: L
+  5   [P]  parameter:Q2          role: structural
+                                 unit: L/h
+  6   [P]  parameter:V3          role: structural
+                                 unit: L
+  7   [P]  parameter:Q3          role: structural
+                                 unit: L/h
+  8   [P]  parameter:V4          role: structural
+                                 unit: L
+  9   [P]  parameter:Ka          role: structural
+                                 unit: 1/h
+  10  [P]  parameter:SIGMA_ADD   role: residual
+                                 unit: mg/L
+  11  [P]  parameter:SIGMA_PROP  role: residual
+                                 unit: 1
+  12  [R]  random_effect:ETA_CL  block: IIV, level: subject
+
+reads:
+  1 CL -> R1           removal:central->outside               via CL_i
+  2 V -> T1            transfer:central->peripheral_1         via V_i
+  2 V -> T2            transfer:central->peripheral_2         via V_i
+  2 V -> T3            transfer:central->peripheral_3         via V_i
+  2 V -> D1            derive:central->central_concentration  via V_i
+  2 V -> R1            removal:central->outside               via V_i
+  3 Q1 -> T1           transfer:central->peripheral_1         via Q1_i
+  3 Q1 -> T4           transfer:peripheral_1->central         via Q1_i
+  4 V2 -> T4           transfer:peripheral_1->central         via V2_i
+  5 Q2 -> T2           transfer:central->peripheral_2         via Q2_i
+  5 Q2 -> T5           transfer:peripheral_2->central         via Q2_i
+  6 V3 -> T5           transfer:peripheral_2->central         via V3_i
+  7 Q3 -> T3           transfer:central->peripheral_3         via Q3_i
+  7 Q3 -> T6           transfer:peripheral_3->central         via Q3_i
+  8 V4 -> T6           transfer:peripheral_3->central         via V4_i
+  9 Ka -> T7           transfer:depot_1->central              via Ka_i
+  10 SIGMA_ADD -> O1   observe:central_concentration->DV      direct
+  11 SIGMA_PROP -> O1  observe:central_concentration->DV      direct
+  12 ETA_CL -> R1      removal:central->outside               via CL_i
+
+not drawn:
+  dependency_profile  individual parameters are not inputs: each read names the individual parameters it passes through (`via`); `mantra model show` lists their expressions

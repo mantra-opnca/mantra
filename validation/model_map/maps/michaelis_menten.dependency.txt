@@ -1,0 +1,57 @@
+model map one-compartment-michaelis-menten-multi-dose (mantra.model-map/v1alpha1, dependency profile)
+component PK: one_compartment_michaelis_menten
+row -> column: the row's node is the source, the column's node the target
+
+                         | 1   2   3   4   5
+--------------------------------------------
+ 1 iv                    | [I] I1  .   .   .
+ 2 central               | .   [S] D1  .   R1
+ 3 central_concentration | .   .   [A] O1  .
+ 4 DV                    | .   .   .   [E] .
+ 5 outside               | .   .   .   .   [X]
+
+nodes:
+  1  [I]  input:iv                       accepts: intravenous bolus
+  2  [S]  state:central
+  3  [A]  readout:central_concentration
+  4  [E]  endpoint:DV
+  5  [X]  sink:outside
+
+relations:
+  I1  input    1 iv -> 2 central
+                                                     from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  D1  derive   2 central -> 3 central_concentration  central_concentration = central / V_i
+  R1  removal  2 central -> 5 outside                michaelis_menten(vmax = Vmax_i, km = Km_i, volume = V_i)
+  O1  observe  3 central_concentration -> 4 DV       additive_normal(SIGMA_ADD)
+
+dependencies (row -> column: the row's input is read by the column's node, by number, or relation, by display id):
+
+             | D1 R1 O1
+-----------------------
+ 1 VMAX      | .  x  .
+ 2 KM        | .  x  .
+ 3 V         | x  x  .
+ 4 SIGMA_ADD | .  .  x
+ 5 ETA_VMAX  | .  x  .
+
+inputs:
+  1  [P]  parameter:VMAX          role: structural
+                                  unit: mg/h
+  2  [P]  parameter:KM            role: structural
+                                  unit: mg
+  3  [P]  parameter:V             role: structural
+                                  unit: L
+  4  [P]  parameter:SIGMA_ADD     role: residual
+                                  unit: mg/L
+  5  [R]  random_effect:ETA_VMAX  block: IIV, level: subject
+
+reads:
+  1 VMAX -> R1       removal:central->outside               via Vmax_i
+  2 KM -> R1         removal:central->outside               via Km_i
+  3 V -> D1          derive:central->central_concentration  via V_i
+  3 V -> R1          removal:central->outside               via V_i
+  4 SIGMA_ADD -> O1  observe:central_concentration->DV      direct
+  5 ETA_VMAX -> R1   removal:central->outside               via Vmax_i
+
+not drawn:
+  dependency_profile  individual parameters are not inputs: each read names the individual parameters it passes through (`via`); `mantra model show` lists their expressions

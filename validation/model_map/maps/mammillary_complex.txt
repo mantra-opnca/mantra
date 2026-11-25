@@ -1,0 +1,39 @@
+model map mammillary-complex-transit-late-depot (mantra.model-map/v1alpha1, structural profile)
+component PK: mammillary_linear
+row -> column: the row's node is the source, the column's node the target
+
+                         | 1   2   3   4   5   6   7
+----------------------------------------------------
+ 1 extravascular         | [I] I1  .   I2  .   .   .
+ 2 central               | .   [S] T1  .   D1  .   R1
+ 3 peripheral_1          | .   T2  [S] .   .   .   .
+ 4 depot_1               | .   T3  .   [S] .   .   .
+ 5 central_concentration | .   .   .   .   [A] O1  .
+ 6 DV                    | .   .   .   .   .   [E] .
+ 7 outside               | .   .   .   .   .   .   [X]
+
+nodes:
+  1  [I]  input:extravascular            accepts: extravascular instantaneous
+  2  [S]  state:central
+  3  [S]  state:peripheral_1
+  4  [S]  state:depot_1
+  5  [A]  readout:central_concentration
+  6  [E]  endpoint:DV
+  7  [X]  sink:outside
+
+relations:
+  I1  input     1 extravascular -> 2 central          closed-form transit absorption history, fraction = F_TRANSIT_i
+                                                      from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  I2  input     1 extravascular -> 4 depot_1          fraction = F_LATE_i, zero-order release over a declared duration
+                                                      release window: its share enters at a constant rate over duration = D_LATE_i = D_LATE, after lag = LAG_LATE_i = LAG_LATE
+                                                      from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  T1  transfer  2 central -> 3 peripheral_1           rate = Q_i / V_i * central
+  D1  derive    2 central -> 5 central_concentration  central_concentration = central / V_i
+  R1  removal   2 central -> 7 outside                rate = CL_i / V_i * central
+  T2  transfer  3 peripheral_1 -> 2 central           rate = Q_i / VP_i * peripheral_1
+  T3  transfer  4 depot_1 -> 2 central                rate = KA_LATE_i * depot_1
+  O1  observe   5 central_concentration -> 6 DV       combined_normal(SIGMA_ADD, SIGMA_PROP)
+
+not drawn:
+  absorption_history_not_addressable  the closed-form absorption history is dose-history state, not addressable compartments: it is an input relation into the compartment it feeds, never nodes
+  structural_profile                  individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression

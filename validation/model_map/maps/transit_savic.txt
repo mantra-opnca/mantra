@@ -1,0 +1,37 @@
+model map two-compartment-transit-savic (mantra.model-map/v1alpha1, structural profile)
+component PK: transit_absorption_linear
+row -> column: the row's node is the source, the column's node the target
+
+                         | 1   2   3   4   5   6   7
+----------------------------------------------------
+ 1 iv                    | [I] .   I1  .   .   .   .
+ 2 extravascular         | .   [I] I2  .   .   .   .
+ 3 central               | .   .   [S] T1  D1  .   R1
+ 4 peripheral_1          | .   .   T2  [S] .   .   .
+ 5 central_concentration | .   .   .   .   [A] O1  .
+ 6 DV                    | .   .   .   .   .   [E] .
+ 7 outside               | .   .   .   .   .   .   [X]
+
+nodes:
+  1  [I]  input:iv                       accepts: intravenous bolus
+  2  [I]  input:extravascular            accepts: extravascular instantaneous
+  3  [S]  state:central
+  4  [S]  state:peripheral_1
+  5  [A]  readout:central_concentration
+  6  [E]  endpoint:DV
+  7  [X]  sink:outside
+
+relations:
+  I1  input     1 iv -> 3 central                     closed-form transit absorption history (rate = KTR_i, n = NN_i)
+                                                      from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  I2  input     2 extravascular -> 3 central          closed-form transit absorption history (rate = KTR_i, n = NN_i)
+                                                      from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  T1  transfer  3 central -> 4 peripheral_1           rate = Q_i / V_i * central
+  D1  derive    3 central -> 5 central_concentration  central_concentration = central / V_i
+  R1  removal   3 central -> 7 outside                rate = CL_i / V_i * central
+  T2  transfer  4 peripheral_1 -> 3 central           rate = Q_i / V2_i * peripheral_1
+  O1  observe   5 central_concentration -> 6 DV       combined_normal(SIGMA_ADD, SIGMA_PROP)
+
+not drawn:
+  absorption_history_not_addressable  the closed-form absorption history is dose-history state, not addressable compartments: it is an input relation into the compartment it feeds, never nodes
+  structural_profile                  individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression

@@ -1,0 +1,117 @@
+model map parent-metabolite-enterohepatic-recirculation (mantra.model-map/v1alpha1, dependency profile)
+component PK: matrix_exponential
+row -> column: the row's node is the source, the column's node the target
+
+                     | 1   2   3   4   5   6   7   8   9   10  11
+-----------------------------------------------------------------
+ 1 iv                | [I] .   I1  .   .   .   .   .   .   .   .
+ 2 extravascular     | .   [I] I2  .   .   .   .   .   .   .   .
+ 3 Gut               | .   .   [S] T1  .   .   .   .   .   .   .
+ 4 CentralParent     | .   .   .   [S] T2  T3  .   .   .   O1  R1
+ 5 PeripheralTissue  | .   .   .   T4  [S] .   .   .   .   .   .
+ 6 Liver             | .   .   .   .   .   [S] T5  .   T6  .   .
+ 7 BileDuct          | .   .   .   .   .   .   [S] T7  .   .   .
+ 8 Gallbladder       | .   .   T8  .   .   .   .   [S] .   .   .
+ 9 CentralMetabolite | .   .   .   .   .   .   .   .   [S] .   R2
+10 DV_Parent         | .   .   .   .   .   .   .   .   .   [E] .
+11 outside           | .   .   .   .   .   .   .   .   .   .   [X]
+
+nodes:
+  1   [I]  input:iv                 accepts: intravenous bolus, intravenous finite-duration
+  2   [I]  input:extravascular      accepts: extravascular finite-duration
+  3   [S]  state:Gut
+  4   [S]  state:CentralParent
+  5   [S]  state:PeripheralTissue
+  6   [S]  state:Liver
+  7   [S]  state:BileDuct
+  8   [S]  state:Gallbladder
+  9   [S]  state:CentralMetabolite
+  10  [E]  endpoint:DV_Parent
+  11  [X]  sink:outside
+
+relations:
+  I1  input     1 iv -> 3 Gut
+                                                       from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  I2  input     2 extravascular -> 3 Gut
+                                                       from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  T1  transfer  3 Gut -> 4 CentralParent               rate = k_a * Gut
+  T2  transfer  4 CentralParent -> 5 PeripheralTissue  rate = k_dist_p * CentralParent
+  T3  transfer  4 CentralParent -> 6 Liver             rate = k_hep * CentralParent
+  O1  observe   4 CentralParent -> 10 DV_Parent        additive_normal(SIGMA_ADD)
+  R1  removal   4 CentralParent -> 11 outside          rate = k_el_p * CentralParent
+  T4  transfer  5 PeripheralTissue -> 4 CentralParent  rate = k_redist_p * PeripheralTissue
+  T5  transfer  6 Liver -> 7 BileDuct                  rate = k_biliary * Liver
+  T6  transfer  6 Liver -> 9 CentralMetabolite         rate = k_met * Liver
+  T7  transfer  7 BileDuct -> 8 Gallbladder            rate = k_gallbladder * BileDuct
+  T8  transfer  8 Gallbladder -> 3 Gut                 rate = k_ehc * Gallbladder
+  R2  removal   9 CentralMetabolite -> 11 outside      rate = k_el_m * CentralMetabolite
+
+dependencies (row -> column: the row's input is read by the column's node, by number, or relation, by display id):
+
+                 | T1 T2 T3 O1 R1 T4 T5 T6 T7 T8 R2
+---------------------------------------------------
+ 1 KA            | x  .  .  .  .  .  .  .  .  .  .
+ 2 CL_RENAL      | .  .  .  .  x  .  .  .  .  .  .
+ 3 V_PARENT      | .  x  x  .  x  .  .  .  .  .  .
+ 4 Q_TISSUE      | .  x  .  .  .  x  .  .  .  .  .
+ 5 V_TISSUE      | .  .  .  .  .  x  .  .  .  .  .
+ 6 CL_HEPATIC    | .  .  x  .  .  .  .  .  .  .  .
+ 7 K_BILIARY     | .  .  .  .  .  .  x  .  .  .  .
+ 8 K_GALLBLADDER | .  .  .  .  .  .  .  .  x  .  .
+ 9 K_EHC         | .  .  .  .  .  .  .  .  .  x  .
+10 K_MET         | .  .  .  .  .  .  .  x  .  .  .
+11 CL_MET        | .  .  .  .  .  .  .  .  .  .  x
+12 V_MET         | .  .  .  .  .  .  .  .  .  .  x
+13 SIGMA_ADD     | .  .  .  x  .  .  .  .  .  .  .
+14 ETA_CL_RENAL  | .  .  .  .  x  .  .  .  .  .  .
+
+inputs:
+  1   [P]  parameter:KA                role: structural
+                                       unit: 1/h
+  2   [P]  parameter:CL_RENAL          role: structural
+                                       unit: L/h
+  3   [P]  parameter:V_PARENT          role: structural
+                                       unit: L
+  4   [P]  parameter:Q_TISSUE          role: structural
+                                       unit: L/h
+  5   [P]  parameter:V_TISSUE          role: structural
+                                       unit: L
+  6   [P]  parameter:CL_HEPATIC        role: structural
+                                       unit: L/h
+  7   [P]  parameter:K_BILIARY         role: structural
+                                       unit: 1/h
+  8   [P]  parameter:K_GALLBLADDER     role: structural
+                                       unit: 1/h
+  9   [P]  parameter:K_EHC             role: structural
+                                       unit: 1/h
+  10  [P]  parameter:K_MET             role: structural
+                                       unit: 1/h
+  11  [P]  parameter:CL_MET            role: structural
+                                       unit: L/h
+  12  [P]  parameter:V_MET             role: structural
+                                       unit: L
+  13  [P]  parameter:SIGMA_ADD         role: residual
+                                       unit: mg
+  14  [R]  random_effect:ETA_CL_RENAL  block: IIV, level: subject
+
+reads:
+  1 KA -> T1             transfer:Gut->CentralParent               via KA_i, k_a
+  2 CL_RENAL -> R1       removal:CentralParent->outside            via CL_RENAL_i, k_el_p
+  3 V_PARENT -> T2       transfer:CentralParent->PeripheralTissue  via V_PARENT_i, k_dist_p
+  3 V_PARENT -> T3       transfer:CentralParent->Liver             via V_PARENT_i, k_hep
+  3 V_PARENT -> R1       removal:CentralParent->outside            via V_PARENT_i, k_el_p
+  4 Q_TISSUE -> T2       transfer:CentralParent->PeripheralTissue  via Q_TISSUE_i, k_dist_p
+  4 Q_TISSUE -> T4       transfer:PeripheralTissue->CentralParent  via Q_TISSUE_i, k_redist_p
+  5 V_TISSUE -> T4       transfer:PeripheralTissue->CentralParent  via V_TISSUE_i, k_redist_p
+  6 CL_HEPATIC -> T3     transfer:CentralParent->Liver             via CL_HEPATIC_i, k_hep
+  7 K_BILIARY -> T5      transfer:Liver->BileDuct                  via K_BILIARY_i, k_biliary
+  8 K_GALLBLADDER -> T7  transfer:BileDuct->Gallbladder            via K_GALLBLADDER_i, k_gallbladder
+  9 K_EHC -> T8          transfer:Gallbladder->Gut                 via K_EHC_i, k_ehc
+  10 K_MET -> T6         transfer:Liver->CentralMetabolite         via K_MET_i, k_met
+  11 CL_MET -> R2        removal:CentralMetabolite->outside        via CL_MET_i, k_el_m
+  12 V_MET -> R2         removal:CentralMetabolite->outside        via V_MET_i, k_el_m
+  13 SIGMA_ADD -> O1     observe:CentralParent->DV_Parent          direct
+  14 ETA_CL_RENAL -> R1  removal:CentralParent->outside            via CL_RENAL_i, k_el_p
+
+not drawn:
+  dependency_profile  individual parameters are not inputs: each read names the individual parameters it passes through (`via`); `mantra model show` lists their expressions

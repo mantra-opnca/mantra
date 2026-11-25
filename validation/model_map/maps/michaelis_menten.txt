@@ -1,0 +1,28 @@
+model map one-compartment-michaelis-menten-multi-dose (mantra.model-map/v1alpha1, structural profile)
+component PK: one_compartment_michaelis_menten
+row -> column: the row's node is the source, the column's node the target
+
+                         | 1   2   3   4   5
+--------------------------------------------
+ 1 iv                    | [I] I1  .   .   .
+ 2 central               | .   [S] D1  .   R1
+ 3 central_concentration | .   .   [A] O1  .
+ 4 DV                    | .   .   .   [E] .
+ 5 outside               | .   .   .   .   [X]
+
+nodes:
+  1  [I]  input:iv                       accepts: intravenous bolus
+  2  [S]  state:central
+  3  [A]  readout:central_concentration
+  4  [E]  endpoint:DV
+  5  [X]  sink:outside
+
+relations:
+  I1  input    1 iv -> 2 central
+                                                     from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  D1  derive   2 central -> 3 central_concentration  central_concentration = central / V_i
+  R1  removal  2 central -> 5 outside                michaelis_menten(vmax = Vmax_i, km = Km_i, volume = V_i)
+  O1  observe  3 central_concentration -> 4 DV       additive_normal(SIGMA_ADD)
+
+not drawn:
+  structural_profile  individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression

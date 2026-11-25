@@ -1,0 +1,71 @@
+model map oral-one-compartment (mantra.model-map/v1alpha1, dependency profile)
+component PK: one_compartment_linear
+row -> column: the row's node is the source, the column's node the target
+
+                         | 1   2   3   4   5   6
+------------------------------------------------
+ 1 extravascular         | [I] .   I1  .   .   .
+ 2 central               | .   [S] .   D1  .   R1
+ 3 depot                 | .   T1  [S] .   .   .
+ 4 central_concentration | .   .   .   [A] O1  .
+ 5 DV                    | .   .   .   .   [E] .
+ 6 outside               | .   .   .   .   .   [X]
+
+nodes:
+  1  [I]  input:extravascular            accepts: extravascular instantaneous
+  2  [S]  state:central
+  3  [S]  state:depot
+  4  [A]  readout:central_concentration
+  5  [E]  endpoint:DV
+  6  [X]  sink:outside
+
+relations:
+  I1  input     1 extravascular -> 3 depot
+                                                      from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  D1  derive    2 central -> 4 central_concentration  central_concentration = central / V_i
+  R1  removal   2 central -> 6 outside                rate = CL_i / V_i * central
+  T1  transfer  3 depot -> 2 central                  rate = Ka_i * depot
+  O1  observe   4 central_concentration -> 5 DV       combined_normal(SIGMA_ADD, SIGMA_PROP)
+
+dependencies (row -> column: the row's input is read by the column's node, by number, or relation, by display id):
+
+              | D1 R1 T1 O1
+---------------------------
+ 1 CL         | .  x  .  .
+ 2 V          | x  x  .  .
+ 3 Ka         | .  .  x  .
+ 4 SIGMA_ADD  | .  .  .  x
+ 5 SIGMA_PROP | .  .  .  x
+ 6 ETA_CL     | .  x  .  .
+ 7 ETA_V      | x  x  .  .
+ 8 ETA_KA     | .  .  x  .
+
+inputs:
+  1  [P]  parameter:CL          role: structural
+                                unit: L/h
+  2  [P]  parameter:V           role: structural
+                                unit: L
+  3  [P]  parameter:Ka          role: structural
+                                unit: 1/h
+  4  [P]  parameter:SIGMA_ADD   role: residual
+                                unit: mg/L
+  5  [P]  parameter:SIGMA_PROP  role: residual
+                                unit: 1
+  6  [R]  random_effect:ETA_CL  block: IIV, level: subject
+  7  [R]  random_effect:ETA_V   block: IIV, level: subject
+  8  [R]  random_effect:ETA_KA  block: IIV, level: subject
+
+reads:
+  1 CL -> R1          removal:central->outside               via CL_i
+  2 V -> D1           derive:central->central_concentration  via V_i
+  2 V -> R1           removal:central->outside               via V_i
+  3 Ka -> T1          transfer:depot->central                via Ka_i
+  4 SIGMA_ADD -> O1   observe:central_concentration->DV      direct
+  5 SIGMA_PROP -> O1  observe:central_concentration->DV      direct
+  6 ETA_CL -> R1      removal:central->outside               via CL_i
+  7 ETA_V -> D1       derive:central->central_concentration  via V_i
+  7 ETA_V -> R1       removal:central->outside               via V_i
+  8 ETA_KA -> T1      transfer:depot->central                via Ka_i
+
+not drawn:
+  dependency_profile  individual parameters are not inputs: each read names the individual parameters it passes through (`via`); `mantra model show` lists their expressions

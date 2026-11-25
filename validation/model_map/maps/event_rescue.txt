@@ -1,0 +1,32 @@
+model map model-events-reached-leaf (mantra.model-map/v1alpha1, structural profile)
+component PK: generic_ode
+row -> column: the row's node is the source, the column's node the target
+
+                 | 1   2   3   4
+--------------------------------
+ 1 iv            | [I] .   I1  .
+ 2 extravascular | .   [I] I2  .
+ 3 A             | .   .   [S] O1
+ 4 DV            | .   .   .   [E]
+
+nodes:
+  1  [I]  input:iv             accepts: intravenous bolus, intravenous finite-duration
+                               model_event_dose: rule rescue (event 1) gives doses of this route at times the model computes
+  2  [I]  input:extravascular  accepts: extravascular finite-duration
+  3  [S]  state:A              d(A)/dt = -(K_i * (1.0 + C_i * select(cmp=ge, lhs=has_time_anchor(time_since(state_start, select=first, side=after, unit=h)), rhs=1.0, then=select(cmp=ge, lhs=time_since(state_start, select=first, side=after, unit=h), rhs=TRES_i, then=1.0, otherwise=0.0), otherwise=0.0)) * A)
+                               its derivative reads the state itself
+                               reads_clock: its equation reads time: time_since
+  4  [E]  endpoint:DV
+
+relations:
+  I1  input    1 iv -> 3 A
+                                       from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  I2  input    2 extravascular -> 3 A
+                                       from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  O1  observe  3 A -> 4 DV             proportional_normal(SIGMA_PROP)
+
+not drawn:
+  generic_ode_flows_not_inferred  a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal
+  structural_profile              individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression
+  clocks                          the model reads time through declared clocks; a node or relation whose equation reads one is annotated `reads_clock`
+  model_events                    model-triggered events are no relations: a rule's doses and resets are annotations on the input and state nodes they act on; `mantra model-events` writes their trace

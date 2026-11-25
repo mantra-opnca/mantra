@@ -1,0 +1,100 @@
+model map mammillary-complex-transit-late-depot (mantra.model-map/v1alpha1, dependency profile)
+component PK: mammillary_linear
+row -> column: the row's node is the source, the column's node the target
+
+                         | 1   2   3   4   5   6   7
+----------------------------------------------------
+ 1 extravascular         | [I] I1  .   I2  .   .   .
+ 2 central               | .   [S] T1  .   D1  .   R1
+ 3 peripheral_1          | .   T2  [S] .   .   .   .
+ 4 depot_1               | .   T3  .   [S] .   .   .
+ 5 central_concentration | .   .   .   .   [A] O1  .
+ 6 DV                    | .   .   .   .   .   [E] .
+ 7 outside               | .   .   .   .   .   .   [X]
+
+nodes:
+  1  [I]  input:extravascular            accepts: extravascular instantaneous
+  2  [S]  state:central
+  3  [S]  state:peripheral_1
+  4  [S]  state:depot_1
+  5  [A]  readout:central_concentration
+  6  [E]  endpoint:DV
+  7  [X]  sink:outside
+
+relations:
+  I1  input     1 extravascular -> 2 central          closed-form transit absorption history, fraction = F_TRANSIT_i
+                                                      from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  I2  input     1 extravascular -> 4 depot_1          fraction = F_LATE_i, zero-order release over a declared duration
+                                                      release window: its share enters at a constant rate over duration = D_LATE_i = D_LATE, after lag = LAG_LATE_i = LAG_LATE
+                                                      from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  T1  transfer  2 central -> 3 peripheral_1           rate = Q_i / V_i * central
+  D1  derive    2 central -> 5 central_concentration  central_concentration = central / V_i
+  R1  removal   2 central -> 7 outside                rate = CL_i / V_i * central
+  T2  transfer  3 peripheral_1 -> 2 central           rate = Q_i / VP_i * peripheral_1
+  T3  transfer  4 depot_1 -> 2 central                rate = KA_LATE_i * depot_1
+  O1  observe   5 central_concentration -> 6 DV       combined_normal(SIGMA_ADD, SIGMA_PROP)
+
+dependencies (row -> column: the row's input is read by the column's node, by number, or relation, by display id):
+
+              | I1 I2 T1 D1 R1 T2 T3 O1
+---------------------------------------
+ 1 CL         | .  .  .  .  x  .  .  .
+ 2 V          | .  .  x  x  x  .  .  .
+ 3 Q          | .  .  x  .  .  x  .  .
+ 4 VP         | .  .  .  .  .  x  .  .
+ 5 KA_LATE    | .  .  .  .  .  .  x  .
+ 6 F_LATE     | x  x  .  .  .  .  .  .
+ 7 D_LATE     | .  x  .  .  .  .  .  .
+ 8 LAG_LATE   | .  x  .  .  .  .  .  .
+ 9 SIGMA_ADD  | .  .  .  .  .  .  .  x
+10 SIGMA_PROP | .  .  .  .  .  .  .  x
+11 ETA_CL     | .  .  .  .  x  .  .  .
+12 ETA_V      | .  .  x  x  x  .  .  .
+
+inputs:
+  1   [P]  parameter:CL          role: structural
+                                 unit: L/h
+  2   [P]  parameter:V           role: structural
+                                 unit: L
+  3   [P]  parameter:Q           role: structural
+                                 unit: L/h
+  4   [P]  parameter:VP          role: structural
+                                 unit: L
+  5   [P]  parameter:KA_LATE     role: structural
+                                 unit: 1/h
+  6   [P]  parameter:F_LATE      role: structural
+                                 unit: 1
+  7   [P]  parameter:D_LATE      role: structural
+                                 unit: h
+  8   [P]  parameter:LAG_LATE    role: structural
+                                 unit: h
+  9   [P]  parameter:SIGMA_ADD   role: residual
+                                 unit: mg/L
+  10  [P]  parameter:SIGMA_PROP  role: residual
+                                 unit: 1
+  11  [R]  random_effect:ETA_CL  block: IIV, level: subject
+  12  [R]  random_effect:ETA_V   block: IIV, level: subject
+
+reads:
+  1 CL -> R1           removal:central->outside               via CL_i
+  2 V -> T1            transfer:central->peripheral_1         via V_i
+  2 V -> D1            derive:central->central_concentration  via V_i
+  2 V -> R1            removal:central->outside               via V_i
+  3 Q -> T1            transfer:central->peripheral_1         via Q_i
+  3 Q -> T2            transfer:peripheral_1->central         via Q_i
+  4 VP -> T2           transfer:peripheral_1->central         via VP_i
+  5 KA_LATE -> T3      transfer:depot_1->central              via KA_LATE_i
+  6 F_LATE -> I1       input:extravascular->central           via F_TRANSIT_i
+  6 F_LATE -> I2       input:extravascular->depot_1           via F_LATE_i
+  7 D_LATE -> I2       input:extravascular->depot_1           via D_LATE_i
+  8 LAG_LATE -> I2     input:extravascular->depot_1           via LAG_LATE_i
+  9 SIGMA_ADD -> O1    observe:central_concentration->DV      direct
+  10 SIGMA_PROP -> O1  observe:central_concentration->DV      direct
+  11 ETA_CL -> R1      removal:central->outside               via CL_i
+  12 ETA_V -> T1       transfer:central->peripheral_1         via V_i
+  12 ETA_V -> D1       derive:central->central_concentration  via V_i
+  12 ETA_V -> R1       removal:central->outside               via V_i
+
+not drawn:
+  absorption_history_not_addressable  the closed-form absorption history is dose-history state, not addressable compartments: it is an input relation into the compartment it feeds, never nodes
+  dependency_profile                  individual parameters are not inputs: each read names the individual parameters it passes through (`via`); `mantra model show` lists their expressions

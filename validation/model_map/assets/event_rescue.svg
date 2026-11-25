@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="560" viewBox="0 0 760 560" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">Model map: model-events-reached-leaf</title>
+  <desc id="figure-desc">Model map: model-events-reached-leaf. analysis model_map. x: target (column); y: source (row). layers: cell (reference, polygon, 64 rows); node (reference, polygon, 16 rows); relation (other, polygon, 12 rows); display id (other, text, 7 rows). notes: row -&gt; column: the row&#39;s node is the source, the column&#39;s node the target; a cell holds the display ids of its relations, the diagonal its node&#39;s role letter; 1 [I] input:iv: accepts: intravenous bolus, intravenous finite-duration; model_event_dose: rule rescue (event 1) gives doses of this route at times the model computes; 2 [I] input:extravascular: accepts: extravascular finite-duration; 3 [S] state:A: d(A)/dt = -(K_i * (1.0 + C_i * select(cmp=ge, lhs=has_time_anchor(time_since(state_start, select=first, side=after, unit=h)), rhs=1.0, then=select(cmp=ge, lhs=time_since(state_start, select=first, side=after, unit=h), rhs=TRES_i, then=1.0, otherwise=0.0), otherwise=0.0)) * A); its derivative reads the state itself; reads_clock: its equation reads time: time_since; 4 [E] endpoint:DV; I1 input: 1 iv -&gt; 3 A: from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none); I2 input: 2 extravascular -&gt; 3 A: from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none); O1 observe: 3 A -&gt; 4 DV: proportional_normal(SIGMA_PROP); not drawn: generic_ode_flows_not_inferred: a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal; not drawn: structural_profile: individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression; not drawn: clocks: the model reads time through declared clocks; a node or relation whose equation reads one is annotated `reads_clock`; not drawn: model_events: model-triggered events are no relations: a rule&#39;s doses and resets are annotations on the input and state nodes they act on; `mantra model-events` writes their trace</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:a5dde08fcb7083d862b28e8ff41253da8f686ffc1852f9765a334150bb5e1b87","figure_id":null,"footer":"Model map: model-events-reached-leaf [model_map] · model model-events-reached-leaf a4382dfbc4b3","notes":["row -> column: the row's node is the source, the column's node the target; a cell holds the display ids of its relations, the diagonal its node's role letter","1 [I] input:iv: accepts: intravenous bolus, intravenous finite-duration; model_event_dose: rule rescue (event 1) gives doses of this route at times the model computes","2 [I] input:extravascular: accepts: extravascular finite-duration","3 [S] state:A: d(A)/dt = -(K_i * (1.0 + C_i * select(cmp=ge, lhs=has_time_anchor(time_since(state_start, select=first, side=after, unit=h)), rhs=1.0, then=select(cmp=ge, lhs=time_since(state_start, select=first, side=after, unit=h), rhs=TRES_i, then=1.0, otherwise=0.0), otherwise=0.0)) * A); its derivative reads the state itself; reads_clock: its equation reads time: time_since","4 [E] endpoint:DV","I1 input: 1 iv -> 3 A: from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)","I2 input: 2 extravascular -> 3 A: from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)","O1 observe: 3 A -> 4 DV: proportional_normal(SIGMA_PROP)","not drawn: generic_ode_flows_not_inferred: a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal","not drawn: structural_profile: individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression","not drawn: clocks: the model reads time through declared clocks; a node or relation whose equation reads one is annotated `reads_clock`","not drawn: model_events: model-triggered events are no relations: a rule's doses and resets are annotations on the input and state nodes they act on; `mantra model-events` writes their trace"],"provenance":{"builder":{"name":"mantra-plot::model_map","version":"0.1.0"},"model_id":"model-events-reached-leaf","model_semantic_hash":"a4382dfbc4b3b7a5416aca8479f4c064f796f7cad0617e1487e94d326faf91b9","sources":[{"digest":"sha256:9eb7837c66357866748b6666e78fa2a19e9c06b42d20767afc022fed3dc9a055","id":"model-events-reached-leaf","kind":"model_package"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":144.0,"font":"DejaVu Sans","height":560.0,"width":760.0},"status":null,"theme":{"base":"light","digest":"sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="121.77" y="41" width="479.11" height="188.1"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="760" height="560" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">Model map: model-events-reached-leaf</text>
+  <g id="panel-all" class="panel">
+    <rect x="121.77" y="41" width="479.11" height="188.1" fill="#FFFFFF"/>
+    <path d="M190.22 41 L190.22 229.1 M304.29 41 L304.29 229.1 M418.37 41 L418.37 229.1 M532.44 41 L532.44 229.1 M121.77 67.87 L600.88 67.87 M121.77 112.66 L600.88 112.66 M121.77 157.44 L600.88 157.44 M121.77 202.23 L600.88 202.23" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-l0-all" class="layer role-reference" data-layer="l0" data-table="grid">
+        <title>cell</title>
+        <path d="M133.18 90.26 L247.26 90.26 L247.26 45.48 L133.18 45.48 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M247.26 90.26 L361.33 90.26 L361.33 45.48 L247.26 45.48 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M361.33 90.26 L475.4 90.26 L475.4 45.48 L361.33 45.48 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M475.4 90.26 L589.48 90.26 L589.48 45.48 L475.4 45.48 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M133.18 135.05 L247.26 135.05 L247.26 90.26 L133.18 90.26 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M247.26 135.05 L361.33 135.05 L361.33 90.26 L247.26 90.26 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M361.33 135.05 L475.4 135.05 L475.4 90.26 L361.33 90.26 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M475.4 135.05 L589.48 135.05 L589.48 90.26 L475.4 90.26 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M133.18 179.84 L247.26 179.84 L247.26 135.05 L133.18 135.05 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M247.26 179.84 L361.33 179.84 L361.33 135.05 L247.26 135.05 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M361.33 179.84 L475.4 179.84 L475.4 135.05 L361.33 135.05 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M475.4 179.84 L589.48 179.84 L589.48 135.05 L475.4 135.05 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M133.18 224.62 L247.26 224.62 L247.26 179.84 L133.18 179.84 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M247.26 224.62 L361.33 224.62 L361.33 179.84 L247.26 179.84 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M361.33 224.62 L475.4 224.62 L475.4 179.84 L361.33 179.84 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M475.4 224.62 L589.48 224.62 L589.48 179.84 L475.4 179.84 Z" fill="#FFFFFF" stroke="#5A5A5A" stroke-width="1.28" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-all" class="layer role-reference" data-layer="l1" data-table="nodes">
+        <title>node</title>
+        <path d="M133.18 90.26 L247.26 90.26 L247.26 45.48 L133.18 45.48 Z" fill="#000000" fill-opacity="0.25"/>
+        <path d="M247.26 135.05 L361.33 135.05 L361.33 90.26 L247.26 90.26 Z" fill="#000000" fill-opacity="0.25"/>
+        <path d="M361.33 179.84 L475.4 179.84 L475.4 135.05 L361.33 135.05 Z" fill="#000000" fill-opacity="0.25"/>
+        <path d="M475.4 224.62 L589.48 224.62 L589.48 179.84 L475.4 179.84 Z" fill="#000000" fill-opacity="0.25"/>
+      </g>
+      <g id="layer-l2-all" class="layer role-other" data-layer="l2" data-table="relations">
+        <title>relation</title>
+        <path d="M361.33 90.26 L475.4 90.26 L475.4 45.48 L361.33 45.48 Z" fill="#0072B2" fill-opacity="0.55"/>
+        <path d="M361.33 135.05 L475.4 135.05 L475.4 90.26 L361.33 90.26 Z" fill="#0072B2" fill-opacity="0.55"/>
+        <path d="M475.4 179.84 L589.48 179.84 L589.48 135.05 L475.4 135.05 Z" fill="#CA73A3" fill-opacity="0.55"/>
+      </g>
+      <g id="layer-l3-all" class="layer role-other" data-layer="l3" data-table="labels">
+        <title>display id</title>
+        <text x="190.22" y="71.12" font-size="10" fill="#1A1A1A" text-anchor="middle">[I]</text>
+        <text x="418.37" y="71.12" font-size="10" fill="#FFFFFF" text-anchor="middle">I1</text>
+        <text x="304.29" y="115.91" font-size="10" fill="#1A1A1A" text-anchor="middle">[I]</text>
+        <text x="418.37" y="115.91" font-size="10" fill="#FFFFFF" text-anchor="middle">I2</text>
+        <text x="418.37" y="160.69" font-size="10" fill="#1A1A1A" text-anchor="middle">[S]</text>
+        <text x="532.44" y="160.69" font-size="10" fill="#000000" text-anchor="middle">O1</text>
+        <text x="532.44" y="205.48" font-size="10" fill="#1A1A1A" text-anchor="middle">[E]</text>
+      </g>
+    </g>
+    <path d="M121.77 41 L121.77 229.1 L600.88 229.1" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="190.22" y="243.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1 iv</text>
+    <text x="304.29" y="243.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">2 extravascular</text>
+    <text x="418.37" y="243.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">3 A</text>
+    <text x="532.44" y="243.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">4 DV</text>
+    <text x="114.77" y="71.28" font-size="10.5" fill="#1A1A1A" text-anchor="end">1 iv</text>
+    <text x="114.77" y="116.07" font-size="10.5" fill="#1A1A1A" text-anchor="end">2 extravascular</text>
+    <text x="114.77" y="160.85" font-size="10.5" fill="#1A1A1A" text-anchor="end">3 A</text>
+    <text x="114.77" y="205.64" font-size="10.5" fill="#1A1A1A" text-anchor="end">4 DV</text>
+    <path d="M190.22 229.1 L190.22 233.1 M304.29 229.1 L304.29 233.1 M418.37 229.1 L418.37 233.1 M532.44 229.1 L532.44 233.1 M117.77 67.87 L121.77 67.87 M117.77 112.66 L121.77 112.66 M117.77 157.44 L121.77 157.44 M117.77 202.23 L121.77 202.23" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="361.33" y="261.89" font-size="12" fill="#1A1A1A" text-anchor="middle">target (column)</text>
+  <text x="25.14" y="135.05" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 135.05)">source (row)</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <text x="616.88" y="62.21" font-size="11" fill="#1A1A1A">relation kind</text>
+    <rect x="616.88" y="69.6" width="14" height="11" fill="#0072B2"/>
+    <text x="636.88" y="78.28" font-size="11" fill="#1A1A1A">input</text>
+    <rect x="616.88" y="87.2" width="14" height="11" fill="#D55E00"/>
+    <text x="636.88" y="95.88" font-size="11" fill="#1A1A1A">state_dependency</text>
+    <rect x="616.88" y="104.8" width="14" height="11" fill="#009E73"/>
+    <text x="636.88" y="113.48" font-size="11" fill="#1A1A1A">derive</text>
+    <rect x="616.88" y="122.4" width="14" height="11" fill="#CA73A3"/>
+    <text x="636.88" y="131.08" font-size="11" fill="#1A1A1A">observe</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="281.23" font-size="10" fill="#555555">row -&gt; column: the row&#39;s node is the source, the column&#39;s node the target; a cell holds the display ids of its relations, the diagonal its node&#39;s role</text>
+    <text x="14" y="294.73" font-size="10" fill="#555555">letter</text>
+    <text x="14" y="308.23" font-size="10" fill="#555555">1 [I] input:iv: accepts: intravenous bolus, intravenous finite-duration; model_event_dose: rule rescue (event 1) gives doses of this route at times</text>
+    <text x="14" y="321.73" font-size="10" fill="#555555">the model computes</text>
+    <text x="14" y="335.23" font-size="10" fill="#555555">2 [I] input:extravascular: accepts: extravascular finite-duration</text>
+    <text x="14" y="348.73" font-size="10" fill="#555555">3 [S] state:A: d(A)/dt = -(K_i * (1.0 + C_i * select(cmp=ge, lhs=has_time_anchor(time_since(state_start, select=first, side=after, unit=h)),</text>
+    <text x="14" y="362.23" font-size="10" fill="#555555">rhs=1.0, then=select(cmp=ge, lhs=time_since(state_start, select=first, side=after, unit=h), rhs=TRES_i, then=1.0, otherwise=0.0),</text>
+    <text x="14" y="375.73" font-size="10" fill="#555555">otherwise=0.0)) * A); its derivative reads the state itself; reads_clock: its equation reads time: time_since</text>
+    <text x="14" y="389.23" font-size="10" fill="#555555">4 [E] endpoint:DV</text>
+    <text x="14" y="402.73" font-size="10" fill="#555555">I1 input: 1 iv -&gt; 3 A: from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)</text>
+    <text x="14" y="416.23" font-size="10" fill="#555555">I2 input: 2 extravascular -&gt; 3 A: from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)</text>
+    <text x="14" y="429.73" font-size="10" fill="#555555">O1 observe: 3 A -&gt; 4 DV: proportional_normal(SIGMA_PROP)</text>
+    <text x="14" y="443.23" font-size="10" fill="#555555">not drawn: generic_ode_flows_not_inferred: a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows</text>
+    <text x="14" y="456.73" font-size="10" fill="#555555">which states each derivative reads, never a transfer or a removal</text>
+    <text x="14" y="470.23" font-size="10" fill="#555555">not drawn: structural_profile: individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second</text>
+    <text x="14" y="483.73" font-size="10" fill="#555555">matrix and `mantra model show` lists each with its expression</text>
+    <text x="14" y="497.23" font-size="10" fill="#555555">not drawn: clocks: the model reads time through declared clocks; a node or relation whose equation reads one is annotated `reads_clock`</text>
+    <text x="14" y="510.73" font-size="10" fill="#555555">not drawn: model_events: model-triggered events are no relations: a rule&#39;s doses and resets are annotations on the input and state nodes they</text>
+    <text x="14" y="524.23" font-size="10" fill="#555555">act on; `mantra model-events` writes their trace</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="542.2" font-size="9" fill="#555555">Model map: model-events-reached-leaf [model_map] · model model-events-reached-leaf a4382dfbc4b3</text>
+  </g>
+</svg>

@@ -1,0 +1,36 @@
+model map clocks-one-value (mantra.model-map/v1alpha1, structural profile)
+component PK: generic_ode
+row -> column: the row's node is the source, the column's node the target
+
+            | 1   2   3   4   5   6
+-----------------------------------
+ 1 iv       | [I] I1  .   .   .   .
+ 2 A        | .   [S] .   .   O1  .
+ 3 T        | .   .   [S] D1  .   .
+ 4 TIME_GAP | .   .   .   [A] .   O2
+ 5 DV       | .   .   .   .   [E] .
+ 6 GAP      | .   .   .   .   .   [E]
+
+nodes:
+  1  [I]  input:iv          accepts: intravenous bolus, intravenous finite-duration
+  2  [S]  state:A           d(A)/dt = -(K_i * A)
+                            its derivative reads the state itself
+  3  [S]  state:T           d(T)/dt = 1.0
+  4  [A]  readout:TIME_GAP  TIME_GAP = time(h) - T
+                            reads_clock: its equation reads time: time
+  5  [E]  endpoint:DV
+  6  [E]  endpoint:GAP
+
+relations:
+  I1  input    1 iv -> 2 A
+                                    amount = DOSE_i = DRATE * time(h)
+                                    from the dose record: rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+                                    reads_clock: its equation reads time: time
+  O1  observe  2 A -> 5 DV          custom(SLOPE, SIG)
+  D1  derive   3 T -> 4 TIME_GAP
+  O2  observe  4 TIME_GAP -> 6 GAP  additive_normal(SIGMA_GAP)
+
+not drawn:
+  generic_ode_flows_not_inferred  a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal
+  structural_profile              individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression
+  clocks                          the model reads time through declared clocks; a node or relation whose equation reads one is annotated `reads_clock`

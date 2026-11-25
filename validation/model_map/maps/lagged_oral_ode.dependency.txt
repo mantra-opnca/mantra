@@ -1,0 +1,73 @@
+model map pk-oral-lagged (mantra.model-map/v1alpha1, dependency profile)
+component PK: generic_ode
+row -> column: the row's node is the source, the column's node the target
+
+                 | 1   2   3   4   5
+------------------------------------
+ 1 extravascular | [I] .   I1  .   .
+ 2 central       | .   [S] .   D1  .
+ 3 depot         | .   P1  [S] .   .
+ 4 CP            | .   .   .   [A] O1
+ 5 CONC          | .   .   .   .   [E]
+
+nodes:
+  1  [I]  input:extravascular  accepts: extravascular instantaneous
+  2  [S]  state:central        d(central)/dt = KA_i * depot - (CL_i / V_i) * central
+                               its derivative reads the state itself
+  3  [S]  state:depot          d(depot)/dt = -(KA_i * depot)
+                               its derivative reads the state itself
+  4  [A]  readout:CP           CP = central / V_i
+  5  [E]  endpoint:CONC
+
+relations:
+  I1  input             1 extravascular -> 3 depot
+                                                    lag = ALAG_i = ALAG * exp(ETA_ALAG)
+                                                    from the dose record: amount, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  D1  derive            2 central -> 4 CP
+  P1  state_dependency  3 depot -> 2 central
+  O1  observe           4 CP -> 5 CONC              proportional_normal(SIGMA_CONC)
+
+dependencies (row -> column: the row's input is read by the column's node, by number, or relation, by display id):
+
+              | I1 2 3 4 O1
+---------------------------
+ 1 CL         | .  x . . .
+ 2 V          | .  x . x .
+ 3 KA         | .  x x . .
+ 4 ALAG       | x  . . . .
+ 5 SIGMA_CONC | .  . . . x
+ 6 ETA_CL     | .  x . . .
+ 7 ETA_V      | .  x . x .
+ 8 ETA_ALAG   | x  . . . .
+
+inputs:
+  1  [P]  parameter:CL            role: structural
+                                  unit: L/h
+  2  [P]  parameter:V             role: structural
+                                  unit: L
+  3  [P]  parameter:KA            role: structural
+                                  unit: 1/h
+  4  [P]  parameter:ALAG          role: structural
+                                  unit: h
+  5  [P]  parameter:SIGMA_CONC    role: residual
+                                  unit: 1
+  6  [R]  random_effect:ETA_CL    block: IIV, level: subject
+  7  [R]  random_effect:ETA_V     block: IIV, level: subject
+  8  [R]  random_effect:ETA_ALAG  block: IIV, level: subject
+
+reads:
+  1 CL -> 2           state:central               via CL_i
+  2 V -> 2            state:central               via V_i
+  2 V -> 4            readout:CP                  via V_i
+  3 KA -> 2           state:central               via KA_i
+  3 KA -> 3           state:depot                 via KA_i
+  4 ALAG -> I1        input:extravascular->depot  via ALAG_i
+  5 SIGMA_CONC -> O1  observe:CP->CONC            direct
+  6 ETA_CL -> 2       state:central               via CL_i
+  7 ETA_V -> 2        state:central               via V_i
+  7 ETA_V -> 4        readout:CP                  via V_i
+  8 ETA_ALAG -> I1    input:extravascular->depot  via ALAG_i
+
+not drawn:
+  generic_ode_flows_not_inferred  a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal
+  dependency_profile              individual parameters are not inputs: each read names the individual parameters it passes through (`via`); `mantra model show` lists their expressions

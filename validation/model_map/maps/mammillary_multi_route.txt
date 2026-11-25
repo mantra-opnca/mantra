@@ -1,0 +1,47 @@
+model map mammillary-multi-route-depot (mantra.model-map/v1alpha1, structural profile)
+component PK: mammillary_linear
+row -> column: the row's node is the source, the column's node the target
+
+                         | 1   2   3   4   5   6   7   8   9   10
+-----------------------------------------------------------------
+ 1 iv                    | [I] .   I1  .   .   .   .   .   .   .
+ 2 extravascular         | .   [I] .   .   .   .   I2  .   .   .
+ 3 central               | .   .   [S] T1  T2  T3  .   D1  .   R1
+ 4 peripheral_1          | .   .   T4  [S] .   .   .   .   .   .
+ 5 peripheral_2          | .   .   T5  .   [S] .   .   .   .   .
+ 6 peripheral_3          | .   .   T6  .   .   [S] .   .   .   .
+ 7 depot_1               | .   .   T7  .   .   .   [S] .   .   .
+ 8 central_concentration | .   .   .   .   .   .   .   [A] O1  .
+ 9 DV                    | .   .   .   .   .   .   .   .   [E] .
+10 outside               | .   .   .   .   .   .   .   .   .   [X]
+
+nodes:
+  1   [I]  input:iv                       accepts: intravenous bolus, intravenous finite-duration
+  2   [I]  input:extravascular            accepts: extravascular instantaneous
+  3   [S]  state:central
+  4   [S]  state:peripheral_1
+  5   [S]  state:peripheral_2
+  6   [S]  state:peripheral_3
+  7   [S]  state:depot_1
+  8   [A]  readout:central_concentration
+  9   [E]  endpoint:DV
+  10  [X]  sink:outside
+
+relations:
+  I1  input     1 iv -> 3 central
+                                                      from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  I2  input     2 extravascular -> 7 depot_1
+                                                      from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  T1  transfer  3 central -> 4 peripheral_1           rate = Q1_i / V_i * central
+  T2  transfer  3 central -> 5 peripheral_2           rate = Q2_i / V_i * central
+  T3  transfer  3 central -> 6 peripheral_3           rate = Q3_i / V_i * central
+  D1  derive    3 central -> 8 central_concentration  central_concentration = central / V_i
+  R1  removal   3 central -> 10 outside               rate = CL_i / V_i * central
+  T4  transfer  4 peripheral_1 -> 3 central           rate = Q1_i / V2_i * peripheral_1
+  T5  transfer  5 peripheral_2 -> 3 central           rate = Q2_i / V3_i * peripheral_2
+  T6  transfer  6 peripheral_3 -> 3 central           rate = Q3_i / V4_i * peripheral_3
+  T7  transfer  7 depot_1 -> 3 central                rate = Ka_i * depot_1
+  O1  observe   8 central_concentration -> 9 DV       combined_normal(SIGMA_ADD, SIGMA_PROP)
+
+not drawn:
+  structural_profile  individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression

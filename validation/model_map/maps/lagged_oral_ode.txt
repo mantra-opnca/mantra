@@ -1,0 +1,32 @@
+model map pk-oral-lagged (mantra.model-map/v1alpha1, structural profile)
+component PK: generic_ode
+row -> column: the row's node is the source, the column's node the target
+
+                 | 1   2   3   4   5
+------------------------------------
+ 1 extravascular | [I] .   I1  .   .
+ 2 central       | .   [S] .   D1  .
+ 3 depot         | .   P1  [S] .   .
+ 4 CP            | .   .   .   [A] O1
+ 5 CONC          | .   .   .   .   [E]
+
+nodes:
+  1  [I]  input:extravascular  accepts: extravascular instantaneous
+  2  [S]  state:central        d(central)/dt = KA_i * depot - (CL_i / V_i) * central
+                               its derivative reads the state itself
+  3  [S]  state:depot          d(depot)/dt = -(KA_i * depot)
+                               its derivative reads the state itself
+  4  [A]  readout:CP           CP = central / V_i
+  5  [E]  endpoint:CONC
+
+relations:
+  I1  input             1 extravascular -> 3 depot
+                                                    lag = ALAG_i = ALAG * exp(ETA_ALAG)
+                                                    from the dose record: amount, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  D1  derive            2 central -> 4 CP
+  P1  state_dependency  3 depot -> 2 central
+  O1  observe           4 CP -> 5 CONC              proportional_normal(SIGMA_CONC)
+
+not drawn:
+  generic_ode_flows_not_inferred  a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal
+  structural_profile              individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression
