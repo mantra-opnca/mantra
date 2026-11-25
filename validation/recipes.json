@@ -1738,14 +1738,15 @@
    "seconds": 9.6
   },
   "validation-large-scale": {
-   "head": "2a484400dc22478101b37df65b2bced5f67a6004",
+   "head": "6630966f6ea224325d7681fe0c186540ed8770f6",
    "reports": [
     "validation/large_scale/reports/large_scale_validation_benchmark.json",
     "validation/large_scale/reports/large_scale_verification_summary.json",
+    "validation/neural_scenarios/predeclared.json",
     "validation/parallel/reports/parallel_scaling_report.json",
     "validation/parallel/reports/parallel_verification_summary.json"
    ],
-   "seconds": 78.6
+   "seconds": 773.7
   },
   "vpc-evidence": {
    "head": "e1d051b0e68029261ef8e3f932353e69f5b24878",
