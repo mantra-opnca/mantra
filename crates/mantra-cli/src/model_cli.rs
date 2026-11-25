@@ -74,12 +74,18 @@ pub enum ModelCommand {
     /// expressions as text, the component, the endpoints, and whether it compiles.
     Show {
         model: PathBuf,
-        #[arg(long, default_value = "text", value_parser = ["text", "json"])]
+        /// `tables` (with `--view map`) prints the map as flat tables of rows, one per node,
+        /// relation, omission, detail, read and annotation (`mantra.model-map-tables/v1alpha1`).
+        #[arg(long, default_value = "text", value_parser = ["text", "json", "tables"])]
         format: String,
         /// `listing` prints the model's declarations; `map` prints the compiled model's topology
         /// as a matrix (row source -> column target) with a relation ledger (`docs/model-map.md`).
         #[arg(long, default_value = "listing", value_parser = ["listing", "map"])]
         view: String,
+        /// The map's profile: `structural`, or `dependency`, which adds the population parameters,
+        /// random effects and covariates each node and relation reads as a second matrix.
+        #[arg(long, default_value = "structural", value_parser = ["structural", "dependency"])]
+        profile: String,
         /// The characters a text map may use; `ascii` is 7-bit.
         #[arg(long, default_value = "ascii", value_parser = ["ascii", "unicode"])]
         charset: String,
@@ -864,7 +870,7 @@ fn edit(ctx: &Ctx<'_>, target: &Target, operations: Vec<TransformOperation>) -> 
     Ok(Exit::Success)
 }
 
-fn load_package(path: &Path) -> Result<ModelPackage> {
+pub(crate) fn load_package(path: &Path) -> Result<ModelPackage> {
     let bytes = read(path)?;
     let document = authoring::package_document(&bytes, Gate::Load).map_err(|e| anyhow!("{e}"))?;
     Ok(serde_json::from_value(document)?)
@@ -943,14 +949,24 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             model,
             format,
             view,
+            profile,
             charset,
             width,
         } => {
             let package = load_package(&model)?;
+            if view != "map" && (format == "tables" || profile != "structural") {
+                return Err(anyhow!(
+                    "`--format tables` and `--profile` are read with `--view map`"
+                ));
+            }
             if view == "map" {
-                let map = model_map::project(&package).map_err(|e| anyhow!("{e}"))?;
+                let profile = model_map::Profile::parse(&profile)
+                    .ok_or_else(|| anyhow!("unknown map profile `{profile}`"))?;
+                let map = model_map::project_with(&package, profile).map_err(|e| anyhow!("{e}"))?;
                 if format == "json" {
                     print(ctx, &map)?;
+                } else if format == "tables" {
+                    print(ctx, &model_map::tables(&map))?;
                 } else {
                     let charset = if charset == "unicode" {
                         model_map::Charset::Unicode

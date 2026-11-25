@@ -110,9 +110,11 @@ fn the_map_is_the_projection_the_cli_prints_cell_for_cell_under_both_charsets() 
                 );
             }
         }
+        // A ledger line longer than the panel scrolls horizontally: what fits is on screen.
         for line in expected.lines().take(40).filter(|l| !l.trim().is_empty()) {
+            let visible: String = line.chars().take(width - 4).collect();
             assert!(
-                shown.contains(line.trim_end()),
+                shown.contains(visible.trim_end()),
                 "missing `{line}` in\n{shown}"
             );
         }

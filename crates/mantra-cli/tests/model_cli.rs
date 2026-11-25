@@ -1013,6 +1013,41 @@ fn show_prints_the_model_map_in_ascii_unicode_json_and_as_a_list_when_narrow() {
         }
     }
 
+    // The flat tables and the dependency profile come from the same map (issue #334).
+    let tables = json(&[
+        "model",
+        "show",
+        m,
+        "--view",
+        "map",
+        "--format",
+        "tables",
+        "--profile",
+        "dependency",
+    ]);
+    assert_eq!(tables["schema_version"], "mantra.model-map-tables/v1alpha1");
+    assert_eq!(tables["profile"], "dependency");
+    assert_eq!(
+        tables["relations"].as_array().unwrap().len(),
+        relations.len()
+    );
+    assert!(!tables["dependency_reads"].as_array().unwrap().is_empty());
+    let dependency = text(&[
+        "model",
+        "show",
+        m,
+        "--view",
+        "map",
+        "--profile",
+        "dependency",
+    ]);
+    assert!(
+        dependency.contains("\ndependencies (row -> column"),
+        "{dependency}"
+    );
+    let refused = failure(&["model", "show", m, "--format", "tables"]);
+    assert!(refused.contains("are read with `--view map`"), "{refused}");
+
     // A model that does not compile has a listing and no map.
     let dir = scratch("map");
     let broken = dir.join("broken.model.json");

@@ -1,8 +1,139 @@
 {
   "$defs": {
+    "DependencyInput": {
+      "additionalProperties": false,
+      "properties": {
+        "details": {
+          "description": "What the ledger says of it: a parameter's role and unit, an effect's block and level, a\ncovariate's declared imputation.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "`<parameter|random_effect|covariate>:<model id>`, the identity.",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/InputRole"
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "label"
+      ],
+      "type": "object"
+    },
+    "DependencyProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "consumers": {
+          "description": "The matrix's columns: ids of nodes and relations that read an input, in the structural\nmatrix's order (each node, then the relations of its row).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "direction": {
+          "description": "`row_input_to_column_consumer`.",
+          "type": "string"
+        },
+        "inputs": {
+          "description": "The matrix's rows: population parameters in declared order, random effects in declared\norder, covariates by name. An input nothing reads is not listed.",
+          "items": {
+            "$ref": "#/$defs/DependencyInput"
+          },
+          "type": "array"
+        },
+        "reads": {
+          "description": "One per filled cell, in row-major order.",
+          "items": {
+            "$ref": "#/$defs/DependencyRead"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "direction",
+        "consumers",
+        "inputs",
+        "reads"
+      ],
+      "type": "object"
+    },
+    "DependencyRead": {
+      "additionalProperties": false,
+      "properties": {
+        "consumer": {
+          "description": "The id of the node or relation whose equation reads it.",
+          "type": "string"
+        },
+        "input": {
+          "description": "An input's id.",
+          "type": "string"
+        },
+        "via": {
+          "description": "The individual parameters the read passes through, sorted; empty for a direct read.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "input",
+        "consumer"
+      ],
+      "type": "object"
+    },
+    "InputRole": {
+      "description": "What an input of the dependency matrix is. The order of the variants is the order of the\nrows.",
+      "oneOf": [
+        {
+          "enum": [
+            "random_effect",
+            "covariate"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "population_parameter",
+          "description": "A population (fixed or residual) parameter, or a covariance cell an `omega` leaf reads.",
+          "type": "string"
+        }
+      ]
+    },
+    "MapAnnotation": {
+      "additionalProperties": false,
+      "description": "A fact the map states on a node or a relation without drawing it (issue #334): never a\nrelation, never an inferred flow. `code` is one of `model_event_reset`, `model_event_dose`,\n`reads_clock`, `reads_processed`, `reads_model_event_switch`, `reads_mixture_class`.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "text"
+      ],
+      "type": "object"
+    },
     "MapNode": {
       "additionalProperties": false,
       "properties": {
+        "annotations": {
+          "description": "What the model does to or reads at this node that is not a relation of the map (issue\n#334): a model event's reset or dose, a clock or processed value its equation reads.",
+          "items": {
+            "$ref": "#/$defs/MapAnnotation"
+          },
+          "type": "array"
+        },
         "details": {
           "description": "What the ledger says of the node: an initial value, a derivative, the accepted dose shapes.",
           "items": {
@@ -55,6 +186,20 @@
     "MapRelation": {
       "additionalProperties": false,
       "properties": {
+        "annotations": {
+          "description": "What the relation's equation reads that is not a node of the map (issue #334).",
+          "items": {
+            "$ref": "#/$defs/MapAnnotation"
+          },
+          "type": "array"
+        },
+        "details": {
+          "description": "Ledger lines beside the equation (issue #334): an input relation's dose modifiers\n(bioavailability, lag, release window, dose values from the record or the model, a lag\nspread), each with its expression text.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "display_id": {
           "description": "The label a matrix cell holds (`T1`): the kind's letter and an ordinal in row-major order.\nIt changes when the model does; `id` is what a reader keeps.",
           "type": "string"
@@ -77,7 +222,7 @@
           "type": "string"
         },
         "reads": {
-          "description": "The model ids the relation's equation names.",
+          "description": "The model ids the relation's equation and details name.",
           "items": {
             "type": "string"
           },
@@ -176,6 +321,17 @@
     "component_kind": {
       "type": "string"
     },
+    "dependencies": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DependencyProfile"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The dependency profile (issue #334): which population parameters, random effects and\ncovariates each relation and node reads, as a second matrix. Present exactly when\n`profile` is `dependency`."
+    },
     "direction": {
       "description": "`row_source_to_column_target`, stated once for every renderer.",
       "type": "string"
@@ -194,7 +350,7 @@
       "type": "array"
     },
     "profile": {
-      "description": "`structural`: the only profile this version projects.",
+      "description": "`structural`, or `dependency` where [`ModelMap::dependencies`] is projected too.",
       "type": "string"
     },
     "relations": {

@@ -611,3 +611,487 @@ fn every_fixture_that_compiles_projects_to_a_consistent_map() {
     .collect();
     assert_eq!(missing, [""; 0], "omissions no fixture reaches");
 }
+
+/// The cells of every tile of a tiled text matrix, read back from the text alone (the row's own
+/// number and the tile's column header), with each tile's header line.
+fn read_tiles(
+    text: &str,
+    charset: Charset,
+) -> (BTreeMap<(usize, usize), Vec<String>>, Vec<String>) {
+    let glyphs = charset.glyphs();
+    let mut cells = BTreeMap::new();
+    let mut headers = Vec::new();
+    let lines: Vec<&str> = text.lines().collect();
+    let mut i = 0;
+    while i < lines.len() {
+        if !lines[i].starts_with("tile ") {
+            i += 1;
+            continue;
+        }
+        headers.push(lines[i].to_string());
+        let (_, numbers) = lines[i + 1].split_once(glyphs.bar).unwrap();
+        let columns: Vec<usize> = numbers
+            .split_whitespace()
+            .map(|n| n.parse::<usize>().unwrap() - 1)
+            .collect();
+        i += 3;
+        while i < lines.len() && lines[i].contains(glyphs.bar) {
+            let (label, right) = lines[i].split_once(glyphs.bar).unwrap();
+            let row = label
+                .split_whitespace()
+                .next()
+                .unwrap()
+                .parse::<usize>()
+                .unwrap()
+                - 1;
+            for (k, cell) in right.split_whitespace().enumerate() {
+                let column = columns[k];
+                if row != column && cell != glyphs.empty {
+                    cells.insert((row, column), cell.split(',').map(String::from).collect());
+                }
+            }
+            i += 1;
+        }
+    }
+    (cells, headers)
+}
+
+#[test]
+fn a_matrix_wider_than_the_page_is_tiled_in_matrix_order_and_reads_back_to_the_same_cells() {
+    let map = map_of("validation/model_events/fixtures/platelet.model.json");
+    let cells = map.cells();
+    for charset in [Charset::Ascii, Charset::Unicode] {
+        let text = render(&map, charset, 60);
+        assert!(
+            text.contains("it is printed in 2 tiles of whole columns"),
+            "{text}"
+        );
+        let (shown, headers) = read_tiles(&text, charset);
+        assert_eq!(shown, cells);
+        // A tile names its neighbours, and the tiles cover the columns in order.
+        assert_eq!(
+            headers,
+            [
+                "tile 1 of 2: columns 1-10 (next: tile 2, columns 11-14)",
+                "tile 2 of 2: columns 11-14 (previous: tile 1, columns 1-10)",
+            ]
+        );
+        let matrix = &text[..text.find("\nnodes:\n").unwrap()];
+        for line in matrix.lines() {
+            if line.contains(charset.glyphs().bar) || line.starts_with("tile ") {
+                assert!(
+                    line.chars().count() <= 60,
+                    "`{line}` is wider than the page"
+                );
+            }
+        }
+    }
+    // Adding a state shifts the later coordinates and moves no earlier column: tiles follow the
+    // compiled order, never a reordering.
+    let mut source = document("validation/model_events/fixtures/platelet.model.json");
+    let component = &mut source["scientific_model"]["components"][0];
+    component["compartments"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!("EXTRA"));
+    component["derivatives"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({"op": "constant", "value": 0.0}));
+    let larger = project(&package_of(source)).expect("the larger model compiles");
+    let before: Vec<&str> = node_ids(&map)
+        .into_iter()
+        .filter(|id| !id.starts_with("endpoint:"))
+        .collect();
+    assert_eq!(&node_ids(&larger)[..before.len()], before.as_slice());
+}
+
+#[test]
+fn the_dependency_profile_follows_reads_through_individual_parameters_to_their_leaves() {
+    let package = package_of(document("fixtures/one_compartment_oral.model.json"));
+    let map = project_with(&package, Profile::Dependency).unwrap();
+    assert_eq!(map.profile, "dependency");
+    let profile = map.dependencies.as_ref().expect("the profile is projected");
+    assert_eq!(profile.direction, "row_input_to_column_consumer");
+    let reads: BTreeSet<(&str, &str, Vec<String>)> = profile
+        .reads
+        .iter()
+        .map(|r| (r.input.as_str(), r.consumer.as_str(), r.via.clone()))
+        .collect();
+    let via = |id: &str| vec![id.to_string()];
+    let expected: BTreeSet<(&str, &str, Vec<String>)> = [
+        ("parameter:CL", "removal:central->outside", via("CL_i")),
+        ("parameter:V", "removal:central->outside", via("V_i")),
+        (
+            "parameter:V",
+            "derive:central->central_concentration",
+            via("V_i"),
+        ),
+        ("parameter:Ka", "transfer:depot->central", via("Ka_i")),
+        (
+            "parameter:SIGMA_ADD",
+            "observe:central_concentration->DV",
+            vec![],
+        ),
+        (
+            "parameter:SIGMA_PROP",
+            "observe:central_concentration->DV",
+            vec![],
+        ),
+        (
+            "random_effect:ETA_CL",
+            "removal:central->outside",
+            via("CL_i"),
+        ),
+        (
+            "random_effect:ETA_V",
+            "removal:central->outside",
+            via("V_i"),
+        ),
+        (
+            "random_effect:ETA_V",
+            "derive:central->central_concentration",
+            via("V_i"),
+        ),
+        (
+            "random_effect:ETA_KA",
+            "transfer:depot->central",
+            via("Ka_i"),
+        ),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(reads, expected);
+    // Rows in declared order by role; columns in the structural matrix's order.
+    let rows: Vec<&str> = profile.inputs.iter().map(|i| i.id.as_str()).collect();
+    assert_eq!(
+        rows,
+        [
+            "parameter:CL",
+            "parameter:V",
+            "parameter:Ka",
+            "parameter:SIGMA_ADD",
+            "parameter:SIGMA_PROP",
+            "random_effect:ETA_CL",
+            "random_effect:ETA_V",
+            "random_effect:ETA_KA",
+        ]
+    );
+    assert_eq!(
+        profile.consumers,
+        [
+            "derive:central->central_concentration",
+            "removal:central->outside",
+            "transfer:depot->central",
+            "observe:central_concentration->DV",
+        ]
+    );
+    // The structural part is the structural map's, and the profile adds no relation.
+    let structural = project(&package).unwrap();
+    assert_eq!(map.nodes, structural.nodes);
+    assert_eq!(map.relations, structural.relations);
+    assert!(structural.dependencies.is_none());
+    assert!(map.omissions.iter().any(|o| o.code == "dependency_profile"));
+    // A projection changes nothing in the package: the map is presentation data.
+    assert_eq!(map.semantic_hash, package.semantic_hash().ok());
+}
+
+#[test]
+fn a_generic_ode_s_derivatives_and_outputs_are_consumers_and_levels_and_covariates_are_named() {
+    let map = project_with(
+        &package_of(document(
+            "validation/global_start/fixtures/full_tmdd.model.json",
+        )),
+        Profile::Dependency,
+    )
+    .unwrap();
+    let profile = map.dependencies.unwrap();
+    // A generic_ode's state dependencies carry no equation; the reads are the derivatives'.
+    assert!(profile
+        .consumers
+        .iter()
+        .all(|c| !c.starts_with("state_dependency:")));
+    for state in ["state:C", "state:R", "state:RC"] {
+        assert!(profile.consumers.iter().any(|c| c == state), "{state}");
+    }
+    // An output that reads states alone reads no input.
+    assert!(!profile.consumers.iter().any(|c| c == "readout:RTOT"));
+
+    let map = project_with(
+        &package_of(document(
+            "fixtures/one_compartment_iv_bolus_group_iov.model.json",
+        )),
+        Profile::Dependency,
+    )
+    .unwrap();
+    let profile = map.dependencies.unwrap();
+    let detail = |id: &str| {
+        profile
+            .inputs
+            .iter()
+            .find(|i| i.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+            .details
+            .clone()
+    };
+    assert_eq!(
+        detail("random_effect:ETA_CL"),
+        ["block: IIV, level: subject"]
+    );
+    assert_eq!(
+        detail("random_effect:KAPPA_CL"),
+        ["block: IOV, level: occasion"]
+    );
+    assert_eq!(
+        detail("random_effect:KAPPA_SITE"),
+        ["block: IOG, level: group"]
+    );
+
+    let map = project_with(
+        &package_of(document("fixtures/neural_covariate.model.json")),
+        Profile::Dependency,
+    )
+    .unwrap();
+    let profile = map.dependencies.unwrap();
+    let covariates: Vec<&str> = profile
+        .inputs
+        .iter()
+        .filter(|i| i.role == InputRole::Covariate)
+        .map(|i| i.id.as_str())
+        .collect();
+    assert!(!covariates.is_empty());
+    assert!(covariates.windows(2).all(|w| w[0] < w[1]), "{covariates:?}");
+}
+
+#[test]
+fn an_input_relation_carries_its_dose_modifiers_with_their_expressions() {
+    let map = map_of("validation/model_composition/fixtures/pk_oral_lagged.model.json");
+    let input = relation(&map, "input:extravascular->depot");
+    assert_eq!(input.details[0], "lag = ALAG_i = ALAG * exp(ETA_ALAG)");
+    assert!(input.details[1].starts_with("from the dose record: amount, bioavailability"));
+    assert!(input.reads.contains(&"ALAG_i".to_string()));
+
+    let map = map_of("fixtures/mammillary_complex_transit_late_depot.model.json");
+    let late = relation(&map, "input:extravascular->depot_1");
+    assert!(
+        late.details.iter().any(|d| d.starts_with(
+            "release window: its share enters at a constant rate over duration = D_LATE_i"
+        )),
+        "{:?}",
+        late.details
+    );
+    assert!(late.reads.contains(&"LAG_LATE_i".to_string()));
+    let history = relation(&map, "input:extravascular->central");
+    assert!(
+        history
+            .equation
+            .as_deref()
+            .unwrap()
+            .starts_with("closed-form transit absorption history"),
+        "{:?}",
+        history.equation
+    );
+
+    let map = map_of("validation/model_events/fixtures/platelet.model.json");
+    let iv = relation(&map, "input:iv->DEPOT");
+    assert!(iv
+        .details
+        .iter()
+        .any(|d| d.starts_with("amount = DOSE_i = ")));
+    assert!(iv
+        .details
+        .iter()
+        .any(|d| d.starts_with("bioavailability = GIVEN_i = ")));
+    // Every detail is in the text ledger.
+    let text = render(&map, Charset::Ascii, 200);
+    for detail in &iv.details {
+        assert!(text.contains(detail.as_str()), "{detail}");
+    }
+    // Only a route that takes a finite-duration dose lists a rate or a duration from the record.
+    let oral = map_of("fixtures/one_compartment_oral.model.json");
+    assert_eq!(
+        relation(&oral, "input:extravascular->depot").details,
+        ["from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)"]
+    );
+}
+
+#[test]
+fn model_events_clocks_and_processed_values_are_annotations_never_relations() {
+    let map = map_of("validation/model_events/fixtures/reached.model.json");
+    let iv = &map.nodes[map.index_of("input:iv").unwrap()];
+    assert_eq!(iv.annotations[0].code, "model_event_dose");
+    assert!(iv.annotations[0].text.starts_with("rule rescue"));
+    let a = &map.nodes[map.index_of("state:A").unwrap()];
+    assert!(a.annotations.iter().any(|x| x.code == "reads_clock"));
+
+    // A reset annotates exactly the states it returns; it adds no relation.
+    let mut source = document("validation/model_events/fixtures/reached.model.json");
+    source["scientific_model"]["model_events"][0]["events"][0]["action"] =
+        serde_json::json!({"kind": "reset", "compartments": ["A"]});
+    let reset = project(&package_of(source)).expect("the reset model compiles");
+    let a = &reset.nodes[reset.index_of("state:A").unwrap()];
+    assert!(a
+        .annotations
+        .iter()
+        .any(|x| x.code == "model_event_reset" && x.text.starts_with("rule rescue")));
+    assert_eq!(ids(&reset), ids(&map));
+
+    let map = map_of("validation/clocks/fixtures/one_value.model.json");
+    let readout = &map.nodes[map.index_of("readout:TIME_GAP").unwrap()];
+    assert_eq!(readout.annotations[0].code, "reads_clock");
+    let dose = relation(&map, "input:iv->A");
+    assert!(dose.annotations.iter().any(|x| x.code == "reads_clock"));
+    let text = render(&map, Charset::Ascii, 200);
+    for annotation in readout.annotations.iter().chain(&dose.annotations) {
+        let line = format!("{}: {}", annotation.code, annotation.text);
+        assert!(text.contains(&line), "{line}");
+    }
+}
+
+#[test]
+fn a_component_lowered_to_a_generic_ode_and_parameter_relations_are_named() {
+    // A closed-form kernel with a model event compiles as the generic_ode it solves.
+    let mut source = document("fixtures/one_compartment_oral.model.json");
+    source["scientific_model"]["model_events"] = serde_json::json!([{
+        "id": "extra",
+        "trigger": {"kind": "state_start"},
+        "events": [{
+            "delay": {"source": "literal", "value": 2.0},
+            "unit": {"symbol": "h"},
+            "action": {"kind": "breakpoint"}
+        }]
+    }]);
+    let map = project(&package_of(source)).expect("the lowered model compiles");
+    assert_eq!(map.component_kind, "generic_ode");
+    let lowered = map
+        .omissions
+        .iter()
+        .find(|o| o.code == "lowered_component")
+        .expect("the lowering is named");
+    assert!(
+        lowered
+            .reason
+            .starts_with("authored as one_compartment_linear"),
+        "{}",
+        lowered.reason
+    );
+    assert!(of_kind(&map, RelationKind::Transfer).is_empty());
+
+    let mut source = document("fixtures/one_compartment_oral.model.json");
+    let model = &mut source["scientific_model"];
+    model["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "id": "KA_REF", "value": 1.2, "unit": {"symbol": "1/h"},
+            "domain": "positive", "role": "structural"
+        }));
+    model["parameter_relations"] = serde_json::json!([
+        {"id": "R", "kind": "same", "dependent": ["Ka"], "source": ["KA_REF"]}
+    ]);
+    let map = project(&package_of(source)).expect("the related model compiles");
+    assert!(map
+        .omissions
+        .iter()
+        .any(|o| o.code == "parameter_relations"));
+}
+
+#[test]
+fn the_tables_hold_every_row_of_the_map_with_ids_as_join_keys() {
+    let package = package_of(document(
+        "fixtures/mammillary_complex_transit_late_depot.model.json",
+    ));
+    let map = project_with(&package, Profile::Dependency).unwrap();
+    let t = tables(&map);
+    assert_eq!(t.schema_version, TABLES_SCHEMA_VERSION);
+    assert_eq!(t.nodes.len(), map.nodes.len());
+    assert_eq!(t.relations.len(), map.relations.len());
+    assert_eq!(t.omissions.len(), map.omissions.len());
+    let mut cells: BTreeMap<(usize, usize), Vec<String>> = BTreeMap::new();
+    for r in &t.relations {
+        cells
+            .entry((r.row - 1, r.column - 1))
+            .or_default()
+            .push(r.display_id.clone());
+    }
+    assert_eq!(cells, map.cells());
+    let nodes: BTreeSet<&str> = t.nodes.iter().map(|n| n.id.as_str()).collect();
+    for r in &t.relations {
+        assert!(nodes.contains(r.source.as_str()) && nodes.contains(r.target.as_str()));
+    }
+    let details: usize = map.relations.iter().map(|r| r.details.len()).sum();
+    assert_eq!(t.relation_details.len(), details);
+    let reads: usize = map.relations.iter().map(|r| r.reads.len()).sum();
+    assert_eq!(t.relation_reads.len(), reads);
+    let profile = map.dependencies.as_ref().unwrap();
+    assert_eq!(t.dependency_reads.len(), profile.reads.len());
+    let via: usize = profile.reads.iter().map(|r| r.via.len()).sum();
+    assert_eq!(t.dependency_via.len(), via);
+    // Every row carries every field: an absent value is null, never a missing key.
+    let value = serde_json::to_value(&t).unwrap();
+    for (name, table) in value.as_object().unwrap() {
+        let Some(rows) = table.as_array() else {
+            continue;
+        };
+        let keys: BTreeSet<Vec<String>> = rows
+            .iter()
+            .map(|row| row.as_object().unwrap().keys().cloned().collect())
+            .collect();
+        assert!(keys.len() <= 1, "{name}: rows with different fields");
+    }
+    let back: ModelMapTables = serde_json::from_value(value).unwrap();
+    assert_eq!(back, t);
+}
+
+#[test]
+fn the_dependency_matrix_reads_back_from_the_text_at_every_width() {
+    let map = project_with(
+        &package_of(document(
+            "validation/model_events/fixtures/platelet.model.json",
+        )),
+        Profile::Dependency,
+    )
+    .unwrap();
+    let profile = map.dependencies.as_ref().unwrap();
+    let expected: BTreeSet<(usize, String)> = profile
+        .reads
+        .iter()
+        .map(|r| {
+            let row = profile.inputs.iter().position(|i| i.id == r.input).unwrap();
+            let column = match map.index_of(&r.consumer) {
+                Some(index) => (index + 1).to_string(),
+                None => relation(&map, &r.consumer).display_id.clone(),
+            };
+            (row, column)
+        })
+        .collect();
+    for width in [usize::MAX, 70] {
+        let text = render(&map, Charset::Ascii, width);
+        let start = text.find("\ndependencies (").unwrap();
+        let end = text.find("\ninputs:\n").unwrap();
+        let mut shown = BTreeSet::new();
+        let mut headers: Vec<String> = Vec::new();
+        for line in text[start..end].lines() {
+            let Some((label, right)) = line.split_once('|') else {
+                continue;
+            };
+            if label.trim().is_empty() {
+                headers = right.split_whitespace().map(String::from).collect();
+                continue;
+            }
+            let row = label
+                .split_whitespace()
+                .next()
+                .unwrap()
+                .parse::<usize>()
+                .unwrap()
+                - 1;
+            for (k, cell) in right.split_whitespace().enumerate() {
+                if cell == "x" {
+                    shown.insert((row, headers[k].clone()));
+                }
+            }
+        }
+        assert_eq!(shown, expected, "width {width}");
+    }
+}

@@ -1,0 +1,377 @@
+{
+  "$defs": {
+    "AnnotationRow": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "owner": {
+          "description": "The node or relation id it is stated on.",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "owner",
+        "code",
+        "text"
+      ],
+      "type": "object"
+    },
+    "DependencyReadRow": {
+      "additionalProperties": false,
+      "properties": {
+        "column": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "consumer": {
+          "description": "A node or relation id.",
+          "type": "string"
+        },
+        "input": {
+          "type": "string"
+        },
+        "row": {
+          "description": "The dependency matrix cell, from 1.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "input",
+        "consumer",
+        "row",
+        "column"
+      ],
+      "type": "object"
+    },
+    "DependencyViaRow": {
+      "additionalProperties": false,
+      "description": "One individual parameter a dependency read passes through.",
+      "properties": {
+        "consumer": {
+          "type": "string"
+        },
+        "individual_parameter": {
+          "type": "string"
+        },
+        "input": {
+          "type": "string"
+        },
+        "ordinal": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "input",
+        "consumer",
+        "ordinal",
+        "individual_parameter"
+      ],
+      "type": "object"
+    },
+    "DetailRow": {
+      "additionalProperties": false,
+      "description": "A ledger line of a node, a relation or a dependency input, in its order.",
+      "properties": {
+        "ordinal": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "owner",
+        "ordinal",
+        "text"
+      ],
+      "type": "object"
+    },
+    "InputRow": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "index": {
+          "description": "The input's row in the dependency matrix, from 1.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "index",
+        "id",
+        "role",
+        "label"
+      ],
+      "type": "object"
+    },
+    "NodeRow": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "index": {
+          "description": "The node's row and column in the matrix, from 1.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "index",
+        "id",
+        "role",
+        "label"
+      ],
+      "type": "object"
+    },
+    "OmissionRow": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "RelationReadRow": {
+      "additionalProperties": false,
+      "description": "A model id a relation's equation or details name.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "ordinal": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "relation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "relation",
+        "ordinal",
+        "id"
+      ],
+      "type": "object"
+    },
+    "RelationRow": {
+      "additionalProperties": false,
+      "properties": {
+        "column": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "display_id": {
+          "type": "string"
+        },
+        "equation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "provenance": {
+          "type": "string"
+        },
+        "row": {
+          "description": "The matrix cell, from 1: the source's row and the target's column.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "display_id",
+        "kind",
+        "source",
+        "target",
+        "row",
+        "column",
+        "provenance"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.model-map-tables/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "annotations": {
+      "items": {
+        "$ref": "#/$defs/AnnotationRow"
+      },
+      "type": "array"
+    },
+    "component": {
+      "type": "string"
+    },
+    "component_kind": {
+      "type": "string"
+    },
+    "dependency_input_details": {
+      "items": {
+        "$ref": "#/$defs/DetailRow"
+      },
+      "type": "array"
+    },
+    "dependency_inputs": {
+      "description": "Empty under the structural profile.",
+      "items": {
+        "$ref": "#/$defs/InputRow"
+      },
+      "type": "array"
+    },
+    "dependency_reads": {
+      "items": {
+        "$ref": "#/$defs/DependencyReadRow"
+      },
+      "type": "array"
+    },
+    "dependency_via": {
+      "items": {
+        "$ref": "#/$defs/DependencyViaRow"
+      },
+      "type": "array"
+    },
+    "direction": {
+      "type": "string"
+    },
+    "map_schema_version": {
+      "description": "The schema of the map the tables were read from.",
+      "type": "string"
+    },
+    "node_details": {
+      "items": {
+        "$ref": "#/$defs/DetailRow"
+      },
+      "type": "array"
+    },
+    "nodes": {
+      "items": {
+        "$ref": "#/$defs/NodeRow"
+      },
+      "type": "array"
+    },
+    "omissions": {
+      "items": {
+        "$ref": "#/$defs/OmissionRow"
+      },
+      "type": "array"
+    },
+    "profile": {
+      "type": "string"
+    },
+    "relation_details": {
+      "items": {
+        "$ref": "#/$defs/DetailRow"
+      },
+      "type": "array"
+    },
+    "relation_reads": {
+      "items": {
+        "$ref": "#/$defs/RelationReadRow"
+      },
+      "type": "array"
+    },
+    "relations": {
+      "items": {
+        "$ref": "#/$defs/RelationRow"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.model-map-tables/v1alpha1"
+    },
+    "scientific_model": {
+      "type": "string"
+    },
+    "semantic_hash": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "map_schema_version",
+    "scientific_model",
+    "component",
+    "component_kind",
+    "profile",
+    "direction",
+    "nodes",
+    "node_details",
+    "relations",
+    "relation_reads",
+    "relation_details",
+    "annotations",
+    "omissions",
+    "dependency_inputs",
+    "dependency_input_details",
+    "dependency_reads",
+    "dependency_via"
+  ],
+  "title": "MANTRA model map tables",
+  "type": "object"
+}

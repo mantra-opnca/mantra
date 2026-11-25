@@ -21,7 +21,8 @@ report request and report, and simulation report (issue #212; `fixtures/frem/`),
 objective decomposition report (issue #225; `mantra objective-decomposition`,
 `validation/multi_endpoint_likelihood_contributions/reports/`), and the tuning request, plan,
 inventory and report (issue #176; `docs/tuning.md`, `fixtures/tuning/`), and the model map
-(issue #223; `docs/model-map.md`, `mantra model show --view map --format json`). Legacy
+(issue #223; `docs/model-map.md`, `mantra model show --view map --format json`) and its flat
+tables (issue #334; `--format tables`). Legacy
 v1alpha1-v1alpha3 event inputs migrate to the
 current v1alpha5 unified-dose document and are not valid against its generated schema.
 The retained v1alpha1 through v1alpha4 model packages are likewise migration

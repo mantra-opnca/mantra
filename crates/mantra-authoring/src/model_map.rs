@@ -15,14 +15,22 @@ use std::fmt::Write as _;
 
 use mantra_model::{
     CompiledAbsorptionModel, CompiledComponent, CompiledGenericOdeDosing, CompiledTransitShape,
-    DoseLanding, DoseRoute, DoseShape, ExecutableModelPlan, InitialValueSource, MammillaryDosing,
-    ModelPackage, RouteOrigin, SemanticId,
+    DoseLanding, DoseRoute, DoseShape, DoseValueSource, ExecutableModelPlan, InitialValueSource,
+    MammillaryDosing, ModelPackage, RouteOrigin, SemanticId,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::expression_text::{print, Declarations};
+
+mod dependency;
+mod tables;
+mod text;
+
+pub use dependency::{DependencyInput, DependencyProfile, DependencyRead, InputRole};
+pub use tables::{tables, ModelMapTables, TABLES_SCHEMA_VERSION};
+pub use text::{render, Charset};
 
 pub const SCHEMA_VERSION: &str = "mantra.model-map/v1alpha1";
 
@@ -127,6 +135,10 @@ pub struct MapNode {
     /// What the ledger says of the node: an initial value, a derivative, the accepted dose shapes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub details: Vec<String>,
+    /// What the model does to or reads at this node that is not a relation of the map (issue
+    /// #334): a model event's reset or dose, a clock or processed value its equation reads.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub annotations: Vec<MapAnnotation>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -143,11 +155,29 @@ pub struct MapRelation {
     pub target: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equation: Option<String>,
-    /// The model ids the relation's equation names.
+    /// The model ids the relation's equation and details name.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reads: Vec<String>,
     /// The fact of the compiled plan the relation was read from.
     pub provenance: String,
+    /// Ledger lines beside the equation (issue #334): an input relation's dose modifiers
+    /// (bioavailability, lag, release window, dose values from the record or the model, a lag
+    /// spread), each with its expression text.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub details: Vec<String>,
+    /// What the relation's equation reads that is not a node of the map (issue #334).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub annotations: Vec<MapAnnotation>,
+}
+
+/// A fact the map states on a node or a relation without drawing it (issue #334): never a
+/// relation, never an inferred flow. `code` is one of `model_event_reset`, `model_event_dose`,
+/// `reads_clock`, `reads_processed`, `reads_model_event_switch`, `reads_mixture_class`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MapAnnotation {
+    pub code: String,
+    pub text: String,
 }
 
 /// Something the model has and this map does not draw.
@@ -167,7 +197,7 @@ pub struct ModelMap {
     pub semantic_hash: Option<String>,
     pub component: String,
     pub component_kind: String,
-    /// `structural`: the only profile this version projects.
+    /// `structural`, or `dependency` where [`ModelMap::dependencies`] is projected too.
     pub profile: String,
     /// `row_source_to_column_target`, stated once for every renderer.
     pub direction: String,
@@ -176,6 +206,37 @@ pub struct ModelMap {
     /// In row-major order of the matrix.
     pub relations: Vec<MapRelation>,
     pub omissions: Vec<MapOmission>,
+    /// The dependency profile (issue #334): which population parameters, random effects and
+    /// covariates each relation and node reads, as a second matrix. Present exactly when
+    /// `profile` is `dependency`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dependencies: Option<DependencyProfile>,
+}
+
+/// Which projection a map carries: the structural nodes and relations alone, or with the
+/// dependency matrix beside them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Profile {
+    #[default]
+    Structural,
+    Dependency,
+}
+
+impl Profile {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Structural => "structural",
+            Self::Dependency => "dependency",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "structural" => Some(Self::Structural),
+            "dependency" => Some(Self::Dependency),
+            _ => None,
+        }
+    }
 }
 
 impl ModelMap {
@@ -209,6 +270,9 @@ struct Builder<'a> {
     nodes: Vec<MapNode>,
     relations: Vec<MapRelation>,
     omissions: Vec<MapOmission>,
+    /// What each node or relation (by id) reads, for the dependency walk: model ids and
+    /// expressions.
+    roots: BTreeMap<String, Vec<dependency::Root>>,
 }
 
 fn state(name: &str) -> String {
@@ -229,9 +293,28 @@ impl Builder<'_> {
                 label: name.to_string(),
                 unit: None,
                 details: Vec::new(),
+                annotations: Vec::new(),
             });
         }
         id
+    }
+
+    /// Records that `consumer` (a node or relation id) reads `root`.
+    fn root(&mut self, consumer: &str, root: dependency::Root) {
+        self.roots
+            .entry(consumer.to_string())
+            .or_default()
+            .push(root);
+    }
+
+    /// The text of an individual parameter's expression, where the model declares one.
+    fn individual_text(&self, id: &SemanticId) -> Option<String> {
+        self.plan
+            .model
+            .individual_parameters
+            .iter()
+            .find(|p| p.id == *id)
+            .map(|p| print(&p.expression, &self.declarations))
     }
 
     fn detail(&mut self, node: &str, line: String) {
@@ -263,6 +346,9 @@ impl Builder<'_> {
         } else {
             format!("{base}#{}", repeats + 1)
         };
+        for read in reads {
+            self.root(&id, dependency::Root::Id(read.0.clone()));
+        }
         self.relations.push(MapRelation {
             id,
             display_id: String::new(),
@@ -272,6 +358,8 @@ impl Builder<'_> {
             equation,
             reads: reads.iter().map(|id| id.0.clone()).collect(),
             provenance: provenance.to_string(),
+            details: Vec::new(),
+            annotations: Vec::new(),
         });
     }
 
@@ -460,6 +548,7 @@ impl Builder<'_> {
                     let target = state(&compartment.0);
                     let text = print(derivative, &self.declarations);
                     self.detail(&target, format!("d({})/dt = {text}", compartment.0));
+                    self.root(&target, dependency::Root::expression(derivative));
                     for read in self.reads_of(derivative) {
                         if read == compartment.0 {
                             self.detail(&target, "its derivative reads the state itself".into());
@@ -551,7 +640,7 @@ map reads the compiled plan"
                 if let Some(model) = dosing.absorption_model() {
                     let kind = serde_json::to_value(model)
                         .ok()
-                        .and_then(|v| v.get("kind").and_then(Value::as_str).map(String::from))
+                        .and_then(|v| v.get("model").and_then(Value::as_str).map(String::from))
                         .unwrap_or_else(|| "absorption".to_string());
                     let mut equation = format!("closed-form {kind} absorption history");
                     let mut reads = Vec::new();
@@ -670,16 +759,194 @@ compartments: it is an input relation into the compartment it feeds, never nodes
             let node = self.node(NodeRole::Input, route.label());
             self.detail(&node, format!("accepts: {}", accepted.join(", ")));
             for (target, equation, provenance, reads) in landings {
-                let reads: Vec<&SemanticId> = reads.iter().collect();
+                let (details, modifiers) = self.dose_modifiers(route, &provenance, &target);
+                let mut all: Vec<&SemanticId> = reads.iter().collect();
+                for id in &modifiers {
+                    if !all.contains(&id) {
+                        all.push(id);
+                    }
+                }
                 self.relate(
                     RelationKind::Input,
                     &node,
                     &state(&target),
                     equation,
-                    &reads,
+                    &all,
                     &provenance,
                 );
+                self.relations
+                    .last_mut()
+                    .expect("the input relation was just added")
+                    .details = details;
             }
+        }
+    }
+
+    /// A dose value source as a ledger line, `None` for one the dose record supplies.
+    fn source_line(
+        &self,
+        slot: &str,
+        source: Option<&DoseValueSource>,
+    ) -> Option<(String, Option<SemanticId>)> {
+        match source? {
+            DoseValueSource::Event => None,
+            DoseValueSource::Literal { value } => Some((format!("{slot} = {value}"), None)),
+            DoseValueSource::Individual { id } => {
+                let line = match self.individual_text(id) {
+                    Some(text) => format!("{slot} = {} = {text}", id.0),
+                    None => format!("{slot} = {}", id.0),
+                };
+                Some((line, Some(id.clone())))
+            }
+        }
+    }
+
+    /// The dose modifiers of one input relation (issue #334): which dose quantities the model
+    /// sources and with what expression, which the dose record supplies, a depot's release
+    /// window and a lag spread. Read from the same declarations the engine reads; nothing is
+    /// inferred.
+    fn dose_modifiers(
+        &self,
+        route: DoseRoute,
+        provenance: &str,
+        target: &str,
+    ) -> (Vec<String>, Vec<SemanticId>) {
+        let plan = self.plan;
+        let mut lines = Vec::new();
+        let mut reads = Vec::new();
+        let mut from_record: Vec<&str> = Vec::new();
+        let mut take = |line: Option<(String, Option<SemanticId>)>,
+                        slot: &'static str,
+                        lines: &mut Vec<String>,
+                        from_record: &mut Vec<&str>| match line {
+            Some((text, id)) => {
+                lines.push(text);
+                reads.extend(id);
+            }
+            None => from_record.push(slot),
+        };
+        // A closed-form submodel other than transit owns every dose slot itself.
+        let submodel = match &plan.kernel {
+            CompiledComponent::MammillaryLinear(kernel) if provenance == "absorption_history" => {
+                kernel.dosing.execution_form().absorption_model().cloned()
+            }
+            _ => None,
+        };
+        match &submodel {
+            Some(model) if !matches!(model, mantra_model::AbsorptionModel::Transit { .. }) => {
+                for (slot, source) in model.named_dose_value_sources() {
+                    let line = self.source_line(slot, Some(source));
+                    take(line, slot, &mut lines, &mut from_record);
+                }
+            }
+            _ => {
+                let sources = plan.model.dose_sources_for(route);
+                // A rate or a duration belongs to a finite-duration dose; a route that takes none
+                // reads neither.
+                let finite = plan.kernel.route_table().accepts(shapes_of(route)[1]);
+                for (slot, source) in [
+                    ("amount", sources.amount.as_ref()),
+                    ("rate", sources.rate.as_ref()),
+                    ("duration", sources.duration.as_ref()),
+                    ("lag", sources.lag.as_ref()),
+                    ("bioavailability", sources.bioavailability.as_ref()),
+                ] {
+                    let line = self.source_line(slot, source);
+                    if line.is_none() && !finite && matches!(slot, "rate" | "duration") {
+                        continue;
+                    }
+                    let transit_f = (slot == "bioavailability" && line.is_none())
+                        .then(|| self.transit_bioavailability(provenance, &submodel))
+                        .flatten();
+                    match transit_f {
+                        Some(id) => {
+                            let source = DoseValueSource::Individual { id };
+                            let line = self.source_line("bioavailability", Some(&source));
+                            take(line, slot, &mut lines, &mut from_record);
+                        }
+                        None => take(line, slot, &mut lines, &mut from_record),
+                    }
+                }
+                if let Some(spread) = &sources.lag_spread {
+                    lines.push(format!(
+                        "lag spread: a triangular arrival of width {} {} about the lagged dose time",
+                        spread.width, spread.unit.symbol
+                    ));
+                }
+            }
+        }
+        if provenance == "declared_depot" {
+            if let CompiledComponent::MammillaryLinear(kernel) = &plan.kernel {
+                let index = target
+                    .strip_prefix("depot_")
+                    .and_then(|i| i.parse::<usize>().ok());
+                let dosing = kernel.dosing.execution_form();
+                if let Some(release) = index
+                    .and_then(|i| dosing.depots().get(i - 1))
+                    .and_then(|d| d.release.as_ref())
+                {
+                    let duration = self
+                        .source_line("duration", Some(&release.duration))
+                        .map_or_else(|| "duration from the record".to_string(), |l| l.0);
+                    let lag = self
+                        .source_line("lag", release.lag.as_ref())
+                        .map_or_else(|| "lag = 0".to_string(), |l| l.0);
+                    lines.push(format!(
+                        "release window: its share enters at a constant rate over {duration}, after {lag}"
+                    ));
+                    for source in [Some(&release.duration), release.lag.as_ref()]
+                        .into_iter()
+                        .flatten()
+                    {
+                        if let DoseValueSource::Individual { id } = source {
+                            reads.push(id.clone());
+                        }
+                    }
+                }
+            }
+        }
+        if !from_record.is_empty() {
+            lines.push(format!(
+                "from the dose record: {} (bioavailability 1 and lag 0 where it gives none)",
+                from_record.join(", ")
+            ));
+        }
+        (lines, reads)
+    }
+
+    /// The bioavailability a transit absorption history declares itself.
+    fn transit_bioavailability(
+        &self,
+        provenance: &str,
+        submodel: &Option<mantra_model::AbsorptionModel>,
+    ) -> Option<SemanticId> {
+        if provenance != "absorption_history" {
+            return None;
+        }
+        match (&self.plan.kernel, submodel) {
+            (
+                _,
+                Some(mantra_model::AbsorptionModel::Transit {
+                    bioavailability, ..
+                }),
+            ) => bioavailability.clone(),
+            (CompiledComponent::TransitAbsorptionLinear(kernel), _) => {
+                let CompiledAbsorptionModel::Transit {
+                    bioavailability, ..
+                } = &kernel.absorption;
+                bioavailability.clone()
+            }
+            (CompiledComponent::GenericOde(kernel), _) => match &kernel.dosing {
+                CompiledGenericOdeDosing::Transit {
+                    bioavailability,
+                    event_scoped_bioavailability,
+                    ..
+                } => bioavailability
+                    .clone()
+                    .or_else(|| event_scoped_bioavailability.clone()),
+                CompiledGenericOdeDosing::Direct { .. } => None,
+            },
+            _ => None,
         }
     }
 
@@ -710,6 +977,7 @@ compartments: it is an input relation into the compartment it feeds, never nodes
                 if fresh {
                     let text = print(&output.expression, &self.declarations);
                     self.detail(&readout, format!("{} = {text}", output.id.0));
+                    self.root(&readout, dependency::Root::expression(&output.expression));
                     for read in self.reads_of(&output.expression) {
                         if states.contains(&read) {
                             self.relate(
@@ -778,12 +1046,73 @@ compartments: it is an input relation into the compartment it feeds, never nodes
         }
     }
 
+    /// A model event's doses and resets as annotations on the nodes they act on (issue #334):
+    /// a rule computes when it fires, so it is no relation of the topology and never a flow.
+    fn model_event_annotations(&mut self) {
+        let plan = self.plan;
+        let states: Vec<String> = self
+            .nodes
+            .iter()
+            .filter(|n| n.role == NodeRole::State)
+            .map(|n| n.id.clone())
+            .collect();
+        for rule in &plan.model.model_events {
+            for (ordinal, event) in rule.events.iter().enumerate() {
+                let ordinal = ordinal + 1;
+                match &event.action {
+                    mantra_model::model_events::ModelEventAction::Dose {
+                        administration, ..
+                    } => {
+                        let route = match administration {
+                            mantra_types::DoseAdministration::Iv => DoseRoute::Iv,
+                            mantra_types::DoseAdministration::Extravascular => {
+                                DoseRoute::Extravascular
+                            }
+                        };
+                        let node = format!("input:{}", route.label());
+                        if let Some(node) = self.nodes.iter_mut().find(|n| n.id == node) {
+                            node.annotations.push(MapAnnotation {
+                                code: "model_event_dose".to_string(),
+                                text: format!(
+                                    "rule {} (event {ordinal}) gives doses of this route at times the model computes",
+                                    rule.id.0
+                                ),
+                            });
+                        }
+                    }
+                    mantra_model::model_events::ModelEventAction::Reset { compartments } => {
+                        let targets: Vec<String> = match compartments {
+                            mantra_model::clocks::ResetCompartments::Every(_) => states.clone(),
+                            mantra_model::clocks::ResetCompartments::Named(names) => {
+                                names.iter().map(|n| state(&n.0)).collect()
+                            }
+                        };
+                        for target in targets {
+                            if let Some(node) = self.nodes.iter_mut().find(|n| n.id == target) {
+                                node.annotations.push(MapAnnotation {
+                                    code: "model_event_reset".to_string(),
+                                    text: format!(
+                                        "rule {} (event {ordinal}) returns it to its initial amount",
+                                        rule.id.0
+                                    ),
+                                });
+                            }
+                        }
+                    }
+                    mantra_model::model_events::ModelEventAction::Breakpoint
+                    | mantra_model::model_events::ModelEventAction::Set { .. } => {}
+                }
+            }
+        }
+    }
+
     fn structure_omissions(&mut self) {
         let plan = self.plan;
         self.omit(
             "structural_profile",
             "individual parameters, random effects and covariates are not drawn; \
-`mantra model show` lists each with its expression",
+`--profile dependency` adds them as a second matrix and `mantra model show` lists each with its \
+expression",
         );
         let model = serde_json::to_value(&plan.model).expect("a model serializes");
         let declares = |key: &str| {
@@ -804,12 +1133,13 @@ every class shares",
             (
                 plan.occasion_block.is_some() || plan.period_block.is_some(),
                 "occasion_effects",
-                "occasion- or period-level random effects",
+                "occasion- or period-level random effects; the dependency profile states each \
+effect's level",
             ),
             (
                 !plan.group_chain.is_empty(),
                 "group_effects",
-                "group-level random effects",
+                "group-level random effects; the dependency profile states each effect's level",
             ),
             (
                 !plan.iov_lumped.is_empty(),
@@ -819,17 +1149,20 @@ every class shares",
             (
                 !plan.clocks.is_empty() || plan.reads_time,
                 "clocks",
-                "the model reads time through declared clocks",
+                "the model reads time through declared clocks; a node or relation whose equation reads one \
+is annotated `reads_clock`",
             ),
             (
                 !plan.processed.is_empty(),
                 "processed_values",
-                "processed values computed over windows of the solve",
+                "processed values computed over windows of the solve; a node or relation whose equation \
+reads one is annotated `reads_processed`",
             ),
             (
                 declares("model_events"),
                 "model_events",
-                "model-triggered events; `mantra model-events` writes their trace",
+                "model-triggered events are no relations: a rule's doses and resets are annotations on the \
+input and state nodes they act on; `mantra model-events` writes their trace",
             ),
             (declares("frem"), "frem", "jointly modelled covariates"),
             (
@@ -875,11 +1208,22 @@ fn transit_reads(rate: &SemanticId, n: &CompiledTransitShape) -> Vec<SemanticId>
     reads
 }
 
-/// Projects a compiled plan. `scientific_model` and `semantic_hash` are the package's.
+/// Projects a compiled plan under the structural profile. `scientific_model` and
+/// `semantic_hash` are the package's.
 pub fn project_plan(
     plan: &ExecutableModelPlan,
     scientific_model: &str,
     semantic_hash: Option<String>,
+) -> ModelMap {
+    project_plan_with(plan, scientific_model, semantic_hash, Profile::Structural)
+}
+
+/// Projects a compiled plan under `profile`.
+pub fn project_plan_with(
+    plan: &ExecutableModelPlan,
+    scientific_model: &str,
+    semantic_hash: Option<String>,
+    profile: Profile,
 ) -> ModelMap {
     let mut builder = Builder {
         plan,
@@ -887,6 +1231,7 @@ pub fn project_plan(
         nodes: Vec::new(),
         relations: Vec::new(),
         omissions: Vec::new(),
+        roots: BTreeMap::new(),
     };
     let states = plan.kernel.compartment_names();
     for name in &states {
@@ -895,19 +1240,44 @@ pub fn project_plan(
     for initial in &plan.initial_state {
         let value = match &initial.source {
             InitialValueSource::Literal { value } => value.to_string(),
-            InitialValueSource::Individual { id } => id.0.clone(),
+            InitialValueSource::Individual { id } => {
+                builder.root(
+                    &state(&initial.compartment),
+                    dependency::Root::Id(id.0.clone()),
+                );
+                id.0.clone()
+            }
         };
         builder.detail(&state(&initial.compartment), format!("initial = {value}"));
     }
     builder.inputs();
     builder.dynamics();
     builder.endpoints(&states);
+    builder.model_event_annotations();
     builder.structure_omissions();
+
+    let walk = dependency::Walk::new(&plan.model, &builder.declarations);
+    let reached: BTreeMap<String, dependency::Reached> = builder
+        .roots
+        .iter()
+        .map(|(consumer, roots)| (consumer.clone(), walk.reach(roots)))
+        .collect();
+    for (consumer, reach) in &reached {
+        let annotations = reach.annotations();
+        if annotations.is_empty() {
+            continue;
+        }
+        if let Some(node) = builder.nodes.iter_mut().find(|n| n.id == *consumer) {
+            node.annotations.extend(annotations);
+        } else if let Some(relation) = builder.relations.iter_mut().find(|r| r.id == *consumer) {
+            relation.annotations.extend(annotations);
+        }
+    }
 
     let Builder {
         mut nodes,
         mut relations,
-        omissions,
+        mut omissions,
         ..
     } = builder;
     // Lanes in role order; within a lane, the order the plan gave (a stable sort).
@@ -931,277 +1301,59 @@ pub fn project_plan(
         *ordinal += 1;
         relation.display_id = format!("{}{ordinal}", relation.kind.letter());
     }
+    for node in &mut nodes {
+        node.annotations.sort();
+        node.annotations.dedup();
+    }
+    for relation in &mut relations {
+        relation.annotations.sort();
+        relation.annotations.dedup();
+    }
+    let dependencies = (profile == Profile::Dependency).then(|| {
+        let structural = omissions
+            .iter_mut()
+            .find(|o| o.code == "structural_profile")
+            .expect("every map names its profile");
+        *structural = MapOmission {
+            code: "dependency_profile".to_string(),
+            reason: "individual parameters are not inputs: each read names the individual \
+parameters it passes through (`via`); `mantra model show` lists their expressions"
+                .to_string(),
+        };
+        dependency::profile(&plan.model, &nodes, &relations, &reached)
+    });
     ModelMap {
         schema_version: SCHEMA_VERSION.to_string(),
         scientific_model: scientific_model.to_string(),
         semantic_hash,
         component: plan.kernel.id().0.clone(),
         component_kind: plan.kernel.kind_name().to_string(),
-        profile: "structural".to_string(),
+        profile: profile.name().to_string(),
         direction: "row_source_to_column_target".to_string(),
         nodes,
         relations,
         omissions,
+        dependencies,
     }
 }
 
-/// Projects a package. A map is read from the compiled plan, so a package that does not compile
-/// has none, and the refusal says why.
+/// Projects a package under the structural profile. A map is read from the compiled plan, so a
+/// package that does not compile has none, and the refusal says why.
 pub fn project(package: &ModelPackage) -> Result<ModelMap, String> {
+    project_with(package, Profile::Structural)
+}
+
+/// Projects a package under `profile`.
+pub fn project_with(package: &ModelPackage, profile: Profile) -> Result<ModelMap, String> {
     let plan = package.compile().map_err(|e| {
         format!("a model map is read from the compiled plan, and this model does not compile: {e}")
     })?;
-    Ok(project_plan(
+    Ok(project_plan_with(
         &plan,
         &package.scientific_model.id.0,
         package.semantic_hash().ok(),
+        profile,
     ))
-}
-
-/// The characters a text rendering may use.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Charset {
-    /// 7-bit ASCII only.
-    Ascii,
-    Unicode,
-}
-
-struct Glyphs {
-    arrow: &'static str,
-    empty: &'static str,
-    bar: &'static str,
-    rule: char,
-}
-
-impl Charset {
-    fn glyphs(self) -> Glyphs {
-        match self {
-            Self::Ascii => Glyphs {
-                arrow: "->",
-                empty: ".",
-                bar: "|",
-                rule: '-',
-            },
-            Self::Unicode => Glyphs {
-                arrow: "\u{2192}",
-                empty: "\u{b7}",
-                bar: "\u{2502}",
-                rule: '\u{2500}',
-            },
-        }
-    }
-
-    /// The text as this charset may print it: ASCII escapes every other character.
-    fn text(self, text: &str) -> String {
-        match self {
-            Self::Unicode => text.to_string(),
-            Self::Ascii => text
-                .chars()
-                .map(|c| {
-                    if c.is_ascii() {
-                        c.to_string()
-                    } else {
-                        format!("\\u{{{:x}}}", c as u32)
-                    }
-                })
-                .collect(),
-        }
-    }
-}
-
-fn width_of(text: &str) -> usize {
-    text.chars().count()
-}
-
-fn pad(text: &str, width: usize) -> String {
-    let mut out = text.to_string();
-    for _ in width_of(text)..width {
-        out.push(' ');
-    }
-    out
-}
-
-fn matrix(map: &ModelMap, charset: Charset) -> Vec<String> {
-    let glyphs = charset.glyphs();
-    let n = map.nodes.len();
-    let cells = map.cells();
-    let cell = |row: usize, column: usize| -> String {
-        if row == column {
-            format!("[{}]", map.nodes[row].role.letter())
-        } else {
-            cells
-                .get(&(row, column))
-                .map_or_else(|| glyphs.empty.to_string(), |ids| ids.join(","))
-        }
-    };
-    let labels: Vec<String> = map
-        .nodes
-        .iter()
-        .enumerate()
-        .map(|(i, node)| format!("{:>2} {}", i + 1, charset.text(&node.label)))
-        .collect();
-    let label_width = labels.iter().map(|l| width_of(l)).max().unwrap_or(0);
-    let widths: Vec<usize> = (0..n)
-        .map(|column| {
-            (0..n)
-                .map(|row| width_of(&cell(row, column)))
-                .max()
-                .unwrap_or(0)
-                .max(width_of(&(column + 1).to_string()))
-        })
-        .collect();
-    let mut lines = Vec::new();
-    let mut header = format!("{} {}", pad("", label_width), glyphs.bar);
-    for (column, width) in widths.iter().enumerate() {
-        let _ = write!(header, " {}", pad(&(column + 1).to_string(), *width));
-    }
-    let rule: String = std::iter::repeat_n(glyphs.rule, width_of(header.trim_end())).collect();
-    lines.push(header.trim_end().to_string());
-    lines.push(rule);
-    for (row, label) in labels.iter().enumerate() {
-        let mut line = format!("{} {}", pad(label, label_width), glyphs.bar);
-        for (column, width) in widths.iter().enumerate() {
-            let _ = write!(line, " {}", pad(&cell(row, column), *width));
-        }
-        lines.push(line.trim_end().to_string());
-    }
-    lines
-}
-
-fn columns(rows: &[Vec<String>], out: &mut String) {
-    let count = rows.iter().map(Vec::len).max().unwrap_or(0);
-    let widths: Vec<usize> = (0..count)
-        .map(|c| {
-            rows.iter()
-                .map(|r| r.get(c).map_or(0, |s| width_of(s)))
-                .max()
-                .unwrap_or(0)
-        })
-        .collect();
-    for row in rows {
-        let mut line = String::from(" ");
-        for (c, text) in row.iter().enumerate() {
-            line.push(' ');
-            if c + 1 == row.len() {
-                line.push_str(text);
-            } else {
-                line.push_str(&pad(text, widths[c]));
-                line.push(' ');
-            }
-        }
-        out.push_str(line.trim_end());
-        out.push('\n');
-    }
-}
-
-/// The text view: the matrix where it fits in `width` columns and the same relations as a
-/// coordinate list where it does not, then the node ledger, the relation ledger and what is not
-/// drawn. No relation is dropped at any width.
-pub fn render(map: &ModelMap, charset: Charset, width: usize) -> String {
-    let glyphs = charset.glyphs();
-    let label = |node: &str| -> String {
-        let index = map.index_of(node).expect("a relation names a node");
-        format!("{} {}", index + 1, charset.text(&map.nodes[index].label))
-    };
-    let mut out = String::new();
-    let _ = writeln!(
-        out,
-        "model map {} ({}, {} profile)",
-        charset.text(&map.scientific_model),
-        map.schema_version,
-        map.profile
-    );
-    let _ = writeln!(
-        out,
-        "component {}: {}",
-        charset.text(&map.component),
-        map.component_kind
-    );
-    let _ = writeln!(
-        out,
-        "row {} column: the row's node is the source, the column's node the target",
-        glyphs.arrow
-    );
-    out.push('\n');
-    let lines = matrix(map, charset);
-    if lines.iter().all(|line| width_of(line) <= width) {
-        for line in lines {
-            out.push_str(&line);
-            out.push('\n');
-        }
-    } else {
-        let _ = writeln!(
-            out,
-            "the matrix is wider than {width} columns; the same relations as a coordinate list:"
-        );
-        let rows: Vec<Vec<String>> = map
-            .cells()
-            .into_iter()
-            .map(|((row, column), ids)| {
-                vec![
-                    format!(
-                        "{} {} {}:",
-                        label(&map.nodes[row].id),
-                        glyphs.arrow,
-                        label(&map.nodes[column].id)
-                    ),
-                    ids.join(","),
-                ]
-            })
-            .collect();
-        columns(&rows, &mut out);
-    }
-    out.push_str("\nnodes:\n");
-    let mut rows = Vec::new();
-    for (index, node) in map.nodes.iter().enumerate() {
-        let mut text = node.id.clone();
-        if let Some(unit) = &node.unit {
-            let _ = write!(text, " [{unit}]");
-        }
-        let mut details = node.details.iter();
-        rows.push(vec![
-            (index + 1).to_string(),
-            format!("[{}]", node.role.letter()),
-            charset.text(&text),
-            charset.text(details.next().map_or("", String::as_str)),
-        ]);
-        for detail in details {
-            rows.push(vec![
-                String::new(),
-                String::new(),
-                String::new(),
-                charset.text(detail),
-            ]);
-        }
-    }
-    columns(&rows, &mut out);
-    out.push_str("\nrelations:\n");
-    let rows: Vec<Vec<String>> = map
-        .relations
-        .iter()
-        .map(|relation| {
-            vec![
-                relation.display_id.clone(),
-                relation.kind.name().to_string(),
-                format!(
-                    "{} {} {}",
-                    label(&relation.source),
-                    glyphs.arrow,
-                    label(&relation.target)
-                ),
-                charset.text(relation.equation.as_deref().unwrap_or("")),
-            ]
-        })
-        .collect();
-    columns(&rows, &mut out);
-    out.push_str("\nnot drawn:\n");
-    let rows: Vec<Vec<String>> = map
-        .omissions
-        .iter()
-        .map(|omission| vec![omission.code.clone(), charset.text(&omission.reason)])
-        .collect();
-    columns(&rows, &mut out);
-    out
 }
 
 #[cfg(test)]

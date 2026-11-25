@@ -3766,6 +3766,13 @@ PFIM; issue #49)",
                 "MANTRA model map",
             )?,
         ),
+        (
+            "model-map-tables.schema.json",
+            contract_schema::<mantra_api::authoring::model_map::ModelMapTables>(
+                mantra_api::authoring::model_map::TABLES_SCHEMA_VERSION,
+                "MANTRA model map tables",
+            )?,
+        ),
     ])
 }
 
