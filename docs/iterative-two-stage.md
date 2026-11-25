@@ -138,7 +138,7 @@ What each method needs from it:
 | Basis change between iterates | factor of `psi_k` | factor of `psi_k` | `blend` re-expresses the running average in the new factor (`z' = L_{k+1}^-1 L_k z`, `C' = M C M^T`, `M = L_{k+1}^-1 L_k`, by triangular solves), after `shifted` re-centred it on the M-step's means |
 | Failed subject | named, policy below | named, never renormalized away (#304 §2) | named |
 | Surrogate | `Q` with the spread term | `Q` over draws (term vanishes) | `Q` over the retained iterations' states, each with its stochastic-approximation weight (`docs/saem.md`) |
-| Records beyond continuous, uncensored ones (issue #355) | none: the spread term reads the fourth-order pass | left-censored on a built-in normal error | left-censored on a built-in normal error; `poisson` |
+| Records beyond continuous, uncensored ones (issue #355) | none: the spread term reads the fourth-order pass | left-censored on a built-in normal error; `poisson` (#356) | left-censored on a built-in normal error; `poisson` |
 
 Louis information (#54, `mantra_information::louis`, which reads the M-step's mean design as its
 latent centering) and marginal-likelihood estimation (#304) are not part of this interface.

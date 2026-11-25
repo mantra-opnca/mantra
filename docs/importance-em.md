@@ -128,15 +128,23 @@ observed-lag likelihoods, scaled charts and held-zero effects. A plan with model
 refused too: the stage is not verified with them.
 
 Its records are decided for the M-step over draws (issue #355, `docs/saem.md` "Scope"). It takes
-left-censored records on a built-in normal residual error, recovered against an independent
-quadrature of the exact marginal likelihood (`validation/saem/README.md` section 7). Unlike SAEM it
-refuses `poisson` likelihoods, and the refusal names why. A count's record term is differentiated
-in its rate, where its curvature `y / lambda^2` overflows once `lambda` is below about `1e-154`,
-while its value `lambda - y ln lambda` is still finite. A draw far in the Student's t tail then
-keeps a positive weight, its second-order pass fails, and the M-step over it is refused. One of
-two seeds on the count fixture stopped at `m_step_failed` this way. A chain never accepts a state
-there, so SAEM does not meet it. Every other censored or discrete record family is refused as SAEM
-refuses it.
+left-censored records on a built-in normal residual error and `poisson` likelihoods, each recovered
+against an independent quadrature of the exact marginal likelihood (`validation/saem/README.md`
+section 7). Every other censored or discrete record family is refused as SAEM refuses it.
+
+It refused `poisson` until issue #356. A draw far in the Student's t tail keeps a positive weight,
+and there a count's rate can be below `1e-154`. The record's curvature in its rate, `y / lambda^2`,
+then overflows while its value `lambda - y ln lambda` is finite, so the second-order pass at that
+draw failed and the M-step over it was refused: one of two seeds on the count fixture stopped at
+`m_step_failed`. A chain never accepts such a state, so SAEM did not meet it. Every second-order and
+higher pass now takes a custom likelihood's record derivatives with respect to `prediction / s`,
+`s` a power of two near the prediction, and composes them with the prediction's sensitivities
+divided by `s`; the logarithm of every jet is formed the same way (`mantra_model::binary_scale`). The
+composed derivatives are the same numbers, and the rate's scale cancels before anything leaves the
+normal numbers. Where the prediction is within `2^128` of one nothing changes, bit for bit. On the
+count fixture all three seeds now recover the exact estimate; two of them end at `draw_budget`
+rather than `stationary`, because their late iterates kept failing draws whose rate underflows to
+zero in the kinetics, a failure of the value that no change of unit reaches.
 Structured plans and the other model types are issue #308's.
 
 ## Resuming

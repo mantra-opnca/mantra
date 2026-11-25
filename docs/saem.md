@@ -157,7 +157,7 @@ scaled charts and held-zero effects. A plan with model-triggered events is refus
 is not verified with them (`mantra_fit::model_events_support`).
 
 Which records it takes is decided for the M-step over draws, not for the two-stage stage
-(issue #355, consumer `DrawMStep(Chains)`). That stage refuses censored records and every discrete
+(issue #355, consumer `DrawMStep`). That stage refuses censored records and every discrete
 family because its surrogate's spread term `1/2 tr(C A)` reads the fourth-order pass at a Gaussian's
 covariance. The M-step over draws reads each record's likelihood value (the chains' target, the
 production observation term) and its exact second-order pass (the surrogate), and nothing else

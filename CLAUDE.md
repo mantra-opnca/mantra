@@ -96,10 +96,12 @@ only polynomially (`validation/saem/README.md`, "Schedules"). Which records it t
 the M-step over draws, never for the two-stage stage's spread term (issue #355,
 `expectation_maximization::Consumer::DrawMStep`): left-censored records on a built-in normal error
 (scored by their tail, `-ln Phi`) and `poisson` likelihoods, each recovered against an independent
-quadrature of the exact marginal (`validation/saem/README.md` section 7); importance-sampling EM
-takes the censored records and refuses `poisson` (a far-tail draw keeps a weight where the count's
-curvature `y / lambda^2` overflows); every other censored or discrete family is refused naming
-what is not shown. The **Louis information**
+quadrature of the exact marginal (`validation/saem/README.md` section 7), by SAEM and by
+importance-sampling EM alike (issue #356 lifted the latter's `poisson` refusal: a custom likelihood's
+record derivatives are taken in `prediction / s` for `s` a power of two, and every jet's logarithm in
+its value's binary units, `mantra_model::binary_scale`, so `y / lambda^2` no longer overflows at a
+far-tail draw); every other censored or discrete family is refused naming what is not shown. The
+**Louis information**
 (`InformationKind::CompleteDataLouis`, `mantra-information`'s `louis.rs`; `mantra information
 --kind complete_data_louis --louis-request`) is the exact marginal likelihood's observed
 information by Louis' identity over the same sampler, with no Laplace approximation: an observed
