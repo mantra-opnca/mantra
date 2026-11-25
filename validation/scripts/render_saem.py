@@ -27,8 +27,133 @@ LOUIS_SKEWED_Z = 4.0          # a Louis diagonal entry from the AGQ Hessian's on
 LOUIS_WITHIN_THREE = 0.85     # the share of entries within three standard errors, over seeds (0.94 expected)
 
 
+RECORDS_SHARE = (0.2, 0.4)    # the censored fixture's share of records below the limit
+RECORDS_RMS = 0.35            # a draw-based stage's estimate from the exact one, rms, in exact standard errors
+RECORDS_CONTROL_RMS = 0.35    # the control that leaves the censored records out is at least this far
+RECORDS_IMPORTANCE_Z = 4.0    # the importance-sampling objective from the exact, in its own standard errors
+RECORDS_LOUIS_SCALED = 0.05   # every Louis entry from the exact observed information, scaled
+RECORDS_LOUIS_Z = 6.0         # every Louis diagonal entry, in its own standard errors (a t with 7 df)
+
+
 def fail(message):
     raise SystemExit(f"validation/saem: {message}")
+
+
+def records_blocks(report, threads_table):
+    """Section 7 (issue #355): the draw-based stages, the importance-sampling evaluation and the
+    Louis information on left-censored and count records, against the exact marginal likelihood."""
+    recovery, coordinates, importance_rows, louis_blocks, threads = [], [], [], [], []
+    for family in report["families"]:
+        key = family["family"]
+        share = family["censored_share"]
+        if key == "censored" and not RECORDS_SHARE[0] <= share <= RECORDS_SHARE[1]:
+            fail(f"records: {share:.2f} of the censored fixture's records are censored")
+        rows = []
+        for fit in family["fits"]:
+            control = "control" in fit["method"]
+            draw_based = fit["method"] in ("SAEM", "importance-sampling EM")
+            if draw_based and fit["distance_rms"] > RECORDS_RMS:
+                fail(f"records, {key}, {fit['method']} seed {fit.get('seed')}: {fit['distance_rms']:.3f} "
+                     "standard errors from the exact estimate")
+            if draw_based and fit.get("failed_subjects", 0):
+                fail(f"records, {key}, {fit['method']}: a failed subject")
+            if control and fit["distance_rms"] < RECORDS_CONTROL_RMS:
+                fail(f"records, {key}: the control is no further from the exact estimate than the bound")
+            failed = fit.get("failed_proposals")
+            rows.append([
+                fit["method"], "-" if fit.get("seed") is None else str(fit["seed"]), f"`{fit['stop']}`",
+                f"{fit['distance_rms']:.3f}",
+                f"{fit['worst_in_standard_errors']:+.3f} (`{fit['worst_coordinate']}`)",
+                f"{fit['exact_nll_above_optimum']:.4f}",
+                "-" if failed is None else f"{failed} of {fit['proposals']}",
+            ])
+        # What the page's prose states about these fits.
+        laplace_fit = next(fit for fit in family["fits"] if fit["method"].startswith("Laplace"))
+        saem_fits = [fit for fit in family["fits"] if fit["method"] == "SAEM"]
+        if key == "censored":
+            control_fit = next(fit for fit in family["fits"] if "control" in fit["method"])
+            if laplace_fit["distance_rms"] > 0.01:
+                fail("records: the censored fixture's Laplace fit is not within a hundredth of a standard error")
+            if control_fit["worst_coordinate"] != "log_V":
+                fail("records: the control is not furthest off in the volume")
+        if key == "poisson":
+            omega = family["parameters"].index("omega_log_cholesky_0_0")
+            if any(abs(fit["in_standard_errors"][omega]) >= abs(laplace_fit["in_standard_errors"][omega])
+                   for fit in saem_fits):
+                fail("records: a SAEM run's variance is further from the exact estimate than the Laplace fit's")
+            if any(row["laplace_minus_exact"] <= 0.5 for row in family["importance"]):
+                fail("records: the Laplace value on the counts is not more than half a nat above the exact")
+            if not all(fit["first_failed_proposal"] is None
+                       or "non-positive value" in fit["first_failed_proposal"] for fit in saem_fits):
+                fail("records: a failed proposal on the counts is not the rate's underflow")
+        refusal = family.get("importance_em_refusal")
+        title = (f"**{family['label']}** ({family['subjects']} subjects, {family['records']} records"
+                 + (f", {100 * share:.0f}% of them below the limit" if share > 0 else "")
+                 + f"; exact negative log-likelihood at its optimum {family['reference']['objective']:.4f}).")
+        recovery.append(
+            title + "\n\n"
+            + table(["fit", "seed", "stop", "distance from the exact estimate (rms, SE)", "worst coordinate (SE)",
+                     "exact negative log-likelihood above its optimum (nats)", "failed proposals"],
+                    ["---", "---:", "---", "---:", "---:", "---:", "---:"], rows)
+            + (f"\n\nImportance-sampling EM refuses this fixture by name: \"{refusal.split('; ', 1)[1]}\"."
+               if refusal else ""))
+        reference = family["reference"]
+        laplace = next(fit for fit in family["fits"] if fit["method"].startswith("Laplace"))
+        saem = [fit for fit in family["fits"] if fit["method"] == "SAEM"]
+        coordinate_rows = []
+        for k, name in enumerate(family["parameters"]):
+            coordinate_rows.append(
+                [f"`{name}`", f"{family['truth'][k]:.4f}", f"{reference['chart'][k]:.4f}",
+                 f"{reference['standard_errors'][k]:.4f}", f"{laplace['in_standard_errors'][k]:+.3f}"]
+                + [f"{fit['in_standard_errors'][k]:+.3f}" for fit in saem])
+        coordinates.append(
+            f"**{family['label']}**\n\n"
+            + table(["coordinate", "truth", "exact estimate", "exact standard error", "Laplace (SE)"]
+                    + [f"SAEM seed {fit['seed']} (SE)" for fit in saem],
+                    ["---", "---:", "---:", "---:", "---:"] + ["---:"] * len(saem), coordinate_rows))
+        for row in family["importance"]:
+            if abs(row["in_standard_errors"]) > RECORDS_IMPORTANCE_Z:
+                fail(f"records, {key}, importance sampling seed {row['seed']}: {row['in_standard_errors']:.1f} "
+                     "standard errors from the exact")
+            if row["qualified"] != (row["failed_draws"] == 0):
+                fail(f"records, {key}: a qualification that is not the failed-draw rule here")
+            importance_rows.append([
+                key, str(row["seed"]), f"{row['minus_exact']:+.4f} ± {row['standard_error']:.4f}",
+                f"{row['in_standard_errors']:+.2f}", f"{row['laplace_minus_exact']:+.4f}",
+                f"{row['smallest_effective_sample_size']:.0f}", f"{row['failed_draws']} of "
+                f"{row['draws'] * family['subjects']}", "yes" if row["qualified"] else "no",
+            ])
+        louis = family["louis"]
+        if louis["worst_scaled"] > RECORDS_LOUIS_SCALED:
+            fail(f"records, {key}: a Louis entry {louis['worst_scaled']:.3f} from the exact, scaled")
+        diagonal = []
+        for row in louis["diagonal"]:
+            if abs(row["in_standard_errors"]) > RECORDS_LOUIS_Z:
+                fail(f"records, {key}: Louis {row['parameter']} is {row['in_standard_errors']:.1f} standard errors out")
+            diagonal.append([f"`{row['parameter']}`", f"{row['exact']:.3f}",
+                             f"{row['louis']:.3f} ± {row['standard_error']:.3f}",
+                             f"{row['in_standard_errors']:+.2f}"])
+        request = louis["request"]
+        louis_blocks.append(
+            f"**{family['label']}** ({request['chains']} chains of {request['draws']} draws per subject; worst split "
+            f"R-hat {louis['worst_split_r_hat']:.3f}; {louis['failed_proposals']} failed proposals; the matrix is "
+            f"`{louis['factorization_status']}`). Largest entry difference from the exact, scaled by "
+            f"`sqrt(I_aa I_bb)`: {louis['worst_scaled']:.4f}; largest in its own standard errors: "
+            f"{louis['worst_in_standard_errors']:.2f}.\n\n"
+            + table(["coordinate", "exact observed information", "Louis ± standard error", "difference (SE)"],
+                    ["---", "---:", "---:", "---:"], diagonal))
+        threads.append(f"**{family['label']}**, a SAEM stage of 6 + 6 iterations:\n\n"
+                       + threads_table(family["thread_invariance"]))
+    return {
+        "records_recovery": "\n\n".join(recovery),
+        "records_coordinates": "\n\n".join(coordinates),
+        "records_importance": table(
+            ["fixture", "seed", "importance sampling minus exact ± SE (nats)", "in standard errors",
+             "Laplace minus exact (nats)", "smallest effective sample size", "failed draws", "qualified"],
+            ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---"], importance_rows),
+        "records_louis": "\n\n".join(louis_blocks),
+        "records_threads": "\n\n".join(threads),
+    }
 
 
 def main():
@@ -338,7 +463,10 @@ def main():
                         ["AGQ (15 nodes) observed Hessian"] + cells(errors["agq_15"]),
                         ["Louis information"] + cells(errors["louis"])])))
 
+    records = records_blocks(json.loads((layer / "reports" / "records.json").read_text()), threads_table)
+
     render(layer / "README.md", {
+        **records,
         "sampler": sampler_table,
         "saem_seeds": seeds_table,
         "saem_variants": variants_table,

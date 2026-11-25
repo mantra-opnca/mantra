@@ -20,8 +20,9 @@ Carlo error, and none is the production estimator. No compatibility with another
 importance sampling or information matrix is claimed.
 
 `just saem` (run by `just validation`) writes `reports/evidence.json` from the release example
-`saem_evidence` and the figure below; the tables are rendered from the reports by
-`render_saem.py`, which fails when a bound stated here no longer holds.
+`saem_evidence` and the figure below, and `reports/records.json` (section 7, issue #355) from
+`saem_records_evidence`; the tables are rendered from the reports by `render_saem.py`, which fails
+when a bound stated here no longer holds.
 
 ![Six panels: the sampler's draws against the exact conditional density; the SAEM trace against the exact estimate; the SAEM and Laplace estimates against the quadrature fit on the nonlinear model; the Louis information with and without the latent centering; Louis and Laplace information against the quadrature Hessian on skewed data; importance-sampling and Laplace subject terms against the quadrature's](assets/saem.png)
 
@@ -421,6 +422,185 @@ renderer holds both: on the first fixture the Louis matrix within 0.1 of the qua
 (scaled), on the second every informed Louis diagonal entry within 4 of its standard errors of the
 quadrature's and the Laplace Hessian further from the quadrature's than the Louis matrix is.
 
+## 7. Censored and count records (issue #355)
+
+The SAEM stage used to refuse censored records and every discrete, time-to-event, mixed and
+hidden-Markov likelihood, because it called the iterative two-stage stage's refusal unchanged. Most
+of those refusals exist for that stage's surrogate, whose spread term `1/2 tr(C A)` reads the
+observation term's fourth-order pass at a Gaussian's covariance. The M-step over draws has no
+spread term: it reads each record's likelihood value (the chains' target) and its exact
+second-order pass at each draw (the surrogate), and its closed form reads the draws' moments
+alone. Those are the production record terms every Laplace evaluation reads, and a censored record
+is scored by its tail probability `-ln Phi((LLOQ - c) / sigma)` in all of them. So the refusal is
+split by consumer (`expectation_maximization::Consumer`): the two-stage stage keeps every refusal,
+and the M-step over draws takes what is shown here:
+
+| records | SAEM (`saem`) | importance-sampling EM (`importance-em`) | the two-stage stage |
+|---|---|---|---|
+| left-censored, on a built-in normal residual error | taken | taken | refused |
+| `poisson` | taken | refused: a far-tail draw keeps a positive weight where the count's curvature in its rate, `y / lambda^2`, overflows while its value is finite, and the M-step over it is refused | refused |
+| censored, on any other likelihood; censored aggregate records | refused: not shown | refused: not shown | refused |
+| negative binomial, Bernoulli, exponential TTE, discrete library families, mixed, observed-lag, hidden-Markov | refused: not shown, each by name | refused: not shown, each by name | refused |
+
+Each refusal names what is missing. A family whose records the draws' surrogate can score but whose
+recovery is not shown says so; it is not called unsupported.
+
+Two fixtures, each simulated by hand from its truth (an LCG, Box-Muller normals and Knuth's Poisson
+sampler; `crates/mantra-fit/tests/support/record_families.rs`): a one-compartment IV bolus with an
+exponential random effect on clearance and an additive normal error, whose concentrations below
+`LLOQ = 0.8` are left-censored records; and the same kinetics read as `poisson` counts. One random
+effect, so each subject's exact marginal likelihood is a one-dimensional integral. The reference
+shares no algorithm with production: each record's likelihood is written from its definition with
+`mantra-reference`'s normal CDF and log-gamma, each subject's integral is a fixed composite Simpson
+rule under the standard normal (`mantra-reference`'s
+`reference_simpson_normal_expectation_on_interval`, which agrees with the windowed oracle of
+`marginal_likelihood.rs` to `1e-8` nats), the exact maximum-likelihood estimate is Newton on
+central differences of that integral, and the exact observed information is their central second
+differences.
+
+![Four panels: each fixture's estimates against the exact estimate in its standard errors (the Laplace fit, the SAEM stage over three seeds, importance-sampling EM over three seeds, and the control that leaves the censored records out); the importance-sampling evaluation and the Laplace value against the exact marginal likelihood; the Louis information's diagonal over the exact observed information](assets/saem-records.png)
+
+### SAEM recovers the exact maximum-likelihood estimate
+
+Every fit starts from the same point (clearance 25% high, volume 20% low, the variance halved and
+the residual scale half again too large). The SAEM stage runs 40 burn-in and 60 averaging
+iterations with two chains, the schedule of section 3. Distances are in the exact estimate's own
+standard errors. The renderer holds every SAEM and importance-sampling EM run within 0.35 of them,
+with no failed subject, and holds the control at least that far.
+
+<!-- records_recovery:start -->
+**left-censored concentrations, additive normal error** (60 subjects, 420 records, 31% of them below the limit; exact negative log-likelihood at its optimum 185.7906).
+
+| fit | seed | stop | distance from the exact estimate (rms, SE) | worst coordinate (SE) | exact negative log-likelihood above its optimum (nats) | failed proposals |
+|---|---:|---|---:|---:|---:|---:|
+| LaplaceContinuous (rtr) | - | `converged` | 0.002 | -0.005 (`log_SIGMA_ADD`) | 0.0000 | - |
+| SAEM | 1 | `stationary` | 0.039 | -0.064 (`log_V`) | 0.0029 | 0 of 72000 |
+| SAEM | 2 | `stationary` | 0.047 | +0.074 (`log_V`) | 0.0041 | 0 of 72000 |
+| SAEM | 3 | `stationary` | 0.036 | -0.045 (`log_V`) | 0.0023 | 0 of 72000 |
+| importance-sampling EM | 1 | `stationary` | 0.003 | -0.006 (`log_SIGMA_ADD`) | 0.0000 | - |
+| importance-sampling EM | 2 | `stationary` | 0.002 | +0.004 (`omega_log_cholesky_0_0`) | 0.0000 | - |
+| importance-sampling EM | 3 | `stationary` | 0.007 | -0.010 (`omega_log_cholesky_0_0`) | 0.0001 | - |
+| SAEM, censored records left out (control) | 1 | `stationary` | 0.829 | +1.482 (`log_V`) | 1.2719 | - |
+
+**poisson counts** (60 subjects, 360 records; exact negative log-likelihood at its optimum 658.2205).
+
+| fit | seed | stop | distance from the exact estimate (rms, SE) | worst coordinate (SE) | exact negative log-likelihood above its optimum (nats) | failed proposals |
+|---|---:|---|---:|---:|---:|---:|
+| LaplaceContinuous (rtr) | - | `converged` | 0.143 | -0.242 (`omega_log_cholesky_0_0`) | 0.0291 | - |
+| SAEM | 1 | `schedule_complete` | 0.045 | +0.058 (`log_CL`) | 0.0027 | 1 of 72000 |
+| SAEM | 2 | `schedule_complete` | 0.125 | +0.183 (`omega_log_cholesky_0_0`) | 0.0207 | 0 of 72000 |
+| SAEM | 3 | `schedule_complete` | 0.103 | -0.145 (`log_CL`) | 0.0136 | 4 of 72000 |
+
+Importance-sampling EM refuses this fixture by name: "a draw far in the proposal's tail keeps a positive weight where the count's curvature in its rate, y / lambda^2, overflows (lambda below about 1e-154) while its value is finite, so the M-step over that draw is refused (issue #355: one of two seeds on the poisson fixture stopped at m_step_failed)".
+<!-- records_recovery:end -->
+
+On the censored fixture the Laplace fit is already the exact estimate to within a hundredth of a
+standard error, and both draw-based stages reach it too. The control, the same stage on the same
+data with the censored records left out, is the estimate of a fit that discards what those records
+say: the records left are the late concentrations that happened to stay above the limit, they
+overstate how much drug is left, and the estimate is far off, furthest in the volume. On the counts
+the Laplace approximation is the one apart: its value at the exact estimate is more than half a nat
+above the exact (the importance-sampling table below), and its variance is further from the exact
+estimate than any SAEM run's. A failed proposal on the counts is a walk that reached a clearance
+where the rate underflows to zero (`log expression received a non-positive value`): it is counted,
+named, and rejected, as section 1 says. The renderer holds each of these statements.
+
+Coordinate by coordinate:
+
+<!-- records_coordinates:start -->
+**left-censored concentrations, additive normal error**
+
+| coordinate | truth | exact estimate | exact standard error | Laplace (SE) | SAEM seed 1 (SE) | SAEM seed 2 (SE) | SAEM seed 3 (SE) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `log_CL` | 1.3863 | 1.4085 | 0.0551 | -0.000 | +0.041 | -0.051 | +0.033 |
+| `log_V` | 2.9957 | 3.0006 | 0.0078 | -0.000 | -0.064 | +0.074 | -0.045 |
+| `log_SIGMA_ADD` | -1.2040 | -1.1602 | 0.0442 | -0.005 | -0.006 | -0.019 | +0.039 |
+| `omega_log_cholesky_0_0` | -0.9163 | -0.8893 | 0.0975 | -0.001 | -0.016 | -0.024 | +0.021 |
+
+**poisson counts**
+
+| coordinate | truth | exact estimate | exact standard error | Laplace (SE) | SAEM seed 1 (SE) | SAEM seed 2 (SE) | SAEM seed 3 (SE) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `log_CL` | 0.6931 | 0.7627 | 0.0799 | +0.046 | +0.058 | -0.112 | -0.145 |
+| `log_V` | 2.3026 | 2.2536 | 0.0464 | -0.033 | -0.049 | +0.026 | +0.038 |
+| `omega_log_cholesky_0_0` | -0.6931 | -0.7305 | 0.1600 | -0.242 | -0.020 | +0.183 | +0.097 |
+<!-- records_coordinates:end -->
+
+### Importance sampling evaluates the exact marginal likelihood on these records
+
+At the exact estimate, 2000 draws per subject from the default proposal (a Student's t with four
+degrees of freedom at each conditional mode), against the exact value. The renderer holds four
+standard errors.
+
+<!-- records_importance:start -->
+| fixture | seed | importance sampling minus exact ± SE (nats) | in standard errors | Laplace minus exact (nats) | smallest effective sample size | failed draws | qualified |
+|---|---:|---:|---:|---:|---:|---:|---|
+| censored | 1 | -0.0426 ± 0.0420 | -1.01 | +0.0447 | 1863 | 0 of 120000 | yes |
+| censored | 2 | +0.0119 ± 0.0422 | +0.28 | +0.0447 | 1864 | 0 of 120000 | yes |
+| censored | 3 | -0.0355 ± 0.0421 | -0.84 | +0.0447 | 1870 | 0 of 120000 | yes |
+| poisson | 1 | -0.0132 ± 0.0437 | -0.30 | +0.6681 | 1846 | 2 of 120000 | no |
+| poisson | 2 | +0.0686 ± 0.0441 | +1.56 | +0.6681 | 1849 | 2 of 120000 | no |
+| poisson | 3 | -0.0412 ± 0.0435 | -0.95 | +0.6681 | 1855 | 2 of 120000 | no |
+<!-- records_importance:end -->
+
+On the counts a draw far in the Student's t tail can reach a clearance where the rate underflows to
+zero, and its evaluation fails. It is counted, stays in its subject's denominator with no weight,
+and removes the qualification, which is what the evaluation's contract says a failed draw does; the
+estimate itself is still within its standard error of the exact value.
+
+### The Louis information is the exact observed information on these records
+
+At the truth, against the central second differences of the exact marginal over the same chart.
+The renderer holds every entry within 0.05 of the exact, scaled by `sqrt(I_aa I_bb)`, and every
+diagonal entry within 6 of its own standard errors (a Student's t with seven degrees of freedom).
+
+<!-- records_louis:start -->
+**left-censored concentrations, additive normal error** (8 chains of 1000 draws per subject; worst split R-hat 1.001; 0 failed proposals; the matrix is `positive_definite`). Largest entry difference from the exact, scaled by `sqrt(I_aa I_bb)`: 0.0008; largest in its own standard errors: 2.23.
+
+| coordinate | exact observed information | Louis ± standard error | difference (SE) |
+|---|---:|---:|---:|
+| `log_CL` | 352.554 | 352.547 ± 0.053 | -0.13 |
+| `log_V` | 18224.655 | 18222.640 ± 7.129 | -0.28 |
+| `log_SIGMA_ADD` | 559.015 | 558.881 ± 0.296 | -0.45 |
+| `omega_log_cholesky_0_0` | 111.706 | 111.652 ± 0.140 | -0.39 |
+
+**poisson counts** (8 chains of 1000 draws per subject; worst split R-hat 1.001; 18 failed proposals; the matrix is `positive_definite`). Largest entry difference from the exact, scaled by `sqrt(I_aa I_bb)`: 0.0017; largest in its own standard errors: 7.12.
+
+| coordinate | exact observed information | Louis ± standard error | difference (SE) |
+|---|---:|---:|---:|
+| `log_CL` | 144.950 | 145.199 ± 0.166 | +1.51 |
+| `log_V` | 462.790 | 462.917 ± 0.140 | +0.90 |
+| `omega_log_cholesky_0_0` | 40.344 | 40.334 ± 0.180 | -0.06 |
+<!-- records_louis:end -->
+
+### The same at every thread count
+
+<!-- records_threads:start -->
+**left-censored concentrations, additive normal error**, a SAEM stage of 6 + 6 iterations:
+
+| threads | identical to one thread, byte for byte |
+|---:|---|
+| 2 | yes |
+| 4 | yes |
+| 8 | yes |
+
+**poisson counts**, a SAEM stage of 6 + 6 iterations:
+
+| threads | identical to one thread, byte for byte |
+|---:|---|
+| 2 | yes |
+| 4 | yes |
+| 8 | yes |
+<!-- records_threads:end -->
+
+`crates/mantra-fit/tests/saem_records.rs` holds the same comparisons on smaller cohorts: the
+production observation term against each record's reference likelihood, the chains' conditional
+mean against the exact one (and far from the mean a censored record scored by its density at the
+limit would give), the importance-sampling estimate within four standard errors of the exact value
+(and far from the density-scored one), the Louis information against the exact observed
+information, the refusals, and (heavy) the recovery above. The stochastic-invariance smoke runs
+every path of this section at 1, 2 and 8 threads.
+
 ## Reproduce
 
 ```sh
@@ -431,6 +611,7 @@ cargo test -p mantra-engine --test conditional_sampler # the sampler against the
 cargo test -p mantra-fit --test saem                   # the stage, the recursion, the Louis operator
 cargo test -p mantra-reference saem                    # the oracles' own checks
 cargo test -p mantra-fit --test importance_sampling    # the importance-sampling evaluation
+cargo test -p mantra-fit --test saem_records           # section 7: censored and count records
 just stochastic-invariance-smoke                       # every stochastic path at 1, 2 and 8 threads
 cargo test -p mantra-cli --test saem_cli               # the stages and the operator through the binary
 ```

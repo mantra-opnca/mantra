@@ -1094,9 +1094,12 @@ iterative-two-stage:
 # Gauss-Hermite fits, the Louis information against the exact observed information and against the Laplace
 # and adaptive Gauss-Hermite observed Hessians, and thread invariance of both; regenerates validation/saem/
 # (README via render_saem.py), with the importance-sampling evaluation against the closed-form and
-# quadrature marginal likelihoods and after a SAEM stage. About 40 s with the release example.
+# quadrature marginal likelihoods and after a SAEM stage; and (issue #355) SAEM, importance-sampling EM,
+# the importance-sampling evaluation and the Louis information on left-censored and count records against
+# an independent quadrature of the exact marginal likelihood. About a minute with the release examples.
 saem:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/saem_evidence.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/saem_records_evidence.py .
     python3 validation/scripts/render_saem.py .
 
 # Issue #54's parallel-invariance smoke: the SAEM stage, the Louis information, the importance-sampling

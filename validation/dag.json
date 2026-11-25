@@ -2371,7 +2371,7 @@
   },
   {
    "command": "just saem",
-   "seconds": 25.0,
+   "seconds": 60.0,
    "after": []
   },
   {

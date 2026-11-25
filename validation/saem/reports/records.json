@@ -1,0 +1,649 @@
+{
+  "families": [
+    {
+      "censored_share": 0.3119047619047619,
+      "family": "censored",
+      "fits": [
+        {
+          "chart": [
+            1.4085207218695466,
+            3.000568621505778,
+            -1.1604020575960206,
+            -0.889381251064133
+          ],
+          "distance_rms": 0.002357296779474579,
+          "exact_nll_above_optimum": 0.000011324926674660674,
+          "in_standard_errors": [
+            -0.0002180552903605838,
+            -0.0000962481442667275,
+            -0.0045215472792930434,
+            -0.0013138458099311125
+          ],
+          "method": "LaplaceContinuous (rtr)",
+          "stop": "converged",
+          "worst_coordinate": "log_SIGMA_ADD",
+          "worst_in_standard_errors": -0.0045215472792930434
+        },
+        {
+          "acceptance": [
+            0.226125,
+            0.3719166666666667,
+            0.3737916666666667
+          ],
+          "chart": [
+            1.4108150517746343,
+            3.00006612251341,
+            -1.1604738278453772,
+            -0.8907792695797162
+          ],
+          "distance_rms": 0.03922463798553154,
+          "exact_nll_above_optimum": 0.002857056134985214,
+          "failed_proposals": 0,
+          "failed_subjects": 0,
+          "first_failed_proposal": null,
+          "in_standard_errors": [
+            0.041414326405130666,
+            -0.06446863421163719,
+            -0.006145246807143314,
+            -0.015658020735671848
+          ],
+          "method": "SAEM",
+          "newton_decrement": 0.005206209543135653,
+          "proposals": 72000,
+          "seed": 1,
+          "stop": "stationary",
+          "worst_coordinate": "log_V",
+          "worst_in_standard_errors": -0.06446863421163719
+        },
+        {
+          "acceptance": [
+            0.22479166666666667,
+            0.3874166666666667,
+            0.3819166666666667
+          ],
+          "chart": [
+            1.4057254569044537,
+            3.0011439352181455,
+            -1.1610358065343294,
+            -0.8915699531443085
+          ],
+          "distance_rms": 0.04725776017410093,
+          "exact_nll_above_optimum": 0.00405864484358176,
+          "failed_proposals": 0,
+          "failed_subjects": 0,
+          "first_failed_proposal": null,
+          "in_standard_errors": [
+            -0.05094028913681826,
+            0.0736040317863823,
+            -0.018859213110628888,
+            -0.023770719698524567
+          ],
+          "method": "SAEM",
+          "newton_decrement": 0.006624360985746526,
+          "proposals": 72000,
+          "seed": 2,
+          "stop": "stationary",
+          "worst_coordinate": "log_V",
+          "worst_in_standard_errors": 0.0736040317863823
+        },
+        {
+          "acceptance": [
+            0.22441666666666665,
+            0.3719166666666667,
+            0.36845833333333333
+          ],
+          "chart": [
+            1.4103320001783255,
+            3.0002188114546064,
+            -1.1584564405521534,
+            -0.8872414967255859
+          ],
+          "distance_rms": 0.035597217408826445,
+          "exact_nll_above_optimum": 0.0023143854834586364,
+          "failed_proposals": 0,
+          "failed_subjects": 0,
+          "first_failed_proposal": null,
+          "in_standard_errors": [
+            0.03264898346488983,
+            -0.044908492559211144,
+            0.0394952633605168,
+            0.02064080656992538
+          ],
+          "method": "SAEM",
+          "newton_decrement": 0.0016162193627422615,
+          "proposals": 72000,
+          "seed": 3,
+          "stop": "stationary",
+          "worst_coordinate": "log_V",
+          "worst_in_standard_errors": -0.044908492559211144
+        },
+        {
+          "chart": [
+            1.4085076383531236,
+            3.0005730358726685,
+            -1.1604504693669266,
+            -0.8890633033100767
+          ],
+          "distance_rms": 0.0029904991559468394,
+          "exact_nll_above_optimum": 0.00001744157125926904,
+          "failed_subjects": 0,
+          "in_standard_errors": [
+            -0.00045546576408136107,
+            0.00046925215333914707,
+            -0.005616794547725457,
+            0.0019484129874985355
+          ],
+          "iterations": 8,
+          "method": "importance-sampling EM",
+          "seed": 1,
+          "stop": "stationary",
+          "worst_coordinate": "log_SIGMA_ADD",
+          "worst_in_standard_errors": -0.005616794547725457
+        },
+        {
+          "chart": [
+            1.4085567252685551,
+            3.000571729054753,
+            -1.1602885857395109,
+            -0.888875168976831
+          ],
+          "distance_rms": 0.0021877434205748473,
+          "exact_nll_above_optimum": 9.35181861905221e-6,
+          "failed_subjects": 0,
+          "in_standard_errors": [
+            0.0004352540905333267,
+            0.00030184288752129656,
+            -0.0019544083674102107,
+            0.0038787391995850793
+          ],
+          "iterations": 9,
+          "method": "importance-sampling EM",
+          "seed": 2,
+          "stop": "stationary",
+          "worst_coordinate": "omega_log_cholesky_0_0",
+          "worst_in_standard_errors": 0.0038787391995850793
+        },
+        {
+          "chart": [
+            1.408562160644714,
+            3.000545942418637,
+            -1.1606194417963656,
+            -0.8902436051551653
+          ],
+          "distance_rms": 0.007100420701163393,
+          "exact_nll_above_optimum": 0.00010498039651452018,
+          "failed_subjects": 0,
+          "in_standard_errors": [
+            0.0005338831736506134,
+            -0.0030015414388818904,
+            -0.009439554763260024,
+            -0.01016191026101988
+          ],
+          "iterations": 11,
+          "method": "importance-sampling EM",
+          "seed": 3,
+          "stop": "stationary",
+          "worst_coordinate": "omega_log_cholesky_0_0",
+          "worst_in_standard_errors": -0.01016191026101988
+        },
+        {
+          "chart": [
+            1.3704261768240324,
+            3.0121346054584635,
+            -1.1482528257320956,
+            -0.8844770836499372
+          ],
+          "distance_rms": 0.8289502350017678,
+          "exact_nll_above_optimum": 1.2718956692281154,
+          "failed_subjects": 0,
+          "in_standard_errors": [
+            -0.6914728902354242,
+            1.481558432878912,
+            0.2703374955416891,
+            0.049004683215414346
+          ],
+          "method": "SAEM, censored records left out (control)",
+          "seed": 1,
+          "stop": "stationary",
+          "worst_coordinate": "log_V",
+          "worst_in_standard_errors": 1.481558432878912
+        }
+      ],
+      "importance": [
+        {
+          "draws": 2000,
+          "failed_draws": 0,
+          "first_failure": null,
+          "in_standard_errors": -1.0130643116096403,
+          "laplace_minus_exact": 0.044692455732388225,
+          "minus_exact": -0.04255569561058792,
+          "objective": 185.7479976030582,
+          "qualified": true,
+          "seed": 1,
+          "smallest_effective_sample_size": 1863.0051190261136,
+          "standard_error": 0.042006904322759046,
+          "unqualified": []
+        },
+        {
+          "draws": 2000,
+          "failed_draws": 0,
+          "first_failure": null,
+          "in_standard_errors": 0.2814400775660631,
+          "laplace_minus_exact": 0.044692455732388225,
+          "minus_exact": 0.011881669459228306,
+          "objective": 185.802434968128,
+          "qualified": true,
+          "seed": 2,
+          "smallest_effective_sample_size": 1864.242920018984,
+          "standard_error": 0.04221740401005714,
+          "unqualified": []
+        },
+        {
+          "draws": 2000,
+          "failed_draws": 0,
+          "first_failure": null,
+          "in_standard_errors": -0.8440408898302357,
+          "laplace_minus_exact": 0.044692455732388225,
+          "minus_exact": -0.03549845609526869,
+          "objective": 185.75505484257351,
+          "qualified": true,
+          "seed": 3,
+          "smallest_effective_sample_size": 1870.2862447025766,
+          "standard_error": 0.04205774450383393,
+          "unqualified": []
+        }
+      ],
+      "importance_em_refusal": null,
+      "label": "left-censored concentrations, additive normal error",
+      "louis": {
+        "censoring_treatment": "as the conditional objective scores them",
+        "diagonal": [
+          {
+            "exact": 352.55377531474267,
+            "in_standard_errors": -0.1269136832318648,
+            "louis": 352.54701086968294,
+            "parameter": "log_CL",
+            "standard_error": 0.053299572492681156
+          },
+          {
+            "exact": 18224.655141306546,
+            "in_standard_errors": -0.28267717401136366,
+            "louis": 18222.639896600434,
+            "parameter": "log_V",
+            "standard_error": 7.129138435602269
+          },
+          {
+            "exact": 559.014674689439,
+            "in_standard_errors": -0.4506237135242992,
+            "louis": 558.8811323463876,
+            "parameter": "log_SIGMA_ADD",
+            "standard_error": 0.29635001231269276
+          },
+          {
+            "exact": 111.70581046826555,
+            "in_standard_errors": -0.3862946031260316,
+            "louis": 111.65156443352073,
+            "parameter": "omega_log_cholesky_0_0",
+            "standard_error": 0.1404265923102298
+          }
+        ],
+        "factorization_status": "positive_definite",
+        "failed_proposals": 0,
+        "request": {
+          "burn_in_sweeps": 200,
+          "chains": 8,
+          "draws": 1000,
+          "seed": 1,
+          "sweep": {
+            "acceptance_target": 0.4,
+            "adapt": false,
+            "coordinate_walk": 2,
+            "prior_independence": 2,
+            "random_walk": 2
+          }
+        },
+        "standard_error_degrees_of_freedom": 7,
+        "worst_in_standard_errors": 2.229971624848538,
+        "worst_scaled": 0.0007717114998121751,
+        "worst_split_r_hat": 1.0012922960360935
+      },
+      "parameters": [
+        "log_CL",
+        "log_V",
+        "log_SIGMA_ADD",
+        "omega_log_cholesky_0_0"
+      ],
+      "records": 420,
+      "reference": {
+        "chart": [
+          1.408532738736064,
+          3.000569372830973,
+          -1.1602021976033638,
+          -0.8892532004248725
+        ],
+        "objective": 185.79055329866878,
+        "standard_errors": [
+          0.05510926379059848,
+          0.0078061265562219505,
+          0.044201681484562994,
+          0.0974624558624444
+        ]
+      },
+      "saem_rules": {
+        "acceptance_target": 0.4,
+        "accumulation_iterations": 60,
+        "adaptation_iterations": 30,
+        "burn_in_iterations": 40,
+        "chains": 2,
+        "conditional_maximization_steps": 3,
+        "coordinate_walk_passes": 2,
+        "prior_independence_proposals": 2,
+        "random_walk_proposals": 2,
+        "retained_iterations": 60,
+        "seed": 1,
+        "stationarity_test": true,
+        "stationarity_tolerance": 0.01,
+        "step_exponent": 0.7,
+        "sweeps_per_iteration": 1
+      },
+      "start": [
+        1.6094379124341003,
+        2.772588722239781,
+        -0.7985076962177717,
+        -1.2628643221541278
+      ],
+      "subjects": 60,
+      "thread_invariance": [
+        {
+          "identical_to_one_thread": true,
+          "threads": 2
+        },
+        {
+          "identical_to_one_thread": true,
+          "threads": 4
+        },
+        {
+          "identical_to_one_thread": true,
+          "threads": 8
+        }
+      ],
+      "truth": [
+        1.3862943611198906,
+        2.995732273553991,
+        -1.2039728043259361,
+        -0.9162907318741551
+      ]
+    },
+    {
+      "censored_share": 0.0,
+      "family": "poisson",
+      "fits": [
+        {
+          "chart": [
+            0.7663701004711787,
+            2.252078143723051,
+            -0.769186420756483
+          ],
+          "distance_rms": 0.14318215064068182,
+          "exact_nll_above_optimum": 0.029063004917475155,
+          "in_standard_errors": [
+            0.04556905041172609,
+            -0.03272591274578697,
+            -0.24156957810494561
+          ],
+          "method": "LaplaceContinuous (rtr)",
+          "stop": "converged",
+          "worst_coordinate": "omega_log_cholesky_0_0",
+          "worst_in_standard_errors": -0.24156957810494561
+        },
+        {
+          "acceptance": [
+            0.5241666666666667,
+            0.3920416666666667,
+            0.3922083333333333
+          ],
+          "chart": [
+            0.7673570148337409,
+            2.251317521477884,
+            -0.7337900270958435
+          ],
+          "distance_rms": 0.04538278671503089,
+          "exact_nll_above_optimum": 0.002703514783661376,
+          "failed_proposals": 1,
+          "failed_subjects": 0,
+          "first_failed_proposal": "numerical failure: log expression received a non-positive value",
+          "in_standard_errors": [
+            0.057927400563112734,
+            -0.049111595374667846,
+            -0.020279532879766766
+          ],
+          "method": "SAEM",
+          "newton_decrement": 0.022272416749683107,
+          "proposals": 72000,
+          "seed": 1,
+          "stop": "schedule_complete",
+          "worst_coordinate": "log_CL",
+          "worst_in_standard_errors": 0.057927400563112734
+        },
+        {
+          "acceptance": [
+            0.514875,
+            0.39058333333333334,
+            0.38416666666666666
+          ],
+          "chart": [
+            0.7537807879662162,
+            2.25481119878373,
+            -0.7012895719171283
+          ],
+          "distance_rms": 0.1247659667840249,
+          "exact_nll_above_optimum": 0.02073277987426536,
+          "failed_proposals": 0,
+          "failed_subjects": 0,
+          "first_failed_proposal": null,
+          "in_standard_errors": [
+            -0.11207698049377653,
+            0.02615084653402845,
+            0.18290577648507592
+          ],
+          "method": "SAEM",
+          "newton_decrement": 0.027452341015261783,
+          "proposals": 72000,
+          "seed": 2,
+          "stop": "schedule_complete",
+          "worst_coordinate": "omega_log_cholesky_0_0",
+          "worst_in_standard_errors": 0.18290577648507592
+        },
+        {
+          "acceptance": [
+            0.517375,
+            0.3905416666666667,
+            0.3735
+          ],
+          "chart": [
+            0.7511364710995718,
+            2.2553446118208873,
+            -0.7150111656185877
+          ],
+          "distance_rms": 0.10316580392838334,
+          "exact_nll_above_optimum": 0.013614515789640791,
+          "failed_proposals": 4,
+          "failed_subjects": 0,
+          "first_failed_proposal": "numerical failure: log expression received a non-positive value",
+          "in_standard_errors": [
+            -0.14518967495732518,
+            0.03764188139726982,
+            0.09712155451406779
+          ],
+          "method": "SAEM",
+          "newton_decrement": 0.05267734752254948,
+          "proposals": 72000,
+          "seed": 3,
+          "stop": "schedule_complete",
+          "worst_coordinate": "log_CL",
+          "worst_in_standard_errors": -0.14518967495732518
+        }
+      ],
+      "importance": [
+        {
+          "draws": 2000,
+          "failed_draws": 2,
+          "first_failure": "numerical failure: log expression received a non-positive value",
+          "in_standard_errors": -0.302115684066298,
+          "laplace_minus_exact": 0.6680930632226136,
+          "minus_exact": -0.013216005762501482,
+          "objective": 658.2072577838809,
+          "qualified": false,
+          "seed": 1,
+          "smallest_effective_sample_size": 1846.1828256652354,
+          "standard_error": 0.04374485159003293,
+          "unqualified": [
+            "2 draws failed numerically; each stays in its subject's denominator with no weight"
+          ]
+        },
+        {
+          "draws": 2000,
+          "failed_draws": 2,
+          "first_failure": "numerical failure: log expression received a non-positive value",
+          "in_standard_errors": 1.556136513449312,
+          "laplace_minus_exact": 0.6680930632226136,
+          "minus_exact": 0.06857345066975995,
+          "objective": 658.2890472403132,
+          "qualified": false,
+          "seed": 2,
+          "smallest_effective_sample_size": 1849.089669409159,
+          "standard_error": 0.04406647493783237,
+          "unqualified": [
+            "2 draws failed numerically; each stays in its subject's denominator with no weight"
+          ]
+        },
+        {
+          "draws": 2000,
+          "failed_draws": 2,
+          "first_failure": "numerical failure: log expression received a non-positive value",
+          "in_standard_errors": -0.9454501644737228,
+          "laplace_minus_exact": 0.6680930632226136,
+          "minus_exact": -0.04117103683995538,
+          "objective": 658.1793027528034,
+          "qualified": false,
+          "seed": 3,
+          "smallest_effective_sample_size": 1855.419482365932,
+          "standard_error": 0.04354649074800564,
+          "unqualified": [
+            "2 draws failed numerically; each stays in its subject's denominator with no weight"
+          ]
+        }
+      ],
+      "importance_em_refusal": "unsupported feature: the importance-sampling EM stage (issue #304): endpoint DV has a poisson likelihood; a draw far in the proposal's tail keeps a positive weight where the count's curvature in its rate, y / lambda^2, overflows (lambda below about 1e-154) while its value is finite, so the M-step over that draw is refused (issue #355: one of two seeds on the poisson fixture stopped at m_step_failed)",
+      "label": "poisson counts",
+      "louis": {
+        "censoring_treatment": "as the conditional objective scores them",
+        "diagonal": [
+          {
+            "exact": 144.9495130145806,
+            "in_standard_errors": 1.5083013239491065,
+            "louis": 145.19931676651996,
+            "parameter": "log_CL",
+            "standard_error": 0.16561926186295425
+          },
+          {
+            "exact": 462.7902672336487,
+            "in_standard_errors": 0.9048714126185059,
+            "louis": 462.9167018320036,
+            "parameter": "log_V",
+            "standard_error": 0.13972659163692835
+          },
+          {
+            "exact": 40.34434368804796,
+            "in_standard_errors": -0.05573354874525452,
+            "louis": 40.33432220887895,
+            "parameter": "omega_log_cholesky_0_0",
+            "standard_error": 0.17981053413287745
+          }
+        ],
+        "factorization_status": "positive_definite",
+        "failed_proposals": 18,
+        "request": {
+          "burn_in_sweeps": 200,
+          "chains": 8,
+          "draws": 1000,
+          "seed": 1,
+          "sweep": {
+            "acceptance_target": 0.4,
+            "adapt": false,
+            "coordinate_walk": 2,
+            "prior_independence": 2,
+            "random_walk": 2
+          }
+        },
+        "standard_error_degrees_of_freedom": 7,
+        "worst_in_standard_errors": 7.122965979976292,
+        "worst_scaled": 0.0017233845546913958,
+        "worst_split_r_hat": 1.0011184283508645
+      },
+      "parameters": [
+        "log_CL",
+        "log_V",
+        "omega_log_cholesky_0_0"
+      ],
+      "records": 360,
+      "reference": {
+        "chart": [
+          0.7627310426852488,
+          2.2535972783109472,
+          -0.7305462195023493
+        ],
+        "objective": 658.2204737896434,
+        "standard_errors": [
+          0.07985810002732588,
+          0.04641993027656654,
+          0.15995474909240082
+        ]
+      },
+      "saem_rules": {
+        "acceptance_target": 0.4,
+        "accumulation_iterations": 60,
+        "adaptation_iterations": 30,
+        "burn_in_iterations": 40,
+        "chains": 2,
+        "conditional_maximization_steps": 3,
+        "coordinate_walk_passes": 2,
+        "prior_independence_proposals": 2,
+        "random_walk_proposals": 2,
+        "retained_iterations": 60,
+        "seed": 1,
+        "stationarity_test": true,
+        "stationarity_tolerance": 0.01,
+        "step_exponent": 0.7,
+        "sweeps_per_iteration": 1
+      },
+      "start": [
+        0.9162907318741551,
+        2.0794415416798357,
+        -1.0397207708399179
+      ],
+      "subjects": 60,
+      "thread_invariance": [
+        {
+          "identical_to_one_thread": true,
+          "threads": 2
+        },
+        {
+          "identical_to_one_thread": true,
+          "threads": 4
+        },
+        {
+          "identical_to_one_thread": true,
+          "threads": 8
+        }
+      ],
+      "truth": [
+        0.6931471805599453,
+        2.302585092994046,
+        -0.6931471805599453
+      ]
+    }
+  ],
+  "issue": 355,
+  "schema": "mantra.saem-records-evidence/v1alpha1"
+}
