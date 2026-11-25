@@ -642,6 +642,12 @@
     "runs": "`just validation` (`model_events_evidence` example and `model_events_evidence.py`); `just check` runs `crates/mantra-engine/tests/model_events_execution.rs`"
   },
   {
+    "dir": "model_map",
+    "evidence": "Model map renderers and profiles (issue #334): every committed fixture's map read back to the same cells from its JSON, flat tables, ASCII and Unicode matrices, tiled and coordinate-list text, figure and SVG (by coordinates); the dependency matrix read back from the text; figures rendered twice as SVG and PNG; the package untouched.",
+    "tier": "every commit",
+    "runs": "`just validation` (`python3 validation/scripts/model_map_evidence.py .`); alone, `just model-map-evidence`; tests in `crates/mantra-authoring/src/model_map/tests.rs` and `crates/mantra-plot/tests/model_map.rs`"
+  },
+  {
     "dir": "multi_endpoint",
     "evidence": "Several continuous endpoints on one structural component (issue #46): each record scored on its own endpoint's error model, exact factorization vs single-endpoint objectives and information, joint derivatives vs finite differences, `generic_ode` vs `matrix_exponential` through third order, CSV binding, per-endpoint diagnostics and attribution, every optimizer and the uncertainty report, occasion paths, the adjoint, the PharmPy adapter and fit recovery.",
     "tier": "every commit",

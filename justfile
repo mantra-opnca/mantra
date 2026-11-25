@@ -2149,6 +2149,7 @@ validation-serial:
     python3 validation/scripts/vpc_derived_evidence.py .
     python3 validation/scripts/nca_check_evidence.py .
     python3 validation/scripts/plotsets_evidence.py .
+    python3 validation/scripts/model_map_evidence.py .
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/check_denominator_conservation.py .
@@ -2163,6 +2164,14 @@ plotting-evidence:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/plotting_evidence.py .
     python3 validation/scripts/render_plotting.py .
+
+# Model map evidence (issue #334, validation/model_map/README.md): every committed fixture's map read back
+# from its JSON, tables, ASCII, Unicode, tiled and list text, figure and SVG to the same cells; the figures
+# rendered twice. A few seconds; part of `just validation`.
+model-map-evidence:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/model_map_evidence.py .
+    python3 validation/scripts/render_model_map.py .
 
 # Plotset and figure evidence (issue #87, validation/plotsets/README.md): a project's plotset rendered
 # from its runs, figures moved through their lifecycle, traced from detached copies, tampered with, moved

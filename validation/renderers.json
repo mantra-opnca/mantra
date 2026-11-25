@@ -1118,5 +1118,11 @@
   "needs": [
    "validation/posterior_stan/reports/stan.json"
   ]
+ },
+ {
+  "script": "render_model_map.py",
+  "args": [],
+  "write": true,
+  "needs": []
  }
 ]

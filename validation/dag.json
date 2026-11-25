@@ -2393,6 +2393,11 @@
    "command": "just posterior-sbc-smoke",
    "seconds": 60.0,
    "after": []
+  },
+  {
+   "command": "python3 validation/scripts/model_map_evidence.py .",
+   "seconds": 10.0,
+   "after": []
   }
  ],
  "epilogue": [

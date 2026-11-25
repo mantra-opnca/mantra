@@ -160,12 +160,34 @@ pub fn figure(map: &ModelMap, columns: Option<(usize, &[Range<usize>])>) -> Resu
     let label = |i: usize| format!("{} {}", i + 1, map.nodes[i].label);
     let row_levels: Vec<String> = keep.iter().map(|&r| label(r)).collect();
     let column_levels: Vec<String> = band.clone().map(label).collect();
-    let kinds: Vec<RelationKind> = {
-        let mut kinds: Vec<RelationKind> = map.relations.iter().map(|r| r.kind).collect();
-        kinds.sort();
-        kinds.dedup();
-        kinds
+    // Every kind the component's family can have, present or not, in slots that give a kind one
+    // colour in every map and every tile. A generic_ode has state dependencies and never a transfer
+    // or a removal, a closed-form kernel the reverse, so the two share the second slot and never
+    // meet in one figure; the palette has five colours after the ink.
+    let kinds: Vec<RelationKind> = if map.component_kind == "generic_ode" {
+        vec![
+            RelationKind::Input,
+            RelationKind::StateDependency,
+            RelationKind::Derive,
+            RelationKind::Observe,
+        ]
+    } else {
+        vec![
+            RelationKind::Input,
+            RelationKind::Transfer,
+            RelationKind::Derive,
+            RelationKind::Observe,
+            RelationKind::Removal,
+        ]
     };
+    if let Some(relation) = map.relations.iter().find(|r| !kinds.contains(&r.kind)) {
+        return Err(format!(
+            "a {} relation in a {} map has no colour of its own: {}",
+            relation.kind.name(),
+            map.component_kind,
+            relation.id
+        ));
+    }
     let kind_levels: Vec<String> = kinds.iter().map(|k| k.name().to_string()).collect();
     let kind_of = |r: usize, c: usize| -> Option<u32> {
         map.relations
