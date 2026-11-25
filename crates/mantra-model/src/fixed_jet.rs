@@ -198,10 +198,25 @@ impl<const N: usize, S: LaneScalar> SecondOrderFixed<N, S> {
     #[inline]
     fn jet_log(mut self) -> Self {
         let sv = self.value;
-        for i in 0..N {
-            for j in 0..N {
-                self.hessian[i][j] =
-                    self.hessian[i][j] / sv - self.gradient[i] * self.gradient[j] / (sv * sv);
+        // Issue #356: each lane in units of its own power of two where its value's square is not
+        // a normal number, as the dynamic carrier's `log`; a lane in units of one is that
+        // arithmetic exactly.
+        let scale = S::from_lanes(|lane| crate::binary_scale::binary_scale(sv.lane(lane)));
+        if scale.equals(S::splat(1.0)).all() {
+            for i in 0..N {
+                for j in 0..N {
+                    self.hessian[i][j] =
+                        self.hessian[i][j] / sv - self.gradient[i] * self.gradient[j] / (sv * sv);
+                }
+            }
+        } else {
+            let unit = sv / scale;
+            let unit_squared = unit * unit;
+            for i in 0..N {
+                for j in 0..N {
+                    self.hessian[i][j] = self.hessian[i][j] / sv
+                        - (self.gradient[i] / scale) * (self.gradient[j] / scale) / unit_squared;
+                }
             }
         }
         for g in self.gradient.iter_mut() {

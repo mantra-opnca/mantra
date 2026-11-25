@@ -2,6 +2,7 @@
 
 use mantra_types::math;
 mod affine_state;
+pub mod binary_scale;
 pub mod clock_switches;
 pub mod clocks;
 pub use affine_state::{
@@ -13344,10 +13345,24 @@ impl DualNumber for SecondOrderDual {
         let dimension = self.dimension();
         let gradient: Vec<f64> = self.gradient.iter().map(|g| g / self.value).collect();
         let mut hessian = FlatSquare::zeros(dimension);
-        for i in 0..dimension {
-            for j in 0..dimension {
-                hessian[i][j] = self.hessian[i][j] / self.value
-                    - self.gradient[i] * self.gradient[j] / (self.value * self.value);
+        let scale = binary_scale::binary_scale(self.value);
+        if scale == 1.0 {
+            for i in 0..dimension {
+                for j in 0..dimension {
+                    hessian[i][j] = self.hessian[i][j] / self.value
+                        - self.gradient[i] * self.gradient[j] / (self.value * self.value);
+                }
+            }
+        } else {
+            // Issue #356: `g g / x^2` in units of `scale`, where `x^2` is not a normal number.
+            let unit = self.value / scale;
+            let unit_squared = unit * unit;
+            let scaled: Vec<f64> = self.gradient.iter().map(|g| g / scale).collect();
+            for i in 0..dimension {
+                for j in 0..dimension {
+                    hessian[i][j] =
+                        self.hessian[i][j] / self.value - scaled[i] * scaled[j] / unit_squared;
+                }
             }
         }
         Ok(Self {
@@ -13565,10 +13580,24 @@ impl DualNumber for SecondOrderDual {
         let sv = self.value;
         let sg = &mut self.gradient;
         let sh = self.hessian.as_flat_mut();
-        for i in 0..dimension {
-            let row = i * dimension;
-            for j in 0..dimension {
-                sh[row + j] = sh[row + j] / sv - sg[i] * sg[j] / (sv * sv);
+        let scale = binary_scale::binary_scale(sv);
+        if scale == 1.0 {
+            for i in 0..dimension {
+                let row = i * dimension;
+                for j in 0..dimension {
+                    sh[row + j] = sh[row + j] / sv - sg[i] * sg[j] / (sv * sv);
+                }
+            }
+        } else {
+            // Issue #356: as `log`.
+            let unit = sv / scale;
+            let unit_squared = unit * unit;
+            for i in 0..dimension {
+                let row = i * dimension;
+                for j in 0..dimension {
+                    sh[row + j] =
+                        sh[row + j] / sv - (sg[i] / scale) * (sg[j] / scale) / unit_squared;
+                }
             }
         }
         for g in sg.iter_mut() {

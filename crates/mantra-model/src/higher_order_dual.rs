@@ -1369,7 +1369,7 @@ impl<const L: usize> crate::lanes::JetAlgebra for HigherOrderDual<F64x<L>> {
 
     fn log(&self) -> (Self, MaskX<L>) {
         (
-            compose_scalar_owned(self.clone(), &log_outer(self.value)),
+            log_in_binary_units(self.clone(), log_outer, LaneScalar::ln),
             self.value.at_most(F64x::splat(0.0)),
         )
     }
@@ -1424,6 +1424,31 @@ impl<const L: usize> crate::lanes::JetAlgebra for HigherOrderDual<F64x<L>> {
     fn select(mask: MaskX<L>, when_set: &Self, otherwise: &Self) -> Self {
         Self::jet_select(mask, when_set, otherwise)
     }
+}
+
+/// The logarithm of `f`, its derivatives formed by `outer` (the logarithm and its first four
+/// derivatives at a point) and its value by `ln` (issue #356). Where every lane's value is within
+/// [`crate::binary_scale::MARGIN`] binary orders of one this is `compose_scalar_owned(f,
+/// outer(value))`, the arithmetic as it was. Otherwise `f` is divided by each lane's
+/// [`crate::binary_scale::binary_scale`] first, the derivatives are formed at the quotient (in
+/// `[1, 2)`, so `1 / x^4` is a normal number) and composed with the divided derivative tensors,
+/// and the value is `ln` of the undivided value: `ln(x / s)` has every derivative of `ln(x)`.
+/// A lane in units of one is multiplied by one, exactly.
+fn log_in_binary_units<S: LaneScalar>(
+    f: HigherOrderDual<S>,
+    outer: impl Fn(S) -> [S; 5],
+    ln: impl Fn(S) -> S,
+) -> HigherOrderDual<S> {
+    let x = f.value;
+    let scale = S::from_lanes(|lane| crate::binary_scale::binary_scale(x.lane(lane)));
+    if scale.equals(S::splat(1.0)).all() {
+        return compose_scalar_owned(f, &outer(x));
+    }
+    let unit = f.jet_scale(S::splat(1.0) / scale);
+    let at = outer(unit.value);
+    let mut out = compose_scalar_owned(unit, &at);
+    out.value = ln(x);
+    out
 }
 
 /// The logarithm and its first four derivatives at `x0`, as [`DualNumber::log`] forms them.
@@ -1544,7 +1569,7 @@ impl DualNumber for HigherOrderDual {
         if self.value <= 0.0 {
             return Err(crate::log_of_a_non_positive_value());
         }
-        Ok(compose_scalar(self, &log_outer(self.value)))
+        Ok(log_in_binary_units(self.clone(), log_outer, LaneScalar::ln))
     }
 
     fn sin(&self) -> Self {
@@ -1632,16 +1657,18 @@ impl DualNumber for HigherOrderDual {
         if self.value <= 0.0 {
             return Err(crate::log_of_a_non_positive_value());
         }
-        let x = self.value;
-        Ok(compose_scalar_owned(
+        Ok(log_in_binary_units(
             self,
-            &[
-                math::ln(x),
-                1.0 / x,
-                -1.0 / x.powi(2),
-                2.0 / x.powi(3),
-                -6.0 / x.powi(4),
-            ],
+            |x: f64| {
+                [
+                    math::ln(x),
+                    1.0 / x,
+                    -1.0 / x.powi(2),
+                    2.0 / x.powi(3),
+                    -6.0 / x.powi(4),
+                ]
+            },
+            math::ln,
         ))
     }
 
