@@ -447,9 +447,18 @@ pub fn reference_fit(family: Family, reference: &[Vec<Record>]) -> ReferenceFit 
         let (gradient, hessian) = fd_gradient_hessian(&objective, &chart, 1e-4);
         let inverse = invert(&hessian);
         let newton: Vec<f64> = (0..chart.len())
-            .map(|i| -(0..chart.len()).map(|j| inverse[i][j] * gradient[j]).sum::<f64>())
+            .map(|i| {
+                -(0..chart.len())
+                    .map(|j| inverse[i][j] * gradient[j])
+                    .sum::<f64>()
+            })
             .collect();
-        decrement = -0.5 * gradient.iter().zip(&newton).map(|(g, s)| g * s).sum::<f64>();
+        decrement = -0.5
+            * gradient
+                .iter()
+                .zip(&newton)
+                .map(|(g, s)| g * s)
+                .sum::<f64>();
         // Far from the optimum, where the Hessian is not positive definite, a gradient step.
         let step = if decrement > 0.0 {
             newton
@@ -462,7 +471,11 @@ pub fn reference_fit(family: Family, reference: &[Vec<Record>]) -> ReferenceFit 
         let mut length = 1.0;
         let mut moved = false;
         while length > 1e-6 {
-            let trial: Vec<f64> = chart.iter().zip(&step).map(|(x, s)| x + length * s).collect();
+            let trial: Vec<f64> = chart
+                .iter()
+                .zip(&step)
+                .map(|(x, s)| x + length * s)
+                .collect();
             let trial_value = objective(&trial);
             if trial_value < value {
                 chart = trial;

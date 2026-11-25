@@ -244,7 +244,7 @@ fn family_study(family: Family) -> Value {
         let mut row = compare(&chart(&plan_of(family, &result.model)));
         row["method"] = json!("importance-sampling EM");
         row["seed"] = json!(seed);
-        row["stop"] = json!(serde_json::to_value(&result.stop).unwrap());
+        row["stop"] = json!(serde_json::to_value(result.stop).unwrap());
         row["failed_subjects"] = json!(result.failures.len());
         row["iterations"] = json!(result.iterations.len());
         fits.push(row);
