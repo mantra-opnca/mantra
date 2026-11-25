@@ -290,3 +290,128 @@ fn network_reverse_is_the_implicit_adjoint_gradient_through_a_nonlinear_ode() {
         assert_close(label, names, &network.gradient.gradient.values, other, 1e-6);
     }
 }
+
+/// The nonlinear ODE example observed through two endpoints, each with its own residual
+/// parameters (issue #56: a network in a multi-endpoint model): `DV` the central concentration and
+/// `RESP = E0 * EFF(WT, AGE) * C / (C + EC50)`, so the network is read in clearance and in an
+/// output port, and its weights move both endpoints.
+fn two_endpoint_model() -> Value {
+    let mut model = example();
+    let state = |id: &str| json!({"op": "state", "id": id});
+    let individual = |id: &str| json!({"op": "individual", "id": id});
+    let fixed = |id: &str| json!({"op": "fixed", "id": id});
+    let absorption = json!({"op": "multiply", "args": [individual("Ka_i"), state("Depot")]});
+    let elimination = json!({"op": "multiply", "args": [
+        {"op": "divide", "numerator": individual("CL_i"), "denominator": individual("V_i")},
+        state("Central")]});
+    let sm = &mut model["scientific_model"];
+    let call = sm["individual_parameters"][0]["expression"]["args"][1].clone();
+    assert_eq!(call["op"], "network");
+    sm["components"] = json!([{
+        "id": "PK", "kind": "generic_ode", "compartments": ["Depot", "Central"],
+        "derivatives": [
+            {"op": "negate", "arg": absorption},
+            {"op": "subtract", "left": absorption, "right": elimination}
+        ],
+        "dosing": {"mode": "routes", "extravascular": {"compartment": "Depot", "kind": "direct"}}
+    }]);
+    let concentration =
+        json!({"op": "divide", "numerator": state("Central"), "denominator": individual("V_i")});
+    sm["interface"] = json!({"inputs": [], "outputs": [
+        {"id": "CONC", "expression": concentration},
+        {"id": "RESP", "expression": {"op": "multiply", "args": [fixed("E0"), call,
+            {"op": "divide", "numerator": concentration,
+             "denominator": {"op": "add", "args": [concentration, fixed("EC50")]}}]}}
+    ]});
+    sm["endpoints"][0]["prediction"] = json!({"output": {"id": "CONC"}});
+    let mut second = sm["endpoints"][0].clone();
+    second["id"] = json!("RESP");
+    second["prediction"] = json!({"output": {"id": "RESP"}});
+    second["likelihood"] = json!({"kind": "additive_normal", "sigma_add": "SIGMA_R"});
+    sm["endpoints"].as_array_mut().unwrap().push(second);
+    let parameters = sm["parameters"].as_array_mut().unwrap();
+    for (id, value, domain, role) in [
+        ("E0", 10.0, "positive", "structural"),
+        ("EC50", 2.0, "positive", "structural"),
+        ("SIGMA_R", 0.3, "nonnegative", "residual"),
+    ] {
+        parameters.push(json!({"id": id, "value": value, "unit": {"symbol": "1"},
+                               "domain": domain, "role": role}));
+    }
+    model
+}
+
+/// The example's events with every observation named `DV` and a `RESP` record beside it.
+fn two_endpoint_population() -> SegmentedPopulation {
+    let mut document: Value =
+        serde_json::from_slice(&fixture("neural_covariate.events.json")).unwrap();
+    let mut records = Vec::new();
+    for record in document["records"].as_array().unwrap() {
+        let mut record = record.clone();
+        if record["kind"] == "observation" {
+            record["endpoint"] = json!("DV");
+            let value = record["value"].as_f64().unwrap();
+            let row = record["source_row"].as_u64().unwrap();
+            let mut response = record.clone();
+            response["endpoint"] = json!("RESP");
+            response["source_row"] = json!(10_000 + row);
+            response["value"] = json!(
+                10.0 * value / (value + 2.0) * (1.0 + 0.05 * mantra_types::math::sin(row as f64))
+            );
+            records.push(record);
+            records.push(response);
+        } else {
+            records.push(record);
+        }
+    }
+    document["records"] = Value::Array(records);
+    let events = load_event_document(&serde_json::to_vec(&document).unwrap()).unwrap();
+    compile_event_document(&events.document).unwrap()
+}
+
+#[test]
+fn network_reverse_is_the_implicit_adjoint_gradient_with_two_endpoints() {
+    let model = two_endpoint_model();
+    let plan = plan_of(&model);
+    assert_eq!(plan.endpoints.len(), 2);
+    let population = two_endpoint_population();
+    let policy = RuntimePolicy::default();
+    let network = population_laplace_nll_implicit_adjoint_gradient_network_reverse(
+        &plan,
+        &population,
+        &policy,
+        None,
+    )
+    .unwrap()
+    .expect("calls reading only covariates are reducible with two endpoints");
+    let adjoint = population_laplace_nll_implicit_adjoint_gradient_cached_shared(
+        &plan,
+        &population,
+        &policy,
+        None,
+        None,
+    )
+    .unwrap();
+    let (closure, _) =
+        population_laplace_nll_implicit_function_theorem_closure(&plan, &population, &policy)
+            .unwrap();
+    let names = &network.gradient.gradient.parameters;
+    assert!(network.failed_subjects.is_empty());
+    for (label, other) in [
+        (
+            "vs the forward-jet adjoint",
+            &adjoint.gradient.gradient.values,
+        ),
+        ("vs the full closure", &closure.gradient.values),
+    ] {
+        assert_close(label, names, &network.gradient.gradient.values, other, 1e-6);
+    }
+    // Both endpoints' residual coordinates and the second endpoint's own parameters are read.
+    for id in ["log_SIGMA_ADD", "log_SIGMA_R", "log_E0", "log_EC50"] {
+        let i = names
+            .iter()
+            .position(|n| n == id)
+            .unwrap_or_else(|| panic!("{id} not in {names:?}"));
+        assert!(network.gradient.gradient.values[i].abs() > 0.0, "{id}");
+    }
+}

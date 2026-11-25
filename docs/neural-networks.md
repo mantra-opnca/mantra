@@ -144,7 +144,9 @@ its operations are: a `tanh`, `expit` or `softplus` layer on the state is `nonli
 by its wire name and runs on the integrator, while an identity-only network is a linear
 combination of the states and runs on the matrix exponential (both held by
 `crates/mantra-engine/tests/network_generic_ode.rs`, against an independent fixed-step RK4 of the
-reference network).
+reference network, which also holds both endpoints of a two-endpoint hybrid model to it). A call
+reading the state is refused by name outside the derivatives, in an output port observed at a
+record included.
 
 A package of an earlier schema version, and a composed child, refuse a `networks` section by name.
 
@@ -213,7 +215,9 @@ bottleneck the gradient is taken through:
 The result is the same gradient, in the same coordinates, at a cost linear in the weights instead
 of quadratic. `crates/mantra-information/tests/network_reverse_gradient.rs` holds it equal to the
 forward-jet adjoint (1e-9) and to the full closure (1e-8), with a random effect among the network's
-inputs and without; each of the three terms, dropped, fails it. A fit records how it computed the
+inputs and without, and through a nonlinear ODE observed on two endpoints with their own residual
+parameters, the network read in clearance and in the second endpoint's output port (1e-6, the ODE
+tolerance); each of the three terms, dropped, fails it. A fit records how it computed the
 gradient of a plan with networks (`gradient_realization`: `full_closure`, `network_reverse` or
 `network_forward`); `bfgs`, `lbfgs` and `rbfgs` take the implicit adjoint on every kernel for such
 a plan under `--laplace-gradient-backend auto`, and `network_reverse` wherever the reduction

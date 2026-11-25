@@ -256,3 +256,117 @@ fn a_nonlinear_network_on_the_state_is_integrated_and_a_linear_one_is_proved_aff
         );
     }
 }
+
+/// The hybrid model observed through two endpoints with their own residual parameters (issue
+/// #56): `DV` the central amount and `PERIPH` the peripheral amount, both moved by the network in
+/// the central balance.
+fn two_endpoints(hidden: &str) -> Value {
+    let mut document = hybrid(hidden);
+    let model = &mut document["scientific_model"];
+    model["endpoints"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "PERIPH", "component": "PK",
+                     "prediction": {"compartment": {"id": "Peripheral"}},
+                     "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_P"}}));
+    model["parameters"].as_array_mut().unwrap().push(
+        json!({"id": "SIGMA_P", "value": 0.2, "unit": {"symbol": "mg"},
+               "domain": "nonnegative", "role": "residual"}),
+    );
+    document
+}
+
+/// [`design`] with every observation on `DV` and a `PERIPH` record at each time.
+fn two_endpoint_design() -> SubjectEvents {
+    let mut records = vec![record(
+        0,
+        0.0,
+        EventKind::Dose {
+            administration: DoseAdministration::Iv,
+            amount: Some(100.0),
+            rate: None,
+            duration: None,
+            lag: None,
+            bioavailability: None,
+            tags: Default::default(),
+        },
+    )];
+    for (i, time) in TIMES.iter().enumerate() {
+        for (k, endpoint) in ["DV", "PERIPH"].iter().enumerate() {
+            let mut observation =
+                record(2 * i + k + 1, *time, EventKind::Observation { value: 1.0 });
+            observation.endpoint = Some(SemanticId((*endpoint).into()));
+            records.push(observation);
+        }
+    }
+    compile_events(&records).unwrap().subjects.remove(0)
+}
+
+#[test]
+fn a_network_feeding_two_endpoints_predicts_both_as_an_independent_rk4_does() {
+    for hidden in ["tanh", "softplus"] {
+        let document = two_endpoints(hidden);
+        let loaded = load_model_package(&serde_json::to_vec(&document).unwrap()).unwrap();
+        let model = &loaded.package.scientific_model;
+        let plan = model.compile().unwrap();
+        assert_eq!(plan.endpoints.len(), 2);
+        let eta = [0.15, -0.2];
+        let predictions = simulate_subject(&plan, &two_endpoint_design(), &eta, solver()).unwrap();
+        let values: BTreeMap<SemanticId, f64> = model
+            .parameters
+            .iter()
+            .map(|p| (p.id.clone(), p.value))
+            .collect();
+        let get = |id: &str| values[&SemanticId(id.into())];
+        let (cl, v1, q, v2, ka) = (
+            get("CL") * math::exp(eta[0]),
+            get("V1"),
+            get("Q"),
+            get("V2"),
+            get("Ka") * math::exp(eta[1]),
+        );
+        let network = &model.networks[0];
+        let flux = |y: &[f64]| network_gradient(network, &values, &[y[1], y[2]], 0).value;
+        let rhs = |_t: f64, y: &[f64]| {
+            vec![
+                -ka * y[0],
+                ka * y[0] + q / v2 * y[2] - (cl / v1 + q / v1) * y[1] + flux(y),
+                q / v1 * y[1] - q / v2 * y[2],
+            ]
+        };
+        let mut state = vec![0.0, 100.0, 0.0];
+        let mut t = 0.0;
+        let mut checked = [0usize; 2];
+        for time in TIMES {
+            state = integrate_transit_forced_ode(rhs, t, &state, time, 4000);
+            t = time;
+            for p in predictions.iter().filter(|p| p.time == time) {
+                let want = state[1 + p.endpoint];
+                checked[p.endpoint] += 1;
+                assert!(
+                    (p.prediction - want).abs() <= 1e-7 * want.abs().max(1.0),
+                    "{hidden} endpoint {} at {time}: production {} vs reference {want}",
+                    p.endpoint,
+                    p.prediction
+                );
+            }
+        }
+        assert_eq!(checked, [TIMES.len(), TIMES.len()]);
+    }
+    // The network's flux observed directly is refused by name: a call reading the state belongs
+    // to the derivatives, never to an output port read at a record.
+    let mut document = two_endpoints("tanh");
+    let model = &mut document["scientific_model"];
+    let call = model["components"][0]["derivatives"][1]["args"][1].clone();
+    assert_eq!(call["op"], "network");
+    model["interface"] = json!({"inputs": [], "outputs": [{"id": "FLUX_OUT", "expression": call}]});
+    model["endpoints"][1]["prediction"] = json!({"output": {"id": "FLUX_OUT"}});
+    let refused = load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        refused.contains("FLUX")
+            && refused.contains("only in a generic_ode component's derivatives"),
+        "{refused}"
+    );
+}
