@@ -161,6 +161,20 @@ pub(crate) fn draw_population_prior(
     seed: u64,
     count: usize,
 ) -> Result<(Vec<Vec<f64>>, Vec<usize>, usize)> {
+    if let Some(label) = prior
+        .factors
+        .iter()
+        .zip(&prior.labels)
+        .find_map(|(factor, label)| {
+            matches!(factor, ResolvedFactor::NetworkRoughness { .. }).then_some(label)
+        })
+    {
+        return Err(MantraError::Unsupported(format!(
+            "population prior: factor {label} is a network roughness, whose density has no \
+             known normalizer and no exact draws (issue #103); a prior-predictive simulation \
+             needs factors it can draw from"
+        )));
+    }
     if prior.improper {
         return Err(MantraError::Validation(
             "population prior: an improper (`flat`) factor has no draws; a prior-predictive \
@@ -245,7 +259,9 @@ pub(crate) fn draw_population_prior(
                 ResolvedFactor::InverseWishart { density, .. } => {
                     draw_inverse_wishart(density, &mut rng)?
                 }
-                ResolvedFactor::Flat { .. } => unreachable!("refused above"),
+                ResolvedFactor::Flat { .. } | ResolvedFactor::NetworkRoughness { .. } => {
+                    unreachable!("refused above")
+                }
             };
             for (&i, value) in indices.iter().zip(local) {
                 x[i] = value;

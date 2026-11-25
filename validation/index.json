@@ -690,6 +690,12 @@
     "runs": "`just on-demand neural-prediction` (about two hours)"
   },
   {
+    "dir": "neural_roughness",
+    "evidence": "Stage B of the roughness-penalty question (issue #103): the learned typical clearance's bias and spread over 20 data sets under the network_roughness population-prior factor, by tau and hidden width, beside the mechanistic model and the weight penalty, under predeclared gates (predeclared.json).",
+    "tier": "on demand",
+    "runs": "`just on-demand neural-roughness` (about an hour)"
+  },
+  {
     "dir": "neural_scenarios",
     "evidence": "A fitted covariate network in the scenarios the other neural studies left out (issue #103): the same network written by hand as ordinary expressions, poor starts, a nearly zero variance, held-out subjects outside the training CRCL range, a network feeding a nonlinear ODE; and Stage A of the roughness-penalty question, the learned typical clearance's bias over 20 data sets by weight penalty and hidden width, under predeclared gates (predeclared.json).",
     "tier": "on demand",

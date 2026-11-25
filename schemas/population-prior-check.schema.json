@@ -237,6 +237,54 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A network roughness (issue #103): its `tau`, ridge, line and node counts, and how many of\nthe network's weights are held (read at their values). Never normalized.",
+          "properties": {
+            "held_weights": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "network_roughness",
+              "type": "string"
+            },
+            "lines": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nodes": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "normalized": {
+              "type": "boolean"
+            },
+            "tau": {
+              "format": "double",
+              "type": "number"
+            },
+            "weight_sd": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "tau",
+            "lines",
+            "nodes",
+            "held_weights",
+            "normalized"
+          ],
+          "type": "object"
         }
       ]
     }

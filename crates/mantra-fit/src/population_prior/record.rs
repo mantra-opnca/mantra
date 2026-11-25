@@ -88,7 +88,7 @@ impl ResolvedPopulationPrior {
                             ResolvedFactor::Gaussian {
                                 normalized: false,
                                 ..
-                            }
+                            } | ResolvedFactor::NetworkRoughness { .. }
                         ),
                     }
                 })
@@ -160,6 +160,17 @@ pub enum PopulationPriorFactorDetails {
         summaries: super::inverse_wishart::InverseWishartSummaries,
     },
     Flat {},
+    /// A network roughness (issue #103): its `tau`, ridge, line and node counts, and how many of
+    /// the network's weights are held (read at their values). Never normalized.
+    NetworkRoughness {
+        tau: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        weight_sd: Option<f64>,
+        lines: usize,
+        nodes: usize,
+        held_weights: usize,
+        normalized: bool,
+    },
 }
 
 impl ResolvedPopulationPrior {
@@ -179,6 +190,8 @@ impl ResolvedPopulationPrior {
                 | PopulationPriorFactor::MultivariateNormal { measure, .. }
                 | PopulationPriorFactor::Flat { measure, .. } => measure.label().to_string(),
                 PopulationPriorFactor::InverseWishart { .. } => "covariance_entries".into(),
+                // The weights' identity charts, where the two measures coincide.
+                PopulationPriorFactor::NetworkRoughness { .. } => "chart".into(),
             };
             let details = match (factor, declared) {
                 (
@@ -263,6 +276,16 @@ impl ResolvedPopulationPrior {
                     }
                 }
                 (ResolvedFactor::Flat { .. }, _) => PopulationPriorFactorDetails::Flat {},
+                (ResolvedFactor::NetworkRoughness { roughness, .. }, _) => {
+                    PopulationPriorFactorDetails::NetworkRoughness {
+                        tau: roughness.tau,
+                        weight_sd: roughness.weight_sd,
+                        lines: roughness.lines,
+                        nodes: roughness.nodes.len(),
+                        held_weights: roughness.held,
+                        normalized: false,
+                    }
+                }
                 _ => unreachable!("a resolved factor has its declaration's kind"),
             };
             factors.push(PopulationPriorFactorCheck {

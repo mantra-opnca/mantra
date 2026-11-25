@@ -70,6 +70,8 @@ fn jacobian_of(factor: &ResolvedFactor) -> Jacobian {
         ResolvedFactor::Scalar { variable, .. } => coordinates_of(std::slice::from_ref(variable)),
         ResolvedFactor::Gaussian { variables, .. } => coordinates_of(variables),
         ResolvedFactor::InverseWishart { density, .. } => Jacobian::Unit { q: density.q },
+        // Weights on identity charts: the chart is the natural value.
+        ResolvedFactor::NetworkRoughness { .. } => Jacobian::None,
         ResolvedFactor::Flat {
             measure: PriorMeasure::Chart,
             ..
@@ -141,6 +143,15 @@ impl ResolvedPopulationPrior {
                     )))
                 }
                 ResolvedFactor::InverseWishart { density, .. } => density.held.len(),
+                ResolvedFactor::NetworkRoughness { roughness, .. }
+                    if roughness.weight_sd.is_none() =>
+                {
+                    return Err(MantraError::Unsupported(format!(
+                        "{what}: factor {label} is a network roughness without `weight_sd`, an \
+                         improper density (a saturated unit has no roughness, so the weights \
+                         can run off to infinity); declare its `weight_sd`"
+                    )))
+                }
                 ResolvedFactor::Flat {
                     measure: PriorMeasure::Natural,
                     target: FlatTarget::Unit { held, .. },
@@ -181,7 +192,7 @@ impl BoundPopulationPrior {
         let resolved = self.resolved();
         for (f, factor) in resolved.factors.iter().enumerate() {
             let local_x = self.gather_factor(f, x)?;
-            let own = local_term(factor, &local_x)?;
+            let own = local_term(factor, &local_x, super::bound::Need::Gradient)?;
             let (jacobian, jacobian_gradient) =
                 local_jacobian(&jacobian_of(factor), &local_x, &resolved.labels[f])?;
             density.prior += own.value;

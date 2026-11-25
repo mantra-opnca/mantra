@@ -1025,3 +1025,276 @@ fn a_sampler_refuses_a_chart_flat_unit_and_a_held_cell_inside_a_natural_unit() {
     .unwrap();
     assert!(flat.refuse_for_sampling("nuts").is_err());
 }
+
+// ---------------------------------------------------------------------------------------------
+// The network roughness factor (issue #103).
+
+const NEURAL: &[u8] = include_bytes!("../../../../fixtures/neural_covariate.model.json");
+
+/// The covariate example with its weights spread so every unit bends (its draw starts the output
+/// layer near zero), after `edit`.
+fn neural_plan(edit: impl FnOnce(&mut Value)) -> ExecutableModelPlan {
+    let mut package: Value = serde_json::from_slice(NEURAL).unwrap();
+    let mut k = 0.0_f64;
+    for parameter in package["scientific_model"]["parameters"]
+        .as_array_mut()
+        .unwrap()
+    {
+        if parameter["id"].as_str().unwrap().starts_with("EFF_") {
+            parameter["value"] = json!(0.9 * math::sin(1.3 * k + 0.4));
+            k += 1.0;
+        }
+    }
+    edit(&mut package);
+    mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+fn roughness(tau: f64, weight_sd: Option<f64>) -> Value {
+    let mut factor = json!({"kind": "network_roughness", "network": "EFF", "output": "EFFECT",
+        "lines": [{"input": "WT", "from": 40.0, "to": 110.0, "points": 9, "at": {"AGE": 30.0}},
+                  {"input": "AGE", "from": 20.0, "to": 80.0, "points": 7}],
+        "tau": tau});
+    if let Some(sd) = weight_sd {
+        factor["weight_sd"] = json!(sd);
+    }
+    json!([factor])
+}
+
+fn reference_lines() -> Vec<mantra_reference::networks::RoughnessLine> {
+    use mantra_reference::networks::RoughnessLine;
+    vec![
+        RoughnessLine {
+            input: 0,
+            from: 40.0,
+            to: 110.0,
+            points: 9,
+            at: vec![None, Some(30.0)],
+        },
+        RoughnessLine {
+            input: 1,
+            from: 20.0,
+            to: 80.0,
+            points: 7,
+            at: vec![None, None],
+        },
+    ]
+}
+
+/// The reference roughness at `plan`'s own weights, with `delta` added to weight `bump`.
+fn reference_roughness(
+    plan: &ExecutableModelPlan,
+    tau: f64,
+    weight_sd: Option<f64>,
+    bump: Option<(&mantra_model::SemanticId, f64)>,
+) -> f64 {
+    let network = &plan.model.networks[0];
+    let mut parameters: std::collections::BTreeMap<_, _> = plan
+        .model
+        .parameters
+        .iter()
+        .map(|p| (p.id.clone(), p.value))
+        .collect();
+    if let Some((id, delta)) = bump {
+        *parameters.get_mut(id).unwrap() += delta;
+    }
+    let free: Vec<_> = network
+        .parameters()
+        .into_iter()
+        .filter(|id| !plan.held_fixed_parameter_ids.contains(id))
+        .collect();
+    mantra_reference::networks::network_roughness(
+        network,
+        &parameters,
+        &free,
+        0,
+        &reference_lines(),
+        tau,
+        weight_sd,
+    )
+}
+
+/// Value against the independent oracle, the gradient against the oracle's central differences,
+/// and the exact Hessian against the production gradient's.
+fn assert_roughness_matches_reference(plan: &ExecutableModelPlan) {
+    let (tau, sd) = (0.3, Some(2.0));
+    let (bound, x) = bind(plan, resolve(plan, roughness(tau, sd)).unwrap());
+    let value = bound.value(&x).unwrap();
+    let expected = reference_roughness(plan, tau, sd, None);
+    assert!(
+        (value - expected).abs() < 1e-12 * expected.abs().max(1.0),
+        "{value} vs {expected}"
+    );
+    let term = bound.term(&x).unwrap();
+    assert!((term.value - value).abs() <= 1e-12 * value.abs());
+    let free: Vec<_> = plan.model.networks[0]
+        .parameters()
+        .into_iter()
+        .filter(|id| !plan.held_fixed_parameter_ids.contains(id))
+        .collect();
+    let indices = bound.factor_indices(0).to_vec();
+    assert_eq!(indices.len(), free.len());
+    let h = 1e-6;
+    for (id, &i) in free.iter().zip(&indices) {
+        let fd = (reference_roughness(plan, tau, sd, Some((id, h)))
+            - reference_roughness(plan, tau, sd, Some((id, -h))))
+            / (2.0 * h);
+        assert!(
+            (fd - term.gradient[i]).abs() < 1e-6 * (1.0 + fd.abs()),
+            "{}: reference fd {fd} vs {}",
+            id.0,
+            term.gradient[i]
+        );
+    }
+    assert_derivatives(&bound, &x, 1e-5);
+    // The metric is the Gauss-Newton part: symmetric and positive semidefinite.
+    let mut metric = vec![vec![0.0; x.len()]; x.len()];
+    bound.add_metric(&x, &mut metric).unwrap();
+    for &i in &indices {
+        for &j in &indices {
+            assert!((metric[i][j] - metric[j][i]).abs() <= 1e-12 * (1.0 + metric[i][j].abs()));
+        }
+    }
+    let values = mantra_model::eigen::symmetric_eigenvalues(
+        &indices
+            .iter()
+            .map(|&i| indices.iter().map(|&j| metric[i][j]).collect())
+            .collect::<Vec<Vec<f64>>>(),
+    )
+    .unwrap();
+    assert!(values.iter().all(|&v| v > -1e-10), "{values:?}");
+}
+
+#[test]
+fn a_network_roughness_is_the_reference_integral_with_exact_derivatives() {
+    assert_roughness_matches_reference(&neural_plan(|_| {}));
+}
+
+#[test]
+fn a_shared_weight_sums_its_slots_in_the_roughness() {
+    let plan = neural_plan(|package| {
+        package["scientific_model"]["networks"][0]["layers"][0]["weights"][1] =
+            json!({"parameter": "EFF_L1_W0_0"});
+    });
+    let unshared = neural_plan(|_| {}).model.networks[0].parameters().len();
+    assert_eq!(plan.model.networks[0].parameters().len(), unshared - 1);
+    assert_roughness_matches_reference(&plan);
+}
+
+#[test]
+fn a_held_weight_enters_the_roughness_at_its_value() {
+    let base = neural_plan(|_| {});
+    let plan = base
+        .with_held_parameters(
+            &mantra_model::held::resolve_held_parameters(
+                &base.model,
+                &serde_json::from_value(json!({
+                    "schema_version": mantra_model::held::HELD_PARAMETER_REQUEST_SCHEMA,
+                    "held": [{"kind": "parameter", "id": "EFF_L2_W0_1"}]
+                }))
+                .unwrap(),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    assert_roughness_matches_reference(&plan);
+    let prior = Arc::new(resolve(&plan, roughness(0.3, Some(2.0))).unwrap());
+    let check = prior.check(&plan).unwrap();
+    assert!(matches!(
+        check.factors[0].details,
+        PopulationPriorFactorDetails::NetworkRoughness {
+            held_weights: 1,
+            nodes: 16,
+            lines: 2,
+            normalized: false,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_linear_network_has_no_roughness() {
+    let plan = neural_plan(|package| {
+        let network = &mut package["scientific_model"]["networks"][0];
+        network["layers"][0]["activation"] = json!("identity");
+        network["outputs"][0]["transform"] = json!("identity");
+    });
+    let (bound, x) = bind(&plan, resolve(&plan, roughness(0.3, None)).unwrap());
+    let term = bound.term(&x).unwrap();
+    assert_eq!(term.value, 0.0);
+    assert!(term.gradient.iter().all(|&g| g == 0.0));
+    assert!(term.hessian.iter().flatten().all(|&h| h == 0.0));
+}
+
+#[test]
+fn a_roughness_without_a_ridge_is_improper_and_never_drawn() {
+    let plan = neural_plan(|_| {});
+    assert!(resolve(&plan, roughness(0.3, None)).unwrap().improper);
+    let proper = Arc::new(resolve(&plan, roughness(0.3, Some(2.0))).unwrap());
+    assert!(!proper.improper);
+    let error = predictive::draw_population_prior(&proper, &plan, 1, 2)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("network roughness"), "{error}");
+}
+
+#[test]
+fn a_roughness_factor_refuses_what_it_cannot_read_by_name() {
+    let plan = neural_plan(|_| {});
+    let with = |edit: &dyn Fn(&mut Value)| {
+        let mut factors = roughness(0.3, Some(2.0));
+        edit(&mut factors[0]);
+        factors
+    };
+    let cases: Vec<(Value, &str)> = vec![
+        (
+            with(&|f| f["network"] = json!("NOPE")),
+            "declares no network `NOPE`",
+        ),
+        (with(&|f| f["output"] = json!("X")), "has no output `X`"),
+        (
+            with(&|f| f["lines"][0]["input"] = json!("CRCL")),
+            "has no input `CRCL`",
+        ),
+        (
+            with(&|f| f["lines"][0]["points"] = json!(6)),
+            "odd number of points",
+        ),
+        (
+            with(&|f| f["lines"][0]["points"] = json!(3)),
+            "odd number of points",
+        ),
+        (
+            with(&|f| f["tau"] = json!(0.0)),
+            "tau must be finite and positive",
+        ),
+        (
+            with(&|f| f["weight_sd"] = json!(-1.0)),
+            "weight_sd must be finite and positive",
+        ),
+        (
+            with(&|f| f["lines"][0]["from"] = json!(200.0)),
+            "finite from < to",
+        ),
+        (
+            with(&|f| f["lines"][0]["at"] = json!({"WT": 50.0})),
+            "the input the line varies",
+        ),
+        (with(&|f| f["lines"] = json!([])), "at least one line"),
+    ];
+    for (factors, expected) in cases {
+        let message = refusal(&plan, factors);
+        assert!(message.contains(expected), "{expected}: {message}");
+    }
+    let mut overlapping = roughness(0.3, Some(2.0));
+    overlapping.as_array_mut().unwrap().push(
+        json!({"kind": "scalar", "parameter": "EFF_L1_W0_0", "measure": "chart",
+               "chart": "identity_euclidean",
+               "family": {"kind": "normal", "mean": 0.0, "dispersion": {"sd": 1.0}}}),
+    );
+    let message = refusal(&plan, overlapping);
+    assert!(message.contains("both cover"), "{message}");
+}

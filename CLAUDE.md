@@ -906,7 +906,10 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `docs/neural-networks.md`, "The supported envelope"); a fit's parameter uncertainty is
   conditional on the weights held at their estimates by default (`network_weights`, never
   qualified), and the full fourth-order closure is refused by name past
-  `FULL_CLOSURE_SUBJECT_BYTES_LIMIT`.
+  `FULL_CLOSURE_SUBJECT_BYTES_LIMIT`. A `network_roughness` population-prior factor
+  (`docs/population-priors.md` section 15, `population_prior/roughness.rs`) penalizes an output's
+  integrated squared curvature along declared input lines with exact derivatives through the
+  network sweeps (`transform_curvature`); no normalizer, improper without its `weight_sd`.
 - Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
   unsupported cases. Do not add partial shortcuts: implement the full capability and
   derivative contract or preserve the rejection.

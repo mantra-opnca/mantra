@@ -116,6 +116,39 @@ pub enum PopulationPriorFactor {
         effects: Vec<String>,
         measure: PriorMeasure,
     },
+    /// A roughness penalty on one network output (issue #103, `docs/population-priors.md`
+    /// section 15): `(1 / (2 tau^2))` times the integral of `(d2t/du2)^2` along each declared
+    /// line, `u` the network's own input coordinate `(x - center) / scale` and `t` the output's
+    /// transform value (the output is `offset + scale * t`), so `tau` is dimensionless. Its
+    /// coordinates are the network's free weights (identity charts, where the natural and chart
+    /// measures coincide). A roughness has no known normalizer: the factor is a value up to a
+    /// constant. `weight_sd` adds `normal(0, weight_sd)` on every free weight inside the same
+    /// factor; without it the prior is improper (a saturated unit has no roughness).
+    NetworkRoughness {
+        network: String,
+        /// The output's id.
+        output: String,
+        /// The lines the curvature is integrated along; at least one.
+        lines: Vec<RoughnessLine>,
+        /// Finite and positive.
+        tau: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        weight_sd: Option<f64>,
+    },
+}
+
+/// One line of a roughness factor: input `input` from `from` to `to` (in the input's unit), every
+/// other input at its `at` value or, absent there, its center. The integral is composite Simpson
+/// on `points` equally spaced nodes (odd, at least 5).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoughnessLine {
+    pub input: String,
+    pub from: f64,
+    pub to: f64,
+    pub points: usize,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub at: std::collections::BTreeMap<String, f64>,
 }
 
 /// The two readings of an inverse-Wishart's matrix (`docs/population-priors.md` section 8).
@@ -403,7 +436,10 @@ impl PopulationPriorDocument {
                         });
                     }
                 }
-                PopulationPriorFactor::InverseWishart { .. } => factors.push(factor.clone()),
+                // A held weight is read at its value by the resolved factor, which is then the
+                // roughness conditional on it.
+                PopulationPriorFactor::InverseWishart { .. }
+                | PopulationPriorFactor::NetworkRoughness { .. } => factors.push(factor.clone()),
             }
         }
         Ok(Self {
@@ -463,6 +499,9 @@ impl PopulationPriorFactor {
                 effects,
                 ..
             } => parameters.iter().chain(effects).cloned().collect(),
+            Self::NetworkRoughness {
+                network, output, ..
+            } => vec![format!("{network}.{output}")],
         }
     }
 
@@ -472,6 +511,7 @@ impl PopulationPriorFactor {
             Self::MultivariateNormal { .. } => "multivariate_normal",
             Self::InverseWishart { .. } => "inverse_wishart",
             Self::Flat { .. } => "flat",
+            Self::NetworkRoughness { .. } => "network_roughness",
         }
     }
 
@@ -602,6 +642,49 @@ impl PopulationPriorFactor {
                     "a flat factor names either `parameters` or one unit's `effects`".into(),
                 )),
             },
+            Self::NetworkRoughness {
+                lines,
+                tau,
+                weight_sd,
+                ..
+            } => {
+                positive_finite("tau", *tau)?;
+                if let Some(sd) = weight_sd {
+                    positive_finite("weight_sd", *sd)?;
+                }
+                if lines.is_empty() {
+                    return Err(invalid(
+                        "a roughness factor integrates along at least one line".into(),
+                    ));
+                }
+                for (index, line) in lines.iter().enumerate() {
+                    if !(line.from.is_finite() && line.to.is_finite() && line.from < line.to) {
+                        return Err(invalid(format!(
+                            "line {index}: needs finite from < to, got [{}, {}]",
+                            line.from, line.to
+                        )));
+                    }
+                    if line.points < 5 || line.points % 2 == 0 {
+                        return Err(invalid(format!(
+                            "line {index}: composite Simpson needs an odd number of points, at \
+                             least 5; got {}",
+                            line.points
+                        )));
+                    }
+                    if line.at.contains_key(&line.input) {
+                        return Err(invalid(format!(
+                            "line {index}: `at` names `{}`, the input the line varies",
+                            line.input
+                        )));
+                    }
+                    if let Some((name, value)) = line.at.iter().find(|(_, v)| !v.is_finite()) {
+                        return Err(invalid(format!(
+                            "line {index}: `at` value of `{name}` is not finite ({value})"
+                        )));
+                    }
+                }
+                Ok(())
+            }
         }
     }
 }

@@ -43,7 +43,7 @@ this page is a **population prior**, and the code says `population_prior` throug
 | Jacobian | never added because of the optimizer's chart; only a `chart`-measure factor is a density on the chart |
 | Where a prior lives | its own analysis-request document `mantra.population-prior/v1alpha1`, referenced by `FitConfig::population_prior` and recorded by digest; never in the model package |
 | Scalar families | `normal`, `lognormal`, `student_t`, `beta`, `inverse_gamma` |
-| Block families | `multivariate_normal` (fixed effects and residual parameters), `inverse_wishart` (a random-effect covariance unit) |
+| Block families | `multivariate_normal` (fixed effects and residual parameters), `inverse_wishart` (a random-effect covariance unit), `network_roughness` (a network output's curvature over its weights, section 15) |
 | Improper | an explicit `flat` factor, recorded; distinct from omission, a broad proper prior and a held parameter |
 | Dispersion | exactly one per factor, family-native; a historical SE is a prior SD only by an explicit, recorded choice |
 | Common strength control | `precision_multiplier` on Gaussian factors only; no tempering, no power prior |
@@ -238,6 +238,7 @@ not the Morita-Thall-Müller ESS.
 | omitted | no factor; the parameter's chart coordinate is unpenalized | nothing |
 | proper factor | a declared proper density | `scalar`, `multivariate_normal`, `inverse_wishart` |
 | flat | an explicitly improper uniform factor on the declared measure; contributes 0 and marks the fit improper | `{"kind": "flat", "parameters": [...], "measure": ...}` |
+| roughness without a ridge | a `network_roughness` factor with no `weight_sd`: improper (section 15), marked as `flat` is | `{"kind": "network_roughness", ...}` without `weight_sd` |
 | held | the parameter is not estimated | the held request (#199), never a prior |
 
 A prior on a held parameter is refused by name: there is no coordinate for it to act on, and a
@@ -529,6 +530,66 @@ while a prior on every population parameter converged in all 200; and an inverse
 sits away from a near-zero variance holds the estimate off the boundary, as it says it will.
 `validation/population_prior/README.md` section 7 has the tables, and its verify script recomputes
 every statement here from the held-out report.
+
+## 15. A network roughness factor (issue #103)
+
+A weight penalty, `normal(0, s)` on every weight of a network, shrinks the learned function toward
+the network's output at zero weights, a constant. `validation/neural_scenarios` Stage A measured
+what that costs: a tight penalty is as steady over data sets as the mechanistic model but holds the
+learned clearance curve 30 to 55% off where the truth bends, the same at every width, and a loose
+one removes the bias at two to six times the spread. A roughness factor penalizes the function
+instead of its weights:
+
+```text
+R(W) = (1 / (2 tau^2)) sum_lines int (d2t/du2)^2 du  [+ sum_i w_i^2 / (2 weight_sd^2) + ln(weight_sd sqrt(2 pi))]
+```
+
+`t` is the declared output's transform value (the output is `offset + scale * t`) and `u` the
+network's own input coordinate `(x - center) / scale` of the line's input, so `tau` is
+dimensionless. Its null space is the functions linear along each line, toward which it shrinks, in
+place of a constant.
+
+```json
+{"kind": "network_roughness", "network": "EFF", "output": "EFFECT",
+ "lines": [{"input": "CRCL", "from": 30, "to": 100, "points": 21, "at": {"WT": 70}},
+           {"input": "WT", "from": 45, "to": 110, "points": 21}],
+ "tau": 0.3, "weight_sd": 3}
+```
+
+- **Lines.** Each line varies one input from `from` to `to` (in the input's unit); every other
+  input sits at its `at` value or, absent there, its center. Only second derivatives along the
+  lines are penalized; mixed partials are not. The integral is composite Simpson on `points` equally
+  spaced nodes (odd, at least 5), declared, since the rule changes the number.
+- **Coordinates and measure.** The factor's coordinates are the network's free weights, all on the
+  identity chart of the real line, where the natural and chart measures coincide; it declares no
+  `measure`. A held weight and a frozen constant enter at their values; a weight that fills two
+  slots sums both. A scalar or Gaussian factor on one of its weights is refused (one coordinate, one
+  factor): its ridge is `weight_sd`, inside the factor.
+- **Derivatives.** `t''` and its derivative in every weight at a node are one forward and one
+  reverse sweep of the network on a second-order jet in `u` (`mantra_model::networks::
+  transform_curvature`); a column of the exact Hessian is the same sweeps on a tangent of that jet
+  with the weights carried on it (`transform_curvature_along`). The metric (section 10) is the
+  Gauss-Newton part, `sum w_k J_k J_k^T / tau^2` plus the ridge's precision. Nothing is
+  approximated but the declared integral. A fitter that asks only for the value or gradient never
+  pays for the Hessian.
+- **Normalization and propriety.** A roughness has no known normalizer: its factor value is
+  recorded `normalized: false`, a value up to a constant, which moves no estimate. Without
+  `weight_sd` it is improper (a saturated unit has no roughness, so the weights can run to infinity
+  at no cost): the fit is marked improper, as under a `flat` factor, and the posterior samplers refuse
+  it by name. `mantra prior predictive` refuses any roughness factor (it has no exact draws), and
+  `mantra prior from-fit` never writes one.
+- **Uncertainty.** A report conditional on the weights (the network default) holds every weight,
+  where the factor is a constant.
+- **Parallel invariance.** The factor is evaluated serially, line by line, node by node and slot by
+  slot, outside every parallel region and likelihood cache;
+  `crates/mantra-fit/tests/network_parallel_invariance.rs` fits under it at 1, 2 and 8 threads to
+  the same bytes.
+
+`mantra-reference`'s `networks.rs` carries `(z, z', z'')` through the layers by hand with its own
+Simpson rule; production agrees with it to `1e-12` and with its central differences, and the
+mutations it is meant to catch (a trapezoid rule, no conversion to `u`, a held weight read as zero,
+a shared weight's second slot dropped) each fail a test. Whether a roughness removes Stage A's bias
+without its spread is `validation/neural_roughness`.
 
 ## References
 

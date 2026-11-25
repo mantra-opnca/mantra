@@ -317,7 +317,8 @@ What #103's evidence covers, and so what is claimed:
 | fits | `lbfgs`, `bfgs` and `rbfgs` at 31 and 33 weights, and `lbfgs` at 261 (which ran out its 3000-iteration budget); `rtr`, on the full closure, at 31 and 33 weights; RTR and RBFGS stop on the gradient test in every covariate fit, L-BFGS's `no_step` stops are at optima; a 33-weight dynamics network converges in 143 (RTR) to 1974 (L-BFGS) iterations | `validation/neural_prediction`, "Which optimizer fits these networks" |
 | parameters beside the network | their intervals, conditional on the weights, cover as the mechanistic model's do (31 weights, 200 subjects) | `validation/neural_calibration`, C1 |
 | prediction | held-out 90% prediction intervals within 0.02 of the truth's | `validation/neural_calibration`, C3 |
-| every network fit | byte-identical at 1, 2 and 8 threads, uncertainty report included | `crates/mantra-fit/tests/network_parallel_invariance.rs` |
+| scenarios | the same network written by hand is the same objective to the bit and reaches the same optimum; from weights tripled and CL at 12 every fit reaches the best optimum, but two of five run out the 3000-iteration budget there; with a variance at 4e-4 every fit stays finite and reports uncertainty (unqualified), all at the budget; a network feeding a nonlinear `generic_ode` fits by `network_reverse` and converges | `validation/neural_scenarios` |
+| every network fit | byte-identical at 1, 2 and 8 threads, uncertainty report included, under a weight or a roughness penalty | `crates/mantra-fit/tests/network_parallel_invariance.rs` |
 
 What is not claimed:
 
@@ -325,6 +326,13 @@ What is not claimed:
   for the penalized fit, not for the true curve: its spread was right and its coverage of the true
   typical clearance 8 to 36 of 40, because the penalty biases the curve
   (`validation/neural_calibration`, C2). No interval for a network's output is offered as calibrated.
+  The bias is the weight penalty's: no width or penalty SD removes it without doubling to sextupling
+  the spread over data sets (`validation/neural_scenarios`, Stage A). A penalty on the learned
+  function's curvature in place of its weights is the `network_roughness` population-prior factor
+  (`docs/population-priors.md` section 15).
+- **Extrapolation.** Trained on CRCL 30 to 100 mL/min, a network carries its last slope past the
+  training range where the truth flattens; its held-out error there exceeded the mechanistic model's
+  on four of five data sets (`validation/neural_scenarios`).
 - **The weights' uncertainty.** The default report is conditional on them and never qualified; the
   full information is refused above `FULL_CLOSURE_SUBJECT_BYTES_LIMIT`.
 - **One answer per data set.** The objective of an over-parameterized network has several optima

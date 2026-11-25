@@ -14311,6 +14311,50 @@
             "measure"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A roughness penalty on one network output (issue #103, `docs/population-priors.md`\nsection 15): `(1 / (2 tau^2))` times the integral of `(d2t/du2)^2` along each declared\nline, `u` the network's own input coordinate `(x - center) / scale` and `t` the output's\ntransform value (the output is `offset + scale * t`), so `tau` is dimensionless. Its\ncoordinates are the network's free weights (identity charts, where the natural and chart\nmeasures coincide). A roughness has no known normalizer: the factor is a value up to a\nconstant. `weight_sd` adds `normal(0, weight_sd)` on every free weight inside the same\nfactor; without it the prior is improper (a saturated unit has no roughness).",
+          "properties": {
+            "kind": {
+              "const": "network_roughness",
+              "type": "string"
+            },
+            "lines": {
+              "description": "The lines the curvature is integrated along; at least one.",
+              "items": {
+                "$ref": "#/$defs/RoughnessLine"
+              },
+              "type": "array"
+            },
+            "network": {
+              "type": "string"
+            },
+            "output": {
+              "description": "The output's id.",
+              "type": "string"
+            },
+            "tau": {
+              "description": "Finite and positive.",
+              "format": "double",
+              "type": "number"
+            },
+            "weight_sd": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "network",
+            "output",
+            "lines",
+            "tau"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -16257,6 +16301,42 @@
         "id",
         "scale",
         "effect"
+      ],
+      "type": "object"
+    },
+    "RoughnessLine": {
+      "additionalProperties": false,
+      "description": "One line of a roughness factor: input `input` from `from` to `to` (in the input's unit), every\nother input at its `at` value or, absent there, its center. The integral is composite Simpson\non `points` equally spaced nodes (odd, at least 5).",
+      "properties": {
+        "at": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "object"
+        },
+        "from": {
+          "format": "double",
+          "type": "number"
+        },
+        "input": {
+          "type": "string"
+        },
+        "points": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "to": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "input",
+        "from",
+        "to",
+        "points"
       ],
       "type": "object"
     },

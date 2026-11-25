@@ -96,14 +96,37 @@ fn weight_penalty(package: &ModelPackage) -> PopulationPriorDocument {
     .unwrap()
 }
 
-/// An L-BFGS fit under the weight penalty and its default uncertainty report (conditional on the
-/// weights), as bytes, at each thread count; the fit at one thread is returned for its own checks.
+/// A roughness penalty on the covariate example's network (issue #103): its output's curvature
+/// along both inputs, with a ridge on every weight.
+fn roughness_penalty() -> PopulationPriorDocument {
+    serde_json::from_value(json!({
+        "schema_version": "mantra.population-prior/v1alpha1",
+        "factors": [{"kind": "network_roughness", "network": "EFF", "output": "EFFECT",
+                     "lines": [{"input": "WT", "from": 45.0, "to": 100.0, "points": 9},
+                               {"input": "AGE", "from": 20.0, "to": 75.0, "points": 9}],
+                     "tau": 0.3, "weight_sd": 3.0}]
+    }))
+    .unwrap()
+}
+
+/// An L-BFGS fit under `prior` (the weight penalty by default) and its default uncertainty report
+/// (conditional on the weights), as bytes, at each thread count; the fit at one thread is
+/// returned for its own checks.
 fn invariant_fit(stem: &str, subjects: Option<usize>, max_iterations: usize) -> FitResult {
+    invariant_fit_under(stem, subjects, max_iterations, None)
+}
+
+fn invariant_fit_under(
+    stem: &str,
+    subjects: Option<usize>,
+    max_iterations: usize,
+    prior: Option<PopulationPriorDocument>,
+) -> FitResult {
     let (package, population) = fixture(stem, subjects);
     let plan = package.compile().unwrap();
     let config = FitConfig {
         max_iterations,
-        population_prior: Some(Box::new(weight_penalty(&package))),
+        population_prior: Some(Box::new(prior.unwrap_or_else(|| weight_penalty(&package)))),
         ..FitConfig::default()
     };
     let run = |policy: &RuntimePolicy| {
@@ -153,4 +176,15 @@ fn a_network_in_the_dynamics_fit_is_thread_invariant() {
         fit.gradient_realization,
         Some(GradientRealization::NetworkForward)
     );
+}
+
+#[test]
+fn a_covariate_network_fit_under_a_roughness_prior_is_thread_invariant() {
+    // The roughness factor is evaluated serially, outside every parallel region; a fit that reads
+    // it at every step must still give the same bytes at every thread count.
+    let fit = invariant_fit_under("neural_covariate", None, 12, Some(roughness_penalty()));
+    let record = fit.population_prior.as_ref().unwrap();
+    assert_eq!(record.factors[0].kind, "network_roughness");
+    assert!(!record.factors[0].normalized);
+    assert!(record.components.population_prior.is_finite());
 }

@@ -130,6 +130,147 @@ pub fn network_gradient(
     }
 }
 
+/// `(phi(z), phi'(z), phi''(z))`, each written from the activation's own formula.
+fn activation_second(kind: Activation, z: f64) -> (f64, f64, f64) {
+    match kind {
+        Activation::Identity => (z, 1.0, 0.0),
+        Activation::Tanh => {
+            let t = math::tanh(z);
+            (t, 1.0 - t * t, -2.0 * t * (1.0 - t * t))
+        }
+        Activation::Expit => {
+            let s = 1.0 / (1.0 + math::exp(-z));
+            (s, s * (1.0 - s), s * (1.0 - s) * (1.0 - 2.0 * s))
+        }
+        Activation::Softplus => {
+            let s = 1.0 / (1.0 + math::exp(-z));
+            (math::ln_1p(math::exp(z)), s, s * (1.0 - s))
+        }
+        Activation::Relu => panic!("relu is refused by the grammar"),
+    }
+}
+
+/// `d2t/du2` of output `output`'s transform value `t` (the output is `offset + scale * t`) along
+/// input `along`, at the inputs `inputs` in their own units, `u` that input's coordinate `(x -
+/// center) / scale`: the value and its first and second derivatives in `u` carried forward
+/// through every layer by the chain rule, written out by hand.
+pub fn transform_curvature(
+    network: &NetworkDeclaration,
+    parameters: &BTreeMap<SemanticId, f64>,
+    inputs: &[f64],
+    output: usize,
+    along: usize,
+) -> f64 {
+    assert_eq!(inputs.len(), network.inputs.len());
+    // (value, d/du, d2/du2) of every unit of the current layer.
+    let mut layers: Vec<Vec<(f64, f64, f64)>> = vec![network
+        .inputs
+        .iter()
+        .zip(inputs)
+        .enumerate()
+        .map(|(i, (declared, x))| {
+            (
+                (x - declared.center) / declared.scale,
+                if i == along { 1.0 } else { 0.0 },
+                0.0,
+            )
+        })
+        .collect()];
+    for layer in &network.layers {
+        let previous = layers.last().unwrap().clone();
+        let fan_in = previous.len();
+        let mut next = Vec::with_capacity(layer.width);
+        for j in 0..layer.width {
+            let mut z = (
+                layer.bias.get(j).map_or(0.0, |b| read(b, parameters)),
+                0.0,
+                0.0,
+            );
+            for (k, x) in previous.iter().enumerate() {
+                let w = read(&layer.weights[j * fan_in + k], parameters);
+                z = (z.0 + w * x.0, z.1 + w * x.1, z.2 + w * x.2);
+            }
+            let (h, d1, d2) = activation_second(layer.activation, z.0);
+            next.push((h, d1 * z.1, d2 * z.1 * z.1 + d1 * z.2));
+        }
+        if let Some(from) = layer.skip_from {
+            for (unit, skip) in next.iter_mut().zip(&layers[from]) {
+                *unit = (unit.0 + skip.0, unit.1 + skip.1, unit.2 + skip.2);
+            }
+        }
+        layers.push(next);
+    }
+    let raw = layers.last().unwrap()[output];
+    match network.outputs[output].transform {
+        OutputTransform::Identity => raw.2,
+        OutputTransform::Positive => {
+            let s = 1.0 / (1.0 + math::exp(-raw.0));
+            s * (1.0 - s) * raw.1 * raw.1 + s * raw.2
+        }
+    }
+}
+
+/// One line of [`network_roughness`]: input `input` from `from` to `to` in its unit on `points`
+/// nodes, every other input at `at[i]` (its unit) or, where `None`, its center.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RoughnessLine {
+    pub input: usize,
+    pub from: f64,
+    pub to: f64,
+    pub points: usize,
+    pub at: Vec<Option<f64>>,
+}
+
+/// `(1 / (2 tau^2)) sum_lines int (d2t/du2)^2 du` by composite Simpson in `u`, plus `sum_i
+/// (w_i^2 / (2 sd^2) + ln(sd sqrt(2 pi)))` over the free weights when `weight_sd` is given.
+pub fn network_roughness(
+    network: &NetworkDeclaration,
+    parameters: &BTreeMap<SemanticId, f64>,
+    free: &[SemanticId],
+    output: usize,
+    lines: &[RoughnessLine],
+    tau: f64,
+    weight_sd: Option<f64>,
+) -> f64 {
+    let mut integral = 0.0;
+    for line in lines {
+        let declared = &network.inputs[line.input];
+        let width = (line.to - line.from).abs() / declared.scale.abs();
+        let step = width / (line.points - 1) as f64;
+        let mut sum = 0.0;
+        for k in 0..line.points {
+            let x = line.from + (line.to - line.from) * k as f64 / (line.points - 1) as f64;
+            let inputs: Vec<f64> = (0..network.inputs.len())
+                .map(|i| {
+                    if i == line.input {
+                        x
+                    } else {
+                        line.at[i].unwrap_or(network.inputs[i].center)
+                    }
+                })
+                .collect();
+            let c = transform_curvature(network, parameters, &inputs, output, line.input);
+            let simpson = if k == 0 || k + 1 == line.points {
+                1.0
+            } else if k % 2 == 1 {
+                4.0
+            } else {
+                2.0
+            };
+            sum += simpson * c * c;
+        }
+        integral += sum * step / 3.0;
+    }
+    let mut value = integral / (2.0 * tau * tau);
+    if let Some(sd) = weight_sd {
+        for id in free {
+            let w = parameters[id];
+            value += w * w / (2.0 * sd * sd) + math::ln(sd * (2.0 * std::f64::consts::PI).sqrt());
+        }
+    }
+    value
+}
+
 /// The documented recipe, drawn independently: SHA-256 counter-mode uniforms keyed by
 /// `(seed, network, layer)`, four per block, each `((word >> 11) + 0.5) / 2^53`. Returns
 /// `(layer, is_bias, slot, value)` for every parameter slot in order.

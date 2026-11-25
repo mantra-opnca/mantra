@@ -722,6 +722,12 @@
   "neural-prediction-optimizers": {
    "class": "heavy"
   },
+  "neural-roughness": {
+   "class": "heavy"
+  },
+  "neural-scenarios": {
+   "class": "heavy"
+  },
   "newton-block-triangular-spike": {
    "class": "record"
   },

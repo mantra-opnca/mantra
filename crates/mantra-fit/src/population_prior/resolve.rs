@@ -117,6 +117,10 @@ pub(crate) enum ResolvedFactor {
         measure: PriorMeasure,
         target: FlatTarget,
     },
+    NetworkRoughness {
+        addresses: Vec<PriorAddress>,
+        roughness: Box<super::roughness::ResolvedRoughness>,
+    },
 }
 
 /// What a `flat` factor covers.
@@ -135,7 +139,8 @@ impl ResolvedFactor {
             Self::Scalar { address, .. } => vec![*address],
             Self::Gaussian { addresses, .. }
             | Self::InverseWishart { addresses, .. }
-            | Self::Flat { addresses, .. } => addresses.clone(),
+            | Self::Flat { addresses, .. }
+            | Self::NetworkRoughness { addresses, .. } => addresses.clone(),
         }
     }
 }
@@ -618,7 +623,11 @@ impl ResolvedPopulationPrior {
                     )));
                 }
             }
-            improper |= matches!(resolved, ResolvedFactor::Flat { .. });
+            improper |= match &resolved {
+                ResolvedFactor::Flat { .. } => true,
+                ResolvedFactor::NetworkRoughness { roughness, .. } => roughness.weight_sd.is_none(),
+                _ => false,
+            };
             factors.push(resolved);
             labels.push(label);
             coordinate_labels.push(coordinates);
@@ -849,6 +858,135 @@ impl ResolvedPopulationPrior {
                     coordinates,
                 ))
             }
+            PopulationPriorFactor::NetworkRoughness {
+                network,
+                output,
+                lines,
+                tau,
+                weight_sd,
+            } => network_roughness(plan, network, output, lines, *tau, *weight_sd),
         }
     }
+}
+
+/// A roughness factor against `plan`: the network, output and inputs named, every slot read from
+/// a free coordinate, a held weight's value or a constant, and each line's Simpson nodes in the
+/// network's own input coordinates.
+fn network_roughness(
+    plan: &ExecutableModelPlan,
+    network: &str,
+    output: &str,
+    lines: &[super::document::RoughnessLine],
+    tau: f64,
+    weight_sd: Option<f64>,
+) -> Result<(ResolvedFactor, String, Vec<String>)> {
+    use super::roughness::{simpson, ResolvedRoughness, RoughnessNode, SlotSource};
+    use mantra_model::networks::WeightSlot;
+    let declaration = plan
+        .model
+        .networks
+        .iter()
+        .find(|declared| declared.id.0 == network)
+        .ok_or_else(|| refused(format!("the model declares no network `{network}`")))?;
+    let output_index = declaration
+        .outputs
+        .iter()
+        .position(|declared| declared.id.0 == output)
+        .ok_or_else(|| refused(format!("network `{network}` has no output `{output}`")))?;
+    let input_index = |name: &str| {
+        declaration
+            .inputs
+            .iter()
+            .position(|input| input.id.0 == name)
+            .ok_or_else(|| refused(format!("network `{network}` has no input `{name}`")))
+    };
+    let mut addresses = Vec::new();
+    let mut labels = Vec::new();
+    let mut coordinate_of: BTreeMap<String, usize> = BTreeMap::new();
+    let mut held = 0usize;
+    let mut held_value: BTreeMap<String, f64> = BTreeMap::new();
+    for id in declaration.parameters() {
+        if plan.held_fixed_parameter_ids.contains(&id) {
+            let value = plan
+                .model
+                .parameters
+                .iter()
+                .find(|parameter| parameter.id == id)
+                .map(|parameter| parameter.value)
+                .expect("a held weight is a parameter");
+            held_value.insert(id.0.clone(), value);
+            held += 1;
+            continue;
+        }
+        let slot = parameter_slot(plan, &id.0)?;
+        if slot.chart != ParameterDomain::Real {
+            return Err(refused(format!(
+                "weight `{}` is not on the identity chart of the real line",
+                id.0
+            )));
+        }
+        coordinate_of.insert(id.0.clone(), addresses.len());
+        addresses.push(slot.address);
+        labels.push(slot.label);
+    }
+    let slots: Vec<SlotSource> = declaration
+        .layers
+        .iter()
+        .flat_map(|layer| layer.weights.iter().chain(&layer.bias))
+        .map(|slot| match slot {
+            WeightSlot::Constant(value) => SlotSource::Value(*value),
+            WeightSlot::Parameter(id) => match coordinate_of.get(&id.0) {
+                Some(&index) => SlotSource::Coordinate(index),
+                None => SlotSource::Value(held_value[&id.0]),
+            },
+        })
+        .collect();
+    let mut nodes = Vec::new();
+    for line in lines {
+        let along = input_index(&line.input)?;
+        let mut base = vec![0.0; declaration.inputs.len()];
+        for (name, value) in &line.at {
+            let index = input_index(name)?;
+            let input = &declaration.inputs[index];
+            base[index] = (value - input.center) / input.scale;
+        }
+        let input = &declaration.inputs[along];
+        let (a, b) = (
+            (line.from - input.center) / input.scale,
+            (line.to - input.center) / input.scale,
+        );
+        // A negative input scale reverses the interval in `u`; the integral is over its length.
+        let (a, b) = (a.min(b), a.max(b));
+        for (u, weight) in simpson(a, b, line.points) {
+            let mut coordinates = base.clone();
+            coordinates[along] = u;
+            nodes.push(RoughnessNode {
+                coordinates,
+                along,
+                weight,
+            });
+        }
+    }
+    Ok((
+        ResolvedFactor::NetworkRoughness {
+            addresses,
+            roughness: Box::new(ResolvedRoughness {
+                network: declaration.clone(),
+                output: output_index,
+                slots,
+                nodes,
+                lines: lines.len(),
+                held,
+                tau,
+                weight_sd,
+            }),
+        },
+        format!(
+            "network_roughness({network}.{output}, tau {tau}{})",
+            weight_sd
+                .map(|sd| format!(", weight_sd {sd}"))
+                .unwrap_or_default()
+        ),
+        labels,
+    ))
 }

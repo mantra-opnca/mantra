@@ -1,0 +1,40 @@
+{
+ "schema": "mantra.neural-roughness-predeclaration/v1",
+ "issue": 103,
+ "declared": "2026-11-24",
+ "question": "Stage B of the roughness-penalty question: does a penalty on the learned function's curvature (the network_roughness population-prior factor, docs/population-priors.md section 15) remove the learned typical clearance's bias that every weight penalty in Stage A (validation/neural_scenarios) left, without the spread a loose weight penalty pays for it?",
+ "stage_a": "validation/neural_scenarios, recorded at 79685be9: no width (3, 5, 10) and no weight-penalty SD (0.1, 0.3, 1, 3, none) was unbiased and steady; a tight penalty left 30 to 55% bias at CRCL 20 and the corner subject at every width, and a loose one removed it at two to six times the mechanistic model's spread. The mechanistic model's own worst SD was 11.0%, above Stage A's absolute 10% bound.",
+ "scenario": "validation/neural_scenarios' Stage A scenario unchanged: the truth, the 200-subject training designs of seeds 5000 + r (r = 1..20), the network (one tanh hidden layer, a positive output, glorot_uniform seed 1, output gain 0.01) and the mechanistic model, built by the same functions of validation/scripts/neural_scenarios_evidence.py",
+ "fits": {
+  "optimizer": "lbfgs",
+  "max_iterations": 3000,
+  "threads": 3,
+  "concurrent_fits": 4,
+  "timeout_seconds": 1800,
+  "memory_budget_bytes": 4294967296,
+  "uncertainty": "none (point fits)",
+  "stops": "every stop is recorded; a fit that failed or ran out of time stays in its arm's denominator"
+ },
+ "arms": {
+  "mechanistic": "the truth's form, no prior; the comparator of the steadiness bound",
+  "weight_penalty": "normal(0, 3) on every weight's chart (Stage A's least biased weight penalty), at widths 3, 5 and 10: the tau = infinity end of the roughness arms, rerun at this revision",
+  "roughness": "network_roughness on EFFECT with tau in {0.03, 0.1, 0.3, 1} and weight_sd 3, at widths 3, 5 and 10"
+ },
+ "widths": [3, 5, 10],
+ "tau": [0.03, 0.1, 0.3, 1.0],
+ "weight_sd": 3.0,
+ "lines": "one per input (WT 45 to 115 kg, AGE 20 to 85 a, CRCL 15 to 150 mL/min, ALB 28 to 50 g/L, the training ranges), every other input at its center, 21 Simpson nodes each",
+ "data_sets": 20,
+ "grid": "neural_calibration_evidence.GRID (WT 50, 70, 100 by CRCL 20, 60, 130, and the corner subject), as in Stage A",
+ "measures": "per arm and grid point: mean of (fit / truth - 1) over the 20 data sets, its standard error (SD / sqrt(20)) and SD; failed or timed-out fits counted",
+ "decision": {
+  "unbiased": "Stage A's rule: every fit ok and, at every grid point, |mean bias| <= 2 SE or <= 5%",
+  "steady": "at every grid point, the SD over data sets at most 1.5 times the mechanistic model's SD at that point (owner's choice, 2026-11-24). It replaces Stage A's absolute 10% because Stage A showed that bound unmet by the truth's own form; Stage A's verdict stands as recorded.",
+  "answer": "an arm answers when it is unbiased and steady. If one does, docs/neural-networks.md records the smallest such tau at each width as the recommended penalty. If none does, the negative result is recorded and #103 builds no further factor."
+ },
+ "gates": {
+  "R0": "the factor's value (mantra prior check, without its ridge) at each roughness arm's first data set's fitted weights equals an independent NumPy computation (network_eval.py's forward map, central second differences in u extrapolated by Richardson, its own Simpson) within 1e-5 relative",
+  "R1": "every fit of every arm ends with a finite objective (failures counted, none dropped)"
+ },
+ "figures": "the learned typical clearance against CRCL (WT 70) by tau and width, median and 5-95% band over data sets, with the mechanistic and weight-penalty fits; worst bias and worst SD over the grid against tau with both comparators"
+}

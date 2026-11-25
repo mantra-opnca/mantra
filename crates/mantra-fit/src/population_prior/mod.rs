@@ -16,6 +16,7 @@ pub mod posterior;
 pub mod predictive;
 pub mod record;
 pub(crate) mod resolve;
+pub(crate) mod roughness;
 pub(crate) mod sampling;
 #[cfg(test)]
 mod tests;
@@ -29,7 +30,7 @@ pub use conversion::{
 pub use document::{
     HistoricalSe, HistoricalSeReading, InverseWishartInput, NormalDispersion,
     PopulationPriorDocument, PopulationPriorFactor, PriorInterval, PriorMeasure, PriorSupport,
-    ScalarFamily, StudentTDispersion, POPULATION_PRIOR_SCHEMA,
+    RoughnessLine, ScalarFamily, StudentTDispersion, POPULATION_PRIOR_SCHEMA,
 };
 pub use inverse_wishart::InverseWishartSummaries;
 pub use posterior::{PosteriorLocalReport, LIKELIHOOD_METRIC_AT_POPULATION_PRIOR_MODE};

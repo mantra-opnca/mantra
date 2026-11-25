@@ -141,6 +141,14 @@
   ]
  },
  {
+  "script": "render_neural_roughness.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/neural_roughness/reports/neural_roughness.json"
+  ]
+ },
+ {
   "script": "render_neural_scenarios.py",
   "args": [],
   "write": true,

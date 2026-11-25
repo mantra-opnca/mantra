@@ -973,12 +973,46 @@ pub fn output_slot_derivatives<T: crate::DualNumber>(
     Ok((outputs, by_slot))
 }
 
+/// A weight as the sweeps read it: a number (every likelihood path), or a value on the sweep's
+/// own carrier, so a derivative along the weights rides through the same arithmetic (the
+/// roughness prior's exact Hessian, issue #103). A number multiplies by `scale`, so every caller
+/// that reads numbers computes what it computed before this trait existed, to the bit.
+pub(crate) trait SweepWeight<T: crate::DualNumber> {
+    /// `w * x`.
+    fn times(&self, x: &T) -> T;
+    /// `w` on the carrier of width `dimension`.
+    fn lifted(&self, dimension: usize) -> T;
+}
+
+impl<T: crate::DualNumber> SweepWeight<T> for f64 {
+    fn times(&self, x: &T) -> T {
+        x.scale(*self)
+    }
+
+    fn lifted(&self, dimension: usize) -> T {
+        T::constant(*self, dimension)
+    }
+}
+
+/// A weight held on the sweep's carrier.
+struct CarriedWeight<T>(T);
+
+impl<T: crate::DualNumber> SweepWeight<T> for CarriedWeight<T> {
+    fn times(&self, x: &T) -> T {
+        x.multiply(&self.0)
+    }
+
+    fn lifted(&self, _dimension: usize) -> T {
+        self.0.clone()
+    }
+}
+
 /// A forward sweep: every layer's values (`[0]` the coordinates) and each layer's activation
 /// derivative at its pre-activations. `weight(s)` reads slot `s` in the documented order.
 #[allow(clippy::type_complexity)]
-fn forward_sweep<T: crate::DualNumber>(
+fn forward_sweep<T: crate::DualNumber, W: SweepWeight<T>>(
     network: &NetworkDeclaration,
-    weight: &impl Fn(usize) -> f64,
+    weight: &impl Fn(usize) -> W,
     coordinates: &[T],
 ) -> Result<(Vec<Vec<T>>, Vec<Vec<T>>)> {
     if coordinates.len() != network.inputs.len() {
@@ -999,10 +1033,10 @@ fn forward_sweep<T: crate::DualNumber>(
             let mut z = if layer.bias.is_empty() {
                 T::constant(0.0, dimension)
             } else {
-                T::constant(weight(bias_offset + j), dimension)
+                weight(bias_offset + j).lifted(dimension)
             };
             for (k, x) in previous.iter().enumerate() {
-                z = z.add_owned(&x.scale(weight(offset + j * fan_in + k)));
+                z = z.add_owned(&weight(offset + j * fan_in + k).times(x));
             }
             let (h, d) = match layer.activation {
                 Activation::Identity => (z, one.clone()),
@@ -1077,9 +1111,9 @@ pub(crate) fn network_outputs<T: crate::DualNumber>(
 /// The network forward realization (issue #103, `network_fusion`) reads both on a carrier of the
 /// random effects.
 #[allow(clippy::type_complexity)]
-pub(crate) fn output_and_input_derivatives<T: crate::DualNumber>(
+pub(crate) fn output_and_input_derivatives<T: crate::DualNumber, W: SweepWeight<T>>(
     network: &NetworkDeclaration,
-    weight: impl Fn(usize) -> f64,
+    weight: impl Fn(usize) -> W,
     coordinates: &[T],
 ) -> Result<(Vec<T>, Vec<Vec<T>>, Vec<Vec<T>>)> {
     let (values, slopes) = forward_sweep(network, &weight, coordinates)?;
@@ -1130,8 +1164,8 @@ pub(crate) fn output_and_input_derivatives<T: crate::DualNumber>(
                 let dz = upstream[j].multiply(&slopes[index][j]);
                 for kk in 0..fan_in {
                     slots[j * fan_in + kk] = dz.multiply(&values[index][kk]);
-                    adjoint[index][kk] =
-                        adjoint[index][kk].add(&dz.scale(weight(offsets[index] + j * fan_in + kk)));
+                    adjoint[index][kk] = adjoint[index][kk]
+                        .add(&weight(offsets[index] + j * fan_in + kk).times(&dz));
                 }
                 if !layer.bias.is_empty() {
                     slots[layer.weights.len() + j] = dz;
@@ -1146,6 +1180,110 @@ pub(crate) fn output_and_input_derivatives<T: crate::DualNumber>(
         by_input.push(adjoint.swap_remove(0));
     }
     Ok((outputs, derivatives, by_input))
+}
+
+/// The input coordinates of one node of a curvature line: every input at `coordinates[i]`, the
+/// line's input `along` seeded as the one direction of a second-order jet.
+fn line_node(coordinates: &[f64], along: usize) -> Vec<crate::SecondOrderFixed<1>> {
+    coordinates
+        .iter()
+        .enumerate()
+        .map(|(i, &u)| crate::SecondOrderFixed {
+            value: u,
+            gradient: [if i == along { 1.0 } else { 0.0 }],
+            hessian: [[0.0]],
+        })
+        .collect()
+}
+
+/// Checks a curvature request's indices and coordinates.
+fn check_curvature(
+    network: &NetworkDeclaration,
+    output: usize,
+    along: usize,
+    coordinates: &[f64],
+) -> Result<f64> {
+    if output >= network.outputs.len() || along >= network.inputs.len() {
+        return Err(invalid(
+            &network.id,
+            "a curvature names an output or input it does not have",
+        ));
+    }
+    if coordinates.len() != network.inputs.len() {
+        return Err(invalid(&network.id, "coordinates do not match the inputs"));
+    }
+    let scale = network.outputs[output].scale;
+    if !(scale.is_finite() && scale != 0.0) {
+        return Err(invalid(
+            &network.id,
+            "an output's scale must be finite and nonzero",
+        ));
+    }
+    Ok(scale)
+}
+
+/// The curvature of output `output`'s transform value `t` (the output is `offset + scale * t`)
+/// along input coordinate `along` at the input coordinates `coordinates` (already `(x - center) /
+/// scale`): `d2t/du2`, and its derivative with respect to every slot's value in the documented
+/// order. One forward sweep and one reverse sweep on a second-order jet in `u`, so both are
+/// exact. The roughness prior's value and gradient read it (issue #103).
+pub fn transform_curvature(
+    network: &NetworkDeclaration,
+    weight: impl Fn(usize) -> f64,
+    output: usize,
+    along: usize,
+    coordinates: &[f64],
+) -> Result<(f64, Vec<f64>)> {
+    let scale = check_curvature(network, output, along, coordinates)?;
+    let node = line_node(coordinates, along);
+    let (outputs, by_slot, _) = output_and_input_derivatives(network, weight, &node)?;
+    Ok((
+        outputs[output].hessian[0][0] / scale,
+        by_slot[output]
+            .iter()
+            .map(|d| d.hessian[0][0] / scale)
+            .collect(),
+    ))
+}
+
+/// [`transform_curvature`] and its derivative along the slot direction `direction` (one entry
+/// per slot): `(d2t/du2, its slot gradient, the direction's derivative of that gradient)`, the
+/// last a column of the exact Hessian of `d2t/du2` in the slots, by the same sweeps on a tangent
+/// of the jet with every weight carried on it.
+#[allow(clippy::type_complexity)]
+pub fn transform_curvature_along(
+    network: &NetworkDeclaration,
+    weight: impl Fn(usize) -> f64,
+    direction: &[f64],
+    output: usize,
+    along: usize,
+    coordinates: &[f64],
+) -> Result<(f64, Vec<f64>, Vec<f64>)> {
+    let scale = check_curvature(network, output, along, coordinates)?;
+    let node: Vec<crate::tangent::Tangent<crate::SecondOrderFixed<1>>> =
+        line_node(coordinates, along)
+            .into_iter()
+            .map(crate::tangent::Tangent::fixed)
+            .collect();
+    let lift = |value: f64| <crate::SecondOrderFixed<1> as crate::DualNumber>::constant(value, 1);
+    let carried = |slot: usize| {
+        CarriedWeight(crate::tangent::Tangent::new(
+            lift(weight(slot)),
+            lift(direction.get(slot).copied().unwrap_or(0.0)),
+        ))
+    };
+    let (outputs, by_slot, _) = output_and_input_derivatives(network, carried, &node)?;
+    Ok((
+        outputs[output].value.hessian[0][0] / scale,
+        by_slot[output]
+            .iter()
+            .map(|d| d.value.hessian[0][0] / scale)
+            .collect(),
+        by_slot[output]
+            .iter()
+            .map(|d| d.tangent.hessian[0][0] / scale)
+            .collect(),
+    ))
 }
 
 /// Why a plan's networks cannot take the `network_reverse` gradient (issue #103), by name.

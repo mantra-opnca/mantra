@@ -2996,6 +2996,15 @@ neural-scenarios:
     python3 validation/scripts/neural_scenarios_evidence.py
     python3 validation/scripts/render_neural_scenarios.py .
 
+# Issue #103: Stage B of the roughness-penalty question, as validation/neural_roughness/predeclared.json
+# declares it: the learned curve's bias and spread under the network_roughness prior factor, by tau and
+# width, beside the mechanistic model and the weight penalty. About an hour; `--preview` is a reduced
+# look into target/.
+neural-roughness:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/neural_roughness_evidence.py
+    python3 validation/scripts/render_neural_roughness.py .
+
 # Issue #103: what fitted networks predict, as validation/neural_prediction/predeclared.json declares
 # it: a covariate network against the truth by initialization, penalty, sample size and variability,
 # and a network in a generic_ode right-hand side with held-out and extrapolation predictions. About

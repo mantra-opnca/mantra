@@ -9,6 +9,7 @@
 //! parameters alone, added once, outside every likelihood routine (and every cache of one).
 
 use super::resolve::{ResolvedFactor, ResolvedPopulationPrior};
+pub(super) use super::roughness::Need;
 use crate::{CoordinateLayout, JointCoordinates};
 use mantra_model::ExecutableModelPlan;
 use mantra_types::{MantraError, Result};
@@ -47,7 +48,9 @@ pub(crate) struct BoundPopulationPrior {
     dimension: usize,
 }
 
-pub(super) fn local_term(factor: &ResolvedFactor, x: &[f64]) -> Result<LocalTerm> {
+/// One factor's terms at its own coordinates `x`. `need` says what the caller reads; every factor
+/// but a network roughness computes all four at no real cost and ignores it.
+pub(super) fn local_term(factor: &ResolvedFactor, x: &[f64], need: Need) -> Result<LocalTerm> {
     Ok(match factor {
         ResolvedFactor::Scalar {
             variable, density, ..
@@ -105,6 +108,15 @@ pub(super) fn local_term(factor: &ResolvedFactor, x: &[f64]) -> Result<LocalTerm
                 gradient,
                 hessian,
                 metric: density.metric(x),
+            }
+        }
+        ResolvedFactor::NetworkRoughness { roughness, .. } => {
+            let term = roughness.term(x, need)?;
+            LocalTerm {
+                value: term.value,
+                gradient: term.gradient,
+                hessian: term.hessian,
+                metric: term.metric,
             }
         }
         ResolvedFactor::Flat { addresses, .. } => {
@@ -196,7 +208,9 @@ impl BoundPopulationPrior {
     pub(crate) fn factor_values(&self, x: &[f64]) -> Result<Vec<f64>> {
         self.check(x)?;
         (0..self.indices.len())
-            .map(|f| Ok(local_term(&self.resolved.factors[f], &self.gather(f, x))?.value))
+            .map(|f| {
+                Ok(local_term(&self.resolved.factors[f], &self.gather(f, x), Need::Value)?.value)
+            })
             .collect()
     }
 
@@ -218,7 +232,7 @@ impl BoundPopulationPrior {
             hessian: vec![vec![0.0; n]; n],
         };
         for (f, factor_indices) in self.indices.iter().enumerate() {
-            let local = local_term(&self.resolved.factors[f], &self.gather(f, x))?;
+            let local = local_term(&self.resolved.factors[f], &self.gather(f, x), Need::Hessian)?;
             term.value += local.value;
             for (a, &i) in factor_indices.iter().enumerate() {
                 term.gradient[i] += local.gradient[a];
@@ -234,7 +248,11 @@ impl BoundPopulationPrior {
     pub(crate) fn add_gradient(&self, x: &[f64], gradient: &mut [f64]) -> Result<()> {
         self.check(x)?;
         for (f, factor_indices) in self.indices.iter().enumerate() {
-            let local = local_term(&self.resolved.factors[f], &self.gather(f, x))?;
+            let local = local_term(
+                &self.resolved.factors[f],
+                &self.gather(f, x),
+                Need::Gradient,
+            )?;
             for (a, &i) in factor_indices.iter().enumerate() {
                 gradient[i] += local.gradient[a];
             }
@@ -244,25 +262,26 @@ impl BoundPopulationPrior {
 
     /// Adds the exact Hessian of `-log pi` at `x` to `hessian`.
     pub(crate) fn add_hessian(&self, x: &[f64], hessian: &mut [Vec<f64>]) -> Result<()> {
-        self.add_local(x, hessian, |local| &local.hessian)
+        self.add_local(x, hessian, Need::Hessian, |local| &local.hessian)
     }
 
     /// Adds the prior's positive semidefinite metric contribution at `x` to `metric`: a Gaussian's
     /// precision pulled back by the chart, a scalar's `p'^2 [h]_+`, an inverse-Wishart's
     /// affine-invariant metric (`docs/population-priors.md` section 10).
     pub(crate) fn add_metric(&self, x: &[f64], metric: &mut [Vec<f64>]) -> Result<()> {
-        self.add_local(x, metric, |local| &local.metric)
+        self.add_local(x, metric, Need::Metric, |local| &local.metric)
     }
 
     fn add_local(
         &self,
         x: &[f64],
         target: &mut [Vec<f64>],
+        need: Need,
         pick: impl Fn(&LocalTerm) -> &Vec<Vec<f64>>,
     ) -> Result<()> {
         self.check(x)?;
         for (f, factor_indices) in self.indices.iter().enumerate() {
-            let local = local_term(&self.resolved.factors[f], &self.gather(f, x))?;
+            let local = local_term(&self.resolved.factors[f], &self.gather(f, x), need)?;
             let matrix = pick(&local);
             for (a, &i) in factor_indices.iter().enumerate() {
                 for (b, &j) in factor_indices.iter().enumerate() {
