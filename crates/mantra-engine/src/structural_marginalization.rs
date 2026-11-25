@@ -318,7 +318,7 @@ mod tests {
                         plan.endpoint_residual(prediction.endpoint),
                     )
                     .unwrap()
-                    .map(|(nll, _, _)| nll)
+                    .map(|(nll, ..)| nll)
                 })
                 .sum()
         };

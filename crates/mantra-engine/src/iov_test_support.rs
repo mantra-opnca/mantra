@@ -484,7 +484,7 @@ pub(crate) fn data_nll(
         .filter_map(|prediction| {
             record_nll_derivatives(prediction, plan.endpoint_residual(prediction.endpoint))
                 .unwrap()
-                .map(|(nll, _, _)| nll)
+                .map(|(nll, ..)| nll)
         })
         .sum()
 }

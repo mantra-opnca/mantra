@@ -87,12 +87,31 @@ pub fn evaluate_custom_nll(
 /// Uses 1-dimensional `SecondOrderDual` forward-mode AD:
 /// - `d1 = d(nll)/d(pred)`
 /// - `d2 = d²(nll)/d(pred)²`
+///
+/// These are derivatives in the prediction itself, which overflow where the prediction is tiny
+/// (a Poisson record's `y / lambda^2`) although the value is finite; a caller that composes them
+/// with the prediction's sensitivities takes [`evaluate_custom_nll_derivatives_in_units`].
 pub fn evaluate_custom_nll_derivatives(
     prediction: &Prediction,
     custom: &CompiledCustomLikelihood,
 ) -> Result<(f64, f64, f64)> {
+    evaluate_custom_nll_derivatives_in_units(prediction, custom, 1.0)
+}
+
+/// [`evaluate_custom_nll_derivatives`] with respect to `u = prediction / scale` (issue #356):
+/// `d1 = scale d(nll)/d(pred)`, `d2 = scale^2 d²(nll)/d(pred)²`, for `scale` a power of two
+/// ([`mantra_model::binary_scale::binary_scale`] of the prediction). A caller composes them with
+/// the prediction's sensitivities divided by `scale`. In units of one this is the derivative in the
+/// prediction, bit for bit; in the prediction's own binary units it is finite wherever the
+/// prediction's scale cancels, as it does in `y / lambda^2` composed with `d lambda`.
+pub fn evaluate_custom_nll_derivatives_in_units(
+    prediction: &Prediction,
+    custom: &CompiledCustomLikelihood,
+    scale: f64,
+) -> Result<(f64, f64, f64)> {
     refuse_uncarried_state(prediction)?;
-    let pred_dual = second_order_variable(prediction.prediction, 0, 1);
+    let mut pred_dual = second_order_variable(prediction.prediction, 0, 1);
+    pred_dual.gradient[0] = scale;
     let mut params = BTreeMap::new();
     for (id, &val) in custom.parameter_ids.iter().zip(&custom.parameter_values) {
         params.insert(id.clone(), SecondOrderDual::constant(val, 1));
@@ -113,10 +132,22 @@ pub fn evaluate_custom_nll_joint_derivatives(
     prediction: &Prediction,
     custom: &CompiledCustomLikelihood,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    evaluate_custom_nll_joint_derivatives_in_units(prediction, custom, 1.0)
+}
+
+/// [`evaluate_custom_nll_joint_derivatives`] with index 0 the coordinate `u = prediction / scale`
+/// (issue #356), as [`evaluate_custom_nll_derivatives_in_units`]; the residual coordinates are
+/// unchanged.
+pub fn evaluate_custom_nll_joint_derivatives_in_units(
+    prediction: &Prediction,
+    custom: &CompiledCustomLikelihood,
+    scale: f64,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     refuse_uncarried_state(prediction)?;
     let r = custom.parameter_ids.len();
     let dim = 1 + r;
-    let pred_dual = second_order_variable(prediction.prediction, 0, dim);
+    let mut pred_dual = second_order_variable(prediction.prediction, 0, dim);
+    pred_dual.gradient[0] = scale;
     let mut params = BTreeMap::new();
     for (k, (id, &val)) in custom
         .parameter_ids

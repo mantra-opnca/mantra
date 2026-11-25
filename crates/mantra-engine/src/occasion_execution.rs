@@ -1996,19 +1996,21 @@ pub(crate) fn occasion_aware_observation_gradient_hessian_and_period(
             if crate::hidden_markov::is_hidden_markov(residual) {
                 continue;
             }
-            let Some((record_nll, d1, d2)) =
+            let Some((record_nll, d1, d2, scale)) =
                 record_nll_derivatives(&sensitivity.prediction, residual)?
             else {
                 continue;
             };
             observation_nll_val += record_nll;
             endpoints.record(endpoint_idx, record_nll);
+            // The sensitivities in the units the record's derivatives are held in (issue #356).
+            let eta_gradient = crate::in_record_units(&sensitivity.eta_gradient, scale);
+            let eta_hessian = crate::rows_in_record_units(&sensitivity.eta_hessian, scale);
             for i in 0..n {
-                gradient[i] += d1 * sensitivity.eta_gradient[i];
+                gradient[i] += d1 * eta_gradient[i];
                 for j in 0..n {
-                    hessian[i][j] += d2
-                        * (sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j])
-                        + d1 * sensitivity.eta_hessian[i][j];
+                    hessian[i][j] +=
+                        d2 * (eta_gradient[i] * eta_gradient[j]) + d1 * eta_hessian[i][j];
                 }
             }
             continue;
@@ -2039,13 +2041,16 @@ a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)"
         if crate::hidden_markov::is_hidden_markov(&residual) {
             continue;
         }
-        let Some((record_nll, joint_gradient, joint_hessian)) =
+        let Some((record_nll, joint_gradient, joint_hessian, scale)) =
             crate::record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
         else {
             continue;
         };
         observation_nll_val += record_nll;
         endpoints.record(endpoint_idx, record_nll);
+        // The sensitivities in the units the record's derivatives are held in (issue #356).
+        let eta_gradient = crate::in_record_units(&sensitivity.eta_gradient, scale);
+        let eta_hessian = crate::rows_in_record_units(&sensitivity.eta_hessian, scale);
         let effects: Vec<(usize, f64)> = bindings
             .iter()
             .map(|b| (b.scale_index, residual.scale_value(b.scale_index)))
@@ -2056,11 +2061,10 @@ a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)"
             &effects,
         );
         for i in 0..n {
-            gradient[i] += g[0] * sensitivity.eta_gradient[i];
+            gradient[i] += g[0] * eta_gradient[i];
             for j in 0..n {
-                hessian[i][j] += h[0][0]
-                    * (sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j])
-                    + g[0] * sensitivity.eta_hessian[i][j];
+                hessian[i][j] +=
+                    h[0][0] * (eta_gradient[i] * eta_gradient[j]) + g[0] * eta_hessian[i][j];
             }
         }
         let latent_index_for = |level: ResidualEffectLevel, effect_index: usize| -> usize {
@@ -2077,7 +2081,7 @@ a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)"
             let k = latent_index_for(binding.level.clone(), binding.effect_index);
             gradient[k] += g[1 + t];
             for i in 0..n {
-                let cross = h[0][1 + t] * sensitivity.eta_gradient[i];
+                let cross = h[0][1 + t] * eta_gradient[i];
                 hessian[i][k] += cross;
                 hessian[k][i] += cross;
             }
@@ -2361,14 +2365,15 @@ not support a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)
             }
             continue;
         }
-        let Some((record_nll, local_gradient, local_hessian)) =
+        let Some((record_nll, local_gradient, local_hessian, scale)) =
             crate::record_nll_joint_derivatives(&record.prediction, &residual)?
         else {
             continue;
         };
         observation_nll_val += record_nll;
-        let g = &record.dual.gradient;
-        let h = &record.dual.hessian;
+        // The sensitivities in the units the record's derivatives are held in (issue #356).
+        let g = &*crate::in_record_units(&record.dual.gradient, scale);
+        let h = &*crate::square_in_record_units(&record.dual.hessian, scale);
         for i in 0..(p + n_latent) {
             gradient[struct_index(i)] += local_gradient[0] * g[i];
             for j in 0..(p + n_latent) {
@@ -2713,15 +2718,16 @@ yet"
             }
             continue;
         }
-        let Some((record_nll, local_gradient, local_hessian)) =
+        let Some((record_nll, local_gradient, local_hessian, scale)) =
             crate::record_nll_joint_derivatives(&record.prediction, &residual)?
         else {
             continue;
         };
         observation_nll_val += record_nll;
         endpoints.record(endpoint_idx, record_nll);
-        let g = &record.dual.gradient;
-        let h = &record.dual.hessian;
+        // The sensitivities in the units the record's derivatives are held in (issue #356).
+        let g = &*crate::in_record_units(&record.dual.gradient, scale);
+        let h = &*crate::square_in_record_units(&record.dual.hessian, scale);
         for i in 0..pq {
             gradient[struct_index(i)] += local_gradient[0] * g[i];
             for j in 0..pq {
@@ -4456,12 +4462,15 @@ pub(crate) fn subject_occasion_aware_screening_inputs_with_period(
         {
             *cell += weight * g * g;
         }
-        let Some((_, d1, _)) =
+        let Some((_, d1, _, scale)) =
             record_nll_derivatives(prediction, model.endpoint_residual(prediction.endpoint))?
         else {
             continue;
         };
-        for (cell, g) in gradient.iter_mut().zip(&sensitivity.eta_gradient) {
+        for (cell, g) in gradient
+            .iter_mut()
+            .zip(crate::in_record_units(&sensitivity.eta_gradient, scale).iter())
+        {
             *cell += d1 * g;
         }
     }
@@ -5395,7 +5404,7 @@ mod tests {
                 .filter_map(|prediction| {
                     record_nll_derivatives(prediction, plan.endpoint_residual(prediction.endpoint))
                         .unwrap()
-                        .map(|(nll, _, _)| nll)
+                        .map(|(nll, ..)| nll)
                 })
                 .sum()
         };

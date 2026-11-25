@@ -3385,14 +3385,14 @@ pub fn conditional_nll_directional_derivative(
             }
             continue;
         }
-        let Some((_, local_gradient, _)) =
+        let Some((_, local_gradient, _, scale)) =
             record_nll_joint_derivatives(&sensitivity.prediction, &endpoint.residual)?
         else {
             continue;
         };
         for (g, dv) in directional_gradient
             .iter_mut()
-            .zip(&sensitivity.directional_derivatives)
+            .zip(in_record_units(&sensitivity.directional_derivatives, scale).iter())
         {
             *g += local_gradient[0] * dv;
         }
@@ -3582,7 +3582,7 @@ subject {} declares a state_start at {} (issue #303)",
                     state: local[1 + r_local..].to_vec(),
                 });
             }
-            let Some((_, local_gradient, _)) =
+            let Some((_, local_gradient, _, scale)) =
                 record_nll_joint_derivatives(prediction, &endpoint.residual)?
             else {
                 return Ok(scalar(0.0));
@@ -3593,7 +3593,9 @@ subject {} declares a state_start at {} (issue #303)",
             for (local, a) in endpoint.residual_range.clone().enumerate() {
                 residual_gradient[a] += local_gradient[1 + local] * sigma[a];
             }
-            Ok(scalar(local_gradient[0]))
+            // The adjoint takes the cotangent in the prediction itself (issue #356: back from
+            // `prediction / scale`, exactly, where it is a normal number).
+            Ok(scalar(local_gradient[0] / scale))
         },
         generic_ode_solver,
     )?;
@@ -3758,17 +3760,18 @@ pub fn conditional_nll_eta_theta_fixed_cross_directional(
         if hidden_markov::is_hidden_markov(residual) {
             continue;
         }
-        let Some((_, local_gradient, local_hessian)) =
+        let Some((_, local_gradient, local_hessian, scale)) =
             record_nll_joint_derivatives(&sensitivity.prediction, residual)?
         else {
             continue;
         };
+        let theta_directional_derivative = sensitivity.theta_directional_derivative / scale;
         for ((c, eta_gradient), eta_theta_cross) in cross
             .iter_mut()
-            .zip(&sensitivity.eta_gradient)
-            .zip(&sensitivity.eta_theta_directional_cross)
+            .zip(in_record_units(&sensitivity.eta_gradient, scale).iter())
+            .zip(in_record_units(&sensitivity.eta_theta_directional_cross, scale).iter())
         {
-            *c += local_hessian[0][0] * eta_gradient * sensitivity.theta_directional_derivative
+            *c += local_hessian[0][0] * eta_gradient * theta_directional_derivative
                 + local_gradient[0] * eta_theta_cross;
         }
     }
@@ -5284,14 +5287,74 @@ pub fn conditional_nll_with_group(
     )
 }
 
-/// Per-record `(d(nll)/d(pred), or None if the record doesn't contribute)`, shared by
-/// `conditional_nll_gradient_hessian` and `conditional_nll_gradient` so the two stay consistent
-/// about which records contribute — mirrors `observation_nll`'s own exclusion logic exactly
-/// (skip `Excluded`/`Missing`; branch on `observation` vs `lloq`).
+/// The power of two a record's derivatives in its prediction are held in (issue #356): a custom
+/// likelihood's derivatives are taken with respect to `u = prediction / scale`, `scale` the
+/// prediction's [`mantra_model::binary_scale::binary_scale`] (one wherever the prediction is
+/// within `2^128` of one), because in the prediction itself they can overflow where the value is
+/// finite (a Poisson record's `y / lambda^2` once `lambda` is below about `1e-154`). Every site
+/// composes them with the prediction's sensitivities divided by the scale ([`in_record_units`]),
+/// so the composed derivative is the same number and the prediction's scale cancels before any
+/// quantity leaves the normal numbers. The built-in normal-family kernels are held in units of
+/// one.
+fn record_prediction_scale(prediction: &Prediction, residual: &ResidualError) -> f64 {
+    match residual {
+        ResidualError::Custom(_) => mantra_model::binary_scale::binary_scale(prediction.prediction),
+        _ => 1.0,
+    }
+}
+
+/// `values / scale`, a prediction's sensitivities in the units its record's derivatives are held
+/// in ([`record_prediction_scale`]); the values themselves, borrowed, where the scale is one.
+pub(crate) fn in_record_units(values: &[f64], scale: f64) -> std::borrow::Cow<'_, [f64]> {
+    if scale == 1.0 {
+        std::borrow::Cow::Borrowed(values)
+    } else {
+        std::borrow::Cow::Owned(values.iter().map(|value| value / scale).collect())
+    }
+}
+
+/// [`in_record_units`] of a matrix of sensitivities.
+pub(crate) fn rows_in_record_units(
+    rows: &[Vec<f64>],
+    scale: f64,
+) -> std::borrow::Cow<'_, [Vec<f64>]> {
+    if scale == 1.0 {
+        std::borrow::Cow::Borrowed(rows)
+    } else {
+        std::borrow::Cow::Owned(
+            rows.iter()
+                .map(|row| row.iter().map(|value| value / scale).collect())
+                .collect(),
+        )
+    }
+}
+
+/// [`in_record_units`] of a flat square matrix of sensitivities.
+pub(crate) fn square_in_record_units(
+    square: &mantra_model::FlatSquare,
+    scale: f64,
+) -> std::borrow::Cow<'_, mantra_model::FlatSquare> {
+    if scale == 1.0 {
+        std::borrow::Cow::Borrowed(square)
+    } else {
+        std::borrow::Cow::Owned(mantra_model::FlatSquare::from_flat(
+            square.len(),
+            square.as_flat().iter().map(|value| value / scale).collect(),
+        ))
+    }
+}
+
+/// Per-record `(nll, d1, d2, scale)`, or `None` if the record doesn't contribute: the record's NLL
+/// and its first two derivatives with respect to `prediction / scale`
+/// ([`record_prediction_scale`]), shared by `conditional_nll_gradient_hessian` and
+/// `conditional_nll_gradient` so the two stay consistent about which records contribute — mirrors
+/// `observation_nll`'s own exclusion logic exactly (skip `Excluded`/`Missing`; branch on
+/// `observation` vs `lloq`). A site composes `d1`, `d2` with the sensitivities
+/// [`in_record_units`].
 fn record_nll_derivatives(
     prediction: &Prediction,
     residual: &ResidualError,
-) -> Result<Option<(f64, f64, f64)>> {
+) -> Result<Option<(f64, f64, f64, f64)>> {
     if matches!(
         prediction.record_state,
         PredictionRecordState::Excluded | PredictionRecordState::Missing
@@ -5299,26 +5362,17 @@ fn record_nll_derivatives(
         return Ok(None);
     }
     require_scorable_record(prediction, residual)?;
-    if let ResidualError::Custom(ref custom) = residual {
-        return Ok(Some(custom_likelihood::evaluate_custom_nll_derivatives(
-            prediction, custom,
-        )?));
-    }
-    if let Some(value) = prediction.observation {
-        Ok(Some(likelihood_derivatives::observed_nll_derivatives(
-            value,
-            prediction.prediction,
-            residual,
-        )?))
+    let scale = record_prediction_scale(prediction, residual);
+    let (nll, d1, d2) = if let ResidualError::Custom(ref custom) = residual {
+        custom_likelihood::evaluate_custom_nll_derivatives_in_units(prediction, custom, scale)?
+    } else if let Some(value) = prediction.observation {
+        likelihood_derivatives::observed_nll_derivatives(value, prediction.prediction, residual)?
     } else if let Some(lloq) = gaussian_censoring_limit(prediction)? {
-        Ok(Some(likelihood_derivatives::censored_nll_derivatives(
-            lloq,
-            prediction.prediction,
-            residual,
-        )?))
+        likelihood_derivatives::censored_nll_derivatives(lloq, prediction.prediction, residual)?
     } else {
-        Ok(None)
-    }
+        return Ok(None);
+    };
+    Ok(Some((nll, d1, d2, scale)))
 }
 
 /// Exact gradient and Hessian of the per-subject conditional-mode objective (`conditional_nll`)
@@ -5462,19 +5516,20 @@ pub(crate) fn observation_nll_gradient_hessian_internal(
             if hidden_markov::is_hidden_markov(residual) {
                 continue;
             }
-            let Some((record_nll, d1, d2)) =
+            let Some((record_nll, d1, d2, scale)) =
                 record_nll_derivatives(&sensitivity.prediction, residual)?
             else {
                 continue;
             };
             observation_nll_val += record_nll;
             endpoints.record(endpoint_idx, record_nll);
+            let eta_gradient = in_record_units(&sensitivity.eta_gradient, scale);
+            let eta_hessian = rows_in_record_units(&sensitivity.eta_hessian, scale);
             for i in 0..q {
-                gradient[i] += d1 * sensitivity.eta_gradient[i];
+                gradient[i] += d1 * eta_gradient[i];
                 for j in 0..q {
-                    hessian[i][j] += d2
-                        * (sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j])
-                        + d1 * sensitivity.eta_hessian[i][j];
+                    hessian[i][j] +=
+                        d2 * (eta_gradient[i] * eta_gradient[j]) + d1 * eta_hessian[i][j];
                 }
             }
             continue;
@@ -5483,7 +5538,7 @@ pub(crate) fn observation_nll_gradient_hessian_internal(
         if hidden_markov::is_hidden_markov(&residual) {
             continue;
         }
-        let Some((record_nll, joint_gradient, joint_hessian)) =
+        let Some((record_nll, joint_gradient, joint_hessian, scale)) =
             record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
         else {
             continue;
@@ -5499,19 +5554,20 @@ pub(crate) fn observation_nll_gradient_hessian_internal(
             &joint_hessian,
             &effects,
         );
+        let eta_gradient = in_record_units(&sensitivity.eta_gradient, scale);
+        let eta_hessian = rows_in_record_units(&sensitivity.eta_hessian, scale);
         for i in 0..q {
-            gradient[i] += g[0] * sensitivity.eta_gradient[i];
+            gradient[i] += g[0] * eta_gradient[i];
             for j in 0..q {
-                hessian[i][j] += h[0][0]
-                    * (sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j])
-                    + g[0] * sensitivity.eta_hessian[i][j];
+                hessian[i][j] +=
+                    h[0][0] * (eta_gradient[i] * eta_gradient[j]) + g[0] * eta_hessian[i][j];
             }
         }
         for (t, binding) in bindings.iter().enumerate() {
             let k = binding.effect_index;
             gradient[k] += g[1 + t];
             for i in 0..q {
-                let cross = h[0][1 + t] * sensitivity.eta_gradient[i];
+                let cross = h[0][1 + t] * eta_gradient[i];
                 hessian[i][k] += cross;
                 hessian[k][i] += cross;
             }
@@ -5555,15 +5611,16 @@ pub fn conditional_nll_gradient_hessian(
     Ok((carrier.conditional_nll, carrier.gradient, carrier.hessian))
 }
 
-/// Per-record `(nll, gradient, hessian)` in the local `[pred, sigma_1, .., sigma_r]` coordinate
-/// (see `likelihood_derivatives::observed_nll_joint_derivatives`'s doc for the ordering
-/// convention), or `None` if the record doesn't contribute — the residual-parameter-aware sibling
-/// of `record_nll_derivatives`, sharing the same exclusion logic.
+/// Per-record `(nll, gradient, hessian, scale)` in the local `[pred / scale, sigma_1, ..,
+/// sigma_r]` coordinate (see `likelihood_derivatives::observed_nll_joint_derivatives`'s doc for the
+/// ordering convention, and [`record_prediction_scale`] for the scale), or `None` if the record
+/// doesn't contribute — the residual-parameter-aware sibling of `record_nll_derivatives`, sharing
+/// the same exclusion logic. A site composes index 0 with the sensitivities [`in_record_units`].
 #[allow(clippy::type_complexity)]
 fn record_nll_joint_derivatives(
     prediction: &Prediction,
     residual: &ResidualError,
-) -> Result<Option<(f64, Vec<f64>, Vec<Vec<f64>>)>> {
+) -> Result<Option<(f64, Vec<f64>, Vec<Vec<f64>>, f64)>> {
     if matches!(
         prediction.record_state,
         PredictionRecordState::Excluded | PredictionRecordState::Missing
@@ -5571,30 +5628,27 @@ fn record_nll_joint_derivatives(
         return Ok(None);
     }
     require_scorable_record(prediction, residual)?;
-    if let ResidualError::Custom(ref custom) = residual {
-        return Ok(Some(
-            custom_likelihood::evaluate_custom_nll_joint_derivatives(prediction, custom)?,
-        ));
-    }
-    if let Some(value) = prediction.observation {
-        Ok(Some(
-            likelihood_derivatives::observed_nll_joint_derivatives(
-                value,
-                prediction.prediction,
-                residual,
-            )?,
-        ))
+    let scale = record_prediction_scale(prediction, residual);
+    let (nll, gradient, hessian) = if let ResidualError::Custom(ref custom) = residual {
+        custom_likelihood::evaluate_custom_nll_joint_derivatives_in_units(
+            prediction, custom, scale,
+        )?
+    } else if let Some(value) = prediction.observation {
+        likelihood_derivatives::observed_nll_joint_derivatives(
+            value,
+            prediction.prediction,
+            residual,
+        )?
     } else if let Some(lloq) = gaussian_censoring_limit(prediction)? {
-        Ok(Some(
-            likelihood_derivatives::censored_nll_joint_derivatives(
-                lloq,
-                prediction.prediction,
-                residual,
-            )?,
-        ))
+        likelihood_derivatives::censored_nll_joint_derivatives(
+            lloq,
+            prediction.prediction,
+            residual,
+        )?
     } else {
-        Ok(None)
-    }
+        return Ok(None);
+    };
+    Ok(Some((nll, gradient, hessian, scale)))
 }
 
 /// `Omega^-1`, computed once via the shared Cholesky factorization and used by
@@ -6115,17 +6169,20 @@ impl<'a> SecondOrderJoint<'a> {
                 }
                 continue;
             }
-            let Some((record_nll, local_gradient, local_hessian)) =
+            let Some((record_nll, local_gradient, local_hessian, scale)) =
                 record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
             else {
                 continue;
             };
             observation_nll_val += record_nll;
+            // The sensitivities in the units the record's derivatives are held in (issue #356).
+            let structural_gradient = in_record_units(&sensitivity.gradient, scale);
+            let structural_hessian = rows_in_record_units(&sensitivity.hessian, scale);
             for i in 0..coords.len() {
                 for j in 0..coords.len() {
                     hessian[coords[i]][coords[j]] += local_hessian[0][0]
-                        * (sensitivity.gradient[i] * sensitivity.gradient[j])
-                        + local_gradient[0] * sensitivity.hessian[i][j];
+                        * (structural_gradient[i] * structural_gradient[j])
+                        + local_gradient[0] * structural_hessian[i][j];
                 }
             }
             // `local_*` index this endpoint's own residual parameters; `a`/`b` are the plan-wide
@@ -6144,7 +6201,7 @@ impl<'a> SecondOrderJoint<'a> {
                 &mut gradient,
                 &RecordGradientTerms {
                     coords: &coords,
-                    structural_gradient: &sensitivity.gradient,
+                    structural_gradient: &structural_gradient,
                     local_gradient: &local_gradient,
                     p,
                     r,
@@ -6159,7 +6216,7 @@ impl<'a> SecondOrderJoint<'a> {
                 let a = residual_start + la;
                 for i in 0..coords.len() {
                     let cross =
-                        local_hessian[0][1 + la] * mult[la] * chart[a].0 * sensitivity.gradient[i];
+                        local_hessian[0][1 + la] * mult[la] * chart[a].0 * structural_gradient[i];
                     hessian[coords[i]][p + a] += cross;
                     hessian[p + a][coords[i]] += cross;
                 }
@@ -6192,7 +6249,7 @@ impl<'a> SecondOrderJoint<'a> {
                 hessian[target][target] +=
                     local_hessian[1 + la0][1 + la0] * s * s + local_gradient[1 + la0] * s;
                 for i in 0..coords.len() {
-                    let cross = local_hessian[0][1 + la0] * s * sensitivity.gradient[i];
+                    let cross = local_hessian[0][1 + la0] * s * structural_gradient[i];
                     hessian[coords[i]][target] += cross;
                     hessian[target][coords[i]] += cross;
                 }
@@ -6409,7 +6466,7 @@ pub fn observation_nll_joint_gradient(
             }
             continue;
         }
-        let Some((record_nll, local_gradient, _)) =
+        let Some((record_nll, local_gradient, _, scale)) =
             record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
         else {
             continue;
@@ -6424,7 +6481,7 @@ pub fn observation_nll_joint_gradient(
             &mut gradient,
             &RecordGradientTerms {
                 coords: &coords,
-                structural_gradient: &sensitivity.gradient,
+                structural_gradient: &in_record_units(&sensitivity.gradient, scale),
                 local_gradient: &local_gradient,
                 p,
                 r,
@@ -6710,19 +6767,22 @@ group-aware yet"
             }
             continue;
         }
-        let Some((record_nll, local_gradient, local_hessian)) =
+        let Some((record_nll, local_gradient, local_hessian, scale)) =
             record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
         else {
             continue;
         };
         observation_nll_val += record_nll;
         endpoints.record(endpoint_idx, record_nll);
+        // The sensitivities in the units the record's derivatives are held in (issue #356).
+        let structural_gradient = in_record_units(&sensitivity.gradient, scale);
+        let structural_hessian = rows_in_record_units(&sensitivity.hessian, scale);
         for i in 0..pq {
-            gradient[struct_index(i)] += local_gradient[0] * sensitivity.gradient[i];
+            gradient[struct_index(i)] += local_gradient[0] * structural_gradient[i];
             for j in 0..pq {
                 hessian[struct_index(i)][struct_index(j)] += local_hessian[0][0]
-                    * (sensitivity.gradient[i] * sensitivity.gradient[j])
-                    + local_gradient[0] * sensitivity.hessian[i][j];
+                    * (structural_gradient[i] * structural_gradient[j])
+                    + local_gradient[0] * structural_hessian[i][j];
             }
         }
         let residual_start = endpoint.residual_range.start;
@@ -6749,7 +6809,7 @@ group-aware yet"
             gradient[p + a] += local_gradient[1 + la] * mult[la] * chart[a].0;
             for i in 0..pq {
                 let cross =
-                    local_hessian[0][1 + la] * mult[la] * chart[a].0 * sensitivity.gradient[i];
+                    local_hessian[0][1 + la] * mult[la] * chart[a].0 * structural_gradient[i];
                 hessian[struct_index(i)][p + a] += cross;
                 hessian[p + a][struct_index(i)] += cross;
             }
@@ -6775,7 +6835,7 @@ group-aware yet"
             hessian[target][target] +=
                 local_hessian[1 + la0][1 + la0] * sv * sv + local_gradient[1 + la0] * sv;
             for i in 0..pq {
-                let cross = local_hessian[0][1 + la0] * sv * sensitivity.gradient[i];
+                let cross = local_hessian[0][1 + la0] * sv * structural_gradient[i];
                 hessian[struct_index(i)][target] += cross;
                 hessian[target][struct_index(i)] += cross;
             }
@@ -7695,13 +7755,16 @@ pub(crate) fn observation_nll_gradient(
             if hidden_markov::is_hidden_markov(residual) {
                 continue;
             }
-            let Some((record_nll, d1, _)) =
+            let Some((record_nll, d1, _, scale)) =
                 record_nll_derivatives(&sensitivity.prediction, residual)?
             else {
                 continue;
             };
             observation_nll_val += record_nll;
-            for (g, d) in gradient.iter_mut().zip(&sensitivity.eta_derivatives) {
+            for (g, d) in gradient
+                .iter_mut()
+                .zip(in_record_units(&sensitivity.eta_derivatives, scale).iter())
+            {
                 *g += d1 * d;
             }
             continue;
@@ -7710,7 +7773,7 @@ pub(crate) fn observation_nll_gradient(
         if hidden_markov::is_hidden_markov(&residual) {
             continue;
         }
-        let Some((record_nll, joint_gradient, joint_hessian)) =
+        let Some((record_nll, joint_gradient, joint_hessian, scale)) =
             record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
         else {
             continue;
@@ -7725,7 +7788,10 @@ pub(crate) fn observation_nll_gradient(
             &joint_hessian,
             &effects,
         );
-        for (grad, d) in gradient.iter_mut().zip(&sensitivity.eta_derivatives) {
+        for (grad, d) in gradient
+            .iter_mut()
+            .zip(in_record_units(&sensitivity.eta_derivatives, scale).iter())
+        {
             *grad += g[0] * d;
         }
         for (t, binding) in bindings.iter().enumerate() {
@@ -12493,11 +12559,11 @@ mod tests {
                 let mut g = vec![0.0; eta.len()];
                 for sensitivity in &sensitivities {
                     let residual = model.endpoint_residual(sensitivity.prediction.endpoint);
-                    if let Some((_, d1, _)) =
+                    if let Some((_, d1, _, scale)) =
                         record_nll_derivatives(&sensitivity.prediction, residual).unwrap()
                     {
                         for (out, d) in g.iter_mut().zip(&sensitivity.eta_derivatives) {
-                            *out += d1 * d;
+                            *out += d1 / scale * d;
                         }
                     }
                 }
@@ -14858,11 +14924,12 @@ mod tests {
         let q = eta.len();
         let mut nonlinearity = vec![vec![0.0; q]; q];
         for sensitivity in &sensitivities {
-            let Some((_, d1, _)) =
+            let Some((_, d1, _, scale)) =
                 record_nll_derivatives(&sensitivity.prediction, plan.primary_residual()).unwrap()
             else {
                 continue;
             };
+            let d1 = d1 / scale;
             for i in 0..q {
                 for j in 0..q {
                     nonlinearity[i][j] += d1 * sensitivity.eta_hessian[i][j];
@@ -14924,11 +14991,12 @@ mod tests {
         let mut mismatch = vec![vec![0.0; q]; q];
         let mut nonlinearity = vec![vec![0.0; q]; q];
         for sensitivity in &sensitivities {
-            let Some((_, d1, d2)) =
+            let Some((_, d1, d2, scale)) =
                 record_nll_derivatives(&sensitivity.prediction, plan.primary_residual()).unwrap()
             else {
                 continue;
             };
+            let (d1, d2) = (d1 / scale, d2 / (scale * scale));
             let fisher_weight = plan.primary_residual().fisher_weight(
                 sensitivity.prediction.prediction,
                 sensitivity.prediction.lag,

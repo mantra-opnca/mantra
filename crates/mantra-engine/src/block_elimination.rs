@@ -274,7 +274,7 @@ pub(crate) fn truncated_observation_carrier(
                 data_information_diagonal[slot] += weight * g * g;
             }
         }
-        let Some((record_nll, d1, d2)) = record_nll_derivatives(
+        let Some((record_nll, d1, d2, scale)) = record_nll_derivatives(
             &record.prediction,
             model.endpoint_residual(record.prediction.endpoint),
         )?
@@ -283,11 +283,14 @@ pub(crate) fn truncated_observation_carrier(
         };
         observation_nll += record_nll;
         endpoints.record(record.prediction.endpoint, record_nll);
+        // The sensitivities in the units the record's derivatives are held in (issue #356).
+        let record_gradient = crate::in_record_units(&record.dual.gradient, scale);
+        let record_hessian = crate::square_in_record_units(&record.dual.hessian, scale);
         for &(i, si) in &slots {
-            gradient[si] += d1 * record.dual.gradient[i];
+            gradient[si] += d1 * record_gradient[i];
             for &(j, sj) in &slots {
-                hessian[si][sj] += d2 * (record.dual.gradient[i] * record.dual.gradient[j])
-                    + d1 * record.dual.hessian[i][j];
+                hessian[si][sj] +=
+                    d2 * (record_gradient[i] * record_gradient[j]) + d1 * record_hessian[i][j];
             }
         }
     }
@@ -917,7 +920,7 @@ pub(crate) fn truncated_gradient_jacobian_observation_carrier(
             .enumerate()
             .filter_map(|(local, global)| global.map(|global| (local, global)))
             .collect();
-        let Some((record_nll, d1, d2)) = record_nll_derivatives(
+        let Some((record_nll, d1, d2, scale)) = record_nll_derivatives(
             &record.prediction,
             model.endpoint_residual(record.prediction.endpoint),
         )?
@@ -926,11 +929,14 @@ pub(crate) fn truncated_gradient_jacobian_observation_carrier(
         };
         observation_nll += record_nll;
         endpoints.record(record.prediction.endpoint, record_nll);
+        // The sensitivities in the units the record's derivatives are held in (issue #356).
+        let record_gradient = crate::in_record_units(&record.dual.gradient, scale);
+        let record_hessian = crate::square_in_record_units(&record.dual.hessian, scale);
         for &(i, si) in slots.iter().filter(|(i, _)| *i < q || *i >= own_start) {
-            gradient[si] += d1 * record.dual.gradient[i];
+            gradient[si] += d1 * record_gradient[i];
             for &(j, sj) in &slots {
-                jacobian[si][sj] += d2 * (record.dual.gradient[i] * record.dual.gradient[j])
-                    + d1 * record.dual.hessian[i][j];
+                jacobian[si][sj] +=
+                    d2 * (record_gradient[i] * record_gradient[j]) + d1 * record_hessian[i][j];
             }
         }
     }
