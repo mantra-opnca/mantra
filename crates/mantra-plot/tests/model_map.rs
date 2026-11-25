@@ -239,7 +239,7 @@ fn tiles_cover_the_columns_in_order_and_name_their_neighbours() {
         let svg = render_svg(&fig, &theme, &settings).unwrap().svg;
         let cells = svg_cells(&svg, &fig);
         assert_eq!(cells, table_cells(&fig));
-        for ((_, j), _) in &cells {
+        for (_, j) in cells.keys() {
             assert!(bands[t].contains(j), "a tile draws only its own columns");
         }
         union.extend(cells);

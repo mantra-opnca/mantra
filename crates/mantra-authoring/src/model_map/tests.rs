@@ -612,12 +612,12 @@ fn every_fixture_that_compiles_projects_to_a_consistent_map() {
     assert_eq!(missing, [""; 0], "omissions no fixture reaches");
 }
 
+/// Cells by (row, column), each its display ids.
+type Cells = BTreeMap<(usize, usize), Vec<String>>;
+
 /// The cells of every tile of a tiled text matrix, read back from the text alone (the row's own
 /// number and the tile's column header), with each tile's header line.
-fn read_tiles(
-    text: &str,
-    charset: Charset,
-) -> (BTreeMap<(usize, usize), Vec<String>>, Vec<String>) {
+fn read_tiles(text: &str, charset: Charset) -> (Cells, Vec<String>) {
     let glyphs = charset.glyphs();
     let mut cells = BTreeMap::new();
     let mut headers = Vec::new();
