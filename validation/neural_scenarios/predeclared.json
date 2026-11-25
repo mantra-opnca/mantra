@@ -1,0 +1,85 @@
+{
+ "schema": "mantra.neural-scenarios-predeclaration/v1",
+ "issue": 103,
+ "declared": "2026-11-24",
+ "question": "Beyond the scenarios validation/neural_prediction and validation/neural_calibration ran, does a fitted covariate network behave as its documented envelope says when the same network is written by hand, when the fit starts far away, when a variance of the random effects is nearly zero, when held-out subjects lie outside the training covariates, and when the network feeds a nonlinear ODE; and is the learned curve's bias (validation/neural_calibration, C2) the weight penalty's or the network's size?",
+ "scenario": {
+  "from": "validation/neural_calibration's covariate scenario, built by the same functions of validation/scripts/neural_prediction_evidence.py and neural_calibration_evidence.py",
+  "truth": "CL_i = CL * (WT / 70)^0.75 * (0.3 + 0.7 * CRCL^2 / (55^2 + CRCL^2)) * exp(ETA_CL), CL 4 L/h, V 20 L, Ka 1.2 1/h, Omega [[0.09, 0.01, 0], [0.01, 0.09, 0], [0, 0, 0.16]] over ETA_CL, ETA_V, ETA_KA, SIGMA_ADD 0.05, SIGMA_PROP 0.1",
+  "design": "200 training subjects (covariate_design(200)) and 100 held-out subjects (covariate_design(100, first=1000)): one 100 mg extravascular dose, observations at 0.5, 1, 2, 4, 8, 12, 24 h",
+  "network": "CL * network(EFF, [WT, AGE, CRCL, ALB], EFFECT) * exp(ETA_CL), one tanh hidden layer (width 5 unless an arm says otherwise), a positive output, glorot_uniform with output gain 0.01, weight penalty normal(0, 0.3) on every weight's chart unless an arm says otherwise",
+  "mechanistic": "the truth's form with CL, THETA_WT, F0, C50 estimated, no penalty"
+ },
+ "fits": {
+  "optimizer": "lbfgs",
+  "max_iterations": 3000,
+  "threads": 3,
+  "concurrent_fits": 4,
+  "timeout_seconds": 1800,
+  "memory_budget_bytes": 4294967296,
+  "stops": "every stop is recorded (converged, noise_floor, no_step, budget, failed); a fit that failed or ran out of time stays in its arm's denominator"
+ },
+ "arms": {
+  "hand_written": {
+   "what": "The same 31-weight network written as ordinary expressions (tanh, softplus, the declared input scaling) from the declaration, with no network node, beside the network model, both at the network's seeded initial weights.",
+   "data_sets": "3 (training seeds 5000 + r, r = 1..3; held-out 6000 + r)",
+   "gates": {
+    "H1": "on every data set, the marginal objective of the two models at the initial weights, and of the hand-written model at the network fit's estimates against the network fit's own, agree within 1e-12 relative",
+    "H2": "on every data set, the held-out marginal NLL of the hand-written model's own fit is within 1% of the network fit's (the plan's comparator gate)"
+   },
+   "fit_note": "the hand-written fit runs with --laplace-gradient-backend implicit-adjoint (the forward-jet adjoint of the same objective: without a network node lbfgs would take the full closure, about 30 times the network fit's time in the preview) and a timeout of 3600 s"
+  },
+  "poor_start": {
+   "what": "One data set (training seed 5001); five good starts (network seeds 1..5 as declared) and five poor starts: the same seeds with every weight multiplied by 3 and CL started at 12 L/h instead of 3.",
+   "gates": {
+    "P1": "at least 4 of the 5 poor-start fits stop on their own test (converged, noise_floor or no_step; not budget, timeout or failed)",
+    "P2": "at least 4 of the 5 poor-start fits end at an objective no more than 1e-6 relative above the highest objective a good-start fit ended at"
+   }
+  },
+  "near_singular_omega": {
+   "what": "The truth with Omega(ETA_V) 0.0004 and Cov(ETA_CL, ETA_V) 0, five data sets (seeds 5100 + r), fitted with the network from the usual start (Omega(ETA_V) 0.09).",
+   "gates": {
+    "N1": "every fit ends with a finite objective and a stop other than failed or timeout",
+    "N2": "in at least 4 of 5 fits the estimated Omega(ETA_V) is below 0.01",
+    "N3": "every fit's default uncertainty step returns a report or names why it is unavailable (never an error that loses the fit)"
+   }
+  },
+  "crcl_extrapolation": {
+   "what": "Training subjects drawn with CRCL in [30, 100] mL/min (covariate_design's spread, rescaled to that range), held-out subjects with CRCL in [100, 150]; network and mechanistic fits on five data sets (seeds 5200 + r).",
+   "expectations": {
+    "X1": "the network's held-out NLL above the truth's is larger than the mechanistic model's on at least 4 of 5 data sets (a network does not extrapolate what it was not shown)",
+    "X2": "the network's typical clearance at CRCL 130 is further from the truth than the mechanistic model's on at least 4 of 5 data sets"
+   },
+   "reading": "expectations are reported met or missed, not gates: they state what the envelope expects, and a miss is a finding"
+  },
+  "ode_bottleneck_fit": {
+   "what": "The covariate network feeding CL of a nonlinear generic_ode (depot and central, elimination CL/V * C / (1 + C / (2 V))), data simulated from the same model at the truth's clearance curve written as the network's target (the truth's form in place of the network), one data set (seed 5301), one network seed, timeout 3600 s.",
+   "gates": {
+    "O1": "the fit records gradient_realization network_reverse",
+    "O2": "the fit stops on its own test within the timeout"
+   }
+  }
+ },
+ "penalty_and_size": {
+  "what": "Stage A of the roughness-penalty question: the learned typical clearance's bias over data sets, crossed by the weight penalty and the hidden width, with point fits only (no uncertainty step, no bootstrap).",
+  "data_sets": "20 (training seeds 5000 + r, r = 1..20, the calibration study's first 20)",
+  "widths": [
+   3,
+   5,
+   10
+  ],
+  "penalty_sd": [
+   0.1,
+   0.3,
+   1.0,
+   3.0,
+   null
+  ],
+  "comparator": "the mechanistic model on the same 20 data sets",
+  "grid": "neural_calibration_evidence.GRID (WT 50, 70, 100 by CRCL 20, 60, 130, and the corner subject)",
+  "measures": "per arm and grid point: mean of (fit / truth - 1) over the 20 data sets, its standard error (SD / sqrt(20)), the SD; per arm: the largest |mean bias| over the grid, failed or timed-out fits counted",
+  "decision": "an arm answers C2's cause when it is unbiased (at every grid point |mean bias| <= 2 standard errors or <= 0.05) and steady (at every grid point the SD of the relative error over the data sets <= 0.10, so an arm too noisy to be a fix does not pass on its wide standard errors); if any network arm answers it, that setting is recorded as the answer and no roughness factor is built; otherwise the owner is asked before one is designed",
+  "seeds": "network seed 1 for every arm"
+ },
+ "preview": "`--preview`: one data set per arm, Stage A at widths 3 and 5 and penalties 0.3 and null over 3 data sets, into target/neural_scenarios_preview.json (never the committed report), for a look at the figures"
+}

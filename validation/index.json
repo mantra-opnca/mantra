@@ -690,6 +690,12 @@
     "runs": "`just on-demand neural-prediction` (about two hours)"
   },
   {
+    "dir": "neural_scenarios",
+    "evidence": "A fitted covariate network in the scenarios the other neural studies left out (issue #103): the same network written by hand as ordinary expressions, poor starts, a nearly zero variance, held-out subjects outside the training CRCL range, a network feeding a nonlinear ODE; and Stage A of the roughness-penalty question, the learned typical clearance's bias over 20 data sets by weight penalty and hidden width, under predeclared gates (predeclared.json).",
+    "tier": "on demand",
+    "runs": "`just on-demand neural-scenarios` (about 1.5 to 2 hours)"
+  },
+  {
     "dir": "newton_block_triangular_spike",
     "evidence": "Decision-gate spike (issue #130): whether exploiting the true block-lower-triangular augmented Newton Jacobian, instead of the block-diagonal approximation, pays off for `bdf` and `esdirk34` second- and higher-order `generic_ode` solves.",
     "tier": "on demand",

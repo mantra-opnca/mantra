@@ -2987,6 +2987,15 @@ neural-calibration:
     python3 validation/scripts/neural_calibration_evidence.py
     python3 validation/scripts/render_neural_calibration.py .
 
+# Issue #103: a fitted covariate network in the scenarios the other studies left out, as
+# validation/neural_scenarios/predeclared.json declares it (hand-written network, poor starts, a nearly
+# zero variance, CRCL extrapolation, a nonlinear-ODE bottleneck) and Stage A of the roughness-penalty
+# question (bias by penalty and width). About 1.5 to 2 hours; `--preview` is a reduced look into target/.
+neural-scenarios:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/neural_scenarios_evidence.py
+    python3 validation/scripts/render_neural_scenarios.py .
+
 # Issue #103: what fitted networks predict, as validation/neural_prediction/predeclared.json declares
 # it: a covariate network against the truth by initialization, penalty, sample size and variability,
 # and a network in a generic_ode right-hand side with held-out and extrapolation predictions. About

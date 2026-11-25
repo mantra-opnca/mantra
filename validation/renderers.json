@@ -141,6 +141,14 @@
   ]
  },
  {
+  "script": "render_neural_scenarios.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/neural_scenarios/reports/neural_scenarios.json"
+  ]
+ },
+ {
   "script": "render_neural_fit_scaling.py",
   "args": [],
   "write": true,
