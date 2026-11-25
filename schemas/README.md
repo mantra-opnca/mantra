@@ -22,7 +22,9 @@ objective decomposition report (issue #225; `mantra objective-decomposition`,
 `validation/multi_endpoint_likelihood_contributions/reports/`), and the tuning request, plan,
 inventory and report (issue #176; `docs/tuning.md`, `fixtures/tuning/`), and the model map
 (issue #223; `docs/model-map.md`, `mantra model show --view map --format json`) and its flat
-tables (issue #334; `--format tables`). Legacy
+tables (issue #334; `--format tables`), both `v1alpha2`; their `v1alpha1` schemas
+(`model-map-v1alpha1.schema.json`, `model-map-tables-v1alpha1.schema.json`) are kept for the
+read-only migration inputs and validate `validation/model_map/fixtures/v1alpha1/`. Legacy
 v1alpha1-v1alpha3 event inputs migrate to the
 current v1alpha5 unified-dose document and are not valid against its generated schema.
 The retained v1alpha1 through v1alpha4 model packages are likewise migration

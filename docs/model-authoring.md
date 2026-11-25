@@ -228,7 +228,7 @@ details pane (#189, stage 5) and #223's relation ledger read this rather than re
 `--view map` prints the compiled model's topology instead (issue #223, [`model-map.md`](model-map.md)):
 a matrix read row source -> column target with a relation ledger, in 7-bit ASCII or Unicode
 (`--charset`), as a coordinate list where the matrix is wider than `--width`, or as
-`mantra.model-map/v1alpha1` JSON. A model that does not compile has a listing and no map.
+`mantra.model-map/v1alpha2` JSON. A model that does not compile has a listing and no map.
 
 ## Rename
 

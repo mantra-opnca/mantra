@@ -737,14 +737,20 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   package, and `rename` classifies every string position or refuses by name.
   `show --view map` (#223, research prototype, `docs/model-map.md`, `mantra-authoring`'s
   `model_map.rs`) prints the compiled plan as an N2 matrix (row source -> column target) with a
-  relation ledger, `mantra.model-map/v1alpha1`: presentation data, never in a package or its hash;
+  relation ledger, `mantra.model-map/v1alpha2`: presentation data, never in a package or its hash;
   a `generic_ode` gives state dependencies and never an inferred flow, an absorption history an
   input relation and never nodes. Issue #334 added, from the same `ModelMap`: `--profile dependency`
   (a second matrix of parameters, effects and covariates by the nodes and relations that read them,
-  `via` individual parameters), `--format tables` (`mantra.model-map-tables/v1alpha1`, flat rows),
-  tiles of whole columns in compiled order, dose modifiers as input-relation `details`, events,
-  clocks and processed values as annotations (never relations), and `mantra plot model-map`, a
-  plot-spec figure drawn by `mantra-plot-render`; `validation/model_map` is the evidence.
+  `via` individual parameters), `--format tables` (`mantra.model-map-tables/v1alpha2`, flat rows),
+  tiles of whole columns in compiled order, dose modifiers as nodes (each dose quantity a route
+  reads, model- or record-supplied, a `dose_modifier` node `M` with its expression, reads and
+  provenance and a `modify` relation `M` into each route's input node, one node per distinct
+  quantity; `modifiers.rs`, shared by the projection and the migration), events, clocks and
+  processed values as annotations (never relations), and `mantra plot model-map`, a plot-spec
+  figure drawn by `mantra-plot-render` (fixed colour slots; `modify` shares the fifth with
+  `removal`). `v1alpha1` maps and tables are read-only migration inputs (`model_map::read`, schemas
+  kept; a document that does not say which quantity reads what is refused by name), read by `mantra
+  plot model-map`; `validation/model_map` is the evidence.
 - A `frem` section (#212, `docs/frem.md`) declares baseline covariates modelled jointly with the
   response effects: one Gaussian coordinate per covariate (a fixed `identity`/`log` transform with
   a declared reference and unit) as a trailing row of the single subject block, and a

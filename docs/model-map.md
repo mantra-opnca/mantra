@@ -1,19 +1,20 @@
 # Model maps (issues #223 and #334)
 
-Status: research record, **proposed for owner review**. It records what issue #223's research
-chose, what is implemented (`mantra-authoring`'s `model_map.rs`, `mantra model show --view map`),
-what issue #334 added beside it (a graphical export, flat tables, a dependency profile, tiles, dose
-modifiers and annotations; "Issue #334: the decisions" lists every choice it made), and what is
-still open. Nothing here changes the model grammar, a model package or its semantic hash.
+Status: research record. It records what issue #223's research chose, what is implemented
+(`mantra-authoring`'s `model_map.rs`, `mantra model show --view map`), what issue #334 added beside
+it (a graphical export, flat tables, a dependency profile, tiles, dose modifiers as nodes and
+annotations) and how the owner decided its eight choices ("Issue #334: the decisions"), and what
+is still open. Nothing here changes the model grammar, a model package or its semantic hash.
 
 ```sh
 mantra model show MODEL --view map                      # 7-bit ASCII
 mantra model show MODEL --view map --charset unicode
 mantra model show MODEL --view map --width 60           # tiles of whole columns where the matrix is wider
-mantra model show MODEL --view map --format json        # mantra.model-map/v1alpha1
-mantra model show MODEL --view map --format tables      # mantra.model-map-tables/v1alpha1
+mantra model show MODEL --view map --format json        # mantra.model-map/v1alpha2
+mantra model show MODEL --view map --format tables      # mantra.model-map-tables/v1alpha2
 mantra model show MODEL --view map --profile dependency # with the dependency matrix
 mantra plot model-map MODEL --output map.figure.json    # the matrix and ledger as a figure
+mantra plot model-map MAP.json --output map.figure.json # a map or tables document, v1alpha1 migrated on reading
 mantra plot model-map MODEL --tile-columns 8 --tile 2 --output tile.figure.json
 mantra plot render map.figure.json --format svg --output map.svg --width 900 --height 900
 ```
@@ -32,36 +33,45 @@ diagonal holds the node, and an off-diagonal cell holds the display ids of the r
 (`direction: row_source_to_column_target`) and at the top of every text rendering.
 
 ```text
-model map oral-one-compartment (mantra.model-map/v1alpha1, structural profile)
+model map oral-one-compartment (mantra.model-map/v1alpha2, structural profile)
 component PK: one_compartment_linear
 row -> column: the row's node is the source, the column's node the target
 
-                         | 1   2   3   4   5   6
-------------------------------------------------
- 1 extravascular         | [I] .   I1  .   .   .
- 2 central               | .   [S] .   D1  .   R1
- 3 depot                 | .   T1  [S] .   .   .
- 4 central_concentration | .   .   .   [A] O1  .
- 5 DV                    | .   .   .   .   [E] .
- 6 outside               | .   .   .   .   .   [X]
+                         | 1   2   3   4   5   6   7   8   9
+------------------------------------------------------------
+ 1 amount                | [M] .   .   M1  .   .   .   .   .
+ 2 lag                   | .   [M] .   M2  .   .   .   .   .
+ 3 bioavailability       | .   .   [M] M3  .   .   .   .   .
+ 4 extravascular         | .   .   .   [I] .   I1  .   .   .
+ 5 central               | .   .   .   .   [S] .   D1  .   R1
+ 6 depot                 | .   .   .   .   T1  [S] .   .   .
+ 7 central_concentration | .   .   .   .   .   .   [A] O1  .
+ 8 DV                    | .   .   .   .   .   .   .   [E] .
+ 9 outside               | .   .   .   .   .   .   .   .   [X]
 
 nodes:
-  1  [I]  input:extravascular            accepts: extravascular instantaneous
-  2  [S]  state:central
-  3  [S]  state:depot
-  4  [A]  readout:central_concentration
-  5  [E]  endpoint:DV
-  6  [X]  sink:outside
+  1  [M]  dose_modifier:amount           amount from the dose record
+  2  [M]  dose_modifier:lag              lag from the dose record (0 where it gives none)
+  3  [M]  dose_modifier:bioavailability  bioavailability from the dose record (1 where it gives none)
+  4  [I]  input:extravascular            accepts: extravascular instantaneous
+  5  [S]  state:central
+  6  [S]  state:depot
+  7  [A]  readout:central_concentration
+  8  [E]  endpoint:DV
+  9  [X]  sink:outside
 
 relations:
-  I1  input     1 extravascular -> 3 depot
-  D1  derive    2 central -> 4 central_concentration  central_concentration = central / V_i
-  R1  removal   2 central -> 6 outside                rate = CL_i / V_i * central
-  T1  transfer  3 depot -> 2 central                  rate = Ka_i * depot
-  O1  observe   4 central_concentration -> 5 DV       combined_normal(SIGMA_ADD, SIGMA_PROP)
+  M1  modify    1 amount -> 4 extravascular
+  M2  modify    2 lag -> 4 extravascular
+  M3  modify    3 bioavailability -> 4 extravascular
+  I1  input     4 extravascular -> 6 depot
+  D1  derive    5 central -> 7 central_concentration  central_concentration = central / V_i
+  R1  removal   5 central -> 9 outside                rate = CL_i / V_i * central
+  T1  transfer  6 depot -> 5 central                  rate = Ka_i * depot
+  O1  observe   7 central_concentration -> 8 DV       combined_normal(SIGMA_ADD, SIGMA_PROP)
 
 not drawn:
-  structural_profile  individual parameters, random effects and covariates are not drawn; `mantra model show` lists each with its expression
+  structural_profile  individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression
 ```
 
 ## The alternatives, and why the matrix with a ledger is the core
@@ -83,21 +93,37 @@ today has one source and one target as the plan declares it, so nothing is being
 binary edge. `mantra model show`'s listing stays the fallback every terminal has and the place
 parameter expressions are printed.
 
-## The contract: `mantra.model-map/v1alpha1`
+## The contract: `mantra.model-map/v1alpha2`
 
 - **Node**: `id` (`<role>:<name>`, the identity), `role`, `label`, optional `unit`, `details`
-  (ledger lines: an initial value, a `generic_ode` derivative, the accepted dose shapes).
+  (ledger lines: an initial value, a `generic_ode` derivative, the accepted dose shapes, which of
+  its route's landings a dose modifier modifies) and `annotations`. A dose modifier also carries
+  its `equation` (the quantity's expression text), `reads` (the model ids that expression names)
+  and `provenance` (`model_supplied`, `dose_record`, `depot_release` or `lag_spread`); no other
+  node does.
 - **Relation**: `id` (`<kind>:<source>-><target>`, with `#n` if a component ever declares two of a
   kind between the same nodes), `display_id`, `kind`, `source`, `target`, optional `equation`,
-  `reads` (the model ids the equation names) and `provenance` (the fact of the plan it was read
-  from).
-- **Omission**: `code` and `reason`.
-- `nodes` are in matrix order and `relations` in row-major order.
-- Added by issue #334, every one optional and omitted where empty, so a structural map without
-  them is byte-for-byte what it was and the schema version stays `v1alpha1`: a relation's
-  `details` (an input relation's dose modifiers) and `annotations`, a node's `annotations`, and the
-  map's `dependencies` (the dependency profile, present exactly when `profile` is `dependency`).
-  An annotation is `code` and `text`. A relation's `reads` now also names the ids its details read.
+  `reads` (the model ids the equation names), `provenance` (the fact of the plan it was read
+  from) and `annotations`.
+- **Omission**: `code` and `reason`. An annotation is `code` and `text`.
+- `dependencies`: the dependency profile, present exactly when `profile` is `dependency`.
+- `nodes` are in matrix order and `relations` in row-major order; every optional field is omitted
+  where empty.
+
+`mantra.model-map/v1alpha1` (issue #334's first form) is a read-only migration input, as
+`mantra.plot-spec/v1alpha1` is: its schema is kept (`schemas/model-map-v1alpha1.schema.json`,
+generated from the retained types in `model_map/v1alpha1.rs`), and `model_map::read` reads it and
+returns the v1alpha2 map. In v1alpha1 an input relation carried its route's dose modifiers as
+`details` lines, and its `reads` also named the ids they read. The migration parses each line into
+the modifier the projection reads from a plan and hands both to the one function that makes the
+nodes (`modifiers.rs`), so a migrated map is the map the projection gives for the same model; the
+input relation keeps the ids its own equation names, and its annotations and dependency reads move
+to whichever of its quantities reads them. Where a v1alpha1 document does not say which (two of a
+relation's quantities reaching one input through individual parameters, or an annotation two of
+them could carry), the migration refuses by name and the map is projected from the model instead.
+Every committed v1alpha1 map of `validation/model_map` migrates to its model's v1alpha2 map, field
+for field. The reader's entry point is `mantra plot model-map`, which draws a map document (either
+version, or either version's tables) as it draws a model.
 
 Semantic ids are identity; matrix coordinates and display ids are not. A display id (`T3`) is the
 kind's letter and an ordinal in row-major order, so it moves when the model changes; `id` does
@@ -107,6 +133,7 @@ Roles, in lane order, with the letter on the diagonal:
 
 | Role | Letter | What it is |
 |---|---|---|
+| `dose_modifier` | `M` | A dose quantity a route reads (amount, rate, duration, lag, lag spread, bioavailability, a depot's release window), supplied by the model or by the dose record. A view node, not an authored object |
 | `input` | `I` | A dose route (`iv`, `extravascular`) the compiled `RouteTable` admits, with the shapes it accepts |
 | `state` | `S` | An addressable compartment, exactly `CompiledComponent::compartment_names()` |
 | `readout` | `A` | A value computed from the state for an endpoint: `central_concentration`, or a declared output port. A view node, not an authored object |
@@ -117,6 +144,7 @@ Relation kinds, with the letter of the display id:
 
 | Kind | Letter | Source -> target | Meaning |
 |---|---|---|---|
+| `modify` | `M` | dose modifier -> input | The quantity is set for each dose of that route. **Never a flow** |
 | `input` | `I` | input -> state | A dose of that route lands in the state |
 | `transfer` | `T` | state -> state | Declared movement of amount |
 | `removal` | `R` | state -> sink | Declared elimination |
@@ -128,8 +156,12 @@ The kind is spelled out in the ledger of every rendering, so a letter is never t
 
 ## Ordering
 
-1. Lanes in role order: inputs, states, readouts, endpoints, sink.
-2. Inputs: `iv` before `extravascular`.
+1. Lanes in role order: dose modifiers, inputs, states, readouts, endpoints, sink. A modifier's
+   row comes before its route's, so a `modify` cell is above the diagonal, row source -> column
+   target like every other.
+2. Dose modifiers by slot (amount, rate, duration, lag, lag spread, bioavailability, release
+   window, then a submodel's own slot names), then in the order the routes read them; inputs:
+   `iv` before `extravascular`.
 3. States in the compiled plan's order (`compartment_names()`, the one authority on compartment
    naming and order). For the analytical kernels that is `central`, peripherals, then depots, so
    a depot sits after `central`, not before it as a drawn diagram would place it.
@@ -172,15 +204,20 @@ syntax tells a transfer from a coincidence of terms. So:
   the projection is revisited if it ever goes).
 
 ```text
-                | 1   2   3   4   5   6   7
--------------------------------------------
- 1 iv           | [I] I1  .   .   .   .   .
- 2 C            | .   [S] P1  P2  .   O1  .
- 3 R            | .   P3  [S] P4  D1  .   .
- 4 RC           | .   P5  P6  [S] D2  .   .
- 5 RTOT         | .   .   .   .   [A] .   O2
- 6 FREE_DRUG    | .   .   .   .   .   [E] .
- 7 TOTAL_TARGET | .   .   .   .   .   .   [E]
+                   | 1   2   3   4   5   6   7   8   9   10  11  12
+-------------------------------------------------------------------
+ 1 amount          | [M] .   .   .   .   M1  .   .   .   .   .   .
+ 2 rate            | .   [M] .   .   .   M2  .   .   .   .   .   .
+ 3 duration        | .   .   [M] .   .   M3  .   .   .   .   .   .
+ 4 lag             | .   .   .   [M] .   M4  .   .   .   .   .   .
+ 5 bioavailability | .   .   .   .   [M] M5  .   .   .   .   .   .
+ 6 iv              | .   .   .   .   .   [I] I1  .   .   .   .   .
+ 7 C               | .   .   .   .   .   .   [S] P1  P2  .   O1  .
+ 8 R               | .   .   .   .   .   .   P3  [S] P4  D1  .   .
+ 9 RC              | .   .   .   .   .   .   P5  P6  [S] D2  .   .
+10 RTOT            | .   .   .   .   .   .   .   .   .   [A] .   O2
+11 FREE_DRUG       | .   .   .   .   .   .   .   .   .   .   [E] .
+12 TOTAL_TARGET    | .   .   .   .   .   .   .   .   .   .   .   [E]
 ```
 
 A faithful process view of such a model needs flux or process declarations in the grammar. That
@@ -210,26 +247,46 @@ and relations, never relations and never an inferred flow:
 | `population_mixture` | a reader of `mixture_class_equals` is annotated `reads_mixture_class`; the code stays | every class shares the one structural component |
 | `occasion_effects`, `group_effects` | the dependency profile states each random effect's block and level (`subject`, `occasion`, `period`, `group`) | a level is a property of an effect, not of the topology |
 
-## Dose modifiers in the ledger
+## Dose modifiers as nodes
 
-An input relation says which route lands in which compartment. Issue #334 adds, as the relation's
-`details`, what the model does to each dose of that route, read from the same declarations the
-engine reads (`ScientificModel::dose_sources_for`, a depot's `release`, an absorption submodel's
-slots), each with its expression text:
+An input relation says which route lands in which compartment. What the model does to each dose of
+that route is a node of its own (issue #334, decision 6 as the owner decided it): every dose
+quantity a route reads, its amount, rate, duration, lag, lag spread and bioavailability and a
+depot's release window, is a `dose_modifier` node (`[M]`) with a `modify` relation (`M`) into the
+input node of each route it modifies. It is read from the same declarations the engine reads
+(`ScientificModel::dose_sources_for`, a depot's `release`, an absorption submodel's slots), and
+nothing is inferred:
 
 ```text
-I1  input  1 extravascular -> 3 depot
-                                  lag = ALAG_i = ALAG * exp(ETA_ALAG)
-                                  from the dose record: amount, bioavailability (bioavailability 1 and lag 0 where it gives none)
+  1   [M]  dose_modifier:amount           amount from the dose record
+  2   [M]  dose_modifier:lag              lag = ALAG_i = ALAG * exp(ETA_ALAG)
+  4   [M]  dose_modifier:depot_1.release  its share enters at a constant rate over duration = D_LATE_i = D_LATE, after lag = LAG_LATE_i = LAG_LATE
+                                          modifies the doses of extravascular that land in depot_1
+  M1  modify    1 amount -> 5 extravascular
 ```
 
-A slot the model sources (`individual` or `literal`) is a line `slot = ID = expression`; every
-slot left to the record is listed once as `from the dose record`, with the record's defaults; a
-rate and a duration are listed only for a route that takes a finite-duration dose. A depot's
-release window, a lag spread's width and a transit history's own bioavailability are lines of
-their own. A closed-form absorption submodel other than transit declares every dose slot itself,
-so its relation lists the submodel's slots instead. The ids a detail reads are in the relation's
-`reads`. A model event's generated dose is an annotation on the input node (above), not a detail.
+- A quantity the model supplies (`individual` or `literal`, from a `dose_values` block, a route's
+  own block or an absorption submodel's declaration) has the equation `slot = ID = expression`, its
+  `reads` the individual parameter, and provenance `model_supplied`. One the dose record supplies is
+  a node too, `slot from the dose record` with the default the engine takes where the record gives
+  none (bioavailability 1, lag 0), provenance `dose_record`. A rate and a duration are nodes only
+  where a route takes a finite-duration dose, and modify only such routes.
+- One node is one distinct quantity: the same slot, equation, reads and provenance are one node
+  whatever the route, with a `modify` relation into each route (the record's amount modifies every
+  route; a model-level `dose_values` lag every route it applies to). Its name is its slot where the
+  slot has one node (`lag`); where it has several, a node one route alone reads is
+  `<route>.<slot>`, and an absorption history's own quantity (a transit history's bioavailability)
+  `<route>.absorption_history.<slot>`.
+- A depot's release window is `<depot>.release` (provenance `depot_release`), a lag spread
+  `lag_spread` (provenance `lag_spread`). A node that modifies some of a route's landings and not
+  the others says which in its details.
+- A closed-form absorption submodel other than transit declares every dose slot itself, so its
+  landing reads the submodel's slots instead of the route's. A model event's generated dose is an
+  annotation on the input node (above), not a modifier.
+
+The input relation keeps its own equation (a depot's fraction, an absorption history's rate) and
+the ids that equation names, and no longer carries detail lines: no relation has `details` in
+v1alpha2.
 
 ## The dependency profile
 
@@ -241,17 +298,21 @@ reads any, in the structural matrix's order (each node, then the relations of it
 filled where the consumer reads the input, directly or through individual parameters, and each
 read names the individual parameters it passes through (`via`), so the individual parameters
 themselves are not rows (the omission `dependency_profile` says so). A residual parameter is read
-by its endpoint's `observe` relation; a `generic_ode` state's derivative, a readout's expression
-and an individual initial value are read by their node; an `omega` leaf is an input of its own
-(`parameter:omega[ROW,COL]`). Direction: `row_input_to_column_consumer`.
+by its endpoint's `observe` relation; a `generic_ode` state's derivative, a readout's expression,
+an individual initial value and a dose modifier's expression are read by their node; an `omega`
+leaf is an input of its own (`parameter:omega[ROW,COL]`). Direction: `row_input_to_column_consumer`.
+A dose modifier is a consumer like any other, and the first lane of the matrix, so a lagged oral
+model's lag is its first column:
 
 ```text
-              | D1 R1 T1 O1
----------------------------
- 1 CL         | .  x  .  .
- 2 V          | x  x  .  .
+              | 2 5 6 7 O1
+--------------------------
+ 1 CL         | . x . . .
+ 2 V          | . x . x .
+ 3 KA         | . x x . .
+ 4 ALAG       | x . . . .
  ...
- 6 ETA_CL     | .  x  .  .
+ 8 ETA_ALAG   | x . . . .
 ```
 
 The text rendering numbers a node column by its matrix number and a relation column by its display
@@ -261,13 +322,22 @@ its `via`.
 
 ## Tables
 
-`--format tables` prints `mantra.model-map-tables/v1alpha1` (`schemas/model-map-tables.schema.json`):
-the map as lists of flat rows, one per node, relation, omission, node or relation detail line,
-relation read, annotation, dependency input, input detail, dependency read and `via` step. Every
-field is a scalar and every row carries every field (`null` where it has no value), so each list is
-a data frame as it stands; the ids are the join keys (a relation's `source` and `target` are node
-ids, a read's `consumer` a node or relation id), and a relation row carries its matrix `row` and
-`column`. The tables hold nothing the map does not.
+`--format tables` prints `mantra.model-map-tables/v1alpha2` (`schemas/model-map-tables.schema.json`):
+the map as lists of flat rows, one per node, node detail line, node read, relation, relation read,
+annotation, omission, dependency input, input detail, dependency read and `via` step. Every field
+is a scalar and every row carries every field (`null` where it has no value), so each list is a
+data frame as it stands; the ids are the join keys (a relation's `source` and `target` are node
+ids, a read's `consumer` a node or relation id), a relation row carries its matrix `row` and
+`column`, and a node row its `equation` and `provenance` (a dose modifier's; `null` on every other
+node). The tables hold nothing the map does not, and `model_map::read` puts them back into the map
+they were printed from (a test holds the round trip over every fixture, under both profiles).
+
+The tables moved to `v1alpha2` with the map (decision 8): a node row gained two fields, a list
+(`node_reads`) was added and one (`relation_details`) removed, which is a change of wire shape
+whatever the schema enumerates (the role and kind fields are strings, so the new role and kind
+alone would not have been). `mantra.model-map-tables/v1alpha1` is a read-only migration input under
+the same rule as the map (`schemas/model-map-tables-v1alpha1.schema.json`): its rows are put back
+into the v1alpha1 map they were printed from, which is then migrated.
 
 ## The figure
 
@@ -279,16 +349,33 @@ the builder; the layers' statistic record names the map schema, profile, directi
 It is a plot-spec figure, not a renderer of its own: two discrete scales (rows `source (row)`,
 columns `target (column)`, each level the node's number and name), a polygon square per cell placed
 by band offsets (the empty ones outlined and painted over the panel's grid, the diagonal shaded, a
-relation's cell filled by its kind), the cell text (display ids, or the role letter on the
-diagonal) as a text layer, and the ledger (nodes with details and annotations, relations with
-equations, details and annotations, then what is not drawn) as the figure's notes. The figure's
+relation's cell filled by its kind's colour slot), the cell text (display ids, or the role letter on
+the diagonal) as a text layer, and the ledger (nodes with a dose modifier's equation, details and
+annotations, relations with equations and annotations, then what is not drawn) as the figure's
+notes. `mantra plot model-map` also reads a map document (`mantra.model-map/v1alpha2`, a v1alpha1
+map migrated on reading, or either version's tables) and draws it as it draws the model it was
+projected from. The figure's
 `labels` table holds each cell's text and relation ids, so exporting the tables exports exactly
 what is drawn.
 
 A kind has one colour in every map: the fill levels are the kinds the component's family can have,
-in fixed slots (`input`, `transfer` or `state_dependency`, `derive`, `observe`, then `removal` for a
-closed-form kernel), within the five qualitative colours a theme has after its ink. A transfer and a
-state dependency share a slot because no map has both, and the legend names the one it has. With
+in fixed slots within the five qualitative colours a theme has after its ink
+(`model_map::colour_slots`):
+
+| Slot | Closed-form kernel | `generic_ode` |
+|---|---|---|
+| 1 | `input` | `input` |
+| 2 | `transfer` | `state_dependency` |
+| 3 | `derive` | `derive` |
+| 4 | `observe` | `observe` |
+| 5 | `removal or modify` | `modify` |
+
+A transfer and a state dependency share a slot because no map has both, and the legend names the
+one it has. Seven kinds and five colours leave one more pair: `modify` takes the fifth slot in every
+family, which a closed-form map shares with `removal`. The two meet in one map, so the legend names
+both, and a reader tells them apart by place and letter: a `modify` cell is in a dose modifier's row
+(`[M]` on its diagonal) and an input's column, a removal in the sink's column (`[X]`). No colour
+beyond the theme's palette is added, so no other figure moves. With
 `--tile-columns N --tile K` the figure is tile `K` of bands of `N` whole columns in the map's order,
 its title naming the columns and a note its neighbours; a tile leaves out the rows with nothing in
 its columns and says how many. The renderer refuses a size too small for the ledger by name
@@ -304,14 +391,14 @@ row printed by its own number so a row can be found in any tile. A row with noth
 columns (its diagonal included) is left out of that tile, and the tile says how many were:
 
 ```text
-tile 1 of 2: columns 1-10 (next: tile 2, columns 11-14)
-                 | 1   2   3   4   5   6   7   8   9   10
----------------------------------------------------------
- 1 iv            | [I] .   I1  .   .   .   .   .   .   .
+tile 1 of 2: columns 1-10 (next: tile 2, columns 11-19)
+                   | 1   2   3   4   5   6   7   8   9   10
+-----------------------------------------------------------
+ 1 amount          | [M] .   .   .   .   M1  M2  .   .   .
  ...
-(2 rows have nothing in these columns)
+(8 rows have nothing in these columns)
 
-tile 2 of 2: columns 11-14 (previous: tile 1, columns 1-10)
+tile 2 of 2: columns 11-19 (previous: tile 1, columns 1-10)
 ```
 
 The order is the compiled order, never a bandwidth-reducing one: an added state shifts the columns
@@ -321,10 +408,10 @@ row labels, the text rendering prints the same cells as a coordinate list in the
 says so; the ledgers are identical at every width, and no relation is dropped:
 
 ```text
-the matrix is wider than 40 columns; the same relations as a coordinate list:
-  1 iv -> 3 central:                     I1
-  2 extravascular -> 7 depot_1:          I2
-  3 central -> 4 peripheral_1:           T1
+the matrix is wider than 20 columns; the same cells as a coordinate list:
+  1 amount -> 6 iv:                       M1
+  1 amount -> 7 extravascular:            M2
+  2 rate -> 6 iv:                         M3
 ```
 
 ASCII output is 7-bit: a character outside it in a name or a unit is written as `\u{..}`. The
@@ -353,41 +440,61 @@ kinds) and holds the invariants on each. Issue #334 added:
 |---|---|
 | A tile drops or moves a cell | the platelet model's tiles at 60 columns read back (by each row's own number and the tile's header) to the map's cells, every matrix line within the width, the neighbours named; an added state moves no earlier node |
 | A dependency read that skips an individual parameter or invents one | the oral model's reads are exactly ten, each with its `via`; rows in declared order, columns in matrix order; the structural part unchanged |
-| A dependency matrix the text misprints | the platelet model's 31 x 14 matrix read back from the text, whole and tiled |
-| A dose modifier lost or misattributed | the lagged oral ODE's lag with its expression, the late depot's release window, the platelet model's model-sourced amount and bioavailability, the oral route's record slots without rate or duration |
-| An event or clock drawn as a relation | the rescue rule's dose annotates `input:iv`, a reset annotates exactly its state and adds no relation, a clock-reading readout and dose are annotated |
+| A dependency matrix the text misprints | the platelet model's matrix read back from the text, whole and tiled |
+| A dose modifier lost or misattributed | the lagged oral ODE's lag is a node with its expression, its individual parameter as `reads` and a `modify` relation in its row and the input's column, the input relation keeping no read of it; the record's amount and bioavailability are nodes with their defaults; the late depot's release window modifies that depot alone and says so, a quantity every landing shares is one node; the platelet model's model-sourced amount and bioavailability; the oral route reads no rate or duration; every modifier's equation is on its ledger line |
+| A modifier that is not a consumer | the lagged oral ODE's lag is the dependency matrix's first column and reads `ALAG` and `ETA_ALAG` through `ALAG_i`; no input relation reads it |
+| An event or clock drawn as a relation | the rescue rule's dose annotates `input:iv`, a reset annotates exactly its state and adds no relation, a clock-reading readout is annotated, and a clock-reading dose amount annotates its modifier node, not the input relation |
+| A migration that changes a map | every committed v1alpha1 map (`validation/model_map/fixtures/v1alpha1/`), under both profiles, and two fixtures' v1alpha1 tables read to the v1alpha2 map of the same model, field for field; every fixture's map reads back from its JSON and its tables under both profiles |
+| A migration that guesses | an annotation or a dependency read a v1alpha1 input relation's quantities could each carry is refused by name, as are an unknown detail line, a detail on another kind of relation, an unknown version, role, kind or input role, and a map whose relations or reads name what it lacks |
 | An omission no fixture reaches | a closed-form model with a model event is `lowered_component`; a `same` relation gives `parameter_relations` |
-| Tables that lose or reshape a row | node, relation, detail, read and dependency row counts are the map's; the relation rows' cells are the map's; every row of a list has the same fields |
+| Tables that lose or reshape a row | node, relation, detail, read and dependency row counts are the map's; the relation rows' cells are the map's; a dose modifier's row carries its equation and provenance and no other row does; every row of a list has the same fields |
 | A figure that misplaces a cell | `crates/mantra-plot/tests/model_map.rs`: the cells read back from the figure's table and from the rendered SVG (each cell text placed against the axis labels by coordinates) are the map's, for four fixtures and for each tile of the platelet model; the PNG is the same bytes twice |
+| A kind with two colours, or a colour without a name | every kind has a slot, the same in both families wherever it is in both; a `modify` cell is filled at `removal or modify` in a closed-form map and `modify` in a `generic_ode` one, and the legend lists the five levels; a migrated v1alpha1 map draws the same figure, tile for tile |
 
 `validation/model_map/README.md` is the study: thirteen committed fixtures (all seven component
 kinds), each map read back from its JSON, tables, ASCII, Unicode, tiled and list text, figure and
-SVG by parsers written in Python, the dependency matrix from the text, every figure rendered twice.
+SVG by parsers written in Python, and from the figures `mantra plot model-map` draws from the
+fixture's committed v1alpha1 documents; the dependency matrix from the text; every figure rendered
+twice.
 
 ## Issue #334: the decisions
 
-Each is the conservative choice the issue asked for, recorded for the owner to confirm:
+The issue's research proposed the conservative choice for each of eight questions; the owner
+confirmed six and changed two. As decided:
 
-1. **Figure**: a `mantra.plot-spec` figure of existing geometries (polygons, text) on two discrete
-   scales, drawn by the one renderer; no renderer of the map's own and no new geometry. The ledger
-   is the figure's notes.
-2. **Colours**: fixed slots per component family, so a kind has one colour in every map; a transfer
-   and a state dependency share one, never meeting in one map.
-3. **Tables**: produced by the binary (`--format tables`), one list of flat rows per entity, ids as
-   the join keys, `null` for an absent value; R's data-frame conversion belongs to the R package.
-4. **Dependency profile**: a second matrix of inputs by consumers, not nodes added to the
-   structural matrix (which stays as it was); individual parameters are `via` steps, not rows; an
-   input nothing reads is not listed.
-5. **Large models**: tiles of whole columns in the compiled order, never a bandwidth-reducing
-   reorder; each tile names its column range and its neighbours; a row empty in a tile is left out
-   and counted; the coordinate list stays the fallback where one column does not fit.
-6. **Dose modifiers**: `details` of the input relation with expression text; every record-supplied
-   slot listed once; rate and duration only for routes that take a finite-duration dose.
-7. **Not-drawn codes**: annotations on existing nodes and relations (the table under "What is not
-   drawn"); every code stays in the omissions list; no relation for an event, a reset, a clock or a
-   processed value; time-variation of a covariate is not stated.
-8. **Wire shape**: every addition optional and omitted where empty, so `mantra.model-map/v1alpha1`
-   is kept; the tables are their own `v1alpha1` schema.
+1. **Figure** (confirmed): a `mantra.plot-spec` figure of existing geometries (polygons, text) on
+   two discrete scales, drawn by the one renderer; no renderer of the map's own and no new
+   geometry. The ledger is the figure's notes.
+2. **Colours** (confirmed): fixed slots per component family, so a kind has one colour in every
+   map; a transfer and a state dependency share one, never meeting in one map. With decision 6's
+   `modify` kind, it takes the fifth slot in every family and shares it with `removal` in a
+   closed-form map, the legend naming both (the slot table under "The figure").
+3. **Tables** (confirmed): produced by the binary (`--format tables`), one list of flat rows per
+   entity, ids as the join keys, `null` for an absent value; R's data-frame conversion belongs to
+   the R package.
+4. **Dependency profile** (confirmed): a second matrix of inputs by consumers, not nodes added to
+   the structural matrix (which stays as it was); individual parameters are `via` steps, not rows;
+   an input nothing reads is not listed.
+5. **Large models** (confirmed): tiles of whole columns in the compiled order, never a
+   bandwidth-reducing reorder; each tile names its column range and its neighbours; a row empty in
+   a tile is left out and counted; the coordinate list stays the fallback where one column does
+   not fit.
+6. **Dose modifiers** (changed): nodes of the matrix, not `details` of the input relation. Every
+   dose quantity a route reads, supplied by the model or the record, is a `dose_modifier` node
+   (`M` on the diagonal) with its expression text as `equation`, the ids it names as `reads`, and
+   its provenance, and a `modify` relation (`M`) into the input node of each route it modifies; one
+   node per distinct quantity, shared across routes where it is the same; rate and duration only
+   for routes that take a finite-duration dose. The lane comes before the inputs. The dependency
+   profile reads a modifier as a consumer like any other, and no relation has `details` any more
+   ("Dose modifiers as nodes").
+7. **Not-drawn codes** (confirmed): annotations on existing nodes and relations (the table under
+   "What is not drawn"); every code stays in the omissions list; no relation for an event, a
+   reset, a clock or a processed value; time-variation of a covariate is not stated.
+8. **Wire shape** (changed): the map is `mantra.model-map/v1alpha2`, and `v1alpha1` a read-only
+   migration input with its schema kept, read by `model_map::read` and migrated losslessly where
+   the document says who reads what (refused by name where it does not). The tables follow the same
+   rule, `mantra.model-map-tables/v1alpha2` with `v1alpha1` read-only, since their rows changed
+   shape. The reader's entry point is `mantra plot model-map`.
 
 ## Open
 

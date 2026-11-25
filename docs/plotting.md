@@ -118,7 +118,7 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `slices::exploration_slice` | a surface exploration (`mantra explore`) | `slice BUNDLE` or `slice REPORT --points POINTS` |
 | `slices::profile_probe_slices`, `geometry_spectrum` | a geometry report (`mantra geometry`) | `slice GEOMETRY`, `spectrum GEOMETRY` |
 | `sensitivity::trajectory_figure`, `tornado_figure` | a local sensitivity report (`mantra explore-sensitivity`) | `sensitivity S [--view trajectory\|tornado]` |
-| `model_map::figure` | a model package's map (`docs/model-map.md`, issue #334) | `model-map MODEL [--tile-columns N --tile K]` |
+| `model_map::figure` | a model package's map, or a map or tables document of either version (`docs/model-map.md`, issue #334) | `model-map MODEL [--tile-columns N --tile K]` |
 
 A builder that splits by a group (endpoints, strata, sources, effects, scenarios) draws the groups in a
 panel each or overlaid in one panel in their own colours, the caller's choice (`mantra_plot::GroupLayout`,
