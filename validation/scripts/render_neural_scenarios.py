@@ -58,6 +58,7 @@ def figure_stage(report, path, plt, style):
     curves = stage_curves(report)
     crcl = [p["CRCL"] for p in report["predeclared_slice"]]
     truth = np.array(report["truth_crcl_slice"])
+    top = 2.5 * float(truth.max())
     widths = sorted({w for w, _ in curves if w != "mechanistic"})
     sds = sorted({sd for w, sd in curves if w != "mechanistic"}, key=lambda s: (s is None, s or 0))
     fig, axes = plt.subplots(len(widths), len(sds), figsize=(max(3.0 * len(sds) + 1, 9.0), 2.6 * len(widths) + 1),
@@ -68,14 +69,20 @@ def figure_stage(report, path, plt, style):
             ax = axes[i, j]
             ax.plot(crcl, truth, color=style.TEXT_LIGHT, lw=2.0, label="truth", zorder=5)
             if mech is not None:
-                ax.plot(crcl, mech.mean(axis=0), color=style.ORANGE, lw=1.2, ls="--",
-                        label="mechanistic: mean fit")
+                ax.plot(crcl, np.median(mech, axis=0), color=style.ORANGE, lw=1.2, ls="--",
+                        label="mechanistic: median fit")
             c = curves.get((w, sd))
             if c is not None:
                 lo, hi = np.quantile(c, [0.05, 0.95], axis=0)
-                ax.fill_between(crcl, lo, hi, color=style.TEAL, alpha=0.22, lw=0,
-                                label="network: 5-95% of fits")
-                ax.plot(crcl, c.mean(axis=0), color=style.TEAL, lw=1.5, label="network: mean fit")
+                ax.fill_between(crcl, np.minimum(lo, top), np.minimum(hi, top), color=style.TEAL,
+                                alpha=0.22, lw=0, label="network: 5-95% of fits")
+                ax.plot(crcl, np.median(c, axis=0), color=style.TEAL, lw=1.5,
+                        label="network: median fit")
+                if np.any(c > top):
+                    ax.text(0.97, 0.95, f"{int(np.any(c > top, axis=1).sum())} fit(s) above the axis",
+                            transform=ax.transAxes, ha="right", va="top", fontsize=8,
+                            color=style.TEXT_MUTED)
+            ax.set_ylim(0.0, top)
             ax.grid(True)
             if i == 0:
                 ax.set_title(f"penalty sd {sd_label(sd)}", fontsize=10)
@@ -85,33 +92,49 @@ def figure_stage(report, path, plt, style):
                 ax.set_xlabel("CRCL (mL/min)")
     handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False)
-    fig.suptitle("Stage A: learned typical CL against CRCL (WT 70 kg), by width and penalty",
-                 fontsize=11)
+    fig.suptitle("Stage A: learned typical CL against CRCL (WT 70 kg), by width and penalty, "
+                 f"20 data sets each (axis cut at {top:.1f} L/h)", fontsize=11)
     fig.tight_layout(rect=(0, 0.06, 1, 0.95))
     save(fig, path, plt)
 
 
 def figure_bias(report, path, plt, style):
+    CAP = 1000.0  # percent; a larger value is drawn at the cap and labelled
     rows = [r for r in report["gates"]["stage_a"] if r["width"] != "mechanistic"]
     mech = next((r for r in report["gates"]["stage_a"] if r["width"] == "mechanistic"), None)
     sds = sorted({r["penalty_sd"] for r in rows}, key=lambda s: (s is None, s or 0))
-    fig, ax = plt.subplots(figsize=(8, 4.6))
-    for k, w in enumerate(sorted({r["width"] for r in rows})):
-        ys = [next((r["largest_bias"] for r in rows if r["width"] == w and r["penalty_sd"] == sd),
-                   np.nan) for sd in sds]
-        ax.plot(range(len(sds)), np.array(ys) * 100, marker="o", color=style.SERIES[k % 5],
-                lw=1.5, label=f"network, width {w}")
-    if mech is not None:
-        ax.axhline(mech["largest_bias"] * 100, color=style.ORANGE, ls="--", lw=1.2,
-                   label="mechanistic")
-    ax.axhline(5.0, color=style.TEXT_MUTED, ls=":", lw=1.0, label="5% (the declared bound)")
-    ax.set_xticks(range(len(sds)), [sd_label(s) for s in sds])
-    ax.set_xlabel("weight penalty sd (normal(0, sd) on every weight's chart)")
-    ax.set_ylabel("largest |mean bias| over the grid (%)")
-    ax.grid(True)
-    ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), frameon=False)
-    ax.set_title("Stage A: the learned curve's worst bias by penalty and width", fontsize=11)
-    fig.tight_layout()
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.6), sharex=True)
+    panels = (("largest_bias", 5.0, "5% (the declared bias bound)",
+               "largest |mean bias| over the grid (%)", "bias"),
+              ("largest_sd", 10.0, "10% (the declared SD bound)",
+               "largest SD over data sets (%)", "spread"))
+    for ax, (key, bound, bound_label, ylabel, title) in zip(axes, panels):
+        for k, w in enumerate(sorted({r["width"] for r in rows})):
+            ys = [next((r[key] for r in rows if r["width"] == w and r["penalty_sd"] == sd),
+                       np.nan) for sd in sds]
+            ys = np.array(ys) * 100
+            ax.plot(range(len(sds)), np.minimum(ys, CAP), marker="o", color=style.SERIES[k % 5],
+                    lw=1.5, label=f"network, width {w}")
+            for x, y in enumerate(ys):
+                if y > CAP:
+                    ax.annotate(f"{y:.1e}%", (x, CAP), xytext=(-4, -14), textcoords="offset points",
+                                ha="right", fontsize=8, color=style.SERIES[k % 5])
+        if mech is not None:
+            ax.axhline(mech[key] * 100, color=style.ORANGE, ls="--", lw=1.2,
+                       label="mechanistic (truth's form)")
+        ax.axhline(bound, color=style.TEXT_MUTED, ls=":", lw=1.0, label=bound_label)
+        ax.set_yscale("log")
+        ax.set_ylim(top=CAP * 1.6)
+        ax.set_xticks(range(len(sds)), [sd_label(s) for s in sds])
+        ax.set_xlabel("weight penalty sd (normal(0, sd) on every weight's chart)")
+        ax.set_ylabel(ylabel)
+        ax.set_title(f"worst {title} over the calibration grid", fontsize=10)
+        ax.grid(True)
+        ax.legend(loc="upper left", frameon=False, fontsize=9)
+    fig.text(0.5, 0.005, f"Points above {CAP:.0f}% are drawn at it and labelled with their value.",
+             ha="center", fontsize=8, color=style.TEXT_MUTED)
+    fig.suptitle("Stage A: a tighter penalty trades spread for bias at every width", fontsize=11)
+    fig.tight_layout(rect=(0, 0.04, 1, 0.94))
     save(fig, path, plt)
 
 

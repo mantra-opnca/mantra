@@ -1800,6 +1800,12 @@
    "recipe": "validation-large-scale",
    "working_tree_dirty": false
   },
+  "validation/neural_scenarios/reports/neural_scenarios.json": {
+   "finished": "2026-11-25T04:32:30Z",
+   "head": "79685be9a8e998afe6e49e08e9329f0d608dd310",
+   "recipe": "neural-scenarios",
+   "working_tree_dirty": false
+  },
   "validation/optimizer_scaling/reports/optimizer_scaling_benchmark.json": {
    "finished": "2026-11-25T02:41:02Z",
    "head": "92461bd4c1524ec57dcece457314dc0ab1310bbd",

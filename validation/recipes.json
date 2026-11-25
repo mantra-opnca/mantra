@@ -1417,6 +1417,13 @@
    ],
    "seconds": 7566.2
   },
+  "neural-scenarios": {
+   "head": "79685be9a8e998afe6e49e08e9329f0d608dd310",
+   "reports": [
+    "validation/neural_scenarios/reports/neural_scenarios.json"
+   ],
+   "seconds": 4658.3
+  },
   "nonparametric-nlmixr2": {
    "head": "542f5013bb1a1cae096d68b4144ec60c3aa7bd11",
    "reports": [
