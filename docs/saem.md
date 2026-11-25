@@ -150,12 +150,36 @@ The stage is never authoritative in a pipeline; a marginal-integral stage after 
 
 ### Scope
 
-Single-level plans with continuous likelihoods. Everything the iterative two-stage stage refuses
-is refused here in the same words (`expectation_maximization::refuse_unsupported`): mixtures,
-occasion and group effects, `iov_lumped`, FREM, residual-effect bindings, free omega/sigma reads,
-observed-lag, discrete, time-to-event, mixed and hidden-Markov likelihoods, censored records,
+Single-level plans. The structural refusals are the iterative two-stage stage's, in the same words
+(`expectation_maximization::refuse_unsupported_for`): mixtures, occasion and group effects,
+`iov_lumped`, FREM, residual-effect bindings, free omega/sigma reads, observed-lag likelihoods,
 scaled charts and held-zero effects. A plan with model-triggered events is refused too: the stage
 is not verified with them (`mantra_fit::model_events_support`).
+
+Which records it takes is decided for the M-step over draws, not for the two-stage stage
+(issue #355, consumer `DrawMStep(Chains)`). That stage refuses censored records and every discrete
+family because its surrogate's spread term `1/2 tr(C A)` reads the fourth-order pass at a Gaussian's
+covariance. The M-step over draws reads each record's likelihood value (the chains' target, the
+production observation term) and its exact second-order pass (the surrogate), and nothing else
+about the records. Those terms score a censored record by its tail probability, `-ln Phi`, never
+its density. So the stage takes:
+
+- **left-censored records on a built-in normal residual error**: recovered against an independent
+  quadrature of the exact marginal likelihood with 31% of the records below the limit;
+- **`poisson` likelihoods**: recovered the same way, where the Laplace value is more than half a
+  nat from the exact marginal at the exact estimate.
+
+`validation/saem/README.md` section 7 is the evidence. Every other record family is refused, and
+the refusal says what is missing. A censored record on any other likelihood (its own censored slot)
+and a censored aggregate record are refused. So are negative binomial, Bernoulli, exponential TTE,
+the discrete library families, mixed, observed-lag and hidden-Markov likelihoods: the surrogate can
+score their records, but the stage's recovery on them is not shown. A hidden-Markov likelihood is
+also a subject-level forward-algorithm marginal, not a sum of record terms. Continuous library
+families and user-defined likelihoods are taken, as they were.
+
+On counts, a walk can reach a clearance where the rate underflows to zero. The evaluation fails
+there (`log expression received a non-positive value`), and the proposal is a counted, named
+failure, never a draw.
 
 ## 3. The importance-sampling evaluation
 
@@ -220,7 +244,11 @@ In a pipeline the stage starts from its source's model, as any stage does, so `s
 stage is an evaluation, not a fit: it is never converged and never authoritative, and a pipeline
 of the two names no authoritative fit. Its scope is the single subject-level integral: mixtures,
 occasion and group effects, `iov_lumped`, FREM, residual-effect bindings, held-zero effects and
-model-triggered events are refused by name.
+model-triggered events are refused by name. Its records are whatever the observation term scores,
+censored and discrete ones included. On left-censored concentrations and on `poisson` counts it
+agrees with an independent quadrature of the exact marginal likelihood within its standard error
+(issue #355, `validation/saem/README.md` section 7). On the counts a far-tail draw whose rate
+underflows to zero is a failed draw, which unqualifies the estimate.
 
 ## 4. The Louis information
 
@@ -280,6 +308,11 @@ A subject whose chains cannot be started, or whose blocks cannot be evaluated at
 evaluation by name: the identity has no term for it, and a sum without it is another population's
 information.
 
+The identity holds for any record likelihood, and the operator reads the records through the same
+observation term and joint blocks as the closures. On left-censored concentrations and on `poisson`
+counts it reproduces the central second differences of an independent quadrature of the exact
+marginal likelihood (issue #355, `validation/saem/README.md` section 7).
+
 ### As an uncertainty metric
 
 `mantra uncertainty --request` with `"metric_operator": {"complete_data_louis_information":
@@ -320,7 +353,8 @@ Thread and lane counts are runtime policy and move no bit of any result here.
 `crates/mantra-fit/tests/stochastic_parallel_invariance.rs` is the smoke that holds it: the SAEM
 stage, the Louis information, the importance-sampling evaluation and a pipeline of SAEM then
 importance sampling, each compared byte for byte at 1, 2 and 8 threads, with a failed subject,
-failed proposals and failed draws in the fixtures. It takes 0.4 s, runs in `just check`, and
+failed proposals and failed draws in the fixtures, and each again on left-censored and count
+records (issue #355). It takes 0.4 s, runs in `just check`, and
 `just stochastic-invariance-smoke` runs it with the binary's own check (`mantra fit --threads 1`
 against `--threads 4`): the target a CI job would run on its own once there is one. Seeding the
 sampler's streams from the order subjects arrive in fails four of its six tests. The large-scale

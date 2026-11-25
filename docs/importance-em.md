@@ -121,11 +121,22 @@ numbers. `dQ` is maximized on the sample it is evaluated on, so it is biased up.
 
 ## Scope
 
-Single-level plans with continuous likelihoods, refused in the shared M-step's words
-(`expectation_maximization::refuse_unsupported`): mixtures, occasion and group effects,
-`iov_lumped`, FREM, residual-effect bindings, free omega/sigma reads, observed-lag, discrete,
-time-to-event, mixed and hidden-Markov likelihoods, censored records, scaled charts and held-zero
-effects. A plan with model-triggered events is refused too: the stage is not verified with them.
+Single-level plans, refused in the shared M-step's words
+(`expectation_maximization::refuse_unsupported_for`, consumer `DrawMStep(Importance)`): mixtures,
+occasion and group effects, `iov_lumped`, FREM, residual-effect bindings, free omega/sigma reads,
+observed-lag likelihoods, scaled charts and held-zero effects. A plan with model-triggered events is
+refused too: the stage is not verified with them.
+
+Its records are decided for the M-step over draws (issue #355, `docs/saem.md` "Scope"). It takes
+left-censored records on a built-in normal residual error, recovered against an independent
+quadrature of the exact marginal likelihood (`validation/saem/README.md` section 7). Unlike SAEM it
+refuses `poisson` likelihoods, and the refusal names why. A count's record term is differentiated
+in its rate, where its curvature `y / lambda^2` overflows once `lambda` is below about `1e-154`,
+while its value `lambda - y ln lambda` is still finite. A draw far in the Student's t tail then
+keeps a positive weight, its second-order pass fails, and the M-step over it is refused. One of
+two seeds on the count fixture stopped at `m_step_failed` this way. A chain never accepts a state
+there, so SAEM does not meet it. Every other censored or discrete record family is refused as SAEM
+refuses it.
 Structured plans and the other model types are issue #308's.
 
 ## Resuming

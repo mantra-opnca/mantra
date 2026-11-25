@@ -92,7 +92,14 @@ complete-data score in the averaged information within `stationarity_tolerance`)
 declared evaluator once, at its last iterate, and is never authoritative in a pipeline. The default
 `step_exponent` is 0.7, not the textbook 1: the burn-in's iterates are unbiased but wander with a
 lag-one autocorrelation near 0.9 where EM is slow, and a `1/k` step removes the offset it ends at
-only polynomially (`validation/saem/README.md`, "Schedules"). The **Louis information**
+only polynomially (`validation/saem/README.md`, "Schedules"). Which records it takes is decided for
+the M-step over draws, never for the two-stage stage's spread term (issue #355,
+`expectation_maximization::Consumer::DrawMStep`): left-censored records on a built-in normal error
+(scored by their tail, `-ln Phi`) and `poisson` likelihoods, each recovered against an independent
+quadrature of the exact marginal (`validation/saem/README.md` section 7); importance-sampling EM
+takes the censored records and refuses `poisson` (a far-tail draw keeps a weight where the count's
+curvature `y / lambda^2` overflows); every other censored or discrete family is refused naming
+what is not shown. The **Louis information**
 (`InformationKind::CompleteDataLouis`, `mantra-information`'s `louis.rs`; `mantra information
 --kind complete_data_louis --louis-request`) is the exact marginal likelihood's observed
 information by Louis' identity over the same sampler, with no Laplace approximation: an observed

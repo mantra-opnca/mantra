@@ -128,7 +128,8 @@ guide before it is stated. No NONMEM run is available, so no NONMEM comparison i
 |---|---|---|---|---|
 | Single-level, continuous, uncensored | yes | yes | yes | yes |
 | Occasion, group, mixture, FREM, model-triggered events | refused (#308) | refused | refused | refused |
-| Censored, discrete, mixed, hidden-Markov likelihoods | refused (#308) | refused | refused | refused (#308) |
+| Left-censored records on a built-in normal error | yes (#355, `validation/saem` section 7) | refused | refused | refused (#308) |
+| Other censored records; discrete, mixed, hidden-Markov likelihoods | refused, by name (#355: `poisson` for the far-tail curvature overflow `docs/importance-em.md` names, the rest not shown) | refused | refused | refused (#308) |
 | Dense, block-diagonal, held-group Omega; `same` replicas | yes | yes | yes; random walk on Omega where no conjugate draw applies | not read; named |
 | Held interior cell or correlation | yes, as the shared M-step (no replica beside it) | refused under a natural-measure unit | same as `nuts` | not read |
 | Held-zero effect | refused | refused | refused | refused |
