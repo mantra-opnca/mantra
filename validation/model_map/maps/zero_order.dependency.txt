@@ -1,28 +1,36 @@
-model map one-compartment-zero-order-elimination-multi-dose (mantra.model-map/v1alpha1, dependency profile)
+model map one-compartment-zero-order-elimination-multi-dose (mantra.model-map/v1alpha2, dependency profile)
 component PK: one_compartment_zero_order_elimination
 row -> column: the row's node is the source, the column's node the target
 
-                         | 1   2   3   4   5
---------------------------------------------
- 1 iv                    | [I] I1  .   .   .
- 2 central               | .   [S] D1  .   R1
- 3 central_concentration | .   .   [A] O1  .
- 4 DV                    | .   .   .   [E] .
- 5 outside               | .   .   .   .   [X]
+                         | 1   2   3   4   5   6   7   8
+--------------------------------------------------------
+ 1 amount                | [M] .   .   M1  .   .   .   .
+ 2 lag                   | .   [M] .   M2  .   .   .   .
+ 3 bioavailability       | .   .   [M] M3  .   .   .   .
+ 4 iv                    | .   .   .   [I] I1  .   .   .
+ 5 central               | .   .   .   .   [S] D1  .   R1
+ 6 central_concentration | .   .   .   .   .   [A] O1  .
+ 7 DV                    | .   .   .   .   .   .   [E] .
+ 8 outside               | .   .   .   .   .   .   .   [X]
 
 nodes:
-  1  [I]  input:iv                       accepts: intravenous bolus
-  2  [S]  state:central
-  3  [A]  readout:central_concentration
-  4  [E]  endpoint:DV
-  5  [X]  sink:outside
+  1  [M]  dose_modifier:amount           amount from the dose record
+  2  [M]  dose_modifier:lag              lag from the dose record (0 where it gives none)
+  3  [M]  dose_modifier:bioavailability  bioavailability from the dose record (1 where it gives none)
+  4  [I]  input:iv                       accepts: intravenous bolus
+  5  [S]  state:central
+  6  [A]  readout:central_concentration
+  7  [E]  endpoint:DV
+  8  [X]  sink:outside
 
 relations:
-  I1  input    1 iv -> 2 central
-                                                     from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
-  D1  derive   2 central -> 3 central_concentration  central_concentration = central / V_i
-  R1  removal  2 central -> 5 outside                zero_order(k0 = K0_i, volume = V_i)
-  O1  observe  3 central_concentration -> 4 DV       additive_normal(SIGMA_ADD)
+  M1  modify   1 amount -> 4 iv
+  M2  modify   2 lag -> 4 iv
+  M3  modify   3 bioavailability -> 4 iv
+  I1  input    4 iv -> 5 central
+  D1  derive   5 central -> 6 central_concentration  central_concentration = central / V_i
+  R1  removal  5 central -> 8 outside                zero_order(k0 = K0_i, volume = V_i)
+  O1  observe  6 central_concentration -> 7 DV       additive_normal(SIGMA_ADD)
 
 dependencies (row -> column: the row's input is read by the column's node, by number, or relation, by display id):
 

@@ -1,38 +1,48 @@
-model map mammillary-complex-transit-late-depot (mantra.model-map/v1alpha1, structural profile)
+model map mammillary-complex-transit-late-depot (mantra.model-map/v1alpha2, structural profile)
 component PK: mammillary_linear
 row -> column: the row's node is the source, the column's node the target
 
-                         | 1   2   3   4   5   6   7
-----------------------------------------------------
- 1 extravascular         | [I] I1  .   I2  .   .   .
- 2 central               | .   [S] T1  .   D1  .   R1
- 3 peripheral_1          | .   T2  [S] .   .   .   .
- 4 depot_1               | .   T3  .   [S] .   .   .
- 5 central_concentration | .   .   .   .   [A] O1  .
- 6 DV                    | .   .   .   .   .   [E] .
- 7 outside               | .   .   .   .   .   .   [X]
+                         | 1   2   3   4   5   6   7   8   9   10  11
+---------------------------------------------------------------------
+ 1 amount                | [M] .   .   .   M1  .   .   .   .   .   .
+ 2 lag                   | .   [M] .   .   M2  .   .   .   .   .   .
+ 3 bioavailability       | .   .   [M] .   M3  .   .   .   .   .   .
+ 4 depot_1.release       | .   .   .   [M] M4  .   .   .   .   .   .
+ 5 extravascular         | .   .   .   .   [I] I1  .   I2  .   .   .
+ 6 central               | .   .   .   .   .   [S] T1  .   D1  .   R1
+ 7 peripheral_1          | .   .   .   .   .   T2  [S] .   .   .   .
+ 8 depot_1               | .   .   .   .   .   T3  .   [S] .   .   .
+ 9 central_concentration | .   .   .   .   .   .   .   .   [A] O1  .
+10 DV                    | .   .   .   .   .   .   .   .   .   [E] .
+11 outside               | .   .   .   .   .   .   .   .   .   .   [X]
 
 nodes:
-  1  [I]  input:extravascular            accepts: extravascular instantaneous
-  2  [S]  state:central
-  3  [S]  state:peripheral_1
-  4  [S]  state:depot_1
-  5  [A]  readout:central_concentration
-  6  [E]  endpoint:DV
-  7  [X]  sink:outside
+  1   [M]  dose_modifier:amount           amount from the dose record
+  2   [M]  dose_modifier:lag              lag from the dose record (0 where it gives none)
+  3   [M]  dose_modifier:bioavailability  bioavailability from the dose record (1 where it gives none)
+  4   [M]  dose_modifier:depot_1.release  its share enters at a constant rate over duration = D_LATE_i = D_LATE, after lag = LAG_LATE_i = LAG_LATE
+                                          modifies the doses of extravascular that land in depot_1
+  5   [I]  input:extravascular            accepts: extravascular instantaneous
+  6   [S]  state:central
+  7   [S]  state:peripheral_1
+  8   [S]  state:depot_1
+  9   [A]  readout:central_concentration
+  10  [E]  endpoint:DV
+  11  [X]  sink:outside
 
 relations:
-  I1  input     1 extravascular -> 2 central          closed-form transit absorption history, fraction = F_TRANSIT_i
-                                                      from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
-  I2  input     1 extravascular -> 4 depot_1          fraction = F_LATE_i, zero-order release over a declared duration
-                                                      release window: its share enters at a constant rate over duration = D_LATE_i = D_LATE, after lag = LAG_LATE_i = LAG_LATE
-                                                      from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
-  T1  transfer  2 central -> 3 peripheral_1           rate = Q_i / V_i * central
-  D1  derive    2 central -> 5 central_concentration  central_concentration = central / V_i
-  R1  removal   2 central -> 7 outside                rate = CL_i / V_i * central
-  T2  transfer  3 peripheral_1 -> 2 central           rate = Q_i / VP_i * peripheral_1
-  T3  transfer  4 depot_1 -> 2 central                rate = KA_LATE_i * depot_1
-  O1  observe   5 central_concentration -> 6 DV       combined_normal(SIGMA_ADD, SIGMA_PROP)
+  M1  modify    1 amount -> 5 extravascular
+  M2  modify    2 lag -> 5 extravascular
+  M3  modify    3 bioavailability -> 5 extravascular
+  M4  modify    4 depot_1.release -> 5 extravascular
+  I1  input     5 extravascular -> 6 central          closed-form transit absorption history, fraction = F_TRANSIT_i
+  I2  input     5 extravascular -> 8 depot_1          fraction = F_LATE_i, zero-order release over a declared duration
+  T1  transfer  6 central -> 7 peripheral_1           rate = Q_i / V_i * central
+  D1  derive    6 central -> 9 central_concentration  central_concentration = central / V_i
+  R1  removal   6 central -> 11 outside               rate = CL_i / V_i * central
+  T2  transfer  7 peripheral_1 -> 6 central           rate = Q_i / VP_i * peripheral_1
+  T3  transfer  8 depot_1 -> 6 central                rate = KA_LATE_i * depot_1
+  O1  observe   9 central_concentration -> 10 DV      combined_normal(SIGMA_ADD, SIGMA_PROP)
 
 not drawn:
   absorption_history_not_addressable  the closed-form absorption history is dose-history state, not addressable compartments: it is an input relation into the compartment it feeds, never nodes

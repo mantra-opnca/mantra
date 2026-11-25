@@ -1,120 +1,132 @@
-model map valemetostat-platelet-monitoring (mantra.model-map/v1alpha1, dependency profile)
+model map valemetostat-platelet-monitoring (mantra.model-map/v1alpha2, dependency profile)
 component PKPD: generic_ode
 row -> column: the row's node is the source, the column's node the target
 
-                 | 1   2   3   4   5   6   7   8   9   10  11  12  13  14
--------------------------------------------------------------------------
- 1 iv            | [I] .   I1  .   .   .   .   .   .   .   .   .   .   .
- 2 extravascular | .   [I] I2  .   .   .   .   .   .   .   .   .   .   .
- 3 DEPOT         | .   .   [S] P1  .   .   .   .   .   .   .   .   .   .
- 4 CENT          | .   .   .   [S] P2  P3  .   .   P4  .   .   .   P5  .
- 5 PERIPH        | .   .   .   P6  [S] .   .   .   .   .   .   .   .   .
- 6 PERIPH2       | .   .   .   P7  .   [S] .   .   .   .   .   .   .   .
- 7 CIRC          | .   .   .   .   .   .   [S] P8  P9  .   .   .   .   O1
- 8 PP1           | .   .   .   .   .   .   .   [S] .   P10 .   .   .   .
- 9 PP2           | .   .   .   .   .   .   .   .   [S] P11 .   .   .   .
-10 T1            | .   .   .   .   .   .   .   .   .   [S] P12 .   .   .
-11 T2            | .   .   .   .   .   .   .   .   .   .   [S] P13 .   .
-12 T3            | .   .   .   .   .   .   P14 .   .   .   .   [S] .   .
-13 CE            | .   .   .   .   .   .   .   P15 .   .   .   .   [S] .
-14 PLT           | .   .   .   .   .   .   .   .   .   .   .   .   .   [E]
+                   | 1   2   3   4   5   6   7   8   9   10  11  12  13  14  15  16  17  18  19
+-----------------------------------------------------------------------------------------------
+ 1 amount          | [M] .   .   .   .   M1  M2  .   .   .   .   .   .   .   .   .   .   .   .
+ 2 rate            | .   [M] .   .   .   M3  M4  .   .   .   .   .   .   .   .   .   .   .   .
+ 3 duration        | .   .   [M] .   .   M5  M6  .   .   .   .   .   .   .   .   .   .   .   .
+ 4 lag             | .   .   .   [M] .   M7  M8  .   .   .   .   .   .   .   .   .   .   .   .
+ 5 bioavailability | .   .   .   .   [M] M9  M10 .   .   .   .   .   .   .   .   .   .   .   .
+ 6 iv              | .   .   .   .   .   [I] .   I1  .   .   .   .   .   .   .   .   .   .   .
+ 7 extravascular   | .   .   .   .   .   .   [I] I2  .   .   .   .   .   .   .   .   .   .   .
+ 8 DEPOT           | .   .   .   .   .   .   .   [S] P1  .   .   .   .   .   .   .   .   .   .
+ 9 CENT            | .   .   .   .   .   .   .   .   [S] P2  P3  .   .   P4  .   .   .   P5  .
+10 PERIPH          | .   .   .   .   .   .   .   .   P6  [S] .   .   .   .   .   .   .   .   .
+11 PERIPH2         | .   .   .   .   .   .   .   .   P7  .   [S] .   .   .   .   .   .   .   .
+12 CIRC            | .   .   .   .   .   .   .   .   .   .   .   [S] P8  P9  .   .   .   .   O1
+13 PP1             | .   .   .   .   .   .   .   .   .   .   .   .   [S] .   P10 .   .   .   .
+14 PP2             | .   .   .   .   .   .   .   .   .   .   .   .   .   [S] P11 .   .   .   .
+15 T1              | .   .   .   .   .   .   .   .   .   .   .   .   .   .   [S] P12 .   .   .
+16 T2              | .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   [S] P13 .   .
+17 T3              | .   .   .   .   .   .   .   .   .   .   .   P14 .   .   .   .   [S] .   .
+18 CE              | .   .   .   .   .   .   .   .   .   .   .   .   P15 .   .   .   .   [S] .
+19 PLT             | .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   [E]
 
 nodes:
-  1   [I]  input:iv             accepts: intravenous bolus, intravenous finite-duration
-  2   [I]  input:extravascular  accepts: extravascular finite-duration
-  3   [S]  state:DEPOT          d(DEPOT)/dt = -(KA_i * DEPOT)
-                                its derivative reads the state itself
-  4   [S]  state:CENT           d(CENT)/dt = KA_i * DEPOT + (Q3 / V3) * PERIPH + (Q4 / V4) * PERIPH2 - (CL_i / V2 + Q3 / V2 + Q4 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2)
-                                its derivative reads the state itself
-  5   [S]  state:PERIPH         d(PERIPH)/dt = (Q3 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2) - (Q3 / V3) * PERIPH
-                                its derivative reads the state itself
-  6   [S]  state:PERIPH2        d(PERIPH2)/dt = (Q4 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2) - (Q4 / V4) * PERIPH2
-                                its derivative reads the state itself
-  7   [S]  state:CIRC           initial = BASE_i
-                                d(CIRC)/dt = (4.0 / MTT) * T3 - (4.0 / MTT) * CIRC
-                                its derivative reads the state itself
-  8   [S]  state:PP1            initial = PP1_0
-                                d(PP1)/dt = (4.0 / MTT) * PP1 * (1.0 - (max(CE, 1e-30) / EC501) ^ GAM1 / ((max(CE, 1e-30) / EC501) ^ GAM1 + 1.0)) * (BASE_i / CIRC) ^ GAMP_i - (4.0 / MTT) * PP1
-                                its derivative reads the state itself
-  9   [S]  state:PP2            initial = PP2_0
-                                d(PP2)/dt = (4.0 / MTT) * PP2 * (1.0 - (max(0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2)), 1e-30) / EC502_i) ^ GAM2 / ((max(0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2)), 1e-30) / EC502_i) ^ GAM2 + 1.0)) * (BASE_i / CIRC) ^ GAMP_i - (4.0 / MTT) * PP2
-                                its derivative reads the state itself
-  10  [S]  state:T1             initial = BASE_i
-                                d(T1)/dt = (4.0 / MTT) * (PP1 + PP2) - (4.0 / MTT) * T1
-                                its derivative reads the state itself
-  11  [S]  state:T2             initial = BASE_i
-                                d(T2)/dt = (4.0 / MTT) * (T1 - T2)
-                                its derivative reads the state itself
-  12  [S]  state:T3             initial = BASE_i
-                                d(T3)/dt = (4.0 / MTT) * (T2 - T3)
-                                its derivative reads the state itself
-  13  [S]  state:CE             d(CE)/dt = (0.6931471805599453 / THALF) * (0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2)) - CE)
-                                its derivative reads the state itself
-  14  [E]  endpoint:PLT
+  1   [M]  dose_modifier:amount           amount = DOSE_i = select(cmp=ge, lhs=register(count), rhs=3.0, then=DOSE1 - 2.0 * STEP, otherwise=select(cmp=ge, lhs=register(count), rhs=2.0, then=DOSE1 - STEP, otherwise=DOSE1))
+  2   [M]  dose_modifier:rate             rate from the dose record
+  3   [M]  dose_modifier:duration         duration = D1_i = D1 * exp(ED1)
+  4   [M]  dose_modifier:lag              lag from the dose record (0 where it gives none)
+  5   [M]  dose_modifier:bioavailability  bioavailability = GIVEN_i = F1_i * (1.0 - register(hold)) * (1.0 - register(term))
+  6   [I]  input:iv                       accepts: intravenous bolus, intravenous finite-duration
+  7   [I]  input:extravascular            accepts: extravascular finite-duration
+  8   [S]  state:DEPOT                    d(DEPOT)/dt = -(KA_i * DEPOT)
+                                          its derivative reads the state itself
+  9   [S]  state:CENT                     d(CENT)/dt = KA_i * DEPOT + (Q3 / V3) * PERIPH + (Q4 / V4) * PERIPH2 - (CL_i / V2 + Q3 / V2 + Q4 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2)
+                                          its derivative reads the state itself
+  10  [S]  state:PERIPH                   d(PERIPH)/dt = (Q3 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2) - (Q3 / V3) * PERIPH
+                                          its derivative reads the state itself
+  11  [S]  state:PERIPH2                  d(PERIPH2)/dt = (Q4 / V2) * ((0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2))) * V2) - (Q4 / V4) * PERIPH2
+                                          its derivative reads the state itself
+  12  [S]  state:CIRC                     initial = BASE_i
+                                          d(CIRC)/dt = (4.0 / MTT) * T3 - (4.0 / MTT) * CIRC
+                                          its derivative reads the state itself
+  13  [S]  state:PP1                      initial = PP1_0
+                                          d(PP1)/dt = (4.0 / MTT) * PP1 * (1.0 - (max(CE, 1e-30) / EC501) ^ GAM1 / ((max(CE, 1e-30) / EC501) ^ GAM1 + 1.0)) * (BASE_i / CIRC) ^ GAMP_i - (4.0 / MTT) * PP1
+                                          its derivative reads the state itself
+  14  [S]  state:PP2                      initial = PP2_0
+                                          d(PP2)/dt = (4.0 / MTT) * PP2 * (1.0 - (max(0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2)), 1e-30) / EC502_i) ^ GAM2 / ((max(0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2)), 1e-30) / EC502_i) ^ GAM2 + 1.0)) * (BASE_i / CIRC) ^ GAMP_i - (4.0 / MTT) * PP2
+                                          its derivative reads the state itself
+  15  [S]  state:T1                       initial = BASE_i
+                                          d(T1)/dt = (4.0 / MTT) * (PP1 + PP2) - (4.0 / MTT) * T1
+                                          its derivative reads the state itself
+  16  [S]  state:T2                       initial = BASE_i
+                                          d(T2)/dt = (4.0 / MTT) * (T1 - T2)
+                                          its derivative reads the state itself
+  17  [S]  state:T3                       initial = BASE_i
+                                          d(T3)/dt = (4.0 / MTT) * (T2 - T3)
+                                          its derivative reads the state itself
+  18  [S]  state:CE                       d(CE)/dt = (0.6931471805599453 / THALF) * (0.5 * (CENT / V2 - RMAX_i - KSS) + 0.5 * sqrt((CENT / V2 - RMAX_i - KSS) * (CENT / V2 - RMAX_i - KSS) + 4.0 * KSS * (CENT / V2)) - CE)
+                                          its derivative reads the state itself
+  19  [E]  endpoint:PLT
 
 relations:
-  I1   input             1 iv -> 3 DEPOT
-                                                     amount = DOSE_i = select(cmp=ge, lhs=register(count), rhs=3.0, then=DOSE1 - 2.0 * STEP, otherwise=select(cmp=ge, lhs=register(count), rhs=2.0, then=DOSE1 - STEP, otherwise=DOSE1))
-                                                     duration = D1_i = D1 * exp(ED1)
-                                                     bioavailability = GIVEN_i = F1_i * (1.0 - register(hold)) * (1.0 - register(term))
-                                                     from the dose record: rate, lag (bioavailability 1 and lag 0 where it gives none)
-  I2   input             2 extravascular -> 3 DEPOT
-                                                     amount = DOSE_i = select(cmp=ge, lhs=register(count), rhs=3.0, then=DOSE1 - 2.0 * STEP, otherwise=select(cmp=ge, lhs=register(count), rhs=2.0, then=DOSE1 - STEP, otherwise=DOSE1))
-                                                     duration = D1_i = D1 * exp(ED1)
-                                                     bioavailability = GIVEN_i = F1_i * (1.0 - register(hold)) * (1.0 - register(term))
-                                                     from the dose record: rate, lag (bioavailability 1 and lag 0 where it gives none)
-  P1   state_dependency  3 DEPOT -> 4 CENT
-  P2   state_dependency  4 CENT -> 5 PERIPH
-  P3   state_dependency  4 CENT -> 6 PERIPH2
-  P4   state_dependency  4 CENT -> 9 PP2
-  P5   state_dependency  4 CENT -> 13 CE
-  P6   state_dependency  5 PERIPH -> 4 CENT
-  P7   state_dependency  6 PERIPH2 -> 4 CENT
-  P8   state_dependency  7 CIRC -> 8 PP1
-  P9   state_dependency  7 CIRC -> 9 PP2
-  O1   observe           7 CIRC -> 14 PLT            proportional_normal(SIGMA_PROP)
-  P10  state_dependency  8 PP1 -> 10 T1
-  P11  state_dependency  9 PP2 -> 10 T1
-  P12  state_dependency  10 T1 -> 11 T2
-  P13  state_dependency  11 T2 -> 12 T3
-  P14  state_dependency  12 T3 -> 7 CIRC
-  P15  state_dependency  13 CE -> 8 PP1
+  M1   modify            1 amount -> 6 iv
+  M2   modify            1 amount -> 7 extravascular
+  M3   modify            2 rate -> 6 iv
+  M4   modify            2 rate -> 7 extravascular
+  M5   modify            3 duration -> 6 iv
+  M6   modify            3 duration -> 7 extravascular
+  M7   modify            4 lag -> 6 iv
+  M8   modify            4 lag -> 7 extravascular
+  M9   modify            5 bioavailability -> 6 iv
+  M10  modify            5 bioavailability -> 7 extravascular
+  I1   input             6 iv -> 8 DEPOT
+  I2   input             7 extravascular -> 8 DEPOT
+  P1   state_dependency  8 DEPOT -> 9 CENT
+  P2   state_dependency  9 CENT -> 10 PERIPH
+  P3   state_dependency  9 CENT -> 11 PERIPH2
+  P4   state_dependency  9 CENT -> 14 PP2
+  P5   state_dependency  9 CENT -> 18 CE
+  P6   state_dependency  10 PERIPH -> 9 CENT
+  P7   state_dependency  11 PERIPH2 -> 9 CENT
+  P8   state_dependency  12 CIRC -> 13 PP1
+  P9   state_dependency  12 CIRC -> 14 PP2
+  O1   observe           12 CIRC -> 19 PLT                     proportional_normal(SIGMA_PROP)
+  P10  state_dependency  13 PP1 -> 15 T1
+  P11  state_dependency  14 PP2 -> 15 T1
+  P12  state_dependency  15 T1 -> 16 T2
+  P13  state_dependency  16 T2 -> 17 T3
+  P14  state_dependency  17 T3 -> 12 CIRC
+  P15  state_dependency  18 CE -> 13 PP1
 
 dependencies (row -> column: the row's input is read by the column's node, by number, or relation, by display id):
 
-              | I1 I2 3 4 5 6 7 O1 8 9 10 11 12 13
---------------------------------------------------
- 1 CL         | .  .  . x . . . .  . . .  .  .  .
- 2 V2         | .  .  . x x x . .  . x .  .  .  x
- 3 Q3         | .  .  . x x . . .  . . .  .  .  .
- 4 V3         | .  .  . x x . . .  . . .  .  .  .
- 5 Q4         | .  .  . x . x . .  . . .  .  .  .
- 6 V4         | .  .  . x . x . .  . . .  .  .  .
- 7 KA         | .  .  x x . . . .  . . .  .  .  .
- 8 D1         | x  x  . . . . . .  . . .  .  .  .
- 9 F1         | x  x  . . . . . .  . . .  .  .  .
-10 KSS        | .  .  . x x x . .  . x .  .  .  x
-11 RMAX       | .  .  . x x x . .  . x .  .  .  x
-12 BASE       | .  .  . . . . x .  x x x  x  x  .
-13 GAMP       | .  .  . . . . . .  x x .  .  .  .
-14 EC501      | .  .  . . . . . .  x . .  .  .  .
-15 EC502      | .  .  . . . . . .  . x .  .  .  .
-16 GAM1       | .  .  . . . . . .  x . .  .  .  .
-17 GAM2       | .  .  . . . . . .  . x .  .  .  .
-18 MTT        | .  .  . . . . x .  x x x  x  x  .
-19 RATIO      | .  .  . . . . . .  x x .  .  .  .
-20 THALF      | .  .  . . . . . .  . . .  .  .  x
-21 DOSE1      | x  x  . . . . . .  . . .  .  .  .
-22 STEP       | x  x  . . . . . .  . . .  .  .  .
-23 SIGMA_PROP | .  .  . . . . . x  . . .  .  .  .
-24 ETA_BASE   | .  .  . . . . x .  x x x  x  x  .
-25 ETA_EC50   | .  .  . . . . . .  . x .  .  .  .
-26 ETA_GAMP   | .  .  . . . . . .  x x .  .  .  .
-27 ECL        | .  .  . x . . . .  . . .  .  .  .
-28 EKA        | .  .  x x . . . .  . . .  .  .  .
-29 ERM        | .  .  . x x x . .  . x .  .  .  x
-30 EF1        | x  x  . . . . . .  . . .  .  .  .
-31 ED1        | x  x  . . . . . .  . . .  .  .  .
+              | 1 3 5 8 9 10 11 12 O1 13 14 15 16 17 18
+-------------------------------------------------------
+ 1 CL         | . . . . x .  .  .  .  .  .  .  .  .  .
+ 2 V2         | . . . . x x  x  .  .  .  x  .  .  .  x
+ 3 Q3         | . . . . x x  .  .  .  .  .  .  .  .  .
+ 4 V3         | . . . . x x  .  .  .  .  .  .  .  .  .
+ 5 Q4         | . . . . x .  x  .  .  .  .  .  .  .  .
+ 6 V4         | . . . . x .  x  .  .  .  .  .  .  .  .
+ 7 KA         | . . . x x .  .  .  .  .  .  .  .  .  .
+ 8 D1         | . x . . . .  .  .  .  .  .  .  .  .  .
+ 9 F1         | . . x . . .  .  .  .  .  .  .  .  .  .
+10 KSS        | . . . . x x  x  .  .  .  x  .  .  .  x
+11 RMAX       | . . . . x x  x  .  .  .  x  .  .  .  x
+12 BASE       | . . . . . .  .  x  .  x  x  x  x  x  .
+13 GAMP       | . . . . . .  .  .  .  x  x  .  .  .  .
+14 EC501      | . . . . . .  .  .  .  x  .  .  .  .  .
+15 EC502      | . . . . . .  .  .  .  .  x  .  .  .  .
+16 GAM1       | . . . . . .  .  .  .  x  .  .  .  .  .
+17 GAM2       | . . . . . .  .  .  .  .  x  .  .  .  .
+18 MTT        | . . . . . .  .  x  .  x  x  x  x  x  .
+19 RATIO      | . . . . . .  .  .  .  x  x  .  .  .  .
+20 THALF      | . . . . . .  .  .  .  .  .  .  .  .  x
+21 DOSE1      | x . . . . .  .  .  .  .  .  .  .  .  .
+22 STEP       | x . . . . .  .  .  .  .  .  .  .  .  .
+23 SIGMA_PROP | . . . . . .  .  .  x  .  .  .  .  .  .
+24 ETA_BASE   | . . . . . .  .  x  .  x  x  x  x  x  .
+25 ETA_EC50   | . . . . . .  .  .  .  .  x  .  .  .  .
+26 ETA_GAMP   | . . . . . .  .  .  .  x  x  .  .  .  .
+27 ECL        | . . . . x .  .  .  .  .  .  .  .  .  .
+28 EKA        | . . . x x .  .  .  .  .  .  .  .  .  .
+29 ERM        | . . . . x x  x  .  .  .  x  .  .  .  x
+30 EF1        | . . x . . .  .  .  .  .  .  .  .  .  .
+31 ED1        | . x . . . .  .  .  .  .  .  .  .  .  .
 
 inputs:
   1   [P]  parameter:CL            role: structural
@@ -173,83 +185,77 @@ inputs:
   31  [R]  random_effect:ED1       block: IIV, level: subject
 
 reads:
-  1 CL -> 4            state:CENT                  via CL_i
-  2 V2 -> 4            state:CENT                  direct
-  2 V2 -> 5            state:PERIPH                direct
-  2 V2 -> 6            state:PERIPH2               direct
-  2 V2 -> 9            state:PP2                   direct
-  2 V2 -> 13           state:CE                    direct
-  3 Q3 -> 4            state:CENT                  direct
-  3 Q3 -> 5            state:PERIPH                direct
-  4 V3 -> 4            state:CENT                  direct
-  4 V3 -> 5            state:PERIPH                direct
-  5 Q4 -> 4            state:CENT                  direct
-  5 Q4 -> 6            state:PERIPH2               direct
-  6 V4 -> 4            state:CENT                  direct
-  6 V4 -> 6            state:PERIPH2               direct
-  7 KA -> 3            state:DEPOT                 via KA_i
-  7 KA -> 4            state:CENT                  via KA_i
-  8 D1 -> I1           input:iv->DEPOT             via D1_i
-  8 D1 -> I2           input:extravascular->DEPOT  via D1_i
-  9 F1 -> I1           input:iv->DEPOT             via F1_i, GIVEN_i
-  9 F1 -> I2           input:extravascular->DEPOT  via F1_i, GIVEN_i
-  10 KSS -> 4          state:CENT                  direct
-  10 KSS -> 5          state:PERIPH                direct
-  10 KSS -> 6          state:PERIPH2               direct
-  10 KSS -> 9          state:PP2                   direct
-  10 KSS -> 13         state:CE                    direct
-  11 RMAX -> 4         state:CENT                  via RMAX_i
-  11 RMAX -> 5         state:PERIPH                via RMAX_i
-  11 RMAX -> 6         state:PERIPH2               via RMAX_i
-  11 RMAX -> 9         state:PP2                   via RMAX_i
-  11 RMAX -> 13        state:CE                    via RMAX_i
-  12 BASE -> 7         state:CIRC                  via BASE_i
-  12 BASE -> 8         state:PP1                   via BASE_i, PP1_0
-  12 BASE -> 9         state:PP2                   via BASE_i, PP2_0
-  12 BASE -> 10        state:T1                    via BASE_i
-  12 BASE -> 11        state:T2                    via BASE_i
-  12 BASE -> 12        state:T3                    via BASE_i
-  13 GAMP -> 8         state:PP1                   via GAMP_i
-  13 GAMP -> 9         state:PP2                   via GAMP_i
-  14 EC501 -> 8        state:PP1                   direct
-  15 EC502 -> 9        state:PP2                   via EC502_i
-  16 GAM1 -> 8         state:PP1                   direct
-  17 GAM2 -> 9         state:PP2                   direct
-  18 MTT -> 7          state:CIRC                  direct
-  18 MTT -> 8          state:PP1                   direct
-  18 MTT -> 9          state:PP2                   direct
-  18 MTT -> 10         state:T1                    direct
-  18 MTT -> 11         state:T2                    direct
-  18 MTT -> 12         state:T3                    direct
-  19 RATIO -> 8        state:PP1                   via PP1_0
-  19 RATIO -> 9        state:PP2                   via PP2_0
-  20 THALF -> 13       state:CE                    direct
-  21 DOSE1 -> I1       input:iv->DEPOT             via DOSE_i
-  21 DOSE1 -> I2       input:extravascular->DEPOT  via DOSE_i
-  22 STEP -> I1        input:iv->DEPOT             via DOSE_i
-  22 STEP -> I2        input:extravascular->DEPOT  via DOSE_i
-  23 SIGMA_PROP -> O1  observe:CIRC->PLT           direct
-  24 ETA_BASE -> 7     state:CIRC                  via BASE_i
-  24 ETA_BASE -> 8     state:PP1                   via BASE_i, PP1_0
-  24 ETA_BASE -> 9     state:PP2                   via BASE_i, PP2_0
-  24 ETA_BASE -> 10    state:T1                    via BASE_i
-  24 ETA_BASE -> 11    state:T2                    via BASE_i
-  24 ETA_BASE -> 12    state:T3                    via BASE_i
-  25 ETA_EC50 -> 9     state:PP2                   via EC502_i
-  26 ETA_GAMP -> 8     state:PP1                   via GAMP_i
-  26 ETA_GAMP -> 9     state:PP2                   via GAMP_i
-  27 ECL -> 4          state:CENT                  via CL_i
-  28 EKA -> 3          state:DEPOT                 via KA_i
-  28 EKA -> 4          state:CENT                  via KA_i
-  29 ERM -> 4          state:CENT                  via RMAX_i
-  29 ERM -> 5          state:PERIPH                via RMAX_i
-  29 ERM -> 6          state:PERIPH2               via RMAX_i
-  29 ERM -> 9          state:PP2                   via RMAX_i
-  29 ERM -> 13         state:CE                    via RMAX_i
-  30 EF1 -> I1         input:iv->DEPOT             via F1_i, GIVEN_i
-  30 EF1 -> I2         input:extravascular->DEPOT  via F1_i, GIVEN_i
-  31 ED1 -> I1         input:iv->DEPOT             via D1_i
-  31 ED1 -> I2         input:extravascular->DEPOT  via D1_i
+  1 CL -> 9            state:CENT                     via CL_i
+  2 V2 -> 9            state:CENT                     direct
+  2 V2 -> 10           state:PERIPH                   direct
+  2 V2 -> 11           state:PERIPH2                  direct
+  2 V2 -> 14           state:PP2                      direct
+  2 V2 -> 18           state:CE                       direct
+  3 Q3 -> 9            state:CENT                     direct
+  3 Q3 -> 10           state:PERIPH                   direct
+  4 V3 -> 9            state:CENT                     direct
+  4 V3 -> 10           state:PERIPH                   direct
+  5 Q4 -> 9            state:CENT                     direct
+  5 Q4 -> 11           state:PERIPH2                  direct
+  6 V4 -> 9            state:CENT                     direct
+  6 V4 -> 11           state:PERIPH2                  direct
+  7 KA -> 8            state:DEPOT                    via KA_i
+  7 KA -> 9            state:CENT                     via KA_i
+  8 D1 -> 3            dose_modifier:duration         via D1_i
+  9 F1 -> 5            dose_modifier:bioavailability  via F1_i, GIVEN_i
+  10 KSS -> 9          state:CENT                     direct
+  10 KSS -> 10         state:PERIPH                   direct
+  10 KSS -> 11         state:PERIPH2                  direct
+  10 KSS -> 14         state:PP2                      direct
+  10 KSS -> 18         state:CE                       direct
+  11 RMAX -> 9         state:CENT                     via RMAX_i
+  11 RMAX -> 10        state:PERIPH                   via RMAX_i
+  11 RMAX -> 11        state:PERIPH2                  via RMAX_i
+  11 RMAX -> 14        state:PP2                      via RMAX_i
+  11 RMAX -> 18        state:CE                       via RMAX_i
+  12 BASE -> 12        state:CIRC                     via BASE_i
+  12 BASE -> 13        state:PP1                      via BASE_i, PP1_0
+  12 BASE -> 14        state:PP2                      via BASE_i, PP2_0
+  12 BASE -> 15        state:T1                       via BASE_i
+  12 BASE -> 16        state:T2                       via BASE_i
+  12 BASE -> 17        state:T3                       via BASE_i
+  13 GAMP -> 13        state:PP1                      via GAMP_i
+  13 GAMP -> 14        state:PP2                      via GAMP_i
+  14 EC501 -> 13       state:PP1                      direct
+  15 EC502 -> 14       state:PP2                      via EC502_i
+  16 GAM1 -> 13        state:PP1                      direct
+  17 GAM2 -> 14        state:PP2                      direct
+  18 MTT -> 12         state:CIRC                     direct
+  18 MTT -> 13         state:PP1                      direct
+  18 MTT -> 14         state:PP2                      direct
+  18 MTT -> 15         state:T1                       direct
+  18 MTT -> 16         state:T2                       direct
+  18 MTT -> 17         state:T3                       direct
+  19 RATIO -> 13       state:PP1                      via PP1_0
+  19 RATIO -> 14       state:PP2                      via PP2_0
+  20 THALF -> 18       state:CE                       direct
+  21 DOSE1 -> 1        dose_modifier:amount           via DOSE_i
+  22 STEP -> 1         dose_modifier:amount           via DOSE_i
+  23 SIGMA_PROP -> O1  observe:CIRC->PLT              direct
+  24 ETA_BASE -> 12    state:CIRC                     via BASE_i
+  24 ETA_BASE -> 13    state:PP1                      via BASE_i, PP1_0
+  24 ETA_BASE -> 14    state:PP2                      via BASE_i, PP2_0
+  24 ETA_BASE -> 15    state:T1                       via BASE_i
+  24 ETA_BASE -> 16    state:T2                       via BASE_i
+  24 ETA_BASE -> 17    state:T3                       via BASE_i
+  25 ETA_EC50 -> 14    state:PP2                      via EC502_i
+  26 ETA_GAMP -> 13    state:PP1                      via GAMP_i
+  26 ETA_GAMP -> 14    state:PP2                      via GAMP_i
+  27 ECL -> 9          state:CENT                     via CL_i
+  28 EKA -> 8          state:DEPOT                    via KA_i
+  28 EKA -> 9          state:CENT                     via KA_i
+  29 ERM -> 9          state:CENT                     via RMAX_i
+  29 ERM -> 10         state:PERIPH                   via RMAX_i
+  29 ERM -> 11         state:PERIPH2                  via RMAX_i
+  29 ERM -> 14         state:PP2                      via RMAX_i
+  29 ERM -> 18         state:CE                       via RMAX_i
+  30 EF1 -> 5          dose_modifier:bioavailability  via F1_i, GIVEN_i
+  31 ED1 -> 3          dose_modifier:duration         via D1_i
 
 not drawn:
   generic_ode_flows_not_inferred  a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal

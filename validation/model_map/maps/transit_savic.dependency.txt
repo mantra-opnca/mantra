@@ -1,36 +1,46 @@
-model map two-compartment-transit-savic (mantra.model-map/v1alpha1, dependency profile)
+model map two-compartment-transit-savic (mantra.model-map/v1alpha2, dependency profile)
 component PK: transit_absorption_linear
 row -> column: the row's node is the source, the column's node the target
 
-                         | 1   2   3   4   5   6   7
-----------------------------------------------------
- 1 iv                    | [I] .   I1  .   .   .   .
- 2 extravascular         | .   [I] I2  .   .   .   .
- 3 central               | .   .   [S] T1  D1  .   R1
- 4 peripheral_1          | .   .   T2  [S] .   .   .
- 5 central_concentration | .   .   .   .   [A] O1  .
- 6 DV                    | .   .   .   .   .   [E] .
- 7 outside               | .   .   .   .   .   .   [X]
+                         | 1   2   3   4   5   6   7   8   9   10
+-----------------------------------------------------------------
+ 1 amount                | [M] .   .   M1  M2  .   .   .   .   .
+ 2 lag                   | .   [M] .   M3  M4  .   .   .   .   .
+ 3 bioavailability       | .   .   [M] M5  M6  .   .   .   .   .
+ 4 iv                    | .   .   .   [I] .   I1  .   .   .   .
+ 5 extravascular         | .   .   .   .   [I] I2  .   .   .   .
+ 6 central               | .   .   .   .   .   [S] T1  D1  .   R1
+ 7 peripheral_1          | .   .   .   .   .   T2  [S] .   .   .
+ 8 central_concentration | .   .   .   .   .   .   .   [A] O1  .
+ 9 DV                    | .   .   .   .   .   .   .   .   [E] .
+10 outside               | .   .   .   .   .   .   .   .   .   [X]
 
 nodes:
-  1  [I]  input:iv                       accepts: intravenous bolus
-  2  [I]  input:extravascular            accepts: extravascular instantaneous
-  3  [S]  state:central
-  4  [S]  state:peripheral_1
-  5  [A]  readout:central_concentration
-  6  [E]  endpoint:DV
-  7  [X]  sink:outside
+  1   [M]  dose_modifier:amount           amount from the dose record
+  2   [M]  dose_modifier:lag              lag from the dose record (0 where it gives none)
+  3   [M]  dose_modifier:bioavailability  bioavailability from the dose record (1 where it gives none)
+  4   [I]  input:iv                       accepts: intravenous bolus
+  5   [I]  input:extravascular            accepts: extravascular instantaneous
+  6   [S]  state:central
+  7   [S]  state:peripheral_1
+  8   [A]  readout:central_concentration
+  9   [E]  endpoint:DV
+  10  [X]  sink:outside
 
 relations:
-  I1  input     1 iv -> 3 central                     closed-form transit absorption history (rate = KTR_i, n = NN_i)
-                                                      from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
-  I2  input     2 extravascular -> 3 central          closed-form transit absorption history (rate = KTR_i, n = NN_i)
-                                                      from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
-  T1  transfer  3 central -> 4 peripheral_1           rate = Q_i / V_i * central
-  D1  derive    3 central -> 5 central_concentration  central_concentration = central / V_i
-  R1  removal   3 central -> 7 outside                rate = CL_i / V_i * central
-  T2  transfer  4 peripheral_1 -> 3 central           rate = Q_i / V2_i * peripheral_1
-  O1  observe   5 central_concentration -> 6 DV       combined_normal(SIGMA_ADD, SIGMA_PROP)
+  M1  modify    1 amount -> 4 iv
+  M2  modify    1 amount -> 5 extravascular
+  M3  modify    2 lag -> 4 iv
+  M4  modify    2 lag -> 5 extravascular
+  M5  modify    3 bioavailability -> 4 iv
+  M6  modify    3 bioavailability -> 5 extravascular
+  I1  input     4 iv -> 6 central                     closed-form transit absorption history (rate = KTR_i, n = NN_i)
+  I2  input     5 extravascular -> 6 central          closed-form transit absorption history (rate = KTR_i, n = NN_i)
+  T1  transfer  6 central -> 7 peripheral_1           rate = Q_i / V_i * central
+  D1  derive    6 central -> 8 central_concentration  central_concentration = central / V_i
+  R1  removal   6 central -> 10 outside               rate = CL_i / V_i * central
+  T2  transfer  7 peripheral_1 -> 6 central           rate = Q_i / V2_i * peripheral_1
+  O1  observe   8 central_concentration -> 9 DV       combined_normal(SIGMA_ADD, SIGMA_PROP)
 
 dependencies (row -> column: the row's input is read by the column's node, by number, or relation, by display id):
 

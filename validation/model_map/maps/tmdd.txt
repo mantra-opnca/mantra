@@ -1,43 +1,57 @@
-model map global_start_full_tmdd (mantra.model-map/v1alpha1, structural profile)
+model map global_start_full_tmdd (mantra.model-map/v1alpha2, structural profile)
 component TMDD: generic_ode
 row -> column: the row's node is the source, the column's node the target
 
-                | 1   2   3   4   5   6   7
--------------------------------------------
- 1 iv           | [I] I1  .   .   .   .   .
- 2 C            | .   [S] P1  P2  .   O1  .
- 3 R            | .   P3  [S] P4  D1  .   .
- 4 RC           | .   P5  P6  [S] D2  .   .
- 5 RTOT         | .   .   .   .   [A] .   O2
- 6 FREE_DRUG    | .   .   .   .   .   [E] .
- 7 TOTAL_TARGET | .   .   .   .   .   .   [E]
+                   | 1   2   3   4   5   6   7   8   9   10  11  12
+-------------------------------------------------------------------
+ 1 amount          | [M] .   .   .   .   M1  .   .   .   .   .   .
+ 2 rate            | .   [M] .   .   .   M2  .   .   .   .   .   .
+ 3 duration        | .   .   [M] .   .   M3  .   .   .   .   .   .
+ 4 lag             | .   .   .   [M] .   M4  .   .   .   .   .   .
+ 5 bioavailability | .   .   .   .   [M] M5  .   .   .   .   .   .
+ 6 iv              | .   .   .   .   .   [I] I1  .   .   .   .   .
+ 7 C               | .   .   .   .   .   .   [S] P1  P2  .   O1  .
+ 8 R               | .   .   .   .   .   .   P3  [S] P4  D1  .   .
+ 9 RC              | .   .   .   .   .   .   P5  P6  [S] D2  .   .
+10 RTOT            | .   .   .   .   .   .   .   .   .   [A] .   O2
+11 FREE_DRUG       | .   .   .   .   .   .   .   .   .   .   [E] .
+12 TOTAL_TARGET    | .   .   .   .   .   .   .   .   .   .   .   [E]
 
 nodes:
-  1  [I]  input:iv               accepts: intravenous bolus, intravenous finite-duration
-  2  [S]  state:C                d(C)/dt = -(KEL_i * C) + -(KON_i * C * R) + KOFF_i * RC
-                                 its derivative reads the state itself
-  3  [S]  state:R                initial = R0_i
-                                 d(R)/dt = KSYN_i + -(KDEG_i * R) + -(KON_i * C * R) + KOFF_i * RC
-                                 its derivative reads the state itself
-  4  [S]  state:RC               d(RC)/dt = KON_i * C * R + -((KOFF_i + KINT_i) * RC)
-                                 its derivative reads the state itself
-  5  [A]  readout:RTOT           RTOT = R + RC
-  6  [E]  endpoint:FREE_DRUG
-  7  [E]  endpoint:TOTAL_TARGET
+  1   [M]  dose_modifier:amount           amount from the dose record
+  2   [M]  dose_modifier:rate             rate from the dose record
+  3   [M]  dose_modifier:duration         duration from the dose record
+  4   [M]  dose_modifier:lag              lag from the dose record (0 where it gives none)
+  5   [M]  dose_modifier:bioavailability  bioavailability from the dose record (1 where it gives none)
+  6   [I]  input:iv                       accepts: intravenous bolus, intravenous finite-duration
+  7   [S]  state:C                        d(C)/dt = -(KEL_i * C) + -(KON_i * C * R) + KOFF_i * RC
+                                          its derivative reads the state itself
+  8   [S]  state:R                        initial = R0_i
+                                          d(R)/dt = KSYN_i + -(KDEG_i * R) + -(KON_i * C * R) + KOFF_i * RC
+                                          its derivative reads the state itself
+  9   [S]  state:RC                       d(RC)/dt = KON_i * C * R + -((KOFF_i + KINT_i) * RC)
+                                          its derivative reads the state itself
+  10  [A]  readout:RTOT                   RTOT = R + RC
+  11  [E]  endpoint:FREE_DRUG
+  12  [E]  endpoint:TOTAL_TARGET
 
 relations:
-  I1  input             1 iv -> 2 C
-                                                  from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
-  P1  state_dependency  2 C -> 3 R
-  P2  state_dependency  2 C -> 4 RC
-  O1  observe           2 C -> 6 FREE_DRUG        proportional_normal(PROP_C)
-  P3  state_dependency  3 R -> 2 C
-  P4  state_dependency  3 R -> 4 RC
-  D1  derive            3 R -> 5 RTOT
-  P5  state_dependency  4 RC -> 2 C
-  P6  state_dependency  4 RC -> 3 R
-  D2  derive            4 RC -> 5 RTOT
-  O2  observe           5 RTOT -> 7 TOTAL_TARGET  proportional_normal(PROP_RTOT)
+  M1  modify            1 amount -> 6 iv
+  M2  modify            2 rate -> 6 iv
+  M3  modify            3 duration -> 6 iv
+  M4  modify            4 lag -> 6 iv
+  M5  modify            5 bioavailability -> 6 iv
+  I1  input             6 iv -> 7 C
+  P1  state_dependency  7 C -> 8 R
+  P2  state_dependency  7 C -> 9 RC
+  O1  observe           7 C -> 11 FREE_DRUG         proportional_normal(PROP_C)
+  P3  state_dependency  8 R -> 7 C
+  P4  state_dependency  8 R -> 9 RC
+  D1  derive            8 R -> 10 RTOT
+  P5  state_dependency  9 RC -> 7 C
+  P6  state_dependency  9 RC -> 8 R
+  D2  derive            9 RC -> 10 RTOT
+  O2  observe           10 RTOT -> 12 TOTAL_TARGET  proportional_normal(PROP_RTOT)
 
 not drawn:
   generic_ode_flows_not_inferred  a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal

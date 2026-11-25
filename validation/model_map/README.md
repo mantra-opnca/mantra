@@ -36,31 +36,31 @@ just model-map-evidence    # a few seconds; part of `just validation`
 |---|---|
 | Committed fixtures mapped | 13 |
 | Component kinds reached | 7 of 7 |
-| Readings of the cells (JSON tables, ASCII, Unicode, narrow, list, figure, SVG) | 91 / 91 equal to the JSON's |
+| Readings of the cells (JSON tables, ASCII, Unicode, narrow, list, figure, SVG, migrated v1alpha1) | 104 / 104 equal to the JSON's |
 | Dependency matrices read back from the text (full and narrow width) | 26 / 26 equal to the JSON's reads |
-| Renders the same bytes twice (SVG and PNG) | 28 / 28 |
+| Renders the same bytes twice (SVG and PNG) | 30 / 30 |
 | Package unchanged, map names its semantic hash | 13 / 13 |
-| MANTRA revision | `d7c77ef02e` |
+| MANTRA revision | `4c333ca8f6` |
 <!-- summary:end -->
 
 ## Every rendering, read back
 
 <!-- readings:start -->
-| Fixture | Cells | SVG | ascii at 20 width | ascii at 60 width | ascii at full width | figure table | tables | unicode at full width |
-|---|---:|---|---|---|---|---|---|---|
-| `oral_one_compartment` | 5 | equal (1 figure(s)) | equal (list) | equal (matrix) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) |
-| `michaelis_menten` | 4 | equal (1 figure(s)) | equal (list) | equal (matrix) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) |
-| `zero_order` | 4 | equal (1 figure(s)) | equal (list) | equal (matrix) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) |
-| `mammillary_multi_route` | 12 | equal (1 figure(s)) | equal (list) | equal (2 tiles) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) |
-| `mammillary_complex` | 8 | equal (1 figure(s)) | equal (list) | equal (matrix) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) |
-| `transit_savic` | 7 | equal (1 figure(s)) | equal (list) | equal (matrix) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) |
-| `enterohepatic` | 13 | equal (1 figure(s)) | equal (list) | equal (2 tiles) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) |
-| `tmdd` | 11 | equal (1 figure(s)) | equal (list) | equal (matrix) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) |
-| `lagged_oral_ode` | 4 | equal (1 figure(s)) | equal (list) | equal (matrix) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) |
-| `group_occasion` | 4 | equal (1 figure(s)) | equal (list) | equal (matrix) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) |
-| `event_rescue` | 3 | equal (1 figure(s)) | equal (list) | equal (matrix) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) |
-| `clock_readout` | 4 | equal (1 figure(s)) | equal (6 tiles) | equal (matrix) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) |
-| `platelet` | 18 | equal (2 figure(s)) | equal (list) | equal (2 tiles) | equal (matrix) | equal (2 figure(s)) | equal (rows) | equal (matrix) |
+| Fixture | Cells | SVG | ascii at 20 width | ascii at 60 width | ascii at full width | figure table | tables | unicode at full width | v1alpha1 documents, migrated |
+|---|---:|---|---|---|---|---|---|---|---|
+| `oral_one_compartment` | 8 | equal (1 figure(s)) | equal (list) | equal (2 tiles) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) | equal (2 documents) |
+| `michaelis_menten` | 7 | equal (1 figure(s)) | equal (list) | equal (matrix) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) | equal (2 documents) |
+| `zero_order` | 7 | equal (1 figure(s)) | equal (list) | equal (matrix) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) | equal (2 documents) |
+| `mammillary_multi_route` | 20 | equal (1 figure(s)) | equal (list) | equal (2 tiles) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) | equal (2 documents) |
+| `mammillary_complex` | 12 | equal (1 figure(s)) | equal (list) | equal (2 tiles) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) | equal (3 documents) |
+| `transit_savic` | 13 | equal (1 figure(s)) | equal (list) | equal (2 tiles) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) | equal (2 documents) |
+| `enterohepatic` | 23 | equal (1 figure(s)) | equal (list) | equal (2 tiles) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) | equal (2 documents) |
+| `tmdd` | 16 | equal (1 figure(s)) | equal (list) | equal (2 tiles) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) | equal (2 documents) |
+| `lagged_oral_ode` | 7 | equal (1 figure(s)) | equal (list) | equal (matrix) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) | equal (2 documents) |
+| `group_occasion` | 7 | equal (1 figure(s)) | equal (list) | equal (matrix) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) | equal (2 documents) |
+| `event_rescue` | 13 | equal (1 figure(s)) | equal (list) | equal (matrix) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) | equal (2 documents) |
+| `clock_readout` | 9 | equal (1 figure(s)) | equal (list) | equal (2 tiles) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) | equal (2 documents) |
+| `platelet` | 28 | equal (3 figure(s)) | equal (list) | equal (2 tiles) | equal (matrix) | equal (3 figure(s)) | equal (rows) | equal (matrix) | equal (3 documents) |
 <!-- readings:end -->
 
 ## What each map holds
@@ -68,26 +68,27 @@ just model-map-evidence    # a few seconds; part of `just validation`
 The dose modifiers are the `dose_modifier` nodes (`[M]`), one for each distinct dose quantity a
 route reads: which the model sources and with what expression, which the record supplies, a
 release window, a lag spread; each has a `modify` relation (`M`) into the input node of every route
-it modifies, so the second count is the first's routes. The annotations are what the map states on a node or relation without drawing it: a model event's dose
-on its route's input node, a clock read by an equation. A model's mixture, occasion and group
+it modifies, so the second count is the first counted once per route. The annotations are what the
+map states on a node or relation without drawing it: a model event's dose on its route's input
+node, a clock read by an equation. A model's mixture, occasion and group
 structure stays a "not drawn" code; the dependency profile states each random effect's level.
 
 <!-- fixtures:start -->
-| Fixture | Model | Kind | Nodes | Relations | Dose-modifier lines | Dependency matrix | Annotations | Not drawn |
+| Fixture | Model | Kind | Nodes | Relations | Dose modifiers / modify relations | Dependency matrix | Annotations | Not drawn |
 |---|---|---|---:|---:|---:|---|---|---|
-| `oral_one_compartment` | `fixtures/one_compartment_oral.model.json` | `one_compartment_linear` | 6 | 5 | 1 | 8 x 4, 10 reads | none | `structural_profile` |
-| `michaelis_menten` | `fixtures/one_compartment_michaelis_menten_multi_dose.model.json` | `one_compartment_michaelis_menten` | 5 | 4 | 1 | 5 x 3, 6 reads | none | `structural_profile` |
-| `zero_order` | `fixtures/one_compartment_zero_order_elimination_multi_dose.model.json` | `one_compartment_zero_order_elimination` | 5 | 4 | 1 | 4 x 3, 5 reads | none | `structural_profile` |
-| `mammillary_multi_route` | `fixtures/mammillary_multi_route_depot.model.json` | `mammillary_linear` | 10 | 12 | 2 | 12 x 10, 19 reads | none | `structural_profile` |
-| `mammillary_complex` | `fixtures/mammillary_complex_transit_late_depot.model.json` | `mammillary_linear` | 7 | 8 | 3 | 12 x 8, 18 reads | none | `absorption_history_not_addressable`, `structural_profile` |
-| `transit_savic` | `fixtures/two_compartment_transit_savic.model.json` | `transit_absorption_linear` | 7 | 7 | 2 | 12 x 7, 21 reads | none | `absorption_history_not_addressable`, `structural_profile` |
-| `enterohepatic` | `fixtures/parent_metabolite_enterohepatic.model.json` | `matrix_exponential` | 11 | 13 | 2 | 14 x 11, 17 reads | none | `structural_profile` |
-| `tmdd` | `validation/global_start/fixtures/full_tmdd.model.json` | `generic_ode` | 7 | 11 | 1 | 10 x 5, 14 reads | none | `generic_ode_flows_not_inferred`, `structural_profile` |
-| `lagged_oral_ode` | `validation/model_composition/fixtures/pk_oral_lagged.model.json` | `generic_ode` | 5 | 4 | 2 | 8 x 5, 11 reads | none | `generic_ode_flows_not_inferred`, `structural_profile` |
-| `group_occasion` | `fixtures/one_compartment_iv_bolus_group_iov.model.json` | `one_compartment_linear` | 5 | 4 | 1 | 6 x 3, 7 reads | none | `structural_profile`, `occasion_effects`, `group_effects` |
-| `event_rescue` | `validation/model_events/fixtures/reached.model.json` | `generic_ode` | 4 | 3 | 2 | 6 x 2, 6 reads | `model_event_dose`, `reads_clock` | `generic_ode_flows_not_inferred`, `structural_profile`, `clocks`, `model_events` |
-| `clock_readout` | `validation/clocks/fixtures/one_value.model.json` | `generic_ode` | 6 | 4 | 2 | 6 x 4, 6 reads | `reads_clock` | `generic_ode_flows_not_inferred`, `structural_profile`, `clocks` |
-| `platelet` | `validation/model_events/fixtures/platelet.model.json` | `generic_ode` | 14 | 18 | 8 | 31 x 14, 77 reads | none | `generic_ode_flows_not_inferred`, `structural_profile`, `clocks`, `model_events` |
+| `oral_one_compartment` | `fixtures/one_compartment_oral.model.json` | `one_compartment_linear` | 9 | 8 | 3 / 3 | 8 x 4, 10 reads | none | `structural_profile` |
+| `michaelis_menten` | `fixtures/one_compartment_michaelis_menten_multi_dose.model.json` | `one_compartment_michaelis_menten` | 8 | 7 | 3 / 3 | 5 x 3, 6 reads | none | `structural_profile` |
+| `zero_order` | `fixtures/one_compartment_zero_order_elimination_multi_dose.model.json` | `one_compartment_zero_order_elimination` | 8 | 7 | 3 / 3 | 4 x 3, 5 reads | none | `structural_profile` |
+| `mammillary_multi_route` | `fixtures/mammillary_multi_route_depot.model.json` | `mammillary_linear` | 15 | 20 | 5 / 8 | 12 x 10, 19 reads | none | `structural_profile` |
+| `mammillary_complex` | `fixtures/mammillary_complex_transit_late_depot.model.json` | `mammillary_linear` | 11 | 12 | 4 / 4 | 12 x 9, 18 reads | none | `absorption_history_not_addressable`, `structural_profile` |
+| `transit_savic` | `fixtures/two_compartment_transit_savic.model.json` | `transit_absorption_linear` | 10 | 13 | 3 / 6 | 12 x 7, 21 reads | none | `absorption_history_not_addressable`, `structural_profile` |
+| `enterohepatic` | `fixtures/parent_metabolite_enterohepatic.model.json` | `matrix_exponential` | 16 | 23 | 5 / 10 | 14 x 11, 17 reads | none | `structural_profile` |
+| `tmdd` | `validation/global_start/fixtures/full_tmdd.model.json` | `generic_ode` | 12 | 16 | 5 / 5 | 10 x 5, 14 reads | none | `generic_ode_flows_not_inferred`, `structural_profile` |
+| `lagged_oral_ode` | `validation/model_composition/fixtures/pk_oral_lagged.model.json` | `generic_ode` | 8 | 7 | 3 / 3 | 8 x 5, 11 reads | none | `generic_ode_flows_not_inferred`, `structural_profile` |
+| `group_occasion` | `fixtures/one_compartment_iv_bolus_group_iov.model.json` | `one_compartment_linear` | 8 | 7 | 3 / 3 | 6 x 3, 7 reads | none | `structural_profile`, `occasion_effects`, `group_effects` |
+| `event_rescue` | `validation/model_events/fixtures/reached.model.json` | `generic_ode` | 9 | 13 | 5 / 10 | 6 x 2, 6 reads | `model_event_dose`, `reads_clock` | `generic_ode_flows_not_inferred`, `structural_profile`, `clocks`, `model_events` |
+| `clock_readout` | `validation/clocks/fixtures/one_value.model.json` | `generic_ode` | 11 | 9 | 5 / 5 | 6 x 4, 6 reads | `reads_clock` | `generic_ode_flows_not_inferred`, `structural_profile`, `clocks` |
+| `platelet` | `validation/model_events/fixtures/platelet.model.json` | `generic_ode` | 19 | 28 | 5 / 10 | 31 x 15, 71 reads | none | `generic_ode_flows_not_inferred`, `structural_profile`, `clocks`, `model_events` |
 <!-- fixtures:end -->
 
 ## Figures
@@ -103,20 +104,21 @@ PNGs are committed; every SVG is.
 <!-- figures:start -->
 | Figure | Rows x columns | Ledger notes | Size (CSS px) | SVG / PNG bytes | Same bytes twice | PNG committed |
 |---|---:|---:|---|---:|---|---|
-| `oral_one_compartment` | 6 x 6 | 13 | 760 x 660 | 19,203 / 94,804 | yes / yes | yes |
-| `michaelis_menten` | 5 x 5 | 11 | 760 x 610 | 16,240 / 86,449 | yes / yes | SVG only |
-| `zero_order` | 5 x 5 | 11 | 760 x 610 | 16,231 / 86,821 | yes / yes | SVG only |
-| `mammillary_multi_route` | 10 x 10 | 24 | 1000 x 860 | 37,424 / 154,217 | yes / yes | SVG only |
-| `mammillary_complex` | 7 x 7 | 18 | 790 x 710 | 25,796 / 139,944 | yes / yes | SVG only |
-| `transit_savic` | 7 x 7 | 17 | 790 x 710 | 24,828 / 129,226 | yes / yes | SVG only |
-| `enterohepatic` | 11 x 11 | 26 | 1070 x 910 | 42,546 / 169,123 | yes / yes | yes |
-| `tmdd` | 7 x 7 | 21 | 790 x 710 | 25,585 / 128,420 | yes / yes | yes |
-| `lagged_oral_ode` | 5 x 5 | 12 | 760 x 610 | 16,758 / 96,472 | yes / yes | SVG only |
-| `group_occasion` | 5 x 5 | 13 | 760 x 610 | 16,794 / 93,986 | yes / yes | SVG only |
-| `event_rescue` | 4 x 4 | 12 | 760 x 560 | 16,746 / 121,057 | yes / yes | SVG only |
-| `clock_readout` | 6 x 6 | 14 | 760 x 660 | 19,815 / 103,548 | yes / yes | SVG only |
-| `platelet_tile_1` | 8 x 7 | 23 | 790 x 760 | 32,304 / 210,775 | yes / yes | yes |
-| `platelet_tile_2` | 9 x 7 | 26 | 790 x 810 | 33,438 / 202,810 | yes / yes | SVG only |
+| `oral_one_compartment` | 9 x 9 | 19 | 930 x 810 | 30,684 / 125,820 | yes / yes | yes |
+| `michaelis_menten` | 8 x 8 | 17 | 860 x 760 | 26,628 / 113,710 | yes / yes | SVG only |
+| `zero_order` | 8 x 8 | 17 | 860 x 760 | 26,619 / 114,052 | yes / yes | SVG only |
+| `mammillary_multi_route` | 15 x 15 | 37 | 1350 x 1110 | 66,630 / 212,415 | yes / yes | SVG only |
+| `mammillary_complex` | 11 x 11 | 26 | 1070 x 910 | 42,881 / 180,131 | yes / yes | SVG only |
+| `transit_savic` | 10 x 10 | 26 | 1000 x 860 | 38,155 / 162,268 | yes / yes | SVG only |
+| `enterohepatic` | 16 x 16 | 41 | 1420 x 1160 | 74,360 / 233,524 | yes / yes | yes |
+| `tmdd` | 12 x 12 | 31 | 1140 x 960 | 48,306 / 179,014 | yes / yes | yes |
+| `lagged_oral_ode` | 8 x 8 | 18 | 860 x 760 | 27,237 / 125,778 | yes / yes | SVG only |
+| `group_occasion` | 8 x 8 | 19 | 860 x 760 | 27,147 / 121,030 | yes / yes | SVG only |
+| `event_rescue` | 9 x 9 | 27 | 930 x 810 | 35,879 / 178,411 | yes / yes | SVG only |
+| `clock_readout` | 11 x 11 | 24 | 1070 x 910 | 40,824 / 151,673 | yes / yes | SVG only |
+| `platelet_tile_1` | 7 x 7 | 24 | 790 x 710 | 27,270 / 154,444 | yes / yes | yes |
+| `platelet_tile_2` | 11 x 7 | 30 | 790 x 910 | 39,097 / 238,260 | yes / yes | SVG only |
+| `platelet_tile_3` | 9 x 5 | 22 | 760 x 810 | 28,267 / 192,495 | yes / yes | SVG only |
 <!-- figures:end -->
 
 <!-- gallery:start -->

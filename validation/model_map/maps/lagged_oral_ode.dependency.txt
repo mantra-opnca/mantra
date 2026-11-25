@@ -1,44 +1,51 @@
-model map pk-oral-lagged (mantra.model-map/v1alpha1, dependency profile)
+model map pk-oral-lagged (mantra.model-map/v1alpha2, dependency profile)
 component PK: generic_ode
 row -> column: the row's node is the source, the column's node the target
 
-                 | 1   2   3   4   5
-------------------------------------
- 1 extravascular | [I] .   I1  .   .
- 2 central       | .   [S] .   D1  .
- 3 depot         | .   P1  [S] .   .
- 4 CP            | .   .   .   [A] O1
- 5 CONC          | .   .   .   .   [E]
+                   | 1   2   3   4   5   6   7   8
+--------------------------------------------------
+ 1 amount          | [M] .   .   M1  .   .   .   .
+ 2 lag             | .   [M] .   M2  .   .   .   .
+ 3 bioavailability | .   .   [M] M3  .   .   .   .
+ 4 extravascular   | .   .   .   [I] .   I1  .   .
+ 5 central         | .   .   .   .   [S] .   D1  .
+ 6 depot           | .   .   .   .   P1  [S] .   .
+ 7 CP              | .   .   .   .   .   .   [A] O1
+ 8 CONC            | .   .   .   .   .   .   .   [E]
 
 nodes:
-  1  [I]  input:extravascular  accepts: extravascular instantaneous
-  2  [S]  state:central        d(central)/dt = KA_i * depot - (CL_i / V_i) * central
-                               its derivative reads the state itself
-  3  [S]  state:depot          d(depot)/dt = -(KA_i * depot)
-                               its derivative reads the state itself
-  4  [A]  readout:CP           CP = central / V_i
-  5  [E]  endpoint:CONC
+  1  [M]  dose_modifier:amount           amount from the dose record
+  2  [M]  dose_modifier:lag              lag = ALAG_i = ALAG * exp(ETA_ALAG)
+  3  [M]  dose_modifier:bioavailability  bioavailability from the dose record (1 where it gives none)
+  4  [I]  input:extravascular            accepts: extravascular instantaneous
+  5  [S]  state:central                  d(central)/dt = KA_i * depot - (CL_i / V_i) * central
+                                         its derivative reads the state itself
+  6  [S]  state:depot                    d(depot)/dt = -(KA_i * depot)
+                                         its derivative reads the state itself
+  7  [A]  readout:CP                     CP = central / V_i
+  8  [E]  endpoint:CONC
 
 relations:
-  I1  input             1 extravascular -> 3 depot
-                                                    lag = ALAG_i = ALAG * exp(ETA_ALAG)
-                                                    from the dose record: amount, bioavailability (bioavailability 1 and lag 0 where it gives none)
-  D1  derive            2 central -> 4 CP
-  P1  state_dependency  3 depot -> 2 central
-  O1  observe           4 CP -> 5 CONC              proportional_normal(SIGMA_CONC)
+  M1  modify            1 amount -> 4 extravascular
+  M2  modify            2 lag -> 4 extravascular
+  M3  modify            3 bioavailability -> 4 extravascular
+  I1  input             4 extravascular -> 6 depot
+  D1  derive            5 central -> 7 CP
+  P1  state_dependency  6 depot -> 5 central
+  O1  observe           7 CP -> 8 CONC                        proportional_normal(SIGMA_CONC)
 
 dependencies (row -> column: the row's input is read by the column's node, by number, or relation, by display id):
 
-              | I1 2 3 4 O1
----------------------------
- 1 CL         | .  x . . .
- 2 V          | .  x . x .
- 3 KA         | .  x x . .
- 4 ALAG       | x  . . . .
- 5 SIGMA_CONC | .  . . . x
- 6 ETA_CL     | .  x . . .
- 7 ETA_V      | .  x . x .
- 8 ETA_ALAG   | x  . . . .
+              | 2 5 6 7 O1
+--------------------------
+ 1 CL         | . x . . .
+ 2 V          | . x . x .
+ 3 KA         | . x x . .
+ 4 ALAG       | x . . . .
+ 5 SIGMA_CONC | . . . . x
+ 6 ETA_CL     | . x . . .
+ 7 ETA_V      | . x . x .
+ 8 ETA_ALAG   | x . . . .
 
 inputs:
   1  [P]  parameter:CL            role: structural
@@ -56,17 +63,17 @@ inputs:
   8  [R]  random_effect:ETA_ALAG  block: IIV, level: subject
 
 reads:
-  1 CL -> 2           state:central               via CL_i
-  2 V -> 2            state:central               via V_i
-  2 V -> 4            readout:CP                  via V_i
-  3 KA -> 2           state:central               via KA_i
-  3 KA -> 3           state:depot                 via KA_i
-  4 ALAG -> I1        input:extravascular->depot  via ALAG_i
-  5 SIGMA_CONC -> O1  observe:CP->CONC            direct
-  6 ETA_CL -> 2       state:central               via CL_i
-  7 ETA_V -> 2        state:central               via V_i
-  7 ETA_V -> 4        readout:CP                  via V_i
-  8 ETA_ALAG -> I1    input:extravascular->depot  via ALAG_i
+  1 CL -> 5           state:central      via CL_i
+  2 V -> 5            state:central      via V_i
+  2 V -> 7            readout:CP         via V_i
+  3 KA -> 5           state:central      via KA_i
+  3 KA -> 6           state:depot        via KA_i
+  4 ALAG -> 2         dose_modifier:lag  via ALAG_i
+  5 SIGMA_CONC -> O1  observe:CP->CONC   direct
+  6 ETA_CL -> 5       state:central      via CL_i
+  7 ETA_V -> 5        state:central      via V_i
+  7 ETA_V -> 7        readout:CP         via V_i
+  8 ETA_ALAG -> 2     dose_modifier:lag  via ALAG_i
 
 not drawn:
   generic_ode_flows_not_inferred  a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal

@@ -1,50 +1,68 @@
-model map parent-metabolite-enterohepatic-recirculation (mantra.model-map/v1alpha1, dependency profile)
+model map parent-metabolite-enterohepatic-recirculation (mantra.model-map/v1alpha2, dependency profile)
 component PK: matrix_exponential
 row -> column: the row's node is the source, the column's node the target
 
-                     | 1   2   3   4   5   6   7   8   9   10  11
------------------------------------------------------------------
- 1 iv                | [I] .   I1  .   .   .   .   .   .   .   .
- 2 extravascular     | .   [I] I2  .   .   .   .   .   .   .   .
- 3 Gut               | .   .   [S] T1  .   .   .   .   .   .   .
- 4 CentralParent     | .   .   .   [S] T2  T3  .   .   .   O1  R1
- 5 PeripheralTissue  | .   .   .   T4  [S] .   .   .   .   .   .
- 6 Liver             | .   .   .   .   .   [S] T5  .   T6  .   .
- 7 BileDuct          | .   .   .   .   .   .   [S] T7  .   .   .
- 8 Gallbladder       | .   .   T8  .   .   .   .   [S] .   .   .
- 9 CentralMetabolite | .   .   .   .   .   .   .   .   [S] .   R2
-10 DV_Parent         | .   .   .   .   .   .   .   .   .   [E] .
-11 outside           | .   .   .   .   .   .   .   .   .   .   [X]
+                     | 1   2   3   4   5   6   7   8   9   10  11  12  13  14  15  16
+-------------------------------------------------------------------------------------
+ 1 amount            | [M] .   .   .   .   M1  M2  .   .   .   .   .   .   .   .   .
+ 2 rate              | .   [M] .   .   .   M3  M4  .   .   .   .   .   .   .   .   .
+ 3 duration          | .   .   [M] .   .   M5  M6  .   .   .   .   .   .   .   .   .
+ 4 lag               | .   .   .   [M] .   M7  M8  .   .   .   .   .   .   .   .   .
+ 5 bioavailability   | .   .   .   .   [M] M9  M10 .   .   .   .   .   .   .   .   .
+ 6 iv                | .   .   .   .   .   [I] .   I1  .   .   .   .   .   .   .   .
+ 7 extravascular     | .   .   .   .   .   .   [I] I2  .   .   .   .   .   .   .   .
+ 8 Gut               | .   .   .   .   .   .   .   [S] T1  .   .   .   .   .   .   .
+ 9 CentralParent     | .   .   .   .   .   .   .   .   [S] T2  T3  .   .   .   O1  R1
+10 PeripheralTissue  | .   .   .   .   .   .   .   .   T4  [S] .   .   .   .   .   .
+11 Liver             | .   .   .   .   .   .   .   .   .   .   [S] T5  .   T6  .   .
+12 BileDuct          | .   .   .   .   .   .   .   .   .   .   .   [S] T7  .   .   .
+13 Gallbladder       | .   .   .   .   .   .   .   T8  .   .   .   .   [S] .   .   .
+14 CentralMetabolite | .   .   .   .   .   .   .   .   .   .   .   .   .   [S] .   R2
+15 DV_Parent         | .   .   .   .   .   .   .   .   .   .   .   .   .   .   [E] .
+16 outside           | .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   [X]
 
 nodes:
-  1   [I]  input:iv                 accepts: intravenous bolus, intravenous finite-duration
-  2   [I]  input:extravascular      accepts: extravascular finite-duration
-  3   [S]  state:Gut
-  4   [S]  state:CentralParent
-  5   [S]  state:PeripheralTissue
-  6   [S]  state:Liver
-  7   [S]  state:BileDuct
-  8   [S]  state:Gallbladder
-  9   [S]  state:CentralMetabolite
-  10  [E]  endpoint:DV_Parent
-  11  [X]  sink:outside
+  1   [M]  dose_modifier:amount           amount from the dose record
+  2   [M]  dose_modifier:rate             rate from the dose record
+  3   [M]  dose_modifier:duration         duration from the dose record
+  4   [M]  dose_modifier:lag              lag from the dose record (0 where it gives none)
+  5   [M]  dose_modifier:bioavailability  bioavailability from the dose record (1 where it gives none)
+  6   [I]  input:iv                       accepts: intravenous bolus, intravenous finite-duration
+  7   [I]  input:extravascular            accepts: extravascular finite-duration
+  8   [S]  state:Gut
+  9   [S]  state:CentralParent
+  10  [S]  state:PeripheralTissue
+  11  [S]  state:Liver
+  12  [S]  state:BileDuct
+  13  [S]  state:Gallbladder
+  14  [S]  state:CentralMetabolite
+  15  [E]  endpoint:DV_Parent
+  16  [X]  sink:outside
 
 relations:
-  I1  input     1 iv -> 3 Gut
-                                                       from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
-  I2  input     2 extravascular -> 3 Gut
-                                                       from the dose record: amount, rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
-  T1  transfer  3 Gut -> 4 CentralParent               rate = k_a * Gut
-  T2  transfer  4 CentralParent -> 5 PeripheralTissue  rate = k_dist_p * CentralParent
-  T3  transfer  4 CentralParent -> 6 Liver             rate = k_hep * CentralParent
-  O1  observe   4 CentralParent -> 10 DV_Parent        additive_normal(SIGMA_ADD)
-  R1  removal   4 CentralParent -> 11 outside          rate = k_el_p * CentralParent
-  T4  transfer  5 PeripheralTissue -> 4 CentralParent  rate = k_redist_p * PeripheralTissue
-  T5  transfer  6 Liver -> 7 BileDuct                  rate = k_biliary * Liver
-  T6  transfer  6 Liver -> 9 CentralMetabolite         rate = k_met * Liver
-  T7  transfer  7 BileDuct -> 8 Gallbladder            rate = k_gallbladder * BileDuct
-  T8  transfer  8 Gallbladder -> 3 Gut                 rate = k_ehc * Gallbladder
-  R2  removal   9 CentralMetabolite -> 11 outside      rate = k_el_m * CentralMetabolite
+  M1   modify    1 amount -> 6 iv
+  M2   modify    1 amount -> 7 extravascular
+  M3   modify    2 rate -> 6 iv
+  M4   modify    2 rate -> 7 extravascular
+  M5   modify    3 duration -> 6 iv
+  M6   modify    3 duration -> 7 extravascular
+  M7   modify    4 lag -> 6 iv
+  M8   modify    4 lag -> 7 extravascular
+  M9   modify    5 bioavailability -> 6 iv
+  M10  modify    5 bioavailability -> 7 extravascular
+  I1   input     6 iv -> 8 Gut
+  I2   input     7 extravascular -> 8 Gut
+  T1   transfer  8 Gut -> 9 CentralParent                rate = k_a * Gut
+  T2   transfer  9 CentralParent -> 10 PeripheralTissue  rate = k_dist_p * CentralParent
+  T3   transfer  9 CentralParent -> 11 Liver             rate = k_hep * CentralParent
+  O1   observe   9 CentralParent -> 15 DV_Parent         additive_normal(SIGMA_ADD)
+  R1   removal   9 CentralParent -> 16 outside           rate = k_el_p * CentralParent
+  T4   transfer  10 PeripheralTissue -> 9 CentralParent  rate = k_redist_p * PeripheralTissue
+  T5   transfer  11 Liver -> 12 BileDuct                 rate = k_biliary * Liver
+  T6   transfer  11 Liver -> 14 CentralMetabolite        rate = k_met * Liver
+  T7   transfer  12 BileDuct -> 13 Gallbladder           rate = k_gallbladder * BileDuct
+  T8   transfer  13 Gallbladder -> 8 Gut                 rate = k_ehc * Gallbladder
+  R2   removal   14 CentralMetabolite -> 16 outside      rate = k_el_m * CentralMetabolite
 
 dependencies (row -> column: the row's input is read by the column's node, by number, or relation, by display id):
 

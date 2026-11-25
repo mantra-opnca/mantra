@@ -1,45 +1,58 @@
-model map clocks-one-value (mantra.model-map/v1alpha1, dependency profile)
+model map clocks-one-value (mantra.model-map/v1alpha2, dependency profile)
 component PK: generic_ode
 row -> column: the row's node is the source, the column's node the target
 
-            | 1   2   3   4   5   6
------------------------------------
- 1 iv       | [I] I1  .   .   .   .
- 2 A        | .   [S] .   .   O1  .
- 3 T        | .   .   [S] D1  .   .
- 4 TIME_GAP | .   .   .   [A] .   O2
- 5 DV       | .   .   .   .   [E] .
- 6 GAP      | .   .   .   .   .   [E]
+                   | 1   2   3   4   5   6   7   8   9   10  11
+---------------------------------------------------------------
+ 1 amount          | [M] .   .   .   .   M1  .   .   .   .   .
+ 2 rate            | .   [M] .   .   .   M2  .   .   .   .   .
+ 3 duration        | .   .   [M] .   .   M3  .   .   .   .   .
+ 4 lag             | .   .   .   [M] .   M4  .   .   .   .   .
+ 5 bioavailability | .   .   .   .   [M] M5  .   .   .   .   .
+ 6 iv              | .   .   .   .   .   [I] I1  .   .   .   .
+ 7 A               | .   .   .   .   .   .   [S] .   .   O1  .
+ 8 T               | .   .   .   .   .   .   .   [S] D1  .   .
+ 9 TIME_GAP        | .   .   .   .   .   .   .   .   [A] .   O2
+10 DV              | .   .   .   .   .   .   .   .   .   [E] .
+11 GAP             | .   .   .   .   .   .   .   .   .   .   [E]
 
 nodes:
-  1  [I]  input:iv          accepts: intravenous bolus, intravenous finite-duration
-  2  [S]  state:A           d(A)/dt = -(K_i * A)
-                            its derivative reads the state itself
-  3  [S]  state:T           d(T)/dt = 1.0
-  4  [A]  readout:TIME_GAP  TIME_GAP = time(h) - T
-                            reads_clock: its equation reads time: time
-  5  [E]  endpoint:DV
-  6  [E]  endpoint:GAP
+  1   [M]  dose_modifier:amount           amount = DOSE_i = DRATE * time(h)
+                                          reads_clock: its equation reads time: time
+  2   [M]  dose_modifier:rate             rate from the dose record
+  3   [M]  dose_modifier:duration         duration from the dose record
+  4   [M]  dose_modifier:lag              lag from the dose record (0 where it gives none)
+  5   [M]  dose_modifier:bioavailability  bioavailability from the dose record (1 where it gives none)
+  6   [I]  input:iv                       accepts: intravenous bolus, intravenous finite-duration
+  7   [S]  state:A                        d(A)/dt = -(K_i * A)
+                                          its derivative reads the state itself
+  8   [S]  state:T                        d(T)/dt = 1.0
+  9   [A]  readout:TIME_GAP               TIME_GAP = time(h) - T
+                                          reads_clock: its equation reads time: time
+  10  [E]  endpoint:DV
+  11  [E]  endpoint:GAP
 
 relations:
-  I1  input    1 iv -> 2 A
-                                    amount = DOSE_i = DRATE * time(h)
-                                    from the dose record: rate, duration, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
-                                    reads_clock: its equation reads time: time
-  O1  observe  2 A -> 5 DV          custom(SLOPE, SIG)
-  D1  derive   3 T -> 4 TIME_GAP
-  O2  observe  4 TIME_GAP -> 6 GAP  additive_normal(SIGMA_GAP)
+  M1  modify   1 amount -> 6 iv
+  M2  modify   2 rate -> 6 iv
+  M3  modify   3 duration -> 6 iv
+  M4  modify   4 lag -> 6 iv
+  M5  modify   5 bioavailability -> 6 iv
+  I1  input    6 iv -> 7 A
+  O1  observe  7 A -> 10 DV               custom(SLOPE, SIG)
+  D1  derive   8 T -> 9 TIME_GAP
+  O2  observe  9 TIME_GAP -> 11 GAP       additive_normal(SIGMA_GAP)
 
 dependencies (row -> column: the row's input is read by the column's node, by number, or relation, by display id):
 
-             | I1 2 O1 O2
--------------------------
- 1 K         | .  x .  .
- 2 DRATE     | x  . .  .
- 3 SLOPE     | .  . x  .
- 4 SIG       | .  . x  .
- 5 SIGMA_GAP | .  . .  x
- 6 ETA_K     | .  x .  .
+             | 1 7 O1 O2
+------------------------
+ 1 K         | . x .  .
+ 2 DRATE     | x . .  .
+ 3 SLOPE     | . . x  .
+ 4 SIG       | . . x  .
+ 5 SIGMA_GAP | . . .  x
+ 6 ETA_K     | . x .  .
 
 inputs:
   1  [P]  parameter:K          role: structural
@@ -55,12 +68,12 @@ inputs:
   6  [R]  random_effect:ETA_K  block: IIV, level: subject
 
 reads:
-  1 K -> 2           state:A                via K_i
-  2 DRATE -> I1      input:iv->A            via DOSE_i
+  1 K -> 7           state:A                via K_i
+  2 DRATE -> 1       dose_modifier:amount   via DOSE_i
   3 SLOPE -> O1      observe:A->DV          direct
   4 SIG -> O1        observe:A->DV          direct
   5 SIGMA_GAP -> O2  observe:TIME_GAP->GAP  direct
-  6 ETA_K -> 2       state:A                via K_i
+  6 ETA_K -> 7       state:A                via K_i
 
 not drawn:
   generic_ode_flows_not_inferred  a generic_ode declares derivatives, which identify no unique flux decomposition: the map shows which states each derivative reads, never a transfer or a removal

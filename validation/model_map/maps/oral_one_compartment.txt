@@ -1,31 +1,39 @@
-model map oral-one-compartment (mantra.model-map/v1alpha1, structural profile)
+model map oral-one-compartment (mantra.model-map/v1alpha2, structural profile)
 component PK: one_compartment_linear
 row -> column: the row's node is the source, the column's node the target
 
-                         | 1   2   3   4   5   6
-------------------------------------------------
- 1 extravascular         | [I] .   I1  .   .   .
- 2 central               | .   [S] .   D1  .   R1
- 3 depot                 | .   T1  [S] .   .   .
- 4 central_concentration | .   .   .   [A] O1  .
- 5 DV                    | .   .   .   .   [E] .
- 6 outside               | .   .   .   .   .   [X]
+                         | 1   2   3   4   5   6   7   8   9
+------------------------------------------------------------
+ 1 amount                | [M] .   .   M1  .   .   .   .   .
+ 2 lag                   | .   [M] .   M2  .   .   .   .   .
+ 3 bioavailability       | .   .   [M] M3  .   .   .   .   .
+ 4 extravascular         | .   .   .   [I] .   I1  .   .   .
+ 5 central               | .   .   .   .   [S] .   D1  .   R1
+ 6 depot                 | .   .   .   .   T1  [S] .   .   .
+ 7 central_concentration | .   .   .   .   .   .   [A] O1  .
+ 8 DV                    | .   .   .   .   .   .   .   [E] .
+ 9 outside               | .   .   .   .   .   .   .   .   [X]
 
 nodes:
-  1  [I]  input:extravascular            accepts: extravascular instantaneous
-  2  [S]  state:central
-  3  [S]  state:depot
-  4  [A]  readout:central_concentration
-  5  [E]  endpoint:DV
-  6  [X]  sink:outside
+  1  [M]  dose_modifier:amount           amount from the dose record
+  2  [M]  dose_modifier:lag              lag from the dose record (0 where it gives none)
+  3  [M]  dose_modifier:bioavailability  bioavailability from the dose record (1 where it gives none)
+  4  [I]  input:extravascular            accepts: extravascular instantaneous
+  5  [S]  state:central
+  6  [S]  state:depot
+  7  [A]  readout:central_concentration
+  8  [E]  endpoint:DV
+  9  [X]  sink:outside
 
 relations:
-  I1  input     1 extravascular -> 3 depot
-                                                      from the dose record: amount, lag, bioavailability (bioavailability 1 and lag 0 where it gives none)
-  D1  derive    2 central -> 4 central_concentration  central_concentration = central / V_i
-  R1  removal   2 central -> 6 outside                rate = CL_i / V_i * central
-  T1  transfer  3 depot -> 2 central                  rate = Ka_i * depot
-  O1  observe   4 central_concentration -> 5 DV       combined_normal(SIGMA_ADD, SIGMA_PROP)
+  M1  modify    1 amount -> 4 extravascular
+  M2  modify    2 lag -> 4 extravascular
+  M3  modify    3 bioavailability -> 4 extravascular
+  I1  input     4 extravascular -> 6 depot
+  D1  derive    5 central -> 7 central_concentration  central_concentration = central / V_i
+  R1  removal   5 central -> 9 outside                rate = CL_i / V_i * central
+  T1  transfer  6 depot -> 5 central                  rate = Ka_i * depot
+  O1  observe   7 central_concentration -> 8 DV       combined_normal(SIGMA_ADD, SIGMA_PROP)
 
 not drawn:
   structural_profile  individual parameters, random effects and covariates are not drawn; `--profile dependency` adds them as a second matrix and `mantra model show` lists each with its expression
