@@ -13,7 +13,13 @@ rendering with parsers of its own, written here in Python and sharing no code wi
   list;
 - the figure `mantra plot model-map` writes (its `labels` table), and the SVG `mantra plot render`
   draws from it, each cell's text placed against the axis labels by its coordinates alone. The
-  platelet model is drawn as tiles of seven columns, and the union of its tiles is read.
+  platelet model is drawn as tiles of seven columns, and the union of its tiles is read;
+- the figures the same command draws from the fixture's committed `mantra.model-map/v1alpha1`
+  documents ([`fixtures/v1alpha1/`](fixtures/v1alpha1/): its structural map, its dependency map
+  and, for two fixtures, its v1alpha1 tables, printed by the binary before v1alpha2), which it
+  migrates on reading: each document's figure must hold the same cells, and those the v1alpha2
+  JSON's. The Rust tests hold the migrated maps equal to the v1alpha2 projection field for field
+  (`crates/mantra-authoring/src/model_map/tests.rs`).
 
 Each reading must be the JSON's cells, exactly. The dependency profile's matrix is read back from
 the text at full and at 60 columns against the JSON's reads. Every figure is rendered twice as SVG
@@ -59,9 +65,10 @@ just model-map-evidence    # a few seconds; part of `just validation`
 
 ## What each map holds
 
-The dose-modifier lines are the input relations' ledger details (which dose quantities the model
-sources and with what expression, which the record supplies, a release window, a lag spread). The
-annotations are what the map states on a node or relation without drawing it: a model event's dose
+The dose modifiers are the `dose_modifier` nodes (`[M]`), one for each distinct dose quantity a
+route reads: which the model sources and with what expression, which the record supplies, a
+release window, a lag spread; each has a `modify` relation (`M`) into the input node of every route
+it modifies, so the second count is the first's routes. The annotations are what the map states on a node or relation without drawing it: a model event's dose
 on its route's input node, a clock read by an equation. A model's mixture, occasion and group
 structure stays a "not drawn" code; the dependency profile states each random effect's level.
 
@@ -87,7 +94,9 @@ structure stays a "not drawn" code; the dependency profile states each random ef
 
 The figure is the specification's own geometries on two discrete scales (`docs/plotting.md`):
 every cell an outlined square, the diagonal shaded and lettered by role, a relation's cell filled
-by its kind, the display ids as text, and the ledger as the figure's notes. Each is rendered at the
+by its kind's fixed colour slot (a `modify` cell shares the fifth slot with `removal` in a
+closed-form map, and the legend names both), the display ids as text, and the ledger as the
+figure's notes. Each is rendered at the
 first height its ledger fits (the renderer refuses a smaller size by name). Only the gallery's
 PNGs are committed; every SVG is.
 
@@ -132,7 +141,7 @@ PNGs are committed; every SVG is.
 
 - No user study: whether a reader finds the matrix faster than a drawn diagram is not measured.
 - The dependency profile is not drawn as a figure; its text, JSON and tables are the renderings.
-- A wider model than the platelet model's fourteen nodes is exercised by the tiling tests in
+- A wider model than the platelet model's nineteen nodes is exercised by the tiling tests in
   `crates/mantra-authoring/src/model_map/tests.rs`, not by a committed fixture: none is larger.
 
 <!-- evidence-tier: full -->

@@ -31,7 +31,7 @@ def summary_block(report):
     rows = [
         ["Committed fixtures mapped", str(len(fixtures))],
         ["Component kinds reached", f"{len(report['component_kinds'])} of 7"],
-        ["Readings of the cells (JSON tables, ASCII, Unicode, narrow, list, figure, SVG)",
+        ["Readings of the cells (JSON tables, ASCII, Unicode, narrow, list, figure, SVG, migrated v1alpha1)",
          f"{sum(r['agrees'] for r in readings)} / {len(readings)} equal to the JSON's"],
         ["Dependency matrices read back from the text (full and narrow width)",
          f"{sum(dependency)} / {len(dependency)} equal to the JSON's reads"],
@@ -65,13 +65,13 @@ def fixtures_block(report):
             f"`{f['component_kind']}`",
             str(f["nodes"]),
             str(f["relations"]),
-            str(f["input_details"]),
+            f"{f['dose_modifiers']} / {f['modify_relations']}",
             f"{d['inputs']} x {d['consumers']}, {d['reads']} reads",
             ", ".join(f"`{a}`" for a in f["annotations"]) or "none",
             ", ".join(f"`{o}`" for o in f["omissions"]),
         ])
     return table(
-        ["Fixture", "Model", "Kind", "Nodes", "Relations", "Dose-modifier lines", "Dependency matrix",
+        ["Fixture", "Model", "Kind", "Nodes", "Relations", "Dose modifiers / modify relations", "Dependency matrix",
          "Annotations", "Not drawn"],
         ["---", "---", "---", "---:", "---:", "---:", "---", "---", "---"],
         rows,

@@ -6,7 +6,10 @@ map`) and reads it back from every rendering, here, with parsers of its own: the
 tables, the 7-bit ASCII and Unicode matrices, the tiled and the coordinate-list forms at narrow
 widths, the figure (`mantra plot model-map`) and the SVG the plot renderer draws from it (each
 cell's text placed against the axis labels by its coordinates). Every reading must be the JSON's
-cells. It also reads the dependency profile's matrix back from the text against the JSON's reads,
+cells. The committed v1alpha1 documents of each fixture (`validation/model_map/fixtures/v1alpha1/`,
+printed before `mantra.model-map/v1alpha2`) are drawn by the same command, which migrates them on
+reading, and their figures' cells must be the JSON's too. It also reads the dependency profile's
+matrix back from the text against the JSON's reads,
 renders every figure twice as SVG and PNG and compares the bytes, and checks that the package is
 untouched and the map names the package's own semantic hash. Writes
 `validation/model_map/reports/model_map.json`, the ASCII renderings under `validation/model_map/maps/`
@@ -53,6 +56,9 @@ NARROW = 60
 # PNG resolution: 1.5 pixels per CSS pixel, so the ledger's small type stays sharp.
 DPI = "144"
 LIST_WIDTH = 20
+# The committed v1alpha1 documents by fixture name (set in `main`).
+V1ALPHA1_DIR = None
+V1ALPHA1 = {}
 
 
 def digest(data):
@@ -233,6 +239,10 @@ def main():
     root = Path(args.root).resolve()
     binary = str((root / args.binary) if not Path(args.binary).is_absolute() else Path(args.binary))
     layer = root / "validation" / "model_map"
+    global V1ALPHA1_DIR, V1ALPHA1
+    V1ALPHA1_DIR = layer / "fixtures" / "v1alpha1"
+    index = json.loads((V1ALPHA1_DIR / "index.json").read_text())
+    V1ALPHA1 = {entry["name"]: entry for entry in index["fixtures"]}
     for sub in ("reports", "maps", "assets"):
         (layer / sub).mkdir(parents=True, exist_ok=True)
     failures, entries = [], []
@@ -316,6 +326,21 @@ def main():
                 svg_union.update(f.pop("svg_cells"))
             readings["figure table"] = (figure_union, f"{len(figures)} figure(s)")
             readings["SVG"] = (svg_union, f"{len(figures)} figure(s)")
+            # The v1alpha1 documents, migrated on reading: every figure drawn from each must hold the
+            # v1alpha2 map's cells.
+            old = V1ALPHA1[name]
+            documents = [old[key] for key in ("map", "dependency", "tables") if key in old]
+            migrated = {}
+            for document in documents:
+                union = {}
+                for suffix, extra in figures_of(binary, fixture, per_tile, len(m["nodes"])):
+                    spec = scratch / f"{name}{suffix}.v1alpha1.figure.json"
+                    run(binary, "plot", "model-map", str(V1ALPHA1_DIR / document), *extra, "--output", str(spec))
+                    union.update(figure_cells(json.loads(spec.read_text())))
+                migrated[document] = union
+            first = migrated[documents[0]]
+            same = all(cells == first for cells in migrated.values())
+            readings["v1alpha1 documents, migrated"] = (first if same else {}, f"{len(documents)} documents")
 
             agree = {k: v[0] == expected for k, v in readings.items()}
             entry = {
@@ -332,7 +357,8 @@ def main():
                     "reads": len(profile["reads"]),
                     "text_agrees": dep_readings,
                 },
-                "input_details": sum(len(r.get("details", [])) for r in m["relations"] if r["kind"] == "input"),
+                "dose_modifiers": sum(n["role"] == "dose_modifier" for n in m["nodes"]),
+                "modify_relations": sum(r["kind"] == "modify" for r in m["relations"]),
                 "annotations": sorted({a["code"] for x in m["nodes"] + m["relations"] for a in x.get("annotations", [])}),
                 "omissions": [o["code"] for o in m["omissions"]],
                 "package_unchanged": digest(path.read_bytes()) == before,
