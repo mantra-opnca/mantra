@@ -6,7 +6,8 @@
 //!
 //! Rows are sources and columns targets, both in the map's order. A cell is a square of the two
 //! bands: the empty ones outlined, the diagonal shaded and lettered by role, and a cell holding
-//! relations filled by their kind. A matrix wider than one figure is drawn as tiles of whole
+//! relations filled by their kind's fixed colour slot ([`colour_slots`]). A matrix wider than one
+//! figure is drawn as tiles of whole
 //! columns in the map's order, each naming its neighbours; a tile leaves out the rows with nothing
 //! in its columns and says how many.
 
@@ -46,6 +47,43 @@ fn cell_text(
             .get(&(r, c))
             .map(|ids| ids.join(","))
             .unwrap_or_default()
+    }
+}
+
+/// The fill levels of a component family's map: every kind the family can have, present or not,
+/// in fixed slots that give a kind one colour in every map and every tile, each slot with the
+/// legend level that names its kinds. The palette has five colours after the ink, so two pairs of
+/// kinds share a slot. A `generic_ode` has state dependencies and never a transfer or a removal, a
+/// closed-form kernel the reverse: a transfer and a state dependency share the second slot and
+/// never meet in one figure. A `modify` relation takes the fifth in every family; in a closed-form
+/// map it shares it with `removal`, which a reader tells apart by place and letter (a `modify` cell
+/// is in a dose modifier's row, `[M]` on its diagonal, a removal in the sink's column), and the
+/// legend names both.
+pub fn colour_slots(component_kind: &str) -> Vec<(Vec<RelationKind>, String)> {
+    let one = |kind: RelationKind| (vec![kind], kind.name().to_string());
+    if component_kind == "generic_ode" {
+        vec![
+            one(RelationKind::Input),
+            one(RelationKind::StateDependency),
+            one(RelationKind::Derive),
+            one(RelationKind::Observe),
+            one(RelationKind::Modify),
+        ]
+    } else {
+        vec![
+            one(RelationKind::Input),
+            one(RelationKind::Transfer),
+            one(RelationKind::Derive),
+            one(RelationKind::Observe),
+            (
+                vec![RelationKind::Removal, RelationKind::Modify],
+                format!(
+                    "{} or {}",
+                    RelationKind::Removal.name(),
+                    RelationKind::Modify.name()
+                ),
+            ),
+        ]
     }
 }
 
@@ -160,27 +198,12 @@ pub fn figure(map: &ModelMap, columns: Option<(usize, &[Range<usize>])>) -> Resu
     let label = |i: usize| format!("{} {}", i + 1, map.nodes[i].label);
     let row_levels: Vec<String> = keep.iter().map(|&r| label(r)).collect();
     let column_levels: Vec<String> = band.clone().map(label).collect();
-    // Every kind the component's family can have, present or not, in slots that give a kind one
-    // colour in every map and every tile. A generic_ode has state dependencies and never a transfer
-    // or a removal, a closed-form kernel the reverse, so the two share the second slot and never
-    // meet in one figure; the palette has five colours after the ink.
-    let kinds: Vec<RelationKind> = if map.component_kind == "generic_ode" {
-        vec![
-            RelationKind::Input,
-            RelationKind::StateDependency,
-            RelationKind::Derive,
-            RelationKind::Observe,
-        ]
-    } else {
-        vec![
-            RelationKind::Input,
-            RelationKind::Transfer,
-            RelationKind::Derive,
-            RelationKind::Observe,
-            RelationKind::Removal,
-        ]
-    };
-    if let Some(relation) = map.relations.iter().find(|r| !kinds.contains(&r.kind)) {
+    let slots = colour_slots(&map.component_kind);
+    if let Some(relation) = map
+        .relations
+        .iter()
+        .find(|r| !slots.iter().any(|(kinds, _)| kinds.contains(&r.kind)))
+    {
         return Err(format!(
             "a {} relation in a {} map has no colour of its own: {}",
             relation.kind.name(),
@@ -188,14 +211,18 @@ pub fn figure(map: &ModelMap, columns: Option<(usize, &[Range<usize>])>) -> Resu
             relation.id
         ));
     }
-    let kind_levels: Vec<String> = kinds.iter().map(|k| k.name().to_string()).collect();
+    let kind_levels: Vec<String> = slots.iter().map(|(_, level)| level.clone()).collect();
     let kind_of = |r: usize, c: usize| -> Option<u32> {
         map.relations
             .iter()
             .find(|rel| {
                 map.index_of(&rel.source) == Some(r) && map.index_of(&rel.target) == Some(c)
             })
-            .and_then(|rel| kinds.iter().position(|k| *k == rel.kind))
+            .and_then(|rel| {
+                slots
+                    .iter()
+                    .position(|(kinds, _)| kinds.contains(&rel.kind))
+            })
             .map(|i| i as u32)
     };
 
@@ -359,8 +386,9 @@ the display ids of its relations, the diagonal its node's role letter"
             line.push_str(&format!(" [{unit}]"));
         }
         let extra: Vec<String> = node
-            .details
+            .equation
             .iter()
+            .chain(&node.details)
             .cloned()
             .chain(
                 node.annotations
@@ -396,7 +424,6 @@ the display ids of its relations, the diagonal its node's role letter"
             .equation
             .iter()
             .cloned()
-            .chain(relation.details.iter().cloned())
             .chain(
                 relation
                     .annotations

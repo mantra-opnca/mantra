@@ -981,7 +981,7 @@ fn show_prints_the_model_map_in_ascii_unicode_json_and_as_a_list_when_narrow() {
         ])
     );
     let map = json(&["model", "show", m, "--view", "map", "--format", "json"]);
-    assert_eq!(map["schema_version"], "mantra.model-map/v1alpha1");
+    assert_eq!(map["schema_version"], "mantra.model-map/v1alpha2");
     assert_eq!(map["direction"], "row_source_to_column_target");
     let relations = map["relations"].as_array().unwrap();
     let one_way = relations
@@ -1025,7 +1025,7 @@ fn show_prints_the_model_map_in_ascii_unicode_json_and_as_a_list_when_narrow() {
         "--profile",
         "dependency",
     ]);
-    assert_eq!(tables["schema_version"], "mantra.model-map-tables/v1alpha1");
+    assert_eq!(tables["schema_version"], "mantra.model-map-tables/v1alpha2");
     assert_eq!(tables["profile"], "dependency");
     assert_eq!(
         tables["relations"].as_array().unwrap().len(),
@@ -1255,4 +1255,85 @@ fn add_network_writes_the_committed_example_network_and_refuses_malformed_flags(
     ]);
     assert_eq!(relu["compiles"], false, "{relu}");
     assert!(relu.to_string().contains("relu"), "{relu}");
+}
+
+/// Issue #334, decision 8: `plot model-map` reads a model map document as well as a model, and a
+/// v1alpha1 map or tables document is migrated on reading: its figure is the model's own, cell
+/// for cell and note for note; the source it names is the document.
+#[test]
+fn plot_model_map_draws_a_map_document_of_either_version_as_the_model_s_map() {
+    let model = "fixtures/mammillary_complex_transit_late_depot.model.json";
+    let v1 = "validation/model_map/fixtures/v1alpha1";
+    let from_model = json(&["plot", "model-map", model]);
+    let dir = scratch("plot-map");
+    let current = dir.join("map.json");
+    let current_tables = dir.join("tables.json");
+    fs::write(
+        &current,
+        text(&["model", "show", model, "--view", "map", "--format", "json"]),
+    )
+    .unwrap();
+    fs::write(
+        &current_tables,
+        text(&[
+            "model", "show", model, "--view", "map", "--format", "tables",
+        ]),
+    )
+    .unwrap();
+    for document in [
+        format!("{v1}/mammillary_complex.map.json"),
+        format!("{v1}/mammillary_complex.dependency.map.json"),
+        format!("{v1}/mammillary_complex.tables.json"),
+        current.to_str().unwrap().to_string(),
+        current_tables.to_str().unwrap().to_string(),
+    ] {
+        let figure = json(&["plot", "model-map", &document]);
+        for key in ["title", "x", "y", "tables", "fill"] {
+            assert_eq!(figure[key], from_model[key], "{document}: {key}");
+        }
+        // The layers' statistic records the map's profile, and the ledger the profile's omission:
+        // the differences a dependency map has from the structural one.
+        let layers = |f: &Value| -> Value {
+            let mut layers = f["layers"].clone();
+            for layer in layers.as_array_mut().unwrap() {
+                layer["stat"]["parameters"]["profile"] = Value::Null;
+            }
+            layers
+        };
+        assert_eq!(layers(&figure), layers(&from_model), "{document}");
+        assert_eq!(
+            figure["layers"][0]["stat"]["parameters"]["map_schema"],
+            "mantra.model-map/v1alpha2"
+        );
+        let notes = |f: &Value| -> Vec<String> {
+            f["notes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|n| n.as_str().unwrap().to_string())
+                .filter(|n| {
+                    !n.starts_with("not drawn: structural_profile")
+                        && !n.starts_with("not drawn: dependency_profile")
+                })
+                .collect()
+        };
+        assert_eq!(notes(&figure), notes(&from_model), "{document}");
+        let source = &figure["provenance"]["sources"][0];
+        assert_eq!(source["kind"], "model_map", "{document}");
+        assert_eq!(
+            figure["provenance"]["model_semantic_hash"],
+            from_model["provenance"]["model_semantic_hash"]
+        );
+    }
+    assert_eq!(
+        from_model["provenance"]["sources"][0]["kind"],
+        "model_package"
+    );
+    let unknown = dir.join("unknown.json");
+    fs::write(&unknown, r#"{"schema_version": "mantra.model-map/v9"}"#).unwrap();
+    let refused = failure(&["plot", "model-map", unknown.to_str().unwrap()]);
+    assert!(
+        refused.contains("is no model map this reader knows"),
+        "{refused}"
+    );
 }

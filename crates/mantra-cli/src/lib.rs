@@ -3773,6 +3773,20 @@ PFIM; issue #49)",
                 "MANTRA model map tables",
             )?,
         ),
+        (
+            "model-map-v1alpha1.schema.json",
+            contract_schema::<mantra_api::authoring::model_map::v1alpha1::ModelMap>(
+                mantra_api::authoring::model_map::v1alpha1::SCHEMA_VERSION,
+                "MANTRA model map (v1alpha1, a read-only migration input)",
+            )?,
+        ),
+        (
+            "model-map-tables-v1alpha1.schema.json",
+            contract_schema::<mantra_api::authoring::model_map::v1alpha1::ModelMapTables>(
+                mantra_api::authoring::model_map::v1alpha1::TABLES_SCHEMA_VERSION,
+                "MANTRA model map tables (v1alpha1, a read-only migration input)",
+            )?,
+        ),
     ])
 }
 
@@ -3818,7 +3832,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 99] = [
+        let cases: [(&str, &[&str]); 101] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4199,6 +4213,17 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 &["validation/project/fixtures/plot_spec_event_timeline.json"],
             ),
             ("plot-theme.schema.json", &["validation/plotting/fixtures/theme_light.json"]),
+            (
+                "model-map-v1alpha1.schema.json",
+                &[
+                    "validation/model_map/fixtures/v1alpha1/mammillary_complex.map.json",
+                    "validation/model_map/fixtures/v1alpha1/platelet.dependency.map.json",
+                ],
+            ),
+            (
+                "model-map-tables-v1alpha1.schema.json",
+                &["validation/model_map/fixtures/v1alpha1/mammillary_complex.tables.json"],
+            ),
             ("plot-render.schema.json", &["validation/plotting/fixtures/render_record.json"]),
             (
                 "theme-record.schema.json",

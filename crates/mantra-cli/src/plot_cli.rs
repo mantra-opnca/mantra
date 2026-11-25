@@ -500,7 +500,9 @@ pub enum PlotCommand {
     /// source -> column target, its cells filled by relation kind, and the ledger as notes. With
     /// `--tile-columns`, one tile of that many whole columns in the map's order.
     ModelMap {
-        /// A model package.
+        /// A model package, or a model map document it was projected to: a map
+        /// (`mantra.model-map/v1alpha2`, or `v1alpha1` migrated on reading) or its flat tables
+        /// (`mantra.model-map-tables/v1alpha2` or `v1alpha1`).
         model: PathBuf,
         /// Columns per tile; the whole matrix where absent.
         #[arg(long)]
@@ -1579,9 +1581,16 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             tile,
             output,
         } => {
-            let package = super::model_cli::load_package(&model)?;
-            let map =
-                mantra_api::authoring::model_map::project(&package).map_err(anyhow::Error::msg)?;
+            let bytes = fs::read(&model).with_context(|| format!("read {}", model.display()))?;
+            // A model map document (any version the reader knows) is drawn as it is read; anything
+            // else is a model package, projected here.
+            let document = schema_of(&bytes).starts_with("mantra.model-map");
+            let map = if document {
+                mantra_api::authoring::model_map::read(&bytes).map_err(anyhow::Error::msg)?
+            } else {
+                let package = super::model_cli::load_package(&model)?;
+                mantra_api::authoring::model_map::project(&package).map_err(anyhow::Error::msg)?
+            };
             let tiles = tile_columns.map(|per| plot::model_map::tiles(&map, per));
             if tile_columns == Some(0) {
                 bail!("--tile-columns: at least one");
@@ -1592,9 +1601,13 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             let mut figure =
                 plot::model_map::figure(&map, tiles.as_deref().map(|bands| (tile - 1, bands)))
                     .map_err(anyhow::Error::msg)?;
-            let bytes = fs::read(&model).with_context(|| format!("read {}", model.display()))?;
             figure.provenance.sources.push(SourceRef {
-                kind: "model_package".to_string(),
+                kind: if document {
+                    "model_map"
+                } else {
+                    "model_package"
+                }
+                .to_string(),
                 id: Some(map.scientific_model.clone()),
                 digest: Some(plot::bytes_digest(&bytes)),
             });

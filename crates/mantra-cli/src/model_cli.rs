@@ -75,7 +75,7 @@ pub enum ModelCommand {
     Show {
         model: PathBuf,
         /// `tables` (with `--view map`) prints the map as flat tables of rows, one per node,
-        /// relation, omission, detail, read and annotation (`mantra.model-map-tables/v1alpha1`).
+        /// relation, omission, detail, read and annotation (`mantra.model-map-tables/v1alpha2`).
         #[arg(long, default_value = "text", value_parser = ["text", "json", "tables"])]
         format: String,
         /// `listing` prints the model's declarations; `map` prints the compiled model's topology
