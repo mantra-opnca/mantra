@@ -438,7 +438,7 @@ and the M-step over draws takes what is shown here:
 | records | SAEM (`saem`) | importance-sampling EM (`importance-em`) | the two-stage stage |
 |---|---|---|---|
 | left-censored, on a built-in normal residual error | taken | taken | refused |
-| `poisson` | taken | refused: a far-tail draw keeps a positive weight where the count's curvature in its rate, `y / lambda^2`, overflows while its value is finite, and the M-step over it is refused | refused |
+| `poisson` | taken | taken (issue #356; refused before it, see below) | refused |
 | censored, on any other likelihood; censored aggregate records | refused: not shown | refused: not shown | refused |
 | negative binomial, Bernoulli, exponential TTE, discrete library families, mixed, observed-lag, hidden-Markov | refused: not shown, each by name | refused: not shown, each by name | refused |
 
@@ -460,7 +460,7 @@ differences.
 
 ![Four panels: each fixture's estimates against the exact estimate in its standard errors (the Laplace fit, the SAEM stage over three seeds, importance-sampling EM over three seeds, and the control that leaves the censored records out); the importance-sampling evaluation and the Laplace value against the exact marginal likelihood; the Louis information's diagonal over the exact observed information](assets/saem-records.png)
 
-### SAEM recovers the exact maximum-likelihood estimate
+### SAEM and importance-sampling EM recover the exact maximum-likelihood estimate
 
 Every fit starts from the same point (clearance 25% high, volume 20% low, the variance halved and
 the residual scale half again too large). The SAEM stage runs 40 burn-in and 60 averaging
@@ -471,27 +471,28 @@ with no failed subject, and holds the control at least that far.
 <!-- records_recovery:start -->
 **left-censored concentrations, additive normal error** (60 subjects, 420 records, 31% of them below the limit; exact negative log-likelihood at its optimum 185.7906).
 
-| fit | seed | stop | distance from the exact estimate (rms, SE) | worst coordinate (SE) | exact negative log-likelihood above its optimum (nats) | failed proposals |
+| fit | seed | stop | distance from the exact estimate (rms, SE) | worst coordinate (SE) | exact negative log-likelihood above its optimum (nats) | failed proposals or draws |
 |---|---:|---|---:|---:|---:|---:|
 | LaplaceContinuous (rtr) | - | `converged` | 0.002 | -0.005 (`log_SIGMA_ADD`) | 0.0000 | - |
-| SAEM | 1 | `stationary` | 0.039 | -0.064 (`log_V`) | 0.0029 | 0 of 72000 |
-| SAEM | 2 | `stationary` | 0.047 | +0.074 (`log_V`) | 0.0041 | 0 of 72000 |
-| SAEM | 3 | `stationary` | 0.036 | -0.045 (`log_V`) | 0.0023 | 0 of 72000 |
-| importance-sampling EM | 1 | `stationary` | 0.003 | -0.006 (`log_SIGMA_ADD`) | 0.0000 | - |
-| importance-sampling EM | 2 | `stationary` | 0.002 | +0.004 (`omega_log_cholesky_0_0`) | 0.0000 | - |
-| importance-sampling EM | 3 | `stationary` | 0.007 | -0.010 (`omega_log_cholesky_0_0`) | 0.0001 | - |
+| SAEM | 1 | `stationary` | 0.039 | -0.064 (`log_V`) | 0.0029 | 0 of 72000 proposals |
+| SAEM | 2 | `stationary` | 0.047 | +0.074 (`log_V`) | 0.0041 | 0 of 72000 proposals |
+| SAEM | 3 | `stationary` | 0.036 | -0.045 (`log_V`) | 0.0023 | 0 of 72000 proposals |
+| importance-sampling EM | 1 | `stationary` | 0.003 | -0.006 (`log_SIGMA_ADD`) | 0.0000 | 0 of 250620 draws |
+| importance-sampling EM | 2 | `stationary` | 0.002 | +0.004 (`omega_log_cholesky_0_0`) | 0.0000 | 0 of 262740 draws |
+| importance-sampling EM | 3 | `stationary` | 0.007 | -0.010 (`omega_log_cholesky_0_0`) | 0.0001 | 0 of 412860 draws |
 | SAEM, censored records left out (control) | 1 | `stationary` | 0.829 | +1.482 (`log_V`) | 1.2719 | - |
 
 **poisson counts** (60 subjects, 360 records; exact negative log-likelihood at its optimum 658.2205).
 
-| fit | seed | stop | distance from the exact estimate (rms, SE) | worst coordinate (SE) | exact negative log-likelihood above its optimum (nats) | failed proposals |
+| fit | seed | stop | distance from the exact estimate (rms, SE) | worst coordinate (SE) | exact negative log-likelihood above its optimum (nats) | failed proposals or draws |
 |---|---:|---|---:|---:|---:|---:|
 | LaplaceContinuous (rtr) | - | `converged` | 0.143 | -0.242 (`omega_log_cholesky_0_0`) | 0.0291 | - |
-| SAEM | 1 | `schedule_complete` | 0.045 | +0.058 (`log_CL`) | 0.0027 | 1 of 72000 |
-| SAEM | 2 | `schedule_complete` | 0.125 | +0.183 (`omega_log_cholesky_0_0`) | 0.0207 | 0 of 72000 |
-| SAEM | 3 | `schedule_complete` | 0.103 | -0.145 (`log_CL`) | 0.0136 | 4 of 72000 |
-
-Importance-sampling EM refuses this fixture by name: "a draw far in the proposal's tail keeps a positive weight where the count's curvature in its rate, y / lambda^2, overflows (lambda below about 1e-154) while its value is finite, so the M-step over that draw is refused (issue #355: one of two seeds on the poisson fixture stopped at m_step_failed)".
+| SAEM | 1 | `schedule_complete` | 0.045 | +0.058 (`log_CL`) | 0.0027 | 1 of 72000 proposals |
+| SAEM | 2 | `schedule_complete` | 0.125 | +0.183 (`omega_log_cholesky_0_0`) | 0.0207 | 0 of 72000 proposals |
+| SAEM | 3 | `schedule_complete` | 0.103 | -0.145 (`log_CL`) | 0.0136 | 4 of 72000 proposals |
+| importance-sampling EM | 1 | `stationary` | 0.044 | -0.068 (`omega_log_cholesky_0_0`) | 0.0026 | 6 of 437940 draws |
+| importance-sampling EM | 2 | `draw_budget` | 0.005 | +0.008 (`log_CL`) | 0.0000 | 26 of 980820 draws |
+| importance-sampling EM | 3 | `draw_budget` | 0.003 | +0.005 (`log_CL`) | 0.0000 | 44 of 2609100 draws |
 <!-- records_recovery:end -->
 
 On the censored fixture the Laplace fit is already the exact estimate to within a hundredth of a
@@ -504,6 +505,24 @@ above the exact (the importance-sampling table below), and its variance is furth
 estimate than any SAEM run's. A failed proposal on the counts is a walk that reached a clearance
 where the rate underflows to zero (`log expression received a non-positive value`): it is counted,
 named, and rejected, as section 1 says. The renderer holds each of these statements.
+
+Importance-sampling EM refused the counts until issue #356. A draw far in the proposal's tail keeps
+a positive weight, and there a rate can be far below `1e-154`: the record's curvature in its rate,
+`y / lambda^2`, overflowed while its value `lambda - y ln lambda` was finite, the second-order pass
+at that draw failed, and one of two seeds stopped at `m_step_failed`. A custom likelihood's record
+derivatives are now taken with respect to `prediction / s`, `s` a power of two near the prediction,
+and composed with the sensitivities divided by `s`, and every jet's logarithm is formed in its
+value's binary units (`mantra_model::binary_scale`), so the rate's scale cancels before anything
+leaves the normal numbers. `crates/mantra-engine/tests/record_terms_in_binary_units.rs` holds the
+second- and fourth-order passes at a rate of `1e-160` to the closed form. Every other number in
+this section is the same, byte for byte, as before the change. All three seeds now recover the exact
+estimate. Seeds 2 and 3 end at `draw_budget`, not `stationary`: their late iterates kept failing
+draws, a failed draw is an unknown weight, and the stage declares `stationary` only at an iterate
+with none. These are failures of the value itself, the rate underflowing to zero in the kinetics
+(`log expression received a non-positive value`, as each run's final evaluation names it), which no
+change of unit reaches: the true rate is positive but not a number the kinetics can return. The
+renderer holds each run to `stationary`, or to `draw_budget` with failed draws, and the failure its
+final evaluation names to that underflow.
 
 Coordinate by coordinate:
 

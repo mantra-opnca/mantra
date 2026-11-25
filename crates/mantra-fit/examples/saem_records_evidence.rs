@@ -31,6 +31,7 @@ use serde_json::{json, Value};
 const SUBJECTS: usize = 60;
 const SAEM_SEEDS: [u64; 3] = [1, 2, 3];
 const IMPORTANCE_SEEDS: [u64; 3] = [1, 2, 3];
+const IMPORTANCE_EM_SEEDS: [u64; 3] = [1, 2, 3];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -218,14 +219,10 @@ fn family_study(family: Family) -> Value {
             .map(|(_, message)| message.clone()));
         fits.push(row);
     }
-    // Importance-sampling EM, the other consumer of the M-step over draws: it takes the censored
-    // records and refuses the counts (the refusal is recorded below).
-    let importance_em_seeds: &[u64] = if family == Family::Censored {
-        &[1, 2, 3]
-    } else {
-        &[]
-    };
-    for &seed in importance_em_seeds {
+    // Importance-sampling EM, the other consumer of the M-step over draws, on both fixtures. On
+    // the counts a far-tail draw keeps a positive weight where the rate is tiny; the M-step's
+    // second-order pass over it is taken in the rate's binary units (issue #356).
+    for seed in IMPORTANCE_EM_SEEDS {
         let started = std::time::Instant::now();
         let config = FitConfig {
             population_objective: PopulationObjective::ImportanceSamplingEm,
@@ -247,18 +244,21 @@ fn family_study(family: Family) -> Value {
         row["stop"] = json!(serde_json::to_value(result.stop).unwrap());
         row["failed_subjects"] = json!(result.failures.len());
         row["iterations"] = json!(result.iterations.len());
+        // Every draw an iteration evaluated, appended draws included, and the ones that failed.
+        row["failed_draws"] = json!(result
+            .iterations
+            .iter()
+            .map(|iteration| iteration.failed_draws)
+            .sum::<usize>());
+        row["draws_evaluated"] = json!(result.draws_evaluated);
+        row["final_evaluation_failed_draws"] = json!(result.final_evaluation.failed_draws);
+        row["first_failed_draw"] = json!(result
+            .final_evaluation
+            .subjects
+            .iter()
+            .find_map(|s| s.estimate.first_failure.clone()));
         fits.push(row);
     }
-    let importance_em_refusal = (family == Family::Poisson).then(|| {
-        let config = FitConfig {
-            population_objective: PopulationObjective::ImportanceSamplingEm,
-            importance_em: Some(ImportanceEmPolicy::default()),
-            ..FitConfig::default()
-        };
-        fit_importance_em(&start, &population, &policy, &config)
-            .unwrap_err()
-            .to_string()
-    });
     // The control: the censored records left out.
     if family == Family::Censored {
         let dropped = without_censored(&population);
@@ -399,7 +399,6 @@ fn family_study(family: Family) -> Value {
         },
         "saem_rules": saem_rules(1),
         "fits": fits,
-        "importance_em_refusal": importance_em_refusal,
         "importance": importance,
         "louis": {
             "request": request,

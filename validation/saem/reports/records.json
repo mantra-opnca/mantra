@@ -125,8 +125,12 @@
             -0.8890633033100767
           ],
           "distance_rms": 0.0029904991559468394,
+          "draws_evaluated": 250620,
           "exact_nll_above_optimum": 0.00001744157125926904,
+          "failed_draws": 0,
           "failed_subjects": 0,
+          "final_evaluation_failed_draws": 0,
+          "first_failed_draw": null,
           "in_standard_errors": [
             -0.00045546576408136107,
             0.00046925215333914707,
@@ -148,8 +152,12 @@
             -0.888875168976831
           ],
           "distance_rms": 0.0021877434205748473,
+          "draws_evaluated": 262740,
           "exact_nll_above_optimum": 9.35181861905221e-6,
+          "failed_draws": 0,
           "failed_subjects": 0,
+          "final_evaluation_failed_draws": 0,
+          "first_failed_draw": null,
           "in_standard_errors": [
             0.0004352540905333267,
             0.00030184288752129656,
@@ -171,8 +179,12 @@
             -0.8902436051551653
           ],
           "distance_rms": 0.007100420701163393,
+          "draws_evaluated": 412860,
           "exact_nll_above_optimum": 0.00010498039651452018,
+          "failed_draws": 0,
           "failed_subjects": 0,
+          "final_evaluation_failed_draws": 0,
+          "first_failed_draw": null,
           "in_standard_errors": [
             0.0005338831736506134,
             -0.0030015414388818904,
@@ -253,7 +265,6 @@
           "unqualified": []
         }
       ],
-      "importance_em_refusal": null,
       "label": "left-censored concentrations, additive normal error",
       "louis": {
         "censoring_treatment": "as the conditional objective scores them",
@@ -482,6 +493,81 @@
           "stop": "schedule_complete",
           "worst_coordinate": "log_CL",
           "worst_in_standard_errors": -0.14518967495732518
+        },
+        {
+          "chart": [
+            0.7649573908641325,
+            2.2526614388100588,
+            -0.7414782103636385
+          ],
+          "distance_rms": 0.044176179931332986,
+          "draws_evaluated": 437940,
+          "exact_nll_above_optimum": 0.002562633775028189,
+          "failed_draws": 6,
+          "failed_subjects": 0,
+          "final_evaluation_failed_draws": 1,
+          "first_failed_draw": "numerical failure: log expression received a non-positive value",
+          "in_standard_errors": [
+            0.02787880225201779,
+            -0.020160295272156337,
+            -0.06834427188513226
+          ],
+          "iterations": 11,
+          "method": "importance-sampling EM",
+          "seed": 1,
+          "stop": "stationary",
+          "worst_coordinate": "omega_log_cholesky_0_0",
+          "worst_in_standard_errors": -0.06834427188513226
+        },
+        {
+          "chart": [
+            0.7633982184303533,
+            2.253714236630742,
+            -0.7308898039121252
+          ],
+          "distance_rms": 0.005188452490578151,
+          "draws_evaluated": 980820,
+          "exact_nll_above_optimum": 0.00004140506791827647,
+          "failed_draws": 26,
+          "failed_subjects": 0,
+          "final_evaluation_failed_draws": 1,
+          "first_failed_draw": "numerical failure: log expression received a non-positive value",
+          "in_standard_errors": [
+            0.008354515633055982,
+            0.002519571207841729,
+            -0.002148010057378227
+          ],
+          "iterations": 15,
+          "method": "importance-sampling EM",
+          "seed": 2,
+          "stop": "draw_budget",
+          "worst_coordinate": "log_CL",
+          "worst_in_standard_errors": 0.008354515633055982
+        },
+        {
+          "chart": [
+            0.763123183415948,
+            2.2536729665431214,
+            -0.7306922433488665
+          ],
+          "distance_rms": 0.0030334069983153,
+          "draws_evaluated": 2609100,
+          "exact_nll_above_optimum": 0.000014333101944430382,
+          "failed_draws": 44,
+          "failed_subjects": 0,
+          "final_evaluation_failed_draws": 1,
+          "first_failed_draw": "numerical failure: log expression received a non-positive value",
+          "in_standard_errors": [
+            0.004910469076586724,
+            0.001630511543710687,
+            -0.0009129072274861401
+          ],
+          "iterations": 20,
+          "method": "importance-sampling EM",
+          "seed": 3,
+          "stop": "draw_budget",
+          "worst_coordinate": "log_CL",
+          "worst_in_standard_errors": 0.004910469076586724
         }
       ],
       "importance": [
@@ -534,7 +620,6 @@
           ]
         }
       ],
-      "importance_em_refusal": "unsupported feature: the importance-sampling EM stage (issue #304): endpoint DV has a poisson likelihood; a draw far in the proposal's tail keeps a positive weight where the count's curvature in its rate, y / lambda^2, overflows (lambda below about 1e-154) while its value is finite, so the M-step over that draw is refused (issue #355: one of two seeds on the poisson fixture stopped at m_step_failed)",
       "label": "poisson counts",
       "louis": {
         "censoring_treatment": "as the conditional objective scores them",

@@ -59,13 +59,26 @@ def records_blocks(report, threads_table):
                 fail(f"records, {key}, {fit['method']}: a failed subject")
             if control and fit["distance_rms"] < RECORDS_CONTROL_RMS:
                 fail(f"records, {key}: the control is no further from the exact estimate than the bound")
+            if fit["method"] == "importance-sampling EM":
+                # `stationary` is the stage's only converged stop, and it needs an iterate with no
+                # failed draw; a run whose late iterates kept failing draws spends its draw budget.
+                if fit["stop"] != "stationary" and not (fit["stop"] == "draw_budget" and fit["failed_draws"] > 0):
+                    fail(f"records, {key}, importance-sampling EM seed {fit['seed']}: stopped at {fit['stop']}")
+                first = fit.get("first_failed_draw")
+                if first is not None and "non-positive value" not in first:
+                    fail(f"records, {key}, importance-sampling EM seed {fit['seed']}: a failed draw that is not "
+                         f"the rate's underflow: {first}")
             failed = fit.get("failed_proposals")
+            if failed is not None:
+                failed = f"{failed} of {fit['proposals']} proposals"
+            elif "failed_draws" in fit:
+                failed = f"{fit['failed_draws']} of {fit['draws_evaluated']} draws"
             rows.append([
                 fit["method"], "-" if fit.get("seed") is None else str(fit["seed"]), f"`{fit['stop']}`",
                 f"{fit['distance_rms']:.3f}",
                 f"{fit['worst_in_standard_errors']:+.3f} (`{fit['worst_coordinate']}`)",
                 f"{fit['exact_nll_above_optimum']:.4f}",
-                "-" if failed is None else f"{failed} of {fit['proposals']}",
+                "-" if failed is None else failed,
             ])
         # What the page's prose states about these fits.
         laplace_fit = next(fit for fit in family["fits"] if fit["method"].startswith("Laplace"))
@@ -86,17 +99,17 @@ def records_blocks(report, threads_table):
             if not all(fit["first_failed_proposal"] is None
                        or "non-positive value" in fit["first_failed_proposal"] for fit in saem_fits):
                 fail("records: a failed proposal on the counts is not the rate's underflow")
-        refusal = family.get("importance_em_refusal")
+        importance_em_fits = [fit for fit in family["fits"] if fit["method"] == "importance-sampling EM"]
+        if len(importance_em_fits) != 3:
+            fail(f"records, {key}: {len(importance_em_fits)} importance-sampling EM runs, not three")
         title = (f"**{family['label']}** ({family['subjects']} subjects, {family['records']} records"
                  + (f", {100 * share:.0f}% of them below the limit" if share > 0 else "")
                  + f"; exact negative log-likelihood at its optimum {family['reference']['objective']:.4f}).")
         recovery.append(
             title + "\n\n"
             + table(["fit", "seed", "stop", "distance from the exact estimate (rms, SE)", "worst coordinate (SE)",
-                     "exact negative log-likelihood above its optimum (nats)", "failed proposals"],
-                    ["---", "---:", "---", "---:", "---:", "---:", "---:"], rows)
-            + (f"\n\nImportance-sampling EM refuses this fixture by name: \"{refusal.split('; ', 1)[1]}\"."
-               if refusal else ""))
+                     "exact negative log-likelihood above its optimum (nats)", "failed proposals or draws"],
+                    ["---", "---:", "---", "---:", "---:", "---:", "---:"], rows))
         reference = family["reference"]
         laplace = next(fit for fit in family["fits"] if fit["method"].startswith("Laplace"))
         saem = [fit for fit in family["fits"] if fit["method"] == "SAEM"]
