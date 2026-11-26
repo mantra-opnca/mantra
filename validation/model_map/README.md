@@ -40,7 +40,7 @@ just model-map-evidence    # a few seconds; part of `just validation`
 | Dependency matrices read back from the text (full and narrow width) | 26 / 26 equal to the JSON's reads |
 | Renders the same bytes twice (SVG and PNG) | 30 / 30 |
 | Package unchanged, map names its semantic hash | 13 / 13 |
-| MANTRA revision | `4c333ca8f6` |
+| MANTRA revision | `9368a109e2` |
 <!-- summary:end -->
 
 ## Every rendering, read back
