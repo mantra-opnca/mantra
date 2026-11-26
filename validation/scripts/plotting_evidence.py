@@ -182,6 +182,10 @@ def analysis_views(inputs):
         ("comparison_subjects", ["comparison", "--project", store, "compared", "--view", "subjects"]),
         ("profile_slice", ["slice", i["profile"], "--points", i["profile_points"]]),
         ("surface_slice", ["slice", i["two_axis"], "--points", i["two_axis_points"]]),
+        # The contour views of the same surface (issue #351; validation/contours/ is their evidence).
+        *[("surface_" + view.replace("-", "_"),
+           ["slice", i["two_axis"], "--points", i["two_axis_points"], "--view", view])
+          for view in ["contours", "filled-contours", "tiles-contours", "gradient-contours"]],
         ("geometry_spectrum", ["spectrum", i["geometry"]]),
         ("geometry_probes", ["slice", i["geometry"]]),
         ("sensitivity_trajectory", ["sensitivity", i["sensitivity_trajectory"]]),

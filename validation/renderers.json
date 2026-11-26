@@ -1124,5 +1124,11 @@
   "args": [],
   "write": true,
   "needs": []
+ },
+ {
+  "script": "render_contours.py",
+  "args": [],
+  "write": true,
+  "needs": []
  }
 ]

@@ -2398,6 +2398,18 @@
    "command": "python3 validation/scripts/model_map_evidence.py .",
    "seconds": 10.0,
    "after": []
+  },
+  {
+   "command": "python3 validation/scripts/contours_evidence.py .",
+   "seconds": 30.0,
+   "after": []
+  },
+  {
+   "command": "python3 validation/scripts/verify_contours.py .",
+   "seconds": 1.0,
+   "after": [
+    367
+   ]
   }
  ],
  "epilogue": [
