@@ -63,7 +63,10 @@ pub fn reference_normal_cdf(z: f64) -> f64 {
     }
 }
 
-/// Independent Lanczos approximation for ln(Gamma(z)) for z > 0 (g=7, n=9).
+/// `ln(Gamma(z))` for `z > 0`, by an algorithm production does not use: from `2^-8` up, Stirling's
+/// form with Binet's function carried up by its recurrence to `z + n >= 15` and its asymptotic
+/// series there with the Bernoulli numbers to `B_16` (production's `special_functions::ln_gamma` is a Lanczos sum, `g = 7`, nine terms; this
+/// reference was that same sum until issue #356 made it independent).
 ///
 /// Below `2^-8` it is the Taylor series at zero (issue #356),
 /// `ln Gamma(z) = -ln z - gamma z + sum_{k >= 2} (-1)^k zeta(k) z^k / k`, summed to `k = 7`
@@ -72,7 +75,6 @@ pub fn reference_normal_cdf(z: f64) -> f64 {
 /// it lost digits as `eps / z` and returned an infinity below about `1e-16`. Production takes
 /// `ln Gamma(1 + z) - ln z` there (`mantra_model`'s `special_functions::ln_gamma`); this series
 /// shares nothing with it.
-#[allow(clippy::excessive_precision, clippy::needless_range_loop)]
 pub fn reference_ln_gamma(z: f64) -> f64 {
     if z <= 0.0 {
         return f64::NAN;
@@ -97,24 +99,37 @@ pub fn reference_ln_gamma(z: f64) -> f64 {
         }
         return -math::ln(z) - EULER_MASCHERONI * z + tail * z * z;
     }
-    let p = [
-        0.99999999999980993,
-        676.5203681218851,
-        -1259.1392167224028,
-        771.32342877765313,
-        -176.61502916214059,
-        12.507343278686905,
-        -0.13857109526572012,
-        9.9843695780195716e-6,
-        1.5056327351493116e-7,
+    // Stirling's form with Binet's function mu: ln Gamma(z) = (z - 1/2) ln z - z + ln(2 pi) / 2 +
+    // mu(z). mu is carried up by its own recurrence, mu(z) = mu(z + 1) + (z + 1/2) ln(1 + 1/z) - 1,
+    // whose terms are small (about 1 / (12 z^2)), to w = z + n >= 15, where its asymptotic series
+    // with the Bernoulli numbers B_2 .. B_16 leaves out B_18 / (18 17 w^17), below 2e-21. Nothing
+    // large cancels: the recurrence of ln Gamma itself, ln Gamma(w) - ln(z ... (w - 1)), would
+    // subtract two numbers near 25 to make one near zero.
+    const BERNOULLI: [f64; 8] = [
+        1.0 / 6.0,
+        -1.0 / 30.0,
+        1.0 / 42.0,
+        -1.0 / 30.0,
+        5.0 / 66.0,
+        -691.0 / 2730.0,
+        7.0 / 6.0,
+        -3617.0 / 510.0,
     ];
-    let z = z - 1.0;
-    let mut x = p[0];
-    for i in 1..9 {
-        x += p[i] / (z + i as f64);
+    let mut w = z;
+    let mut binet = 0.0;
+    while w < 15.0 {
+        binet += (w + 0.5) * math::ln_1p(1.0 / w) - 1.0;
+        w += 1.0;
     }
-    let t = z + 7.5;
-    0.5 * math::ln(2.0 * PI) + (z + 0.5) * math::ln(t) - t + math::ln(x)
+    let inverse = 1.0 / w;
+    let inverse_squared = inverse * inverse;
+    let mut series = 0.0;
+    for (j, b) in BERNOULLI.iter().enumerate().rev() {
+        let k = (j + 1) as f64;
+        series = series * inverse_squared + b / (2.0 * k * (2.0 * k - 1.0));
+    }
+    binet += series * inverse;
+    (z - 0.5) * math::ln(z) - z + 0.5 * math::ln(2.0 * PI) + binet
 }
 
 /// Clean-room value of an `omega` leaf (issue #97) from a covariance matrix and the two cells'
@@ -971,7 +986,59 @@ mod tests {
     /// Issue #356: below `2^-8` the reference is finite and is the series at zero. Its leading
     /// terms `-ln z - gamma z` hold it to rounding at the smallest arguments (the next term is
     /// `zeta(2) z^2 / 2`), the first correction is checked at `1e-3`, and at `2^-8` the series
-    /// meets the Lanczos form, which is accurate there, to `1e-11`.
+    /// meets the recurrence-and-Stirling form above it to `1e-11`.
+    /// Issue #356: from `2^-8` to `1e3`, against values of `ln Gamma` that need no algorithm:
+    /// `ln (n - 1)!` at the integers and `ln((2n)! sqrt(pi) / (4^n n!))` at the half-integers,
+    /// each a sum of logarithms of integers, and the tabulated `Gamma(1/3)`, `Gamma(1/4)` and
+    /// `Gamma(2^-8)` (from `Gamma(1 + x) / x` with `Gamma(1 + 2^-8)` from the series at zero, which
+    /// the reference does not use there). Relative to `max(|ln Gamma|, 1)`, to `1e-14`: the
+    /// recurrence's terms leave a few ulps of order one where `ln Gamma` is near zero.
+    #[test]
+    fn reference_ln_gamma_matches_exact_values_from_two_to_the_minus_eight_to_a_thousand() {
+        use super::reference_ln_gamma;
+        use mantra_types::math;
+        let ln_factorial = |n: u32| (2..=n).map(|k| math::ln(f64::from(k))).sum::<f64>();
+        let check = |z: f64, want: f64| {
+            let got = reference_ln_gamma(z);
+            assert!(
+                (got - want).abs() <= 1e-14 * want.abs().max(1.0),
+                "ln Gamma({z}): {got} against {want}"
+            );
+        };
+        for n in [
+            1u32, 2, 3, 4, 5, 7, 10, 14, 15, 16, 20, 31, 50, 100, 171, 500, 1000,
+        ] {
+            check(f64::from(n), ln_factorial(n - 1));
+        }
+        for n in [0u32, 1, 2, 3, 6, 10, 14, 15, 40, 100, 499] {
+            let z = f64::from(n) + 0.5;
+            let want = ln_factorial(2 * n) - f64::from(n) * math::ln(4.0) - ln_factorial(n)
+                + 0.5 * math::ln(std::f64::consts::PI);
+            check(z, want);
+        }
+        check(1.0 / 3.0, math::ln(2.678_938_534_707_747_6));
+        check(0.25, math::ln(3.625_609_908_221_908));
+        check(0.75, math::ln(1.225_416_702_465_177_6));
+        // Gamma(1 + x) = exp(-gamma x + sum_{k>=2} (-1)^k zeta(k) x^k / k), x = 2^-8.
+        let x: f64 = 1.0 / 256.0;
+        // zeta(2), ..., zeta(7).
+        let zeta = [
+            1.644_934_066_848_226_4,
+            1.202_056_903_159_594_2,
+            1.082_323_233_711_138_2,
+            1.036_927_755_143_37,
+            1.017_343_061_984_449,
+            1.008_349_277_381_922_8,
+        ];
+        let mut ln_gamma_one_plus = -0.577_215_664_901_532_9 * x;
+        for (j, z) in zeta.iter().enumerate() {
+            let k = j as i32 + 2;
+            let sign = if k % 2 == 0 { 1.0 } else { -1.0 };
+            ln_gamma_one_plus += sign * z * x.powi(k) / f64::from(k);
+        }
+        check(x, ln_gamma_one_plus - math::ln(x));
+    }
+
     #[test]
     fn reference_ln_gamma_is_finite_and_its_series_below_two_to_the_minus_eight() {
         use super::reference_ln_gamma;
