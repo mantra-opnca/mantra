@@ -346,6 +346,13 @@ ids, a read's `consumer` a node or relation id), a relation row carries its matr
 node). The tables hold nothing the map does not, and `model_map::read` puts them back into the map
 they were printed from (a test holds the round trip over every fixture, under both profiles).
 
+In R, `mantra_model_map_tables(mantra_model_show(model, view = "map", format = "tables"))`
+returns them as a named list of data frames, one per list, in the binary's row order, with `NA`
+for `null`, integer indices, the header (schema, model, semantic hash, component, profile,
+direction) as attributes, and an empty list as a data frame with its columns and no row. It computes
+nothing: the R package's `test-model-map.R` holds its columns to the schema and its rows and ids to
+the binary's.
+
 The tables moved to `v1alpha2` with the map (decision 8): a node row gained two fields, a list
 (`node_reads`) was added and one (`relation_details`) removed, which is a change of wire shape
 whatever the schema enumerates (the role and kind fields are strings, so the new role and kind
@@ -513,11 +520,8 @@ confirmed six and changed two. As decided:
 
 ## Open
 
-- R-shaped tables in R: the binary prints them (`--format tables`) and the generated
-  `mantra_model_show()` returns them as parsed JSON once regenerated; turning each list into a data
-  frame belongs to the R package (`bindings/r`), whose working tree was not available to issue
-  #334. The TUI view (`mantra ui`'s `M` / `model map`, `docs/tui.md`) shows the structural map and
-  its tiles at the panel's width; it does not offer the dependency profile.
+- The TUI view (`mantra ui`'s `M` / `model map`, `docs/tui.md`) shows the structural map and its
+  tiles at the panel's width; it does not offer the dependency profile.
 - The dependency matrix as a figure; a routed or fixed-layout drawing for small mammillary models.
 - Hierarchy (a composed model's children as blocks of the matrix).
 - No user study of how readers use the matrix.
