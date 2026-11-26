@@ -340,6 +340,11 @@ impl<const N: usize> DualNumber for SecondOrderFixed<N> {
     }
 
     fn lgamma(&self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(self, crate::binary_scale::Unary::Lgamma)
+        {
+            return result;
+        }
         (*self).lgamma_owned()
     }
 
@@ -467,6 +472,11 @@ impl<const N: usize> DualNumber for SecondOrderFixed<N> {
     }
 
     fn lgamma_owned(self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(&self, crate::binary_scale::Unary::Lgamma)
+        {
+            return result;
+        }
         let outer = lgamma_outer(self.value)?;
         Ok(self.compose1_owned(outer[0], outer[1], outer[2]))
     }
@@ -774,6 +784,11 @@ impl<const N: usize> DualNumber for FirstOrderFixed<N> {
     }
 
     fn lgamma(&self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(self, crate::binary_scale::Unary::Lgamma)
+        {
+            return result;
+        }
         let outer = lgamma_outer(self.value)?;
         Ok(self.compose1(outer[0], outer[1]))
     }
@@ -900,6 +915,11 @@ impl<const N: usize> DualNumber for FirstOrderFixed<N> {
     }
 
     fn lgamma_owned(self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(&self, crate::binary_scale::Unary::Lgamma)
+        {
+            return result;
+        }
         let outer = lgamma_outer(self.value)?;
         Ok(self.compose1_owned(outer[0], outer[1]))
     }

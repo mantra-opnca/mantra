@@ -1612,6 +1612,11 @@ impl DualNumber for HigherOrderDual {
     }
 
     fn lgamma(&self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(self, crate::binary_scale::Unary::Lgamma)
+        {
+            return result;
+        }
         Ok(compose_scalar(self, &lgamma_outer(self.value)?))
     }
 
@@ -1736,6 +1741,11 @@ impl DualNumber for HigherOrderDual {
     }
 
     fn lgamma_owned(self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(&self, crate::binary_scale::Unary::Lgamma)
+        {
+            return result;
+        }
         let outer = lgamma_outer(self.value)?;
         Ok(compose_scalar_owned(self, &outer))
     }

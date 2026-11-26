@@ -13,10 +13,26 @@
 //! methods, not here.
 
 use mantra_types::math;
+/// Below this argument `ln_gamma` takes the recurrence `ln Gamma(x) = ln Gamma(1 + x) - ln x`.
+const LANCZOS_SMALLEST: f64 = 1.0 / 256.0;
+
 /// `ln(Gamma(x))` via the Lanczos approximation (`g = 7`, 9-term coefficient series), valid for
 /// `x > 0`. No reflection formula for the negative real axis: the grammar restricts `lgamma`
 /// to `x > 0`, so it is never needed.
+///
+/// Below `2^-8` it is `ln Gamma(1 + x) - ln x`, the Lanczos form taken at `1 + x` (issue #356).
+/// The Lanczos sum's first term divides by `(x - 1) + 1`, which rounds `x` to the spacing of the
+/// numbers near one: its relative error is about `eps / x`, so the form lost digits as `x` fell
+/// and returned an infinity below about `1e-16`, where `ln Gamma(x) = -ln x - gamma x + ...` is
+/// finite down to the smallest subnormal. From `2^-8` up the form is unchanged, bit for bit.
 pub fn ln_gamma(x: f64) -> f64 {
+    if x > 0.0 && x < LANCZOS_SMALLEST {
+        return lanczos_ln_gamma(1.0 + x) - math::ln(x);
+    }
+    lanczos_ln_gamma(x)
+}
+
+fn lanczos_ln_gamma(x: f64) -> f64 {
     const G: f64 = 7.0;
     const C: [f64; 9] = [
         0.999_999_999_999_809_9,
@@ -415,6 +431,42 @@ mod tests {
     use super::*;
 
     const EULER_MASCHERONI: f64 = 0.577_215_664_901_532_9;
+
+    /// Issue #356: `ln Gamma(x)` at small `x` against its Taylor series at zero,
+    /// `-ln x - gamma x + sum_{k >= 2} (-1)^k zeta(k) x^k / k`, which shares nothing with the
+    /// Lanczos form (terms to `k = 7` leave a remainder below `x^8 / 8`). The Lanczos form alone lost
+    /// digits as `eps / x` and returned an infinity below about `1e-16`; from `2^-8` up the
+    /// function is that form, bit for bit.
+    #[test]
+    fn ln_gamma_at_small_arguments_is_its_series_at_zero() {
+        // zeta(2), ..., zeta(7).
+        let zeta = [
+            1.644_934_066_848_226_4,
+            1.202_056_903_159_594_2,
+            1.082_323_233_711_138_2,
+            1.036_927_755_143_37,
+            1.017_343_061_984_449,
+            1.008_349_277_381_922_8,
+        ];
+        for x in [
+            3.0e-3, 1.0e-5, 1.0e-8, 1.0e-12, 1.0e-16, 1.0e-30, 1.0e-160, 1.0e-300, 5.0e-320,
+        ] {
+            let mut series = -math::ln(x) - EULER_MASCHERONI * x;
+            for (j, z) in zeta.iter().enumerate() {
+                let k = j as i32 + 2;
+                let sign = if k % 2 == 0 { 1.0 } else { -1.0 };
+                series += sign * z * x.powi(k) / f64::from(k);
+            }
+            let got = ln_gamma(x);
+            assert!(
+                got.is_finite() && (got - series).abs() <= 4e-15 * series.abs(),
+                "x = {x}: {got} against the series {series}"
+            );
+        }
+        for x in [LANCZOS_SMALLEST, 0.01, 0.37, 1.0, 2.5, 171.3] {
+            assert_eq!(ln_gamma(x).to_bits(), lanczos_ln_gamma(x).to_bits(), "{x}");
+        }
+    }
 
     fn assert_close(actual: f64, expected: f64, tolerance: f64) {
         assert!(

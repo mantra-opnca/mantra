@@ -26,10 +26,9 @@
 //!
 //! The other jet functions whose derivatives are formed at the value as powers of `1/x` take the
 //! same route where the function allows it: `sqrt(x) = 2^k sqrt(x / 4^k)` and the fourth-order
-//! carrier's `1 / x = (1 / s) (1 / (x / s))` are exact changes of unit, and `digamma` and
-//! `trigamma` below the margin are their recurrences from `1 + x` plus a quotient taken in binary
-//! units (`unary_in_binary_units`). `lgamma` is left alone: where its derivatives would leave
-//! the normal numbers its value already has (see `unary_in_binary_units`).
+//! carrier's `1 / x = (1 / s) (1 / (x / s))` are exact changes of unit, and `lgamma`, `digamma`
+//! and `trigamma` below the margin are their recurrences from `1 + x` plus a logarithm or a
+//! quotient taken in binary units (`unary_in_binary_units`).
 
 use crate::{DualNumber, Result, SpecialUnary};
 
@@ -73,12 +72,13 @@ pub fn even_binary_scale(x: f64) -> f64 {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Unary {
     Sqrt,
+    Lgamma,
     Digamma,
     Trigamma,
 }
 
-/// Whether `x` is positive and below the margin: the side where `digamma` and `trigamma` behave
-/// as `-1/x` and `1/x^2`.
+/// Whether `x` is positive and below the margin: the side where `lgamma`, `digamma` and
+/// `trigamma` behave as `-ln x`, `-1/x` and `1/x^2`.
 fn below_margin(x: f64) -> bool {
     x > 0.0 && x < 1.0 && binary_scale(x) != 1.0
 }
@@ -95,15 +95,14 @@ fn derivatives_only<T: DualNumber>(t: T) -> T {
 /// - `sqrt(x) = 2^k sqrt(x / 4^k)`, the jet divided by a power of four ([`even_binary_scale`]) and
 ///   the result multiplied by its root, both exact, so the value is `sqrt(x)` itself and the
 ///   derivatives `x^(1/2 - n)` are formed at a quotient in `[1, 4)`;
-/// - below the margin, by the recurrences `digamma(x) = digamma(1 + x) - 1/x` and
-///   `trigamma(x) = trigamma(1 + x) + 1/x^2`: the first term's derivatives are bounded at `1 + x`,
-///   and the second is a quotient of jets taken in `x`'s binary units. The value is the
-///   function's own at `x`, never the sum's.
+/// - below the margin, by the recurrences `lgamma(x) = lgamma(1 + x) - ln x`,
+///   `digamma(x) = digamma(1 + x) - 1/x` and `trigamma(x) = trigamma(1 + x) + 1/x^2`: the first
+///   term's derivatives are bounded at `1 + x`, and the second is the logarithm in binary units or
+///   a quotient of jets taken in `x`'s binary units. The value is the function's own at `x`, never
+///   the sum's.
 ///
-/// Above the margin `digamma` and `trigamma` keep the carrier's arithmetic: their derivatives
-/// shrink like powers of `1/x` there and no change of unit makes them homogeneous. `lgamma` is
-/// not rerouted: below about `1e-16` its value is not finite (`special_functions::ln_gamma` forms
-/// `(x - 1) + 1`, which is zero there), and above that its derivatives stay normal numbers.
+/// Above the margin these three keep the carrier's arithmetic: their derivatives shrink like
+/// powers of `1/x` there and no change of unit makes them homogeneous.
 pub(crate) fn unary_in_binary_units<T: DualNumber>(x: &T, op: Unary) -> Option<Result<T>> {
     let x0 = x.value();
     match op {
@@ -115,7 +114,7 @@ pub(crate) fn unary_in_binary_units<T: DualNumber>(x: &T, op: Unary) -> Option<R
             let root = scale.sqrt();
             Some(x.scale(1.0 / scale).sqrt().map(|r| r.scale_owned(root)))
         }
-        Unary::Digamma | Unary::Trigamma if below_margin(x0) => Some((|| {
+        Unary::Lgamma | Unary::Digamma | Unary::Trigamma if below_margin(x0) => Some((|| {
             let dimension = x.dimension();
             let shifted = x.clone().add_scalar_owned(1.0);
             // `1 / x = (1 / s) (1 / (x / s))`: the quotient taken at `x / s` in `[1, 2)`, where
@@ -124,6 +123,11 @@ pub(crate) fn unary_in_binary_units<T: DualNumber>(x: &T, op: Unary) -> Option<R
             let inverse_scale = 1.0 / binary_scale(x0);
             let unit = x.scale(inverse_scale);
             let (regular, singular, value) = match op {
+                Unary::Lgamma => (
+                    shifted.lgamma()?,
+                    x.log()?.scale_owned(-1.0),
+                    crate::special_functions::ln_gamma(x0),
+                ),
                 Unary::Digamma => (
                     shifted.digamma()?,
                     T::constant(-1.0, dimension)
@@ -145,7 +149,7 @@ pub(crate) fn unary_in_binary_units<T: DualNumber>(x: &T, op: Unary) -> Option<R
                 .add_owned(&derivatives_only(singular))
                 .add_scalar_owned(value))
         })()),
-        Unary::Digamma | Unary::Trigamma => None,
+        Unary::Lgamma | Unary::Digamma | Unary::Trigamma => None,
     }
 }
 
@@ -362,6 +366,7 @@ mod tests {
         fn apply<T: DualNumber>(x: &T, op: Unary) -> Result<T> {
             match op {
                 Unary::Sqrt => x.sqrt(),
+                Unary::Lgamma => x.lgamma(),
                 Unary::Digamma => x.digamma(),
                 Unary::Trigamma => x.special_unary(SpecialUnary::Trigamma),
             }
@@ -369,6 +374,7 @@ mod tests {
         fn apply_owned<T: DualNumber>(x: T, op: Unary) -> Result<T> {
             match op {
                 Unary::Sqrt => x.sqrt_owned(),
+                Unary::Lgamma => x.lgamma_owned(),
                 Unary::Digamma => x.digamma_owned(),
                 Unary::Trigamma => x.special_unary_owned(SpecialUnary::Trigamma),
             }
@@ -457,12 +463,13 @@ mod tests {
     /// order of `digamma` and `trigamma`) returned an infinity or a NaN here.
     ///
     /// - `sqrt(e^u) = e^(u/2)`: `d^k = 2^-k e^(u/2)`, at `u = -700` and `u = 700`;
+    /// - `lgamma(e^u) = -u - gamma e^u + O(e^2u)`: `(-1, 0, 0, 0)` to within `1e-150` at `u = -368`;
     /// - `digamma(e^u) = -e^-u - gamma + O(e^u)`: `d^k = (-1)^(k+1) e^-u` at `u = -368`;
     /// - `trigamma(e^u) = e^-2u + zeta(2) + O(e^u)`: `d^k = (-2)^k e^-2u` at `u = -230`.
     #[test]
-    fn sqrt_digamma_trigamma_and_the_reciprocal_of_a_jet_far_from_one_are_their_closed_forms() {
+    fn sqrt_lgamma_digamma_trigamma_and_the_reciprocal_far_from_one_are_their_closed_forms() {
         let gamma = 0.577_215_664_901_532_9;
-        let cases: [(Unary, f64, ClosedForm); 4] = [
+        let cases: [(Unary, f64, ClosedForm); 5] = [
             (
                 Unary::Sqrt,
                 -700.0,
@@ -472,6 +479,15 @@ mod tests {
                 Unary::Sqrt,
                 700.0,
                 Box::new(|k| 0.5f64.powi(k as i32) * mantra_types::math::exp(350.0)),
+            ),
+            (
+                Unary::Lgamma,
+                -368.0,
+                Box::new(move |k| match k {
+                    0 => 368.0 - gamma * mantra_types::math::exp(-368.0),
+                    1 => -1.0,
+                    _ => 0.0,
+                }),
             ),
             (
                 Unary::Digamma,
@@ -538,7 +554,7 @@ mod tests {
             x.gradient = vec![1.3, -0.4];
             x.hessian[0][1] = 0.2;
             x.hessian[1][0] = 0.2;
-            for op in [Unary::Sqrt, Unary::Digamma, Unary::Trigamma] {
+            for op in [Unary::Sqrt, Unary::Lgamma, Unary::Digamma, Unary::Trigamma] {
                 assert!(unary_in_binary_units(&x, op).is_none(), "{op:?} at {x0}");
             }
             let outer = crate::sqrt_outer(x0).unwrap();
