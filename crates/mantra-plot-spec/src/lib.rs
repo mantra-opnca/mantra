@@ -19,6 +19,11 @@ pub mod theme;
 pub mod v1alpha1;
 mod validate;
 
+/// The group column of a line drawn in segments (issue #327): each value is a polyline of its own,
+/// never joined to another, and a flat view names every segment by its layer alone, since the
+/// segments are one curve broken at its discontinuities, not groups of their own.
+pub const SEGMENT_GROUP: &str = "segment_group";
+
 pub use figure::*;
 pub use labels::{AppliedLabel, DisplayLabels, LabelRule, Labeller};
 pub use role::SeriesRole;

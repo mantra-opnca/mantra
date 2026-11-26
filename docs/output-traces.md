@@ -19,6 +19,7 @@ the report beside the request hash, the solver policy and the context.
 | --- | --- | --- |
 | `events` | one per matching source record; repeats and equal timestamps are kept | `record_side` is relative to that record in the total event order |
 | `times` | one per explicit finite time, including times between source events | `event_side` is before/after a coincident boundary as a whole |
+| `grid` | one per `start + i * step` up to `end` (issue #327): each time computed from `i`, never summed, an `end` within rounding of the grid reached exactly, at most 100 000 times, a non-positive step or a reversed range refused | `event_side`, as for `times` |
 | `union` | stable concatenation; every requested row identity is kept | as declared by each member |
 
 An `events` selector filters by `record_classes` (`dose`, `infusion_start`, `infusion_stop`,
@@ -86,7 +87,17 @@ evaluation, which is the evaluation the trace stamps against). The request is re
 starts, so a malformed one fails at once. The bundle gains two hash-verified artifacts,
 `output-trace-request.json` and `output-traces.json`; the report echoes the request hash and records
 the **fitted** package's model hash, which is what the estimates were produced from. Without
-`--bundle` the flag is rejected. Library: `mantra_fit::fitted_output_trace`.
+`--bundle` the flag is rejected. Library: `mantra_fit::fitted_output_trace`. The flag is repeatable
+(issue #327): the n-th request and report are `output-trace-request-n.json` and `output-traces-n.json`,
+so one fit carries an individual (`conditional_modes`) and a typical (`typical_for_subject`) trace.
+
+`mantra outputs MODEL EVENTS REQUEST --fit FIT` (issue #327) evaluates a request at a finished
+single-level fit (a fit result or its verified bundle, fitted from MODEL; another package is refused by
+name) through the same `fitted_output_trace`, with that fit's held set and its modes as the
+`conditional_modes` context: nothing is refitted. The report names the fit in `provenance.fit` (the
+estimates' digest, the bundle id and the objective); `--evaluation` and `--held-request` are refused
+beside it. `mantra plot observations --curve-source trace` draws these reports
+(`docs/plotting.md`, "Observation–prediction profiles").
 
 ## Subject and run quantities
 

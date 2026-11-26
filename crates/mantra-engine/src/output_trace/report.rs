@@ -50,6 +50,11 @@ pub struct OutputTraceProvenance {
     /// resampled at event times on a closed-form kernel. Empty when every read is exact.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub approximations: Vec<String>,
+    /// The fit whose estimates (and, under `conditional_modes`, whose modes) the trace was
+    /// evaluated at, where `mantra outputs --fit` read one (issue #327). A trace a fit wrote into
+    /// its own bundle names none: the bundle is its identity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit: Option<crate::simulate::FittedEstimates>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

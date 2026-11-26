@@ -395,6 +395,9 @@ pub struct App {
     pub events_cursor: usize,
     pub plot_cursor: usize,
     pub log_y: bool,
+    /// Where the observations view takes its prediction curves from (`curves`, issue #327): the
+    /// predictions at the records, or the run's output traces.
+    pub trace_curves: bool,
     /// Display labels on (`labels`): ids shown as their symbols on plots and tables.
     pub labels: bool,
     /// The time window the plots show, where their x axis is time; `None` is the whole range.
@@ -483,6 +486,7 @@ impl App {
             events_cursor: 0,
             plot_cursor: 0,
             log_y: false,
+            trace_curves: false,
             labels: false,
             x_window: None,
             runs_filter: String::new(),
@@ -1635,6 +1639,9 @@ impl App {
         }
         let entry = self.selected_entry()?;
         match self.view {
+            MainView::Observations if self.trace_curves && !entry.output_traces().is_empty() => {
+                Some(self.trace_profile(entry))
+            }
             MainView::Observations => {
                 let predictions = self.subject_predictions();
                 let title = match entry.fit() {
@@ -1712,6 +1719,70 @@ impl App {
             MainView::Shrinkage => Some(plot::diagnostics::eta_shrinkage(entry.diagnostics()?)),
             MainView::Compare(view) => self.comparison_figure(view),
             MainView::Figure | MainView::Model(_) | MainView::Request | MainView::Agent => None,
+        }
+    }
+
+    /// The observations view over the run's output traces (`curves trace`, issue #327): the
+    /// selected subject's profile with every curve the traces hold, each named by its context,
+    /// built by the same builder as `mantra plot observations --curve-source trace`. Without a
+    /// subject, or where the builder refuses, the observations alone with the reason.
+    fn trace_profile(&self, entry: &Opened) -> Figure {
+        let events = entry.events();
+        let refused = |reason: String| {
+            let mut figure = match events {
+                Some(events) => {
+                    plot::timeline::observations_vs_time(events, self.subject.as_deref())
+                }
+                None => plot::Figure::new(
+                    "Observations",
+                    plot::Scale::continuous("Time"),
+                    plot::Scale::continuous("Observation"),
+                ),
+            };
+            figure.notes.push(format!("trace curves: {reason}"));
+            figure
+        };
+        let (Some(events), Some(subject)) = (events, self.subject.as_ref()) else {
+            return refused(if events.is_none() {
+                "the run holds no events".into()
+            } else {
+                "select a subject to draw its curves".into()
+            });
+        };
+        let fingerprint = match mantra_api::data::semantic_fingerprint(events) {
+            Ok(f) => f,
+            Err(e) => return refused(e.to_string()),
+        };
+        let traces = entry.output_traces();
+        let mut curves: Vec<plot::profiles::Curve> = Vec::new();
+        for (report, _) in traces {
+            for curve in plot::profiles::Curve::ALL {
+                if report.provenance.context == curve.context() && !curves.contains(&curve) {
+                    curves.push(curve);
+                }
+            }
+        }
+        curves.sort();
+        // The fitted-record points are left to the command (`--record-predictions`): the
+        // terminal's legend holds three rows, and the two curves must be in it.
+        let request = plot::profiles::ProfileRequest::new(vec![subject.clone()], curves);
+        let sources = plot::profiles::ProfileSources {
+            events,
+            events_fingerprint: &fingerprint,
+            diagnostics: entry.diagnostics().map(|d| (d, None)),
+            traces: traces
+                .iter()
+                .map(|(report, digest)| plot::profiles::ProfileTrace {
+                    report,
+                    digest: Some(digest.clone()),
+                    fit_bundle: None,
+                })
+                .collect(),
+            objective: entry.fit().map(|f| f.objective_name()),
+        };
+        match plot::profiles::observation_profiles(&request, &sources) {
+            Ok(figure) => figure,
+            Err(reason) => refused(reason),
         }
     }
 
@@ -1939,6 +2010,11 @@ impl App {
             "replicate" => match entry {
                 Some(e) if e.simulation().is_some() => Availability::Available,
                 Some(_) => unavailable("the selected artifact is not a simulation report"),
+                None => unavailable("nothing is opened"),
+            },
+            "curves" => match entry {
+                Some(e) if !e.output_traces().is_empty() => Availability::Available,
+                Some(_) => unavailable("the selected run holds no output trace"),
                 None => unavailable("nothing is opened"),
             },
             "residual" => match entry {
@@ -2571,6 +2647,29 @@ impl App {
                 Ok(match &self.subject {
                     Some(s) => format!("subject {s}"),
                     None => "all subjects".into(),
+                })
+            }
+            "curves" => {
+                match argument {
+                    "trace" | "traces" => {
+                        if self
+                            .selected_entry()
+                            .is_none_or(|e| e.output_traces().is_empty())
+                        {
+                            return Err("curves: the selected run holds no output trace (`mantra fit --output-trace-request` writes them)".into());
+                        }
+                        self.trace_curves = true;
+                    }
+                    "record" | "records" => self.trace_curves = false,
+                    "" => self.trace_curves = !self.trace_curves,
+                    other => return Err(format!("curves: `{other}` is not record or trace")),
+                }
+                self.view = MainView::Observations;
+                self.plot_cursor = 0;
+                Ok(if self.trace_curves {
+                    "curves: the run's output traces, each named by its context".into()
+                } else {
+                    "curves: the predictions at the records".into()
                 })
             }
             "labels" => {

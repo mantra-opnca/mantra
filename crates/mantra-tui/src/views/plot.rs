@@ -307,6 +307,20 @@ fn legend_rows<'a>(spec: &PlotSpec, width: usize, theme: &Theme) -> Vec<Line<'a>
     let mut row: Vec<Span> = Vec::new();
     let mut used = 0usize;
     for (index, s) in spec.series.iter().enumerate() {
+        // A curve drawn in segments (issue #327) is several series of one name and role: one
+        // entry, its points counted over them all.
+        if spec.series[..index]
+            .iter()
+            .any(|e| e.name == s.name && e.role == s.role)
+        {
+            continue;
+        }
+        let points: usize = spec
+            .series
+            .iter()
+            .filter(|e| e.name == s.name && e.role == s.role)
+            .map(|e| e.points.len())
+            .sum();
         let glyph = if is_line(s)
             && !matches!(
                 s.role,
@@ -316,7 +330,7 @@ fn legend_rows<'a>(spec: &PlotSpec, width: usize, theme: &Theme) -> Vec<Line<'a>
         } else {
             marker_glyph(spec, index, theme)
         };
-        let text = format!("{} ({})  ", s.name, s.points.len());
+        let text = format!("{} ({points})  ", s.name);
         let entry_width = glyph.chars().count() + 1 + text.chars().count();
         if !row.is_empty() && used + entry_width > width {
             rows.push(Line::from(std::mem::take(&mut row)));

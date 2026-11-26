@@ -14,6 +14,7 @@ pub mod fit;
 pub mod forest;
 pub mod model_map;
 pub mod nca;
+pub mod profiles;
 pub mod project_comparison;
 pub mod random_effects;
 pub mod sensitivity;

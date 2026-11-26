@@ -152,7 +152,14 @@ the window, the last N iterations of a long feed. Views in Stage 0:
   diagnostics report, each a line with its own glyph (`─`, `┄`); where the artifact has no
   diagnostics report the note says `no population prediction`; a diagnostics report opened on
   its own has the same view from its own `observation`, `ipred` and `pred`; missing records are
-  counted in a note;
+  counted in a note. `curves trace` (issue #327) draws instead, for the selected subject, the
+  run's output traces (`mantra fit --output-trace-request`, repeatable): the individual curve from
+  a `conditional_modes` trace and the typical curve from a `typical_for_subject` trace, each named
+  by its context, split at every dose, reset and occasion change; the figure is the one `mantra
+  plot observations --curve-source trace` builds (`docs/plotting.md` section 2; the fitted-record
+  points of `--record-predictions` are left to the command, so both curves keep their legend rows). Without a selected subject, or where
+  the traces do not match the run, the observations are drawn alone and the note names why;
+  `curves record` goes back;
 - **timeline**: every record of the subject as a marker on the time axis, one **lane** per record
   state with the state's word beside it (the dose lane on top), so a dose and an observation at
   one time never share a cell;
@@ -533,7 +540,8 @@ touched), `M` the model's listing, then its map (arrows scroll it). The commands
 `retrieve`, `project LEAF ARGS...`, `@TEXT` or `ask TEXT`, `accept N`, `reject N|all`, `agent`,
 `runs`, `events`, `plot observations|timeline|fit|
 simulation|residuals|shrinkage|next|prev`, `details`, `monitor`, `subject ID|next|prev|all`,
-`replicate N|next|prev|all`, `residual KIND [time|prediction]`, `log`, `labels`, `window FROM TO|all`,
+`replicate N|next|prev|all`, `residual KIND [time|prediction]`, `curves record|trace`, `log`, `labels`,
+`window FROM TO|all`,
 `jobs [ROOT]`, `result`, `cancel`, `detach`, `mark [clear]`, `compare [with|estimates|spectrum|subjects|
 next|prev|show LETTER|open LETTER|revise LETTER|save [NAME]|clear]`, `decide A|B|ATTEMPT|indeterminate
 RATIONALE`, `model [listing|map|draft|LEAF ARGS...|undo|revert|save [PATH]|reload|check|new

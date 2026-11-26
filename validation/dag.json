@@ -2410,6 +2410,24 @@
    "after": [
     367
    ]
+  },
+  {
+   "command": "python3 validation/scripts/observation_profiles_evidence.py .",
+   "seconds": 8.0,
+   "after": [
+    275,
+    330,
+    332,
+    335,
+    338
+   ]
+  },
+  {
+   "command": "python3 validation/scripts/verify_observation_profiles.py .",
+   "seconds": 1.0,
+   "after": [
+    369
+   ]
   }
  ],
  "epilogue": [

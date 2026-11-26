@@ -500,6 +500,7 @@ validation/nested_random_effects/reports/period_recovery_naive_fit.json
 validation/nested_random_effects/reports/period_recovery_occasions.json
 validation/nested_random_effects/reports/period_recovery_predictions.json
 validation/nonparametric/reports/evidence.json
+validation/observation_profiles/reports/observation_profiles.json
 validation/observed_lag_likelihoods/reports/evidence.json
 validation/ode/reports/one_compartment_michaelis_menten.json
 validation/ode/reports/one_compartment_michaelis_menten_second_order.json

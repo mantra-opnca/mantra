@@ -726,6 +726,12 @@
     "runs": "`just nonparametric` (about half a minute, run by `just validation`)"
   },
   {
+    "dir": "observation_profiles",
+    "evidence": "Observation-prediction profiles (issue #327): a sparse oral fit's individual (conditional_modes) and typical (typical_for_subject) output traces held to its diagnostics' IPRED and PRED at every record, the sampled-grid peak between two observations, bolus/infusion/reset/simultaneous-dose sides and no line across a boundary, endpoints, occasions and a series covariate in their own segments and panels, a failed subject kept and named, every mismatch refused by name, the default record figure byte-identical, and the same layers from the bundle, a project plotset and `outputs --fit` at 1 and 4 threads.",
+    "tier": "every commit",
+    "runs": "`just validation` (`validation/scripts/observation_profiles_evidence.py`, `verify_observation_profiles.py`); `just observation-profiles-evidence`; `cargo test -p mantra-cli --test observation_profiles_cli` and `-p mantra-tui --test observation_profiles` every commit"
+  },
+  {
     "dir": "observed_lag_likelihoods",
     "evidence": "Observed-lag likelihoods (`observed_lag_likelihood` kind and the `lag`/`has_lag`/`dt` leaves, issue #82 stage 6): binary, ordinal, count and Gaussian AR chains against a committed scipy grid and an independent oracle, derivatives, normalisation for every lag state, the Fisher weight conditional on the realised lag, simulated transitions with a lag-blind control, lag derivation across kernels and occasions, and recovery through the default `Rtr`; generated tables and figures.",
     "tier": "every commit",

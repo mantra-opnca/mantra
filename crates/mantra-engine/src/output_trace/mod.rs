@@ -17,7 +17,7 @@ pub use request::{
     ComponentFlow, EvaluationSourceKind, EventSelector, LatentLevel, LatentValue, OutputExpression,
     OutputTraceRequest, RecordClass, ResidualScaleForm, RowQuantity, RowSource, RunQuantity,
     RunSource, Side, SubjectLatents, SubjectQuantity, SubjectSource, TraceContext, TraceSchedule,
-    OUTPUT_TRACE_REQUEST_SCHEMA,
+    MAX_GRID_TIMES, OUTPUT_TRACE_REQUEST_SCHEMA,
 };
 
 pub use compute::{
