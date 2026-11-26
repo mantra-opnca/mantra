@@ -1,0 +1,416 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Nonuniform axes",
+  "analysis": "grid_contours",
+  "tables": [
+    {
+      "id": "vertices",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.1,
+              0.3,
+              0.7,
+              1.5,
+              3.1,
+              0.0,
+              0.1,
+              0.3,
+              0.7,
+              1.5,
+              3.1,
+              0.0,
+              0.1,
+              0.3,
+              0.7,
+              1.5,
+              3.1,
+              0.0,
+              0.1,
+              0.3,
+              0.7,
+              1.5,
+              3.1,
+              0.0,
+              0.1,
+              0.3,
+              0.7,
+              1.5,
+              3.1
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.2,
+              0.2,
+              0.2,
+              0.2,
+              0.2,
+              0.2,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              1.1,
+              1.1,
+              1.1,
+              1.1,
+              1.1,
+              1.1,
+              2.3,
+              2.3,
+              2.3,
+              2.3,
+              2.3,
+              2.3
+            ]
+          }
+        },
+        {
+          "name": "value",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.09983341664682815,
+              0.29552020666133955,
+              0.644217687237691,
+              0.9974949866040544,
+              0.04158066243329049,
+              0.1,
+              0.19983341664682816,
+              0.3955202066613396,
+              0.744217687237691,
+              1.0974949866040544,
+              0.14158066243329048,
+              0.25,
+              0.34983341664682815,
+              0.5455202066613396,
+              0.894217687237691,
+              1.2474949866040546,
+              0.2915806624332905,
+              0.55,
+              0.6498334166468283,
+              0.8455202066613396,
+              1.194217687237691,
+              1.5474949866040544,
+              0.5915806624332905,
+              1.15,
+              1.2498334166468281,
+              1.4455202066613395,
+              1.794217687237691,
+              2.1474949866040545,
+              1.1915806624332903
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "isolines",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.6674602528156353,
+              2.8348392699035907,
+              3.0859077955355243,
+              3.1,
+              0.0,
+              0.05008343065817387,
+              0.1,
+              0.20237439465969453,
+              0.3,
+              0.30513888810582274,
+              1.8305651673758563,
+              1.997944184463812,
+              2.2490127100957458,
+              2.7511497613596134,
+              3.1,
+              0.0,
+              0.1,
+              0.253476464448148,
+              0.3,
+              0.5919204267470342,
+              0.7,
+              0.8263196086753606,
+              1.052770615132576,
+              0.1512723248712412,
+              0.3,
+              0.7,
+              0.9395451119039682,
+              1.5,
+              1.914254675919834,
+              2.918528778447569
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.2,
+              0.5,
+              0.516838675133419,
+              0.6,
+              0.5,
+              0.40033316670634367,
+              0.2,
+              0.008959586677320884,
+              0.0,
+              0.0,
+              0.2,
+              0.5,
+              1.1,
+              1.516838675133419,
+              1.6,
+              1.4003331667063437,
+              1.1,
+              1.0089595866773209,
+              0.5,
+              0.3115646255246181,
+              0.2,
+              0.0,
+              2.3,
+              2.008959586677321,
+              1.311564625524618,
+              1.1,
+              0.6050100267918911,
+              1.1,
+              2.3
+            ]
+          }
+        },
+        {
+          "name": "component",
+          "values": {
+            "kind": "text",
+            "data": [
+              "l0c0",
+              "l0c0",
+              "l0c0",
+              "l0c0",
+              "l0c1",
+              "l0c1",
+              "l0c1",
+              "l0c1",
+              "l0c1",
+              "l0c1",
+              "l1c0",
+              "l1c0",
+              "l1c0",
+              "l1c0",
+              "l1c0",
+              "l1c1",
+              "l1c1",
+              "l1c1",
+              "l1c1",
+              "l1c1",
+              "l1c1",
+              "l1c1",
+              "l1c1",
+              "l2c0",
+              "l2c0",
+              "l2c0",
+              "l2c0",
+              "l2c0",
+              "l2c0",
+              "l2c0"
+            ]
+          }
+        },
+        {
+          "name": "level",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.3,
+              0.3,
+              0.3,
+              0.3,
+              0.3,
+              0.3,
+              0.3,
+              0.3,
+              0.3,
+              0.3,
+              0.8,
+              0.8,
+              0.8,
+              0.8,
+              0.8,
+              0.8,
+              0.8,
+              0.8,
+              0.8,
+              0.8,
+              0.8,
+              0.8,
+              0.8,
+              1.3,
+              1.3,
+              1.3,
+              1.3,
+              1.3,
+              1.3,
+              1.3
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "isolines",
+      "name": "f",
+      "role": "predicted",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "isolines",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "group": "component",
+        "fill": "level"
+      },
+      "stat": {
+        "transform": "isolines",
+        "algorithm": "marching_squares_v1",
+        "parameters": {
+          "clipping": "open at the grid's boundary and at masked cells",
+          "component_order": "by the first segment's cell (rows from the lowest y, left to right) and place in it",
+          "exact_level_policy": "stable_half_open",
+          "grid": {
+            "convention": "vertex_values",
+            "interpolation_space": "plotted coordinates",
+            "masked_cells": 0,
+            "missing_vertices": 0,
+            "nx": 6,
+            "ny": 5,
+            "order": "x and y ascending, rows from the lowest y",
+            "x_transform": "linear",
+            "y_transform": "linear"
+          },
+          "labels": {
+            "kind": "none"
+          },
+          "level_rule": {
+            "rule": "explicit"
+          },
+          "levels": [
+            0.3,
+            0.8,
+            1.3
+          ],
+          "levels_shown_by": "the colour bar's ticks",
+          "limits": [
+            0.0,
+            2.1474949866040545
+          ],
+          "midpoint": null,
+          "missing_policy": "refuse",
+          "orientation": "higher values on the left: closed lines counterclockwise around a maximum",
+          "out_of_range": "extend",
+          "palette": "sequential",
+          "per_level": [
+            {
+              "closed": 0,
+              "components": 2,
+              "degenerate": 0,
+              "level": 0.3,
+              "open": 2,
+              "points": 10,
+              "segments": 8
+            },
+            {
+              "closed": 0,
+              "components": 2,
+              "degenerate": 0,
+              "level": 0.8,
+              "open": 2,
+              "points": 13,
+              "segments": 11
+            },
+            {
+              "closed": 0,
+              "components": 1,
+              "degenerate": 0,
+              "level": 1.3,
+              "open": 1,
+              "points": 7,
+              "segments": 6
+            }
+          ],
+          "saddle_policy": "asymptotic_decider",
+          "stitching": "topological: segments joined by the grid edge and level they share; no distance tolerance",
+          "stroke": "the level's colour on the fill scale",
+          "value_transform": "linear",
+          "view": "contours"
+        },
+        "source_table": "vertices"
+      },
+      "in_legend": false
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "x",
+    "limits": [
+      0.0,
+      3.1
+    ]
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "y",
+    "limits": [
+      0.0,
+      2.3
+    ]
+  },
+  "notes": [
+    "contours view (marching_squares_v1): levels 0.3, 0.8, 1.3 (declared); bilinear edge interpolation in plotted coordinates, saddle cells by the asymptotic decider, a vertex on a level counted above it"
+  ],
+  "provenance": {
+    "builder": {
+      "name": "mantra-plot::grid_contours",
+      "version": "0.1.0"
+    }
+  },
+  "fill": {
+    "kind": "continuous",
+    "label": "f",
+    "palette": "sequential",
+    "limits": [
+      0.0,
+      2.1474949866040545
+    ],
+    "breaks": [
+      0.3,
+      0.8,
+      1.3
+    ]
+  }
+}

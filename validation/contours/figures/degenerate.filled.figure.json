@@ -1,0 +1,430 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "A ridge exactly on a level",
+  "analysis": "grid_filled_contours",
+  "tables": [
+    {
+      "id": "vertices",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              1.0,
+              2.0,
+              3.0,
+              4.0,
+              0.0,
+              1.0,
+              2.0,
+              3.0,
+              4.0,
+              0.0,
+              1.0,
+              2.0,
+              3.0,
+              4.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0
+            ]
+          }
+        },
+        {
+          "name": "value",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.5,
+              1.0,
+              0.5,
+              0.0,
+              0.0,
+              0.5,
+              1.0,
+              0.5,
+              0.0,
+              0.0,
+              0.5,
+              1.0,
+              0.5,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "bands",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              3.0,
+              4.0,
+              4.0,
+              3.0,
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              3.0,
+              4.0,
+              4.0,
+              3.0,
+              1.0,
+              2.0,
+              2.0,
+              1.0,
+              2.0,
+              3.0,
+              3.0,
+              2.0,
+              1.0,
+              2.0,
+              2.0,
+              1.0,
+              2.0,
+              3.0,
+              3.0,
+              2.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              2.0,
+              2.0,
+              1.0,
+              1.0,
+              2.0,
+              2.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              2.0,
+              2.0,
+              1.0,
+              1.0,
+              2.0,
+              2.0
+            ]
+          }
+        },
+        {
+          "name": "piece",
+          "values": {
+            "kind": "text",
+            "data": [
+              "b0p0",
+              "b0p0",
+              "b0p0",
+              "b0p0",
+              "b0p1",
+              "b0p1",
+              "b0p1",
+              "b0p1",
+              "b0p2",
+              "b0p2",
+              "b0p2",
+              "b0p2",
+              "b0p3",
+              "b0p3",
+              "b0p3",
+              "b0p3",
+              "b1p4",
+              "b1p4",
+              "b1p4",
+              "b1p4",
+              "b1p5",
+              "b1p5",
+              "b1p5",
+              "b1p5",
+              "b1p6",
+              "b1p6",
+              "b1p6",
+              "b1p6",
+              "b1p7",
+              "b1p7",
+              "b1p7",
+              "b1p7"
+            ]
+          }
+        },
+        {
+          "name": "band",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        },
+        {
+          "name": "value",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.25,
+              0.25,
+              0.25,
+              0.25,
+              0.25,
+              0.25,
+              0.25,
+              0.25,
+              0.25,
+              0.25,
+              0.25,
+              0.25,
+              0.25,
+              0.25,
+              0.25,
+              0.25,
+              0.75,
+              0.75,
+              0.75,
+              0.75,
+              0.75,
+              0.75,
+              0.75,
+              0.75,
+              0.75,
+              0.75,
+              0.75,
+              0.75,
+              0.75,
+              0.75,
+              0.75,
+              0.75
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "bands",
+      "name": "f",
+      "role": "distribution",
+      "geom": {
+        "kind": "polygon"
+      },
+      "table": "bands",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "group": "piece",
+        "fill": "value"
+      },
+      "stat": {
+        "transform": "isobands",
+        "algorithm": "marching_squares_v1",
+        "parameters": {
+          "band_colour": "the colour of the band's midpoint on the transformed scale between its edges clipped to the limits; an out-of-range band's nearer limit",
+          "bands": [
+            {
+              "area": 4.0,
+              "band": 0,
+              "components": 2,
+              "degenerate_pieces": 0,
+              "degenerate_rings": 0,
+              "drawn": true,
+              "fill_value": 0.25,
+              "holes": 0,
+              "lower": null,
+              "pieces": 4,
+              "range": "in",
+              "upper": 0.5
+            },
+            {
+              "area": 4.0,
+              "band": 1,
+              "components": 1,
+              "degenerate_pieces": 4,
+              "degenerate_rings": 0,
+              "drawn": true,
+              "fill_value": 0.75,
+              "holes": 0,
+              "lower": 0.5,
+              "pieces": 4,
+              "range": "in",
+              "upper": 1.0
+            },
+            {
+              "area": -0.0,
+              "band": 2,
+              "components": 0,
+              "degenerate_pieces": 4,
+              "degenerate_rings": 0,
+              "drawn": true,
+              "fill_value": 1.0,
+              "holes": 0,
+              "lower": 1.0,
+              "pieces": 0,
+              "range": "over",
+              "upper": null
+            }
+          ],
+          "exact_level_policy": "stable_half_open",
+          "grid": {
+            "convention": "vertex_values",
+            "interpolation_space": "plotted coordinates",
+            "masked_cells": 0,
+            "missing_vertices": 0,
+            "nx": 5,
+            "ny": 3,
+            "order": "x and y ascending, rows from the lowest y",
+            "x_transform": "linear",
+            "y_transform": "linear"
+          },
+          "layer_order": [
+            "bands"
+          ],
+          "level_rule": {
+            "rule": "explicit"
+          },
+          "levels": [
+            0.5,
+            1.0
+          ],
+          "limits": [
+            0.0,
+            1.0
+          ],
+          "midpoint": null,
+          "missing_policy": "refuse",
+          "out_of_range": "extend",
+          "palette": "sequential",
+          "piece_order": "band, then cell (rows from the lowest y, left to right), then the counterclockwise boundary walk",
+          "saddle_policy": "asymptotic_decider",
+          "tessellation": "per_cell_v1",
+          "total_area": 8.0,
+          "value_transform": "linear",
+          "view": "filled_contours"
+        },
+        "source_table": "vertices"
+      },
+      "in_legend": false,
+      "opacity": 1.0,
+      "outline_opacity": 0.0,
+      "tiled": true
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "x"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "y"
+  },
+  "notes": [
+    "filled contours view (marching_squares_v1): levels 0.5, 1 (declared); bilinear edge interpolation in plotted coordinates, saddle cells by the asymptotic decider, a vertex on a level counted above it"
+  ],
+  "provenance": {
+    "builder": {
+      "name": "mantra-plot::grid_filled_contours",
+      "version": "0.1.0"
+    }
+  },
+  "fill": {
+    "kind": "continuous",
+    "label": "f",
+    "palette": "sequential",
+    "limits": [
+      0.0,
+      1.0
+    ],
+    "breaks": [
+      0.5,
+      1.0
+    ],
+    "steps": [
+      0.0,
+      0.5,
+      1.0
+    ]
+  }
+}

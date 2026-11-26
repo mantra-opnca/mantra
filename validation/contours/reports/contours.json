@@ -1,0 +1,2682 @@
+{
+  "dpi": 192.0,
+  "figures": [
+    {
+      "colour_bar_ticks": 5,
+      "extension_marks": 0,
+      "figure_bytes": 16243,
+      "fixture": "plane",
+      "grid": [
+        11,
+        9
+      ],
+      "id": "plane.contours",
+      "levels": [
+        0.15,
+        0.3,
+        0.45,
+        0.6,
+        0.75
+      ],
+      "line_colours_match": true,
+      "line_error": 1.1102230246251565e-16,
+      "lines": [
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 0.15,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 7,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 0.3,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 13,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 0.45,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 13,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 0.6,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 13,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 0.75,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 7,
+          "unmatched_points": 0
+        }
+      ],
+      "masked_cells": 0,
+      "renders": {
+        "png": {
+          "bytes": 111158,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 14202,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_line_casings": 5,
+      "svg_line_paths": 5,
+      "valid": true,
+      "view": "contours"
+    },
+    {
+      "area_sum_error": 5.218048215738262e-15,
+      "band_area_error": 2.664535259100389e-15,
+      "bands": [
+        {
+          "area": 0.6175056689342409,
+          "components": 1,
+          "degenerate_pieces": 4,
+          "drawn": true,
+          "holes": 0,
+          "lower": null,
+          "oracle_area": 0.6175056689342404,
+          "pieces": 80,
+          "range": "in",
+          "upper": 0.2
+        },
+        {
+          "area": 0.7850239002619954,
+          "components": 1,
+          "degenerate_pieces": 4,
+          "drawn": true,
+          "holes": 1,
+          "lower": 0.2,
+          "oracle_area": 0.7850239002619848,
+          "pieces": 112,
+          "range": "in",
+          "upper": 0.45
+        },
+        {
+          "area": 1.1004257198586014,
+          "components": 1,
+          "degenerate_pieces": 8,
+          "drawn": true,
+          "holes": 1,
+          "lower": 0.45,
+          "oracle_area": 1.1004257198585914,
+          "pieces": 156,
+          "range": "in",
+          "upper": 0.8
+        },
+        {
+          "area": 1.4970447109451634,
+          "components": 1,
+          "degenerate_pieces": 8,
+          "drawn": true,
+          "holes": 1,
+          "lower": 0.8,
+          "oracle_area": 1.4970447109451634,
+          "pieces": 184,
+          "range": "in",
+          "upper": null
+        }
+      ],
+      "colour_bar_ticks": 3,
+      "disc_area_relative_error": [
+        0.01720920401848131
+      ],
+      "extension_marks": 0,
+      "figure_bytes": 291128,
+      "fixture": "circle",
+      "grid": [
+        21,
+        21
+      ],
+      "id": "circle.filled",
+      "levels": [
+        0.2,
+        0.45,
+        0.8
+      ],
+      "masked_cells": 0,
+      "pieces": {
+        "count": 532,
+        "counterclockwise": 532,
+        "simple": 532
+      },
+      "png": {
+        "max_channel_difference": 0,
+        "samples": 457
+      },
+      "renders": {
+        "png": {
+          "bytes": 70209,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 39713,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_fill_order_matches": true,
+      "valid": true,
+      "view": "filled_contours"
+    },
+    {
+      "colour_bar_ticks": 3,
+      "extension_marks": 0,
+      "figure_bytes": 55615,
+      "fixture": "circle",
+      "grid": [
+        21,
+        21
+      ],
+      "id": "circle.contours",
+      "levels": [
+        0.2,
+        0.45,
+        0.8
+      ],
+      "line_colours_match": true,
+      "lines": [
+        {
+          "closed": 1,
+          "components": 1,
+          "level": 0.2,
+          "missed_crossings": 0,
+          "oracle_closed": 1,
+          "oracle_components": 1,
+          "points": 28,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 1,
+          "components": 1,
+          "level": 0.45,
+          "missed_crossings": 0,
+          "oracle_closed": 1,
+          "oracle_components": 1,
+          "points": 44,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 1,
+          "components": 1,
+          "level": 0.8,
+          "missed_crossings": 0,
+          "oracle_closed": 1,
+          "oracle_components": 1,
+          "points": 60,
+          "unmatched_points": 0
+        }
+      ],
+      "masked_cells": 0,
+      "renders": {
+        "png": {
+          "bytes": 114718,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 15394,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_line_casings": 3,
+      "svg_line_paths": 3,
+      "valid": true,
+      "view": "contours"
+    },
+    {
+      "colour_bar_ticks": 3,
+      "extension_marks": 0,
+      "field": {
+        "clipped_stops": 0,
+        "max_channel_difference": 1,
+        "stops_checked": 7375,
+        "strips": 295
+      },
+      "figure_bytes": 57502,
+      "fixture": "circle",
+      "grid": [
+        21,
+        21
+      ],
+      "id": "circle.gradient",
+      "levels": [
+        0.2,
+        0.45,
+        0.8
+      ],
+      "lines": [
+        {
+          "closed": 1,
+          "components": 1,
+          "level": 0.2,
+          "missed_crossings": 0,
+          "oracle_closed": 1,
+          "oracle_components": 1,
+          "points": 28,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 1,
+          "components": 1,
+          "level": 0.45,
+          "missed_crossings": 0,
+          "oracle_closed": 1,
+          "oracle_components": 1,
+          "points": 44,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 1,
+          "components": 1,
+          "level": 0.8,
+          "missed_crossings": 0,
+          "oracle_closed": 1,
+          "oracle_components": 1,
+          "points": 60,
+          "unmatched_points": 0
+        }
+      ],
+      "masked_cells": 0,
+      "png": {
+        "max_channel_difference": 2,
+        "samples": 425
+      },
+      "renders": {
+        "png": {
+          "bytes": 209330,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 481864,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_line_casings": 0,
+      "svg_line_paths": 3,
+      "valid": true,
+      "view": "gradient_contours"
+    },
+    {
+      "area_sum_error": 5.218048215738262e-15,
+      "band_area_error": 2.664535259100389e-15,
+      "bands": [
+        {
+          "area": 0.6175056689342409,
+          "components": 1,
+          "degenerate_pieces": 4,
+          "drawn": true,
+          "holes": 0,
+          "lower": null,
+          "oracle_area": 0.6175056689342404,
+          "pieces": 80,
+          "range": "in",
+          "upper": 0.2
+        },
+        {
+          "area": 0.7850239002619954,
+          "components": 1,
+          "degenerate_pieces": 4,
+          "drawn": true,
+          "holes": 1,
+          "lower": 0.2,
+          "oracle_area": 0.7850239002619848,
+          "pieces": 112,
+          "range": "in",
+          "upper": 0.45
+        },
+        {
+          "area": 1.1004257198586014,
+          "components": 1,
+          "degenerate_pieces": 8,
+          "drawn": true,
+          "holes": 1,
+          "lower": 0.45,
+          "oracle_area": 1.1004257198585914,
+          "pieces": 156,
+          "range": "in",
+          "upper": 0.8
+        },
+        {
+          "area": 1.4970447109451634,
+          "components": 1,
+          "degenerate_pieces": 8,
+          "drawn": true,
+          "holes": 1,
+          "lower": 0.8,
+          "oracle_area": 1.4970447109451634,
+          "pieces": 184,
+          "range": "in",
+          "upper": null
+        }
+      ],
+      "colour_bar_ticks": 3,
+      "extension_marks": 0,
+      "figure_bytes": 291175,
+      "fixture": "reversed",
+      "grid": [
+        21,
+        21
+      ],
+      "id": "reversed.filled",
+      "levels": [
+        0.2,
+        0.45,
+        0.8
+      ],
+      "masked_cells": 0,
+      "pieces": {
+        "count": 532,
+        "counterclockwise": 532,
+        "simple": 532
+      },
+      "png": {
+        "max_channel_difference": 0,
+        "samples": 457
+      },
+      "renders": {
+        "png": {
+          "bytes": 70600,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 39744,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "same_statistic_as": {
+        "equal": true,
+        "figure": "circle.filled"
+      },
+      "svg_fill_order_matches": true,
+      "valid": true,
+      "view": "filled_contours"
+    },
+    {
+      "colour_bar_ticks": 3,
+      "extension_marks": 0,
+      "field": {
+        "clipped_stops": 0,
+        "max_channel_difference": 1,
+        "stops_checked": 7375,
+        "strips": 295
+      },
+      "figure_bytes": 57549,
+      "fixture": "reversed",
+      "grid": [
+        21,
+        21
+      ],
+      "id": "reversed.gradient",
+      "levels": [
+        0.2,
+        0.45,
+        0.8
+      ],
+      "lines": [
+        {
+          "closed": 1,
+          "components": 1,
+          "level": 0.2,
+          "missed_crossings": 0,
+          "oracle_closed": 1,
+          "oracle_components": 1,
+          "points": 28,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 1,
+          "components": 1,
+          "level": 0.45,
+          "missed_crossings": 0,
+          "oracle_closed": 1,
+          "oracle_components": 1,
+          "points": 44,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 1,
+          "components": 1,
+          "level": 0.8,
+          "missed_crossings": 0,
+          "oracle_closed": 1,
+          "oracle_components": 1,
+          "points": 60,
+          "unmatched_points": 0
+        }
+      ],
+      "masked_cells": 0,
+      "png": {
+        "max_channel_difference": 2,
+        "samples": 425
+      },
+      "renders": {
+        "png": {
+          "bytes": 210017,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 481889,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "same_statistic_as": {
+        "equal": true,
+        "figure": "circle.gradient"
+      },
+      "svg_line_casings": 0,
+      "svg_line_paths": 3,
+      "valid": true,
+      "view": "gradient_contours"
+    },
+    {
+      "colour_bar_ticks": 2,
+      "extension_marks": 0,
+      "figure_bytes": 7518,
+      "fixture": "saddle",
+      "grid": [
+        4,
+        4
+      ],
+      "id": "saddle.contours",
+      "levels": [
+        -0.05,
+        0.05
+      ],
+      "line_colours_match": true,
+      "lines": [
+        {
+          "closed": 0,
+          "components": 2,
+          "level": -0.05,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 8,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 0.05,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 8,
+          "unmatched_points": 0
+        }
+      ],
+      "masked_cells": 0,
+      "renders": {
+        "png": {
+          "bytes": 76595,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 11562,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_line_casings": 4,
+      "svg_line_paths": 4,
+      "valid": true,
+      "view": "contours"
+    },
+    {
+      "area_sum_error": 2.2204460492503126e-16,
+      "band_area_error": 3.330669073875469e-16,
+      "bands": [
+        {
+          "area": 1.544722222222222,
+          "components": 2,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": null,
+          "oracle_area": 1.5447222222222234,
+          "pieces": 8,
+          "range": "in",
+          "upper": -0.05
+        },
+        {
+          "area": 0.9105555555555555,
+          "components": 1,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": -0.05,
+          "oracle_area": 0.9105555555555551,
+          "pieces": 5,
+          "range": "in",
+          "upper": 0.05
+        },
+        {
+          "area": 1.5447222222222223,
+          "components": 2,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": 0.05,
+          "oracle_area": 1.5447222222222223,
+          "pieces": 8,
+          "range": "in",
+          "upper": null
+        }
+      ],
+      "colour_bar_ticks": 2,
+      "extension_marks": 0,
+      "figure_bytes": 17142,
+      "fixture": "saddle",
+      "grid": [
+        4,
+        4
+      ],
+      "id": "saddle.filled",
+      "levels": [
+        -0.05,
+        0.05
+      ],
+      "masked_cells": 0,
+      "pieces": {
+        "count": 21,
+        "counterclockwise": 21,
+        "simple": 21
+      },
+      "png": {
+        "max_channel_difference": 0,
+        "samples": 493
+      },
+      "renders": {
+        "png": {
+          "bytes": 57767,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 8537,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_fill_order_matches": true,
+      "valid": true,
+      "view": "filled_contours"
+    },
+    {
+      "colour_bar_ticks": 3,
+      "extension_marks": 0,
+      "figure_bytes": 9609,
+      "fixture": "nonuniform",
+      "grid": [
+        6,
+        5
+      ],
+      "id": "nonuniform.contours",
+      "levels": [
+        0.3,
+        0.8,
+        1.3
+      ],
+      "line_colours_match": true,
+      "lines": [
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 0.3,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 10,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 0.8,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 13,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 1.3,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 7,
+          "unmatched_points": 0
+        }
+      ],
+      "masked_cells": 0,
+      "renders": {
+        "png": {
+          "bytes": 94718,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 12294,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_line_casings": 5,
+      "svg_line_paths": 5,
+      "valid": true,
+      "view": "contours"
+    },
+    {
+      "area_sum_error": 0.0,
+      "band_area_error": 9.342690249300055e-17,
+      "bands": [
+        {
+          "area": 0.2027455897690439,
+          "components": 2,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": null,
+          "oracle_area": 0.20274558976904355,
+          "pieces": 9,
+          "range": "in",
+          "upper": 0.3
+        },
+        {
+          "area": 1.4700245334878723,
+          "components": 2,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": 0.3,
+          "oracle_area": 1.470024533487873,
+          "pieces": 16,
+          "range": "in",
+          "upper": 0.8
+        },
+        {
+          "area": 2.9041256700011897,
+          "components": 1,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": 0.8,
+          "oracle_area": 2.9041256700011897,
+          "pieces": 14,
+          "range": "in",
+          "upper": 1.3
+        },
+        {
+          "area": 2.5531042067418936,
+          "components": 1,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": 1.3,
+          "oracle_area": 2.5531042067418936,
+          "pieces": 6,
+          "range": "in",
+          "upper": null
+        }
+      ],
+      "colour_bar_ticks": 3,
+      "extension_marks": 0,
+      "figure_bytes": 27556,
+      "fixture": "nonuniform",
+      "grid": [
+        6,
+        5
+      ],
+      "id": "nonuniform.filled",
+      "levels": [
+        0.3,
+        0.8,
+        1.3
+      ],
+      "masked_cells": 0,
+      "pieces": {
+        "count": 45,
+        "counterclockwise": 45,
+        "simple": 45
+      },
+      "png": {
+        "max_channel_difference": 0,
+        "samples": 486
+      },
+      "renders": {
+        "png": {
+          "bytes": 61293,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 10160,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_fill_order_matches": true,
+      "valid": true,
+      "view": "filled_contours"
+    },
+    {
+      "colour_bar_ticks": 2,
+      "extension_marks": 0,
+      "figure_bytes": 6518,
+      "fixture": "exact",
+      "grid": [
+        5,
+        5
+      ],
+      "id": "exact.contours",
+      "levels": [
+        2.0,
+        4.0
+      ],
+      "line_colours_match": true,
+      "lines": [
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 2.0,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 3,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 4.0,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 5,
+          "unmatched_points": 0
+        }
+      ],
+      "masked_cells": 0,
+      "renders": {
+        "png": {
+          "bytes": 88525,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 10676,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_line_casings": 2,
+      "svg_line_paths": 2,
+      "valid": true,
+      "view": "contours"
+    },
+    {
+      "area_sum_error": 0.0,
+      "band_area_error": 0.0,
+      "bands": [
+        {
+          "area": 2.0,
+          "components": 1,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": null,
+          "oracle_area": 2.0,
+          "pieces": 3,
+          "range": "in",
+          "upper": 2.0
+        },
+        {
+          "area": 6.0,
+          "components": 1,
+          "degenerate_pieces": 1,
+          "drawn": true,
+          "holes": 0,
+          "lower": 2.0,
+          "oracle_area": 6.0,
+          "pieces": 9,
+          "range": "in",
+          "upper": 4.0
+        },
+        {
+          "area": 8.0,
+          "components": 1,
+          "degenerate_pieces": 3,
+          "drawn": true,
+          "holes": 0,
+          "lower": 4.0,
+          "oracle_area": 8.0,
+          "pieces": 10,
+          "range": "over",
+          "upper": null
+        }
+      ],
+      "colour_bar_ticks": 2,
+      "extension_marks": 0,
+      "figure_bytes": 14121,
+      "fixture": "exact",
+      "grid": [
+        5,
+        5
+      ],
+      "id": "exact.filled",
+      "levels": [
+        2.0,
+        4.0
+      ],
+      "masked_cells": 0,
+      "pieces": {
+        "count": 22,
+        "counterclockwise": 22,
+        "simple": 22
+      },
+      "png": {
+        "max_channel_difference": 0,
+        "samples": 495
+      },
+      "renders": {
+        "png": {
+          "bytes": 57642,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 8213,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_fill_order_matches": true,
+      "valid": true,
+      "view": "filled_contours"
+    },
+    {
+      "colour_bar_ticks": 2,
+      "extension_marks": 0,
+      "figure_bytes": 6253,
+      "fixture": "degenerate",
+      "grid": [
+        5,
+        3
+      ],
+      "id": "degenerate.contours",
+      "levels": [
+        0.5,
+        1.0
+      ],
+      "line_colours_match": true,
+      "lines": [
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 0.5,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 6,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 1.0,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 3,
+          "unmatched_points": 0
+        }
+      ],
+      "masked_cells": 0,
+      "renders": {
+        "png": {
+          "bytes": 44551,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 11323,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_line_casings": 4,
+      "svg_line_paths": 4,
+      "valid": true,
+      "view": "contours"
+    },
+    {
+      "area_sum_error": 0.0,
+      "band_area_error": 0.0,
+      "bands": [
+        {
+          "area": 4.0,
+          "components": 2,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": null,
+          "oracle_area": 4.0,
+          "pieces": 4,
+          "range": "in",
+          "upper": 0.5
+        },
+        {
+          "area": 4.0,
+          "components": 1,
+          "degenerate_pieces": 4,
+          "drawn": true,
+          "holes": 0,
+          "lower": 0.5,
+          "oracle_area": 4.0,
+          "pieces": 4,
+          "range": "in",
+          "upper": 1.0
+        },
+        {
+          "area": -0.0,
+          "components": 0,
+          "degenerate_pieces": 4,
+          "drawn": true,
+          "holes": 0,
+          "lower": 1.0,
+          "oracle_area": 0.0,
+          "pieces": 0,
+          "range": "over",
+          "upper": null
+        }
+      ],
+      "colour_bar_ticks": 2,
+      "extension_marks": 0,
+      "figure_bytes": 9219,
+      "fixture": "degenerate",
+      "grid": [
+        5,
+        3
+      ],
+      "id": "degenerate.filled",
+      "levels": [
+        0.5,
+        1.0
+      ],
+      "masked_cells": 0,
+      "pieces": {
+        "count": 8,
+        "counterclockwise": 8,
+        "simple": 8
+      },
+      "png": {
+        "max_channel_difference": 0,
+        "samples": 483
+      },
+      "renders": {
+        "png": {
+          "bytes": 42878,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 7472,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_fill_order_matches": true,
+      "valid": true,
+      "view": "filled_contours"
+    },
+    {
+      "area_sum_error": 4.662936703425681e-15,
+      "band_area_error": 4.884981308350713e-15,
+      "bands": [
+        {
+          "area": 8.39762145352881,
+          "components": 1,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 3,
+          "lower": null,
+          "oracle_area": 8.397621453528732,
+          "pieces": 262,
+          "range": "in",
+          "upper": 0.1
+        },
+        {
+          "area": 5.473205437297568,
+          "components": 3,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 3,
+          "lower": 0.1,
+          "oracle_area": 5.4732054372975725,
+          "pieces": 210,
+          "range": "in",
+          "upper": 0.5
+        },
+        {
+          "area": 2.1291731091736166,
+          "components": 3,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": 0.5,
+          "oracle_area": 2.1291731091736166,
+          "pieces": 96,
+          "range": "in",
+          "upper": null
+        }
+      ],
+      "colour_bar_ticks": 2,
+      "extension_marks": 0,
+      "figure_bytes": 332720,
+      "fixture": "disconnected",
+      "grid": [
+        21,
+        21
+      ],
+      "id": "disconnected.filled",
+      "levels": [
+        0.1,
+        0.5
+      ],
+      "masked_cells": 0,
+      "pieces": {
+        "count": 568,
+        "counterclockwise": 568,
+        "simple": 568
+      },
+      "png": {
+        "max_channel_difference": 0,
+        "samples": 453
+      },
+      "renders": {
+        "png": {
+          "bytes": 70025,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 41780,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_fill_order_matches": true,
+      "valid": true,
+      "view": "filled_contours"
+    },
+    {
+      "area_sum_error": 1.559817472613873e-14,
+      "band_area_error": 1.8075531888525472e-14,
+      "bands": [
+        {
+          "area": 1.250916652051961,
+          "components": 5,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 1,
+          "lower": null,
+          "oracle_area": 1.2509166520518735,
+          "pieces": 424,
+          "range": "in",
+          "upper": -0.5
+        },
+        {
+          "area": 1.5570406029635484,
+          "components": 6,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 2,
+          "lower": -0.5,
+          "oracle_area": 1.5570406029635602,
+          "pieces": 628,
+          "range": "in",
+          "upper": 0.5
+        },
+        {
+          "area": 2.0320427449845138,
+          "components": 2,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 1,
+          "lower": 0.5,
+          "oracle_area": 2.0320427449845138,
+          "pieces": 636,
+          "range": "in",
+          "upper": null
+        }
+      ],
+      "colour_bar_ticks": 2,
+      "extension_marks": 0,
+      "figure_bytes": 1042818,
+      "fixture": "nested",
+      "grid": [
+        37,
+        37
+      ],
+      "id": "nested.filled",
+      "levels": [
+        -0.5,
+        0.5
+      ],
+      "masked_cells": 0,
+      "pieces": {
+        "count": 1688,
+        "counterclockwise": 1688,
+        "simple": 1688
+      },
+      "png": {
+        "max_channel_difference": 0,
+        "samples": 435
+      },
+      "renders": {
+        "png": {
+          "bytes": 85116,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 108797,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_fill_order_matches": true,
+      "valid": true,
+      "view": "filled_contours"
+    },
+    {
+      "colour_bar_ticks": 5,
+      "extension_marks": 0,
+      "field": {
+        "clipped_stops": 0,
+        "max_channel_difference": 1,
+        "stops_checked": 4425,
+        "strips": 295
+      },
+      "figure_bytes": 24978,
+      "fixture": "transformed",
+      "grid": [
+        13,
+        13
+      ],
+      "id": "transformed.gradient",
+      "levels": [
+        3.0,
+        10.0,
+        30.0,
+        100.0,
+        300.0
+      ],
+      "line_error": 0.0,
+      "lines": [
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 3.0,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 8,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 10.0,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 9,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 30.0,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 24,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 100.0,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 9,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 300.0,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 10,
+          "unmatched_points": 0
+        }
+      ],
+      "masked_cells": 0,
+      "png": {
+        "max_channel_difference": 1,
+        "samples": 462
+      },
+      "renders": {
+        "png": {
+          "bytes": 202571,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 333000,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_line_casings": 0,
+      "svg_line_paths": 5,
+      "valid": true,
+      "view": "gradient_contours"
+    },
+    {
+      "area_sum_error": 0.0,
+      "band_area_error": 4.9343245538895844e-17,
+      "bands": [
+        {
+          "area": 0.11382234585263253,
+          "components": 1,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": null,
+          "oracle_area": 0.11382234585263262,
+          "pieces": 10,
+          "range": "in",
+          "upper": 3.0
+        },
+        {
+          "area": 0.3861776541473675,
+          "components": 1,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": 3.0,
+          "oracle_area": 0.3861776541473674,
+          "pieces": 33,
+          "range": "in",
+          "upper": 10.0
+        },
+        {
+          "area": 0.5909436005722947,
+          "components": 1,
+          "degenerate_pieces": 7,
+          "drawn": true,
+          "holes": 0,
+          "lower": 10.0,
+          "oracle_area": 0.5909436005722948,
+          "pieces": 50,
+          "range": "in",
+          "upper": 30.0
+        },
+        {
+          "area": 0.6590563994277053,
+          "components": 1,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": 30.0,
+          "oracle_area": 0.6590563994277052,
+          "pieces": 61,
+          "range": "in",
+          "upper": 100.0
+        },
+        {
+          "area": 0.36329890886703,
+          "components": 1,
+          "degenerate_pieces": 9,
+          "drawn": true,
+          "holes": 0,
+          "lower": 100.0,
+          "oracle_area": 0.36329890886703,
+          "pieces": 30,
+          "range": "in",
+          "upper": 300.0
+        },
+        {
+          "area": 0.13670109113297002,
+          "components": 1,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": 300.0,
+          "oracle_area": 0.13670109113297002,
+          "pieces": 15,
+          "range": "in",
+          "upper": null
+        }
+      ],
+      "colour_bar_ticks": 5,
+      "extension_marks": 0,
+      "figure_bytes": 109959,
+      "fixture": "transformed",
+      "grid": [
+        13,
+        13
+      ],
+      "id": "transformed.filled",
+      "levels": [
+        3.0,
+        10.0,
+        30.0,
+        100.0,
+        300.0
+      ],
+      "masked_cells": 0,
+      "pieces": {
+        "count": 199,
+        "counterclockwise": 199,
+        "simple": 199
+      },
+      "png": {
+        "max_channel_difference": 0,
+        "samples": 462
+      },
+      "renders": {
+        "png": {
+          "bytes": 61372,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 19490,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_fill_order_matches": true,
+      "valid": true,
+      "view": "filled_contours"
+    },
+    {
+      "area_sum_error": 0.0,
+      "band_area_error": 2.912060392459427e-16,
+      "bands": [
+        {
+          "area": 0.5483952380952379,
+          "components": 1,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 1,
+          "lower": null,
+          "oracle_area": 0.5483952380952388,
+          "pieces": 48,
+          "range": "in",
+          "upper": 0.2
+        },
+        {
+          "area": 0.7848647641379785,
+          "components": 1,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 1,
+          "lower": 0.2,
+          "oracle_area": 0.7848647641379785,
+          "pieces": 87,
+          "range": "in",
+          "upper": 0.45
+        },
+        {
+          "area": 1.0392982274159217,
+          "components": 1,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": 0.45,
+          "oracle_area": 1.0392982274159206,
+          "pieces": 118,
+          "range": "in",
+          "upper": 0.8
+        },
+        {
+          "area": 1.4399417703508621,
+          "components": 1,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 1,
+          "lower": 0.8,
+          "oracle_area": 1.4399417703508621,
+          "pieces": 118,
+          "range": "in",
+          "upper": null
+        }
+      ],
+      "colour_bar_ticks": 3,
+      "extension_marks": 0,
+      "figure_bytes": 186228,
+      "fixture": "masked",
+      "grid": [
+        17,
+        17
+      ],
+      "id": "masked.filled",
+      "levels": [
+        0.2,
+        0.45,
+        0.8
+      ],
+      "masked_cells": 12,
+      "pieces": {
+        "count": 371,
+        "counterclockwise": 371,
+        "simple": 371
+      },
+      "png": {
+        "max_channel_difference": 0,
+        "samples": 425
+      },
+      "renders": {
+        "png": {
+          "bytes": 72073,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 30468,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_fill_order_matches": true,
+      "valid": true,
+      "view": "filled_contours"
+    },
+    {
+      "colour_bar_ticks": 3,
+      "extension_marks": 0,
+      "figure_bytes": 35763,
+      "fixture": "masked",
+      "grid": [
+        17,
+        17
+      ],
+      "id": "masked.contours",
+      "levels": [
+        0.2,
+        0.45,
+        0.8
+      ],
+      "line_colours_match": true,
+      "lines": [
+        {
+          "closed": 1,
+          "components": 1,
+          "level": 0.2,
+          "missed_crossings": 0,
+          "oracle_closed": 1,
+          "oracle_components": 1,
+          "points": 28,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 0.45,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 44,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 0.8,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 58,
+          "unmatched_points": 0
+        }
+      ],
+      "masked_cells": 12,
+      "renders": {
+        "png": {
+          "bytes": 114981,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 15384,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_line_casings": 4,
+      "svg_line_paths": 4,
+      "valid": true,
+      "view": "contours"
+    },
+    {
+      "colour_bar_ticks": 3,
+      "extension_marks": 0,
+      "field": {
+        "clipped_stops": 0,
+        "max_channel_difference": 1,
+        "stops_checked": 5752,
+        "strips": 389
+      },
+      "figure_bytes": 37654,
+      "fixture": "masked",
+      "grid": [
+        17,
+        17
+      ],
+      "id": "masked.gradient",
+      "levels": [
+        0.2,
+        0.45,
+        0.8
+      ],
+      "lines": [
+        {
+          "closed": 1,
+          "components": 1,
+          "level": 0.2,
+          "missed_crossings": 0,
+          "oracle_closed": 1,
+          "oracle_components": 1,
+          "points": 28,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 0.45,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 44,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 0.8,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 58,
+          "unmatched_points": 0
+        }
+      ],
+      "masked_cells": 12,
+      "png": {
+        "max_channel_difference": 2,
+        "samples": 398
+      },
+      "renders": {
+        "png": {
+          "bytes": 208705,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 427388,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_line_casings": 0,
+      "svg_line_paths": 4,
+      "valid": true,
+      "view": "gradient_contours"
+    },
+    {
+      "colour_bar_ticks": 3,
+      "extension_marks": 0,
+      "figure_bytes": 54510,
+      "fixture": "boundary",
+      "grid": [
+        21,
+        21
+      ],
+      "id": "boundary.contours",
+      "levels": [
+        -0.5,
+        0.0,
+        0.5
+      ],
+      "line_colours_match": true,
+      "lines": [
+        {
+          "closed": 0,
+          "components": 2,
+          "level": -0.5,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 42,
+          "sides": [
+            "bottom",
+            "top"
+          ],
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 0.0,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 41,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 0.5,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 42,
+          "sides": [
+            "left",
+            "right"
+          ],
+          "unmatched_points": 0
+        }
+      ],
+      "masked_cells": 0,
+      "renders": {
+        "png": {
+          "bytes": 108254,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 15784,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_line_casings": 6,
+      "svg_line_paths": 6,
+      "valid": true,
+      "view": "contours"
+    },
+    {
+      "area_sum_error": 5.218048215738262e-15,
+      "band_area_error": 3.136380044566083e-15,
+      "bands": [
+        {
+          "area": 0.532779756878828,
+          "components": 2,
+          "degenerate_pieces": 0,
+          "drawn": false,
+          "holes": 0,
+          "lower": null,
+          "oracle_area": 0.5327797568788291,
+          "pieces": 72,
+          "range": "under",
+          "upper": -0.5
+        },
+        {
+          "area": 0.5403954059929292,
+          "components": 2,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": -0.5,
+          "oracle_area": 0.5403954059929204,
+          "pieces": 100,
+          "range": "in",
+          "upper": -0.25
+        },
+        {
+          "area": 0.9268248371282432,
+          "components": 2,
+          "degenerate_pieces": 3,
+          "drawn": true,
+          "holes": 0,
+          "lower": -0.25,
+          "oracle_area": 0.9268248371282306,
+          "pieces": 141,
+          "range": "in",
+          "upper": 0.0
+        },
+        {
+          "area": 0.9268248371282433,
+          "components": 2,
+          "degenerate_pieces": 31,
+          "drawn": true,
+          "holes": 0,
+          "lower": 0.0,
+          "oracle_area": 0.9268248371282417,
+          "pieces": 141,
+          "range": "in",
+          "upper": 0.25
+        },
+        {
+          "area": 0.5403954059929292,
+          "components": 2,
+          "degenerate_pieces": 4,
+          "drawn": true,
+          "holes": 0,
+          "lower": 0.25,
+          "oracle_area": 0.5403954059929301,
+          "pieces": 100,
+          "range": "in",
+          "upper": 0.5
+        },
+        {
+          "area": 0.5327797568788282,
+          "components": 2,
+          "degenerate_pieces": 0,
+          "drawn": false,
+          "holes": 0,
+          "lower": 0.5,
+          "oracle_area": 0.5327797568788282,
+          "pieces": 72,
+          "range": "over",
+          "upper": null
+        }
+      ],
+      "colour_bar_ticks": 3,
+      "extension_marks": 0,
+      "figure_bytes": 266491,
+      "fixture": "boundary",
+      "grid": [
+        21,
+        21
+      ],
+      "id": "boundary.clipped",
+      "levels": [
+        -0.25,
+        0.0,
+        0.25
+      ],
+      "masked_cells": 0,
+      "pieces": {
+        "count": 482,
+        "counterclockwise": 482,
+        "simple": 482
+      },
+      "png": {
+        "max_channel_difference": 0,
+        "samples": 296
+      },
+      "renders": {
+        "png": {
+          "bytes": 97357,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 36203,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_fill_order_matches": true,
+      "valid": true,
+      "view": "filled_contours"
+    },
+    {
+      "area_sum_error": 5.440092820663294e-15,
+      "band_area_error": 5.329070518200778e-15,
+      "bands": [
+        {
+          "area": 0.1863095238095237,
+          "components": 2,
+          "degenerate_pieces": 2,
+          "drawn": true,
+          "holes": 0,
+          "lower": null,
+          "oracle_area": 0.18630952380952825,
+          "pieces": 26,
+          "range": "in",
+          "upper": -0.6
+        },
+        {
+          "area": 0.4892857142857143,
+          "components": 2,
+          "degenerate_pieces": 6,
+          "drawn": true,
+          "holes": 0,
+          "lower": -0.6,
+          "oracle_area": 0.48928571428570944,
+          "pieces": 66,
+          "range": "in",
+          "upper": -0.3
+        },
+        {
+          "area": 1.314404761904763,
+          "components": 2,
+          "degenerate_pieces": 2,
+          "drawn": true,
+          "holes": 0,
+          "lower": -0.3,
+          "oracle_area": 1.3144047619047416,
+          "pieces": 144,
+          "range": "in",
+          "upper": 0.0
+        },
+        {
+          "area": 1.3344047619047625,
+          "components": 1,
+          "degenerate_pieces": 36,
+          "drawn": true,
+          "holes": 0,
+          "lower": 0.0,
+          "oracle_area": 1.3344047619047625,
+          "pieces": 146,
+          "range": "in",
+          "upper": 0.3
+        },
+        {
+          "area": 0.4892857142857144,
+          "components": 2,
+          "degenerate_pieces": 8,
+          "drawn": true,
+          "holes": 0,
+          "lower": 0.3,
+          "oracle_area": 0.4892857142857143,
+          "pieces": 66,
+          "range": "in",
+          "upper": 0.6
+        },
+        {
+          "area": 0.1863095238095237,
+          "components": 2,
+          "degenerate_pieces": 4,
+          "drawn": true,
+          "holes": 0,
+          "lower": 0.6,
+          "oracle_area": 0.1863095238095237,
+          "pieces": 26,
+          "range": "in",
+          "upper": null
+        }
+      ],
+      "colour_bar_ticks": 5,
+      "extension_marks": 0,
+      "figure_bytes": 272129,
+      "fixture": "diverging",
+      "grid": [
+        21,
+        21
+      ],
+      "id": "diverging.filled",
+      "levels": [
+        -0.6,
+        -0.3,
+        0.0,
+        0.3,
+        0.6
+      ],
+      "masked_cells": 0,
+      "pieces": {
+        "count": 474,
+        "counterclockwise": 474,
+        "simple": 474
+      },
+      "png": {
+        "max_channel_difference": 0,
+        "samples": 445
+      },
+      "renders": {
+        "png": {
+          "bytes": 65390,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 37225,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_fill_order_matches": true,
+      "valid": true,
+      "view": "filled_contours"
+    },
+    {
+      "colour_bar_ticks": 5,
+      "extension_marks": 0,
+      "field": {
+        "clipped_stops": 0,
+        "max_channel_difference": 1,
+        "stops_checked": 6491,
+        "strips": 295
+      },
+      "figure_bytes": 55970,
+      "fixture": "diverging",
+      "grid": [
+        21,
+        21
+      ],
+      "id": "diverging.gradient",
+      "levels": [
+        -0.6,
+        -0.3,
+        0.0,
+        0.3,
+        0.6
+      ],
+      "lines": [
+        {
+          "closed": 0,
+          "components": 2,
+          "level": -0.6,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 16,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": -0.3,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 24,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 0.0,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 40,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 0.3,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 24,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 0.6,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 16,
+          "unmatched_points": 0
+        }
+      ],
+      "masked_cells": 0,
+      "png": {
+        "max_channel_difference": 2,
+        "samples": 437
+      },
+      "renders": {
+        "png": {
+          "bytes": 169873,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 433759,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_line_casings": 0,
+      "svg_line_paths": 10,
+      "valid": true,
+      "view": "gradient_contours"
+    },
+    {
+      "colour_bar_ticks": 5,
+      "extension_marks": 0,
+      "figure_bytes": 54049,
+      "fixture": "diverging",
+      "grid": [
+        21,
+        21
+      ],
+      "id": "diverging.contours",
+      "levels": [
+        -0.6,
+        -0.3,
+        0.0,
+        0.3,
+        0.6
+      ],
+      "line_colours_match": true,
+      "lines": [
+        {
+          "closed": 0,
+          "components": 2,
+          "level": -0.6,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 16,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": -0.3,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 24,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 0.0,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 40,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 0.3,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 24,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 0.6,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 16,
+          "unmatched_points": 0
+        }
+      ],
+      "masked_cells": 0,
+      "renders": {
+        "png": {
+          "bytes": 91997,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 17279,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_line_casings": 10,
+      "svg_line_paths": 10,
+      "valid": true,
+      "view": "contours"
+    },
+    {
+      "colour_bar_ticks": 5,
+      "extension_marks": 0,
+      "figure_bytes": 114233,
+      "fixture": "diverging",
+      "grid": [
+        21,
+        21
+      ],
+      "id": "diverging.tiles",
+      "levels": [
+        -0.6,
+        -0.3,
+        0.0,
+        0.3,
+        0.6
+      ],
+      "lines": [
+        {
+          "closed": 0,
+          "components": 2,
+          "level": -0.6,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 16,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": -0.3,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 24,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 0.0,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 40,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 0.3,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 24,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 2,
+          "level": 0.6,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 2,
+          "points": 16,
+          "unmatched_points": 0
+        }
+      ],
+      "masked_cells": 0,
+      "renders": {
+        "png": {
+          "bytes": 89418,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 57132,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_line_casings": 0,
+      "svg_line_paths": 10,
+      "valid": true,
+      "view": "tiles_contours"
+    },
+    {
+      "area_sum_error": 3.5527136788005136e-15,
+      "band_area_error": 2.553512956637869e-15,
+      "bands": [
+        {
+          "area": 0.125,
+          "components": 1,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": null,
+          "oracle_area": 0.12499999999998979,
+          "pieces": 10,
+          "range": "under",
+          "upper": 0.5
+        },
+        {
+          "area": 0.375,
+          "components": 1,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": 0.5,
+          "oracle_area": 0.3749999999999991,
+          "pieces": 25,
+          "range": "in",
+          "upper": 1.0
+        },
+        {
+          "area": 0.6250000000000002,
+          "components": 1,
+          "degenerate_pieces": 6,
+          "drawn": true,
+          "holes": 0,
+          "lower": 1.0,
+          "oracle_area": 0.6249999999999991,
+          "pieces": 45,
+          "range": "in",
+          "upper": 1.5
+        },
+        {
+          "area": 0.8749999999999999,
+          "components": 1,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": 1.5,
+          "oracle_area": 0.874999999999998,
+          "pieces": 60,
+          "range": "in",
+          "upper": 2.0
+        },
+        {
+          "area": 0.8750000000000002,
+          "components": 1,
+          "degenerate_pieces": 13,
+          "drawn": true,
+          "holes": 0,
+          "lower": 2.0,
+          "oracle_area": 0.8749999999999998,
+          "pieces": 60,
+          "range": "in",
+          "upper": 2.5
+        },
+        {
+          "area": 0.6249999999999998,
+          "components": 1,
+          "degenerate_pieces": 0,
+          "drawn": true,
+          "holes": 0,
+          "lower": 2.5,
+          "oracle_area": 0.625,
+          "pieces": 45,
+          "range": "in",
+          "upper": 3.0
+        },
+        {
+          "area": 0.5,
+          "components": 1,
+          "degenerate_pieces": 8,
+          "drawn": true,
+          "holes": 0,
+          "lower": 3.0,
+          "oracle_area": 0.5,
+          "pieces": 28,
+          "range": "over",
+          "upper": null
+        }
+      ],
+      "colour_bar_ticks": 4,
+      "extension_marks": 2,
+      "figure_bytes": 159250,
+      "fixture": "extended",
+      "grid": [
+        15,
+        15
+      ],
+      "id": "extended.filled",
+      "levels": [
+        1.0,
+        1.5,
+        2.0,
+        2.5
+      ],
+      "masked_cells": 0,
+      "pieces": {
+        "count": 273,
+        "counterclockwise": 273,
+        "simple": 273
+      },
+      "png": {
+        "max_channel_difference": 0,
+        "samples": 445
+      },
+      "renders": {
+        "png": {
+          "bytes": 85935,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 24328,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_fill_order_matches": true,
+      "valid": true,
+      "view": "filled_contours"
+    },
+    {
+      "colour_bar_ticks": 4,
+      "extension_marks": 2,
+      "field": {
+        "clipped_stops": 0,
+        "max_channel_difference": 1,
+        "stops_checked": 5093,
+        "strips": 283
+      },
+      "figure_bytes": 35115,
+      "fixture": "extended",
+      "grid": [
+        15,
+        15
+      ],
+      "id": "extended.gradient",
+      "levels": [
+        1.0,
+        1.5,
+        2.0,
+        2.5
+      ],
+      "lines": [
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 1.0,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 8,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 1.5,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 22,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 2.0,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 15,
+          "unmatched_points": 0
+        },
+        {
+          "closed": 0,
+          "components": 1,
+          "level": 2.5,
+          "missed_crossings": 0,
+          "oracle_closed": 0,
+          "oracle_components": 1,
+          "points": 22,
+          "unmatched_points": 0
+        }
+      ],
+      "masked_cells": 0,
+      "png": {
+        "max_channel_difference": 2,
+        "samples": 461
+      },
+      "renders": {
+        "png": {
+          "bytes": 221094,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 367255,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "svg_line_casings": 0,
+      "svg_line_paths": 4,
+      "valid": true,
+      "view": "gradient_contours"
+    }
+  ],
+  "fixtures": [
+    {
+      "description": "f = 0.6 x + 0.3 y: every isoline is the straight line 0.6 x + 0.3 y = c, open at the grid's sides",
+      "name": "plane",
+      "title": "A plane: parallel straight isolines",
+      "vertices": 99,
+      "views": [
+        "plane.contours"
+      ]
+    },
+    {
+      "description": "f = x^2 + y^2: each level c < 1 is one closed ring around the minimum, enclosing nearly pi c",
+      "name": "circle",
+      "title": "A paraboloid: closed rings",
+      "vertices": 441,
+      "views": [
+        "circle.filled",
+        "circle.contours",
+        "circle.gradient"
+      ]
+    },
+    {
+      "description": "the paraboloid's vertices listed in descending order and both scales drawn high to low: the same statistic, mirrored on the page",
+      "name": "reversed",
+      "title": "The paraboloid on reversed axes",
+      "vertices": 441,
+      "views": [
+        "reversed.filled",
+        "reversed.gradient"
+      ]
+    },
+    {
+      "description": "f = x y: the central cell's saddle value is 0, below the level 0.05 (its above corners kept apart) and above -0.05 (joined)",
+      "name": "saddle",
+      "title": "A bilinear saddle: both decider outcomes",
+      "vertices": 16,
+      "views": [
+        "saddle.contours",
+        "saddle.filled"
+      ]
+    },
+    {
+      "description": "f = sin x + y / 2 on x = 0, 0.1, 0.3, 0.7, 1.5, 3.1 and y = 0, 0.2, 0.5, 1.1, 2.3",
+      "name": "nonuniform",
+      "title": "Nonuniform axes",
+      "vertices": 30,
+      "views": [
+        "nonuniform.contours",
+        "nonuniform.filled"
+      ]
+    },
+    {
+      "description": "f = min(x + y, 4) on integers: the levels 2 and 4 pass through vertices, and 4 is a plateau's whole edge",
+      "name": "exact",
+      "title": "Vertices and an edge exactly on a level",
+      "vertices": 25,
+      "views": [
+        "exact.contours",
+        "exact.filled"
+      ]
+    },
+    {
+      "description": "f = 1 - |x - 2| / 2: the ridge x = 2 is exactly the level 1, so its band has zero area and is dropped and counted",
+      "name": "degenerate",
+      "title": "A ridge exactly on a level",
+      "vertices": 15,
+      "views": [
+        "degenerate.contours",
+        "degenerate.filled"
+      ]
+    },
+    {
+      "description": "three Gaussian bumps, apart even at 0.1: the band below 0.1 is one component with three holes, the one between three rings, the one above 0.5 three discs",
+      "name": "disconnected",
+      "title": "Three bumps: disconnected components",
+      "vertices": 441,
+      "views": [
+        "disconnected.filled"
+      ]
+    },
+    {
+      "description": "f = cos(2 pi r) on [-1.1, 1.1]^2: discs, annuli and the square's corners alternate",
+      "name": "nested",
+      "title": "Concentric waves: nested rings and holes",
+      "vertices": 1369,
+      "views": [
+        "nested.filled"
+      ]
+    },
+    {
+      "description": "f = 10^(x + y) on a log10 value scale: interpolated on it, the level 10 is exactly x + y = 1",
+      "name": "transformed",
+      "title": "A log10 value scale",
+      "vertices": 169,
+      "views": [
+        "transformed.gradient",
+        "transformed.filled"
+      ]
+    },
+    {
+      "description": "the paraboloid with three vertices without a value: refused by default, their twelve cells masked and counted when the request says so",
+      "name": "masked",
+      "title": "Masked cells",
+      "vertices": 289,
+      "views": [
+        "masked.filled",
+        "masked.contours",
+        "masked.gradient",
+        "masked.refused"
+      ]
+    },
+    {
+      "description": "f = x^2 - y^2: the level 0.5 leaves through the left and right sides, -0.5 through the top and bottom; the bands beyond the limits are clipped",
+      "name": "boundary",
+      "title": "Open contours at every side, clipped bands",
+      "vertices": 441,
+      "views": [
+        "boundary.contours",
+        "boundary.clipped"
+      ]
+    },
+    {
+      "description": "f = x y with limits [-1, 1] and midpoint 0; the zero level runs along the axes through vertices exactly on it",
+      "name": "diverging",
+      "title": "A diverging palette with fixed limits",
+      "vertices": 441,
+      "views": [
+        "diverging.filled",
+        "diverging.gradient",
+        "diverging.contours",
+        "diverging.tiles"
+      ]
+    },
+    {
+      "description": "f = x + y with limits [0.5, 3] and the extend rule: values beyond take the end colours, the colour bar marks both ends",
+      "name": "extended",
+      "title": "A sequential palette with limits inside the values",
+      "vertices": 225,
+      "views": [
+        "extended.filled",
+        "extended.gradient"
+      ]
+    },
+    {
+      "description": "forty scattered evaluations (an optimizer's archive): refused by name, never triangulated",
+      "name": "scattered",
+      "title": "Scattered points",
+      "vertices": 40,
+      "views": [
+        "scattered.refused"
+      ]
+    },
+    {
+      "description": "a diverging palette without its midpoint, and a level outside the declared limits",
+      "name": "requests",
+      "title": "Requests refused by name",
+      "vertices": 121,
+      "views": [
+        "requests.midpoint",
+        "requests.limits"
+      ]
+    }
+  ],
+  "gallery": [
+    "circle.filled",
+    "nested.filled",
+    "diverging.gradient",
+    "masked.filled",
+    "transformed.gradient",
+    "boundary.contours",
+    "saddle.filled",
+    "diverging.tiles"
+  ],
+  "head": "df0c8c7819dcdb8c30bbd8e03b5f4dcea21cfa3e",
+  "refusals": [
+    {
+      "expected": "--contour-missing mask",
+      "id": "masked.refused",
+      "refusal": "3 grid vertices have no finite value (the first at (0.5, -0.625)); a contour view refuses them unless its request masks their cells (`--contour-missing mask`)",
+      "refused_by_name": true
+    },
+    {
+      "expected": "irregular or scattered",
+      "id": "scattered.refused",
+      "refusal": "irregular or scattered points: 40 points on 40 x and 40 y coordinates leave 1560 grid vertices absent; contours are drawn only from a complete rectilinear grid (no triangulation, smoothing or extrapolation)",
+      "refused_by_name": true
+    },
+    {
+      "expected": "needs its midpoint",
+      "id": "requests.midpoint",
+      "refusal": "a diverging palette needs its midpoint declared (`--midpoint`)",
+      "refused_by_name": true
+    },
+    {
+      "expected": "outside the limits",
+      "id": "requests.limits",
+      "refusal": "the level 0.9 is outside the limits [-0.5, 0.5]: it would have no colour",
+      "refused_by_name": true
+    }
+  ],
+  "schema": "mantra.contours-evidence/v1alpha1",
+  "working_tree_dirty": false
+}

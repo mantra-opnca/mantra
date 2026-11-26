@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">The laplace continuous observed nll over log_CL and log_V</title>
+  <desc id="figure-desc">The laplace continuous observed nll over log_CL and log_V. analysis exploration_surface_tiles_contours. x: log_CL (log_positive); y: log_V (log_positive). layers: laplace continuous observed nll (distribution, rect, 49 rows); contour lines (observed, line, 51 rows); anchor (reference, reference, 0 rows); anchor (reference, reference, 0 rows). notes: tiles contours view (marching_squares_v1): levels -25, -20, -15, -10, -5 (pretty, about 8); bilinear edge interpolation in plotted coordinates, saddle cells by the asymptotic decider, a vertex on a level counted above it; held_at_anchor nuisance coordinates; conditional eta modes solved per subject at each candidate (no reuse of anchor modes); Laplace log-determinant included exactly; observed-data LaplaceContinuous population negative log likelihood; subject conditional modes re-solved for every point under the runtime policy; 49 of 49 points evaluated (0 failed, 0 profiles not converged, 0 at a bound)</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:b560c4ddbf423ee805a97ca72da47750be684725aa7b8ae3590777fb3eabc8fe","figure_id":null,"footer":"The laplace continuous observed nll over log_CL and log_V [exploration_surface_tiles_contours]","notes":["tiles contours view (marching_squares_v1): levels -25, -20, -15, -10, -5 (pretty, about 8); bilinear edge interpolation in plotted coordinates, saddle cells by the asymptotic decider, a vertex on a level counted above it","held_at_anchor nuisance coordinates; conditional eta modes solved per subject at each candidate (no reuse of anchor modes); Laplace log-determinant included exactly","observed-data LaplaceContinuous population negative log likelihood; subject conditional modes re-solved for every point under the runtime policy","49 of 49 points evaluated (0 failed, 0 profiles not converged, 0 at a bound)"],"provenance":{"builder":{"name":"mantra-plot::exploration_surface_tiles_contours","version":"0.1.0"},"sources":[{"digest":"sha256:f530f4a87fa42659ce2591c2ef80fb80e0d556aaea3aede5dc645bbc0d1e770e","kind":"surface_exploration_report"}]},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":480.0,"width":720.0},"status":null,"theme":{"base":"light","digest":"sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="63.38" y="41" width="418.17" height="270.1"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="720" height="480" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">The laplace continuous observed nll over log_CL and log_V</text>
+  <g id="panel-all" class="panel">
+    <rect x="63.38" y="41" width="418.17" height="270.1" fill="#FFFFFF"/>
+    <path d="M144.79 41 L144.79 311.1 M253.41 41 L253.41 311.1 M362.02 41 L362.02 311.1 M470.64 41 L470.64 311.1 M63.38 296.87 L481.55 296.87 M63.38 261.79 L481.55 261.79 M63.38 226.72 L481.55 226.72 M63.38 191.64 L481.55 191.64 M63.38 156.56 L481.55 156.56 M63.38 121.48 L481.55 121.48 M63.38 86.4 L481.55 86.4 M63.38 51.33 L481.55 51.33" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-all" class="data" clip-path="url(#clip-0)">
+      <g id="layer-cells-all" class="layer role-distribution" data-layer="cells" data-table="cells">
+        <title>laplace continuous observed nll</title>
+        <rect x="82.39" y="263.74" width="54.31" height="35.08" fill="#4795C8" data-row="0"/>
+        <rect x="82.39" y="228.67" width="54.31" height="35.08" fill="#91C2DD" data-row="1"/>
+        <rect x="82.39" y="193.59" width="54.31" height="35.08" fill="#B4D6E8" data-row="2"/>
+        <rect x="82.39" y="158.51" width="54.31" height="35.08" fill="#B0D4E7" data-row="3"/>
+        <rect x="82.39" y="123.43" width="54.31" height="35.08" fill="#86BCDA" data-row="4"/>
+        <rect x="82.39" y="88.36" width="54.31" height="35.08" fill="#3A89C0" data-row="5"/>
+        <rect x="82.39" y="53.28" width="54.31" height="35.08" fill="#084286" data-row="6"/>
+        <rect x="136.69" y="263.74" width="54.31" height="35.08" fill="#74B0D5" data-row="7"/>
+        <rect x="136.69" y="228.67" width="54.31" height="35.08" fill="#BDDBEB" data-row="8"/>
+        <rect x="136.69" y="193.59" width="54.31" height="35.08" fill="#DFEEF7" data-row="9"/>
+        <rect x="136.69" y="158.51" width="54.31" height="35.08" fill="#DCECF6" data-row="10"/>
+        <rect x="136.69" y="123.43" width="54.31" height="35.08" fill="#B3D6E8" data-row="11"/>
+        <rect x="136.69" y="88.36" width="54.31" height="35.08" fill="#63A6D0" data-row="12"/>
+        <rect x="136.69" y="53.28" width="54.31" height="35.08" fill="#0B549E" data-row="13"/>
+        <rect x="191" y="263.74" width="54.31" height="35.08" fill="#8BBEDB" data-row="14"/>
+        <rect x="191" y="228.67" width="54.31" height="35.08" fill="#D3E7F3" data-row="15"/>
+        <rect x="191" y="193.59" width="54.31" height="35.08" fill="#F5FAFE" data-row="16"/>
+        <rect x="191" y="158.51" width="54.31" height="35.08" fill="#F2F8FD" data-row="17"/>
+        <rect x="191" y="123.43" width="54.31" height="35.08" fill="#CAE2F0" data-row="18"/>
+        <rect x="191" y="88.36" width="54.31" height="35.08" fill="#7AB4D7" data-row="19"/>
+        <rect x="191" y="53.28" width="54.31" height="35.08" fill="#1A65A9" data-row="20"/>
+        <rect x="245.31" y="263.74" width="54.31" height="35.08" fill="#8CBFDC" data-row="21"/>
+        <rect x="245.31" y="228.67" width="54.31" height="35.08" fill="#D4E8F3" data-row="22"/>
+        <rect x="245.31" y="193.59" width="54.31" height="35.08" fill="#F7FBFF" data-row="23"/>
+        <rect x="245.31" y="158.51" width="54.31" height="35.08" fill="#F4F9FE" data-row="24"/>
+        <rect x="245.31" y="123.43" width="54.31" height="35.08" fill="#CCE3F0" data-row="25"/>
+        <rect x="245.31" y="88.36" width="54.31" height="35.08" fill="#7CB6D7" data-row="26"/>
+        <rect x="245.31" y="53.28" width="54.31" height="35.08" fill="#1B67AA" data-row="27"/>
+        <rect x="299.62" y="263.74" width="54.31" height="35.08" fill="#78B3D6" data-row="28"/>
+        <rect x="299.62" y="228.67" width="54.31" height="35.08" fill="#C1DDED" data-row="29"/>
+        <rect x="299.62" y="193.59" width="54.31" height="35.08" fill="#E4F0F8" data-row="30"/>
+        <rect x="299.62" y="158.51" width="54.31" height="35.08" fill="#E1EFF8" data-row="31"/>
+        <rect x="299.62" y="123.43" width="54.31" height="35.08" fill="#B9D9EA" data-row="32"/>
+        <rect x="299.62" y="88.36" width="54.31" height="35.08" fill="#69AAD1" data-row="33"/>
+        <rect x="299.62" y="53.28" width="54.31" height="35.08" fill="#0F59A1" data-row="34"/>
+        <rect x="353.92" y="263.74" width="54.31" height="35.08" fill="#4E99C9" data-row="35"/>
+        <rect x="353.92" y="228.67" width="54.31" height="35.08" fill="#98C7DF" data-row="36"/>
+        <rect x="353.92" y="193.59" width="54.31" height="35.08" fill="#BCDAEB" data-row="37"/>
+        <rect x="353.92" y="158.51" width="54.31" height="35.08" fill="#B9D9EA" data-row="38"/>
+        <rect x="353.92" y="123.43" width="54.31" height="35.08" fill="#91C2DD" data-row="39"/>
+        <rect x="353.92" y="88.36" width="54.31" height="35.08" fill="#4191C5" data-row="40"/>
+        <rect x="353.92" y="53.28" width="54.31" height="35.08" fill="#08468C" data-row="41"/>
+        <rect x="408.23" y="263.74" width="54.31" height="35.08" fill="#216DAE" data-row="42"/>
+        <rect x="408.23" y="228.67" width="54.31" height="35.08" fill="#59A0CD" data-row="43"/>
+        <rect x="408.23" y="193.59" width="54.31" height="35.08" fill="#7DB6D7" data-row="44"/>
+        <rect x="408.23" y="158.51" width="54.31" height="35.08" fill="#7BB5D7" data-row="45"/>
+        <rect x="408.23" y="123.43" width="54.31" height="35.08" fill="#529CCB" data-row="46"/>
+        <rect x="408.23" y="88.36" width="54.31" height="35.08" fill="#1964A9" data-row="47"/>
+        <rect x="408.23" y="53.28" width="54.31" height="35.08" fill="#08306B" data-row="48"/>
+      </g>
+      <g id="layer-isolines-all" class="layer role-observed" data-layer="isolines" data-table="isolines">
+        <title>contour lines</title>
+        <path d="M163.85 215.63 L158.35 211.13 L162.34 176.05 L163.85 175.01 L218.16 155.42 L272.46 153.78 L326.77 170.34 L335.67 176.05 L339.22 211.13 L326.77 220.41 L272.46 240 L218.16 238.52 L163.85 215.63" fill="none" stroke="#000000" stroke-width="1.6" stroke-opacity="0.85" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M109.54 150.05 L122.7 140.97 L163.85 126.16 L218.16 115.9 L272.46 114.97 L326.77 123.44 L379.94 140.97 L381.08 141.7 L416.09 176.05 L418.18 211.13 L387.04 246.21 L381.08 249.47 L326.77 269.12 L272.46 278.68 L218.16 278.08 L163.85 267.22 L109.99 246.21 L109.54 245.84" fill="none" stroke="#000000" stroke-width="1.6" stroke-opacity="0.85" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M435.39 255 L387.37 281.28" fill="none" stroke="#000000" stroke-width="1.6" stroke-opacity="0.85" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M109.54 113.28 L130.02 105.89 L163.85 97.65 L218.16 90.69 L272.46 90.03 L326.77 95.69 L372.89 105.89 L381.08 108.59 L435.39 135.94" fill="none" stroke="#000000" stroke-width="1.6" stroke-opacity="0.85" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M109.54 88.99 L163.85 75.73 L202.03 70.82" fill="none" stroke="#000000" stroke-width="1.6" stroke-opacity="0.85" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M299.13 70.82 L326.77 73.69 L381.08 85.67 L435.39 104.03" fill="none" stroke="#000000" stroke-width="1.6" stroke-opacity="0.85" stroke-linejoin="round" stroke-linecap="butt"/>
+        <path d="M402.39 70.82 L435.39 81.96" fill="none" stroke="#000000" stroke-width="1.6" stroke-opacity="0.85" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <path d="M272.46 41 L272.46 311.1" fill="none" stroke="#5A5A5A" stroke-width="1" stroke-dasharray="1 2" stroke-linejoin="round" stroke-linecap="butt"/>
+      <path d="M63.38 176.05 L481.55 176.05" fill="none" stroke="#5A5A5A" stroke-width="1" stroke-dasharray="1 2" stroke-linejoin="round" stroke-linecap="butt"/>
+    </g>
+    <path d="M63.38 41 L63.38 311.1 L481.55 311.1" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="144.79" y="325.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1.2</text>
+    <text x="253.41" y="325.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1.4</text>
+    <text x="362.02" y="325.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1.6</text>
+    <text x="470.64" y="325.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1.8</text>
+    <text x="56.38" y="300.28" font-size="10.5" fill="#1A1A1A" text-anchor="end">2.6</text>
+    <text x="56.38" y="265.21" font-size="10.5" fill="#1A1A1A" text-anchor="end">2.7</text>
+    <text x="56.38" y="230.13" font-size="10.5" fill="#1A1A1A" text-anchor="end">2.8</text>
+    <text x="56.38" y="195.05" font-size="10.5" fill="#1A1A1A" text-anchor="end">2.9</text>
+    <text x="56.38" y="159.97" font-size="10.5" fill="#1A1A1A" text-anchor="end">3.0</text>
+    <text x="56.38" y="124.89" font-size="10.5" fill="#1A1A1A" text-anchor="end">3.1</text>
+    <text x="56.38" y="89.82" font-size="10.5" fill="#1A1A1A" text-anchor="end">3.2</text>
+    <text x="56.38" y="54.74" font-size="10.5" fill="#1A1A1A" text-anchor="end">3.3</text>
+    <path d="M144.79 311.1 L144.79 315.1 M253.41 311.1 L253.41 315.1 M362.02 311.1 L362.02 315.1 M470.64 311.1 L470.64 315.1 M59.38 296.87 L63.38 296.87 M59.38 261.79 L63.38 261.79 M59.38 226.72 L63.38 226.72 M59.38 191.64 L63.38 191.64 M59.38 156.56 L63.38 156.56 M59.38 121.48 L63.38 121.48 M59.38 86.4 L63.38 86.4 M59.38 51.33 L63.38 51.33" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+  </g>
+  <text x="272.46" y="343.89" font-size="12" fill="#1A1A1A" text-anchor="middle">log_CL (log_positive)</text>
+  <text x="25.14" y="176.05" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 176.05)">log_V (log_positive)</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <rect x="497.55" y="42.69" width="20" height="9.9" fill="#0072B2" fill-opacity="0.75"/>
+    <text x="523.55" y="51.21" font-size="11" fill="#1A1A1A">laplace continuous observed nll</text>
+    <path d="M497.55 66.34 L517.55 66.34" fill="none" stroke="#000000" stroke-width="1.6" stroke-opacity="0.85" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="523.55" y="69.91" font-size="11" fill="#1A1A1A">contour lines</text>
+    <text x="497.55" y="99.61" font-size="11" fill="#1A1A1A">laplace continuous observed nll</text>
+    <rect x="497.55" y="224.5" width="14" height="2.8" fill="#F3F9FE"/>
+    <rect x="497.55" y="222" width="14" height="2.8" fill="#ECF5FB"/>
+    <rect x="497.55" y="219.5" width="14" height="2.8" fill="#E4F1F9"/>
+    <rect x="497.55" y="217" width="14" height="2.8" fill="#DDEDF6"/>
+    <rect x="497.55" y="214.5" width="14" height="2.8" fill="#D6E9F4"/>
+    <rect x="497.55" y="212" width="14" height="2.8" fill="#CEE5F1"/>
+    <rect x="497.55" y="209.5" width="14" height="2.8" fill="#C7E0EF"/>
+    <rect x="497.55" y="207" width="14" height="2.8" fill="#BFDCEC"/>
+    <rect x="497.55" y="204.5" width="14" height="2.8" fill="#B8D8EA"/>
+    <rect x="497.55" y="202" width="14" height="2.8" fill="#B1D4E7"/>
+    <rect x="497.55" y="199.5" width="14" height="2.8" fill="#A9D0E5"/>
+    <rect x="497.55" y="197" width="14" height="2.8" fill="#A2CCE2"/>
+    <rect x="497.55" y="194.5" width="14" height="2.8" fill="#9AC8E0"/>
+    <rect x="497.55" y="192" width="14" height="2.8" fill="#93C3DE"/>
+    <rect x="497.55" y="189.5" width="14" height="2.8" fill="#8BBEDB"/>
+    <rect x="497.55" y="187" width="14" height="2.8" fill="#83BAD9"/>
+    <rect x="497.55" y="184.5" width="14" height="2.8" fill="#7CB5D7"/>
+    <rect x="497.55" y="182" width="14" height="2.8" fill="#74B0D5"/>
+    <rect x="497.55" y="179.5" width="14" height="2.8" fill="#6CACD2"/>
+    <rect x="497.55" y="177" width="14" height="2.8" fill="#65A7D0"/>
+    <rect x="497.55" y="174.5" width="14" height="2.8" fill="#5DA2CE"/>
+    <rect x="497.55" y="172" width="14" height="2.8" fill="#559ECC"/>
+    <rect x="497.55" y="169.5" width="14" height="2.8" fill="#4E99C9"/>
+    <rect x="497.55" y="167" width="14" height="2.8" fill="#4694C7"/>
+    <rect x="497.55" y="164.5" width="14" height="2.8" fill="#408FC4"/>
+    <rect x="497.55" y="162" width="14" height="2.8" fill="#3B8AC1"/>
+    <rect x="497.55" y="159.5" width="14" height="2.8" fill="#3684BD"/>
+    <rect x="497.55" y="157" width="14" height="2.8" fill="#317FBA"/>
+    <rect x="497.55" y="154.5" width="14" height="2.8" fill="#2C7AB6"/>
+    <rect x="497.55" y="152" width="14" height="2.8" fill="#2774B3"/>
+    <rect x="497.55" y="149.5" width="14" height="2.8" fill="#236FAF"/>
+    <rect x="497.55" y="147" width="14" height="2.8" fill="#1E69AC"/>
+    <rect x="497.55" y="144.5" width="14" height="2.8" fill="#1964A8"/>
+    <rect x="497.55" y="142" width="14" height="2.8" fill="#145FA5"/>
+    <rect x="497.55" y="139.5" width="14" height="2.8" fill="#0F59A1"/>
+    <rect x="497.55" y="137" width="14" height="2.8" fill="#0A549E"/>
+    <rect x="497.55" y="134.5" width="14" height="2.8" fill="#08509A"/>
+    <rect x="497.55" y="132" width="14" height="2.8" fill="#084D96"/>
+    <rect x="497.55" y="129.5" width="14" height="2.8" fill="#084A92"/>
+    <rect x="497.55" y="127" width="14" height="2.8" fill="#08478E"/>
+    <rect x="497.55" y="124.5" width="14" height="2.8" fill="#08458A"/>
+    <rect x="497.55" y="122" width="14" height="2.8" fill="#084286"/>
+    <rect x="497.55" y="119.5" width="14" height="2.8" fill="#083F81"/>
+    <rect x="497.55" y="117" width="14" height="2.8" fill="#083C7D"/>
+    <rect x="497.55" y="114.5" width="14" height="2.8" fill="#083A79"/>
+    <rect x="497.55" y="112" width="14" height="2.8" fill="#083775"/>
+    <rect x="497.55" y="109.5" width="14" height="2.8" fill="#083471"/>
+    <rect x="497.55" y="107" width="14" height="2.8" fill="#08316D"/>
+    <path d="M497.55 107 L497.55 227 L511.55 227 L511.55 107 Z" fill="none" stroke="#444444" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <path d="M511.55 217.39 L515.55 217.39" fill="none" stroke="#1A1A1A" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-break="-25"/>
+    <path d="M511.55 192.89 L515.55 192.89" fill="none" stroke="#1A1A1A" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-break="-20"/>
+    <path d="M511.55 168.38 L515.55 168.38" fill="none" stroke="#1A1A1A" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-break="-15"/>
+    <path d="M511.55 143.88 L515.55 143.88" fill="none" stroke="#1A1A1A" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-break="-10"/>
+    <path d="M511.55 119.37 L515.55 119.37" fill="none" stroke="#1A1A1A" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="butt" data-break="-5"/>
+    <text x="517.55" y="220.81" font-size="10.5" fill="#1A1A1A">-25</text>
+    <text x="517.55" y="196.3" font-size="10.5" fill="#1A1A1A">-20</text>
+    <text x="517.55" y="171.79" font-size="10.5" fill="#1A1A1A">-15</text>
+    <text x="517.55" y="147.29" font-size="10.5" fill="#1A1A1A">-10</text>
+    <text x="517.55" y="122.78" font-size="10.5" fill="#1A1A1A">-5</text>
+    <text x="517.55" y="110.41" font-size="10.5" fill="#1A1A1A">-2.475748</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="363.23" font-size="10" fill="#555555">tiles contours view (marching_squares_v1): levels -25, -20, -15, -10, -5 (pretty, about 8); bilinear edge interpolation in plotted</text>
+    <text x="14" y="376.73" font-size="10" fill="#555555">coordinates, saddle cells by the asymptotic decider, a vertex on a level counted above it</text>
+    <text x="14" y="390.23" font-size="10" fill="#555555">held_at_anchor nuisance coordinates; conditional eta modes solved per subject at each candidate (no reuse of anchor modes); Laplace</text>
+    <text x="14" y="403.73" font-size="10" fill="#555555">log-determinant included exactly</text>
+    <text x="14" y="417.23" font-size="10" fill="#555555">observed-data LaplaceContinuous population negative log likelihood; subject conditional modes re-solved for every point under the</text>
+    <text x="14" y="430.73" font-size="10" fill="#555555">runtime policy</text>
+    <text x="14" y="444.23" font-size="10" fill="#555555">49 of 49 points evaluated (0 failed, 0 profiles not converged, 0 at a bound)</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="462.2" font-size="9" fill="#555555">The laplace continuous observed nll over log_CL and log_V [exploration_surface_tiles_contours]</text>
+  </g>
+</svg>

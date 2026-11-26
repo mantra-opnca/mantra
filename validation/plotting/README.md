@@ -30,12 +30,12 @@ Regenerate with `python3 validation/scripts/plotting_evidence.py .` (part of `ju
 <!-- summary:start -->
 |  |  |
 |---|---|
-| Figures built from committed artifacts | 32 |
-| Valid against `mantra.plot-spec/v1alpha2` | 32 / 32 |
-| Renders (3 themes x SVG and PNG) | 192 |
-| Byte-identical on a second render | 192 / 192 |
-| Rendering record names the file's digest | 192 / 192 |
-| MANTRA revision | `5866dbd3e0` |
+| Figures built from committed artifacts | 36 |
+| Valid against `mantra.plot-spec/v1alpha2` | 36 / 36 |
+| Renders (3 themes x SVG and PNG) | 216 |
+| Byte-identical on a second render | 216 / 216 |
+| Rendering record names the file's digest | 216 / 216 |
+| MANTRA revision | `df0c8c7819` |
 <!-- summary:end -->
 
 ## Figures
@@ -76,6 +76,10 @@ replicates.
 | `comparison_subjects` | `mantra plot comparison --project validation/project/fixtures/store compared --view subjects` | 1 | 8 | 1 | 6/6 | 7,694 / 59,705 |
 | `profile_slice` | `mantra plot slice <scratch>/profile/report.json --points <scratch>/profile/points.ndjson` | 4 | 26 | 4 | 6/6 | 10,951 / 103,128 |
 | `surface_slice` | `mantra plot slice <scratch>/two_axis/report.json --points <scratch>/two_axis/points.ndjson` | 3 | 49 | 3 | 6/6 | 15,269 / 78,743 |
+| `surface_contours` | `mantra plot slice <scratch>/two_axis/report.json --points <scratch>/two_axis/points.ndjson --view contours` | 3 | 51 | 4 | 6/6 | 15,832 / 132,380 |
+| `surface_filled_contours` | `mantra plot slice <scratch>/two_axis/report.json --points <scratch>/two_axis/points.ndjson --view filled-contours` | 3 | 320 | 4 | 6/6 | 14,725 / 104,599 |
+| `surface_tiles_contours` | `mantra plot slice <scratch>/two_axis/report.json --points <scratch>/two_axis/points.ndjson --view tiles-contours` | 4 | 100 | 4 | 6/6 | 19,458 / 120,966 |
+| `surface_gradient_contours` | `mantra plot slice <scratch>/two_axis/report.json --points <scratch>/two_axis/points.ndjson --view gradient-contours` | 4 | 100 | 5 | 6/6 | 188,268 / 196,094 |
 | `geometry_spectrum` | `mantra plot spectrum <scratch>/geometry.json` | 2 | 13 | 3 | 6/6 | 11,210 / 152,028 |
 | `geometry_probes` | `mantra plot slice <scratch>/geometry.json` | 12 | 28 | 7 | 6/6 | 34,948 / 234,578 |
 | `sensitivity_trajectory` | `mantra plot sensitivity <scratch>/sensitivity_trajectory.json` | 2 | 114 | 2 | 6/6 | 9,735 / 76,479 |
@@ -197,6 +201,22 @@ replicates.
 
 ![The laplace continuous observed nll over log_CL and log_V](assets/surface_slice.png)
 
+**The laplace continuous observed nll over log_CL and log_V** (`surface_contours`)
+
+![The laplace continuous observed nll over log_CL and log_V](assets/surface_contours.png)
+
+**The laplace continuous observed nll over log_CL and log_V** (`surface_filled_contours`)
+
+![The laplace continuous observed nll over log_CL and log_V](assets/surface_filled_contours.png)
+
+**The laplace continuous observed nll over log_CL and log_V** (`surface_tiles_contours`)
+
+![The laplace continuous observed nll over log_CL and log_V](assets/surface_tiles_contours.png)
+
+**The laplace continuous observed nll over log_CL and log_V** (`surface_gradient_contours`)
+
+![The laplace continuous observed nll over log_CL and log_V](assets/surface_gradient_contours.png)
+
 **population_laplace_nll_observed_hessian (none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta; conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity) · log-positive (fixed effects, residual parameters); log-cholesky (Omega)** (`geometry_spectrum`)
 
 ![population_laplace_nll_observed_hessian (none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta; conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity) · log-positive (fixed effects, residual parameters); log-cholesky (Omega)](assets/geometry_spectrum.png)
@@ -256,13 +276,16 @@ realisations as its half-eye.
 |---|---|---|---|---|---|---|---:|
 | `beeswarm` | Cmax by dose | `point` | — | `beeswarm` | — | yes | 6/6 |
 | `box` | Cmax by dose | `polygon`, `line`, `point` | `box` | — | — | yes | 6/6 |
+| `contours` | Response over two doses | `line` | `isolines` | — | continuous | yes | 6/6 |
 | `correlation` | Correlation of the estimates | `segment`, `point`, `text`, `reference` | `correlation_pairs` | — | continuous | yes | 6/6 |
 | `density` | Cmax density by dose | `area` | `density` | — | — | yes | 6/6 |
 | `ecdf` | Cmax empirical CDF | `step` | `ecdf` | — | — | yes | 6/6 |
 | `envelope` | Simulated envelope by time | `ribbon`, `line` | `quantiles_by_time` | — | — | yes | 6/6 |
+| `filled_contours` | Response over two doses | `polygon` | `isobands` | — | continuous | yes | 6/6 |
 | `forest` | Estimates with 95% intervals | `point` | — | — | — | yes | 6/6 |
 | `forest_exposure` | Exposure by body weight | `reference`, `polygon`, `point` | `half_eye` | — | — | yes | 6/6 |
 | `forest_relative` | Estimates relative to the base model | `polygon`, `reference`, `point` | `half_eye` | — | — | yes | 6/6 |
+| `gradient_contours` | Response over two doses | `field`, `line` | `bilinear_field`, `isolines` | — | continuous | yes | 6/6 |
 | `histogram` | Cmax by dose | `rect` | `histogram` | — | — | yes | 6/6 |
 | `jitter` | Cmax by dose | `point` | — | `jitter` | — | yes | 6/6 |
 | `paired` | Trough before and after | `line`, `point` | — | — | — | yes | 6/6 |
@@ -273,6 +296,7 @@ realisations as its half-eye.
 | `spectrum` | full observed Laplace Hessian · declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky | `point`, `line` | — | — | — | yes | 6/6 |
 | `stacked` | Responders by arm | `polygon` | — | `stack` | discrete | yes | 6/6 |
 | `tiles` | Correlation of the estimates | `polygon`, `text` | — | — | continuous | yes | 6/6 |
+| `tiles_contours` | Response over two doses | `rect`, `line` | `isolines` | — | continuous | yes | 6/6 |
 | `tornado` | AUC sensitivity | `polygon`, `reference` | `tornado` | — | discrete | yes | 6/6 |
 | `trajectories` | Simulated trajectories | `line` | — | — | — | yes | 6/6 |
 | `violin` | Cmax by dose | `polygon` | `density` | — | — | yes | 6/6 |
@@ -282,15 +306,17 @@ realisations as its half-eye.
 |  |  |
 |---|---|
 | ![Cmax by dose](assets/catalog_beeswarm.png) | ![Cmax by dose](assets/catalog_box.png) |
-| ![Correlation of the estimates](assets/catalog_correlation.png) | ![Cmax density by dose](assets/catalog_density.png) |
-| ![Cmax empirical CDF](assets/catalog_ecdf.png) | ![Simulated envelope by time](assets/catalog_envelope.png) |
+| ![Response over two doses](assets/catalog_contours.png) | ![Correlation of the estimates](assets/catalog_correlation.png) |
+| ![Cmax density by dose](assets/catalog_density.png) | ![Cmax empirical CDF](assets/catalog_ecdf.png) |
+| ![Simulated envelope by time](assets/catalog_envelope.png) | ![Response over two doses](assets/catalog_filled_contours.png) |
 | ![Estimates with 95% intervals](assets/catalog_forest.png) | ![Exposure by body weight](assets/catalog_forest_exposure.png) |
-| ![Estimates relative to the base model](assets/catalog_forest_relative.png) | ![Cmax by dose](assets/catalog_histogram.png) |
-| ![Cmax by dose](assets/catalog_jitter.png) | ![Trough before and after](assets/catalog_paired.png) |
-| ![Normal QQ of CWRES](assets/catalog_qq.png) | ![CWRES distribution](assets/catalog_residual_histogram.png) |
-| ![Normal QQ of CWRES](assets/catalog_residual_qq.png) | ![Cmax by dose](assets/catalog_ridgeline.png) |
-| ![full observed Laplace Hessian · declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky](assets/catalog_spectrum.png) | ![Responders by arm](assets/catalog_stacked.png) |
-| ![Correlation of the estimates](assets/catalog_tiles.png) | ![AUC sensitivity](assets/catalog_tornado.png) |
+| ![Estimates relative to the base model](assets/catalog_forest_relative.png) | ![Response over two doses](assets/catalog_gradient_contours.png) |
+| ![Cmax by dose](assets/catalog_histogram.png) | ![Cmax by dose](assets/catalog_jitter.png) |
+| ![Trough before and after](assets/catalog_paired.png) | ![Normal QQ of CWRES](assets/catalog_qq.png) |
+| ![CWRES distribution](assets/catalog_residual_histogram.png) | ![Normal QQ of CWRES](assets/catalog_residual_qq.png) |
+| ![Cmax by dose](assets/catalog_ridgeline.png) | ![full observed Laplace Hessian · declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky](assets/catalog_spectrum.png) |
+| ![Responders by arm](assets/catalog_stacked.png) | ![Correlation of the estimates](assets/catalog_tiles.png) |
+| ![Response over two doses](assets/catalog_tiles_contours.png) | ![AUC sensitivity](assets/catalog_tornado.png) |
 | ![Simulated trajectories](assets/catalog_trajectories.png) | ![Cmax by dose](assets/catalog_violin.png) |
 <!-- catalog_gallery:end -->
 

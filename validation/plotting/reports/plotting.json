@@ -72,6 +72,23 @@
       "valid": true
     },
     {
+      "analysis": "grid_contours",
+      "fill": "continuous",
+      "identical": 6,
+      "layers": [
+        "line"
+      ],
+      "name": "contours",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "isolines"
+      ],
+      "title": "Response over two doses",
+      "valid": true
+    },
+    {
       "analysis": "correlation",
       "fill": "continuous",
       "identical": 6,
@@ -148,6 +165,23 @@
       "valid": true
     },
     {
+      "analysis": "grid_filled_contours",
+      "fill": "continuous",
+      "identical": 6,
+      "layers": [
+        "polygon"
+      ],
+      "name": "filled_contours",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "isobands"
+      ],
+      "title": "Response over two doses",
+      "valid": true
+    },
+    {
       "analysis": "forest",
       "fill": null,
       "identical": 6,
@@ -204,6 +238,25 @@
         "half_eye"
       ],
       "title": "Estimates relative to the base model",
+      "valid": true
+    },
+    {
+      "analysis": "grid_gradient_contours",
+      "fill": "continuous",
+      "identical": 6,
+      "layers": [
+        "field",
+        "line"
+      ],
+      "name": "gradient_contours",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "bilinear_field",
+        "isolines"
+      ],
+      "title": "Response over two doses",
       "valid": true
     },
     {
@@ -378,6 +431,24 @@
       "renders": 6,
       "stats": [],
       "title": "Correlation of the estimates",
+      "valid": true
+    },
+    {
+      "analysis": "grid_tiles_contours",
+      "fill": "continuous",
+      "identical": 6,
+      "layers": [
+        "rect",
+        "line"
+      ],
+      "name": "tiles_contours",
+      "panels": 1,
+      "positions": [],
+      "renders": 6,
+      "stats": [
+        "isolines"
+      ],
+      "title": "Response over two doses",
       "valid": true
     },
     {
@@ -3154,6 +3225,371 @@
       "valid": true
     },
     {
+      "analysis": "exploration_surface_contours",
+      "command": "mantra plot slice <scratch>/two_axis/report.json --points <scratch>/two_axis/points.ndjson --view contours",
+      "figure_digest": "sha256:5d86dc00161941af8e5b5eac85d3d8b70b77922cefd7084c79d431f6dc4c8ac0",
+      "layers": 3,
+      "name": "surface_contours",
+      "notes": [
+        "contours view (marching_squares_v1): levels -25, -20, -15, -10, -5 (pretty, about 8); bilinear edge interpolation in plotted coordinates, saddle cells by the asymptotic decider, a vertex on a level counted above it",
+        "held_at_anchor nuisance coordinates; conditional eta modes solved per subject at each candidate (no reuse of anchor modes); Laplace log-determinant included exactly",
+        "observed-data LaplaceContinuous population negative log likelihood; subject conditional modes re-solved for every point under the runtime policy",
+        "49 of 49 points evaluated (0 failed, 0 profiles not converged, 0 at a bound)"
+      ],
+      "renders": [
+        {
+          "byte_digest": "sha256:4faadf6fda614934b12218096589bb248aafb4ca2c3c3e7b866e8de6939cf11f",
+          "bytes": 15832,
+          "figure_digest": "sha256:5d86dc00161941af8e5b5eac85d3d8b70b77922cefd7084c79d431f6dc4c8ac0",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
+        },
+        {
+          "byte_digest": "sha256:84adb7e2a75f239d344a2d08062db9c5b3ae5af771aa850b04b80716c3425fcd",
+          "bytes": 132380,
+          "figure_digest": "sha256:5d86dc00161941af8e5b5eac85d3d8b70b77922cefd7084c79d431f6dc4c8ac0",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
+        },
+        {
+          "byte_digest": "sha256:fc748a2aae0a18e9927a6011ca1fbd102274a81659845d7b9e846e2e05dcbf58",
+          "bytes": 15830,
+          "figure_digest": "sha256:5d86dc00161941af8e5b5eac85d3d8b70b77922cefd7084c79d431f6dc4c8ac0",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
+        },
+        {
+          "byte_digest": "sha256:a3ce9348b3d8f1eac02865a6994af199ea51b7ed01e443c5cb154faa8e67f445",
+          "bytes": 145279,
+          "figure_digest": "sha256:5d86dc00161941af8e5b5eac85d3d8b70b77922cefd7084c79d431f6dc4c8ac0",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
+        },
+        {
+          "byte_digest": "sha256:042c7ce9f8d5b38be125bf6ccf2e6d64902a1ab1f6fd52346a1ca0663b134b0c",
+          "bytes": 15832,
+          "figure_digest": "sha256:5d86dc00161941af8e5b5eac85d3d8b70b77922cefd7084c79d431f6dc4c8ac0",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:457ee0c3901cd74d4b584ab15eaa84cfd0774a6ec7ab5eb72bab3110a08af182"
+        },
+        {
+          "byte_digest": "sha256:fd5b801aba15126d944b5069a14f606b36687ff00a06ad32058d30674f1a5abd",
+          "bytes": 122555,
+          "figure_digest": "sha256:5d86dc00161941af8e5b5eac85d3d8b70b77922cefd7084c79d431f6dc4c8ac0",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:457ee0c3901cd74d4b584ab15eaa84cfd0774a6ec7ab5eb72bab3110a08af182"
+        }
+      ],
+      "rows": 51,
+      "sources": [
+        {
+          "digest": "sha256:f530f4a87fa42659ce2591c2ef80fb80e0d556aaea3aede5dc645bbc0d1e770e",
+          "kind": "surface_exploration_report"
+        }
+      ],
+      "tables": 2,
+      "title": "The laplace continuous observed nll over log_CL and log_V",
+      "valid": true
+    },
+    {
+      "analysis": "exploration_surface_filled_contours",
+      "command": "mantra plot slice <scratch>/two_axis/report.json --points <scratch>/two_axis/points.ndjson --view filled-contours",
+      "figure_digest": "sha256:0922e612758ef997ce3dc0da9619dbe61b9d37a83aee77d7d554b1874a9ba488",
+      "layers": 3,
+      "name": "surface_filled_contours",
+      "notes": [
+        "filled contours view (marching_squares_v1): levels -25, -20, -15, -10, -5 (pretty, about 8); bilinear edge interpolation in plotted coordinates, saddle cells by the asymptotic decider, a vertex on a level counted above it",
+        "held_at_anchor nuisance coordinates; conditional eta modes solved per subject at each candidate (no reuse of anchor modes); Laplace log-determinant included exactly",
+        "observed-data LaplaceContinuous population negative log likelihood; subject conditional modes re-solved for every point under the runtime policy",
+        "49 of 49 points evaluated (0 failed, 0 profiles not converged, 0 at a bound)"
+      ],
+      "renders": [
+        {
+          "byte_digest": "sha256:c0985a11876fba8be841c4525b0f8416c82ddea56e02f8589f4aaf862e0e5bc2",
+          "bytes": 14725,
+          "figure_digest": "sha256:0922e612758ef997ce3dc0da9619dbe61b9d37a83aee77d7d554b1874a9ba488",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
+        },
+        {
+          "byte_digest": "sha256:a6dc3e629c0fd510deda414a083418f665d7799c42e1be83de33b1851596d2ed",
+          "bytes": 104599,
+          "figure_digest": "sha256:0922e612758ef997ce3dc0da9619dbe61b9d37a83aee77d7d554b1874a9ba488",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
+        },
+        {
+          "byte_digest": "sha256:72da36673d096d856fdd5fb745442dfa8ce5b7dc706d32caafe1e3a95df34577",
+          "bytes": 14723,
+          "figure_digest": "sha256:0922e612758ef997ce3dc0da9619dbe61b9d37a83aee77d7d554b1874a9ba488",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
+        },
+        {
+          "byte_digest": "sha256:14be1e1ae2510fc8e1c4cb03db8dbe7a34d0bd9fe856b9e5ac3a3177fd9e1ecf",
+          "bytes": 116249,
+          "figure_digest": "sha256:0922e612758ef997ce3dc0da9619dbe61b9d37a83aee77d7d554b1874a9ba488",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
+        },
+        {
+          "byte_digest": "sha256:bd907d84ff232f49e09c347f4b41b0485d0535fe75acabfebbd04d3814ec435d",
+          "bytes": 14725,
+          "figure_digest": "sha256:0922e612758ef997ce3dc0da9619dbe61b9d37a83aee77d7d554b1874a9ba488",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:457ee0c3901cd74d4b584ab15eaa84cfd0774a6ec7ab5eb72bab3110a08af182"
+        },
+        {
+          "byte_digest": "sha256:32cffa2817d56597b25bfc2f90f88871f8aa47909045cf6b94018a04789299de",
+          "bytes": 101817,
+          "figure_digest": "sha256:0922e612758ef997ce3dc0da9619dbe61b9d37a83aee77d7d554b1874a9ba488",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:457ee0c3901cd74d4b584ab15eaa84cfd0774a6ec7ab5eb72bab3110a08af182"
+        }
+      ],
+      "rows": 320,
+      "sources": [
+        {
+          "digest": "sha256:f530f4a87fa42659ce2591c2ef80fb80e0d556aaea3aede5dc645bbc0d1e770e",
+          "kind": "surface_exploration_report"
+        }
+      ],
+      "tables": 2,
+      "title": "The laplace continuous observed nll over log_CL and log_V",
+      "valid": true
+    },
+    {
+      "analysis": "exploration_surface_tiles_contours",
+      "command": "mantra plot slice <scratch>/two_axis/report.json --points <scratch>/two_axis/points.ndjson --view tiles-contours",
+      "figure_digest": "sha256:b560c4ddbf423ee805a97ca72da47750be684725aa7b8ae3590777fb3eabc8fe",
+      "layers": 4,
+      "name": "surface_tiles_contours",
+      "notes": [
+        "tiles contours view (marching_squares_v1): levels -25, -20, -15, -10, -5 (pretty, about 8); bilinear edge interpolation in plotted coordinates, saddle cells by the asymptotic decider, a vertex on a level counted above it",
+        "held_at_anchor nuisance coordinates; conditional eta modes solved per subject at each candidate (no reuse of anchor modes); Laplace log-determinant included exactly",
+        "observed-data LaplaceContinuous population negative log likelihood; subject conditional modes re-solved for every point under the runtime policy",
+        "49 of 49 points evaluated (0 failed, 0 profiles not converged, 0 at a bound)"
+      ],
+      "renders": [
+        {
+          "byte_digest": "sha256:bdf184e296ef8a25951b3b4e58c564127e331079ed64f66f0a788afa7154e83a",
+          "bytes": 19458,
+          "figure_digest": "sha256:b560c4ddbf423ee805a97ca72da47750be684725aa7b8ae3590777fb3eabc8fe",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
+        },
+        {
+          "byte_digest": "sha256:3f80e997100cd7d2ca9d4aaa7a8f19ea07091ee0af9259d6b356ac0e1e439329",
+          "bytes": 120966,
+          "figure_digest": "sha256:b560c4ddbf423ee805a97ca72da47750be684725aa7b8ae3590777fb3eabc8fe",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
+        },
+        {
+          "byte_digest": "sha256:2ca99eaf392e912629e86419dfbdc8e1b371589d8fd13a4e3b70b72940f5fdd4",
+          "bytes": 19456,
+          "figure_digest": "sha256:b560c4ddbf423ee805a97ca72da47750be684725aa7b8ae3590777fb3eabc8fe",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
+        },
+        {
+          "byte_digest": "sha256:944a42f5c4cb5a3a624a6d99938f56f35c73ba46af7baa579b025230e630068c",
+          "bytes": 132736,
+          "figure_digest": "sha256:b560c4ddbf423ee805a97ca72da47750be684725aa7b8ae3590777fb3eabc8fe",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
+        },
+        {
+          "byte_digest": "sha256:b8be3881dfce02a90917d2119962616dfc5c50ed5e43ec3090ee5a37a81a84f2",
+          "bytes": 19458,
+          "figure_digest": "sha256:b560c4ddbf423ee805a97ca72da47750be684725aa7b8ae3590777fb3eabc8fe",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:457ee0c3901cd74d4b584ab15eaa84cfd0774a6ec7ab5eb72bab3110a08af182"
+        },
+        {
+          "byte_digest": "sha256:a05572c7ddf85623ac0e55434d724c2b153255af3b4bb2d9d82b3ee9575e768d",
+          "bytes": 115030,
+          "figure_digest": "sha256:b560c4ddbf423ee805a97ca72da47750be684725aa7b8ae3590777fb3eabc8fe",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:457ee0c3901cd74d4b584ab15eaa84cfd0774a6ec7ab5eb72bab3110a08af182"
+        }
+      ],
+      "rows": 100,
+      "sources": [
+        {
+          "digest": "sha256:f530f4a87fa42659ce2591c2ef80fb80e0d556aaea3aede5dc645bbc0d1e770e",
+          "kind": "surface_exploration_report"
+        }
+      ],
+      "tables": 3,
+      "title": "The laplace continuous observed nll over log_CL and log_V",
+      "valid": true
+    },
+    {
+      "analysis": "exploration_surface_gradient_contours",
+      "command": "mantra plot slice <scratch>/two_axis/report.json --points <scratch>/two_axis/points.ndjson --view gradient-contours",
+      "figure_digest": "sha256:5df49efbf1e37e4736df91927d3c8181045244da677945494150883bae081774",
+      "layers": 4,
+      "name": "surface_gradient_contours",
+      "notes": [
+        "gradient contours view (marching_squares_v1): levels -25, -20, -15, -10, -5 (pretty, about 8); bilinear edge interpolation in plotted coordinates, saddle cells by the asymptotic decider, a vertex on a level counted above it",
+        "the colour field is a bilinear display interpolation between the grid's vertices, not an evaluation between them",
+        "held_at_anchor nuisance coordinates; conditional eta modes solved per subject at each candidate (no reuse of anchor modes); Laplace log-determinant included exactly",
+        "observed-data LaplaceContinuous population negative log likelihood; subject conditional modes re-solved for every point under the runtime policy",
+        "49 of 49 points evaluated (0 failed, 0 profiles not converged, 0 at a bound)"
+      ],
+      "renders": [
+        {
+          "byte_digest": "sha256:53a5348d9c2a8fdeb0d62b0ec1aa6ba909339c4706023d6d057b7e1dd4c808bf",
+          "bytes": 188268,
+          "figure_digest": "sha256:5df49efbf1e37e4736df91927d3c8181045244da677945494150883bae081774",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
+        },
+        {
+          "byte_digest": "sha256:2750d1c5a92640d61fa62dadb987f3a5d7c7ce554cd099f8bb71c2702fe00b1d",
+          "bytes": 196094,
+          "figure_digest": "sha256:5df49efbf1e37e4736df91927d3c8181045244da677945494150883bae081774",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "light",
+          "theme_digest": "sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4"
+        },
+        {
+          "byte_digest": "sha256:efd8c508607d986c6c28b01f1e884abb2f422193c09714faa9475a33c7c43df0",
+          "bytes": 188266,
+          "figure_digest": "sha256:5df49efbf1e37e4736df91927d3c8181045244da677945494150883bae081774",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
+        },
+        {
+          "byte_digest": "sha256:26ab4b7f86b0a450dc29d1d6585f87144460cf60226d491632852d6cb0504947",
+          "bytes": 202793,
+          "figure_digest": "sha256:5df49efbf1e37e4736df91927d3c8181045244da677945494150883bae081774",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "dark",
+          "theme_digest": "sha256:4c51aef2b5b9ed3e912182a39667f7bdfbb39818f78a36e5c041765e9a4d7883"
+        },
+        {
+          "byte_digest": "sha256:ebab9fb85c81486e3a60c6371d9bb74f5ab9d05240f0ac9f66fa4def52f4ac8d",
+          "bytes": 188268,
+          "figure_digest": "sha256:5df49efbf1e37e4736df91927d3c8181045244da677945494150883bae081774",
+          "format": "svg",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:457ee0c3901cd74d4b584ab15eaa84cfd0774a6ec7ab5eb72bab3110a08af182"
+        },
+        {
+          "byte_digest": "sha256:84299d5d0415ddb68637eb9f8c1c79e341fedb81f580398e0e98dabe56ae113c",
+          "bytes": 142741,
+          "figure_digest": "sha256:5df49efbf1e37e4736df91927d3c8181045244da677945494150883bae081774",
+          "format": "png",
+          "identical_on_rerun": true,
+          "record_digest_matches": true,
+          "rendered_notes": [],
+          "theme": "print",
+          "theme_digest": "sha256:457ee0c3901cd74d4b584ab15eaa84cfd0774a6ec7ab5eb72bab3110a08af182"
+        }
+      ],
+      "rows": 100,
+      "sources": [
+        {
+          "digest": "sha256:f530f4a87fa42659ce2591c2ef80fb80e0d556aaea3aede5dc645bbc0d1e770e",
+          "kind": "surface_exploration_report"
+        }
+      ],
+      "tables": 2,
+      "title": "The laplace continuous observed nll over log_CL and log_V",
+      "valid": true
+    },
+    {
       "analysis": "geometry_spectrum",
       "command": "mantra plot spectrum <scratch>/geometry.json",
       "figure_digest": "sha256:9468be686f868655ab59d40dbc3e646d02961a36e307d682b751cbf0d7dd7d8b",
@@ -3519,7 +3955,7 @@
       "valid": true
     }
   ],
-  "head": "5866dbd3e084dafbb35234ee1b35b2ad8e911b8d",
+  "head": "df0c8c7819dcdb8c30bbd8e03b5f4dcea21cfa3e",
   "migration": {
     "layers": 3,
     "migrated": true,
