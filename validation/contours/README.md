@@ -62,7 +62,7 @@ python3 validation/scripts/verify_contours.py .   # what this page states, again
 | PNG pixels sampled inside bands and fields (largest channel difference) | 8,440 samples, 2 |
 | Renders the same bytes twice (SVG and PNG) | 58 / 58 |
 | Refusals named | 4 / 4 |
-| MANTRA revision | `df0c8c7819` |
+| MANTRA revision | `5db5723bc6` |
 <!-- summary:end -->
 
 ## Fixtures

@@ -2650,7 +2650,7 @@
     "saddle.filled",
     "diverging.tiles"
   ],
-  "head": "df0c8c7819dcdb8c30bbd8e03b5f4dcea21cfa3e",
+  "head": "5db5723bc6d3fd7c2097c5d023b380d4b9e9255b",
   "refusals": [
     {
       "expected": "--contour-missing mask",
