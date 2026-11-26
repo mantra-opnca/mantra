@@ -2234,3 +2234,60 @@ fn mixture_operations_refuse_by_name_what_they_cannot_write() {
         "no population mixture",
     );
 }
+
+#[test]
+fn an_empty_list_a_result_that_does_not_compile_and_a_no_op_edit_are_refused_by_name() {
+    let empty = apply_operations(&oral(), &[]).unwrap_err();
+    assert_eq!(
+        empty.message,
+        "a transformation names at least one operation"
+    );
+    assert_eq!(empty.operation, None);
+    assert!(!empty.is_no_op());
+
+    // Without its only endpoint a model is no revision (the revision gate validates it), but it
+    // is a file edit, which reports that the result does not compile.
+    let remove = [TransformOperation::RemoveEndpoint { id: "DV".into() }];
+    let refused = apply_operations(&oral(), &remove).unwrap_err();
+    assert!(
+        refused
+            .message
+            .starts_with("the transformed package does not load: "),
+        "{refused}"
+    );
+    assert!(!refused.is_no_op());
+    let edited = crate::apply_operations(&oral(), &remove, Gate::Load).unwrap();
+    assert!(!edited.compiles && edited.compile_error.is_some());
+
+    // A no-op is named for its gate, and is the one refusal `is_no_op` recognizes.
+    let same = [TransformOperation::SetInitial {
+        parameter: "CL".into(),
+        value: 4.0,
+    }];
+    let revision = apply_operations(&oral(), &same).unwrap_err();
+    assert!(revision.message.ends_with("a no-op is not a revision"));
+    assert!(revision.is_no_op());
+    let edit = crate::apply_operations(&oral(), &same, Gate::Load).unwrap_err();
+    assert!(edit.message.ends_with("a no-op is not an edit"));
+    assert!(edit.is_no_op());
+    let unknown = apply_operations(
+        &oral(),
+        &[TransformOperation::SetInitial {
+            parameter: "NOPE".into(),
+            value: 1.0,
+        }],
+    )
+    .unwrap_err();
+    assert!(!unknown.is_no_op());
+}
+
+#[test]
+fn the_listing_names_each_random_effect_block_s_level() {
+    let bytes = fixture("fixtures/one_compartment_iv_bolus_group_iov.model.json");
+    let document = package_document(&bytes, Gate::Load).unwrap();
+    let package: mantra_model::ModelPackage = serde_json::from_value(document).unwrap();
+    let listing = render::render(&package);
+    for line in ["  IIV (subject): ", "  IOV (occasion): ", "  IOG (group): "] {
+        assert!(listing.contains(line), "{line} not in\n{listing}");
+    }
+}
