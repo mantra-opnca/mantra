@@ -1,6 +1,7 @@
 //! The catalog figures (issue #87, slice 2), shared by `tests/catalog.rs` and the
 //! `plot_catalog` example that writes them for `validation/plotting`.
 
+use mantra_plot::contour::{grid_figure, ContourRequest, SurfaceView};
 use mantra_plot::distribution::{self, Group, Spread};
 use mantra_plot::stat::{
     Bins, BoxRequest, Closed, DensityRequest, HistogramRequest, Normalization,
@@ -254,5 +255,37 @@ pub fn catalog() -> Vec<(&'static str, Figure)> {
                 &(0..12).map(|i| (format!("s{i}"), 1.0 + i as f64 * 0.2, 1.4 + i as f64 * 0.25 - (i % 3) as f64 * 0.2)).collect::<Vec<_>>(),
             ),
         ),
+        ("contours", surface(SurfaceView::Contours)),
+        ("filled_contours", surface(SurfaceView::FilledContours)),
+        ("tiles_contours", surface(SurfaceView::TilesContours)),
+        ("gradient_contours", surface(SurfaceView::GradientContours)),
     ]
+}
+
+/// A response surface over two dose coordinates (issue #351): two optima and a dip, so its bands
+/// have several components and a hole; each contour view of it.
+fn surface(view: SurfaceView) -> Figure {
+    let xs: Vec<f64> = (0..25).map(|i| -2.5 + 5.0 * i as f64 / 24.0).collect();
+    let ys: Vec<f64> = (0..19).map(|j| -2.0 + 4.5 * j as f64 / 18.0).collect();
+    let mut vertices = Vec::new();
+    for &y in &ys {
+        for &x in &xs {
+            let e = |v: f64| mantra_types::math::exp(v);
+            let f = e(-((x - 1.0).powi(2) + (y - 1.0).powi(2)))
+                + 0.8 * e(-((x + 1.2).powi(2) + y * y) / 0.5)
+                - 0.3 * e(-(x * x + (y + 1.2).powi(2)) * 4.0);
+            vertices.push((x, y, Some(f)));
+        }
+    }
+    grid_figure(
+        "Response over two doses",
+        Scale::continuous("dose A").with_unit(Some("mg".into())),
+        Scale::continuous("dose B").with_unit(Some("mg".into())),
+        "response",
+        None,
+        &vertices,
+        view,
+        &ContourRequest::default(),
+    )
+    .expect("a complete grid")
 }

@@ -24,11 +24,15 @@ pub use labels::{AppliedLabel, DisplayLabels, LabelRule, Labeller};
 pub use role::SeriesRole;
 pub use series::{Positions, RecordIdentity, SeriesData, SeriesInterval};
 pub use theme::{Theme, PLOT_THEME_SCHEMA};
-pub use validate::FigureProblem;
+pub use validate::{field_grid_problem, FigureProblem};
 
 use sha2::{Digest, Sha256};
 
 pub const PLOT_SPEC_SCHEMA: &str = "mantra.plot-spec/v1alpha2";
+
+/// The statistics of the contour views (`docs/plotting.md`, "Contour and field views"): a layer
+/// recording one belongs to a view a flat (terminal) reader cannot draw faithfully.
+pub const CONTOUR_STATISTICS: &[&str] = &["isolines", "isobands", "bilinear_field"];
 
 /// Why a document is not a figure this reader can use.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -266,6 +266,23 @@ impl Figure {
                 .or_else(|| self.provenance.attempt_id.clone()),
             subject: self.provenance.subject.clone(),
         };
+        // A contour view's levels, band topology and colour field have no flat form: the terminal
+        // refuses it by name rather than drawing its lines or tiles as if they were the view.
+        if let Some(layer) = self
+            .layers
+            .iter()
+            .find(|l| crate::CONTOUR_STATISTICS.contains(&l.stat.transform.as_str()))
+        {
+            spec.notes.insert(
+                0,
+                format!(
+                    "this view is not drawn here: `{}` is a contour view (its `{}` layer), whose levels, band topology and colour scale the terminal cannot show; render it as SVG or PNG",
+                    self.analysis.as_deref().unwrap_or("figure"),
+                    layer.stat.transform
+                ),
+            );
+            return spec;
+        }
         let mut references = Vec::new();
         for layer in &self.layers {
             if layer.attached_to.is_some() {

@@ -574,15 +574,21 @@ impl LayerReader<'_> {
         else {
             return vec![self.rows.clone()];
         };
-        let mut out: Vec<(Option<String>, Vec<usize>)> = Vec::new();
+        // In first-appearance order; indexed, since a tiled layer has a group per piece.
+        let mut out: Vec<Vec<usize>> = Vec::new();
+        let mut index: std::collections::HashMap<Option<&str>, usize> =
+            std::collections::HashMap::new();
         for &r in &self.rows {
-            let key = column.values.text_at(r).map(str::to_string);
-            match out.iter_mut().find(|(k, _)| *k == key) {
-                Some((_, rows)) => rows.push(r),
-                None => out.push((key, vec![r])),
+            let key = column.values.text_at(r);
+            match index.get(&key) {
+                Some(&g) => out[g].push(r),
+                None => {
+                    index.insert(key, out.len());
+                    out.push(vec![r]);
+                }
             }
         }
-        out.into_iter().map(|(_, rows)| rows).collect()
+        out
     }
 }
 
@@ -861,6 +867,25 @@ fn draw_layer(
                             None,
                         ));
                     } else {
+                        // A line coloured by a value on a continuous scale keeps an ink casing,
+                        // as a coloured mark keeps an ink outline: a palette's pale end is near
+                        // the background colour.
+                        if grouped.is_some()
+                            && matches!(
+                                fills.scale(),
+                                Some(mantra_plot_spec::ColorScale::Continuous { .. })
+                            )
+                        {
+                            children.push(Element::Path {
+                                d: polyline(&points),
+                                fill: None,
+                                stroke: Some(Stroke {
+                                    opacity: 0.55,
+                                    ..Stroke::solid(&theme.colors.axis, data_width + 0.8)
+                                }),
+                                data: vec![("casing".into(), "true".into())],
+                            });
+                        }
                         children.push(Element::Path {
                             d: polyline(&points),
                             fill: None,
@@ -996,6 +1021,10 @@ fn draw_layer(
         }
         Geom::Rect => {
             for &r in &reader.rows {
+                // A value outside the limits under a `clip` rule is left unfilled.
+                if fills.row_clipped(table, layer, r) {
+                    continue;
+                }
                 let corners = (|| {
                     Some((
                         panel.px(reader.get(&m.xmin, r, false)?),
@@ -1083,8 +1112,64 @@ fn draw_layer(
                 }
             }
         }
+        Geom::Polygon if layer.tiled => {
+            // The pieces of one fill are drawn as one path: their shared edges, traversed in
+            // opposite directions, leave no seam.
+            let mut paths: Vec<(String, String, usize)> = Vec::new();
+            for group in reader.groups() {
+                let Some(&first) = group.first() else {
+                    continue;
+                };
+                let Some(color) = fills.color(table, layer, first) else {
+                    continue;
+                };
+                for run in runs(&group, xy) {
+                    if run.len() < 3 {
+                        continue;
+                    }
+                    let d = polygon(&run);
+                    match paths.iter_mut().find(|(c, _, _)| *c == color) {
+                        Some((_, path, count)) => {
+                            path.push(' ');
+                            path.push_str(&d);
+                            *count += 1;
+                        }
+                        None => paths.push((color.clone(), d, 1)),
+                    }
+                }
+            }
+            for (color, d, count) in paths {
+                children.push(Element::Path {
+                    d,
+                    fill: Some(Fill {
+                        color: color.clone(),
+                        opacity: layer.opacity.unwrap_or(1.0),
+                    }),
+                    stroke: None,
+                    data: vec![("fill".into(), color), ("pieces".into(), count.to_string())],
+                });
+            }
+        }
+        Geom::Field { strip_height, .. } => {
+            children.extend(draw_field(
+                figure,
+                panel,
+                layer,
+                table,
+                &reader.rows,
+                *strip_height,
+                fills,
+                notes,
+            ));
+        }
         Geom::Polygon => {
             for group in reader.groups() {
+                if group
+                    .first()
+                    .is_some_and(|&r| fills.row_clipped(table, layer, r))
+                {
+                    continue;
+                }
                 // A mapped fill with no value for the region leaves it unfilled: no colour stands
                 // for a value that is not there.
                 let fill = match (&layer.mapping.fill, group.first()) {
@@ -1140,6 +1225,200 @@ fn draw_layer(
         ],
         children,
     })
+}
+
+/// A field (`Geom::Field`, `bilinear_v1`) drawn in horizontal strips `strip_height` pixels high
+/// from the top of the grid down: each strip is evaluated on its centre line, where the bilinear
+/// interpolant is linear in x within each cell, and filled by a gradient with a stop at every
+/// cell edge and wherever the colour's piecewise-linear course bends (a palette stop, the
+/// midpoint, a limit), so it is exact along the line. A strip overlaps the next by half a pixel,
+/// which the next covers, so no seam shows; a cell with a vertex without a value breaks the
+/// strip, and nothing is drawn outside the grid.
+#[allow(clippy::too_many_arguments)]
+fn draw_field(
+    figure: &Figure,
+    panel: &Panel,
+    layer: &Layer,
+    table: &DataTable,
+    rows: &[usize],
+    strip_height: f64,
+    fills: &Fills,
+    notes: &mut Vec<String>,
+) -> Vec<Element> {
+    let m = &layer.mapping;
+    let column = |name: &Option<String>| name.as_ref().and_then(|n| table.column(n));
+    let (Some(xc), Some(yc), Some(fc)) = (column(&m.x), column(&m.y), column(&m.fill)) else {
+        return Vec::new();
+    };
+    let mut xs: Vec<f64> = Vec::new();
+    let mut ys: Vec<f64> = Vec::new();
+    let mut vertices = Vec::new();
+    for &r in rows {
+        let (Some(x), Some(y)) = (xc.values.number_at(r), yc.values.number_at(r)) else {
+            continue;
+        };
+        xs.push(x);
+        ys.push(y);
+        vertices.push((x, y, fc.values.number_at(r)));
+    }
+    let distinct = |mut v: Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v.dedup();
+        v
+    };
+    let (xs, ys) = (distinct(xs), distinct(ys));
+    let (nx, ny) = (xs.len(), ys.len());
+    if nx < 2 || ny < 2 || vertices.len() != nx * ny {
+        notes.push(format!(
+            "{}: not a complete rectilinear grid in this panel: not drawn",
+            layer.name
+        ));
+        return Vec::new();
+    }
+    let mut w: Vec<Option<f64>> = vec![None; nx * ny];
+    for (x, y, value) in &vertices {
+        let i = xs.partition_point(|a| a < x);
+        let j = ys.partition_point(|a| a < y);
+        w[j * nx + i] = value.and_then(|v| fills.transform().apply(v));
+    }
+    let place = |scale: &Scale, v: f64, vertical: bool| -> Option<f64> {
+        let t = scale.transform().apply(v)?;
+        Some(if vertical { panel.py(t) } else { panel.px(t) })
+    };
+    let (Some(pxs), Some(pys)) = (
+        xs.iter()
+            .map(|x| place(&figure.x, *x, false))
+            .collect::<Option<Vec<f64>>>(),
+        ys.iter()
+            .map(|y| place(&figure.y, *y, true))
+            .collect::<Option<Vec<f64>>>(),
+    ) else {
+        notes.push(format!(
+            "{}: a grid coordinate is not on the scale: not drawn",
+            layer.name
+        ));
+        return Vec::new();
+    };
+    let at = |i: usize, j: usize| w[j * nx + i];
+    let (tlo, tmid, thi) = fills.transformed_range();
+    let clip = fills.out_of_range() == Some(mantra_plot_spec::OutOfRange::Clip);
+    // Where the colour's course bends, on the transformed scale.
+    let mut bends: Vec<f64> = fills
+        .stop_positions()
+        .into_iter()
+        .map(|p| fills.transformed_at(p))
+        .collect();
+    bends.extend(tmid);
+    bends.extend([tlo, thi]);
+    bends.retain(|b| b.is_finite());
+    bends.sort_by(f64::total_cmp);
+    bends.dedup();
+    let outside = |v: f64| !(v >= tlo && v <= thi);
+    let round = |v: f64| (v * 100.0).round() / 100.0;
+    let top = pys.iter().copied().fold(f64::INFINITY, f64::min);
+    let bottom = pys.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let strips = ((bottom - top) / strip_height).ceil().max(1.0) as usize;
+    let slug = panel_slug(&panel.key);
+    let mut out = Vec::new();
+    for k in 0..strips {
+        let y0 = top + k as f64 * strip_height;
+        let y1 = (y0 + strip_height).min(bottom);
+        if y1 <= y0 {
+            continue;
+        }
+        let yc = 0.5 * (y0 + y1);
+        // The grid row the centre line crosses, and its place in it.
+        let Some(j) = (0..ny - 1).find(|&j| {
+            let (a, b) = (pys[j].min(pys[j + 1]), pys[j].max(pys[j + 1]));
+            yc >= a && yc <= b
+        }) else {
+            continue;
+        };
+        let s = (yc - pys[j]) / (pys[j + 1] - pys[j]);
+        let line = |i: usize| -> Option<f64> { Some((1.0 - s) * at(i, j)? + s * at(i, j + 1)?) };
+        let drawable = |c: usize| line(c).is_some() && line(c + 1).is_some();
+        let mut c = 0;
+        let mut run = 0usize;
+        while c < nx - 1 {
+            if !drawable(c) {
+                c += 1;
+                continue;
+            }
+            let start = c;
+            while c < nx - 1 && drawable(c) {
+                c += 1;
+            }
+            let (x1, x2) = (round(pxs[start]), round(pxs[c]));
+            if x1 == x2 {
+                continue;
+            }
+            let mut stops: Vec<(f64, String, f64)> = Vec::new();
+            let mut push = |x: f64, v: f64, inside_first: Option<bool>| {
+                let offset = (x - x1) / (x2 - x1);
+                let color = fills.transformed_color(v);
+                match inside_first {
+                    // A limit crossed under `clip`: a sharp edge, two stops at one place.
+                    Some(inside_first) if clip => {
+                        let (a, b) = if inside_first { (1.0, 0.0) } else { (0.0, 1.0) };
+                        stops.push((offset, color.clone(), a));
+                        stops.push((offset, color, b));
+                    }
+                    _ => {
+                        let opacity = if clip && outside(v) { 0.0 } else { 1.0 };
+                        stops.push((offset, color, opacity));
+                    }
+                }
+            };
+            for cell in start..c {
+                let (xl, xr) = (pxs[cell], pxs[cell + 1]);
+                let (wl, wr) = (
+                    line(cell).expect("drawable"),
+                    line(cell + 1).expect("drawable"),
+                );
+                push(xl, wl, None);
+                let mut inner: Vec<f64> = bends
+                    .iter()
+                    .copied()
+                    .filter(|b| *b > wl.min(wr) && *b < wl.max(wr))
+                    .collect();
+                if wr < wl {
+                    inner.reverse();
+                }
+                for b in inner {
+                    let x = xl + (b - wl) / (wr - wl) * (xr - xl);
+                    let limit = b == tlo || b == thi;
+                    push(x, b, limit.then(|| !outside(wl)));
+                }
+            }
+            let last = line(c).expect("drawable");
+            push(pxs[c], last, None);
+            let id = format!("field-{}-{slug}-{k}-{run}", layer.id);
+            run += 1;
+            out.push(Element::LinearGradient {
+                id: id.clone(),
+                x1,
+                x2,
+                stops,
+            });
+            out.push(Element::Rect {
+                x: x1.min(x2),
+                y: y0,
+                w: (x2 - x1).abs(),
+                h: if k + 1 < strips {
+                    y1 - y0 + 0.5
+                } else {
+                    y1 - y0
+                },
+                fill: Some(Fill {
+                    color: format!("url(#{id})"),
+                    opacity: 1.0,
+                }),
+                stroke: None,
+                data: Vec::new(),
+            });
+        }
+    }
+    out
 }
 
 /// A layer's declared fill and outline opacities on its regions: either may be fully
@@ -1217,6 +1496,304 @@ fn contrasting_ink(background: &str) -> String {
     }
 }
 
+/// A colour bar's level ticks, steps and out-of-range rule.
+type BarExtras<'a> = (
+    Option<&'a Vec<f64>>,
+    Option<&'a Vec<f64>>,
+    Option<mantra_plot_spec::OutOfRange>,
+);
+
+/// What a continuous scale declares for its colour bar beyond its limits (issue #351): level
+/// ticks, steps, an out-of-range rule or a transform. `None` for a scale that declares none, whose
+/// bar is drawn as it always was.
+fn bar_extras(scale: &mantra_plot_spec::ColorScale) -> Option<BarExtras<'_>> {
+    match scale {
+        mantra_plot_spec::ColorScale::Continuous {
+            breaks,
+            steps,
+            out_of_range,
+            transform,
+            ..
+        } if breaks.is_some()
+            || steps.is_some()
+            || out_of_range.is_some()
+            || *transform != Transform::Linear =>
+        {
+            Some((breaks.as_ref(), steps.as_ref(), *out_of_range))
+        }
+        _ => None,
+    }
+}
+
+/// The colour bar's body as (from, to, colour) in palette positions (0 the low end): a step per
+/// pair of consecutive step values in the colour of its midpoint on the transformed scale, or 48
+/// slices of the continuous palette.
+fn bar_cells(fills: &Fills, steps: Option<&Vec<f64>>) -> Vec<(f64, f64, String)> {
+    match steps {
+        Some(steps) => steps
+            .windows(2)
+            .map(|w| {
+                let t = fills.transform();
+                let mid = match (t.apply(w[0]), t.apply(w[1])) {
+                    (Some(a), Some(b)) => 0.5 * (a + b),
+                    _ => f64::NAN,
+                };
+                (
+                    fills.position(w[0]).clamp(0.0, 1.0),
+                    fills.position(w[1]).clamp(0.0, 1.0),
+                    fills.transformed_color(mid),
+                )
+            })
+            .collect(),
+        None => (0..48)
+            .map(|k| {
+                let (a, b) = (k as f64 / 48.0, (k + 1) as f64 / 48.0);
+                (a, b, fills.at(0.5 * (a + b)))
+            })
+            .collect(),
+    }
+}
+
+/// The values a colour bar labels, at their palette positions: the breaks, thinned to every
+/// k-th for the smallest k at which no two overlap (`fits`), then each limit and the midpoint
+/// where they overlap none already placed.
+fn bar_labels(
+    fills: &Fills,
+    breaks: Option<&Vec<f64>>,
+    fits: impl Fn((f64, &str), (f64, &str)) -> bool,
+) -> Vec<(f64, String, bool)> {
+    let Some((lo, mid, hi)) = fills.range() else {
+        return Vec::new();
+    };
+    let candidates: Vec<(f64, String)> = breaks
+        .map(|b| {
+            b.iter()
+                .map(|v| (fills.position(*v), ticks::label(*v, None)))
+                .filter(|(p, _)| (0.0..=1.0).contains(p))
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut placed: Vec<(f64, String, bool)> = Vec::new();
+    for stride in 1..=candidates.len().max(1) {
+        let chosen: Vec<&(f64, String)> = candidates.iter().step_by(stride).collect();
+        if chosen
+            .windows(2)
+            .all(|w| fits((w[0].0, &w[0].1), (w[1].0, &w[1].1)))
+        {
+            placed = chosen
+                .into_iter()
+                .map(|(p, t)| (*p, t.clone(), false))
+                .collect();
+            break;
+        }
+    }
+    let mut extra = vec![(0.0, lo), (1.0, hi)];
+    if let Some(m) = mid {
+        extra.push((fills.position(m), m));
+    }
+    for (p, v) in extra {
+        let text = ticks::label(v, None);
+        if placed.iter().any(|(_, t, _)| *t == text) {
+            continue;
+        }
+        if placed.iter().all(|(q, t, _)| fits((p, &text), (*q, t))) {
+            placed.push((p, text, true));
+        }
+    }
+    placed.sort_by(|a, b| a.0.total_cmp(&b.0));
+    placed
+}
+
+/// A colour bar with level ticks, steps or extension marks (issue #351), vertical at (x, body):
+/// high at the top, an extension triangle at each end under `extend`, outlined so a pale end
+/// stays visible, a tick at each break and the labels [`bar_labels`] keeps.
+fn vertical_bar(
+    fills: &Fills,
+    theme: &Theme,
+    x: f64,
+    body: f64,
+    extras: BarExtras,
+) -> Vec<Element> {
+    let ty = &theme.typography;
+    let (breaks, steps, out_of_range) = extras;
+    let (bar_w, height) = (14.0, 120.0);
+    let ext = if out_of_range == Some(mantra_plot_spec::OutOfRange::Extend) {
+        9.0
+    } else {
+        0.0
+    };
+    let bar_top = body + ext;
+    let y_of = |p: f64| bar_top + height * (1.0 - p);
+    let mut out = Vec::new();
+    for (a, b, color) in bar_cells(fills, steps) {
+        out.push(Element::Rect {
+            x,
+            y: y_of(b),
+            w: bar_w,
+            h: (y_of(a) - y_of(b)) + 0.3,
+            fill: Some(Fill::solid(&color)),
+            stroke: None,
+            data: Vec::new(),
+        });
+    }
+    let mut outline = vec![(x, bar_top), (x, bar_top + height)];
+    if ext > 0.0 {
+        for (tip, base, color) in [
+            (bar_top - ext, bar_top, fills.at(1.0)),
+            (bar_top + height + ext, bar_top + height, fills.at(0.0)),
+        ] {
+            out.push(Element::Path {
+                d: polygon(&[(x, base), (x + bar_w, base), (x + bar_w / 2.0, tip)]),
+                fill: Some(Fill::solid(&color)),
+                stroke: None,
+                data: vec![("extension".into(), "true".into())],
+            });
+        }
+        outline = vec![
+            (x, bar_top),
+            (x + bar_w / 2.0, bar_top - ext),
+            (x + bar_w, bar_top),
+            (x + bar_w, bar_top + height),
+            (x + bar_w / 2.0, bar_top + height + ext),
+            (x, bar_top + height),
+        ];
+    } else {
+        outline.extend([(x + bar_w, bar_top + height), (x + bar_w, bar_top)]);
+    }
+    out.push(Element::Path {
+        d: polygon(&outline),
+        fill: None,
+        stroke: Some(Stroke::solid(&theme.colors.axis, 0.6)),
+        data: Vec::new(),
+    });
+    for b in breaks.into_iter().flatten() {
+        let p = fills.position(*b);
+        if !(0.0..=1.0).contains(&p) {
+            continue;
+        }
+        out.push(Element::Path {
+            d: polyline(&[(x + bar_w, y_of(p)), (x + bar_w + 4.0, y_of(p))]),
+            fill: None,
+            stroke: Some(Stroke::solid(&theme.colors.text, 0.8)),
+            data: vec![("break".into(), format!("{b}"))],
+        });
+    }
+    let gap = ty.tick * 1.1 / height;
+    for (p, text, _) in bar_labels(fills, breaks, |a, b| (a.0 - b.0).abs() >= gap) {
+        out.push(text_el(
+            x + bar_w + 6.0,
+            y_of(p) + text::ascent(ty.tick) * 0.35,
+            &text,
+            ty.tick,
+            Anchor::Start,
+            &theme.colors.text,
+        ));
+    }
+    out
+}
+
+/// [`vertical_bar`] laid horizontally under the panels at (bar_x, bar_y), `bar_w` long and
+/// `bar_h` high, low on the left; its labels beneath it.
+#[allow(clippy::too_many_arguments)]
+fn horizontal_bar(
+    fills: &Fills,
+    theme: &Theme,
+    bar_x: f64,
+    bar_y: f64,
+    bar_w: f64,
+    bar_h: f64,
+    extras: BarExtras,
+) -> Vec<Element> {
+    let ty = &theme.typography;
+    let (breaks, steps, out_of_range) = extras;
+    let ext = if out_of_range == Some(mantra_plot_spec::OutOfRange::Extend) {
+        bar_h * 0.9
+    } else {
+        0.0
+    };
+    let (left, right) = (bar_x + ext, bar_x + bar_w - ext);
+    let x_of = |p: f64| left + (right - left) * p;
+    let mut out = Vec::new();
+    for (a, b, color) in bar_cells(fills, steps) {
+        out.push(Element::Rect {
+            x: x_of(a),
+            y: bar_y,
+            w: (x_of(b) - x_of(a)) + 0.3,
+            h: bar_h,
+            fill: Some(Fill::solid(&color)),
+            stroke: None,
+            data: Vec::new(),
+        });
+    }
+    let mut outline = vec![(left, bar_y + bar_h), (left, bar_y)];
+    if ext > 0.0 {
+        for (tip, base, color) in [
+            (bar_x, left, fills.at(0.0)),
+            (bar_x + bar_w, right, fills.at(1.0)),
+        ] {
+            out.push(Element::Path {
+                d: polygon(&[
+                    (base, bar_y),
+                    (base, bar_y + bar_h),
+                    (tip, bar_y + bar_h / 2.0),
+                ]),
+                fill: Some(Fill::solid(&color)),
+                stroke: None,
+                data: vec![("extension".into(), "true".into())],
+            });
+        }
+        outline = vec![
+            (left, bar_y),
+            (right, bar_y),
+            (bar_x + bar_w, bar_y + bar_h / 2.0),
+            (right, bar_y + bar_h),
+            (left, bar_y + bar_h),
+            (bar_x, bar_y + bar_h / 2.0),
+        ];
+    } else {
+        outline.extend([(right, bar_y), (right, bar_y + bar_h)]);
+    }
+    out.push(Element::Path {
+        d: polygon(&outline),
+        fill: None,
+        stroke: Some(Stroke::solid(&theme.colors.axis, 0.6)),
+        data: Vec::new(),
+    });
+    for b in breaks.into_iter().flatten() {
+        let p = fills.position(*b);
+        if !(0.0..=1.0).contains(&p) {
+            continue;
+        }
+        out.push(Element::Path {
+            d: polyline(&[(x_of(p), bar_y + bar_h), (x_of(p), bar_y + bar_h + 3.0)]),
+            fill: None,
+            stroke: Some(Stroke::solid(&theme.colors.text, 0.8)),
+            data: vec![("break".into(), format!("{b}"))],
+        });
+    }
+    let span = right - left;
+    let fits = |a: (f64, &str), b: (f64, &str)| {
+        (a.0 - b.0).abs() * span
+            >= 0.5 * (text::width(a.1, ty.tick, false) + text::width(b.1, ty.tick, false)) + 6.0
+    };
+    for (p, text, limit) in bar_labels(fills, breaks, fits) {
+        let anchor = match (limit, p) {
+            (true, p) if p <= 0.0 => Anchor::Start,
+            (true, p) if p >= 1.0 => Anchor::End,
+            _ => Anchor::Middle,
+        };
+        out.push(text_el(
+            x_of(p),
+            bar_y + bar_h + 3.0 + text::ascent(ty.tick) + 2.0,
+            &text,
+            ty.tick,
+            anchor,
+            &theme.colors.text,
+        ));
+    }
+    out
+}
+
 /// The fill scale's legend at (x, top): its title, then a swatch per level or a colour bar with
 /// its low, middle and high values.
 fn fill_legend(fills: &Fills, theme: &Theme, x: f64, top: f64) -> Vec<Element> {
@@ -1269,6 +1846,12 @@ fn fill_legend(fills: &Fills, theme: &Theme, x: f64, top: f64) -> Vec<Element> {
             }
         }
         mantra_plot_spec::ColorScale::Continuous { .. } => {
+            if let Some(extras) = bar_extras(scale) {
+                if fills.range().is_some() {
+                    out.extend(vertical_bar(fills, theme, x, body, extras));
+                }
+                return out;
+            }
             let Some((lo, mid, hi)) = fills.range() else {
                 return out;
             };
@@ -1380,6 +1963,12 @@ fn fill_legend_bottom(
             let bar_w = (width - title_w).clamp(40.0, 200.0);
             let (steps, bar_h) = (48usize, ty.legend * 0.9);
             let bar_y = top + text::ascent(ty.legend) - bar_h;
+            if let Some(extras) = bar_extras(scale) {
+                out.extend(horizontal_bar(
+                    fills, theme, bar_x, bar_y, bar_w, bar_h, extras,
+                ));
+                return (out, text::ascent(ty.legend) + 5.0 + ty.tick * 1.4);
+            }
             for k in 0..steps {
                 let t = (k as f64 + 0.5) / steps as f64;
                 out.push(Element::Rect {

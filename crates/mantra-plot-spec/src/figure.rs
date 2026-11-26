@@ -223,6 +223,35 @@ pub enum Geom {
     Reference { line: ReferenceLine },
     /// A closed region through (x, y) in row order, one per `group` (a violin, a ridge).
     Polygon,
+    /// A continuous colour field over a complete rectilinear grid (`docs/plotting.md`, "Contour
+    /// and field views"): one vertex per row at (`x`, `y`) with its `fill` value; each cell is
+    /// coloured by `interpolation` of its four vertices through the figure's continuous fill
+    /// scale, inside the grid only (never extrapolated), and a cell with a vertex without a value
+    /// is not drawn. A renderer draws it in horizontal strips `strip_height` CSS pixels high, each
+    /// evaluated on its centre line and exact along it.
+    Field {
+        interpolation: FieldInterpolation,
+        strip_height: f64,
+    },
+}
+
+/// How a [`Geom::Field`] is coloured between its grid vertices: a display interpolation, never
+/// a claim that the response is smooth between the points evaluated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FieldInterpolation {
+    /// Within each cell, the bilinear interpolant of its four vertices' values (on the fill
+    /// scale's transformed values) in the axes' plotted coordinates: equal to every vertex's value
+    /// at the vertex, linear along every cell edge, so adjacent cells agree on their shared edge.
+    BilinearV1,
+}
+
+impl FieldInterpolation {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::BilinearV1 => "bilinear_v1",
+        }
+    }
 }
 
 impl Geom {
@@ -230,7 +259,12 @@ impl Geom {
     pub fn is_region(&self) -> bool {
         matches!(
             self,
-            Self::Polygon | Self::Ribbon | Self::Area { .. } | Self::Bar { .. } | Self::Rect
+            Self::Polygon
+                | Self::Ribbon
+                | Self::Area { .. }
+                | Self::Bar { .. }
+                | Self::Rect
+                | Self::Field { .. }
         )
     }
 
@@ -249,6 +283,7 @@ impl Geom {
             Self::Text => "text",
             Self::Reference { .. } => "reference",
             Self::Polygon => "polygon",
+            Self::Field { .. } => "field",
         }
     }
 
@@ -493,6 +528,11 @@ pub struct Layer {
     /// the fill's colour).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outline_opacity: Option<f64>,
+    /// The layer's polygon groups tile regions: non-overlapping simple pieces (a filled contour
+    /// band cut along its grid cells), each region the union of the pieces sharing a fill. A
+    /// renderer draws the pieces of one fill as one path, so no seam shows where two pieces meet.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tiled: bool,
 }
 
 /// A position adjustment: how a layer's offsets were made. Never a statistic.
@@ -512,6 +552,16 @@ pub enum PaletteKind {
     Diverging,
 }
 
+/// What a continuous fill scale draws a value outside its limits as.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OutOfRange {
+    /// In the nearer end colour, the colour bar marking each end with an extension triangle.
+    Extend,
+    /// Not coloured: the mark or region is left unfilled.
+    Clip,
+}
+
 /// The scale a `fill` aesthetic is read on: continuous values through a sequential or diverging
 /// palette (a colour bar), or categories through the qualitative palette.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -528,11 +578,45 @@ pub enum ColorScale {
         /// The value at a diverging palette's middle colour.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         midpoint: Option<f64>,
+        /// The transform the palette is read on: a value's colour is at its transformed value's
+        /// place between the transformed limits (`log10`: equal colour steps per decade).
+        #[serde(default, skip_serializing_if = "is_default")]
+        transform: Transform,
+        /// Values the colour bar marks with a tick and a label (contour levels); absent marks its
+        /// ends and midpoint.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        breaks: Option<Vec<f64>>,
+        /// The colour bar drawn as steps between consecutive values (filled contour bands), each in
+        /// the colour of its midpoint on the transformed scale; absent is a continuous bar.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        steps: Option<Vec<f64>>,
+        /// What a value outside the limits is drawn as; absent clamps it to the nearer end colour,
+        /// unmarked.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        out_of_range: Option<OutOfRange>,
     },
     Discrete {
         label: String,
         levels: Vec<String>,
     },
+}
+
+impl ColorScale {
+    /// A continuous scale over the data's range, untransformed, with no breaks, steps or
+    /// out-of-range rule.
+    pub fn continuous(label: impl Into<String>, palette: PaletteKind) -> Self {
+        Self::Continuous {
+            label: label.into(),
+            unit: None,
+            palette,
+            limits: None,
+            midpoint: None,
+            transform: Transform::Linear,
+            breaks: None,
+            steps: None,
+            out_of_range: None,
+        }
+    }
 }
 
 fn yes() -> bool {
@@ -565,6 +649,7 @@ impl Layer {
             opacity: None,
             occlude: false,
             outline_opacity: None,
+            tiled: false,
         }
     }
 }

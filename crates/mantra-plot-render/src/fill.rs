@@ -4,13 +4,19 @@
 //! palette in level order.
 
 use mantra_plot_spec::theme::{parse_hex, Theme};
-use mantra_plot_spec::{ColorScale, DataTable, Figure, Layer, PaletteKind};
+use mantra_plot_spec::{ColorScale, DataTable, Figure, Layer, OutOfRange, PaletteKind, Transform};
 
 pub struct Fills {
     scale: Option<ColorScale>,
     lo: f64,
     hi: f64,
     mid: Option<f64>,
+    /// The transform the palette is read on, and the limits and midpoint on it.
+    transform: Transform,
+    tlo: f64,
+    thi: f64,
+    tmid: Option<f64>,
+    out_of_range: Option<OutOfRange>,
     stops: Vec<[u8; 3]>,
     qualitative: Vec<String>,
 }
@@ -48,11 +54,13 @@ impl Fills {
                 }
             }
         }
-        let (palette, mid) = match &figure.fill {
+        let (palette, mid, transform, out_of_range) = match &figure.fill {
             Some(ColorScale::Continuous {
                 palette,
                 limits,
                 midpoint,
+                transform,
+                out_of_range,
                 ..
             }) => {
                 if let Some([a, b]) = limits {
@@ -65,17 +73,102 @@ impl Fills {
                         PaletteKind::Diverging => &theme.palette.diverging,
                     },
                     *midpoint,
+                    *transform,
+                    *out_of_range,
                 )
             }
-            _ => (&theme.palette.sequential, None),
+            _ => (&theme.palette.sequential, None, Transform::Linear, None),
         };
+        let on = |v: f64| transform.apply(v).unwrap_or(f64::NAN);
         Self {
             scale: figure.fill.clone(),
             lo,
             hi,
             mid,
+            transform,
+            tlo: on(lo),
+            thi: on(hi),
+            tmid: mid.map(on),
+            out_of_range,
             stops: palette.iter().filter_map(|c| parse_hex(c)).collect(),
             qualitative: theme.palette.qualitative.clone(),
+        }
+    }
+
+    /// The palette's stops as positions in [0, 1]: where the colour's piecewise-linear course
+    /// bends.
+    pub fn stop_positions(&self) -> Vec<f64> {
+        let n = self.stops.len();
+        if n < 2 {
+            return Vec::new();
+        }
+        (0..n).map(|k| k as f64 / (n - 1) as f64).collect()
+    }
+
+    /// The transformed value at position `t` of the palette: the inverse of [`Self::position`] on
+    /// the transformed scale.
+    pub fn transformed_at(&self, t: f64) -> f64 {
+        let (lo, hi) = (self.tlo, self.thi);
+        match self.tmid {
+            Some(m) if m > lo && m < hi => {
+                if t < 0.5 {
+                    lo + (m - lo) * t / 0.5
+                } else {
+                    m + (hi - m) * (t - 0.5) / 0.5
+                }
+            }
+            _ => lo + (hi - lo) * t,
+        }
+    }
+
+    /// The scale's transform.
+    pub fn transform(&self) -> Transform {
+        self.transform
+    }
+
+    /// The transformed limits and midpoint.
+    pub fn transformed_range(&self) -> (f64, Option<f64>, f64) {
+        (self.tlo, self.tmid, self.thi)
+    }
+
+    /// The declared out-of-range rule.
+    pub fn out_of_range(&self) -> Option<OutOfRange> {
+        self.out_of_range
+    }
+
+    /// Whether a value is outside the limits under a `clip` rule: it is left unfilled.
+    pub fn clips(&self, v: f64) -> bool {
+        self.out_of_range == Some(OutOfRange::Clip) && !(v >= self.lo && v <= self.hi)
+    }
+
+    /// Whether a row's mapped value is clipped (see [`Self::clips`]).
+    pub fn row_clipped(&self, table: &DataTable, layer: &Layer, row: usize) -> bool {
+        let Some(column) = layer.mapping.fill.as_ref().and_then(|f| table.column(f)) else {
+            return false;
+        };
+        matches!(self.scale, Some(ColorScale::Continuous { .. }))
+            && column.values.number_at(row).is_some_and(|v| self.clips(v))
+    }
+
+    /// The colour of a transformed value `w` (clamped to the palette's ends).
+    pub fn transformed_color(&self, w: f64) -> String {
+        self.at(self.position_transformed(w))
+    }
+
+    fn position_transformed(&self, v: f64) -> f64 {
+        let (lo, hi, mid) = (self.tlo, self.thi, self.tmid);
+        if hi.partial_cmp(&lo) != Some(std::cmp::Ordering::Greater) {
+            return 0.5;
+        }
+        match mid {
+            Some(m) if m > lo && m < hi => {
+                if v < m {
+                    0.5 * (v - lo) / (m - lo)
+                } else {
+                    0.5 + 0.5 * (v - m) / (hi - m)
+                }
+            }
+            _ => (v - lo) / (hi - lo),
         }
     }
 
@@ -91,21 +184,9 @@ impl Fills {
         hex(mix(self.stops[i], self.stops[i + 1], x - i as f64))
     }
 
-    /// Where a value falls on the continuous palette.
+    /// Where a value falls on the continuous palette (on its transformed scale).
     pub fn position(&self, v: f64) -> f64 {
-        if self.hi.partial_cmp(&self.lo) != Some(std::cmp::Ordering::Greater) {
-            return 0.5;
-        }
-        match self.mid {
-            Some(m) if m > self.lo && m < self.hi => {
-                if v < m {
-                    0.5 * (v - self.lo) / (m - self.lo)
-                } else {
-                    0.5 + 0.5 * (v - m) / (self.hi - m)
-                }
-            }
-            _ => (v - self.lo) / (self.hi - self.lo),
-        }
+        self.position_transformed(self.transform.apply(v).unwrap_or(f64::NAN))
     }
 
     /// A row's fill colour, where the layer maps a fill and the row has a value.
@@ -115,6 +196,7 @@ impl Fills {
             ColorScale::Continuous { .. } => column
                 .values
                 .number_at(row)
+                .filter(|v| !self.clips(*v))
                 .map(|v| self.at(self.position(v))),
             ColorScale::Discrete { levels, .. } => {
                 let level = column.values.text_at(row)?;

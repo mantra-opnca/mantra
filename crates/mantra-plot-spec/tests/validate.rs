@@ -147,6 +147,10 @@ fn a_fill_needs_a_scale_of_its_kind_and_its_levels() {
         palette: PaletteKind::Sequential,
         limits: None,
         midpoint: None,
+        transform: Transform::Linear,
+        breaks: None,
+        steps: None,
+        out_of_range: None,
     });
     assert!(figure.problems(&[]).is_empty());
     figure.layers[0].mapping.fill = Some("name".into());

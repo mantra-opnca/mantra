@@ -37,7 +37,111 @@ fn required(geom: &Geom) -> &'static [&'static str] {
         Geom::Text => &["x", "y", "label"],
         Geom::Reference { .. } => &[],
         Geom::Polygon => &["x", "y"],
+        Geom::Field { .. } => &["x", "y", "fill"],
     }
+}
+
+/// Why the `x`/`y` columns of a field's table are not one complete rectilinear grid, if they are
+/// not: every coordinate finite, at least two distinct values on each axis, and each pair of them
+/// exactly once.
+pub fn field_grid_problem(table: &crate::DataTable, x: &str, y: &str) -> Option<String> {
+    let (Some(xc), Some(yc)) = (table.column(x), table.column(y)) else {
+        return None;
+    };
+    let mut pairs = Vec::with_capacity(table.rows());
+    for r in 0..table.rows() {
+        match (xc.values.number_at(r), yc.values.number_at(r)) {
+            (Some(a), Some(b)) if a.is_finite() && b.is_finite() => pairs.push((a, b)),
+            _ => return Some(format!("row {r} has no finite position")),
+        }
+    }
+    let distinct = |mut v: Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v.dedup();
+        v
+    };
+    let xs = distinct(pairs.iter().map(|p| p.0).collect());
+    let ys = distinct(pairs.iter().map(|p| p.1).collect());
+    if xs.len() < 2 || ys.len() < 2 {
+        return Some(format!(
+            "{} distinct x and {} distinct y: a grid has at least two on each axis",
+            xs.len(),
+            ys.len()
+        ));
+    }
+    let mut seen = BTreeSet::new();
+    for (a, b) in &pairs {
+        if !seen.insert((a.to_bits(), b.to_bits())) {
+            return Some(format!("the vertex ({a}, {b}) appears twice"));
+        }
+    }
+    if pairs.len() != xs.len() * ys.len() {
+        return Some(format!(
+            "{} vertices on {} x and {} y: an irregular or scattered table is not a rectilinear grid",
+            pairs.len(),
+            xs.len(),
+            ys.len()
+        ));
+    }
+    None
+}
+
+/// Why a continuous fill scale's declared values are not usable, if they are not.
+fn color_scale_problems(scale: &crate::ColorScale) -> Vec<FigureProblem> {
+    let mut out = Vec::new();
+    let crate::ColorScale::Continuous {
+        limits,
+        midpoint,
+        transform,
+        breaks,
+        steps,
+        ..
+    } = scale
+    else {
+        return out;
+    };
+    let in_domain = |v: f64| transform.apply(v).is_some();
+    if let Some([a, b]) = limits {
+        if *transform != crate::Transform::Linear && !(in_domain(*a) && in_domain(*b)) {
+            out.push(problem(
+                "fill.limits",
+                format!("[{a}, {b}] is not inside the transform's domain"),
+            ));
+        }
+    }
+    if let Some(m) = midpoint {
+        if *transform != crate::Transform::Linear && !in_domain(*m) {
+            out.push(problem(
+                "fill.midpoint",
+                format!("{m} is not inside the transform's domain"),
+            ));
+        }
+    }
+    for (field, values, least) in [("breaks", breaks, 1usize), ("steps", steps, 2usize)] {
+        let Some(values) = values else { continue };
+        if values.len() < least {
+            out.push(problem(
+                format!("fill.{field}"),
+                format!("needs at least {least} values"),
+            ));
+        }
+        if let Some(v) = values.iter().find(|v| !in_domain(**v)) {
+            out.push(problem(
+                format!("fill.{field}"),
+                format!("{v} is not a finite value inside the transform's domain"),
+            ));
+        }
+        if values
+            .windows(2)
+            .any(|w| w[0].partial_cmp(&w[1]) != Some(std::cmp::Ordering::Less))
+        {
+            out.push(problem(
+                format!("fill.{field}"),
+                "values are not strictly increasing",
+            ));
+        }
+    }
+    out
 }
 
 impl Figure {
@@ -220,6 +324,31 @@ impl Figure {
                     (None, _) => {}
                 }
             }
+            if let Geom::Field { strip_height, .. } = &layer.geom {
+                if !(strip_height.is_finite() && *strip_height > 0.0) {
+                    out.push(problem(
+                        format!("{path}.geom.strip_height"),
+                        format!("{strip_height} is not a positive number of pixels"),
+                    ));
+                }
+                if !matches!(self.fill, Some(crate::ColorScale::Continuous { .. })) {
+                    out.push(problem(
+                        format!("{path}.geom"),
+                        "a field is coloured on a continuous fill scale",
+                    ));
+                }
+                if let (Some(x), Some(y)) = (&layer.mapping.x, &layer.mapping.y) {
+                    if let Some(message) = field_grid_problem(table, x, y) {
+                        out.push(problem(format!("{path}.table"), message));
+                    }
+                }
+            }
+            if layer.tiled && !(layer.geom == Geom::Polygon && layer.mapping.fill.is_some()) {
+                out.push(problem(
+                    format!("{path}.tiled"),
+                    "only a polygon layer with a mapped fill tiles regions",
+                ));
+            }
             let ranged =
                 layer.mapping.has_interval() && !matches!(layer.geom, Geom::Rect | Geom::Segment);
             if layer.geom == Geom::ErrorBar
@@ -328,6 +457,9 @@ impl Figure {
                     out.push(problem("facet.columns", "a wrap needs at least one column"));
                 }
             }
+        }
+        if let Some(scale) = &self.fill {
+            out.extend(color_scale_problems(scale));
         }
         for capability in self.unsupported_extensions(supported) {
             out.push(problem(

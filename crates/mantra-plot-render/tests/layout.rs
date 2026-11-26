@@ -435,6 +435,10 @@ fn many_layers() -> Figure {
         palette: PaletteKind::Sequential,
         limits: None,
         midpoint: None,
+        transform: Transform::Linear,
+        breaks: None,
+        steps: None,
+        out_of_range: None,
     });
     figure
 }

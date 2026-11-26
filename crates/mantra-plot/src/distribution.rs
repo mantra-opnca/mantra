@@ -1061,6 +1061,10 @@ pub fn correlation_scale(label: &str) -> ColorScale {
         palette: PaletteKind::Diverging,
         limits: Some([-1.0, 1.0]),
         midpoint: Some(0.0),
+        transform: crate::Transform::Linear,
+        breaks: None,
+        steps: None,
+        out_of_range: None,
     }
 }
 

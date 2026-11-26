@@ -86,6 +86,28 @@ pub enum Element {
         /// Degrees, clockwise, about (x, y).
         rotate: f64,
     },
+    /// A horizontal linear gradient in user space from `x1` to `x2`, referenced by a fill
+    /// `url(#id)`; written in a `<defs>` of its own where it stands.
+    LinearGradient {
+        id: String,
+        x1: f64,
+        x2: f64,
+        /// (offset in [0, 1], `#rrggbb`, opacity).
+        stops: Vec<(f64, String, f64)>,
+    },
+}
+
+/// A gradient stop's offset: five decimals at most, no trailing zeros.
+fn offset(value: f64) -> String {
+    let rounded = (value.clamp(0.0, 1.0) * 1e5).round() / 1e5;
+    let mut text = format!("{rounded:.5}");
+    while text.ends_with('0') {
+        text.pop();
+    }
+    if text.ends_with('.') {
+        text.pop();
+    }
+    text
 }
 
 /// A clip rectangle, referenced by id.
@@ -278,6 +300,27 @@ fn write_element(out: &mut String, element: &Element, depth: usize) {
                 );
             }
             let _ = writeln!(out, ">{}</text>", escape(text));
+        }
+        Element::LinearGradient { id, x1, x2, stops } => {
+            let _ = writeln!(
+                out,
+                "{indent}<defs><linearGradient id=\"{}\" gradientUnits=\"userSpaceOnUse\" x1=\"{}\" y1=\"0\" x2=\"{}\" y2=\"0\">",
+                escape(id),
+                num(*x1),
+                num(*x2)
+            );
+            for (at, color, opacity) in stops {
+                let _ = write!(
+                    out,
+                    "{indent}  <stop offset=\"{}\" stop-color=\"{color}\"",
+                    offset(*at)
+                );
+                if *opacity < 1.0 {
+                    let _ = write!(out, " stop-opacity=\"{}\"", num(*opacity));
+                }
+                out.push_str("/>\n");
+            }
+            let _ = writeln!(out, "{indent}</linearGradient></defs>");
         }
     }
 }

@@ -8,6 +8,7 @@
 //! whose profile did not converge is drawn apart or counted, never dropped. Nothing is
 //! evaluated here.
 
+use crate::contour::{add_contour_view, ContourRequest, Grid, SurfaceView};
 use crate::{
     builder, ColorScale, Column, ColumnRole, DataTable, FacetScales, Figure, Geom, GroupLayout,
     Layer, Mapping, PaletteKind, ReferenceLine, Scale, SeriesRole,
@@ -65,6 +66,31 @@ pub fn exploration_slice(
     report: &ExplorationReport,
     points: &[PointRecord],
 ) -> Result<Figure, String> {
+    exploration_surface(
+        report,
+        points,
+        SurfaceView::Tiles,
+        &ContourRequest::default(),
+    )
+}
+
+/// [`exploration_slice`] with a two-coordinate surface drawn as `view` (issue #351): tiles, or
+/// a contour view of the tensor grid under `request` (`docs/plotting.md`, "Contour and field
+/// views"). A failed point is a vertex without a value, refused unless the request masks its
+/// cells; a slice over one coordinate has no contour view.
+pub fn exploration_surface(
+    report: &ExplorationReport,
+    points: &[PointRecord],
+    view: SurfaceView,
+    request: &ContourRequest,
+) -> Result<Figure, String> {
+    if view != SurfaceView::Tiles && report.axes.len() != 2 {
+        return Err(format!(
+            "the `{}` view is of a surface over two coordinates; this exploration scanned {}",
+            view.name().replace('_', "-"),
+            report.axes.len()
+        ));
+    }
     if !report.design.starts_with("tensor_grid") {
         return Err(format!(
             "a `{}` design has no slice to draw: a slice is a tensor grid over one or two coordinates",
@@ -183,7 +209,13 @@ pub fn exploration_slice(
                 Scale::continuous(format!("{} ({})", a.coordinate, a.chart)),
                 Scale::continuous(format!("{} ({})", b.coordinate, b.chart)),
             );
-            builder::stamp(&mut figure, "exploration_surface");
+            builder::stamp(
+                &mut figure,
+                &match view {
+                    SurfaceView::Tiles => "exploration_surface".to_string(),
+                    other => format!("exploration_surface_{}", other.name()),
+                },
+            );
             let half = |values: &[f64], i: usize| -> (f64, f64) {
                 let left = if i > 0 {
                     (values[i] - values[i - 1]) / 2.0
@@ -201,7 +233,8 @@ pub fn exploration_slice(
             };
             let (mut x0, mut x1, mut y0, mut y1, mut v) =
                 (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
-            for p in points.iter().filter(|p| p.value.is_some()) {
+            let tiled = matches!(view, SurfaceView::Tiles | SurfaceView::TilesContours);
+            for p in points.iter().filter(|p| tiled && p.value.is_some()) {
                 let (Some(i), Some(j)) = (p.grid_index.first(), p.grid_index.get(1)) else {
                     continue;
                 };
@@ -213,36 +246,74 @@ pub fn exploration_slice(
                 y1.push(u);
                 v.push(p.value.unwrap_or(f64::NAN));
             }
-            figure.tables.push(
-                DataTable::new("cells")
-                    .with(Column::finite("xmin", x0))
-                    .with(Column::finite("xmax", x1))
-                    .with(Column::finite("ymin", y0))
-                    .with(Column::finite("ymax", y1))
-                    .with(Column::finite("value", v)),
-            );
-            figure.layers.push(layer(
-                "cells",
-                &what,
-                SeriesRole::Distribution,
-                Geom::Rect,
-                "cells",
-                Mapping {
-                    xmin: Some("xmin".into()),
-                    xmax: Some("xmax".into()),
-                    ymin: Some("ymin".into()),
-                    ymax: Some("ymax".into()),
-                    fill: Some("value".into()),
-                    ..Mapping::default()
-                },
-            ));
-            figure.fill = Some(ColorScale::Continuous {
-                label: what.clone(),
-                unit: None,
-                palette: PaletteKind::Sequential,
-                limits: None,
-                midpoint: None,
-            });
+            if tiled {
+                figure.tables.push(
+                    DataTable::new("cells")
+                        .with(Column::finite("xmin", x0))
+                        .with(Column::finite("xmax", x1))
+                        .with(Column::finite("ymin", y0))
+                        .with(Column::finite("ymax", y1))
+                        .with(Column::finite("value", v)),
+                );
+                figure.layers.push(layer(
+                    "cells",
+                    &what,
+                    SeriesRole::Distribution,
+                    Geom::Rect,
+                    "cells",
+                    Mapping {
+                        xmin: Some("xmin".into()),
+                        xmax: Some("xmax".into()),
+                        ymin: Some("ymin".into()),
+                        ymax: Some("ymax".into()),
+                        fill: Some("value".into()),
+                        ..Mapping::default()
+                    },
+                ));
+                figure.fill = Some(ColorScale::Continuous {
+                    label: what.clone(),
+                    unit: None,
+                    palette: PaletteKind::Sequential,
+                    limits: None,
+                    midpoint: None,
+                    transform: crate::Transform::Linear,
+                    breaks: None,
+                    steps: None,
+                    out_of_range: None,
+                });
+            }
+            if view != SurfaceView::Tiles {
+                // The grid's vertices: each point at its grid index, a failed one without a value.
+                let mut vertices = Vec::with_capacity(points.len());
+                for p in points {
+                    let (Some(&i), Some(&j)) = (p.grid_index.first(), p.grid_index.get(1)) else {
+                        return Err(format!(
+                            "point {} has no grid index: a contour view reads a tensor grid",
+                            p.point_id
+                        ));
+                    };
+                    let (Some(&x), Some(&y)) = (a.values.get(i), b.values.get(j)) else {
+                        return Err(format!(
+                            "point {}'s grid index ({i}, {j}) is outside the exploration's axes",
+                            p.point_id
+                        ));
+                    };
+                    let value = p
+                        .value
+                        .filter(|_| p.status != PointStatus::EvaluationFailed);
+                    vertices.push((x, y, value));
+                }
+                let grid = Grid::from_vertices(
+                    &vertices,
+                    figure.x.transform(),
+                    figure.y.transform(),
+                    request.value_transform,
+                    request.missing,
+                )
+                .map_err(|e| e.to_string())?;
+                add_contour_view(&mut figure, &grid, view, request, &what, None)
+                    .map_err(|e| e.to_string())?;
+            }
             figure.push_reference("anchor", ReferenceLine::Vertical { x: a.anchor_value });
             figure.push_reference("anchor", ReferenceLine::Horizontal { y: b.anchor_value });
             figure

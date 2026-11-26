@@ -7,6 +7,7 @@
 //! draw.
 
 pub mod comparison;
+pub mod contour;
 pub mod diagnostics;
 pub mod distribution;
 pub mod fit;

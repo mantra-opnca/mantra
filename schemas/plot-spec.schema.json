@@ -57,6 +57,17 @@
         {
           "additionalProperties": false,
           "properties": {
+            "breaks": {
+              "description": "Values the colour bar marks with a tick and a label (contour levels); absent marks its\nends and midpoint.",
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
             "kind": {
               "const": "continuous",
               "type": "string"
@@ -85,8 +96,34 @@
                 "null"
               ]
             },
+            "out_of_range": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/OutOfRange"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "What a value outside the limits is drawn as; absent clamps it to the nearer end colour,\nunmarked."
+            },
             "palette": {
               "$ref": "#/$defs/PaletteKind"
+            },
+            "steps": {
+              "description": "The colour bar drawn as steps between consecutive values (filled contour bands), each in\nthe colour of its midpoint on the transformed scale; absent is a continuous bar.",
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "transform": {
+              "$ref": "#/$defs/Transform",
+              "description": "The transform the palette is read on: a value's colour is at its transformed value's\nplace between the transformed limits (`log10`: equal colour steps per decade)."
             },
             "unit": {
               "type": [
@@ -424,6 +461,16 @@
       ],
       "type": "object"
     },
+    "FieldInterpolation": {
+      "description": "How a [`Geom::Field`] is coloured between its grid vertices: a display interpolation, never\na claim that the response is smooth between the points evaluated.",
+      "oneOf": [
+        {
+          "const": "bilinear_v1",
+          "description": "Within each cell, the bilinear interpolant of its four vertices' values (on the fill\nscale's transformed values) in the axes' plotted coordinates: equal to every vertex's value\nat the vertex, linear along every cell edge, so adjacent cells agree on their shared edge.",
+          "type": "string"
+        }
+      ]
+    },
     "Geom": {
       "description": "How marks are drawn. Each geometry reads the mapped columns it names; a renderer that cannot\ndraw one refuses it by name rather than drawing something else.",
       "oneOf": [
@@ -634,6 +681,29 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A continuous colour field over a complete rectilinear grid (`docs/plotting.md`, \"Contour\nand field views\"): one vertex per row at (`x`, `y`) with its `fill` value; each cell is\ncoloured by `interpolation` of its four vertices through the figure's continuous fill\nscale, inside the grid only (never extrapolated), and a cell with a vertex without a value\nis not drawn. A renderer draws it in horizontal strips `strip_height` CSS pixels high, each\nevaluated on its centre line and exact along it.",
+          "properties": {
+            "interpolation": {
+              "$ref": "#/$defs/FieldInterpolation"
+            },
+            "kind": {
+              "const": "field",
+              "type": "string"
+            },
+            "strip_height": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "interpolation",
+            "strip_height"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -759,6 +829,10 @@
             "string",
             "null"
           ]
+        },
+        "tiled": {
+          "description": "The layer's polygon groups tile regions: non-overlapping simple pieces (a filled contour\nband cut along its grid cells), each region the union of the pieces sharing a fill. A\nrenderer draws the pieces of one fill as one path, so no seam shows where two pieces meet.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -856,6 +930,21 @@
         }
       },
       "type": "object"
+    },
+    "OutOfRange": {
+      "description": "What a continuous fill scale draws a value outside its limits as.",
+      "oneOf": [
+        {
+          "const": "extend",
+          "description": "In the nearer end colour, the colour bar marking each end with an extension triangle.",
+          "type": "string"
+        },
+        {
+          "const": "clip",
+          "description": "Not coloured: the mark or region is left unfilled.",
+          "type": "string"
+        }
+      ]
     },
     "PaletteKind": {
       "enum": [

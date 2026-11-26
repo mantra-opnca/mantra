@@ -256,3 +256,105 @@ fn a_design_a_slice_cannot_draw_is_refused_by_name() {
         "a slice is over one or two coordinates; this exploration scanned 3"
     );
 }
+
+/// The 3 x 3 surface of `two_coordinates_are_a_surface_of_cells_around_each_grid_point`, its
+/// centre failed where `fail` says so.
+fn surface(fail: bool) -> (ExplorationReport, Vec<PointRecord>) {
+    let mut raw = report();
+    let mut a = raw["axes"][0].clone();
+    let b = json!({
+        "coordinate": "log_V", "coordinate_index": 1, "chart": "log_positive",
+        "anchor_value": 3.0, "min": 2.0, "max": 4.0, "values": [2.0, 3.0, 4.0]
+    });
+    a["values"] = json!([1.0, 1.5, 2.5]);
+    a["anchor_value"] = json!(1.5);
+    raw["axes"] = json!([a, b]);
+    let template = points()[0].clone();
+    let mut pts = Vec::new();
+    for i in 0..3 {
+        for j in 0..3 {
+            let mut p = template.clone();
+            p["point_id"] = json!(i * 3 + j);
+            p["grid_index"] = json!([i, j]);
+            let (x, y) = ([1.0, 1.5, 2.5][i], [2.0, 3.0, 4.0][j]);
+            p["axis_values"] = json!([x, y]);
+            p["value"] = json!((x - 1.5f64).powi(2) + (y - 3.0f64).powi(2));
+            pts.push(p);
+        }
+    }
+    if fail {
+        pts[4]["status"] = json!("evaluation_failed");
+        pts[4]["value"] = Value::Null;
+    }
+    typed(raw, &pts)
+}
+
+#[test]
+fn a_surface_has_contour_views_beside_its_unchanged_tiles() {
+    use mantra_plot::contour::{ContourRequest, MissingPolicy, SurfaceView};
+    use mantra_plot::slices::exploration_surface;
+    let (report, points) = surface(false);
+    let request = ContourRequest::default();
+    let tiles = exploration_slice(&report, &points).unwrap();
+    assert_eq!(
+        exploration_surface(&report, &points, SurfaceView::Tiles, &request)
+            .unwrap()
+            .digest(),
+        tiles.digest()
+    );
+    // Tiles with lines: the tile layer and table exactly the tile view's.
+    let over = exploration_surface(&report, &points, SurfaceView::TilesContours, &request).unwrap();
+    assert!(over.problems(&[]).is_empty(), "{:?}", over.problems(&[]));
+    assert_eq!(over.table("cells"), tiles.table("cells"));
+    assert_eq!(over.layers[0], tiles.layers[0]);
+    assert_eq!(
+        over.analysis.as_deref(),
+        Some("exploration_surface_tiles_contours")
+    );
+    for view in [
+        SurfaceView::Contours,
+        SurfaceView::FilledContours,
+        SurfaceView::GradientContours,
+    ] {
+        let figure = exploration_surface(&report, &points, view, &request).unwrap();
+        assert!(
+            figure.problems(&[]).is_empty(),
+            "{:?}",
+            figure.problems(&[])
+        );
+        assert!(figure.table("cells").is_none());
+        assert_eq!(figure.table("vertices").unwrap().rows(), 9);
+        // The anchors stay above the contour layers.
+        assert!(matches!(
+            figure.layers.last().unwrap().geom,
+            Geom::Reference { .. }
+        ));
+    }
+    // A failed point is a vertex without a value: refused by default, masked on request.
+    let (report, points) = surface(true);
+    let refused =
+        exploration_surface(&report, &points, SurfaceView::Contours, &request).unwrap_err();
+    assert!(refused.contains("--contour-missing mask"), "{refused}");
+    let masked = exploration_surface(
+        &report,
+        &points,
+        SurfaceView::FilledContours,
+        &ContourRequest {
+            missing: MissingPolicy::Mask,
+            ..ContourRequest::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        masked.layer("bands").unwrap().stat.parameters["grid"]["masked_cells"],
+        4
+    );
+    assert!(masked
+        .notes
+        .iter()
+        .any(|n| n == "not drawn: point 4: no value"));
+    // A slice over one coordinate has no contour view.
+    let (report, points) = typed(self::report(), &self::points());
+    let e = exploration_surface(&report, &points, SurfaceView::Contours, &request).unwrap_err();
+    assert!(e.contains("over two coordinates"), "{e}");
+}

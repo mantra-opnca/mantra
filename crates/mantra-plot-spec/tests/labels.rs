@@ -167,6 +167,10 @@ fn a_figure_is_shown_through_its_labels_in_fill_facets_panel_notes_and_annotatio
         palette: PaletteKind::Sequential,
         limits: None,
         midpoint: None,
+        transform: Transform::Linear,
+        breaks: None,
+        steps: None,
+        out_of_range: None,
     });
     let (shown, _) = greek.display(&wrapped);
     match shown.facet.as_ref().unwrap() {
