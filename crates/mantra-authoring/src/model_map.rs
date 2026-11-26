@@ -331,6 +331,12 @@ struct Builder<'a> {
     roots: BTreeMap<String, Vec<dependency::Root>>,
     /// Each input relation's dose modifiers, made nodes once the matrix is in order.
     modifiers: BTreeMap<String, Vec<Modifier>>,
+    /// The synthetic definitions a network call is lowered to (issue #56), by id: what a read of
+    /// a call's output reaches.
+    synthetic: BTreeMap<String, Value>,
+    /// Each network call's authored form, by the id of the synthetic output definition it is
+    /// lowered to: what a ledger prints in its place.
+    calls: BTreeMap<String, Value>,
 }
 
 fn state(name: &str) -> String {
@@ -376,6 +382,42 @@ impl Builder<'_> {
             .iter()
             .find(|p| p.id == *id)
             .map(|p| print(&p.expression, &self.declarations))
+    }
+
+    /// The text of a compiled expression, each lowered network call printed as the call the
+    /// model wrote (`network(FLUX, [Central, RENAL], RATE)`), never as its synthetic definition.
+    fn text(&self, expression: &mantra_model::Expression) -> String {
+        if self.calls.is_empty() {
+            return print(expression, &self.declarations);
+        }
+        fn restore(value: &mut Value, calls: &BTreeMap<String, Value>) {
+            match value {
+                Value::Object(map) => {
+                    let call = (map.get("op").and_then(Value::as_str) == Some("individual"))
+                        .then(|| map.get("id").and_then(Value::as_str))
+                        .flatten()
+                        .and_then(|id| calls.get(id));
+                    if let Some(call) = call {
+                        *value = call.clone();
+                        return;
+                    }
+                    for child in map.values_mut() {
+                        restore(child, calls);
+                    }
+                }
+                Value::Array(items) => {
+                    for item in items {
+                        restore(item, calls);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let mut value = serde_json::to_value(expression).expect("an expression serializes");
+        restore(&mut value, &self.calls);
+        let restored: mantra_model::Expression =
+            serde_json::from_value(value).expect("a network call is an expression");
+        print(&restored, &self.declarations)
     }
 
     fn detail(&mut self, node: &str, line: String) {
@@ -430,25 +472,43 @@ impl Builder<'_> {
         });
     }
 
-    /// The states an expression reads. A read is a `state` leaf of the expression itself:
-    /// compilation refuses a derivative that reaches a state through an individual parameter
-    /// (an event-scoped parameter feeds dose values only, issue #99), and a test holds that.
+    /// The states an expression reads. A read is a `state` leaf of the expression itself, or of a
+    /// network call it reads: compilation lowers a call to a read of the call's synthetic output
+    /// definition (issue #56), whose definitions read the call's inputs, so those are followed.
+    /// No other individual parameter is: compilation refuses a derivative that reaches a state
+    /// through one (an event-scoped parameter feeds dose values only, issue #99), and a test holds
+    /// that.
     fn reads_of(&self, expression: &mantra_model::Expression) -> BTreeSet<String> {
-        fn walk(value: &Value, out: &mut BTreeSet<String>) {
+        fn walk(
+            value: &Value,
+            synthetic: &BTreeMap<String, Value>,
+            seen: &mut BTreeSet<String>,
+            out: &mut BTreeSet<String>,
+        ) {
             match value {
                 Value::Object(map) => {
                     let op = map.get("op").and_then(Value::as_str);
                     let id = map.get("id").and_then(Value::as_str);
-                    if let (Some("state"), Some(id)) = (op, id) {
-                        out.insert(id.to_string());
+                    match (op, id) {
+                        (Some("state"), Some(id)) => {
+                            out.insert(id.to_string());
+                        }
+                        (Some("individual"), Some(id)) => {
+                            if let Some(definition) = synthetic.get(id) {
+                                if seen.insert(id.to_string()) {
+                                    walk(definition, synthetic, seen, out);
+                                }
+                            }
+                        }
+                        _ => {}
                     }
                     for child in map.values() {
-                        walk(child, out);
+                        walk(child, synthetic, seen, out);
                     }
                 }
                 Value::Array(items) => {
                     for item in items {
-                        walk(item, out);
+                        walk(item, synthetic, seen, out);
                     }
                 }
                 _ => {}
@@ -456,7 +516,7 @@ impl Builder<'_> {
         }
         let value = serde_json::to_value(expression).expect("an expression serializes");
         let mut out = BTreeSet::new();
-        walk(&value, &mut out);
+        walk(&value, &self.synthetic, &mut BTreeSet::new(), &mut out);
         out
     }
 
@@ -606,7 +666,7 @@ impl Builder<'_> {
                     .take(shown)
                 {
                     let target = state(&compartment.0);
-                    let text = print(derivative, &self.declarations);
+                    let text = self.text(derivative);
                     self.detail(&target, format!("d({})/dt = {text}", compartment.0));
                     self.root(&target, dependency::Root::expression(derivative));
                     for read in self.reads_of(derivative) {
@@ -1027,7 +1087,7 @@ compartments: it is an input relation into the compartment it feeds, never nodes
                     .any(|n| n.id == format!("readout:{}", output.id.0));
                 let readout = self.node(NodeRole::Readout, &output.id.0);
                 if fresh {
-                    let text = print(&output.expression, &self.declarations);
+                    let text = self.text(&output.expression);
                     self.detail(&readout, format!("{} = {text}", output.id.0));
                     self.root(&readout, dependency::Root::expression(&output.expression));
                     for read in self.reads_of(&output.expression) {
@@ -1231,6 +1291,34 @@ input and state nodes they act on; `mantra model-events` writes their trace",
     }
 }
 
+/// Pairs each network call of the authored model with the synthetic output definition the
+/// lowering reads in its place: the two models are the same tree but for the calls.
+fn network_calls(authored: &Value, lowered: &Value, out: &mut BTreeMap<String, Value>) {
+    match (authored, lowered) {
+        (Value::Object(a), Value::Object(l)) => {
+            let is_call = a.get("op").and_then(Value::as_str) == Some("network");
+            let read = (l.get("op").and_then(Value::as_str) == Some("individual"))
+                .then(|| l.get("id").and_then(Value::as_str))
+                .flatten();
+            if let (true, Some(id)) = (is_call, read) {
+                out.insert(id.to_string(), authored.clone());
+                return;
+            }
+            for (key, child) in a {
+                if let Some(other) = l.get(key) {
+                    network_calls(child, other, out);
+                }
+            }
+        }
+        (Value::Array(a), Value::Array(l)) => {
+            for (child, other) in a.iter().zip(l) {
+                network_calls(child, other, out);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn shapes_of(route: DoseRoute) -> [DoseShape; 2] {
     match route {
         DoseRoute::Iv => [DoseShape::IvBolus, DoseShape::IvInfusion],
@@ -1380,6 +1468,33 @@ pub fn project_plan_with(
     semantic_hash: Option<String>,
     profile: Profile,
 ) -> ModelMap {
+    // A network call (issue #56) reaches what it reads through the synthetic definitions
+    // compilation lowers it to: the walks read the model with its calls lowered the same way.
+    // The plan compiled, so the lowering succeeds; were it to fail, no call would be followed.
+    let lowered = (!plan.networks.is_empty())
+        .then(|| mantra_model::networks::lower_networks(&plan.model).ok())
+        .flatten()
+        .map(|(model, _)| model);
+    let walked = lowered.as_ref().unwrap_or(&plan.model);
+    let synthetic: BTreeMap<String, Value> = walked
+        .individual_parameters
+        .iter()
+        .filter(|p| mantra_model::networks::is_synthetic(&p.id))
+        .map(|p| {
+            (
+                p.id.0.clone(),
+                serde_json::to_value(&p.expression).expect("an expression serializes"),
+            )
+        })
+        .collect();
+    let mut calls = BTreeMap::new();
+    if let Some(lowered) = &lowered {
+        network_calls(
+            &serde_json::to_value(&plan.model).expect("a model serializes"),
+            &serde_json::to_value(lowered).expect("a model serializes"),
+            &mut calls,
+        );
+    }
     let mut builder = Builder {
         plan,
         declarations: Declarations::of_model(&plan.model),
@@ -1388,6 +1503,8 @@ pub fn project_plan_with(
         omissions: Vec::new(),
         roots: BTreeMap::new(),
         modifiers: BTreeMap::new(),
+        synthetic,
+        calls,
     };
     let states = plan.kernel.compartment_names();
     for name in &states {
@@ -1432,7 +1549,7 @@ pub fn project_plan_with(
         }
     }
 
-    let walk = dependency::Walk::new(&plan.model, &declarations);
+    let walk = dependency::Walk::new(walked, &declarations);
     let reached: BTreeMap<String, dependency::Reached> = roots
         .iter()
         .map(|(consumer, roots)| (consumer.clone(), walk.reach(roots)))

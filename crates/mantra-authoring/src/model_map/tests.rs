@@ -1878,3 +1878,211 @@ fn a_v1alpha1_lag_spread_and_an_annotation_on_the_relation_itself_migrate() {
     let text = render(&migrated, Charset::Unicode, 200);
     assert!(text.contains("reads_clock: t"));
 }
+
+#[test]
+fn a_network_call_is_followed_to_what_it_reads_and_printed_as_written() {
+    // The hybrid ODE's d(Central)/dt adds a network of Central and the covariate RENAL. The call
+    // is lowered to a synthetic definition; the walk follows it to its inputs and weights, each
+    // read passing through one step that names the network and output.
+    let package = package_of(document("fixtures/neural_hybrid_ode.model.json"));
+    let map = project_with(&package, Profile::Dependency).unwrap();
+    let central = node(&map, "state:Central");
+    assert!(
+        central.details[0].ends_with("+ network(FLUX, [Central, RENAL], RATE)"),
+        "{:?}",
+        central.details
+    );
+    let profile = map.dependencies.as_ref().unwrap();
+    let read = |input: &str| {
+        profile
+            .reads
+            .iter()
+            .find(|r| r.input == input && r.consumer == "state:Central")
+            .unwrap_or_else(|| panic!("{input} is not read by state:Central"))
+            .via
+            .clone()
+    };
+    assert_eq!(read("covariate:RENAL"), ["network:FLUX.RATE"]);
+    let text = render(&map, Charset::Ascii, 400);
+    assert!(text.contains("[C]  covariate:RENAL"), "{text}");
+    assert!(text.contains("RENAL -> 9") && text.contains("via network:FLUX.RATE"));
+    assert_eq!(read("parameter:FLUX_L1_W0_0"), ["network:FLUX.RATE"]);
+    assert_eq!(read("parameter:FLUX_L2_B0"), ["network:FLUX.RATE"]);
+    // Every weight the network declares as a free parameter is read, and nothing synthetic
+    // surfaces as an input or a step.
+    let weights = package.scientific_model.networks[0].parameters();
+    for weight in &weights {
+        read(&format!("parameter:{}", weight.0));
+    }
+    assert!(profile
+        .reads
+        .iter()
+        .flat_map(|r| r.via.iter().chain([&r.input]))
+        .all(|s| !s.contains("__network")));
+
+    // A network in d(Depot)/dt that reads Peripheral is a dependency of Depot on Peripheral,
+    // which nothing else in the model reads there.
+    let without = map_of("fixtures/neural_hybrid_ode.model.json");
+    assert!(!ids(&without).contains(&"state_dependency:Peripheral->Depot"));
+    let mut source = document("fixtures/neural_hybrid_ode.model.json");
+    let depot = &mut source["scientific_model"]["components"][0]["derivatives"][0];
+    *depot = serde_json::json!({"op": "add", "args": [depot.clone(), {
+        "op": "network", "network": "FLUX",
+        "inputs": [{"op": "state", "id": "Peripheral"}, {"op": "covariate", "id": "RENAL"}],
+        "output": "RATE"
+    }]});
+    let map = project_with(&package_of(source), Profile::Dependency)
+        .expect("a second network call compiles");
+    let dependency = relation(&map, "state_dependency:Peripheral->Depot");
+    assert_eq!(dependency.provenance, "derivative_reads_state");
+    assert!(node(&map, "state:Depot").details[0]
+        .ends_with("+ network(FLUX, [Peripheral, RENAL], RATE)"));
+    let profile = map.dependencies.as_ref().unwrap();
+    assert!(profile.reads.iter().any(|r| r.input == "covariate:RENAL"
+        && r.consumer == "state:Depot"
+        && r.via == ["network:FLUX.RATE"]));
+
+    // A network read by an individual parameter is a step after that parameter.
+    let map = project_with(
+        &package_of(document("fixtures/neural_covariate.model.json")),
+        Profile::Dependency,
+    )
+    .unwrap();
+    let profile = map.dependencies.as_ref().unwrap();
+    let through: Vec<&Vec<String>> = profile
+        .reads
+        .iter()
+        .filter(|r| r.input.starts_with("covariate:"))
+        .map(|r| &r.via)
+        .collect();
+    assert!(!through.is_empty());
+    for via in through {
+        assert!(via.iter().any(|v| v.starts_with("network:EFF.")), "{via:?}");
+    }
+}
+
+#[test]
+fn an_extravascular_model_event_dose_annotates_the_extravascular_input() {
+    // A closed-form kernel with a model event compiles as the generic_ode it solves; the rule's
+    // extravascular dose is stated on that route's input node.
+    let mut source = document("fixtures/one_compartment_oral.model.json");
+    source["scientific_model"]["model_events"] = serde_json::json!([{
+        "id": "booster",
+        "trigger": {"kind": "state_start"},
+        "events": [{
+            "delay": {"source": "literal", "value": 12.0},
+            "unit": {"symbol": "h"},
+            "action": {"kind": "dose", "administration": "extravascular",
+                       "amount": {"source": "literal", "value": 5.0}}
+        }]
+    }]);
+    let map = project(&package_of(source)).expect("the booster model compiles");
+    let input = node(&map, "input:extravascular");
+    assert_eq!(
+        input.annotations,
+        [MapAnnotation {
+            code: "model_event_dose".to_string(),
+            text: "rule booster (event 1) gives doses of this route at times the model computes"
+                .to_string(),
+        }]
+    );
+    let text = render(&map, Charset::Ascii, 200);
+    assert!(text.contains("model_event_dose: rule booster (event 1)"));
+}
+
+/// A route of three landings, two depots and an absorption history, for the naming rules.
+fn three_landings() -> (Vec<MapNode>, Vec<MapRelation>) {
+    let node = |id: &str, role: NodeRole| MapNode {
+        id: id.to_string(),
+        role,
+        label: local(id).to_string(),
+        unit: None,
+        equation: None,
+        reads: Vec::new(),
+        provenance: None,
+        details: Vec::new(),
+        annotations: Vec::new(),
+    };
+    let landing = |target: &str, provenance: &str| MapRelation {
+        id: format!("input:extravascular->{target}"),
+        display_id: String::new(),
+        kind: RelationKind::Input,
+        source: "input:extravascular".to_string(),
+        target: format!("state:{target}"),
+        equation: None,
+        reads: Vec::new(),
+        provenance: provenance.to_string(),
+        annotations: Vec::new(),
+    };
+    (
+        vec![
+            node("input:extravascular", NodeRole::Input),
+            node("state:central", NodeRole::State),
+            node("state:depot_1", NodeRole::State),
+            node("state:depot_2", NodeRole::State),
+        ],
+        vec![
+            landing("central", "absorption_history"),
+            landing("central", "absorption_history"),
+            landing("depot_1", "declared_depot"),
+            landing("depot_2", "declared_depot"),
+        ],
+    )
+}
+
+#[test]
+fn a_modifier_some_landings_share_is_named_by_them_and_a_repeated_name_is_numbered() {
+    let lag = |equation: &str| modifiers::Modifier {
+        slot: "lag".to_string(),
+        equation: equation.to_string(),
+        reads: Vec::new(),
+        provenance: modifiers::MODEL_SUPPLIED,
+    };
+    let (mut nodes, mut relations) = three_landings();
+    // The second history landing is a distinct relation for this rule's sake.
+    relations[1].id.push_str("#2");
+    let by_landing: BTreeMap<String, Vec<modifiers::Modifier>> = [
+        ("input:extravascular->central", lag("lag = H1")),
+        ("input:extravascular->central#2", lag("lag = H2")),
+        ("input:extravascular->depot_1", lag("lag = A")),
+        ("input:extravascular->depot_2", lag("lag = B")),
+    ]
+    .into_iter()
+    .map(|(id, m)| (id.to_string(), vec![m]))
+    .collect();
+    let became = modifiers::attach(&mut nodes, &mut relations, &by_landing);
+    let named: Vec<(&str, &str)> = nodes
+        .iter()
+        .filter(|n| n.role == NodeRole::DoseModifier)
+        .map(|n| (n.label.as_str(), n.equation.as_deref().unwrap()))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            ("extravascular.absorption_history.lag", "lag = H1"),
+            ("extravascular.absorption_history.lag#2", "lag = H2"),
+            ("extravascular.depot_1.lag", "lag = A"),
+            ("extravascular.depot_2.lag", "lag = B"),
+        ]
+    );
+    let depot = nodes
+        .iter()
+        .find(|n| n.label == "extravascular.depot_1.lag")
+        .unwrap();
+    assert_eq!(
+        depot.details,
+        ["modifies the doses of extravascular that land in depot_1"]
+    );
+    assert_eq!(
+        became["input:extravascular->depot_2"],
+        ["dose_modifier:extravascular.depot_2.lag"]
+    );
+    // One `modify` relation per node into the route's input.
+    assert_eq!(
+        relations
+            .iter()
+            .filter(|r| r.kind == RelationKind::Modify)
+            .count(),
+        4
+    );
+}

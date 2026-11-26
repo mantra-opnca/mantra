@@ -903,9 +903,7 @@ fn network_definitions(
 /// `model` with every network call lowered to a read of a synthetic output definition and those
 /// definitions appended to its individual parameters, the `networks` section removed; and what the
 /// lowering produced, per declared network in declaration order.
-pub(crate) fn lower_networks(
-    model: &ScientificModel,
-) -> Result<(ScientificModel, Vec<CompiledNetwork>)> {
+pub fn lower_networks(model: &ScientificModel) -> Result<(ScientificModel, Vec<CompiledNetwork>)> {
     let mut seen = BTreeSet::new();
     for network in &model.networks {
         if !seen.insert(&network.id) {

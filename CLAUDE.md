@@ -741,7 +741,8 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   a `generic_ode` gives state dependencies and never an inferred flow, an absorption history an
   input relation and never nodes. Issue #334 added, from the same `ModelMap`: `--profile dependency`
   (a second matrix of parameters, effects and covariates by the nodes and relations that read them,
-  `via` individual parameters), `--format tables` (`mantra.model-map-tables/v1alpha2`, flat rows),
+  `via` individual parameters; a network call is followed through its lowered definitions as one
+  step `network:<id>.<output>`, and gives the state dependencies it reads), `--format tables` (`mantra.model-map-tables/v1alpha2`, flat rows),
   tiles of whole columns in compiled order, dose modifiers as nodes (each dose quantity a route
   reads, model- or record-supplied, a `dose_modifier` node `M` with its expression, reads and
   provenance and a `modify` relation `M` into each route's input node, one node per distinct

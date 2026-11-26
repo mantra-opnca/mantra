@@ -8,6 +8,7 @@
 //! value, a model event's switch, a mixture class): those become annotations on the node or
 //! relation, in either profile.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use mantra_model::{Expression, ScientificModel};
@@ -90,7 +91,8 @@ pub struct DependencyRead {
     pub input: String,
     /// The id of the node or relation whose equation reads it.
     pub consumer: String,
-    /// The individual parameters the read passes through, sorted; empty for a direct read.
+    /// The individual parameters the read passes through, sorted; empty for a direct read. A
+    /// network call it passes through is one step, `network:<network>.<output>` (issue #56).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub via: Vec<String>,
 }
@@ -176,6 +178,8 @@ impl Reached {
 pub(super) struct Walk<'a> {
     individuals: BTreeMap<String, Value>,
     declarations: &'a Declarations,
+    /// Per network call being followed, the inner definitions already visited.
+    inner: RefCell<Vec<BTreeSet<String>>>,
 }
 
 const CLOCKS: [&str; 7] = [
@@ -203,6 +207,7 @@ impl<'a> Walk<'a> {
         Self {
             individuals,
             declarations,
+            inner: RefCell::new(Vec::new()),
         }
     }
 
@@ -230,16 +235,43 @@ impl<'a> Walk<'a> {
         }
     }
 
+    /// Follows an individual parameter, recording it as a `via` step. A network call's synthetic
+    /// output definition is one step, `network:<network>.<output>`, and the call's inner
+    /// definitions (input coordinates, units) none: each is followed once per call.
     fn individual(&self, id: &str, via: &mut Vec<String>, out: &mut Reached) {
-        if via.iter().any(|v| v == id) {
-            return;
-        }
         let Some(expression) = self.individuals.get(id) else {
             return;
         };
-        via.push(id.to_string());
-        self.visit(expression, via, out);
-        via.pop();
+        match network_step(id) {
+            None => {
+                if via.iter().any(|v| v == id) {
+                    return;
+                }
+                via.push(id.to_string());
+                self.visit(expression, via, out);
+                via.pop();
+            }
+            Some(Some(step)) => {
+                if via.contains(&step) {
+                    return;
+                }
+                via.push(step);
+                self.inner.borrow_mut().push(BTreeSet::new());
+                self.visit(expression, via, out);
+                self.inner.borrow_mut().pop();
+                via.pop();
+            }
+            Some(None) => {
+                let fresh = self
+                    .inner
+                    .borrow_mut()
+                    .last_mut()
+                    .is_none_or(|seen| seen.insert(id.to_string()));
+                if fresh {
+                    self.visit(expression, via, out);
+                }
+            }
+        }
     }
 
     fn visit(&self, value: &Value, via: &mut Vec<String>, out: &mut Reached) {
@@ -312,6 +344,20 @@ impl<'a> Walk<'a> {
             _ => {}
         }
     }
+}
+
+/// Whether an individual parameter is a network call's synthetic definition (issue #56):
+/// `None` for an authored one; `Some(Some(step))` for a call's output, the `via` step that names
+/// it (`network:<network>.<output>`); `Some(None)` for an inner definition.
+fn network_step(id: &str) -> Option<Option<String>> {
+    if !mantra_model::networks::is_synthetic(&mantra_model::SemanticId(id.to_string())) {
+        return None;
+    }
+    let parts: Vec<&str> = id.split("::").collect();
+    Some(match parts.as_slice() {
+        [_, network, _, "output", output] => Some(format!("network:{network}.{output}")),
+        _ => None,
+    })
 }
 
 fn insert(out: &mut Reached, role: InputRole, id: &str, via: &[String]) {

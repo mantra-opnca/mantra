@@ -201,7 +201,11 @@ syntax tells a transfer from a coincidence of terms. So:
   `generic_ode_flows_not_inferred`;
 - reading the `state` leaves of the derivative itself is every read, because compilation refuses a
   derivative that reaches a state through an individual parameter (a test holds the refusal, so
-  the projection is revisited if it ever goes).
+  the projection is revisited if it ever goes). The one exception is a network call (issue #56):
+  compilation lowers `network(FLUX, [Peripheral, RENAL], RATE)` to a read of a synthetic definition
+  whose definitions read the call's inputs, and the map follows those definitions, so a network in
+  `d(Depot)/dt` that reads `Peripheral` is the dependency `Peripheral -> Depot`. The ledger prints
+  the call as the model wrote it, never its synthetic definition.
 
 ```text
                    | 1   2   3   4   5   6   7   8   9   10  11  12
@@ -319,6 +323,16 @@ The text rendering numbers a node column by its matrix number and a relation col
 id, tiles the matrix as the structural one, and lists the inputs with their details (a parameter's
 role and unit, an effect's block and level, a covariate's declared imputation) and every read with
 its `via`.
+
+A network call is followed through the synthetic definitions compilation lowers it to, to the
+call's inputs (a state, a covariate, an individual parameter) and to every weight the network
+declares as a free parameter. The call is one `via` step, `network:<network>.<output>`, and its
+input coordinates and hidden units none: in the hybrid ODE fixture `RENAL` and each `FLUX_L*`
+weight are read by `state:Central` `via network:FLUX.RATE`, and a network an individual parameter
+calls is a step after that parameter. A frozen (constant) weight is no input. A v1alpha1 map of a
+model with a network, printed before issue #334's rework, holds none of these reads; the migration
+carries what the document says and cannot add them (no committed v1alpha1 fixture has a network),
+so such a map is projected from the model again.
 
 ## Tables
 
@@ -443,6 +457,7 @@ kinds) and holds the invariants on each. Issue #334 added:
 | A dependency matrix the text misprints | the platelet model's matrix read back from the text, whole and tiled |
 | A dose modifier lost or misattributed | the lagged oral ODE's lag is a node with its expression, its individual parameter as `reads` and a `modify` relation in its row and the input's column, the input relation keeping no read of it; the record's amount and bioavailability are nodes with their defaults; the late depot's release window modifies that depot alone and says so, a quantity every landing shares is one node; the platelet model's model-sourced amount and bioavailability; the oral route reads no rate or duration; every modifier's equation is on its ledger line |
 | A modifier that is not a consumer | the lagged oral ODE's lag is the dependency matrix's first column and reads `ALAG` and `ETA_ALAG` through `ALAG_i`; no input relation reads it |
+| A network that hides its reads | the hybrid ODE's `d(Central)/dt` reads `RENAL` and every free weight `via network:FLUX.RATE`, nothing synthetic surfacing; a network added to `d(Depot)/dt` on `Peripheral` gives `state_dependency:Peripheral->Depot`, absent without it; both derivatives print the call as written; a network an individual parameter calls is a step after it |
 | An event or clock drawn as a relation | the rescue rule's dose annotates `input:iv`, a reset annotates exactly its state and adds no relation, a clock-reading readout is annotated, and a clock-reading dose amount annotates its modifier node, not the input relation |
 | A migration that changes a map | every committed v1alpha1 map (`validation/model_map/fixtures/v1alpha1/`), under both profiles, and two fixtures' v1alpha1 tables read to the v1alpha2 map of the same model, field for field; every fixture's map reads back from its JSON and its tables under both profiles |
 | A migration that guesses | an annotation or a dependency read a v1alpha1 input relation's quantities could each carry is refused by name, as are an unknown detail line, a detail on another kind of relation, an unknown version, role, kind or input role, and a map whose relations or reads name what it lacks |
