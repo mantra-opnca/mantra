@@ -27,6 +27,11 @@ use mantra_engine::output_trace::{
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
+/// The optional extension a profile figure records each trace's provenance in (its request hash,
+/// report digest, model and events stamps, fit, probe counts and range, segments, failures,
+/// solver policy, threads and approximations).
+pub const PROFILE_TRACES_CAPABILITY: &str = "observation-profile-traces/v1";
+
 /// The largest declared subject set a profile figure draws by default.
 pub const DEFAULT_MAX_SUBJECTS: usize = 12;
 
@@ -1015,6 +1020,7 @@ pub fn observation_profiles(
 
     // The curves.
     let mut curve_notes = Vec::new();
+    let mut trace_records = Vec::new();
     let mut maxima = SeriesData::new(
         "sampled-grid maximum (not Cmax)",
         SeriesRole::Other,
@@ -1230,20 +1236,33 @@ pub fn observation_profiles(
             "no time probes".to_string()
         };
         let mut note = format!(
-            "{} curve: endpoint_prediction from a {} trace (request {}{}), {range} and \
-             {event_rows} event-row probes over {} subject(s), drawn in {segments_drawn} \
-             segment(s); solver {}",
+            "{} curve: endpoint_prediction of a {} trace (request {}), {range} and \
+             {event_rows} event-row probes over {} subject(s), {segments_drawn} segment(s)",
             curve.word(),
             curve.context(),
-            report.request_hash,
-            trace
-                .digest
-                .as_ref()
-                .map(|d| format!(", report {d}"))
-                .unwrap_or_default(),
+            &report.request_hash[..report.request_hash.len().min(12)],
             request.subjects.len(),
-            serde_json::to_string(&report.provenance.solver).unwrap_or_default(),
         );
+        trace_records.push(serde_json::json!({
+            "curve": curve.word(),
+            "context": curve.context(),
+            "request_hash": report.request_hash,
+            "report_digest": trace.digest,
+            "model_hash": report.model_hash,
+            "event_fingerprint": report.event_fingerprint,
+            "fit": report.provenance.fit,
+            "fit_bundle": trace.fit_bundle,
+            "time_probes": time_rows,
+            "event_probes": event_rows,
+            "time_range": (time_rows > 0).then_some([t_min, t_max]),
+            "segments": segments_drawn,
+            "requested_rows": report.requested_rows,
+            "failed_rows": report.failed_rows,
+            "failed_subjects": report.failed_subjects,
+            "solver": report.provenance.solver,
+            "threads": report.provenance.threads,
+            "approximations": report.provenance.approximations,
+        }));
         if !report.provenance.approximations.is_empty() {
             note.push_str(&format!(
                 "; approximations: {}",
@@ -1362,6 +1381,32 @@ pub fn observation_profiles(
         }
     }
 
+    // -- a subject a trace failed: named in each of its panels, where no curve is drawn
+    if figure.facet.is_some() {
+        for (curve, report) in &reports {
+            for failure in report
+                .failures
+                .iter()
+                .filter(|f| request.subjects.contains(&f.subject))
+            {
+                for panel in figure
+                    .panels()
+                    .into_iter()
+                    .filter(|p| p.level_of("subject").is_none_or(|s| s == failure.subject))
+                {
+                    figure.panel_notes.push(PanelNote {
+                        panel,
+                        text: format!(
+                            "no {} curve for {}: it failed in the trace",
+                            curve.word(),
+                            failure.subject
+                        ),
+                    });
+                }
+            }
+        }
+    }
+
     // -- annotations: declared time-invariant covariates
     for id in &request.annotate {
         if sources.events.series.iter().any(|s| s.id == *id) {
@@ -1470,6 +1515,13 @@ pub fn observation_profiles(
             ),
         });
     }
+    // Each trace's whole provenance, for a reader of the figure: optional, so a reader that does
+    // not know it draws the figure all the same.
+    figure.extensions.push(crate::Extension {
+        capability: PROFILE_TRACES_CAPABILITY.into(),
+        required: false,
+        payload: serde_json::json!({ "traces": trace_records }),
+    });
     figure.provenance.model_id = Some(first.model_id.0.clone());
     figure.provenance.model_semantic_hash = Some(first.model_hash.clone());
     figure.provenance.events_fingerprint = Some(sources.events_fingerprint.to_string());
@@ -1838,6 +1890,16 @@ mod tests {
             curve.column("context").unwrap().values.text_at(0),
             Some("typical_for_subject")
         );
+        // Each trace's provenance is an optional extension: a reader that does not know it still
+        // draws the figure.
+        let extension = &figure.extensions[0];
+        assert_eq!(extension.capability, PROFILE_TRACES_CAPABILITY);
+        assert!(!extension.required);
+        let trace = &extension.payload["traces"][0];
+        assert_eq!(trace["context"], "typical_for_subject");
+        assert_eq!(trace["time_probes"], 1);
+        assert_eq!(trace["time_range"], json!([1.0, 1.0]));
+        assert!(figure.problems(&[]).is_empty());
     }
 
     #[test]

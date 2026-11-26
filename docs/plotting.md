@@ -337,10 +337,12 @@ traces, the diagnostics report and the figure must be of one model hash (the fit
 traces of the given events' fingerprint, and of one fit (bundle id or estimates digest where they name
 one); a subject or endpoint a trace lacks, a curve requested without its trace (by default both are) and
 a trace for a curve not requested are named errors, never a substitution. A subject that failed in a
-trace keeps its rows, every one `failed`, and its failure is named. The figure's notes record each
-curve's context, request hash and report digest, its grid bounds and probe count, segments, solver
-policy and approximations; the provenance records the model hash, events fingerprint, objective and
-every source by digest. Each curve table keeps `context`, `segment_group`, `origin` (`time_probe` or `event_probe`;
+trace keeps its rows, every one `failed`, and its failure is named. The figure's notes name each
+curve's context, its request (by the hash's first twelve characters), grid bounds, probe count,
+segments and approximations; the optional extension `observation-profile-traces/v1` records each
+trace whole (request hash, report digest, model and events stamps, the fit it names, probe counts
+and range, segments, failed rows and subjects, solver policy, threads, approximations); the
+provenance records the model hash, events fingerprint, objective and every source by digest. Each curve table keeps `context`, `segment_group`, `origin` (`time_probe` or `event_probe`;
 observations and fitted-record points are `record`), `side`, `requested_row`, `status`, `segment` and
 `event_kind` beside the record identity columns, so the exported figure is the exact plotted table.
 
