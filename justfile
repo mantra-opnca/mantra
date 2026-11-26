@@ -67,6 +67,8 @@ check:
     python3 validation/scripts/test_code_harmonization_census.py
     python3 validation/scripts/code_harmonization_census.py . --check
     python3 validation/scripts/run_validation.py . --check-plan
+    # Every example the validation recipe or a script names exists (the prologue's own check).
+    python3 validation/scripts/build_validation_examples.py . --list > /dev/null
     just check-renders
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace --lib --bins --tests

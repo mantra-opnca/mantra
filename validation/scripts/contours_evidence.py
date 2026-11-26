@@ -18,7 +18,7 @@ and PNG pixels sampled inside the bands and the field equal to the same colours.
 gallery under `validation/contours/assets/`, and fails on any claim the README makes that the run
 does not hold.
 
-    python3 validation/scripts/contours_evidence.py [ROOT] [--binary PATH] [--example PATH]
+    python3 validation/scripts/contours_evidence.py [ROOT] [--binary <path>] [--example <path>]
 """
 
 import argparse
