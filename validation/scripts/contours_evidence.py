@@ -844,7 +844,7 @@ def main():
         old.unlink()
     fx = fixtures()
     for f in fx:
-        (layer / "fixtures" / f"{f['name']}.grid.json").write_text(json.dumps(f, indent=1) + "\n")
+        (layer / "fixtures" / f"{f['name']}.grid.json").write_bytes((json.dumps(f, indent=1) + "\n").encode())
     run(args.example, str(layer / "fixtures"), str(layer / "figures"))
     builds = {b["id"]: b for b in json.loads((layer / "figures" / "builds.json").read_text())}
     (layer / "figures" / "builds.json").unlink()
@@ -919,7 +919,7 @@ def main():
         "dpi": DPI,
     }
     evidence_provenance.stamp(report, root)
-    (layer / "reports" / "contours.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    (layer / "reports" / "contours.json").write_bytes((json.dumps(report, indent=2, sort_keys=True) + "\n").encode())
     if failures:
         raise SystemExit("contour evidence:\n  " + "\n  ".join(failures))
     print(f"contour evidence: {len(records)} figures, {len(refusals)} refusals, all checks hold")
