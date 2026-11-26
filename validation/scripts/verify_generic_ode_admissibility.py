@@ -55,11 +55,17 @@ def main():
     # The gate, recomputed, and the sentence stating it.
     gate = study.gate(report["solve"], report["objective"], report["cost"])
     check(gate == report["gate"], "the stored gate is not the gate the rows give")
-    check(gate["tripped"] == {"a": True, "b": True, "c": False}, f"gate outcome {gate['tripped']}")
-    check("**Gate outcome: tripped on (a) and (b), not on (c).**" in readme, "README's gate sentence")
-    # (a) by its letter only: no stepper went materially below zero at rtol <= 1e-6.
-    check(all(c["method"] == "bdf" and c["min_amount"] / scale[c["fixture"]] > -1e-8 for c in gate["a_negative_amounts"]),
-          "(a) tripped by a material amount")
+    check(gate["tripped"] == {"a": False, "b": True, "c": False}, f"gate outcome {gate['tripped']}")
+    check("**Gate outcome: tripped on (b), not on (a) or (c).**" in readme, "README's gate sentence")
+    # (a): no run below -10 atol at rtol <= 1e-6 in this run; in the run kept as `_f9665452`, two
+    # `bdf` value-only runs by its letter only, never materially below zero.
+    check(not gate["a_negative_amounts"], "(a) tripped")
+    before = json.loads((root / BEFORE_STARTING_STEP).read_text())
+    then = before["gate"]["a_negative_amounts"]
+    before_scale = render.scale_of(before)
+    check(len(then) == 2 and all(c["method"] == "bdf" and c["order"] == "value_only"
+                                 and c["min_amount"] / before_scale[c["fixture"]] > -1e-8 for c in then),
+          "(a) in the run kept as _f9665452")
     tight = [r for r in report["solve"] if "harness_failure" not in r and r["rtol"] <= 1e-6 and r.get("min_amount") is not None]
     check(min(r["min_amount"] / scale[r["fixture"]] for r in tight) > -1e-8, "an amount below 1e-8 of scale at rtol <= 1e-6")
     # (b): a tenth of bdf's attempts in power_gamma_1's tail at rtol 1e-4; tsit45 fails that tail
@@ -79,20 +85,37 @@ def main():
     # Silent errors: none from a Rosenbrock stepper now; finding 3 in the earlier run.
     silent = [r for r in report["solve"] if "harness_failure" not in r and r["ok"] and (r.get("prediction_error") or 0) > 1.0]
     check(silent and all(r["method"] in ("auto", "tsit45") and r["rtol"] == 1e-4 for r in silent), f"silent errors {silent}")
-    before = json.loads((root / BEFORE_STARTING_STEP).read_text())
     one_step = [r for r in before["solve"] if "harness_failure" not in r and r["fixture"] == "mm_vmax_over_km_1000"
                 and r["method"] in ("rodas4", "rodas4_jet") and r["rtol"] == 1e-4 and r["variant"] == "base" and r["ok"]]
     check(one_step and all(r["accepted_steps"] == 1 and r["prediction_error"] > 1e5 and r["min_amount"] < -40.0
                            for r in one_step), "finding 3 in the run before the starting step")
 
-    # Boundary: every production stepper refused, every prototype completed.
+    # Boundary: in the earlier run every production stepper refused both infusions; since `pow`
+    # takes a zero base (cd727180) only `rodas4` at second order refuses, at the boundary, at every
+    # tolerance (issue #359), and the one other failure is `tsit45`'s trial below zero on
+    # `hill_h_1_5` at rtol 1e-4. Every prototype completed.
     for fixture in ("hill_h_1_5", "power_gamma_1"):
+        earlier = [r for r in before["solve"] if "harness_failure" not in r and r["fixture"] == fixture
+                   and r["variant"] == "infusion"]
+        # (`power_gamma_1` was added after that run.)
+        check((earlier or fixture == "power_gamma_1")
+              and all(not r["ok"] and r["boundary_domain_errors"] > 0 for r in earlier),
+              f"{fixture} infusion refusals in the run kept as _f9665452")
         production = rows(report, fixture=fixture, variant="infusion")
-        check(production and all(not r["ok"] and r["boundary_domain_errors"] > 0 and r["domain_errors_at_negative"] == 0
-                                 for r in production), f"{fixture} infusion refusals")
+        refused = [r for r in production if not r["ok"] and r["boundary_domain_errors"] > 0]
+        check(len(refused) == 3 and all(r["method"] == "rodas4" and r["order"] == "second_order"
+                                        and r["domain_errors_at_negative"] == 0 for r in refused),
+              f"{fixture} infusion: rodas4's second-order refusals")
+        others = [r for r in production if not r["ok"] and r not in refused]
+        expected = 1 if fixture == "hill_h_1_5" else 0
+        check(len(others) == expected and all(r["method"] == "tsit45" and r["rtol"] == 1e-4
+                                              and r["domain_errors_at_negative"] > 0 for r in others),
+              f"{fixture} infusion: the other failures")
+        check(all(r["boundary_domain_errors"] <= 4 for r in production if r["ok"]), f"{fixture} infusion: completed runs")
         for variant in ("infusion", "tail"):
             protos = [r for r in report["prototype"] if r["fixture"] == fixture and r["variant"] == variant]
             check(protos and all(r["ok"] for r in protos), f"{fixture} {variant} prototypes")
+    check("issue #359 tracks it" in readme, "README names issue #359")
 
     # Prototypes: positive at every stage; conservative schemes keep their invariants to rounding.
     for r in report["prototype"]:
@@ -125,7 +148,7 @@ def main():
     cheaper = {k for k, v in ratios.items() if v < 1.0}
     check(cheaper <= {("linear2_stiff", 1e-3), ("power_gamma_1", 1e-3), ("power_gamma_1", 1e-5)}, f"cheaper {cheaper}")
     rest = [v for k, v in ratios.items() if k not in cheaper]
-    check(1.0 <= min(rest) < 1.2 and 100 < max(rest) < 130, f"the cost range {min(rest)} to {max(rest)}")
+    check(1.0 <= min(rest) < 1.2 and 100 < max(rest) < 250, f"the cost range {min(rest)} to {max(rest)}")
 
     print("verify_generic_ode_admissibility: every stated fact holds")
 

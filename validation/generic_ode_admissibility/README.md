@@ -12,7 +12,7 @@ gate said. This is ODE state-space structure; nothing here concerns the Fisher m
 parameter manifold.
 
 <!-- generated:provenance:begin -->
-Report computed at `ab7cb5b7b7eb8f5aaa82206ea5645b95a96bc8b3` (working tree dirty: false), 6 concurrent requests; `validation/generic_ode_admissibility/reports/generic_ode_admissibility.json`.
+Report computed at `3074d0d69201a2109281a6226888ba20beddca61` (working tree dirty: false), 7 concurrent requests; `validation/generic_ode_admissibility/reports/generic_ode_admissibility.json`.
 <!-- generated:provenance:end -->
 
 The run before the Rosenbrock starting-step fix (finding 3 below) is kept as
@@ -67,14 +67,14 @@ this page could derive and test (`mprk.rs`).
 <!-- generated:oracle:begin -->
 | fixture | Radau oracle vs closed form, max error / scale | twin vs compiled right-hand side, max relative difference | TMDD lifted pair, max difference |
 |---|---:|---:|---:|
-| `linear2` | 9.9e-16 | 1.9e-14 | 0 |
+| `linear2` | 5.0e-16 | 1.9e-14 | 0 |
 | `linear2_stiff` | 6.7e-13 | 3.7e-15 | 0 |
 | `mm_vmax_over_km_1` | 1.1e-15 | 0 | 0 |
-| `mm_vmax_over_km_10` | 7.1e-16 | 0 | 0 |
-| `mm_vmax_over_km_100` | 2.1e-15 | 0 | 0 |
-| `mm_vmax_over_km_1000` | 9.9e-16 | 0 | 0 |
-| `hill_h_1_5` | (no closed form) | 2.6e-15 | 0 |
-| `power_gamma_1` | 4.3e-15 | 8.7e-16 | 0 |
+| `mm_vmax_over_km_10` | 8.5e-16 | 0 | 0 |
+| `mm_vmax_over_km_100` | 1.4e-15 | 0 | 0 |
+| `mm_vmax_over_km_1000` | 2.6e-15 | 0 | 0 |
+| `hill_h_1_5` | (no closed form) | 2.5e-15 | 0 |
+| `power_gamma_1` | 4.0e-15 | 8.7e-16 | 0 |
 | `tmdd_kon_0.03` | (no closed form) | 5.7e-15 | 0 |
 | `tmdd_kon_1` | (no closed form) | 7.7e-14 | 0 |
 | `tmdd_kon_10` | (no closed form) | 7.1e-14 | 0 |
@@ -86,17 +86,18 @@ this page could derive and test (`mprk.rs`).
 <!-- generated:gate:begin -->
 | criterion | outcome | runs | fixture/stepper |
 |---|---|---:|---|
-| (a) an accepted or written-out amount below -10 atol at rtol <= 1e-6 | **tripped** | 2 | `mm_vmax_over_km_100`/bdf, `mm_vmax_over_km_1000`/bdf |
-| (b) a failed solve at a valid coordinate whose trial left the domain at a negative amount | **tripped** | 14 | `hill_h_1_5`/tsit45, `power_gamma_1`/tsit45 |
+| (a) an accepted or written-out amount below -10 atol at rtol <= 1e-6 | no | 0 |  |
+| (b) a failed solve at a valid coordinate whose trial left the domain at a negative amount | **tripped** | 15 | `hill_h_1_5`/tsit45, `power_gamma_1`/tsit45 |
 | (b) domain errors at negative amounts >= 5% of step attempts | **tripped** | 26 | `hill_h_1_5`/tsit45, `power_gamma_1`/auto, `power_gamma_1`/bdf, `power_gamma_1`/esdirk34, `power_gamma_1`/rodas4, `power_gamma_1`/rodas4_jet |
 | (b) a population run with failed subjects in which a trial left the domain | **tripped** | 6 | `hill_h_1_5`/tsit45, `power_gamma_1`/tsit45 |
 | (c) a loose-tolerance run good and cheap enough to want, refused by (a) or (b) | no | 0 |  |
 <!-- generated:gate:end -->
 
-**Gate outcome: tripped on (a) and (b), not on (c).** Read against what tripped it:
+**Gate outcome: tripped on (b), not on (a) or (c).** The earlier runs tripped it on (a) too, by its
+letter only (below); one trip was enough for phase 1 either way. Read against what tripped it:
 
 <!-- generated:gate_a:begin -->
-- **(a)** trips by its letter on 2 `bdf` value-only runs, whose smallest amounts are `mm_vmax_over_km_100` eta+5, rtol 1e-6 (1.1e-9 of the scale) and `mm_vmax_over_km_1000` base, rtol 1e-10 (1.1e-13 of the scale). No stepper put an amount materially below zero at rtol 1e-6 or tighter: the smallest over every run is -1.1e-9 of the scale (`bdf`, `mm_vmax_over_km_100` eta+5).
+- **(a)** does not trip: no run put an amount below -10 atol at rtol 1e-6 or tighter, and the smallest over every run is -1.9e-10 of the scale (`auto`, `mm_vmax_over_km_1000` dense). The run kept as `_f9665452` tripped it by its letter on 2 `bdf` value-only runs, whose smallest amounts were `mm_vmax_over_km_100` eta+5, rtol 1e-6 (1.1e-9 of the scale) and `mm_vmax_over_km_1000` base, rtol 1e-10 (1.1e-13 of the scale).
 <!-- generated:gate_a:end -->
 - **(b)** trips on substance. A right-hand side undefined below zero (`pow`) is evaluated there by
   every stepper: in `power_gamma_1`'s quiet tail at rtol 1e-4, a tenth of `bdf`'s step attempts
@@ -113,23 +114,23 @@ this page could derive and test (`mprk.rs`).
 <!-- generated:admissibility:begin -->
 | stepper | runs at rtol <= 1e-6 | below -10 atol | smallest amount / scale | where | below -10 atol at 1e-4, 1e-5 | smallest amount / scale | where |
 |---|---:|---:|---:|---|---:|---:|---|
-| bdf | 520 | 2 | -1.1e-9 | `mm_vmax_over_km_100` eta+5, value_only, rtol 1e-6 | 1 | -1.1e-7 | `mm_vmax_over_km_1000` multidose, value_only, rtol 1e-4 |
-| auto | 520 | 0 | -1.9e-10 | `mm_vmax_over_km_1000` dense, value_only, rtol 1e-6 | 1 | -4.9e1 | `mm_vmax_over_km_100` multidose, value_only, rtol 1e-4 |
-| tsit45 | 520 | 0 | -1.9e-10 | `mm_vmax_over_km_1000` dense, value_only, rtol 1e-6 | 1 | -4.9e1 | `mm_vmax_over_km_100` multidose, value_only, rtol 1e-4 |
-| esdirk34 | 520 | 0 | -1.6e-12 | `mm_vmax_over_km_100` base, value_only, rtol 1e-6 | 0 | -3.1e-10 | `mm_vmax_over_km_1000` multidose, value_only, rtol 1e-4 |
-| rodas4 | 508 | 0 | -4.8e-13 | `mm_vmax_over_km_100` dense, value_only, rtol 1e-6 | 0 | -5.1e-11 | `mm_vmax_over_km_100` dense, second_order, rtol 1e-4 |
-| rodas4_jet | 296 | 0 | -4.8e-13 | `mm_vmax_over_km_100` dense, second_order, rtol 1e-6 | 0 | -5.1e-11 | `mm_vmax_over_km_100` dense, second_order, rtol 1e-4 |
+| bdf | 528 | 0 | -4.3e-11 | `mm_vmax_over_km_1000` multidose, value_only, rtol 1e-6 | 0 | -6.7e-9 | `mm_vmax_over_km_1000` multidose, value_only, rtol 1e-4 |
+| auto | 528 | 0 | -1.9e-10 | `mm_vmax_over_km_1000` dense, value_only, rtol 1e-6 | 1 | -4.9e1 | `mm_vmax_over_km_100` multidose, value_only, rtol 1e-4 |
+| tsit45 | 528 | 0 | -1.9e-10 | `mm_vmax_over_km_1000` dense, value_only, rtol 1e-6 | 1 | -4.9e1 | `mm_vmax_over_km_100` multidose, value_only, rtol 1e-4 |
+| esdirk34 | 528 | 0 | -1.6e-12 | `mm_vmax_over_km_100` base, value_only, rtol 1e-6 | 0 | -3.1e-10 | `mm_vmax_over_km_1000` multidose, value_only, rtol 1e-4 |
+| rodas4 | 512 | 0 | -4.8e-13 | `mm_vmax_over_km_100` dense, value_only, rtol 1e-6 | 0 | -5.1e-11 | `mm_vmax_over_km_100` dense, second_order, rtol 1e-4 |
+| rodas4_jet | 300 | 0 | -4.8e-13 | `mm_vmax_over_km_100` dense, second_order, rtol 1e-6 | 0 | -5.1e-11 | `mm_vmax_over_km_100` dense, second_order, rtol 1e-4 |
 <!-- generated:admissibility:end -->
 
 <!-- generated:domain:begin -->
 | stepper | runs | runs whose trial left the domain at a negative amount | such evaluations | runs refused at an admissible point | failed runs | failures by kind | smallest amount at any evaluation point / scale |
 |---|---:|---:|---:|---:|---:|---|---:|
-| bdf | 816 | 11 | 70 | 12 | 12 | minimum_step_size_reached 12 | -4.5e-2 |
-| auto | 816 | 20 | 91 | 12 | 12 | minimum_step_size_reached 12 | -2.9e6 |
-| tsit45 | 816 | 20 | 20 | 12 | 109 | non_finite_state 32, step_budget_exceeded 77 | -1.9e2 |
-| esdirk34 | 816 | 11 | 192 | 12 | 18 | minimum_step_size_reached 12, step_budget_exceeded 6 | -1.8e-1 |
-| rodas4 | 796 | 10 | 64 | 12 | 15 | minimum_step_size_reached 12, step_budget_exceeded 3 | -3.3e-1 |
-| rodas4_jet | 468 | 5 | 32 | 6 | 9 | minimum_step_size_reached 6, step_budget_exceeded 3 | -3.3e-1 |
+| bdf | 816 | 11 | 70 | 6 | 0 |  | -4.5e-2 |
+| auto | 816 | 21 | 92 | 0 | 0 |  | -6.3e6 |
+| tsit45 | 816 | 21 | 21 | 0 | 98 | non_finite_state 21, step_budget_exceeded 77 | -1.9e2 |
+| esdirk34 | 816 | 11 | 194 | 0 | 6 | step_budget_exceeded 6 | -1.8e-1 |
+| rodas4 | 796 | 10 | 64 | 6 | 9 | minimum_step_size_reached 6, step_budget_exceeded 3 | -3.3e-1 |
+| rodas4_jet | 468 | 5 | 32 | 0 | 3 | step_budget_exceeded 3 | -3.3e-1 |
 <!-- generated:domain:end -->
 
 ![The smallest amount each stepper reached, by rtol](assets/admissibility-min-amount.png)
@@ -140,12 +141,12 @@ over 100% with a negative amount, of the runs that returned):
 <!-- generated:silent:begin -->
 | stepper | rtol 1e-4 | rtol 1e-5 | rtol 1e-6 | rtol 1e-8 | rtol 1e-10 |
 |---|---:|---:|---:|---:|---:|
-| bdf | 11 / 0 / 0 of 236 | 0 / 0 / 0 of 48 | 0 / 0 / 0 of 236 | 0 / 0 / 0 of 236 | 0 / 0 / 0 of 48 |
-| auto | 16 / 1 / 1 of 236 | 0 / 0 / 0 of 48 | 0 / 0 / 0 of 236 | 0 / 0 / 0 of 236 | 0 / 0 / 0 of 48 |
-| tsit45 | 11 / 1 / 1 of 200 | 0 / 0 / 0 of 45 | 0 / 0 / 0 of 209 | 0 / 0 / 0 of 210 | 0 / 0 / 0 of 43 |
-| esdirk34 | 3 / 0 / 0 of 236 | 0 / 0 / 0 of 48 | 0 / 0 / 0 of 236 | 0 / 0 / 0 of 236 | 0 / 0 / 0 of 42 |
-| rodas4 | 0 / 0 / 0 of 232 | 0 / 0 / 0 of 44 | 0 / 0 / 0 of 232 | 0 / 0 / 0 of 232 | 0 / 0 / 0 of 41 |
-| rodas4_jet | 0 / 0 / 0 of 130 | 0 / 0 / 0 of 36 | 0 / 0 / 0 of 130 | 0 / 0 / 0 of 130 | 0 / 0 / 0 of 33 |
+| bdf | 6 / 0 / 0 of 240 | 0 / 0 / 0 of 48 | 0 / 0 / 0 of 240 | 0 / 0 / 0 of 240 | 0 / 0 / 0 of 48 |
+| auto | 14 / 1 / 1 of 240 | 0 / 0 / 0 of 48 | 0 / 0 / 0 of 240 | 0 / 0 / 0 of 240 | 0 / 0 / 0 of 48 |
+| tsit45 | 11 / 1 / 1 of 203 | 0 / 0 / 0 of 45 | 0 / 0 / 0 of 213 | 0 / 0 / 0 of 214 | 0 / 0 / 0 of 43 |
+| esdirk34 | 3 / 0 / 0 of 240 | 0 / 0 / 0 of 48 | 0 / 0 / 0 of 240 | 0 / 0 / 0 of 240 | 0 / 0 / 0 of 42 |
+| rodas4 | 0 / 0 / 0 of 234 | 0 / 0 / 0 of 44 | 0 / 0 / 0 of 234 | 0 / 0 / 0 of 234 | 0 / 0 / 0 of 41 |
+| rodas4_jet | 0 / 0 / 0 of 132 | 0 / 0 / 0 of 36 | 0 / 0 / 0 of 132 | 0 / 0 / 0 of 132 | 0 / 0 / 0 of 33 |
 <!-- generated:silent:end -->
 
 <!-- generated:silent_cases:begin -->
@@ -155,23 +156,29 @@ over 100% with a negative amount, of the runs that returned):
 | `mm_vmax_over_km_100` | multidose | tsit45 | value_only | 1e-4 | 4.9e7 | -4.9e1 | 331 | 2212 |
 <!-- generated:silent_cases:end -->
 
-**Scenarios no production stepper could run**, because the right-hand side is undefined at an
-admissible point (an infusion into an empty compartment under `pow`), and what the prototypes did:
+**Scenarios a production stepper refused at an admissible point** (an infusion into an empty
+compartment under `pow`), and what the prototypes did:
 
 <!-- generated:boundary:begin -->
 | fixture | scenario | production steppers refused | prototype runs completed | best prototype error |
 |---|---|---:|---:|---:|
-| `hill_h_1_5` | infusion | 6/6 | 25/25 | 2.0e-8 |
-| `power_gamma_1` | infusion | 6/6 | 25/25 | 1.3e-12 |
+| `hill_h_1_5` | infusion | 1/6 | 25/25 | 2.0e-8 |
+| `power_gamma_1` | infusion | 1/6 | 25/25 | 1.3e-12 |
 <!-- generated:boundary:end -->
 
-These refusals were the grammar's, not the steppers': `pow` refused a zero base for any exponent,
-against its own boundary rule (`docs/model-ir.md`: a domain error only where the value is
-undefined). Since `cd727180` a zero base with a positive exponent has the value 0 and its
-one-sided derivatives, exactly zero where the amount and its sensitivities all are, and the
-production steppers run both scenarios at every order
-(`an_infusion_into_an_empty_compartment_through_pow_runs_at_every_order`); the table is this
-run's.
+In the earlier runs every production stepper refused both scenarios, and those refusals were the
+grammar's, not the steppers': `pow` refused a zero base for any exponent, against its own boundary
+rule (`docs/model-ir.md`: a domain error only where the value is undefined). Since `cd727180` a zero
+base with a positive exponent has the value 0 and its one-sided derivatives, exactly zero where the
+amount and its sensitivities all are, and the default steppers run both scenarios at every order
+(`an_infusion_into_an_empty_compartment_through_pow_runs_at_every_order`). In this run five of the
+six run both at both orders studied (`tsit45`'s one failure there, `hill_h_1_5` at rtol 1e-4, is a
+trial below zero, gate (b)'s, not a refusal at the boundary). The one left is `rodas4` at second
+order: its solve evaluates the right-hand side outside its domain 180 (`hill_h_1_5`) and 108
+(`power_gamma_1`) times at the start, where the amount is zero, and its step size underflows there
+at every tolerance, where `bdf` meets 3 or 4 such evaluations and steps past them and `rodas4_jet`
+none. For `x^p` with `1 < p < 2` the second derivative is unbounded at zero, which the second-order
+system's Jacobian reads; issue #359 tracks it.
 
 **Population objective** (12 subjects; gap to `bdf` at 1e-12; failed subjects over the zero and
 `±4 SD` starts; evaluations at a negative amount):
@@ -179,78 +186,78 @@ run's.
 <!-- generated:objective:begin -->
 | fixture | stepper | objective gap 1e-4 | failed subjects 1e-4 | domain errors at negative amounts 1e-4 | objective gap 1e-6 | failed subjects 1e-6 | domain errors at negative amounts 1e-6 | objective gap 1e-8 | failed subjects 1e-8 | domain errors at negative amounts 1e-8 |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `linear2` | bdf | 7.6e-2 | 0 |  | 1.2e-3 | 0 |  | 2.2e-5 | 0 |  |
+| `linear2` | bdf | 3.5e-2 | 0 |  | 1.3e-3 | 0 |  | 2.5e-5 | 0 |  |
 | `linear2` | auto | 1.3e-3 | 0 |  | 2.0e-4 | 0 |  | 3.7e-7 | 0 |  |
 | `linear2` | tsit45 | 1.3e-3 | 0 |  | 2.0e-4 | 0 |  | 3.7e-7 | 0 |  |
 | `linear2` | esdirk34 | 1.0e-1 | 0 |  | 3.4e-3 | 0 |  | 1.2e-4 | 0 |  |
-| `linear2` | rodas4 | 1.7e-2 | 0 |  | 1.8e-5 | 0 |  | 2.0e-7 | 0 |  |
-| `linear2` | rodas4_jet | 1.7e-2 | 0 |  | 3.8e-4 | 0 |  | 1.0e-6 | 0 |  |
-| `linear2_stiff` | bdf | 2.0e-4 | 0 |  | 2.8e-7 | 0 |  | 4.6e-7 | 0 |  |
-| `linear2_stiff` | auto | 2.0e-4 | 0 |  | 2.8e-7 | 0 |  | 4.6e-7 | 0 |  |
+| `linear2` | rodas4 | 1.7e-2 | 0 |  | 1.2e-4 | 0 |  | 3.7e-7 | 0 |  |
+| `linear2` | rodas4_jet | 1.7e-2 | 0 |  | 1.6e-4 | 0 |  | 2.5e-6 | 0 |  |
+| `linear2_stiff` | bdf | 2.0e-4 | 0 |  | 5.1e-6 | 0 |  | 5.3e-7 | 0 |  |
+| `linear2_stiff` | auto | 2.0e-4 | 0 |  | 5.1e-6 | 0 |  | 5.3e-7 | 0 |  |
 | `linear2_stiff` | tsit45 |  | 36/36 |  |  | 36/36 |  |  | 36/36 |  |
 | `linear2_stiff` | esdirk34 | 2.7e-3 | 0 |  | 9.5e-5 | 0 |  | 3.5e-6 | 0 |  |
-| `linear2_stiff` | rodas4 | 8.5e-4 | 0 |  | 1.0e-4 | 0 |  | 1.3e-5 | 0 |  |
-| `linear2_stiff` | rodas4_jet | 7.0e-4 | 0 |  | 1.2e-4 | 0 |  | 5.0e-6 | 0 |  |
-| `mm_vmax_over_km_1` | bdf | 4.1e-2 | 0 |  | 3.5e-5 | 0 |  | 2.3e-6 | 0 |  |
+| `linear2_stiff` | rodas4 | 6.7e-4 | 0 |  | 3.0e-4 | 0 |  | 2.7e-6 | 0 |  |
+| `linear2_stiff` | rodas4_jet | 6.5e-4 | 0 |  | 3.8e-4 | 0 |  | 8.3e-6 | 0 |  |
+| `mm_vmax_over_km_1` | bdf | 2.9e-2 | 0 |  | 1.5e-4 | 0 |  | 3.0e-6 | 0 |  |
 | `mm_vmax_over_km_1` | auto | 1.5e-2 | 0 |  | 9.0e-5 | 0 |  | 1.8e-6 | 0 |  |
 | `mm_vmax_over_km_1` | tsit45 | 1.5e-2 | 0 |  | 9.0e-5 | 0 |  | 1.8e-6 | 0 |  |
 | `mm_vmax_over_km_1` | esdirk34 | 8.0e-3 | 0 |  | 1.6e-5 | 0 |  | 2.4e-7 | 0 |  |
-| `mm_vmax_over_km_1` | rodas4 | 2.2e-1 | 0 |  | 6.4e-4 | 0 |  | 4.9e-6 | 0 |  |
-| `mm_vmax_over_km_1` | rodas4_jet | 2.2e-1 | 0 |  | 6.4e-4 | 0 |  | 5.6e-6 | 0 |  |
-| `mm_vmax_over_km_10` | bdf | 2.1e-3 | 0 |  | 2.2e-4 | 0 |  | 7.8e-6 | 0 |  |
+| `mm_vmax_over_km_1` | rodas4 | 2.2e-1 | 0 |  | 6.4e-4 | 0 |  | 5.1e-6 | 0 |  |
+| `mm_vmax_over_km_1` | rodas4_jet | 2.2e-1 | 0 |  | 6.4e-4 | 0 |  | 5.3e-6 | 0 |  |
+| `mm_vmax_over_km_10` | bdf | 1.8e-3 | 0 |  | 2.5e-4 | 0 |  | 7.9e-6 | 0 |  |
 | `mm_vmax_over_km_10` | auto | 2.1e-3 | 0 |  | 1.1e-4 | 0 |  | 9.9e-7 | 0 |  |
 | `mm_vmax_over_km_10` | tsit45 | 2.1e-3 | 0 |  | 1.1e-4 | 0 |  | 9.9e-7 | 0 |  |
 | `mm_vmax_over_km_10` | esdirk34 | 1.4e-2 | 0 |  | 4.1e-4 | 0 |  | 1.1e-5 | 0 |  |
-| `mm_vmax_over_km_10` | rodas4 | 1.4e-1 | 0 |  | 2.1e-4 | 0 |  | 3.9e-6 | 0 |  |
-| `mm_vmax_over_km_10` | rodas4_jet | 1.4e-1 | 0 |  | 2.1e-4 | 0 |  | 4.1e-6 | 0 |  |
+| `mm_vmax_over_km_10` | rodas4 | 1.4e-1 | 0 |  | 2.1e-4 | 0 |  | 4.3e-6 | 0 |  |
+| `mm_vmax_over_km_10` | rodas4_jet | 1.4e-1 | 0 |  | 2.1e-4 | 0 |  | 4.4e-6 | 0 |  |
 | `mm_vmax_over_km_100` | bdf | 2.5e-3 | 0 |  | 7.7e-5 | 0 |  | 5.6e-6 | 0 |  |
 | `mm_vmax_over_km_100` | auto | 4.7e-4 | 0 |  | 3.7e-5 | 0 |  | 6.6e-7 | 0 |  |
 | `mm_vmax_over_km_100` | tsit45 | 4.7e-4 | 0 |  | 3.7e-5 | 0 |  | 6.6e-7 | 0 |  |
 | `mm_vmax_over_km_100` | esdirk34 | 6.5e-3 | 0 |  | 1.7e-4 | 0 |  | 4.9e-6 | 0 |  |
-| `mm_vmax_over_km_100` | rodas4 | 1.2e-1 | 0 |  | 1.0e-3 | 0 |  | 1.7e-6 | 0 |  |
-| `mm_vmax_over_km_100` | rodas4_jet | 1.2e-1 | 0 |  | 1.0e-3 | 0 |  | 1.6e-6 | 0 |  |
+| `mm_vmax_over_km_100` | rodas4 | 1.2e-1 | 0 |  | 1.0e-3 | 0 |  | 5.0e-6 | 0 |  |
+| `mm_vmax_over_km_100` | rodas4_jet | 1.2e-1 | 0 |  | 1.1e-3 | 0 |  | 3.7e-8 | 0 |  |
 | `mm_vmax_over_km_1000` | bdf | 1.2e-3 | 0 |  | 1.0e-5 | 0 |  | 3.3e-6 | 0 |  |
 | `mm_vmax_over_km_1000` | auto | 9.5e-5 | 0 |  | 1.1e-5 | 0 |  | 8.1e-8 | 0 |  |
 | `mm_vmax_over_km_1000` | tsit45 | 9.5e-5 | 0 |  | 1.1e-5 | 0 |  | 8.1e-8 | 0 |  |
 | `mm_vmax_over_km_1000` | esdirk34 | 8.6e-4 | 0 |  | 1.2e-4 | 0 |  | 3.2e-6 | 0 |  |
-| `mm_vmax_over_km_1000` | rodas4 | 1.7e-1 | 0 |  | 8.2e-4 | 0 |  | 6.9e-6 | 0 |  |
-| `mm_vmax_over_km_1000` | rodas4_jet | 1.7e-1 | 0 |  | 8.2e-4 | 0 |  | 3.7e-6 | 0 |  |
+| `mm_vmax_over_km_1000` | rodas4 | 1.7e-1 | 0 |  | 8.2e-4 | 0 |  | 7.9e-6 | 0 |  |
+| `mm_vmax_over_km_1000` | rodas4_jet | 1.7e-1 | 0 |  | 8.2e-4 | 0 |  | 9.8e-6 | 0 |  |
 | `hill_h_1_5` | bdf | 7.8e-3 | 0 |  | 3.9e-4 | 0 |  | 8.9e-6 | 0 |  |
 | `hill_h_1_5` | auto | 1.1e-3 | 0 | 336 | 3.2e-5 | 0 |  | 1.7e-6 | 0 |  |
 | `hill_h_1_5` | tsit45 |  | 36/36 | 36 | 3.2e-5 | 0 |  | 1.7e-6 | 0 |  |
 | `hill_h_1_5` | esdirk34 | 9.8e-3 | 0 |  | 3.0e-4 | 0 |  | 6.5e-6 | 0 |  |
-| `hill_h_1_5` | rodas4 | 1.7e-1 | 0 |  | 7.7e-4 | 0 |  | 9.9e-6 | 0 |  |
-| `hill_h_1_5` | rodas4_jet | 1.7e-1 | 0 |  | 7.7e-4 | 0 |  | 9.9e-6 | 0 |  |
-| `power_gamma_1` | bdf | 1.3e-2 | 0 | 24 | 4.8e-4 | 0 |  | 8.7e-6 | 0 |  |
+| `hill_h_1_5` | rodas4 | 1.7e-1 | 0 |  | 7.7e-4 | 0 |  | 1.1e-5 | 0 |  |
+| `hill_h_1_5` | rodas4_jet | 1.7e-1 | 0 |  | 7.7e-4 | 0 |  | 9.8e-6 | 0 |  |
+| `power_gamma_1` | bdf | 1.3e-2 | 0 | 24 | 4.7e-4 | 0 |  | 8.3e-6 | 0 |  |
 | `power_gamma_1` | auto | 1.8e-3 | 0 | 48 | 1.8e-5 | 0 | 24 | 9.3e-8 | 0 |  |
 | `power_gamma_1` | tsit45 | 1.8e-3 | 12/36 | 12 | 1.8e-5 | 12/36 | 12 | 9.3e-8 | 0 |  |
-| `power_gamma_1` | esdirk34 | 5.3e-2 | 0 | 120 | 1.4e-3 | 0 |  | 4.7e-5 | 0 |  |
+| `power_gamma_1` | esdirk34 | 5.3e-2 | 0 | 120 | 1.5e-3 | 0 |  | 4.7e-5 | 0 |  |
 | `power_gamma_1` | rodas4 | 1.5e-2 | 0 |  | 1.1e-4 | 0 |  | 3.5e-6 | 0 |  |
-| `power_gamma_1` | rodas4_jet | 1.5e-2 | 0 |  | 1.1e-4 | 0 |  | 3.1e-6 | 0 |  |
-| `tmdd_kon_0.03` | bdf | 3.4e-3 | 0 |  | 1.3e-4 | 0 |  | 2.9e-6 | 0 |  |
+| `power_gamma_1` | rodas4_jet | 1.5e-2 | 0 |  | 1.1e-4 | 0 |  | 3.2e-6 | 0 |  |
+| `tmdd_kon_0.03` | bdf | 3.7e-3 | 0 |  | 1.3e-4 | 0 |  | 2.9e-6 | 0 |  |
 | `tmdd_kon_0.03` | auto | 6.5e-5 | 0 |  | 1.7e-6 | 0 |  | 3.1e-8 | 0 |  |
 | `tmdd_kon_0.03` | tsit45 | 6.5e-5 | 0 |  | 1.7e-6 | 0 |  | 3.1e-8 | 0 |  |
 | `tmdd_kon_0.03` | esdirk34 | 2.2e-3 | 0 |  | 8.0e-5 | 0 |  | 2.5e-6 | 0 |  |
-| `tmdd_kon_0.03` | rodas4 | 2.7e-4 | 0 |  | 4.6e-6 | 0 |  | 7.1e-8 | 0 |  |
-| `tmdd_kon_0.03` | rodas4_jet | 2.7e-4 | 0 |  | 1.8e-6 | 0 |  | 2.7e-8 | 0 |  |
-| `tmdd_kon_1` | bdf | 1.7e-2 | 0 |  | 1.1e-4 | 0 |  | 3.6e-6 | 0 |  |
+| `tmdd_kon_0.03` | rodas4 | 2.7e-4 | 0 |  | 3.0e-6 | 0 |  | 8.9e-8 | 0 |  |
+| `tmdd_kon_0.03` | rodas4_jet | 2.7e-4 | 0 |  | 7.3e-6 | 0 |  | 4.4e-8 | 0 |  |
+| `tmdd_kon_1` | bdf | 1.8e-3 | 0 |  | 1.0e-4 | 0 |  | 3.8e-6 | 0 |  |
 | `tmdd_kon_1` | auto | 1.4e-3 | 0 |  | 6.9e-5 | 0 |  | 4.8e-7 | 0 |  |
 | `tmdd_kon_1` | tsit45 | 1.4e-3 | 0 |  | 6.9e-5 | 0 |  | 4.8e-7 | 0 |  |
 | `tmdd_kon_1` | esdirk34 | 1.6e-3 | 0 |  | 4.2e-5 | 0 |  | 2.1e-6 | 0 |  |
-| `tmdd_kon_1` | rodas4 | 1.2e-3 | 0 |  | 7.6e-6 | 0 |  | 1.8e-7 | 0 |  |
-| `tmdd_kon_1` | rodas4_jet | 1.2e-3 | 0 |  | 7.9e-6 | 0 |  | 1.7e-7 | 0 |  |
-| `tmdd_kon_10` | bdf | 1.2e-2 | 0 |  | 1.1e-4 | 0 |  | 1.5e-6 | 0 |  |
+| `tmdd_kon_1` | rodas4 | 1.2e-3 | 0 |  | 5.9e-6 | 0 |  | 1.0e-7 | 0 |  |
+| `tmdd_kon_1` | rodas4_jet | 1.2e-3 | 0 |  | 5.9e-6 | 0 |  | 1.8e-8 | 0 |  |
+| `tmdd_kon_10` | bdf | 8.7e-4 | 0 |  | 2.7e-5 | 0 |  | 6.0e-7 | 0 |  |
 | `tmdd_kon_10` | auto | 1.7e-4 | 0 |  | 9.5e-5 | 0 |  | 1.1e-6 | 0 |  |
 | `tmdd_kon_10` | tsit45 | 1.7e-4 | 0 |  | 9.5e-5 | 0 |  | 1.1e-6 | 0 |  |
 | `tmdd_kon_10` | esdirk34 | 4.1e-3 | 0 |  | 1.0e-4 | 0 |  | 3.9e-6 | 0 |  |
-| `tmdd_kon_10` | rodas4 | 6.0e-4 | 0 |  | 1.6e-5 | 0 |  | 1.7e-7 | 0 |  |
-| `tmdd_kon_10` | rodas4_jet | 6.0e-4 | 0 |  | 1.5e-5 | 0 |  | 1.6e-7 | 0 |  |
-| `tmdd_kon_100` | bdf | 1.4e-1 | 0 |  | 5.3e-5 | 0 |  | 5.1e-4 | 0 |  |
-| `tmdd_kon_100` | auto | 6.0e-5 | 0 |  | 7.9e-5 | 0 |  | 1.1e-6 | 0 |  |
-| `tmdd_kon_100` | tsit45 | 6.0e-5 | 0 |  | 7.9e-5 | 0 |  | 1.1e-6 | 0 |  |
+| `tmdd_kon_10` | rodas4 | 6.0e-4 | 0 |  | 2.0e-5 | 0 |  | 1.9e-8 | 0 |  |
+| `tmdd_kon_10` | rodas4_jet | 6.0e-4 | 0 |  | 1.9e-5 | 0 |  | 4.6e-8 | 0 |  |
+| `tmdd_kon_100` | bdf | 6.3e-3 | 0 |  | 1.9e-5 | 0 |  | 1.5e-8 | 0 |  |
+| `tmdd_kon_100` | auto | 6.0e-5 | 0 |  | 7.7e-5 | 0 |  | 1.1e-6 | 0 |  |
+| `tmdd_kon_100` | tsit45 | 6.0e-5 | 0 |  | 7.7e-5 | 0 |  | 1.1e-6 | 0 |  |
 | `tmdd_kon_100` | esdirk34 | 5.9e-2 | 0 |  | 4.6e-4 | 0 |  | 1.1e-5 | 0 |  |
-| `tmdd_kon_100` | rodas4 | 4.3e-4 | 0 |  | 2.3e-5 | 0 |  | 6.5e-8 | 0 |  |
-| `tmdd_kon_100` | rodas4_jet | 4.3e-4 | 0 |  | 2.6e-5 | 0 |  | 4.1e-7 | 0 |  |
+| `tmdd_kon_100` | rodas4 | 4.3e-4 | 0 |  | 2.1e-5 | 0 |  | 3.6e-7 | 0 |  |
+| `tmdd_kon_100` | rodas4_jet | 4.3e-4 | 0 |  | 2.2e-5 | 0 |  | 2.3e-7 | 0 |  |
 <!-- generated:objective:end -->
 
 **Loose tolerances** (value-only, base scenario; error against the oracle, the default's cost over
@@ -259,66 +266,66 @@ the loose run's, and the population objective's gap):
 <!-- generated:loose:begin -->
 | fixture | stepper | error at 1e-4 | default (1e-8) cost over 1e-4 | objective gap at 1e-4 | error at 1e-5 | default (1e-8) cost over 1e-5 | objective gap at 1e-5 |
 |---|---|---:|---:|---:|---:|---:|---:|
-| `linear2` | bdf | 1.6e-4 | 2.0x | 7.6e-2 | 3.4e-5 | 1.8x | 4.4e-3 |
-| `linear2` | auto | 2.8e-5 | 2.4x | 1.3e-3 | 2.4e-6 | 2.2x | 8.1e-5 |
+| `linear2` | bdf | 1.6e-4 | 2.1x | 3.5e-2 | 3.4e-5 | 1.8x | 8.5e-3 |
+| `linear2` | auto | 2.8e-5 | 2.3x | 1.3e-3 | 2.4e-6 | 2.2x | 8.1e-5 |
 | `linear2` | tsit45 | 2.8e-5 | 2.4x | 1.3e-3 | 2.4e-6 | 2.2x | 8.1e-5 |
-| `linear2` | esdirk34 | 2.4e-4 | 6.7x | 1.0e-1 | 4.6e-5 | 4.6x | 1.7e-2 |
-| `linear2` | rodas4 | 1.0e-5 | 6.4x | 1.7e-2 | 4.2e-6 | 4.5x | 7.8e-3 |
-| `linear2_stiff` | bdf | 2.8e-9 | 1.8x | 2.0e-4 | 1.8e-10 | 1.6x | 2.0e-6 |
-| `linear2_stiff` | auto | 2.8e-9 | 1.0x | 2.0e-4 | 1.8e-10 | 1.0x | 2.0e-6 |
+| `linear2` | esdirk34 | 2.4e-4 | 6.5x | 1.0e-1 | 4.6e-5 | 4.5x | 1.7e-2 |
+| `linear2` | rodas4 | 1.0e-5 | 6.4x | 1.7e-2 | 4.2e-6 | 4.5x | 7.9e-3 |
+| `linear2_stiff` | bdf | 2.6e-8 | 1.8x | 2.0e-4 | 1.3e-10 | 1.6x | 3.6e-6 |
+| `linear2_stiff` | auto | 2.6e-8 | 1.0x | 2.0e-4 | 1.3e-10 | 1.0x | 3.6e-6 |
 | `linear2_stiff` | tsit45 | failed |  |  | failed |  |  |
-| `linear2_stiff` | esdirk34 | 5.6e-6 | 5.8x | 2.7e-3 | 2.4e-6 | 4.4x | 5.3e-4 |
-| `linear2_stiff` | rodas4 | 7.9e-8 | 5.4x | 8.5e-4 | 3.1e-7 | 3.9x | 1.1e-4 |
-| `mm_vmax_over_km_1` | bdf | 4.3e-4 | 1.5x | 4.1e-2 | 1.1e-5 | 1.3x | 1.1e-3 |
-| `mm_vmax_over_km_1` | auto | 5.9e-6 | 1.4x | 1.5e-2 | 5.9e-6 | 1.5x | 8.5e-4 |
-| `mm_vmax_over_km_1` | tsit45 | 5.9e-6 | 1.3x | 1.5e-2 | 5.9e-6 | 1.5x | 8.5e-4 |
-| `mm_vmax_over_km_1` | esdirk34 | 8.0e-5 | 3.8x | 8.0e-3 | 1.7e-5 | 3.3x | 1.7e-3 |
+| `linear2_stiff` | esdirk34 | 5.6e-6 | 5.8x | 2.7e-3 | 2.4e-6 | 4.2x | 5.3e-4 |
+| `linear2_stiff` | rodas4 | 7.9e-8 | 5.5x | 6.7e-4 | 3.1e-7 | 4.1x | 9.0e-5 |
+| `mm_vmax_over_km_1` | bdf | 2.4e-4 | 1.5x | 2.9e-2 | 1.9e-5 | 1.5x | 1.8e-4 |
+| `mm_vmax_over_km_1` | auto | 5.9e-6 | 1.4x | 1.5e-2 | 5.9e-6 | 1.4x | 8.5e-4 |
+| `mm_vmax_over_km_1` | tsit45 | 5.9e-6 | 1.4x | 1.5e-2 | 5.9e-6 | 1.4x | 8.5e-4 |
+| `mm_vmax_over_km_1` | esdirk34 | 8.0e-5 | 3.6x | 8.0e-3 | 1.7e-5 | 3.2x | 1.7e-3 |
 | `mm_vmax_over_km_1` | rodas4 | 2.5e-5 | 4.5x | 2.2e-1 | 2.8e-6 | 3.3x | 3.4e-3 |
-| `mm_vmax_over_km_10` | bdf | 3.2e-3 | 2.2x | 2.1e-3 | 6.3e-4 | 2.0x | 1.1e-3 |
-| `mm_vmax_over_km_10` | auto | 3.6e-3 | 3.0x | 2.1e-3 | 1.5e-5 | 2.2x | 7.1e-4 |
-| `mm_vmax_over_km_10` | tsit45 | 3.6e-3 | 2.9x | 2.1e-3 | 1.5e-5 | 2.2x | 7.1e-4 |
+| `mm_vmax_over_km_10` | bdf | 3.2e-3 | 2.3x | 1.8e-3 | 6.7e-4 | 2.0x | 1.1e-3 |
+| `mm_vmax_over_km_10` | auto | 3.6e-3 | 3.2x | 2.1e-3 | 1.5e-5 | 2.3x | 7.1e-4 |
+| `mm_vmax_over_km_10` | tsit45 | 3.6e-3 | 3.1x | 2.1e-3 | 1.5e-5 | 2.2x | 7.1e-4 |
 | `mm_vmax_over_km_10` | esdirk34 | 6.0e-4 | 4.6x | 1.4e-2 | 1.7e-4 | 3.5x | 1.9e-3 |
-| `mm_vmax_over_km_10` | rodas4 | 3.1e-5 | 6.5x | 1.4e-1 | 6.3e-6 | 4.1x | 7.5e-4 |
+| `mm_vmax_over_km_10` | rodas4 | 3.1e-5 | 6.6x | 1.4e-1 | 6.3e-6 | 4.1x | 7.4e-4 |
 | `mm_vmax_over_km_100` | bdf | 9.1e-3 | 2.4x | 2.5e-3 | 1.3e-3 | 2.0x | 3.8e-4 |
-| `mm_vmax_over_km_100` | auto | 1.1e-2 | 2.2x | 4.7e-4 | 3.3e-4 | 2.0x | 1.2e-4 |
-| `mm_vmax_over_km_100` | tsit45 | 1.1e-2 | 2.2x | 4.7e-4 | 3.3e-4 | 2.0x | 1.2e-4 |
-| `mm_vmax_over_km_100` | esdirk34 | 2.3e-3 | 3.9x | 6.5e-3 | 4.6e-4 | 3.5x | 1.1e-3 |
+| `mm_vmax_over_km_100` | auto | 1.1e-2 | 2.3x | 4.7e-4 | 3.3e-4 | 2.0x | 1.2e-4 |
+| `mm_vmax_over_km_100` | tsit45 | 1.1e-2 | 2.3x | 4.7e-4 | 3.3e-4 | 2.0x | 1.2e-4 |
+| `mm_vmax_over_km_100` | esdirk34 | 2.3e-3 | 4.1x | 6.5e-3 | 4.6e-4 | 3.6x | 1.1e-3 |
 | `mm_vmax_over_km_100` | rodas4 | 3.1e-5 | 5.9x | 1.2e-1 | 4.0e-6 | 3.8x | 5.9e-3 |
-| `mm_vmax_over_km_1000` | bdf | 2.0e-2 | 2.5x | 1.2e-3 | 6.8e-3 | 1.7x | 4.1e-4 |
+| `mm_vmax_over_km_1000` | bdf | 2.0e-2 | 2.5x | 1.2e-3 | 6.8e-3 | 1.8x | 4.1e-4 |
 | `mm_vmax_over_km_1000` | auto | 2.5e-3 | 1.2x | 9.5e-5 | 8.5e-4 | 1.2x | 7.2e-5 |
 | `mm_vmax_over_km_1000` | tsit45 | 2.5e-3 | 1.2x | 9.5e-5 | 8.5e-4 | 1.2x | 7.2e-5 |
-| `mm_vmax_over_km_1000` | esdirk34 | 1.6e-2 | 4.3x | 8.6e-4 | 2.3e-3 | 3.3x | 4.5e-4 |
+| `mm_vmax_over_km_1000` | esdirk34 | 1.6e-2 | 4.2x | 8.6e-4 | 2.3e-3 | 3.4x | 4.5e-4 |
 | `mm_vmax_over_km_1000` | rodas4 | 6.6e-4 | 5.1x | 1.7e-1 | 2.4e-5 | 3.4x | 1.2e-2 |
-| `hill_h_1_5` | bdf | 1.5e-3 | 2.4x | 7.8e-3 | 2.5e-4 | 2.1x | 1.8e-3 |
+| `hill_h_1_5` | bdf | 1.5e-3 | 2.6x | 7.8e-3 | 2.5e-4 | 2.1x | 1.8e-3 |
 | `hill_h_1_5` | auto | 1.5e-3 | 1.8x | 1.1e-3 | 1.5e-4 | 2.2x | 1.1e-3 |
-| `hill_h_1_5` | tsit45 | failed |  |  | 1.5e-4 | 2.3x | 1.1e-3 |
-| `hill_h_1_5` | esdirk34 | 8.4e-4 | 5.9x | 9.8e-3 | 2.3e-4 | 3.6x | 1.7e-3 |
-| `hill_h_1_5` | rodas4 | 8.8e-5 | 7.3x | 1.7e-1 | 2.0e-5 | 4.2x | 3.9e-3 |
-| `power_gamma_1` | bdf | 2.0e-3 | 2.0x | 1.3e-2 | 3.1e-4 | 1.7x | 2.1e-3 |
-| `power_gamma_1` | auto | 2.2e-4 | 2.6x | 1.8e-3 | 1.6e-5 | 2.3x | 2.8e-4 |
+| `hill_h_1_5` | tsit45 | failed |  |  | 1.5e-4 | 2.2x | 1.1e-3 |
+| `hill_h_1_5` | esdirk34 | 8.4e-4 | 6.0x | 9.8e-3 | 2.3e-4 | 3.6x | 1.7e-3 |
+| `hill_h_1_5` | rodas4 | 8.8e-5 | 7.5x | 1.7e-1 | 2.0e-5 | 4.3x | 3.9e-3 |
+| `power_gamma_1` | bdf | 2.0e-3 | 2.3x | 1.3e-2 | 3.2e-4 | 2.0x | 1.9e-3 |
+| `power_gamma_1` | auto | 2.2e-4 | 2.8x | 1.8e-3 | 1.6e-5 | 2.2x | 2.8e-4 |
 | `power_gamma_1` | tsit45 | 2.2e-4 | 2.5x | 1.8e-3 | 1.6e-5 | 2.2x | 2.8e-4 |
-| `power_gamma_1` | esdirk34 | 1.2e-3 | 5.5x | 5.3e-2 | 3.6e-4 | 4.2x | 8.5e-3 |
-| `power_gamma_1` | rodas4 | 1.2e-4 | 7.4x | 1.5e-2 | 9.7e-6 | 4.9x | 1.9e-3 |
-| `tmdd_kon_0.03` | bdf | 3.7e-4 | 2.1x | 3.4e-3 | 2.7e-5 | 1.9x | 7.6e-4 |
-| `tmdd_kon_0.03` | auto | 4.2e-5 | 2.6x | 6.5e-5 | 3.3e-6 | 2.3x | 9.2e-7 |
-| `tmdd_kon_0.03` | tsit45 | 4.2e-5 | 2.6x | 6.5e-5 | 3.3e-6 | 2.3x | 9.2e-7 |
-| `tmdd_kon_0.03` | esdirk34 | 2.7e-4 | 6.2x | 2.2e-3 | 4.3e-5 | 3.9x | 4.2e-4 |
-| `tmdd_kon_0.03` | rodas4 | 2.4e-5 | 7.2x | 2.7e-4 | 2.7e-6 | 4.7x | 6.0e-5 |
-| `tmdd_kon_1` | bdf | 8.8e-5 | 2.1x | 1.7e-2 | 4.1e-5 | 2.0x | 3.3e-3 |
-| `tmdd_kon_1` | auto | 1.9e-4 | 4.1x | 1.4e-3 | 1.2e-5 | 3.1x | 6.0e-4 |
-| `tmdd_kon_1` | tsit45 | 1.9e-4 | 4.0x | 1.4e-3 | 1.2e-5 | 2.9x | 6.0e-4 |
-| `tmdd_kon_1` | esdirk34 | 5.1e-4 | 7.2x | 1.6e-3 | 4.7e-5 | 4.4x | 5.0e-4 |
-| `tmdd_kon_1` | rodas4 | 1.0e-4 | 10.3x | 1.2e-3 | 1.9e-6 | 5.9x | 2.4e-4 |
-| `tmdd_kon_10` | bdf | 2.2e-5 | 2.6x | 1.2e-2 | 2.0e-6 | 2.1x | 7.3e-3 |
-| `tmdd_kon_10` | auto | 2.0e-4 | 3.5x | 1.7e-4 | 2.3e-5 | 2.9x | 4.6e-5 |
+| `power_gamma_1` | esdirk34 | 1.2e-3 | 5.5x | 5.3e-2 | 3.6e-4 | 4.3x | 8.5e-3 |
+| `power_gamma_1` | rodas4 | 1.2e-4 | 7.9x | 1.5e-2 | 9.7e-6 | 4.7x | 1.9e-3 |
+| `tmdd_kon_0.03` | bdf | 1.9e-4 | 2.0x | 3.7e-3 | 2.7e-5 | 1.8x | 6.9e-4 |
+| `tmdd_kon_0.03` | auto | 4.2e-5 | 2.7x | 6.5e-5 | 3.3e-6 | 2.3x | 9.2e-7 |
+| `tmdd_kon_0.03` | tsit45 | 4.2e-5 | 2.9x | 6.5e-5 | 3.3e-6 | 2.3x | 9.2e-7 |
+| `tmdd_kon_0.03` | esdirk34 | 2.7e-4 | 6.3x | 2.2e-3 | 4.3e-5 | 4.0x | 4.2e-4 |
+| `tmdd_kon_0.03` | rodas4 | 2.4e-5 | 7.3x | 2.7e-4 | 2.7e-6 | 4.7x | 5.9e-5 |
+| `tmdd_kon_1` | bdf | 8.8e-5 | 2.1x | 1.8e-3 | 8.7e-6 | 2.0x | 4.7e-4 |
+| `tmdd_kon_1` | auto | 1.9e-4 | 4.3x | 1.4e-3 | 1.2e-5 | 3.1x | 6.0e-4 |
+| `tmdd_kon_1` | tsit45 | 1.9e-4 | 3.9x | 1.4e-3 | 1.2e-5 | 3.0x | 6.0e-4 |
+| `tmdd_kon_1` | esdirk34 | 5.1e-4 | 6.9x | 1.6e-3 | 4.7e-5 | 4.4x | 5.0e-4 |
+| `tmdd_kon_1` | rodas4 | 1.0e-4 | 10.7x | 1.2e-3 | 1.9e-6 | 6.0x | 2.5e-4 |
+| `tmdd_kon_10` | bdf | 2.2e-5 | 2.6x | 8.7e-4 | 2.0e-6 | 2.1x | 5.3e-5 |
+| `tmdd_kon_10` | auto | 2.0e-4 | 3.5x | 1.7e-4 | 2.3e-5 | 3.0x | 4.6e-5 |
 | `tmdd_kon_10` | tsit45 | 2.0e-4 | 3.5x | 1.7e-4 | 2.3e-5 | 3.0x | 4.6e-5 |
-| `tmdd_kon_10` | esdirk34 | 1.6e-4 | 10.1x | 4.1e-3 | 2.0e-5 | 5.6x | 1.1e-3 |
-| `tmdd_kon_10` | rodas4 | 7.7e-6 | 16.0x | 6.0e-4 | 9.1e-7 | 8.2x | 9.6e-5 |
-| `tmdd_kon_100` | bdf | 3.1e-4 | 2.7x | 1.4e-1 | 1.8e-4 | 2.0x | 2.0e-5 |
-| `tmdd_kon_100` | auto | 3.8e-4 | 1.6x | 6.0e-5 | 2.9e-5 | 1.6x | 1.6e-4 |
-| `tmdd_kon_100` | tsit45 | 3.8e-4 | 1.6x | 6.0e-5 | 2.9e-5 | 1.6x | 1.6e-4 |
-| `tmdd_kon_100` | esdirk34 | 7.1e-4 | 11.4x | 5.9e-2 | 7.6e-5 | 6.9x | 4.6e-4 |
-| `tmdd_kon_100` | rodas4 | 8.3e-7 | 23.3x | 4.3e-4 | 8.0e-6 | 13.2x | 1.8e-4 |
+| `tmdd_kon_10` | esdirk34 | 1.6e-4 | 10.0x | 4.1e-3 | 2.0e-5 | 5.6x | 1.1e-3 |
+| `tmdd_kon_10` | rodas4 | 7.7e-6 | 16.1x | 6.0e-4 | 9.1e-7 | 8.3x | 9.5e-5 |
+| `tmdd_kon_100` | bdf | 8.2e-6 | 2.7x | 6.3e-3 | 1.9e-6 | 2.0x | 8.2e-5 |
+| `tmdd_kon_100` | auto | 3.8e-4 | 1.6x | 6.0e-5 | 3.1e-5 | 1.6x | 1.5e-4 |
+| `tmdd_kon_100` | tsit45 | 3.8e-4 | 1.6x | 6.0e-5 | 3.1e-5 | 1.6x | 1.5e-4 |
+| `tmdd_kon_100` | esdirk34 | 7.1e-4 | 11.5x | 5.9e-2 | 7.6e-5 | 7.0x | 4.6e-4 |
+| `tmdd_kon_100` | rodas4 | 8.3e-7 | 23.3x | 4.3e-4 | 8.0e-6 | 12.9x | 1.8e-4 |
 <!-- generated:loose:end -->
 
 ### Defects found and fixed
@@ -350,8 +357,8 @@ without the fix:
    (`a_generic_ode_undefined_at_an_empty_compartment_compiles`).
 
 5. **`bdf` could not cross a quiet tail below its right-hand side's domain** (`521318b9`, found
-   after the committed run, which has no such failure: every `bdf` failure above is an infusion into an
-   empty compartment, refused at its start). On `-k sqrt(A) sqrt(A)` (linear elimination guarded
+   after the earlier runs, which have no such failure: every `bdf` failure in them was an infusion into
+   an empty compartment, refused at its start, and in this run `bdf` has no failed solve). On `-k sqrt(A) sqrt(A)` (linear elimination guarded
    below zero), once the amount nears its absolute tolerance, diffsol accepts a *corrected* amount
    a hair below zero, well inside the absolute tolerance. The right-hand side is NaN there, every later prediction tends
    to it as the step shrinks, and the solve stopped at the minimum step size, a typed failure.
@@ -385,10 +392,10 @@ for accuracy at a landing target (History). The runs above read the predictor at
 <!-- generated:prototype:begin -->
 | scheme | runs | failed (step budget or non-finite) | smallest stage value, any run | invariants of the linear, MM and Hill fixtures, max residual / scale | TMDD lifted invariants, max residual / scale | TMDD lifted pair, max disagreement at rtol <= 1e-6 | MPDeC terms folded |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| mpe | 612 | 26 | 0 | 1.0e-12 | 2.7e-12 | 9.9e-2 | 0 |
-| mprk22 | 612 | 31 | 0 | 1.3e-12 | 1.8e-12 | 9.9e-5 | 0 |
-| mpdec3 | 612 | 4 | 0 | 1.6e-12 | 2.0e-12 | 4.2e-4 | 0 |
-| mpdec4 | 612 | 2 | 0 | 1.3e-12 | 2.1e-12 | 1.0e-3 | 0 |
+| mpe | 612 | 26 | 0 | 2.5e-12 | 2.4e-12 | 9.9e-2 | 0 |
+| mprk22 | 612 | 31 | 0 | 2.0e-12 | 1.8e-12 | 9.9e-5 | 0 |
+| mpdec3 | 612 | 4 | 0 | 7.8e-13 | 2.0e-12 | 4.2e-4 | 0 |
+| mpdec4 | 612 | 2 | 0 | 2.2e-12 | 2.2e-12 | 1.0e-3 | 0 |
 | nsfd | 612 | 57 | 0 | 8.9e105 | 3.9e1 | 0 | 0 |
 <!-- generated:prototype:end -->
 
@@ -449,24 +456,24 @@ runs, both under the same six concurrent requests):
 <!-- generated:frontier:begin -->
 | fixture | cheapest production run, error <= 1e-3 | cheapest prototype run, error <= 1e-3 | prototype over production | cheapest production run, error <= 1e-5 | cheapest prototype run, error <= 1e-5 | prototype over production |
 |---|---|---|---:|---|---|---:|
-| `linear2` | 0.039 ms (tsit45 1e-4) | 0.043 ms (mprk22 1e-3) | 1.1x | 0.046 ms (tsit45 1e-5) | 0.242 ms (mpdec4 1e-5) | 5.2x |
-| `linear2_stiff` | 0.070 ms (esdirk34 1e-4) | 0.038 ms (mprk22 1e-3) | 0.5x | 0.070 ms (esdirk34 1e-4) | 0.106 ms (mprk22 1e-4) | 1.5x |
-| `mm_vmax_over_km_1` | 0.024 ms (auto 1e-5) | 0.053 ms (mpdec4 1e-4) | 2.2x | 0.024 ms (auto 1e-5) | 0.132 ms (mpdec4 1e-6) | 5.5x |
-| `mm_vmax_over_km_10` | 0.055 ms (auto 1e-5) | 0.285 ms (mpdec4 1e-5) | 5.2x | 0.065 ms (auto 1e-6) | 2.0 ms (mpdec4 1e-8) | 30.2x |
-| `mm_vmax_over_km_100` | 0.098 ms (tsit45 1e-5) | 0.461 ms (mpdec4 1e-5) | 4.7x | 0.168 ms (bdf 1e-8) | 2.7 ms (mpdec4 1e-8) | 15.8x |
-| `mm_vmax_over_km_1000` | 0.107 ms (rodas4 1e-4) | 0.876 ms (mpdec4 1e-6) | 8.2x | 0.259 ms (rodas4 1e-6) | 2.8 ms (mpdec4 1e-8) | 10.8x |
-| `hill_h_1_5` | 0.119 ms (auto 1e-5) | 0.180 ms (mpdec4 1e-4) | 1.5x | 0.140 ms (auto 1e-6) | 0.566 ms (mpdec4 1e-6) | 4.0x |
-| `power_gamma_1` | 0.035 ms (auto 1e-4) | 0.015 ms (nsfd 1e-3) | 0.4x | 0.049 ms (auto 1e-6) | 0.015 ms (nsfd 1e-3) | 0.3x |
-| `tmdd_kon_0.03` | 0.073 ms (tsit45 1e-4) | 0.190 ms (nsfd 1e-5) | 2.6x | 0.083 ms (tsit45 1e-5) | 1.0 ms (mpdec4 1e-6) | 12.5x |
-| `tmdd_kon_1` | 0.174 ms (auto 1e-4) | 0.989 ms (mprk22 1e-4) | 5.7x | 0.231 ms (bdf 1e-6) | 5.8 ms (mpdec4 1e-6) | 25.3x |
-| `tmdd_kon_10` | 0.275 ms (bdf 1e-4) | 2.5 ms (mprk22 1e-4) | 9.3x | 0.331 ms (bdf 1e-5) | 26.0 ms (mpdec4 1e-6) | 78.5x |
-| `tmdd_kon_100` | 0.394 ms (bdf 1e-4) | 5.4 ms (mprk22 1e-4) | 13.6x | 0.684 ms (bdf 1e-6) | 80.8 ms (mprk22 1e-6) | 118.1x |
+| `linear2` | 0.042 ms (tsit45 1e-4) | 0.044 ms (mprk22 1e-3) | 1.0x | 0.047 ms (tsit45 1e-5) | 0.214 ms (mpdec4 1e-5) | 4.5x |
+| `linear2_stiff` | 0.077 ms (rodas4 1e-4) | 0.039 ms (mprk22 1e-3) | 0.5x | 0.077 ms (rodas4 1e-4) | 0.111 ms (mpdec4 1e-3) | 1.4x |
+| `mm_vmax_over_km_1` | 0.022 ms (tsit45 1e-5) | 0.040 ms (mpdec4 1e-4) | 1.8x | 0.022 ms (tsit45 1e-5) | 0.111 ms (mpdec4 1e-6) | 5.0x |
+| `mm_vmax_over_km_10` | 0.053 ms (tsit45 1e-5) | 0.287 ms (mpdec4 1e-5) | 5.5x | 0.064 ms (tsit45 1e-6) | 1.8 ms (mpdec4 1e-8) | 27.7x |
+| `mm_vmax_over_km_100` | 0.096 ms (tsit45 1e-5) | 0.377 ms (mpdec4 1e-5) | 3.9x | 0.172 ms (rodas4 1e-5) | 2.2 ms (mpdec4 1e-8) | 12.7x |
+| `mm_vmax_over_km_1000` | 0.115 ms (rodas4 1e-4) | 0.726 ms (mpdec4 1e-6) | 6.3x | 0.259 ms (rodas4 1e-6) | 2.4 ms (mpdec4 1e-8) | 9.4x |
+| `hill_h_1_5` | 0.157 ms (tsit45 1e-5) | 0.214 ms (mpdec4 1e-4) | 1.4x | 0.180 ms (auto 1e-6) | 0.671 ms (mpdec4 1e-6) | 3.7x |
+| `power_gamma_1` | 0.048 ms (tsit45 1e-4) | 0.014 ms (nsfd 1e-3) | 0.3x | 0.066 ms (tsit45 1e-6) | 0.014 ms (nsfd 1e-3) | 0.2x |
+| `tmdd_kon_0.03` | 0.090 ms (tsit45 1e-4) | 0.223 ms (nsfd 1e-5) | 2.5x | 0.101 ms (auto 1e-5) | 1.2 ms (mpdec4 1e-6) | 11.8x |
+| `tmdd_kon_1` | 0.185 ms (tsit45 1e-4) | 1.1 ms (mprk22 1e-4) | 5.8x | 0.209 ms (bdf 1e-5) | 6.1 ms (mpdec4 1e-6) | 29.3x |
+| `tmdd_kon_10` | 0.309 ms (bdf 1e-4) | 3.0 ms (mprk22 1e-4) | 9.7x | 0.380 ms (bdf 1e-5) | 28.3 ms (mpdec4 1e-6) | 74.4x |
+| `tmdd_kon_100` | 0.394 ms (bdf 1e-4) | 5.7 ms (mprk22 1e-4) | 14.5x | 0.394 ms (bdf 1e-4) | 85.8 ms (mprk22 1e-6) | 217.8x |
 <!-- generated:frontier:end -->
 
 ![Accuracy against cost](assets/admissibility-frontier.png)
 
 <!-- generated:cost_range:begin -->
-The prototypes cost 1.1x to 118x the cheapest production run for the same accuracy, growing with stiffness and accuracy. They are cheaper in 2 fixtures only: `power_gamma_1` at 1e-5 and 1e-3; `linear2_stiff` at 1e-3.
+The prototypes cost 1.0x to 218x the cheapest production run for the same accuracy, growing with stiffness and accuracy. They are cheaper in 2 fixtures only: `power_gamma_1` at 1e-5 and 1e-3; `linear2_stiff` at 1e-3.
 <!-- generated:cost_range:end -->
 
 `power_gamma_1` is the NSFD scheme's case: its denominator `exp(k h)` makes the step **exact** for that linear
@@ -475,7 +482,8 @@ decay, a model-specific exact scheme rather than a property of structure preserv
 ## Answers to the issue's questions
 
 1. **Where do current trajectories leave the admissible set?** At rtol <= 1e-6, nowhere material
-   (gate (a) above, `bdf` only). At rtol 1e-4, explicit `tsit45`/`auto` and (before
+   (gate (a) above: nothing below -10 atol in this run; `bdf` by the gate's letter only in the
+   earlier runs). At rtol 1e-4, explicit `tsit45`/`auto` and (before
    finding 3) the Rosenbrock steppers reached amounts of the order of the dose below zero. Trial
    points, the stages and iterates a stepper discards, go below zero for every stepper (the last
    column of the second table of "what the steppers did": least far for `bdf`, furthest for the

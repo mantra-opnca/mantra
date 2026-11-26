@@ -23,6 +23,8 @@ from render_parallel_readmes import replace_block, table  # noqa: E402
 
 LAYER = Path("validation/generic_ode_admissibility")
 REPORT = LAYER / "reports" / "generic_ode_admissibility.json"
+# The run before the Rosenbrock starting step, kept under its own name and read where the page says so.
+BEFORE = LAYER / "reports" / "generic_ode_admissibility_f9665452.json"
 METHODS = ["bdf", "auto", "tsit45", "esdirk34", "rodas4", "rodas4_jet"]
 SCHEMES = ["mpe", "mprk22", "mpdec3", "mpdec4", "nsfd"]
 NOMINAL_ORDER = {"mpe": 1, "mprk22": 2, "mpdec3": 3, "mpdec4": 4, "nsfd": 1}
@@ -334,19 +336,36 @@ def boundary_block(report):
                  ["---", "---", "---:", "---:", "---:"], rows)
 
 
-def gate_a_block(report):
-    """The reading of gate (a): which runs tripped it by its letter, and how far below zero."""
+def gate_a_cases(report):
+    """Gate (a)'s cases, loosest tolerance first, each with its share of the scale."""
     scale = scale_of(report)
     cases = sorted(report["gate"]["a_negative_amounts"], key=lambda c: -c["rtol"])
     methods = sorted({c["method"] for c in cases})
     parts = [f"`{c['fixture']}` {c['variant']}, rtol {sci(c['rtol'], 0)} ({sci(abs(c['min_amount']) / scale[c['fixture']], 1)} of the scale)"
              for c in cases]
+    return cases, methods, parts
+
+
+def gate_a_block(report, before=None):
+    """The reading of gate (a): which runs tripped it by its letter, and how far below zero. Where
+    none did, the run kept as `_f9665452` (`before`) says which runs tripped it then."""
+    scale = scale_of(report)
+    cases, methods, parts = gate_a_cases(report)
     tight = [r for r in solved(report) if r["rtol"] <= 1e-6 and r.get("min_amount") is not None]
     worst = min(tight, key=lambda r: r["min_amount"] / scale[r["fixture"]])
-    return (f"- **(a)** trips by its letter on {len(cases)} `{'`/`'.join(methods)}` value-only runs, whose smallest amounts are "
-            f"{' and '.join(parts)}. No stepper put an amount materially below zero at rtol 1e-6 or tighter: the "
-            f"smallest over every run is {sci(worst['min_amount'] / scale[worst['fixture']], 1)} of the scale "
-            f"(`{worst['method']}`, `{worst['fixture']}` {worst['variant']}).")
+    smallest = (f"the smallest over every run is {sci(worst['min_amount'] / scale[worst['fixture']], 1)} of the scale "
+                f"(`{worst['method']}`, `{worst['fixture']}` {worst['variant']})")
+    if cases:
+        return (f"- **(a)** trips by its letter on {len(cases)} `{'`/`'.join(methods)}` value-only runs, whose smallest amounts are "
+                f"{' and '.join(parts)}. No stepper put an amount materially below zero at rtol 1e-6 or tighter: "
+                f"{smallest}.")
+    text = (f"- **(a)** does not trip: no run put an amount below -10 atol at rtol 1e-6 or tighter, and {smallest}.")
+    if before is not None:
+        then, then_methods, then_parts = gate_a_cases(before)
+        if then:
+            text += (f" The run kept as `_{BEFORE.stem.rsplit('_', 1)[1]}` tripped it by its letter on {len(then)} "
+                     f"`{'`/`'.join(then_methods)}` value-only runs, whose smallest amounts were {' and '.join(then_parts)}.")
+    return text
 
 
 def cost_range_block(report):
@@ -393,8 +412,11 @@ BLOCKS = {
 
 
 def render(text, report, path):
+    before_path = Path(path).parent / "reports" / BEFORE.name
+    before = json.loads(before_path.read_text()) if before_path.exists() else None
     for name, block in BLOCKS.items():
-        text = replace_block(text, name, block(report), path)
+        content = block(report, before) if name == "gate_a" else block(report)
+        text = replace_block(text, name, content, path)
     return text
 
 
