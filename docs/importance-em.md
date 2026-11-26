@@ -142,9 +142,10 @@ higher pass now takes a custom likelihood's record derivatives with respect to `
 divided by `s`; the logarithm of every jet is formed the same way (`mantra_model::binary_scale`). The
 composed derivatives are the same numbers, and the rate's scale cancels before anything leaves the
 normal numbers. Where the prediction is within `2^128` of one nothing changes, bit for bit. On the
-count fixture all three seeds now recover the exact estimate; two of them end at `draw_budget`
-rather than `stationary`, because their late iterates kept failing draws whose rate underflows to
-zero in the kinetics, a failure of the value that no change of unit reaches.
+count fixture all three seeds now recover the exact estimate and end `stationary`. A draw whose rate
+underflows to zero in the kinetics, a failure of the value that no change of unit reaches, is
+scored in log space since issue #357 (`docs/log-space-predictions.md`). Before that, two seeds
+ended at `draw_budget`, because their late iterates kept failing such draws.
 Structured plans and the other model types are issue #308's.
 
 ## Resuming

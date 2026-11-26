@@ -420,9 +420,9 @@
           ],
           "distance_rms": 0.04538278671503089,
           "exact_nll_above_optimum": 0.002703514783661376,
-          "failed_proposals": 1,
+          "failed_proposals": 0,
           "failed_subjects": 0,
-          "first_failed_proposal": "numerical failure: log expression received a non-positive value",
+          "first_failed_proposal": null,
           "in_standard_errors": [
             0.057927400563112734,
             -0.049111595374667846,
@@ -478,9 +478,9 @@
           ],
           "distance_rms": 0.10316580392838334,
           "exact_nll_above_optimum": 0.013614515789640791,
-          "failed_proposals": 4,
+          "failed_proposals": 0,
           "failed_subjects": 0,
-          "first_failed_proposal": "numerical failure: log expression received a non-positive value",
+          "first_failed_proposal": null,
           "in_standard_errors": [
             -0.14518967495732518,
             0.03764188139726982,
@@ -503,10 +503,10 @@
           "distance_rms": 0.044176179931332986,
           "draws_evaluated": 437940,
           "exact_nll_above_optimum": 0.002562633775028189,
-          "failed_draws": 6,
+          "failed_draws": 0,
           "failed_subjects": 0,
-          "final_evaluation_failed_draws": 1,
-          "first_failed_draw": "numerical failure: log expression received a non-positive value",
+          "final_evaluation_failed_draws": 0,
+          "first_failed_draw": null,
           "in_standard_errors": [
             0.02787880225201779,
             -0.020160295272156337,
@@ -526,98 +526,92 @@
             -0.7308898039121252
           ],
           "distance_rms": 0.005188452490578151,
-          "draws_evaluated": 980820,
+          "draws_evaluated": 620820,
           "exact_nll_above_optimum": 0.00004140506791827647,
-          "failed_draws": 26,
+          "failed_draws": 0,
           "failed_subjects": 0,
-          "final_evaluation_failed_draws": 1,
-          "first_failed_draw": "numerical failure: log expression received a non-positive value",
+          "final_evaluation_failed_draws": 0,
+          "first_failed_draw": null,
           "in_standard_errors": [
             0.008354515633055982,
             0.002519571207841729,
             -0.002148010057378227
           ],
-          "iterations": 15,
+          "iterations": 14,
           "method": "importance-sampling EM",
           "seed": 2,
-          "stop": "draw_budget",
+          "stop": "stationary",
           "worst_coordinate": "log_CL",
           "worst_in_standard_errors": 0.008354515633055982
         },
         {
           "chart": [
-            0.763123183415948,
-            2.2536729665431214,
-            -0.7306922433488665
+            0.7635574234440708,
+            2.25319778971899,
+            -0.7357869942371091
           ],
-          "distance_rms": 0.0030334069983153,
-          "draws_evaluated": 2609100,
-          "exact_nll_above_optimum": 0.000014333101944430382,
-          "failed_draws": 44,
+          "distance_rms": 0.02045020793724626,
+          "draws_evaluated": 829020,
+          "exact_nll_above_optimum": 0.0005615767106519343,
+          "failed_draws": 0,
           "failed_subjects": 0,
-          "final_evaluation_failed_draws": 1,
-          "first_failed_draw": "numerical failure: log expression received a non-positive value",
+          "final_evaluation_failed_draws": 0,
+          "first_failed_draw": null,
           "in_standard_errors": [
-            0.004910469076586724,
-            0.001630511543710687,
-            -0.0009129072274861401
+            0.010348114449745854,
+            -0.008605971391539187,
+            -0.03276410837750358
           ],
-          "iterations": 20,
+          "iterations": 15,
           "method": "importance-sampling EM",
           "seed": 3,
-          "stop": "draw_budget",
-          "worst_coordinate": "log_CL",
-          "worst_in_standard_errors": 0.004910469076586724
+          "stop": "stationary",
+          "worst_coordinate": "omega_log_cholesky_0_0",
+          "worst_in_standard_errors": -0.03276410837750358
         }
       ],
       "importance": [
         {
           "draws": 2000,
-          "failed_draws": 2,
-          "first_failure": "numerical failure: log expression received a non-positive value",
+          "failed_draws": 0,
+          "first_failure": null,
           "in_standard_errors": -0.302115684066298,
           "laplace_minus_exact": 0.6680930632226136,
           "minus_exact": -0.013216005762501482,
           "objective": 658.2072577838809,
-          "qualified": false,
+          "qualified": true,
           "seed": 1,
           "smallest_effective_sample_size": 1846.1828256652354,
           "standard_error": 0.04374485159003293,
-          "unqualified": [
-            "2 draws failed numerically; each stays in its subject's denominator with no weight"
-          ]
+          "unqualified": []
         },
         {
           "draws": 2000,
-          "failed_draws": 2,
-          "first_failure": "numerical failure: log expression received a non-positive value",
+          "failed_draws": 0,
+          "first_failure": null,
           "in_standard_errors": 1.556136513449312,
           "laplace_minus_exact": 0.6680930632226136,
           "minus_exact": 0.06857345066975995,
           "objective": 658.2890472403132,
-          "qualified": false,
+          "qualified": true,
           "seed": 2,
           "smallest_effective_sample_size": 1849.089669409159,
           "standard_error": 0.04406647493783237,
-          "unqualified": [
-            "2 draws failed numerically; each stays in its subject's denominator with no weight"
-          ]
+          "unqualified": []
         },
         {
           "draws": 2000,
-          "failed_draws": 2,
-          "first_failure": "numerical failure: log expression received a non-positive value",
+          "failed_draws": 0,
+          "first_failure": null,
           "in_standard_errors": -0.9454501644737228,
           "laplace_minus_exact": 0.6680930632226136,
           "minus_exact": -0.04117103683995538,
           "objective": 658.1793027528034,
-          "qualified": false,
+          "qualified": true,
           "seed": 3,
           "smallest_effective_sample_size": 1855.419482365932,
           "standard_error": 0.04354649074800564,
-          "unqualified": [
-            "2 draws failed numerically; each stays in its subject's denominator with no weight"
-          ]
+          "unqualified": []
         }
       ],
       "label": "poisson counts",
@@ -647,7 +641,7 @@
           }
         ],
         "factorization_status": "positive_definite",
-        "failed_proposals": 18,
+        "failed_proposals": 0,
         "request": {
           "burn_in_sweeps": 200,
           "chains": 8,

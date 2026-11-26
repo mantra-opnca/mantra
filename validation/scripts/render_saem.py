@@ -59,15 +59,11 @@ def records_blocks(report, threads_table):
                 fail(f"records, {key}, {fit['method']}: a failed subject")
             if control and fit["distance_rms"] < RECORDS_CONTROL_RMS:
                 fail(f"records, {key}: the control is no further from the exact estimate than the bound")
-            if fit["method"] == "importance-sampling EM":
-                # `stationary` is the stage's only converged stop, and it needs an iterate with no
-                # failed draw; a run whose late iterates kept failing draws spends its draw budget.
-                if fit["stop"] != "stationary" and not (fit["stop"] == "draw_budget" and fit["failed_draws"] > 0):
-                    fail(f"records, {key}, importance-sampling EM seed {fit['seed']}: stopped at {fit['stop']}")
-                first = fit.get("first_failed_draw")
-                if first is not None and "non-positive value" not in first:
-                    fail(f"records, {key}, importance-sampling EM seed {fit['seed']}: a failed draw that is not "
-                         f"the rate's underflow: {first}")
+            if fit["method"] == "importance-sampling EM" and fit["stop"] != "stationary":
+                fail(f"records, {key}, importance-sampling EM seed {fit['seed']}: stopped at {fit['stop']}")
+            # Since issue #357 a rate below f64's range is scored in log space: nothing fails.
+            if fit.get("failed_proposals", 0) or fit.get("failed_draws", 0):
+                fail(f"records, {key}, {fit['method']} seed {fit.get('seed')}: a failed proposal or draw")
             failed = fit.get("failed_proposals")
             if failed is not None:
                 failed = f"{failed} of {fit['proposals']} proposals"
@@ -96,9 +92,10 @@ def records_blocks(report, threads_table):
                 fail("records: a SAEM run's variance is further from the exact estimate than the Laplace fit's")
             if any(row["laplace_minus_exact"] <= 0.5 for row in family["importance"]):
                 fail("records: the Laplace value on the counts is not more than half a nat above the exact")
-            if not all(fit["first_failed_proposal"] is None
-                       or "non-positive value" in fit["first_failed_proposal"] for fit in saem_fits):
-                fail("records: a failed proposal on the counts is not the rate's underflow")
+            if any(row["failed_draws"] or not row["qualified"] for row in family["importance"]):
+                fail("records: an importance-sampling evaluation on the counts with a failed draw")
+            if family["louis"]["failed_proposals"]:
+                fail("records: a failed Louis proposal on the counts")
         importance_em_fits = [fit for fit in family["fits"] if fit["method"] == "importance-sampling EM"]
         if len(importance_em_fits) != 3:
             fail(f"records, {key}: {len(importance_em_fits)} importance-sampling EM runs, not three")

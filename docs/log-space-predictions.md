@@ -1,7 +1,61 @@
-# Log-space predictions (issue #357): design, not implemented
+# Log-space predictions (issue #357)
 
-Status: a design written under issue #357. Nothing here is built. It is held back because it is
-far more than a focused change; the scope is the owner's to decide.
+Status: the owner chose the focused subset of this design (section "What is built"). The
+log-space carrier, and the rerun of the value pass and the joint second-order pass for the
+`one_compartment_linear` and analytical `mammillary_linear` kernels, are built. The rest of the
+design below is what is left; each part of it keeps the record's refusal.
+
+## What is built
+
+- **The carrier.** `mantra_model::scaled::Scaled<T>`, `2^exponent * unit` over any `DualNumber`,
+  with the rules of "Representation" below. Its unit is moved only when it leaves
+  `binary_scale::MARGIN`, so arithmetic on moderate numbers is the carrier's own, bit for bit.
+- **The second-order pass over it.** `CarrierChoice::Scaled` runs a closed-form kernel's
+  second-order pass over `Scaled<SecondOrderDual>`. Each row reports its prediction's binary units
+  (`binary_units: (exponent, unit value)`) and its gradient and Hessian in those units.
+  `Prediction` itself is unchanged: its `prediction` field is the number rounded to `f64`
+  (possibly `0`).
+- **The rerun** (`mantra-engine`'s `log_space.rs`).
+  - **When it runs.** Only where a pass returned an error and one of its scored records, read by
+    a logarithm (a custom likelihood other than hidden Markov, or the built-in `log_normal`), has
+    a zero or subnormal prediction. The subject is then run again over the log-space carrier and
+    each record is scored at its binary units:
+    - a custom likelihood's expression is evaluated over `Scaled`, so `log(prediction)` is exact;
+    - `log_normal` reads `ln(pred) = ln(unit) + exponent ln 2`;
+    - a normal-family kernel is scored at the rounded prediction, its derivatives carried into the
+      units.
+  - **What it covers.** The value pass (`observation_nll_at_eta`: the conditional sampler, the
+    importance-sampling evaluation, importance-sampling EM's E-step) and the joint second-order
+    pass (`observation_nll_joint_gradient_hessian` and `conditional_nll_joint_gradient_hessian`:
+    the M-step over draws and the Louis information). A lane of the joint lane passes that fails
+    at such a record is taken again by the per-subject function.
+  - **Which plans.** `one_compartment_linear` and the analytical `mammillary_linear` kernel, on a
+    plan with no residual-effect binding, `iov_lumped`, held-zero effect, hidden-Markov endpoint
+    or likelihood that reads the state.
+  - **A true zero stays a refusal.** A prediction that is truly zero (before a dose reaches the
+    compartment) is zero on the log-space carrier too, and the record is refused as before.
+- **What refuses by name.** The eta-only second-order pass (the conditional-mode search) and the
+  fourth-order joint pass do not take the rerun. Where the log-space carrier shows the failing
+  record's prediction to be positive below `f64`'s range, they refuse it naming issue #357 and
+  the prediction's binary units. Every other kernel (transit absorption, Michaelis-Menten,
+  zero-order elimination, the matrix-exponential backends, `generic_ode`) and every structured
+  loop refuses the record exactly as before: nothing that worked changes.
+- **Tests.**
+  - `crates/mantra-engine/tests/record_terms_in_binary_units.rs` holds the value and joint passes
+    at a rate of `1e-400` to the closed form in `ln lambda` (Poisson, negative binomial,
+    log-normal; one-compartment), and the analytical two-compartment kernel to its closed form.
+  - The same file checks that the uncovered passes refuse by name.
+  - `mantra_model::scaled`'s own tests check the carrier's arithmetic, including bit identity
+    within the margin.
+  - `validation/saem/README.md` section 7 is the evidence on the Poisson fixture. Every failure
+    listed under "The defect" is gone:
+    - SAEM has 0 failed proposals on all three seeds;
+    - every importance-sampling evaluation has 0 failed draws and is qualified;
+    - the Louis run has 0 failed proposals;
+    - all three importance-sampling EM seeds end `stationary`.
+
+    Every subject that did not fail is computed as before, bit for bit. The censored fixture's
+    results and the counts' SAEM, importance-sampling and Louis numbers are unchanged.
 
 ## The defect
 
@@ -73,7 +127,7 @@ The custom path's record derivatives are already taken with respect to `predicti
 which makes them normal, so every composing site in `lib.rs`, `occasion_execution.rs` and
 `block_elimination.rs` keeps its arithmetic.
 
-## Keeping existing results byte-identical
+## Keeping existing results byte-identical (built)
 
 The scaled carrier runs only where the plain carrier underflowed, by detection and rerun.
 Whenever a pass produces a record whose prediction is `0` or subnormal, and the record is read by
@@ -86,7 +140,7 @@ for bit. That covers every result in the committed evidence except the failures 
 A subject that underflows takes the rerun at every thread count, so results stay bitwise
 thread-invariant.
 
-## The derivative carriers
+## The derivative carriers (left, except the joint second-order pass)
 
 `Scaled<T>` over a `DualNumber` gets `JetAlgebra` through the blanket implementation, so the
 generic kernels take it unchanged. What does not come for free:
@@ -100,13 +154,14 @@ generic kernels take it unchanged. What does not come for free:
 - **The occasion, group, group-chain and group-occasion kernel loops** (`occasion_kernel_loops.rs`
   and the group executions) instantiate their own carriers and need the same rerun.
 - **The checkpointed adjoint** is `generic_ode`-only and keeps its refusal.
-- **`Prediction`** would carry the scaled exponent as a never-serialized field, the way
-  `RecordState` carries `CarriedState`. Reports keep printing `0` for a prediction below `f64`'s
-  range, so the wire format is unchanged.
+- **`Prediction`** was to carry the exponent as a never-serialized field. As built, the second-
+  order pass's rows carry it instead (`binary_units`), which reached the passes in scope without
+  touching the hundred-odd sites that construct a `Prediction`. Reports print the rounded
+  prediction, `0` below `f64`'s range, so the wire format is unchanged.
 
-## Scope
+## Scope of what is left
 
-The parts and rough estimates:
+The estimates written before the subset was chosen (the carrier and the evidence are now done):
 
 - `Scaled<T>` with the full `DualNumber` surface and its tests: about two days.
 - The lane variant: one to two days.

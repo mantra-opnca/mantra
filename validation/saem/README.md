@@ -487,12 +487,12 @@ with no failed subject, and holds the control at least that far.
 | fit | seed | stop | distance from the exact estimate (rms, SE) | worst coordinate (SE) | exact negative log-likelihood above its optimum (nats) | failed proposals or draws |
 |---|---:|---|---:|---:|---:|---:|
 | LaplaceContinuous (rtr) | - | `converged` | 0.143 | -0.242 (`omega_log_cholesky_0_0`) | 0.0291 | - |
-| SAEM | 1 | `schedule_complete` | 0.045 | +0.058 (`log_CL`) | 0.0027 | 1 of 72000 proposals |
+| SAEM | 1 | `schedule_complete` | 0.045 | +0.058 (`log_CL`) | 0.0027 | 0 of 72000 proposals |
 | SAEM | 2 | `schedule_complete` | 0.125 | +0.183 (`omega_log_cholesky_0_0`) | 0.0207 | 0 of 72000 proposals |
-| SAEM | 3 | `schedule_complete` | 0.103 | -0.145 (`log_CL`) | 0.0136 | 4 of 72000 proposals |
-| importance-sampling EM | 1 | `stationary` | 0.044 | -0.068 (`omega_log_cholesky_0_0`) | 0.0026 | 6 of 437940 draws |
-| importance-sampling EM | 2 | `draw_budget` | 0.005 | +0.008 (`log_CL`) | 0.0000 | 26 of 980820 draws |
-| importance-sampling EM | 3 | `draw_budget` | 0.003 | +0.005 (`log_CL`) | 0.0000 | 44 of 2609100 draws |
+| SAEM | 3 | `schedule_complete` | 0.103 | -0.145 (`log_CL`) | 0.0136 | 0 of 72000 proposals |
+| importance-sampling EM | 1 | `stationary` | 0.044 | -0.068 (`omega_log_cholesky_0_0`) | 0.0026 | 0 of 437940 draws |
+| importance-sampling EM | 2 | `stationary` | 0.005 | +0.008 (`log_CL`) | 0.0000 | 0 of 620820 draws |
+| importance-sampling EM | 3 | `stationary` | 0.020 | -0.033 (`omega_log_cholesky_0_0`) | 0.0006 | 0 of 829020 draws |
 <!-- records_recovery:end -->
 
 On the censored fixture the Laplace fit is already the exact estimate to within a hundredth of a
@@ -502,9 +502,8 @@ say: the records left are the late concentrations that happened to stay above th
 overstate how much drug is left, and the estimate is far off, furthest in the volume. On the counts
 the Laplace approximation is the one apart: its value at the exact estimate is more than half a nat
 above the exact (the importance-sampling table below), and its variance is further from the exact
-estimate than any SAEM run's. A failed proposal on the counts is a walk that reached a clearance
-where the rate underflows to zero (`log expression received a non-positive value`): it is counted,
-named, and rejected, as section 1 says. The renderer holds each of these statements.
+estimate than any SAEM run's. No proposal on the counts fails (see the log-space paragraph below).
+The renderer holds each of these statements.
 
 Importance-sampling EM refused the counts until issue #356. A draw far in the proposal's tail keeps
 a positive weight, and there a rate can be far below `1e-154`: the record's curvature in its rate,
@@ -514,15 +513,27 @@ derivatives are now taken with respect to `prediction / s`, `s` a power of two n
 and composed with the sensitivities divided by `s`, and every jet's logarithm is formed in its
 value's binary units (`mantra_model::binary_scale`), so the rate's scale cancels before anything
 leaves the normal numbers. `crates/mantra-engine/tests/record_terms_in_binary_units.rs` holds the
-second- and fourth-order passes at a rate of `1e-160` to the closed form. Every other number in
-this section is the same, byte for byte, as before the change. All three seeds now recover the exact
-estimate. Seeds 2 and 3 end at `draw_budget`, not `stationary`: their late iterates kept failing
-draws, a failed draw is an unknown weight, and the stage declares `stationary` only at an iterate
-with none. These are failures of the value itself, the rate underflowing to zero in the kinetics
-(`log expression received a non-positive value`, as each run's final evaluation names it), which no
-change of unit reaches: the true rate is positive but not a number the kinetics can return. The
-renderer holds each run to `stationary`, or to `draw_budget` with failed draws, and the failure its
-final evaluation names to that underflow.
+second- and fourth-order passes at a rate of `1e-160` to the closed form.
+
+The failures left after that were all of one kind (issue #357): a walk or a draw that reached a
+clearance where the rate underflows to exactly zero in the kinetics, so the value's `ln lambda`
+was refused (`log expression received a non-positive value`). There were SAEM's 1, 0 and 4 failed
+proposals, two failed draws in each importance-sampling evaluation (which unqualified it), the
+Louis run's 18 failed proposals, and importance-sampling EM seeds 2 and 3 ending at `draw_budget`
+because their late iterates kept failing draws. The true rate there (about `1e-400`) is positive
+and its record's negative log-likelihood finite. A subject whose value pass or joint second-order
+pass fails at such a record is now run again over a carrier with an unbounded binary exponent
+(`mantra_model::scaled`, `docs/log-space-predictions.md`), on which the logarithm is exact, and
+scored there. Only failing subjects take it, so every subject that succeeded before is computed as
+before, bit for bit. Every count above is now zero; every importance-sampling evaluation is
+qualified; and every importance-sampling EM run ends `stationary`.
+
+What moved, beyond the counts, is importance-sampling EM's seeds 2 and 3, which now stop at an
+iterate the ascent rule shows stationary. Seed 2's estimate is unchanged to the digits shown.
+Seed 3 stops earlier, 0.020 standard errors from the exact estimate where it was 0.003. The SAEM
+runs' estimates, the importance-sampling estimates and the Louis matrix are the same numbers as
+before: a draw at such a rate carries no weight to the precision printed, and a proposal there is
+rejected either way. The renderer holds the counts to zero and the stops to `stationary`.
 
 Coordinate by coordinate:
 
@@ -557,15 +568,15 @@ standard errors.
 | censored | 1 | -0.0426 ± 0.0420 | -1.01 | +0.0447 | 1863 | 0 of 120000 | yes |
 | censored | 2 | +0.0119 ± 0.0422 | +0.28 | +0.0447 | 1864 | 0 of 120000 | yes |
 | censored | 3 | -0.0355 ± 0.0421 | -0.84 | +0.0447 | 1870 | 0 of 120000 | yes |
-| poisson | 1 | -0.0132 ± 0.0437 | -0.30 | +0.6681 | 1846 | 2 of 120000 | no |
-| poisson | 2 | +0.0686 ± 0.0441 | +1.56 | +0.6681 | 1849 | 2 of 120000 | no |
-| poisson | 3 | -0.0412 ± 0.0435 | -0.95 | +0.6681 | 1855 | 2 of 120000 | no |
+| poisson | 1 | -0.0132 ± 0.0437 | -0.30 | +0.6681 | 1846 | 0 of 120000 | yes |
+| poisson | 2 | +0.0686 ± 0.0441 | +1.56 | +0.6681 | 1849 | 0 of 120000 | yes |
+| poisson | 3 | -0.0412 ± 0.0435 | -0.95 | +0.6681 | 1855 | 0 of 120000 | yes |
 <!-- records_importance:end -->
 
 On the counts a draw far in the Student's t tail can reach a clearance where the rate underflows to
-zero, and its evaluation fails. It is counted, stays in its subject's denominator with no weight,
-and removes the qualification, which is what the evaluation's contract says a failed draw does; the
-estimate itself is still within its standard error of the exact value.
+zero in `f64`. Its evaluation used to fail, which unqualified each run (two failed draws per run).
+Since issue #357 it is scored in log space (the paragraph above), and no draw fails. The estimates
+are the numbers they were: such a draw's weight is far below the precision printed.
 
 ### The Louis information is the exact observed information on these records
 
@@ -583,7 +594,7 @@ diagonal entry within 6 of its own standard errors (a Student's t with seven deg
 | `log_SIGMA_ADD` | 559.015 | 558.881 ± 0.296 | -0.45 |
 | `omega_log_cholesky_0_0` | 111.706 | 111.652 ± 0.140 | -0.39 |
 
-**poisson counts** (8 chains of 1000 draws per subject; worst split R-hat 1.001; 18 failed proposals; the matrix is `positive_definite`). Largest entry difference from the exact, scaled by `sqrt(I_aa I_bb)`: 0.0017; largest in its own standard errors: 7.12.
+**poisson counts** (8 chains of 1000 draws per subject; worst split R-hat 1.001; 0 failed proposals; the matrix is `positive_definite`). Largest entry difference from the exact, scaled by `sqrt(I_aa I_bb)`: 0.0017; largest in its own standard errors: 7.12.
 
 | coordinate | exact observed information | Louis ± standard error | difference (SE) |
 |---|---:|---:|---:|

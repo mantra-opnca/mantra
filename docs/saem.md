@@ -177,8 +177,13 @@ score their records, but the stage's recovery on them is not shown. A hidden-Mar
 also a subject-level forward-algorithm marginal, not a sum of record terms. Continuous library
 families and user-defined likelihoods are taken, as they were.
 
-On counts, a walk can reach a clearance where the rate underflows to zero. The evaluation fails
-there (`log expression received a non-positive value`), and the proposal is a counted, named
+On counts, a walk can reach a clearance where the rate underflows to zero in `f64`, though the true
+rate (about `1e-400`) is positive and the record's negative log-likelihood finite. That evaluation
+used to fail (`log expression received a non-positive value`), counted and named as a failed
+proposal. Since issue #357 the subject's value pass and joint second-order pass are run again over
+a carrier with an unbounded binary exponent wherever they fail at such a record, so the logarithm
+is exact (`docs/log-space-predictions.md`). This covers `one_compartment_linear` and the
+analytical `mammillary_linear` kernel; any other kernel's record is still a counted, named
 failure, never a draw.
 
 ## 3. The importance-sampling evaluation
@@ -248,7 +253,8 @@ model-triggered events are refused by name. Its records are whatever the observa
 censored and discrete ones included. On left-censored concentrations and on `poisson` counts it
 agrees with an independent quadrature of the exact marginal likelihood within its standard error
 (issue #355, `validation/saem/README.md` section 7). On the counts a far-tail draw whose rate
-underflows to zero is a failed draw, which unqualifies the estimate.
+underflows to zero in `f64` used to be a failed draw, which unqualified the estimate; since issue
+#357 it is scored in log space, and the evaluation there has no failed draw.
 
 ## 4. The Louis information
 
