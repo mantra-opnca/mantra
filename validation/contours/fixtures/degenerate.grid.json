@@ -1,0 +1,115 @@
+{
+ "name": "degenerate",
+ "title": "A ridge exactly on a level",
+ "description": "f = 1 - |x - 2| / 2: the ridge x = 2 is exactly the level 1, so its band has zero area and is dropped and counted",
+ "vertices": [
+  [
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   1.0,
+   0.0,
+   0.5
+  ],
+  [
+   2.0,
+   0.0,
+   1.0
+  ],
+  [
+   3.0,
+   0.0,
+   0.5
+  ],
+  [
+   4.0,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   1.0,
+   0.0
+  ],
+  [
+   1.0,
+   1.0,
+   0.5
+  ],
+  [
+   2.0,
+   1.0,
+   1.0
+  ],
+  [
+   3.0,
+   1.0,
+   0.5
+  ],
+  [
+   4.0,
+   1.0,
+   0.0
+  ],
+  [
+   0.0,
+   2.0,
+   0.0
+  ],
+  [
+   1.0,
+   2.0,
+   0.5
+  ],
+  [
+   2.0,
+   2.0,
+   1.0
+  ],
+  [
+   3.0,
+   2.0,
+   0.5
+  ],
+  [
+   4.0,
+   2.0,
+   0.0
+  ]
+ ],
+ "views": [
+  {
+   "id": "degenerate.contours",
+   "view": "contours",
+   "levels": "0.5,1"
+  },
+  {
+   "id": "degenerate.filled",
+   "view": "filled_contours",
+   "levels": "0.5,1"
+  }
+ ],
+ "expect": {
+  "levels": {
+   "0.5": [
+    2,
+    0
+   ],
+   "1": [
+    2,
+    0
+   ]
+  },
+  "zero_band": 2
+ },
+ "x": {
+  "label": "x"
+ },
+ "y": {
+  "label": "y"
+ },
+ "value_label": "f",
+ "schema": "mantra.contour-grid-fixture/v1"
+}
