@@ -2059,6 +2059,59 @@ mod tests {
     }
 
     #[test]
+    fn a_declared_baseline_covariate_annotates_each_subject_s_panel() {
+        let document = json!({
+            "schema_version": "mantra.events/v1alpha5",
+            "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+            "covariates": [{"id": "WT", "value": {"type": "numeric", "unit": "kg", "lower": 1.0,
+                "upper": 400.0}, "missingness": {"policy": "forbidden"}}],
+            "series": [{"id": "ALB", "value": {"type": "numeric", "unit": "g/L"},
+                "missingness": {"policy": "forbidden"}}],
+            "records": [
+                record("a", 0.0, 0, bolus(100.0)),
+                record("a", 0.0, 1, json!({"kind": "covariate_value", "covariate": "WT", "value": 61.5})),
+                record("a", 1.0, 2, observed(6.0)),
+                record("b", 0.0, 3, bolus(100.0)),
+                record("b", 0.0, 4, json!({"kind": "covariate_value", "covariate": "WT", "value": 84.0})),
+                record("b", 1.0, 5, observed(7.0)),
+            ],
+        });
+        let document = mantra_data::load_event_document(&serde_json::to_vec(&document).unwrap())
+            .unwrap()
+            .document;
+        let rows = vec![
+            row("a", 0.5, "after", None, Some(8.0), 0),
+            row("b", 0.5, "after", None, Some(9.0), 0),
+        ];
+        let trace = report("typical_for_subject", &document, rows);
+        let mut request = typical(&["a", "b"]);
+        request.annotate = vec!["WT".into()];
+        let figure = build(&document, std::slice::from_ref(&trace), &request).unwrap();
+        let notes: Vec<(Option<&str>, &str)> = figure
+            .panel_notes
+            .iter()
+            .map(|n| (n.panel.level_of("subject"), n.text.as_str()))
+            .collect();
+        assert_eq!(
+            notes,
+            [(Some("a"), "WT = 61.5 kg"), (Some("b"), "WT = 84 kg")]
+        );
+        // Overlaid, the subjects share a panel: the values are figure notes.
+        request.subject_layout = GroupLayout::Overlay;
+        let figure = build(&document, std::slice::from_ref(&trace), &request).unwrap();
+        assert!(figure
+            .notes
+            .contains(&"subject a: WT = 61.5 kg".to_string()));
+        // A series is time-varying: never one value per subject.
+        request.annotate = vec!["ALB".into()];
+        let error = build(&document, std::slice::from_ref(&trace), &request).unwrap_err();
+        assert!(error.contains("`ALB` is a time-varying series"), "{error}");
+        request.annotate = vec!["HT".into()];
+        let error = build(&document, &[trace], &request).unwrap_err();
+        assert!(error.contains("declare no covariate `HT`"), "{error}");
+    }
+
+    #[test]
     fn the_sampled_maximum_is_marked_and_never_called_cmax() {
         let document = two_bolus_subject();
         let rows = vec![
