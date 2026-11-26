@@ -94,7 +94,8 @@ this page could derive and test (`mprk.rs`).
 <!-- generated:gate:end -->
 
 **Gate outcome: tripped on (b), not on (a) or (c).** The earlier runs tripped it on (a) too, by its
-letter only (below); one trip was enough for phase 1 either way. Read against what tripped it:
+letter only and only through `bdf`'s predictor ("While finding it", below); one trip was enough
+for phase 1 either way. Read against what tripped it:
 
 <!-- generated:gate_a:begin -->
 - **(a)** does not trip: no run put an amount below -10 atol at rtol 1e-6 or tighter, and the smallest over every run is -1.9e-10 of the scale (`auto`, `mm_vmax_over_km_1000` dense). The run kept as `_f9665452` tripped it by its letter on 2 `bdf` value-only runs, whose smallest amounts were `mm_vmax_over_km_100` eta+5, rtol 1e-6 (1.1e-9 of the scale) and `mm_vmax_over_km_1000` base, rtol 1e-10 (1.1e-13 of the scale).
@@ -385,7 +386,11 @@ those values, and the state each segment handed the next, were the predictor and
 target the corrector. It now reports the corrector everywhere (`af3b7a91`): the solution BDF's
 error test controls and its next step starts from, so the reported trajectory no longer jumps
 where a target meets a step or a dose restarts the solve. It is chosen for that consistency, not
-for accuracy at a landing target (History). The runs above read the predictor at those targets.
+for accuracy at a landing target (History). The run above reads the corrector; the run kept as
+`_f9665452` and the one after it (`ab7cb5b7`) read the predictor, and that is all gate (a)'s two `bdf`
+trips in them were: bisecting the 1224 commits between `ab7cb5b7` and this run on
+`mm_vmax_over_km_100` eta+5 at rtol 1e-6, the smallest accepted amount moves from `-1.06e-7` to
+`-3.1e-9`, with the same 193 steps, at `af3b7a91` and nowhere else.
 
 ## Phase 1: the prototypes
 
