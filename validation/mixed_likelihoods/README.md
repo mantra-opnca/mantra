@@ -96,14 +96,14 @@ Every scenario is a mixture of library distributions and point masses, evaluated
 
 | scenario | nll vs scipy | nll vs oracle | mean vs scipy | mean vs oracle | \|total - 1\| |
 |---|--:|--:|--:|--:|--:|
-| `zero_inflated_poisson` | 1.0e-15 | 3.0e-16 | 0 | 0 | 3.3e-16 |
-| `zero_inflated_negative_binomial` | 2.8e-15 | 3.6e-16 | 3.0e-16 | 0 | 8.9e-16 |
-| `hurdle_poisson` | 7.8e-16 | 2.1e-16 | 0 | 0 | 1.1e-16 |
-| `zero_one_inflated_beta` | 2.3e-15 | 1.9e-16 | 1.1e-16 | 0 | 1.8e-15 |
-| `zero_inflated_beta_singular` | 6.7e-16 | 3.3e-16 | 0 | 0 | 7.3e-11 |
+| `zero_inflated_poisson` | 1.0e-15 | 1.7e-15 | 0 | 0 | 3.3e-16 |
+| `zero_inflated_negative_binomial` | 2.8e-15 | 2.1e-15 | 3.0e-16 | 0 | 8.9e-16 |
+| `hurdle_poisson` | 7.8e-16 | 1.1e-15 | 0 | 0 | 1.1e-16 |
+| `zero_one_inflated_beta` | 2.3e-15 | 2.6e-15 | 1.1e-16 | 0 | 1.8e-15 |
+| `zero_inflated_beta_singular` | 6.7e-16 | 2.3e-15 | 0 | 0 | 7.3e-11 |
 | `cub` | 2.5e-15 | 2.1e-15 | 0 | 0 | 1.2e-15 |
-| `inflation_rising_with_prediction` | 1.3e-15 | 3.2e-16 | 2.3e-16 | 0 | 0 |
-| `inflation_log_prediction` | 1.1e-15 | 2.0e-16 | 0 | 0 | 1.1e-16 |
+| `inflation_rising_with_prediction` | 1.3e-15 | 1.9e-15 | 2.3e-16 | 0 | 0 |
+| `inflation_log_prediction` | 1.1e-15 | 1.6e-15 | 0 | 0 | 1.1e-16 |
 | `zero_inflated_lognormal` | 4.2e-16 | 3.6e-16 | 0 | 0 | 7.8e-16 |
 
 ### Derivatives through fourth order
@@ -112,22 +112,22 @@ Largest relative error of the AD value and derivatives (orders 0 to 4) against R
 
 | scenario | wrt | order 0 | order 1 | order 2 | order 3 | order 4 |
 |---|---|--:|--:|--:|--:|--:|
-| `zero_inflated_poisson` | prediction | 2.8e-16 | 1.1e-09 | 4.1e-09 | 1.2e-08 | 3.5e-07 |
-| | `logit_zero` | 2.8e-16 | 4.1e-11 | 1.6e-11 | 9.7e-10 | 5.0e-07 |
-| `zero_inflated_negative_binomial` | prediction | 3.1e-16 | 4.5e-10 | 1.0e-10 | 1.4e-08 | 7.4e-07 |
-| | `phi` | 3.1e-16 | 4.8e-12 | 1.6e-10 | 2.8e-08 | 5.0e-06 |
-| `hurdle_poisson` | prediction | 2.1e-16 | 8.5e-10 | 1.3e-10 | 4.2e-09 | 7.0e-07 |
-| | `logit_zero` | 2.1e-16 | 2.4e-11 | 3.8e-11 | 2.9e-09 | 7.9e-07 |
-| `zero_one_inflated_beta` | prediction | 1.9e-16 | 9.6e-10 | 4.0e-10 | 1.5e-08 | 2.3e-06 |
-| | `logit_one` | 1.9e-16 | 4.2e-11 | 6.0e-12 | 5.7e-10 | 3.5e-07 |
-| `zero_inflated_beta_singular` | prediction | 3.3e-16 | 2.5e-10 | 2.1e-10 | 7.1e-09 | 3.7e-06 |
-| | `kappa` | 3.3e-16 | 9.9e-13 | 1.9e-11 | 2.4e-09 | 8.4e-07 |
+| `zero_inflated_poisson` | prediction | 1.1e-15 | 1.1e-09 | 4.1e-09 | 1.2e-08 | 3.5e-07 |
+| | `logit_zero` | 1.1e-15 | 4.1e-11 | 1.8e-11 | 1.8e-09 | 5.6e-07 |
+| `zero_inflated_negative_binomial` | prediction | 2.1e-15 | 4.5e-10 | 1.0e-10 | 1.4e-08 | 7.1e-07 |
+| | `phi` | 2.1e-15 | 4.8e-12 | 1.7e-10 | 1.5e-08 | 7.4e-06 |
+| `hurdle_poisson` | prediction | 1.1e-15 | 8.5e-10 | 1.3e-10 | 4.2e-09 | 7.0e-07 |
+| | `logit_zero` | 1.1e-15 | 2.4e-11 | 3.8e-11 | 2.9e-09 | 1.3e-06 |
+| `zero_one_inflated_beta` | prediction | 2.6e-15 | 9.6e-10 | 4.1e-10 | 1.2e-08 | 9.9e-07 |
+| | `logit_one` | 2.6e-15 | 4.2e-11 | 1.7e-11 | 7.2e-10 | 4.7e-07 |
+| `zero_inflated_beta_singular` | prediction | 2.3e-15 | 2.5e-10 | 2.5e-10 | 3.0e-09 | 1.4e-06 |
+| | `kappa` | 2.3e-15 | 7.4e-13 | 4.1e-11 | 2.2e-09 | 2.0e-06 |
 | `cub` | prediction | 2.1e-15 | 2.3e-09 | 1.9e-09 | 4.8e-08 | 2.7e-07 |
 | | `logit_uniform` | 2.1e-15 | 4.2e-11 | 6.2e-12 | 4.2e-10 | 2.4e-07 |
-| `inflation_rising_with_prediction` | prediction | 1.7e-16 | 1.8e-09 | 3.6e-09 | 1.1e-07 | 4.3e-07 |
-| | `b` | 1.7e-16 | 6.0e-11 | 4.2e-11 | 2.2e-09 | 1.4e-06 |
-| `inflation_log_prediction` | prediction | 2.0e-16 | 1.0e-10 | 7.2e-11 | 2.0e-09 | 2.6e-06 |
-| | `a` | 2.0e-16 | 4.0e-11 | 1.3e-11 | 2.1e-09 | 1.6e-06 |
+| `inflation_rising_with_prediction` | prediction | 1.0e-15 | 1.8e-09 | 3.6e-09 | 1.1e-07 | 4.4e-07 |
+| | `b` | 1.0e-15 | 6.0e-11 | 4.2e-11 | 2.2e-09 | 1.9e-06 |
+| `inflation_log_prediction` | prediction | 8.4e-16 | 1.0e-10 | 7.2e-11 | 2.0e-09 | 2.7e-06 |
+| | `a` | 8.4e-16 | 4.0e-11 | 1.3e-11 | 2.1e-09 | 1.6e-06 |
 | `zero_inflated_lognormal` | prediction | 3.6e-16 | 1.8e-14 | 7.8e-12 | 1.1e-09 | 3.8e-07 |
 | | `sigma` | 3.6e-16 | 1.3e-06 | 7.9e-07 | 2.2e-05 | 6.1e-05 |
 
@@ -139,11 +139,11 @@ A mixture has no closed-form Fisher weight, so the production likelihood declare
 |---|--:|--:|--:|
 | `zero_inflated_poisson` | 1.88045 | 1.88045 | 1.1e-10 |
 | `zero_inflated_negative_binomial` | 1.22141 | 1.22141 | 3.7e-10 |
-| `hurdle_poisson` | 0.854282 | 0.854282 | 2.3e-10 |
+| `hurdle_poisson` | 0.854282 | 0.854282 | 2.4e-10 |
 | `zero_one_inflated_beta` | 0.907636 | 0.907636 | 3.2e-11 |
 | `zero_inflated_beta_singular` | 0.722893 | 0.722893 | 1.7e-10 |
 | `cub` | 0.373479 | 0.373479 | 1.3e-11 |
-| `inflation_rising_with_prediction` | 1.60977 | 1.60977 | 4.8e-11 |
+| `inflation_rising_with_prediction` | 1.60977 | 1.60977 | 3.0e-11 |
 | `inflation_log_prediction` | 0.190985 | 0.190985 | 1.8e-11 |
 | `zero_inflated_lognormal` | 1.9166 | 1.9166 | 2.5e-12 |
 

@@ -185,11 +185,11 @@ The smoke tier runs two replicates per cell: its rates have no operating-charact
 | iiv_truth_no_ka | 12 x 4 | geometric v3 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
 | iiv_truth_no_ka | 12 x 4 | geometric v4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
 | iiv_truth_no_ka | 12 x 4 | geometric v5 (main) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
-| tiny_peripheral_sparse | 12 x 4 | geometric v1 | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 2 |
-| tiny_peripheral_sparse | 12 x 4 | geometric v2 | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
-| tiny_peripheral_sparse | 12 x 4 | geometric v3 | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
-| tiny_peripheral_sparse | 12 x 4 | geometric v4 | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
-| tiny_peripheral_sparse | 12 x 4 | geometric v5 (main) | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| tiny_peripheral_sparse | 12 x 4 | geometric v1 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+| tiny_peripheral_sparse | 12 x 4 | geometric v2 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| tiny_peripheral_sparse | 12 x 4 | geometric v3 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| tiny_peripheral_sparse | 12 x 4 | geometric v4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| tiny_peripheral_sparse | 12 x 4 | geometric v5 (main) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | absorption_truth_transit | 12 x 4 | geometric v1 | 4 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
 | absorption_truth_transit | 12 x 4 | geometric v2 | 4 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
 | absorption_truth_transit | 12 x 4 | geometric v3 | 4 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
@@ -319,7 +319,7 @@ Design-check report at `3d9e7302`; a variance class is declared where the joint 
 <!-- design_check:end -->
 
 <!-- external:start -->
-External-comparison report at `ff456e06`, commensurate with the campaign at `396bb6c5` (**not this campaign**); the first 2 replicates at 48 x 6 of 14 scenarios (`absorption_truth_transit` excluded: neither FeRx nor nlmixr2 carries a transit-absorption kernel at this port, `blq_censored_1cmt` excluded: the port writes observed records only, so a censored record would be dropped from the external data while MANTRA scores it through the likelihood's tail, `covariate_wt_on_cl` excluded: the port writes no covariate record, so a weight effect cannot reach either tool, `covariate_weak_effect` excluded: the port writes no covariate record, so a weight effect cannot reach either tool). FeRx `ferx-core` at `4a9510fe`; nlmixr2 7.0.1, rxode2 5.1.6.
+External-comparison report at `38a1c760`, commensurate with the campaign at `0b065831` (**not this campaign**); the first 2 replicates at 48 x 6 of 14 scenarios (`absorption_truth_transit` excluded: neither FeRx nor nlmixr2 carries a transit-absorption kernel at this port, `blq_censored_1cmt` excluded: the port writes observed records only, so a censored record would be dropped from the external data while MANTRA scores it through the likelihood's tail, `covariate_wt_on_cl` excluded: the port writes no covariate record, so a weight effect cannot reach either tool, `covariate_weak_effect` excluded: the port writes no covariate record, so a weight effect cannot reach either tool). FeRx `ferx-core` at `4a9510fe`; nlmixr2 7.0.1, rxode2 5.1.6.
 
 - **FeRx, the same objective at the same point:** 42 of 46 evaluated candidates within the fixed-point tolerance (|difference| <= 1e-06 + 1e-05 |value|; largest |difference| 2.47e+05); 18 unsupported by name, 0 evaluation errors; 2172 of 2208 conditional modes converged in FeRx; 24 of 26 candidate pairs with the same ahead-by-3.84 verdict (largest margin difference 2.47e+05).
 - **nlmixr2 FOCEI, a different estimator:** 40 refits converged and 6 failed (a refit that returns its starting values, or whose objective is more than 100 nats from MANTRA's own optimum after nlmixr2's dropped constant, is failed, whatever its message); 14 of 28 replicates have every refit converged, and on those the likelihood-only rule on the campaign's units agrees with `objective_only/1` in 11 and names the same leading unit in 11. Converged refits' objectives are within 22 nats of MANTRA's after nlmixr2's dropped `0.5 n log(2 pi)`.
@@ -805,7 +805,7 @@ nlmixr2 differences:
 | iv_truth_2cmt | 12 x 4 | 81.469 ± 34 | — |
 | residual_truth_proportional | 12 x 4 | 6.0753 ± 17 | 6.0753 ± 17 |
 | iiv_truth_no_ka | 12 x 4 | 38.817 ± 48 | 38.817 ± 48 |
-| tiny_peripheral_sparse | 12 x 4 | 44.056 ± 47 | — |
+| tiny_peripheral_sparse | 12 x 4 | 48.716 ± 51 | — |
 | absorption_truth_transit | 12 x 4 | 30.904 ± 6.3 | — |
 | weak_iiv_ka_near_boundary | 12 x 4 | 101.28 ± 71 | — |
 | iiv_v_vs_proportional_sparse | 12 x 4 | 3.1282 ± 39 | 3.1282 ± 39 |

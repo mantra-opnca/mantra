@@ -287,37 +287,37 @@
         "initial: poisson(lambda = exp(pred))",
         "otherwise: poisson(lambda = exp(pred + RHO * ln(1 + lag)))"
       ],
-      "d1_error": 1.1729730664665638e-8,
+      "d1_error": 1.1727946014638788e-8,
       "d2_error": 3.914951457070936e-7,
       "expected_information": "ClosedForm",
       "fisher": [
         {
           "lag": "none (initial)",
-          "oracle": 1.5683121855052715,
+          "oracle": 1.5683121854967543,
           "production": 1.5683121854901687,
-          "relative_error": 5.880440850774002e-12
+          "relative_error": 2.5641824131273723e-12
         },
         {
           "lag": "previous 0 (dt 1)",
-          "oracle": 1.5683121855052715,
+          "oracle": 1.5683121854967543,
           "production": 1.5683121854901687,
-          "relative_error": 5.880440850774002e-12
+          "relative_error": 2.5641824131273723e-12
         },
         {
           "lag": "previous 3 (dt 1)",
-          "oracle": 2.547730661780233,
+          "oracle": 2.5477306617802378,
           "production": 2.547730661798149,
-          "relative_error": 5.050083219451784e-12
+          "relative_error": 5.048706288175405e-12
         },
         {
           "lag": "previous 11 (dt 4)",
-          "oracle": 3.742363364250249,
+          "oracle": 3.742363364251027,
           "production": 3.742363364246513,
-          "relative_error": 7.878186961869896e-13
+          "relative_error": 9.517876177395993e-13
         }
       ],
       "name": "count",
-      "nll_vs_oracle": 4.3966613958920873e-16,
+      "nll_vs_oracle": 1.8095476356137843e-15,
       "nll_vs_scipy": 1.7586645583568387e-15,
       "normalisation": 4.440892098500626e-16,
       "residual_gradient_error": 1.3935182906665237e-7,

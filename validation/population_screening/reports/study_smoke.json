@@ -94,7 +94,7 @@
       }
     ]
   },
-  "head": "552d7f42cb78e59e2f9c8975f45e8a28b648833f",
+  "head": "4cdfb75bb895d3c3ec73f99275dbad23ff857c44",
   "limits": [
     {
       "half_width": 0.0,
@@ -15237,7 +15237,7 @@
           "duplicate_rate": 0.0,
           "failures_by_class": {},
           "fold_arms": 4,
-          "fold_arms_with_unconverged_refit": 1,
+          "fold_arms_with_unconverged_refit": 0,
           "held_out_best_is_truth": {
             "count": 1,
             "denominator": 2,
@@ -15265,8 +15265,8 @@
             "rmse": 0.0272055120135908,
             "truth": 0.043808306791039406
           },
-          "mean_held_out_truth": 44.05574005528502,
-          "mean_held_out_truth_se": 46.616946295258366,
+          "mean_held_out_truth": 48.71641498686707,
+          "mean_held_out_truth_se": 51.27762122684042,
           "mean_stability_transitions": 0.5,
           "mean_stability_transitions_se": 0.5,
           "npde": {
@@ -15890,9 +15890,6 @@
               "arms_not_counted": {
                 "leader_absent": {
                   "leave_one_proposal_out": 2
-                },
-                "unconverged_refit": {
-                  "subject_fold": 1
                 }
               },
               "class_or_indeterminate": {
@@ -16036,11 +16033,7 @@
               }
             },
             "population_screening_policy/2": {
-              "arms_not_counted": {
-                "unconverged_refit": {
-                  "subject_fold": 1
-                }
-              },
+              "arms_not_counted": {},
               "class_or_indeterminate": {
                 "count": 2,
                 "denominator": 2,
@@ -16183,11 +16176,7 @@
               }
             },
             "population_screening_policy/3": {
-              "arms_not_counted": {
-                "unconverged_refit": {
-                  "subject_fold": 1
-                }
-              },
+              "arms_not_counted": {},
               "class_or_indeterminate": {
                 "count": 2,
                 "denominator": 2,
@@ -16330,11 +16319,7 @@
               }
             },
             "population_screening_policy/4": {
-              "arms_not_counted": {
-                "unconverged_refit": {
-                  "subject_fold": 1
-                }
-              },
+              "arms_not_counted": {},
               "class_or_indeterminate": {
                 "count": 2,
                 "denominator": 2,
@@ -16477,11 +16462,7 @@
               }
             },
             "population_screening_policy/5": {
-              "arms_not_counted": {
-                "unconverged_refit": {
-                  "subject_fold": 1
-                }
-              },
+              "arms_not_counted": {},
               "class_or_indeterminate": {
                 "count": 2,
                 "denominator": 2,
@@ -17003,7 +16984,7 @@
               "evaluable": true,
               "failures_by_class": {},
               "fold_arms": 2,
-              "fold_arms_with_unconverged_refit": 1,
+              "fold_arms_with_unconverged_refit": 0,
               "generated": true,
               "held_out_best_candidate": "cand:3810df6bb4529152",
               "intended_use_by_candidate": {
@@ -17098,11 +17079,7 @@
                   "underfit": false
                 },
                 "population_screening_policy/1": {
-                  "arms_not_counted": {
-                    "unconverged_refit": {
-                      "subject_fold": 1
-                    }
-                  },
+                  "arms_not_counted": {},
                   "exact": false,
                   "false_certainty": false,
                   "false_inclusion": false,
@@ -17127,11 +17104,7 @@
                   "underfit": false
                 },
                 "population_screening_policy/2": {
-                  "arms_not_counted": {
-                    "unconverged_refit": {
-                      "subject_fold": 1
-                    }
-                  },
+                  "arms_not_counted": {},
                   "exact": false,
                   "false_certainty": false,
                   "false_inclusion": false,
@@ -17156,11 +17129,7 @@
                   "underfit": false
                 },
                 "population_screening_policy/3": {
-                  "arms_not_counted": {
-                    "unconverged_refit": {
-                      "subject_fold": 1
-                    }
-                  },
+                  "arms_not_counted": {},
                   "exact": false,
                   "false_certainty": false,
                   "false_inclusion": false,
@@ -17185,11 +17154,7 @@
                   "underfit": false
                 },
                 "population_screening_policy/4": {
-                  "arms_not_counted": {
-                    "unconverged_refit": {
-                      "subject_fold": 1
-                    }
-                  },
+                  "arms_not_counted": {},
                   "exact": false,
                   "false_certainty": false,
                   "false_inclusion": false,
@@ -17214,11 +17179,7 @@
                   "underfit": false
                 },
                 "population_screening_policy/5": {
-                  "arms_not_counted": {
-                    "unconverged_refit": {
-                      "subject_fold": 1
-                    }
-                  },
+                  "arms_not_counted": {},
                   "exact": false,
                   "false_certainty": false,
                   "false_inclusion": false,
@@ -17305,7 +17266,7 @@
               ],
               "truth_fit_intended_use": 0.05213465208112921,
               "truth_fitted": true,
-              "truth_held_out_objective": 90.67268635054339,
+              "truth_held_out_objective": 99.99403621370749,
               "truth_identifiability_state": "LocallyUnidentifiableUnderDesign",
               "truth_metric_outcome": "RegularizedRankDeficient",
               "truth_npde": {

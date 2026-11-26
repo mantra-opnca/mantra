@@ -66,10 +66,10 @@ Validation uses an algorithmically independent clean-room suite in `crates/mantr
 <!-- oracle-agreement:start -->
 | Check | Oracle | Max abs error |
 |---|---|---:|
-| Poisson, derivatives to order 4 | closed form | 5.55e-17 |
+| Poisson, derivatives to order 4 | closed form | 4.44e-15 |
 | Negative binomial, derivatives | closed form | 6.94e-17 |
-| Negative binomial, joint gradient | central differences | 9.85e-11 |
-| Negative binomial, joint Hessian | central differences | 2.21e-06 |
+| Negative binomial, joint gradient | central differences | 2.76e-10 |
+| Negative binomial, joint Hessian | central differences | 1.13e-06 |
 | Bernoulli logit, derivatives | closed form | 4.44e-16 |
 | Exponential TTE, uncensored | closed form | 3.64e-12 |
 | Exponential TTE, right-censored | closed form | 0.00e+00 |
@@ -91,14 +91,14 @@ Every closed-form comparison agrees to within 3.64e-12 (status `passed`). The ce
 | step h | d1 error | d2 error | d3 error | d4 error |
 |---|---:|---:|---:|---:|
 | 1e-02 | 9.15e-09 | 4.35e-09 | 5.60e-05 | 5.33e-05 |
-| 1e-03 | 9.67e-13 | 1.06e-10 | 5.64e-07 | 1.54e-05 |
-| 1e-04 | 8.30e-13 | 6.17e-09 | 1.45e-05 | 1.20e-02 |
-| 1e-05 | 8.34e-12 | 1.02e-06 | 1.05e-02 | 1.48e+03 |
-| 1e-06 | 5.17e-11 | 1.47e-04 | 1.05e+01 | 2.07e+07 |
-| 1e-07 | 5.06e-10 | 9.71e-03 | 1.04e+04 | 1.48e+11 |
-| 1e-08 | 2.98e-09 | 2.66e-01 | 1.87e-01 | 2.37e+15 |
+| 1e-03 | 9.36e-13 | 1.03e-10 | 5.64e-07 | 1.83e-05 |
+| 1e-04 | 7.24e-13 | 5.87e-09 | 1.45e-05 | 1.01e-01 |
+| 1e-05 | 1.15e-11 | 9.94e-07 | 1.05e-02 | 1.78e+03 |
+| 1e-06 | 4.11e-11 | 1.44e-04 | 1.05e+01 | 2.96e+07 |
+| 1e-07 | 8.24e-10 | 9.41e-03 | 1.04e+04 | 1.78e+11 |
+| 1e-08 | 1.89e-10 | 2.96e-01 | 1.87e-01 | 2.07e+15 |
 
-Finite differences of a Poisson record (`poisson`, lambda = 3.5, y = 4) against the exact derivatives: the fourth-derivative error is smallest at h = 1e-03 (1.54e-05) and exceeds $10^7$ from h = 1e-06 down (2.37e+15 at h = 1e-08), the roundoff explosion of higher-order finite differences. For the subject conditional-mode gradient of `one_compartment_poisson`, the error falls by a factor of 46 to 100 per decade of h from 6.89e-05 at h = 1e-02 to 1.49e-10 at h = 1e-05 (quadratic convergence), and then rises again; the Hessian error is smallest at h = 1e-04 (4.69e-07). Production forward-mode AD has no step size; its errors against closed forms are in the oracle table above.
+Finite differences of a Poisson record (`poisson`, lambda = 3.5, y = 4) against the exact derivatives: the fourth-derivative error is smallest at h = 1e-03 (1.83e-05) and exceeds $10^7$ from h = 1e-06 down (2.07e+15 at h = 1e-08), the roundoff explosion of higher-order finite differences. For the subject conditional-mode gradient of `one_compartment_poisson`, the error falls by a factor of 46 to 100 per decade of h from 6.89e-05 at h = 1e-02 to 1.49e-10 at h = 1e-05 (quadratic convergence), and then rises again; the Hessian error is smallest at h = 1e-04 (4.69e-07). Production forward-mode AD has no step size; its errors against closed forms are in the oracle table above.
 <!-- step-grid:end -->
 
 ### 2. Accuracy & Performance Summary
@@ -106,8 +106,8 @@ Finite differences of a Poisson record (`poisson`, lambda = 3.5, y = 4) against 
 ![Accuracy & Performance](assets/custom-likelihood-accuracy-performance.png)
 
 <!-- performance:start -->
-- **Record Throughput**: scalar NLL evaluates at **4.8 million evaluations/second** (208.5 ns/eval). Second-order AD evaluates at **1.6 million evals/second** (606.7 ns/eval). Fourth-order AD (all of $d_1$..$d_4$) evaluates at **1.07 million evals/second** (0.932 µs/eval). A five-point finite-difference record derivative costs 243.3 ns/eval.
-- **Subject Conditional-Mode Solve**: exact AD computes the conditional-mode gradient and Hessian in **7.08 µs/eval**, running **9.15x faster** than central finite differences (64.77 µs/eval) while delivering exact, noise-free derivatives.
+- **Record Throughput**: scalar NLL evaluates at **12.2 million evaluations/second** (82.0 ns/eval). Second-order AD evaluates at **1.9 million evals/second** (527.1 ns/eval). Fourth-order AD (all of $d_1$..$d_4$) evaluates at **1.02 million evals/second** (0.981 µs/eval). A five-point finite-difference record derivative costs 431.9 ns/eval.
+- **Subject Conditional-Mode Solve**: exact AD computes the conditional-mode gradient and Hessian in **7.10 µs/eval**, running **12.20x faster** than central finite differences (86.59 µs/eval) while delivering exact, noise-free derivatives.
 <!-- performance:end -->
 
 ---

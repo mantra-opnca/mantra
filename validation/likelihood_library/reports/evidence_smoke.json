@@ -11691,11 +11691,11 @@
     },
     {
       "ad_error": [
-        3.723451587403304e-16,
-        1.3778475538488448e-10,
-        2.0078198348719156e-10,
-        1.968623412722248e-9,
-        8.632969943800362e-6
+        3.219646771412954e-15,
+        1.3784273298987216e-10,
+        1.0855183418811976e-10,
+        2.9967797687824316e-9,
+        1.247741929166768e-6
       ],
       "cases": 2,
       "censored_vs_scipy": 1.6209256159527285e-14,
@@ -11704,7 +11704,7 @@
         "closed_form": [
           "mu"
         ],
-        "max_relative_error": 1.5103413974569668e-9,
+        "max_relative_error": 1.5102680470986998e-9,
         "unsupported": [
           "nu",
           "sigma"
@@ -11714,7 +11714,7 @@
       "has_mean": true,
       "interval_vs_scipy": 2.0095036745715333e-14,
       "mean_vs_scipy": 0.0,
-      "nll_vs_reference": 3.7234515874033114e-16,
+      "nll_vs_reference": 6.8833827526759706e-15,
       "nll_vs_scipy": 7.105427357601002e-15,
       "normalisation": 3.947731030962132e-12,
       "parameters": [
@@ -11725,7 +11725,7 @@
       "right_vs_scipy": 1.6209256159527285e-14,
       "sampler": "normal / sqrt(chi-square / nu)",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.3791504053049049,
+      "sampler_statistic": 0.3791504053048527,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "real line"
     },
@@ -11959,11 +11959,11 @@
     },
     {
       "ad_error": [
-        1.3103096175854602e-16,
-        2.4832827941384023e-9,
-        1.1440306479926221e-9,
-        5.810474934033669e-9,
-        5.294623817098058e-7
+        1.5094743760752388e-15,
+        2.483375120926631e-9,
+        1.1281174605581867e-9,
+        4.780699137313076e-9,
+        1.7813863006691125e-7
       ],
       "cases": 2,
       "censored_vs_scipy": 1.6653345369377348e-15,
@@ -11972,7 +11972,7 @@
         "closed_form": [
           "beta"
         ],
-        "max_relative_error": 3.3342681393504344e-9,
+        "max_relative_error": 3.3342454019830418e-9,
         "unsupported": [
           "alpha"
         ]
@@ -11981,7 +11981,7 @@
       "has_mean": true,
       "interval_vs_scipy": 3.719611652384129e-15,
       "mean_vs_scipy": 1.1102230246251565e-16,
-      "nll_vs_reference": 3.3306690738754696e-16,
+      "nll_vs_reference": 2.215263778462642e-15,
       "nll_vs_scipy": 1.887379141862766e-15,
       "normalisation": 6.98441304791686e-13,
       "parameters": [
@@ -11997,11 +11997,11 @@
     },
     {
       "ad_error": [
-        2.703160698934652e-16,
-        1.6388940204947744e-9,
-        1.1068847657854865e-10,
-        1.1803782692493406e-9,
-        5.314075947060459e-7
+        8.109482096803961e-16,
+        1.6388792545285469e-9,
+        1.1076928466606071e-10,
+        1.1162793188148417e-9,
+        3.5192153913232715e-7
       ],
       "cases": 1,
       "censored_vs_scipy": 1.1102230246251565e-15,
@@ -12010,7 +12010,7 @@
         "closed_form": [
           "mu"
         ],
-        "max_relative_error": 3.332167863855371e-9,
+        "max_relative_error": 3.3322851034059898e-9,
         "unsupported": [
           "alpha"
         ]
@@ -12019,7 +12019,7 @@
       "has_mean": true,
       "interval_vs_scipy": 2.3944971759582308e-15,
       "mean_vs_scipy": 0.0,
-      "nll_vs_reference": 3.861761729091119e-16,
+      "nll_vs_reference": 7.129447943288556e-16,
       "nll_vs_scipy": 5.792642593636677e-16,
       "normalisation": 9.325873406851315e-15,
       "parameters": [
@@ -12029,17 +12029,17 @@
       "right_vs_scipy": 2.2480635416103225e-15,
       "sampler": "Marsaglia-Tsang gamma",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.31536130688238945,
+      "sampler_statistic": 0.31536130688236336,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "y > 0"
     },
     {
       "ad_error": [
         5.91707094188156e-16,
-        2.2016243926780163e-9,
-        1.3204942694855504e-9,
-        5.78803897744672e-9,
-        1.8606681962487095e-7
+        2.201577473485832e-9,
+        1.3441789903367862e-9,
+        5.9965373535595414e-9,
+        1.3535738372657014e-8
       ],
       "cases": 1,
       "censored_vs_scipy": 5.551115123125783e-16,
@@ -12073,11 +12073,11 @@
     },
     {
       "ad_error": [
-        1.6653345369377348e-16,
-        2.5616895271696194e-9,
-        9.224757069326017e-10,
-        5.060643485315745e-9,
-        3.6599952072051574e-7
+        9.159339953157541e-16,
+        2.561759804287078e-9,
+        9.039720083592329e-10,
+        4.508024103051151e-9,
+        1.7838480900819265e-7
       ],
       "cases": 2,
       "censored_vs_scipy": 1.1102230246251565e-15,
@@ -12086,14 +12086,14 @@
         "closed_form": [
           "nu"
         ],
-        "max_relative_error": 3.333760273139569e-9,
+        "max_relative_error": 3.3337571745260303e-9,
         "unsupported": []
       },
       "has_censoring": true,
       "has_mean": true,
       "interval_vs_scipy": 4.410370398093276e-15,
       "mean_vs_scipy": 0.0,
-      "nll_vs_reference": 4.440892098500626e-16,
+      "nll_vs_reference": 9.159339953157541e-16,
       "nll_vs_scipy": 5.551115123125783e-16,
       "normalisation": 5.10702591327572e-14,
       "parameters": [
@@ -12102,7 +12102,7 @@
       "right_vs_scipy": 2.4380560517766374e-15,
       "sampler": "Marsaglia-Tsang gamma",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.5823615500424106,
+      "sampler_statistic": 0.5823615500424335,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "y > 0"
     },
@@ -12404,11 +12404,11 @@
     },
     {
       "ad_error": [
-        3.3306690738754696e-16,
-        6.464574431319647e-10,
-        1.163253025687431e-10,
-        4.182715396261472e-9,
-        7.058402513582251e-7
+        2.220446049250313e-15,
+        6.463103385812019e-10,
+        1.1826477934567328e-10,
+        1.0215917058842365e-9,
+        1.1938757892293594e-6
       ],
       "cases": 2,
       "censored_vs_scipy": 2.9976021664879227e-15,
@@ -12418,14 +12418,14 @@
           "alpha",
           "beta"
         ],
-        "max_relative_error": 3.3337687841620656e-9,
+        "max_relative_error": 3.333778963738757e-9,
         "unsupported": []
       },
       "has_censoring": true,
       "has_mean": true,
       "interval_vs_scipy": 4.4626824799425746e-15,
       "mean_vs_scipy": 0.0,
-      "nll_vs_reference": 3.608224830031759e-16,
+      "nll_vs_reference": 2.220446049250313e-15,
       "nll_vs_scipy": 1.743783546592028e-15,
       "normalisation": 6.316058787092516e-13,
       "parameters": [
@@ -12435,17 +12435,17 @@
       "right_vs_scipy": 2.4424906541753444e-15,
       "sampler": "gamma ratio",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.29077325196504356,
+      "sampler_statistic": 0.29077325196497833,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "0 < y < 1"
     },
     {
       "ad_error": [
-        2.220446049250313e-16,
-        1.0135354222562398e-9,
-        3.421202385387996e-10,
-        1.6746240505405297e-8,
-        1.3310675682220996e-6
+        4.218847493575595e-15,
+        1.0134400540984245e-9,
+        3.5253268804244747e-10,
+        1.5393156194143387e-8,
+        6.866756210310854e-7
       ],
       "cases": 1,
       "censored_vs_scipy": 4.107825191113079e-15,
@@ -12454,7 +12454,7 @@
         "closed_form": [
           "mu"
         ],
-        "max_relative_error": 1.2180144479827211e-9,
+        "max_relative_error": 1.2180349969567232e-9,
         "unsupported": [
           "kappa"
         ]
@@ -12463,7 +12463,7 @@
       "has_mean": true,
       "interval_vs_scipy": 4.551914400963142e-15,
       "mean_vs_scipy": 5.551115123125783e-17,
-      "nll_vs_reference": 2.220446049250313e-16,
+      "nll_vs_reference": 4.218847493575595e-15,
       "nll_vs_scipy": 2.6645352591003757e-15,
       "normalisation": 7.549516567451064e-15,
       "parameters": [
@@ -12473,17 +12473,17 @@
       "right_vs_scipy": 5.551115123125783e-15,
       "sampler": "gamma ratio",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.28978667322779267,
+      "sampler_statistic": 0.28978667322783674,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "0 < y < 1"
     },
     {
       "ad_error": [
-        4.41714796886942e-15,
+        1.046283673465922e-14,
         1.4000192671836942e-8,
         1.2058014718881646e-10,
         1.6148084203091262e-9,
-        1.763473761667416e-7
+        2.470968533760956e-7
       ],
       "cases": 2,
       "censored_vs_scipy": 3.097522238704187e-14,
@@ -12492,14 +12492,14 @@
         "closed_form": [
           "lambda"
         ],
-        "max_relative_error": 1.7124157647430138e-10,
+        "max_relative_error": 1.7118501061119673e-10,
         "unsupported": []
       },
       "has_censoring": true,
       "has_mean": true,
       "interval_vs_scipy": 4.679406512029882e-14,
       "mean_vs_scipy": 0.0,
-      "nll_vs_reference": 6.367423988638151e-15,
+      "nll_vs_reference": 1.4859577449572735e-14,
       "nll_vs_scipy": 1.264835949820125e-14,
       "normalisation": 1.021405182655144e-14,
       "parameters": [
@@ -12508,17 +12508,17 @@
       "right_vs_scipy": 2.853273173286652e-14,
       "sampler": "Knuth / Ahrens-Dieter gamma splitting",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.6654256026809348,
+      "sampler_statistic": 0.6654256026810204,
       "sampler_statistic_name": "chi-square / (df + 6 sqrt(2 df))",
       "support": "integer y >= 0"
     },
     {
       "ad_error": [
-        3.6382122815435967e-16,
-        4.887138471687535e-10,
-        1.0862255539478838e-10,
-        6.222217374590182e-9,
-        1.1112708599120956e-6
+        2.1829273689261633e-15,
+        4.887433791012086e-10,
+        1.0838430623199378e-10,
+        5.956746127664127e-9,
+        7.410056147572064e-7
       ],
       "cases": 2,
       "censored_vs_scipy": 4.9960036108132044e-15,
@@ -12527,7 +12527,7 @@
         "closed_form": [
           "mu"
         ],
-        "max_relative_error": 3.8503318311455814e-9,
+        "max_relative_error": 3.8500798105189915e-9,
         "unsupported": [
           "phi"
         ]
@@ -12536,7 +12536,7 @@
       "has_mean": true,
       "interval_vs_scipy": 8.945984987757882e-15,
       "mean_vs_scipy": 7.401486830834383e-16,
-      "nll_vs_reference": 3.9424833581019964e-16,
+      "nll_vs_reference": 5.574155354506853e-15,
       "nll_vs_scipy": 2.7597383506713913e-15,
       "normalisation": 2.220446049250313e-16,
       "parameters": [
@@ -12546,7 +12546,7 @@
       "right_vs_scipy": 4.474738067991806e-15,
       "sampler": "gamma-Poisson mixture",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.4856970611923798,
+      "sampler_statistic": 0.48569706119238026,
       "sampler_statistic_name": "chi-square / (df + 6 sqrt(2 df))",
       "support": "integer y >= 0"
     },
@@ -12623,11 +12623,11 @@
     },
     {
       "ad_error": [
-        9.355387607166407e-16,
-        3.2678008562991856e-10,
-        2.1338031341855412e-10,
-        8.847734933592477e-9,
-        2.9959291125147836e-6
+        3.059292892614915e-15,
+        3.2637670344115577e-10,
+        1.8291990144803094e-10,
+        6.562525856068646e-9,
+        2.5577749136473926e-6
       ],
       "cases": 1,
       "censored_vs_scipy": 7.61348096496989e-15,
@@ -12644,7 +12644,7 @@
       "has_mean": true,
       "interval_vs_scipy": 5.928324140676664e-15,
       "mean_vs_scipy": 1.221245327087672e-16,
-      "nll_vs_reference": 1.2925613046791415e-15,
+      "nll_vs_reference": 5.287750791869236e-15,
       "nll_vs_scipy": 4.9352340724112855e-15,
       "normalisation": 4.218847493575595e-15,
       "parameters": [
@@ -12655,7 +12655,7 @@
       "right_vs_scipy": 2.0818898595205846e-14,
       "sampler": "beta-binomial mixture",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.21728674316066315,
+      "sampler_statistic": 0.21728674316064495,
       "sampler_statistic_name": "chi-square / (df + 6 sqrt(2 df))",
       "support": "integer 0 <= y <= n"
     },
