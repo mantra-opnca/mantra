@@ -845,6 +845,13 @@
    "reports": [],
    "seconds": 2.2
   },
+  "generic-ode-admissibility": {
+   "head": "b89ef28e7f504a41d99d416ce50075921aa41b06",
+   "reports": [
+    "validation/generic_ode_admissibility/reports/generic_ode_admissibility.json"
+   ],
+   "seconds": 3242.1
+  },
   "generic-ode-affine-benchmark": {
    "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
    "reports": [

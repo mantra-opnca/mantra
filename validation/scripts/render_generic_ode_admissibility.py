@@ -136,7 +136,7 @@ def domain_block(report):
             sci(min(evaluated)) if evaluated else "",
         ])
     return table(["stepper", "runs", "runs whose trial left the domain at a negative amount",
-                  "such evaluations", "runs refused at an admissible point", "failed runs", "failures by kind",
+                  "such evaluations", "runs with an evaluation refused at an admissible point", "failed runs", "failures by kind",
                   "smallest amount at any evaluation point / scale"],
                  ["---", "---:", "---:", "---:", "---:", "---:", "---", "---:"], rows)
 

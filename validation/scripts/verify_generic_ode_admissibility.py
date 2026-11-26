@@ -91,9 +91,11 @@ def main():
                            for r in one_step), "finding 3 in the run before the starting step")
 
     # Boundary: in the earlier run every production stepper refused both infusions; since `pow`
-    # takes a zero base (cd727180) only `rodas4` at second order refuses, at the boundary, at every
-    # tolerance (issue #359), and the one other failure is `tsit45`'s trial below zero on
-    # `hill_h_1_5` at rtol 1e-4. Every prototype completed.
+    # takes a zero base (cd727180) and `rodas4` takes a refused augmented-Jacobian column from inside
+    # the domain (issue #359) none refuses, and the one failure is `tsit45`'s trial below zero on
+    # `hill_h_1_5` at rtol 1e-4. `rodas4` at second order completes at every tolerance with its
+    # refused evaluations all at the boundary, within 1% of `rodas4_jet` in as many accepted steps;
+    # every other completed run meets at most 4. Every prototype completed.
     for fixture in ("hill_h_1_5", "power_gamma_1"):
         earlier = [r for r in before["solve"] if "harness_failure" not in r and r["fixture"] == fixture
                    and r["variant"] == "infusion"]
@@ -102,20 +104,28 @@ def main():
               and all(not r["ok"] and r["boundary_domain_errors"] > 0 for r in earlier),
               f"{fixture} infusion refusals in the run kept as _f9665452")
         production = rows(report, fixture=fixture, variant="infusion")
-        refused = [r for r in production if not r["ok"] and r["boundary_domain_errors"] > 0]
-        check(len(refused) == 3 and all(r["method"] == "rodas4" and r["order"] == "second_order"
-                                        and r["domain_errors_at_negative"] == 0 for r in refused),
-              f"{fixture} infusion: rodas4's second-order refusals")
-        others = [r for r in production if not r["ok"] and r not in refused]
+        failed = [r for r in production if not r["ok"]]
         expected = 1 if fixture == "hill_h_1_5" else 0
-        check(len(others) == expected and all(r["method"] == "tsit45" and r["rtol"] == 1e-4
-                                              and r["domain_errors_at_negative"] > 0 for r in others),
-              f"{fixture} infusion: the other failures")
-        check(all(r["boundary_domain_errors"] <= 4 for r in production if r["ok"]), f"{fixture} infusion: completed runs")
+        check(len(failed) == expected and all(r["method"] == "tsit45" and r["rtol"] == 1e-4
+                                              and r["boundary_domain_errors"] == 0
+                                              and r["domain_errors_at_negative"] > 0 for r in failed),
+              f"{fixture} infusion: the failures")
+        second = [r for r in production if r["method"] == "rodas4" and r["order"] == "second_order"]
+        check(len(second) == 3 and all(r["ok"] and r["boundary_domain_errors"] > 0
+                                       and r["domain_errors_at_negative"] == 0 for r in second),
+              f"{fixture} infusion: rodas4 at second order (issue #359)")
+        for r in second:
+            jet = rows(report, fixture=fixture, variant="infusion", method="rodas4_jet", order="second_order", rtol=r["rtol"])
+            check(jet and jet[0]["accepted_steps"] == r["accepted_steps"]
+                  and abs(r["prediction_error"] / jet[0]["prediction_error"] - 1.0) < 0.01,
+                  f"{fixture} infusion: rodas4 against rodas4_jet at rtol {r['rtol']}")
+        check(all(r["boundary_domain_errors"] <= 4 for r in production if r["ok"] and r not in second),
+              f"{fixture} infusion: completed runs")
         for variant in ("infusion", "tail"):
             protos = [r for r in report["prototype"] if r["fixture"] == fixture and r["variant"] == variant]
             check(protos and all(r["ok"] for r in protos), f"{fixture} {variant} prototypes")
-    check("issue #359 tracks it" in readme, "README names issue #359")
+    check("It now takes such a column from just inside the domain" in readme
+          and "issue #359, the sixth defect below" in readme, "README's boundary paragraph names issue #359")
 
     # Prototypes: positive at every stage; conservative schemes keep their invariants to rounding.
     for r in report["prototype"]:
@@ -139,16 +149,19 @@ def main():
             check(declared[(fixture, scheme)][0] < nominal - 0.5, f"{scheme} not reduced on {fixture}")
             check(abs(filled[(fixture, scheme)][0] - nominal) <= 0.15, f"{scheme} not restored on {fixture}")
 
-    # Cost at matched accuracy: 1.1x to 118x, cheaper only on linear2_stiff at 1e-3 and power.
+    # Cost at matched accuracy (the rendered `cost_range` sentence): from about 1x to a few hundred
+    # times, cheaper only at 1e-3 on the linear fixtures (timing noise decides `linear2`'s, near 1x)
+    # and on power.
     ratios = {}
     for fixture in render.fixtures_of(report):
         for target in render.ERROR_TARGETS:
             (p_ms, _), (q_ms, _) = render.frontier(report, fixture, target)
             ratios[(fixture, target)] = q_ms / p_ms
     cheaper = {k for k, v in ratios.items() if v < 1.0}
-    check(cheaper <= {("linear2_stiff", 1e-3), ("power_gamma_1", 1e-3), ("power_gamma_1", 1e-5)}, f"cheaper {cheaper}")
+    check(cheaper <= {("linear2", 1e-3), ("linear2_stiff", 1e-3), ("power_gamma_1", 1e-3), ("power_gamma_1", 1e-5)},
+          f"cheaper {cheaper}")
     rest = [v for k, v in ratios.items() if k not in cheaper]
-    check(1.0 <= min(rest) < 1.2 and 100 < max(rest) < 250, f"the cost range {min(rest)} to {max(rest)}")
+    check(1.0 <= min(rest) < 1.5 and 100 < max(rest) < 250, f"the cost range {min(rest)} to {max(rest)}")
 
     print("verify_generic_ode_admissibility: every stated fact holds")
 
