@@ -321,10 +321,12 @@ impl Figure {
                                 band = child_reader.band();
                             }
                         }
+                        // A line's segments (issue #327) are drawn apart and named as one.
+                        let segments = layer.mapping.group.as_deref() == Some(crate::SEGMENT_GROUP);
                         spec.series.push(v1alpha1::Series {
                             name: match &group {
-                                Some(g) => format!("{} {g}", layer.name),
-                                None => layer.name.clone(),
+                                Some(g) if !segments => format!("{} {g}", layer.name),
+                                _ => layer.name.clone(),
                             },
                             role: layer.role,
                             marker,

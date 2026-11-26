@@ -8,6 +8,7 @@ use anyhow::{anyhow, bail, Context, Result};
 use clap::{Subcommand, ValueEnum};
 use mantra_api::data::CanonicalEventDocument;
 use mantra_api::engine::diagnostics::PopulationDiagnostics;
+use mantra_api::engine::output_trace::OutputTraceReport;
 use mantra_api::engine::SimulationReport;
 use mantra_api::fit::uncertainty::ParameterUncertaintyReport as UncertaintyReport;
 use mantra_api::interop::bundle::{self, RunBundleManifest};
@@ -41,6 +42,54 @@ pub enum RidgeFillArg {
 pub enum RidgeValues {
     Observations,
     Predictions,
+}
+
+/// Where `plot observations` takes its prediction curves from (issue #327).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum CurveSource {
+    /// The predictions at the records of a diagnostics report, joined by lines (one subject).
+    Record,
+    /// Sampled output traces (`--trace`): residual-free curves at declared probe times.
+    Trace,
+}
+
+/// A prediction curve of an observation–prediction profile, by its latent context.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum CurveArg {
+    /// From a `conditional_modes` trace: the fitted package at the fit's modes.
+    Individual,
+    /// From a `typical_for_subject` trace: the fitted package, every random effect zero.
+    Typical,
+}
+
+impl From<CurveArg> for plot::profiles::Curve {
+    fn from(curve: CurveArg) -> Self {
+        match curve {
+            CurveArg::Individual => Self::Individual,
+            CurveArg::Typical => Self::Typical,
+        }
+    }
+}
+
+/// How a curve is drawn against a non-time x that is not monotone within a segment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum XPathArg {
+    /// Refuse it by name.
+    Refuse,
+    /// A path joined in time order.
+    TimeOrdered,
+    /// Points, joined by nothing.
+    Points,
+}
+
+impl From<XPathArg> for plot::profiles::XPath {
+    fn from(path: XPathArg) -> Self {
+        match path {
+            XPathArg::Refuse => Self::Refuse,
+            XPathArg::TimeOrdered => Self::TimeOrdered,
+            XPathArg::Points => Self::Points,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -133,18 +182,59 @@ pub enum PlotCommand {
         output: Option<PathBuf>,
     },
     /// Observation-class records against time by record state; with `--diagnostics`, the
-    /// selected subject's individual and population predictions drawn over them.
+    /// selected subject's individual and population predictions drawn over them. With
+    /// `--curve-source trace` (issue #327), a declared set of subjects' observation–prediction
+    /// profiles: residual-free individual and typical curves read from verified output traces,
+    /// split at every discontinuity, never interpolated.
     Observations {
         /// An event document or a run bundle directory.
         events: PathBuf,
+        /// The subject drawn; with `--curve-source trace`, repeat it to declare a set.
         #[arg(long)]
-        subject: Option<String>,
+        subject: Vec<String>,
         /// A diagnostics report, or a run bundle holding one.
         #[arg(long)]
         diagnostics: Option<PathBuf>,
         /// Several endpoints in a panel each, or overlaid in their own colours.
         #[arg(long, value_enum, default_value_t = LayoutArg::Panels)]
         layout: LayoutArg,
+        /// `record`: the diagnostics report's predictions at its records (the default);
+        /// `trace`: the curves of `--trace`.
+        #[arg(long, value_enum, default_value_t = CurveSource::Record)]
+        curve_source: CurveSource,
+        /// An output-trace report, or a run bundle (every output-trace report it holds);
+        /// repeatable. Each is verified and matched to the events, the diagnostics and the
+        /// other traces.
+        #[arg(long)]
+        trace: Vec<PathBuf>,
+        /// A curve to draw (repeatable; default both): each needs its trace, and a missing one
+        /// is named, never replaced by the other.
+        #[arg(long, value_enum)]
+        curve: Vec<CurveArg>,
+        /// An endpoint to draw (repeatable; default every endpoint the traces predict).
+        #[arg(long)]
+        endpoint: Vec<String>,
+        /// Several subjects in a panel each, or overlaid in their own colours.
+        #[arg(long, value_enum, default_value_t = LayoutArg::Panels)]
+        subject_layout: LayoutArg,
+        /// Also draw the diagnostics report's IPRED and PRED at the fitted records, as points.
+        #[arg(long)]
+        record_predictions: bool,
+        /// Draw against this row quantity of the traces instead of time.
+        #[arg(long)]
+        x_quantity: Option<String>,
+        /// How a curve is drawn against an `--x-quantity` that is not monotone in a segment.
+        #[arg(long, value_enum, default_value_t = XPathArg::Refuse)]
+        x_path: XPathArg,
+        /// Mark each curve's largest probe value as a sampled-grid maximum (never Cmax).
+        #[arg(long)]
+        mark_sampled_maximum: bool,
+        /// A declared time-invariant covariate printed in each subject's panel (repeatable).
+        #[arg(long)]
+        annotate_covariate: Vec<String>,
+        /// The most subjects a trace profile draws.
+        #[arg(long, default_value_t = plot::profiles::DEFAULT_MAX_SUBJECTS)]
+        max_subjects: usize,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -743,6 +833,119 @@ fn simulation_of(path: &Path) -> Result<(SimulationReport, Source)> {
     Ok((report, source))
 }
 
+/// An output-trace report read for a profile: the report, its source, the fit run it belongs to
+/// where its bundle holds a fit, and that fit's objective.
+type ReadTrace = (OutputTraceReport, Source, Option<String>, Option<String>);
+
+/// The output-trace reports at `path` (issue #327): a report file, or every
+/// `output_trace_report` artifact of a verified run bundle, in the manifest's order.
+fn traces_of(path: &Path) -> Result<Vec<ReadTrace>> {
+    let parse = |bytes: &[u8], what: &str| -> Result<OutputTraceReport> {
+        serde_json::from_slice(bytes)
+            .with_context(|| format!("{what} is not an output-trace report"))
+    };
+    if !path.is_dir() {
+        let source = read_source(path, &["output_trace_report"], "output-trace report")?;
+        let report = parse(&source.bytes, &path.display().to_string())?;
+        return Ok(vec![(report, source, None, None)]);
+    }
+    let manifest = verified_manifest(path)?;
+    let fit = fit_in_estimates(path);
+    let objective = fit.as_ref().map(|f| f.objective_name());
+    let fit_run = fit.as_ref().map(|_| manifest.bundle_id.clone());
+    let mut out = Vec::new();
+    for artifact in manifest
+        .artifacts
+        .iter()
+        .filter(|a| a.kind == "output_trace_report")
+    {
+        let bytes = fs::read(path.join(&artifact.path))
+            .with_context(|| format!("read {}", artifact.path))?;
+        let report = parse(&bytes, &format!("{} in {}", artifact.path, path.display()))?;
+        let source = Source {
+            reference: SourceRef {
+                kind: "run_bundle:output_trace_report".into(),
+                id: Some(format!("{}/{}", manifest.bundle_id, artifact.path)),
+                digest: Some(plot::bytes_digest(&bytes)),
+            },
+            bytes,
+            manifest: Some(manifest.clone()),
+        };
+        out.push((report, source, fit_run.clone(), objective.clone()));
+    }
+    if out.is_empty() {
+        bail!(
+            "the bundle {} holds no output-trace report (an artifact of kind output_trace_report)",
+            path.display()
+        );
+    }
+    Ok(out)
+}
+
+/// `plot observations --curve-source trace` (issue #327): the events, the diagnostics and the
+/// traces read and verified, the profile built by `mantra-plot`'s builder, every source named.
+fn observation_profiles(
+    events: &Path,
+    diagnostics: Option<&Path>,
+    traces: &[PathBuf],
+    request: &plot::profiles::ProfileRequest,
+) -> Result<Figure> {
+    let source = read_source(events, &["events"], "event document")?;
+    let document = events_of(&source)?;
+    let fingerprint = events_fingerprint(&document)?;
+    let diagnostics = diagnostics
+        .map(|path| -> Result<_> {
+            let (report, read) = diagnostics_of(path)?;
+            let fit = if path.is_dir() {
+                fit_in_estimates(path)
+            } else {
+                None
+            };
+            let run = fit
+                .as_ref()
+                .and_then(|_| read.manifest.as_ref().map(|m| m.bundle_id.clone()));
+            Ok((report, read, run, fit.map(|f| f.objective_name())))
+        })
+        .transpose()?;
+    if traces.is_empty() {
+        bail!("`--curve-source trace` reads its curves from output-trace reports: give --trace");
+    }
+    let mut read = Vec::new();
+    for path in traces {
+        read.extend(traces_of(path)?);
+    }
+    let objective = diagnostics
+        .as_ref()
+        .and_then(|(_, _, _, o)| o.clone())
+        .or_else(|| read.iter().find_map(|(_, _, _, o)| o.clone()));
+    let sources = plot::profiles::ProfileSources {
+        events: &document,
+        events_fingerprint: &fingerprint,
+        diagnostics: diagnostics
+            .as_ref()
+            .map(|(report, _, run, _)| (report, run.clone())),
+        traces: read
+            .iter()
+            .map(|(report, source, run, _)| plot::profiles::ProfileTrace {
+                report,
+                digest: source.reference.digest.clone(),
+                fit_bundle: run.clone(),
+            })
+            .collect(),
+        objective,
+    };
+    let mut figure =
+        plot::profiles::observation_profiles(request, &sources).map_err(anyhow::Error::msg)?;
+    stamp_source(&mut figure, &source);
+    if let Some((_, read, _, _)) = &diagnostics {
+        stamp_source(&mut figure, read);
+    }
+    for (_, source, _, _) in &read {
+        stamp_source(&mut figure, source);
+    }
+    Ok(figure)
+}
+
 /// A run's name: its bundle's id, or its file's stem.
 fn run_name(path: &Path, source: &Source) -> String {
     match &source.manifest {
@@ -816,8 +1019,90 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             subject,
             diagnostics,
             layout,
+            curve_source: CurveSource::Trace,
+            trace,
+            curve,
+            endpoint,
+            subject_layout,
+            record_predictions,
+            x_quantity,
+            x_path,
+            mark_sampled_maximum,
+            annotate_covariate,
+            max_subjects,
             output,
         } => {
+            let curves: Vec<plot::profiles::Curve> = if curve.is_empty() {
+                plot::profiles::Curve::ALL.to_vec()
+            } else {
+                curve.into_iter().map(Into::into).collect()
+            };
+            let request = plot::profiles::ProfileRequest {
+                subjects: subject,
+                curves,
+                endpoints: endpoint,
+                subject_layout: subject_layout.into(),
+                endpoint_layout: layout.into(),
+                record_predictions,
+                x: match x_quantity {
+                    Some(id) => plot::profiles::XAxis::Quantity {
+                        id,
+                        path: x_path.into(),
+                    },
+                    None => plot::profiles::XAxis::Time,
+                },
+                mark_sampled_maximum,
+                annotate: annotate_covariate,
+                max_subjects,
+            };
+            let figure = observation_profiles(&events, diagnostics.as_deref(), &trace, &request)?;
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::Observations {
+            events,
+            subject,
+            diagnostics,
+            layout,
+            curve_source: CurveSource::Record,
+            trace,
+            curve,
+            endpoint,
+            subject_layout,
+            record_predictions,
+            x_quantity,
+            x_path,
+            mark_sampled_maximum,
+            annotate_covariate,
+            max_subjects,
+            output,
+        } => {
+            // The trace profile's options mean nothing to the record overlay: refused by name.
+            for (given, flag) in [
+                (!trace.is_empty(), "--trace"),
+                (!curve.is_empty(), "--curve"),
+                (!endpoint.is_empty(), "--endpoint"),
+                (subject_layout != LayoutArg::Panels, "--subject-layout"),
+                (record_predictions, "--record-predictions"),
+                (x_quantity.is_some(), "--x-quantity"),
+                (x_path != XPathArg::Refuse, "--x-path"),
+                (mark_sampled_maximum, "--mark-sampled-maximum"),
+                (!annotate_covariate.is_empty(), "--annotate-covariate"),
+                (
+                    max_subjects != plot::profiles::DEFAULT_MAX_SUBJECTS,
+                    "--max-subjects",
+                ),
+            ] {
+                if given {
+                    bail!("{flag} is read with `--curve-source trace`; the record source draws the diagnostics report's predictions at its records");
+                }
+            }
+            if subject.len() > 1 {
+                bail!(
+                    "the record source draws one subject's predictions; declare a set of {} subjects with `--curve-source trace`",
+                    subject.len()
+                );
+            }
+            let subject = subject.into_iter().next();
             let source = read_source(&events, &["events"], "event document")?;
             let document = events_of(&source)?;
             let mut figure = plot::timeline::observations_vs_time(&document, subject.as_deref());
