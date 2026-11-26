@@ -32,7 +32,7 @@ A figure is:
   identity: `subject`, `source_row`, `replicate`, `endpoint`, or a `label` an inspector prints. Every
   value a figure shows is in a table, so exporting the tables exports exactly what was drawn.
 - **layers**: each draws one table with a geometry (`point`, `line`, `step`, `bar`, `tick`, `ribbon`,
-  `error_bar`, `area`, `rect`, `segment`, `text`, `polygon`, `reference`), a `mapping` from aesthetics
+  `error_bar`, `area`, `rect`, `segment`, `text`, `polygon`, `field`, `reference`), a `mapping` from aesthetics
   (`x`, `y`, `xmin`/`xmax`, `ymin`/`ymax`, `xend`/`yend`, `group`, `label`, the position offsets
   `x_offset`/`y_offset`, and `fill`) to columns, a `role` (what the marks
   stand for: `observed`, `censored`, `predicted`, `simulated_statistic`, ...; one glyph, colour and dash
@@ -44,7 +44,9 @@ A figure is:
   declares them (on any filled region, a polygon, ribbon, area, bar or rectangle, either may be
   zero: a transparent fill draws the outline alone, in the fill's colour, so a group told apart by
   fill stays told apart), `occlude` (filled regions painted with the panel's colour and outlined in
-  their own, so each later region hides what it covers and every outline stays readable) and,
+  their own, so each later region hides what it covers and every outline stays readable), `tiled`
+  (polygon groups that are non-overlapping pieces of regions, drawn one path per fill so no seam
+  shows; see "Contour and field views") and,
   wherever it draws an interval, an `interval` definition.
 - **an interval definition**: its description, source, nominal level, the chart or scale it was formed
   on, and its `qualification`: `qualified`, `unqualified` with the reason (a ridged metric, failed
@@ -61,7 +63,8 @@ A figure is:
   Facet values come from the tables, never inferred.
 - **a fill scale**, where a layer maps `fill`: `continuous` (the theme's sequential or diverging
   palette over declared limits or the data's range, a diverging one centred on a declared midpoint;
-  drawn with a colour bar) or `discrete` (categories in level order through the qualitative palette,
+  drawn with a colour bar; optionally a `transform`, level `breaks`, `steps` and an `out_of_range`
+  rule, see "Contour and field views") or `discrete` (categories in level order through the qualitative palette,
   from its second colour, the first being the ink). A region whose fill value is absent is drawn
   unfilled, and text over a fill takes black or white, whichever contrasts more.
 - **notes** (facts printed beside the figure: `3 missing records are not drawn`), **panel notes**
@@ -115,7 +118,8 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `forest::exposure_rows` + `forest::forest` | derived metric reports, one per scenario | `exposure-forest --source L=M... --reference L` |
 | `simulation::trajectories`, `envelope` | a simulation report | `trajectories S`, `envelope S` |
 | `project_comparison::comparison_figure` (over `comparison::*`) | a project comparison | `comparison --project P CMP [--view estimates\|spectrum\|subjects] [--candidate A]`, and the comparison workspace of `mantra ui` |
-| `slices::exploration_slice` | a surface exploration (`mantra explore`) | `slice BUNDLE` or `slice REPORT --points POINTS` |
+| `slices::exploration_slice`, `exploration_surface` | a surface exploration (`mantra explore`) | `slice BUNDLE` or `slice REPORT --points POINTS`, `[--view tiles\|contours\|filled-contours\|tiles-contours\|gradient-contours]` |
+| `contour::grid_figure` | any declared complete rectilinear grid (issue #351) | through `slice --view` |
 | `slices::profile_probe_slices`, `geometry_spectrum` | a geometry report (`mantra geometry`) | `slice GEOMETRY`, `spectrum GEOMETRY` |
 | `sensitivity::trajectory_figure`, `tornado_figure` | a local sensitivity report (`mantra explore-sensitivity`) | `sensitivity S [--view trajectory\|tornado]` |
 | `model_map::figure` | a model package's map, or a map or tables document of either version (`docs/model-map.md`, issue #334) | `model-map MODEL [--tile-columns N --tile K]` |
@@ -151,6 +155,107 @@ subject's prediction against time (parameters overlaid or a panel each, every en
 derived-metric target as a tornado of one subject's metric, each bar minus to plus the parameter's
 sensitivity under the report's definition, ranked by length, its statement printed, an undefined entry
 named.
+
+### Contour and field views
+
+A tile is not a contour (issue #351). The tile view (`--view tiles`, the default, unchanged) draws one
+rectangle per evaluated grid point, centred on it and reaching halfway to its neighbours, in the
+colour of its own value: nothing is said about the surface between points. The contour views
+(`crates/mantra-plot/src/contour.rs`) read the same points as the **vertices** of a declared grid and
+draw what that grid implies under a named, versioned statistic, never an evaluation between them:
+
+| `--view` | Layers, below to above | Statistic |
+|---|---|---|
+| `contours` | isolines coloured by their level (no legend entry: the colour bar names the levels) | `isolines` |
+| `filled-contours` | the bands between consecutive levels, holes kept, a stepped colour bar | `isobands` |
+| `tiles-contours` | the tile view's cells, unchanged, then isolines in ink | `identity`, `isolines` |
+| `gradient-contours` | a bilinear colour field, then isolines in ink | `bilinear_field`, `isolines` |
+
+**Input.** Only a complete rectilinear grid: at least two distinct finite coordinates on each axis,
+one value per vertex, no vertex twice. Irregular or scattered points (an optimizer's evaluations, a
+Sobol' design) are refused by name; there is no triangulation, smoothing, kriging or extrapolation.
+The grid is reconstructed with both axes ascending whatever order the rows come in, so the figure is
+the same for any row order (a reversed axis is drawn reversed by its scale). A vertex without a finite
+value (a failed evaluation) is refused unless the request declares `--contour-missing mask`: every
+cell with such a vertex is then masked (no line enters it, no band or field covers it) and the
+masked cells and missing vertices are counted on the figure and in each statistic. The builder never
+fills an absent evaluation or changes a denominator.
+
+**`marching_squares_v1`.** Interpolation is in plotted coordinates (each axis's transform applied to
+its coordinates, the value scale's transform, `--value-transform linear|log10|sqrt`, to the values).
+Cells are visited row by row from the lowest y, left to right; a cell's corners and edges are taken
+counterclockwise from its lower left.
+
+- *Exact level* (`stable_half_open`): a vertex is above a level when its value is greater than or
+  equal to it. An edge is crossed only between a vertex below and one above, at the linear
+  interpolation computed from the edge's lower-indexed end, so both cells sharing the edge compute
+  the same point to the bit; a crossing at an end is that vertex exactly. A band is `[lower, upper)`.
+- *Saddles* (`asymptotic_decider`): a cell whose diagonal corners are above and the others below is
+  resolved by the bilinear interpolant's saddle value `(w00 w11 - w10 w01) / (w00 + w11 - w10 - w01)`,
+  classed as a vertex would be: above, the above corners are joined through the cell; otherwise
+  they are apart.
+- *Isolines* run with the higher values on their left (a closed line runs counterclockwise around a
+  maximum) and are stitched by the grid edge and level two segments share: a topological join, so no
+  distance tolerance enters. A line is open where it reaches the grid's boundary or a masked cell.
+  Components are ordered by their first segment in cell order. A zero-length segment (a crossing at a
+  vertex) keeps a line joined and adds no point; a component with fewer than two distinct points is
+  dropped and counted (`degenerate`).
+- *Bands* are tessellated along the grid cells (`per_cell_v1`): in each cell the counterclockwise
+  walk of the cell boundary inside the band, closed by the chords of its two levels, is one simple
+  counterclockwise polygon per region. Pieces never overlap and tile the band; a piece of zero area is
+  dropped and counted. The band's boundary rings (piece edges no other piece shares, stitched turning
+  left at a pinch) are counted: counterclockwise rings are its components, clockwise ones its holes.
+  The figure carries the pieces as `polygon` groups with `tiled: true`; the renderer draws the
+  pieces of one colour as one path, so no seam shows where two pieces meet. The bands, their edges,
+  areas (in plotted units), component, hole and piece counts are recorded on the layer.
+
+**Levels** are declared (`--contour-levels 0.1,0.5,0.9`) or generated on the transformed value scale
+(`equal:N`: `N` levels in equal steps strictly inside the range; `pretty:N`, the default with `N =
+8`: multiples of a 1, 2 or 5 times a power of ten step near the range over `N`, strictly inside it;
+`quantile:N`: the values' Type 7 quantiles at `k / (N + 1)`, `mantra_types::quantile`, repeats kept
+once). The levels and the rule are recorded.
+
+**Colour.** The fill scale gains four optional fields, each absent unless declared, so a figure that
+declares none (every tile view) is the figure it was, to the byte: `transform` (the scale the palette
+is read on), `breaks` (the values the colour bar ticks and labels: the levels), `steps` (a colour bar
+drawn in steps, one per band, each in its band's colour) and `out_of_range`. Limits (`--limits LOW,HIGH`)
+default to the values' range widened to every level; a level outside declared limits is refused (it
+would have no colour), and a diverging palette (`--palette diverging`) needs its `--midpoint`, inside
+the limits. A value outside the limits is drawn per `--out-of-range`: `extend` (the default) in the
+nearer end colour, the colour bar marking that end with a triangle; `clip` unfilled. A filled band
+takes the colour of its midpoint on the transformed scale between its edges clipped to the limits; a
+declared limit inside the values' range is a band edge too, and a band beyond a limit is `under` or
+`over`. The colour bar is outlined, so a pale end and its extension mark stay visible; its tick
+labels are the levels, thinned to every k-th for the smallest k at which none overlap, then the limits
+and midpoint where they fit. A theme changes how all of this looks, never a level or a piece.
+
+**The field** (`gradient-contours`) is a new geometry, `field`: one vertex per row (`x`, `y`, `fill`),
+its interpolation declared (`bilinear_v1`: within each cell the bilinear interpolant of its four
+vertices' transformed values in plotted coordinates, so every vertex keeps its value and adjacent
+cells agree along their edge) and its sampling (`strip_height`, CSS pixels, default 1,
+`--strip-height`). The specification refuses a field whose table is not a complete grid. The
+renderer draws it in horizontal strips from the top of the grid down: on a strip's centre line the
+interpolant is linear in x within each cell, and the strip is filled by a linear gradient with a stop
+at every cell edge and wherever the colour's piecewise-linear course bends (each palette stop, the
+midpoint, a limit; under `clip` a limit is a sharp edge to transparent), so the colour is exact along
+the line and the only approximation is the strip height. A strip overlaps the next by half a pixel,
+which the next covers. Nothing is drawn outside the grid or in a masked cell. This is display
+interpolation, said on the figure, not a claim that the response is smooth between the points: no
+blur, spline, kernel smoother or image resampling is involved, and the PNG is the same SVG
+rasterized.
+
+**The terminal** refuses every contour view by name: its flat view holds no series and says the view
+is not drawn there (`CONTOUR_STATISTICS`), since its levels, band topology and colour scale have no
+flat form; tiles and isolines are never shown as if they were the view.
+
+**Decisions** taken for the first version, each the conservative choice: bands are tessellated into
+simple pieces (`per_cell_v1`) rather than a versioned polygon grammar with rings and a fill rule; the
+field is its own geometry drawn by the renderer in exact-along-the-line strips, not tiles of
+precomputed sub-cells (thousands of rectangles) or an embedded raster (resvg here decodes none);
+isolines carry no inline labels (`labels: none` is recorded), the levels being read on the colour
+bar's ticks; out-of-range values default to `extend`; only `mantra plot slice` of a two-axis
+exploration builds a contour view from the CLI, and `contour::grid_figure` does so for any declared
+grid. `validation/contours/README.md` is the evidence.
 
 ### Random effects
 
@@ -311,7 +416,8 @@ format, output, size, DPI, the byte digest of the file written, the figure diges
 digest, the renderer and font, and the rendered-view notes. The byte digest is kept apart from the
 figure digest: a DPI or theme change moves the first and not the second.
 
-**The terminal** (`mantra ui`, `docs/tui.md`) draws each panel's flat view on its braille canvas.
+**The terminal** (`mantra ui`, `docs/tui.md`) draws each panel's flat view on its braille canvas; a
+contour view has none and is refused by name ("Contour and field views").
 `crates/mantra-plot/tests/parity.rs` holds the two renderers to the same marks per layer, the same
 whiskers and the same notes for every builder.
 
