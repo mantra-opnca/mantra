@@ -130,6 +130,9 @@
    "class": "record",
    "args": true
   },
+  "contours-evidence": {
+   "class": "core"
+  },
   "covariance-replication": {
    "class": "core"
   },
