@@ -77,7 +77,7 @@
           "type": "string"
         },
         "via": {
-          "description": "The individual parameters the read passes through, sorted; empty for a direct read.",
+          "description": "The individual parameters the read passes through, sorted; empty for a direct read. A\nnetwork call it passes through is one step, `network:<network>.<output>` (issue #56).",
           "items": {
             "type": "string"
           },
