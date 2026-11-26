@@ -1145,6 +1145,12 @@ enum Command {
         threads: Option<usize>,
         #[arg(long)]
         held_request: Option<PathBuf>,
+        /// Issue #327: evaluate the request at the fitted model of a single-level fit (a fit
+        /// result or its verified run bundle, fitted from MODEL), with that fit's own conditional
+        /// modes as the `conditional_modes` context and its held set; nothing is refitted. The
+        /// report names the fit in `provenance.fit`.
+        #[arg(long, conflicts_with_all = ["evaluation", "held_request"])]
+        fit: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1737,9 +1743,12 @@ enum Command {
         /// Issue #100: a `mantra.output-trace-request/v1alpha1` document evaluated at the fitted
         /// model (fitted estimates, conditional modes from this fit's own evaluation). The report
         /// is written into the run bundle beside the request, which it echoes by hash; it needs
-        /// `--bundle`, and is computed only when asked for.
+        /// `--bundle`, and is computed only when asked for. Repeatable (issue #327): the first
+        /// request and report are `output-trace-request.json` and `output-traces.json`, the
+        /// `n`-th `output-trace-request-n.json` and `output-traces-n.json` (an individual and a
+        /// typical profile from one fit).
         #[arg(long, requires = "bundle")]
-        output_trace_request: Option<PathBuf>,
+        output_trace_request: Vec<PathBuf>,
         /// Issue #306: a `mantra.global-search-request/v1alpha1` document, required by the
         /// global searches (`--optimizer gage`, `cma-es` or `multistart`) and refused for every
         /// other optimizer: the searched chart coordinates and their boxes, the algorithm and its
@@ -6279,12 +6288,42 @@ fn run(
             evaluation,
             threads,
             held_request,
+            fit: fit_path,
             output,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let document = load_events(&events)?.document;
             let plan = ctx.compile_checked(&package, &population)?;
             let _phase = ctx.progress.phase("output_traces");
+            if let Some(path) = fit_path {
+                // Issue #327: the request evaluated at a finished fit, never a refit.
+                let trace_request: engine::output_trace::OutputTraceRequest = read_json(&request)?;
+                let fitted = fitted::read_fitted_for(&package, &path)?;
+                let result = fitted.fit.single_level().ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "--fit reads a single-level fit's estimates and conditional modes; the fit \
+                         in {} is of a {} plan: evaluate its modes with `evaluate-population` and \
+                         pass them as --evaluation",
+                        path.display(),
+                        fitted.fit.latent_structure().name()
+                    )
+                })?;
+                let event_fingerprint =
+                    data::semantic_fingerprint(&document).map_err(anyhow::Error::msg)?;
+                let mut report = fit::fitted_output_trace(
+                    &package,
+                    result,
+                    &population,
+                    &event_fingerprint,
+                    &trace_request,
+                    generic_ode_solver,
+                    threads.unwrap_or(1),
+                )
+                .map_err(anyhow::Error::msg)?;
+                report.provenance.fit = Some(fitted.record.clone());
+                ctx.write_json(&report, output.as_deref())?;
+                return Ok(Exit::Success);
+            }
             let (plan, _held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             let trace_request: engine::output_trace::OutputTraceRequest = read_json(&request)?;
@@ -8051,7 +8090,7 @@ fn run(
             if structure != engine::LatentStructure::SingleLevel {
                 // Every structure's fitter reads a held request (issue #325).
                 for (given, flag) in [
-                    (output_trace_request.is_some(), "--output-trace-request"),
+                    (!output_trace_request.is_empty(), "--output-trace-request"),
                     (latent_seed.is_some(), "--latent-seed"),
                 ] {
                     anyhow::ensure!(
@@ -8065,8 +8104,11 @@ fn run(
             let (plan, held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             // Read before the fit so a malformed request fails in seconds, not after it.
-            let trace_request: Option<engine::output_trace::OutputTraceRequest> =
-                output_trace_request.as_deref().map(read_json).transpose()?;
+            let trace_requests: Vec<engine::output_trace::OutputTraceRequest> =
+                output_trace_request
+                    .iter()
+                    .map(|path| read_json(path))
+                    .collect::<Result<_>>()?;
             let search_request_bytes = search_request
                 .as_deref()
                 .map(|path| fs::read(path).with_context(|| format!("read {}", path.display())))
@@ -8273,7 +8315,7 @@ fn run(
                     }
                 );
                 anyhow::ensure!(
-                    trace_request.is_none(),
+                    trace_requests.is_empty(),
                     "--output-trace-request reads a marginal fit's conditional modes, which {objective} \
                      stage result does not report as one (issue {issue})"
                 );
@@ -8538,27 +8580,28 @@ fn run(
                 ctx.warn_uncertainty_unavailable(unavailable.as_deref());
             }
 
-            let _phase = trace_request
-                .is_some()
-                .then(|| ctx.progress.phase("output_traces"));
-            let trace_report = trace_request
-                .as_ref()
-                .map(|request| {
-                    let event_fingerprint =
-                        data::semantic_fingerprint(&load_events(&events)?.document)
-                            .map_err(anyhow::Error::msg)?;
-                    fit::fitted_output_trace(
-                        &package,
-                        &result,
-                        &population,
-                        &event_fingerprint,
-                        request,
-                        generic_ode_solver,
-                        threads.unwrap_or(1),
-                    )
-                    .map_err(anyhow::Error::msg)
-                })
-                .transpose()?;
+            let _phase = (!trace_requests.is_empty()).then(|| ctx.progress.phase("output_traces"));
+            let trace_reports = if trace_requests.is_empty() {
+                Vec::new()
+            } else {
+                let event_fingerprint = data::semantic_fingerprint(&load_events(&events)?.document)
+                    .map_err(anyhow::Error::msg)?;
+                trace_requests
+                    .iter()
+                    .map(|request| {
+                        fit::fitted_output_trace(
+                            &package,
+                            &result,
+                            &population,
+                            &event_fingerprint,
+                            request,
+                            generic_ode_solver,
+                            threads.unwrap_or(1),
+                        )
+                        .map_err(anyhow::Error::msg)
+                    })
+                    .collect::<Result<Vec<_>>>()?
+            };
 
             if let Some(ref bundle_dir) = bundle {
                 let model_bytes = fs::read(&source)
@@ -8703,17 +8746,25 @@ fn run(
                     );
                 }
 
-                if let (Some(request), Some(report)) = (&trace_request, &trace_report) {
+                // The first request keeps its historical names; the n-th is suffixed (issue #327).
+                for (index, (request, report)) in
+                    trace_requests.iter().zip(&trace_reports).enumerate()
+                {
+                    let suffix = if index == 0 {
+                        String::new()
+                    } else {
+                        format!("-{}", index + 1)
+                    };
                     builder = builder
                         .with_artifact(
-                            "output-trace-request",
-                            "output-trace-request.json",
+                            &format!("output-trace-request{suffix}"),
+                            &format!("output-trace-request{suffix}.json"),
                             "output_trace_request",
                             serde_json::to_vec_pretty(request)?,
                         )
                         .with_artifact(
-                            "output-traces",
-                            "output-traces.json",
+                            &format!("output-traces{suffix}"),
+                            &format!("output-traces{suffix}.json"),
                             "output_trace_report",
                             serde_json::to_vec_pretty(report)?,
                         );
