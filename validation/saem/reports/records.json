@@ -395,17 +395,17 @@
             2.252078143723051,
             -0.769186420756483
           ],
-          "distance_rms": 0.14318215064068182,
-          "exact_nll_above_optimum": 0.029063004917475155,
+          "distance_rms": 0.14318207603349442,
+          "exact_nll_above_optimum": 0.029063004917361468,
           "in_standard_errors": [
-            0.04556905041172609,
-            -0.03272591274578697,
-            -0.24156957810494561
+            0.04556905134527097,
+            -0.03272591224863886,
+            -0.24156944533357397
           ],
           "method": "LaplaceContinuous (rtr)",
           "stop": "converged",
           "worst_coordinate": "omega_log_cholesky_0_0",
-          "worst_in_standard_errors": -0.24156957810494561
+          "worst_in_standard_errors": -0.24156944533357397
         },
         {
           "acceptance": [
@@ -418,15 +418,15 @@
             2.251317521477884,
             -0.7337900270958435
           ],
-          "distance_rms": 0.04538278671503089,
+          "distance_rms": 0.04538278551564452,
           "exact_nll_above_optimum": 0.002703514783661376,
           "failed_proposals": 0,
           "failed_subjects": 0,
           "first_failed_proposal": null,
           "in_standard_errors": [
-            0.057927400563112734,
-            -0.049111595374667846,
-            -0.020279532879766766
+            0.057927401681150605,
+            -0.049111594427620246,
+            -0.020279523927463204
           ],
           "method": "SAEM",
           "newton_decrement": 0.022272416749683107,
@@ -434,7 +434,7 @@
           "seed": 1,
           "stop": "schedule_complete",
           "worst_coordinate": "log_CL",
-          "worst_in_standard_errors": 0.057927400563112734
+          "worst_in_standard_errors": 0.057927401681150605
         },
         {
           "acceptance": [
@@ -447,15 +447,15 @@
             2.25481119878373,
             -0.7012895719171283
           ],
-          "distance_rms": 0.1247659667840249,
-          "exact_nll_above_optimum": 0.02073277987426536,
+          "distance_rms": 0.12476591595002742,
+          "exact_nll_above_optimum": 0.020732779874037988,
           "failed_proposals": 0,
           "failed_subjects": 0,
           "first_failed_proposal": null,
           "in_standard_errors": [
-            -0.11207698049377653,
-            0.02615084653402845,
-            0.18290577648507592
+            -0.11207698191366783,
+            0.02615084541460526,
+            0.18290567174850733
           ],
           "method": "SAEM",
           "newton_decrement": 0.027452341015261783,
@@ -463,7 +463,7 @@
           "seed": 2,
           "stop": "schedule_complete",
           "worst_coordinate": "omega_log_cholesky_0_0",
-          "worst_in_standard_errors": 0.18290577648507592
+          "worst_in_standard_errors": 0.18290567174850733
         },
         {
           "acceptance": [
@@ -476,15 +476,15 @@
             2.2553446118208873,
             -0.7150111656185877
           ],
-          "distance_rms": 0.10316580392838334,
-          "exact_nll_above_optimum": 0.013614515789640791,
+          "distance_rms": 0.10316578684740343,
+          "exact_nll_above_optimum": 0.01361451578929973,
           "failed_proposals": 0,
           "failed_subjects": 0,
           "first_failed_proposal": null,
           "in_standard_errors": [
-            -0.14518967495732518,
-            0.03764188139726982,
-            0.09712155451406779
+            -0.145189676871543,
+            0.03764187996233883,
+            0.09712149777659655
           ],
           "method": "SAEM",
           "newton_decrement": 0.05267734752254948,
@@ -492,7 +492,7 @@
           "seed": 3,
           "stop": "schedule_complete",
           "worst_coordinate": "log_CL",
-          "worst_in_standard_errors": -0.14518967495732518
+          "worst_in_standard_errors": -0.145189676871543
         },
         {
           "chart": [
@@ -500,24 +500,24 @@
             2.2526614388100588,
             -0.7414782103636385
           ],
-          "distance_rms": 0.044176179931332986,
+          "distance_rms": 0.04417616156336834,
           "draws_evaluated": 437940,
-          "exact_nll_above_optimum": 0.002562633775028189,
+          "exact_nll_above_optimum": 0.0025626337746871286,
           "failed_draws": 0,
           "failed_subjects": 0,
           "final_evaluation_failed_draws": 0,
           "first_failed_draw": null,
           "in_standard_errors": [
-            0.02787880225201779,
-            -0.020160295272156337,
-            -0.06834427188513226
+            0.027878802921471844,
+            -0.020160295120020707,
+            -0.0683442360390243
           ],
           "iterations": 11,
           "method": "importance-sampling EM",
           "seed": 1,
           "stop": "stationary",
           "worst_coordinate": "omega_log_cholesky_0_0",
-          "worst_in_standard_errors": -0.06834427188513226
+          "worst_in_standard_errors": -0.0683442360390243
         },
         {
           "chart": [
@@ -525,24 +525,24 @@
             2.253714236630742,
             -0.7308898039121252
           ],
-          "distance_rms": 0.005188452490578151,
+          "distance_rms": 0.0051884527818997035,
           "draws_evaluated": 620820,
-          "exact_nll_above_optimum": 0.00004140506791827647,
+          "exact_nll_above_optimum": 0.00004140506746352912,
           "failed_draws": 0,
           "failed_subjects": 0,
           "final_evaluation_failed_draws": 0,
           "first_failed_draw": null,
           "in_standard_errors": [
-            0.008354515633055982,
-            0.002519571207841729,
-            -0.002148010057378227
+            0.008354516011039568,
+            0.0025195707372593014,
+            -0.0021480112502588137
           ],
           "iterations": 14,
           "method": "importance-sampling EM",
           "seed": 2,
           "stop": "stationary",
           "worst_coordinate": "log_CL",
-          "worst_in_standard_errors": 0.008354515633055982
+          "worst_in_standard_errors": 0.008354516011039568
         },
         {
           "chart": [
@@ -550,24 +550,24 @@
             2.25319778971899,
             -0.7357869942371091
           ],
-          "distance_rms": 0.02045020793724626,
+          "distance_rms": 0.020450199517631832,
           "draws_evaluated": 829020,
-          "exact_nll_above_optimum": 0.0005615767106519343,
+          "exact_nll_above_optimum": 0.0005615767104245606,
           "failed_draws": 0,
           "failed_subjects": 0,
           "final_evaluation_failed_draws": 0,
           "first_failed_draw": null,
           "in_standard_errors": [
-            0.010348114449745854,
-            -0.008605971391539187,
-            -0.03276410837750358
+            0.0103481148574911,
+            -0.008605971556649081,
+            -0.032764092439668865
           ],
           "iterations": 15,
           "method": "importance-sampling EM",
           "seed": 3,
           "stop": "stationary",
           "worst_coordinate": "omega_log_cholesky_0_0",
-          "worst_in_standard_errors": -0.03276410837750358
+          "worst_in_standard_errors": -0.032764092439668865
         }
       ],
       "importance": [
@@ -575,42 +575,42 @@
           "draws": 2000,
           "failed_draws": 0,
           "first_failure": null,
-          "in_standard_errors": -0.302115684066298,
-          "laplace_minus_exact": 0.6680930632226136,
-          "minus_exact": -0.013216005762501482,
-          "objective": 658.2072577838809,
+          "in_standard_errors": -0.3021156836953298,
+          "laplace_minus_exact": 0.6680930638225391,
+          "minus_exact": -0.013216005746699011,
+          "objective": 658.2072577838965,
           "qualified": true,
           "seed": 1,
-          "smallest_effective_sample_size": 1846.1828256652354,
-          "standard_error": 0.04374485159003293,
+          "smallest_effective_sample_size": 1846.1828256491965,
+          "standard_error": 0.04374485159144125,
           "unqualified": []
         },
         {
           "draws": 2000,
           "failed_draws": 0,
           "first_failure": null,
-          "in_standard_errors": 1.556136513449312,
-          "laplace_minus_exact": 0.6680930632226136,
-          "minus_exact": 0.06857345066975995,
-          "objective": 658.2890472403132,
+          "in_standard_errors": 1.5561365138773215,
+          "laplace_minus_exact": 0.6680930638225391,
+          "minus_exact": 0.06857345069079201,
+          "objective": 658.289047240334,
           "qualified": true,
           "seed": 2,
-          "smallest_effective_sample_size": 1849.089669409159,
-          "standard_error": 0.04406647493783237,
+          "smallest_effective_sample_size": 1849.0896693975235,
+          "standard_error": 0.044066474939227614,
           "unqualified": []
         },
         {
           "draws": 2000,
           "failed_draws": 0,
           "first_failure": null,
-          "in_standard_errors": -0.9454501644737228,
-          "laplace_minus_exact": 0.6680930632226136,
-          "minus_exact": -0.04117103683995538,
-          "objective": 658.1793027528034,
+          "in_standard_errors": -0.9454501645426324,
+          "laplace_minus_exact": 0.6680930638225391,
+          "minus_exact": -0.04117103684416179,
+          "objective": 658.179302752799,
           "qualified": true,
           "seed": 3,
-          "smallest_effective_sample_size": 1855.419482365932,
-          "standard_error": 0.04354649074800564,
+          "smallest_effective_sample_size": 1855.4194823527753,
+          "standard_error": 0.04354649074928084,
           "unqualified": []
         }
       ],
@@ -619,22 +619,22 @@
         "censoring_treatment": "as the conditional objective scores them",
         "diagonal": [
           {
-            "exact": 144.9495130145806,
-            "in_standard_errors": 1.5083013239491065,
+            "exact": 144.94958122668322,
+            "in_standard_errors": 1.5078894630226316,
             "louis": 145.19931676651996,
             "parameter": "log_CL",
             "standard_error": 0.16561926186295425
           },
           {
-            "exact": 462.7902672336487,
-            "in_standard_errors": 0.9048714126185059,
+            "exact": 462.7902886763161,
+            "in_standard_errors": 0.9047179510108189,
             "louis": 462.9167018320036,
             "parameter": "log_V",
             "standard_error": 0.13972659163692835
           },
           {
-            "exact": 40.34434368804796,
-            "in_standard_errors": -0.05573354874525452,
+            "exact": 40.34440053146682,
+            "in_standard_errors": -0.05604967827089622,
             "louis": 40.33432220887895,
             "parameter": "omega_log_cholesky_0_0",
             "standard_error": 0.17981053413287745
@@ -657,7 +657,7 @@
         },
         "standard_error_degrees_of_freedom": 7,
         "worst_in_standard_errors": 7.122965979976292,
-        "worst_scaled": 0.0017233845546913958,
+        "worst_scaled": 0.0017229131517543274,
         "worst_split_r_hat": 1.0011184283508645
       },
       "parameters": [
@@ -668,15 +668,15 @@
       "records": 360,
       "reference": {
         "chart": [
-          0.7627310426852488,
-          2.2535972783109472,
-          -0.7305462195023493
+          0.7627310426650238,
+          2.2535972783295803,
+          -0.7305462191192954
         ],
-        "objective": 658.2204737896434,
+        "objective": 658.2204737896432,
         "standard_errors": [
-          0.07985810002732588,
-          0.04641993027656654,
-          0.15995474909240082
+          0.07985809883515543,
+          0.04641993155111238,
+          0.15995483859240084
         ]
       },
       "saem_rules": {
