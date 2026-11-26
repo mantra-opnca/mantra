@@ -100,6 +100,149 @@ pub enum ComparisonViewArg {
     Subjects,
 }
 
+/// How `plot slice` draws a surface over two coordinates (issue #351).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum SurfaceViewArg {
+    /// A tile per grid point, centred on it, coloured by its value.
+    Tiles,
+    /// Isolines coloured by their level.
+    Contours,
+    /// Filled bands between consecutive levels, holes kept.
+    FilledContours,
+    /// The tiles, unchanged, with isolines over them.
+    TilesContours,
+    /// A bilinear colour field between the grid's vertices with isolines over it.
+    GradientContours,
+}
+
+impl From<SurfaceViewArg> for plot::contour::SurfaceView {
+    fn from(view: SurfaceViewArg) -> Self {
+        match view {
+            SurfaceViewArg::Tiles => Self::Tiles,
+            SurfaceViewArg::Contours => Self::Contours,
+            SurfaceViewArg::FilledContours => Self::FilledContours,
+            SurfaceViewArg::TilesContours => Self::TilesContours,
+            SurfaceViewArg::GradientContours => Self::GradientContours,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ValueTransformArg {
+    Linear,
+    Log10,
+    Sqrt,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum PaletteArg {
+    Sequential,
+    /// Needs `--midpoint`.
+    Diverging,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum OutOfRangeArg {
+    /// In the nearer end colour, the colour bar marking each end.
+    Extend,
+    /// Left unfilled.
+    Clip,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ContourMissingArg {
+    /// A grid point without a value refuses the view.
+    Refuse,
+    /// Every cell with a grid point without a value is left undrawn, and counted.
+    Mask,
+}
+
+/// The contour options of `plot slice`, as given.
+struct ContourArgs {
+    levels: Option<String>,
+    value_transform: Option<ValueTransformArg>,
+    palette: Option<PaletteArg>,
+    limits: Option<String>,
+    midpoint: Option<String>,
+    out_of_range: Option<OutOfRangeArg>,
+    missing: Option<ContourMissingArg>,
+    strip_height: Option<f64>,
+}
+
+impl ContourArgs {
+    /// The flags given, by name.
+    fn given(&self) -> Vec<&'static str> {
+        let mut out = Vec::new();
+        for (name, set) in [
+            ("--contour-levels", self.levels.is_some()),
+            ("--value-transform", self.value_transform.is_some()),
+            ("--palette", self.palette.is_some()),
+            ("--limits", self.limits.is_some()),
+            ("--midpoint", self.midpoint.is_some()),
+            ("--out-of-range", self.out_of_range.is_some()),
+            ("--contour-missing", self.missing.is_some()),
+            ("--strip-height", self.strip_height.is_some()),
+        ] {
+            if set {
+                out.push(name);
+            }
+        }
+        out
+    }
+
+    fn request(&self) -> Result<plot::contour::ContourRequest> {
+        let mut request = plot::contour::ContourRequest::default();
+        if let Some(levels) = &self.levels {
+            request.levels = plot::contour::LevelRule::parse(levels)
+                .map_err(|e| anyhow!("--contour-levels: {e}"))?;
+        }
+        if let Some(t) = self.value_transform {
+            request.value_transform = match t {
+                ValueTransformArg::Linear => plot::Transform::Linear,
+                ValueTransformArg::Log10 => plot::Transform::Log10,
+                ValueTransformArg::Sqrt => plot::Transform::Sqrt,
+            };
+        }
+        if let Some(p) = self.palette {
+            request.palette = match p {
+                PaletteArg::Sequential => plot::PaletteKind::Sequential,
+                PaletteArg::Diverging => plot::PaletteKind::Diverging,
+            };
+        }
+        if let Some(text) = &self.limits {
+            let parts: Vec<&str> = text.split(',').collect();
+            let parsed: Option<Vec<f64>> = parts.iter().map(|p| p.trim().parse().ok()).collect();
+            match parsed.as_deref() {
+                Some([a, b]) => request.limits = Some([*a, *b]),
+                _ => bail!("--limits takes two numbers, LOW,HIGH; got `{text}`"),
+            }
+        }
+        if let Some(text) = &self.midpoint {
+            request.midpoint = Some(
+                text.trim()
+                    .parse()
+                    .map_err(|_| anyhow!("--midpoint takes a number; got `{text}`"))?,
+            );
+        }
+        if let Some(o) = self.out_of_range {
+            request.out_of_range = match o {
+                OutOfRangeArg::Extend => plot::OutOfRange::Extend,
+                OutOfRangeArg::Clip => plot::OutOfRange::Clip,
+            };
+        }
+        if let Some(m) = self.missing {
+            request.missing = match m {
+                ContourMissingArg::Refuse => plot::contour::MissingPolicy::Refuse,
+                ContourMissingArg::Mask => plot::contour::MissingPolicy::Mask,
+            };
+        }
+        if let Some(h) = self.strip_height {
+            request.strip_height = h;
+        }
+        Ok(request)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum SensitivityView {
     /// Each parameter's sensitivity of a subject's prediction against time.
@@ -351,6 +494,37 @@ pub enum PlotCommand {
         /// A geometry report's directions in a panel each, or overlaid in their own colours.
         #[arg(long, value_enum, default_value_t = LayoutArg::Panels)]
         layout: LayoutArg,
+        /// How a surface over two coordinates is drawn: tiles, or a contour view of its complete
+        /// tensor grid (`docs/plotting.md`, "Contour and field views").
+        #[arg(long, value_enum, default_value_t = SurfaceViewArg::Tiles)]
+        view: SurfaceViewArg,
+        /// A contour view's levels: a list (`0.1,0.5,0.9`), `equal:N`, `pretty:N` or
+        /// `quantile:N` (default `pretty:8`).
+        #[arg(long, allow_hyphen_values = true)]
+        contour_levels: Option<String>,
+        /// The value scale a contour view's levels, interpolation and colours are on (default
+        /// linear).
+        #[arg(long, value_enum)]
+        value_transform: Option<ValueTransformArg>,
+        /// A contour view's palette (default sequential).
+        #[arg(long, value_enum)]
+        palette: Option<PaletteArg>,
+        /// A contour view's colour limits, `LOW,HIGH` (default: the values' range, widened to
+        /// every level).
+        #[arg(long, allow_hyphen_values = true)]
+        limits: Option<String>,
+        /// A diverging palette's middle value.
+        #[arg(long, allow_hyphen_values = true)]
+        midpoint: Option<String>,
+        /// What a contour view draws a value outside the limits as (default extend).
+        #[arg(long, value_enum)]
+        out_of_range: Option<OutOfRangeArg>,
+        /// What a grid point without a value does to a contour view (default refuse).
+        #[arg(long, value_enum)]
+        contour_missing: Option<ContourMissingArg>,
+        /// The gradient view's strip height in CSS pixels (default 1).
+        #[arg(long)]
+        strip_height: Option<f64>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1248,8 +1422,38 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             source,
             points,
             layout,
+            view,
+            contour_levels,
+            value_transform,
+            palette,
+            limits,
+            midpoint,
+            out_of_range,
+            contour_missing,
+            strip_height,
             output,
         } => {
+            let contour = ContourArgs {
+                levels: contour_levels,
+                value_transform,
+                palette,
+                limits,
+                midpoint,
+                out_of_range,
+                missing: contour_missing,
+                strip_height,
+            };
+            let given = contour.given();
+            if view == SurfaceViewArg::Tiles && !given.is_empty() {
+                bail!(
+                    "{} applies to a contour view (--view contours, filled-contours, tiles-contours or gradient-contours); the tile view takes none",
+                    given.join(", ")
+                );
+            }
+            if view != SurfaceViewArg::GradientContours && contour.strip_height.is_some() {
+                bail!("--strip-height applies to the gradient-contours view only");
+            }
+            let request = contour.request()?;
             let read = read_source(
                 &source,
                 &["surface_exploration_report", "geometry_report"],
@@ -1259,6 +1463,9 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             let mut figure = if schema == mantra_api::geometry::GEOMETRY_REPORT_SCHEMA {
                 if points.is_some() {
                     bail!("--points is a surface exploration's point table; a geometry report holds its probes");
+                }
+                if view != SurfaceViewArg::Tiles {
+                    bail!("a geometry report's profile probes are curves: a contour view is of a surface exploration over two coordinates");
                 }
                 let report: mantra_api::geometry::GeometryReport =
                     serde_json::from_slice(&read.bytes).with_context(|| {
@@ -1290,7 +1497,8 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 }
                 let (_, rows) = mantra_api::explore::parse_point_stream(&text)
                     .map_err(|e| anyhow!("{}: {e}", table.display()))?;
-                plot::slices::exploration_slice(&report, &rows).map_err(anyhow::Error::msg)?
+                plot::slices::exploration_surface(&report, &rows, view.into(), &request)
+                    .map_err(anyhow::Error::msg)?
             };
             stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;
