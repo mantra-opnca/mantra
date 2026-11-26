@@ -14930,9 +14930,11 @@ mod tests {
     /// Issue #14: the rollback on the derivative paths. The first-order solve carries forward
     /// sensitivities through each restart (their rates rebuilt as `J s + f_p`), and the
     /// higher-order solve restarts its whole jet; both land on `A0 exp(-k t)` and on its exact
-    /// eta-derivative `-k t A`. Further out the same models stop with a typed failure, never a
-    /// number: the second-order jet of `sqrt` overflows by about `1e-230` of an amount, which no
-    /// restart can avoid.
+    /// eta-derivative `-k t A`. Further out the second-order solve crosses the same tail: until
+    /// issue #356 its jet of `sqrt` overflowed by about `1e-230` of an amount (`x^-3/2` formed at
+    /// the amount) and the solve stopped at its minimum step size; the jet is now taken in the
+    /// amount's binary units and the solve lands on the trajectory and its first two
+    /// eta-derivatives, `-k t A` and `(k t)^2 A - k t A`.
     #[test]
     fn the_derivative_paths_cross_a_quiet_tail_below_their_domain() {
         let (v, dose) = (1.0, 1.0e3);
@@ -14983,14 +14985,20 @@ mod tests {
             "{at_end:?}"
         );
         assert!(at_end.eta_derivatives[0].abs() < 1e-8, "{at_end:?}");
-        let MantraError::OdeSolverFailure { kind, .. } = second.unwrap_err() else {
-            panic!("expected a typed solver failure");
-        };
-        assert_eq!(
-            kind,
-            mantra_types::OdeSolverFailureKind::MinimumStepSizeReached
+        let second = second.unwrap();
+        let early = &second[0];
+        let (kt, amount) = (k * 0.05, exact(0.05));
+        assert!((early.prediction.prediction / amount - 1.0).abs() < 1e-6);
+        assert!((early.eta_gradient[0] / (-kt * amount) - 1.0).abs() < 1e-6);
+        let curvature = (kt * kt - kt) * amount;
+        assert!(
+            (early.eta_hessian[0][0] / curvature - 1.0).abs() < 1e-5,
+            "{early:?}"
         );
-        assert!(rollbacks(&recorder, 2) > 0);
+        let at_end = &second[1];
+        assert!((at_end.prediction.prediction - exact(8.0)).abs() < 1e-10);
+        assert!(at_end.eta_gradient[0].abs() < 1e-8, "{at_end:?}");
+        assert!(at_end.eta_hessian[0][0].abs() < 1e-8, "{at_end:?}");
 
         let cl = 20.0;
         let plan = sqrt_guarded_elimination_model(cl, v, 2);

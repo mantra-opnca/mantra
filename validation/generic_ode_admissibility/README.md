@@ -364,9 +364,11 @@ without the fix:
    paths all use it, and telemetry counts the rejections (`domain_rollbacks`)
    (`a_newton_corrector_crosses_a_quiet_tail_below_its_domain`,
    `the_derivative_paths_cross_a_quiet_tail_below_their_domain`). Far enough out the same model
-   still stops by name: the second-order jet of `sqrt` overflows,
-   the value and first-order solves reach subnormal amounts, and the higher-order solve
-   spends its step budget on the deepest tails, none of them a domain question. The checkpointed
+   still stops by name: the value and first-order solves reach subnormal amounts, and the
+   higher-order solve spends its step budget on the deepest tails, none of them a domain
+   question. The second-order solve stopped there too, its jet of `sqrt` overflowing (`x^-3/2`
+   formed at an amount near `1e-230`); since issue #356 the jet is taken in the amount's binary
+   units and that solve crosses the tail to the trajectory and its eta-derivatives. The checkpointed
    adjoint's forward solve runs inside diffsol's own checkpointing and keeps the typed failure.
 
 While finding it: diffsol's `Bdf` leaves its *predictor* in `state().y` after an accepted step
