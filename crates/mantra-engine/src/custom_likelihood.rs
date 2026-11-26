@@ -6,10 +6,11 @@
 
 use std::collections::BTreeMap;
 
+use mantra_model::scaled::Scaled;
 use mantra_model::{
     evaluate_likelihood_expression_for_record, evaluate_likelihood_expression_forward_for_record,
-    CompiledCustomLikelihood, DualNumber, Expression, HigherOrderDual, LikelihoodRecord,
-    SecondOrderDual,
+    CompiledCustomLikelihood, DualNumber, Expression, ForwardValue, HigherOrderDual,
+    LikelihoodRecord, SecondOrderDual,
 };
 use mantra_types::{MantraError, Result};
 
@@ -162,6 +163,61 @@ pub fn evaluate_custom_nll_joint_derivatives_in_units(
     let res = evaluate_likelihood_expression_forward_for_record(
         expression, &defs, &params, &pred_dual, &record,
     )?;
+    Ok((res.value, res.gradient, res.hessian.to_rows()))
+}
+
+/// [`evaluate_custom_nll`] of a record whose prediction is `2^exponent * unit` (issue #357):
+/// the expression evaluated over the log-space carrier, so a `log(prediction)` below `f64`'s range
+/// is exact and every other term is a correctly rounded number.
+pub fn evaluate_custom_nll_in_binary_units(
+    prediction: &Prediction,
+    custom: &CompiledCustomLikelihood,
+    (exponent, unit): (i64, f64),
+) -> Result<f64> {
+    refuse_uncarried_state(prediction)?;
+    let pred = Scaled::new(exponent, ForwardValue::constant(unit, 0));
+    let mut params = BTreeMap::new();
+    for (id, &val) in custom.parameter_ids.iter().zip(&custom.parameter_values) {
+        params.insert(id.clone(), Scaled::<ForwardValue>::constant(val, 0));
+    }
+    let defs = BTreeMap::new();
+    let (expression, record) = record_branch(prediction, custom)?;
+    let nll = evaluate_likelihood_expression_forward_for_record(
+        expression, &defs, &params, &pred, &record,
+    )?;
+    Ok(nll.value())
+}
+
+/// [`evaluate_custom_nll_joint_derivatives_in_units`] of a record whose prediction is
+/// `2^exponent * unit` (issue #357): index 0 is the coordinate `prediction / 2^exponent`, whose
+/// value is `unit`, and the derivatives are read out of the log-space carrier as numbers.
+pub fn evaluate_custom_nll_joint_derivatives_in_binary_units(
+    prediction: &Prediction,
+    custom: &CompiledCustomLikelihood,
+    (exponent, unit): (i64, f64),
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    refuse_uncarried_state(prediction)?;
+    let r = custom.parameter_ids.len();
+    let dim = 1 + r;
+    let pred = Scaled::new(exponent, second_order_variable(unit, 0, dim));
+    let mut params = BTreeMap::new();
+    for (k, (id, &val)) in custom
+        .parameter_ids
+        .iter()
+        .zip(&custom.parameter_values)
+        .enumerate()
+    {
+        params.insert(
+            id.clone(),
+            Scaled::from_plain(second_order_variable(val, 1 + k, dim)),
+        );
+    }
+    let defs = BTreeMap::new();
+    let (expression, record) = record_branch(prediction, custom)?;
+    let res = evaluate_likelihood_expression_forward_for_record(
+        expression, &defs, &params, &pred, &record,
+    )?
+    .to_plain();
     Ok((res.value, res.gradient, res.hessian.to_rows()))
 }
 

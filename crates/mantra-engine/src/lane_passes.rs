@@ -765,16 +765,26 @@ fn joint_gradient_hessians_at(
             .zip(joint_second_order_in_lanes(width, &columns, &seats))
         {
             in_lanes += usize::from(pass.in_lane);
-            results.push(pass.rows.and_then(|rows| {
+            let mut underflowed = false;
+            let result = pass.rows.and_then(|rows| {
                 let rows: Vec<PredictionJointSecondOrderSensitivity> =
                     rows.into_iter().map(Into::into).collect();
+                underflowed =
+                    crate::log_space::has_underflowed(model, rows.iter().map(|r| &r.prediction));
                 let joint = crate::SecondOrderJoint::new(model)?;
                 if with_prior {
                     joint.compose(seat.eta, &rows)
                 } else {
                     joint.compose_observation_term(seat.eta, &rows)
                 }
-            }));
+            });
+            // A lane that failed at a prediction below `f64`'s range read by a logarithm is the
+            // per-subject function's to take again, which reruns it in log space (issue #357);
+            // where that fails too, the lane's own refusal stands.
+            results.push(match result {
+                Err(error) if underflowed => single(seat.eta).map_err(|_| error),
+                result => result,
+            });
         }
     }
     (results, in_lanes)

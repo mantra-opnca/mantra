@@ -18,6 +18,7 @@
 use crate::dose_events::DoseContext;
 use crate::initial_state::InitialAmounts;
 use crate::Prediction;
+use mantra_model::scaled::Scaled;
 use mantra_model::{DualNumber, SecondOrderDual, SecondOrderFixed};
 use mantra_types::{Result, SemanticId};
 use std::collections::BTreeMap;
@@ -37,6 +38,50 @@ pub(crate) trait SecondOrderCarrier: 'static + DualNumber {
     fn gradient_entries_mut(&mut self) -> &mut [f64];
     fn hessian_row(&self, row: usize) -> &[f64];
     fn hessian_row_mut(&mut self, row: usize) -> &mut [f64];
+    /// `(exponent, unit value)` for a carrier that holds its number in binary units beyond
+    /// `f64`'s range ([`Scaled`], issue #357), whose gradient and Hessian are then the unit's;
+    /// `None` for every other carrier.
+    fn binary_units(&self) -> Option<(i64, f64)> {
+        None
+    }
+}
+
+/// The log-space carrier of issue #357: the dynamic carrier with an unbounded binary exponent.
+/// Its gradient and Hessian are reported in the units its number is held in (divided by
+/// `2^exponent`), which [`SecondOrderCarrier::binary_units`] names.
+impl SecondOrderCarrier for Scaled<SecondOrderDual> {
+    fn lower(value: SecondOrderDual) -> Self {
+        Scaled::from_plain(value)
+    }
+
+    fn into_gradient_and_hessian(self) -> (Vec<f64>, Vec<Vec<f64>>) {
+        let unit = self.unit().clone();
+        (unit.gradient.clone(), unit.hessian.to_rows())
+    }
+
+    fn raise(self) -> SecondOrderDual {
+        self.to_plain()
+    }
+
+    fn gradient_entries(&self) -> &[f64] {
+        &self.unit().gradient
+    }
+
+    fn gradient_entries_mut(&mut self) -> &mut [f64] {
+        unreachable!("the log-space carrier runs only the closed-form passes, which move no block")
+    }
+
+    fn hessian_row(&self, row: usize) -> &[f64] {
+        &self.unit().hessian[row]
+    }
+
+    fn hessian_row_mut(&mut self, _row: usize) -> &mut [f64] {
+        unreachable!("the log-space carrier runs only the closed-form passes, which move no block")
+    }
+
+    fn binary_units(&self) -> Option<(i64, f64)> {
+        Some((self.exponent(), self.unit().value))
+    }
 }
 
 impl SecondOrderCarrier for SecondOrderDual {
@@ -140,6 +185,9 @@ pub(crate) struct SecondOrderPrediction {
     pub prediction: Prediction,
     pub gradient: Vec<f64>,
     pub hessian: Vec<Vec<f64>>,
+    /// `(exponent, unit value)` where the pass ran over the log-space carrier (issue #357): the
+    /// prediction is `2^exponent * unit`, and `gradient`/`hessian` are the unit's.
+    pub binary_units: Option<(i64, f64)>,
 }
 
 /// A closed-form kernel's second-order pass over one subject, seeded and ready to run over any
@@ -160,6 +208,9 @@ pub(crate) enum CarrierChoice {
     /// Always [`SecondOrderDual`]: the reference the fixed-width carrier is held to.
     #[cfg_attr(not(test), allow(dead_code))]
     Dynamic,
+    /// The log-space carrier, `Scaled<SecondOrderDual>` (issue #357): only the rerun of a
+    /// subject whose prediction underflowed takes it.
+    Scaled,
 }
 
 /// The widest pass run over [`SecondOrderFixed`]; a wider one stays on [`SecondOrderDual`].
@@ -212,11 +263,13 @@ impl ReadOut for Reported {
     type Row = SecondOrderPrediction;
 
     fn row<C: SecondOrderCarrier>(prediction: Prediction, value: C) -> SecondOrderPrediction {
+        let binary_units = value.binary_units();
         let (gradient, hessian) = value.into_gradient_and_hessian();
         SecondOrderPrediction {
             prediction,
             gradient,
             hessian,
+            binary_units,
         }
     }
 }
@@ -246,6 +299,9 @@ fn run_over_chosen_carrier<R: ReadOut>(
         CarrierChoice::ByWidth => pass.width(),
         // No fixed width is instantiated for zero.
         CarrierChoice::Dynamic => 0,
+        CarrierChoice::Scaled => {
+            return Ok(read::<R, _>(pass.run::<Scaled<SecondOrderDual>>()?));
+        }
     };
     if width > SECOND_ORDER_FIXED_MAX {
         return Ok(read::<R, _>(pass.run::<SecondOrderDual>()?));

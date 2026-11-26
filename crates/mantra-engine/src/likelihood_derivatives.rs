@@ -599,6 +599,47 @@ pub(crate) fn censored_nll_joint_derivatives_in_units(
     }
 }
 
+/// The log-normal kernel's `(nll, gradient, hessian)` over `[pred / 2^exponent, sigma_log]` for a
+/// record whose prediction is `2^exponent * unit` (issue #357): `ln(pred)` is formed from the
+/// exponent and the unit, and its derivatives in the coordinate are `-1 / unit` and
+/// `1 / unit^2`. `observation` scores an observed record, `lloq` a left-censored one.
+pub(crate) fn log_normal_joint_derivatives_in_binary_units(
+    observation: Option<f64>,
+    lloq: Option<f64>,
+    sigma_log: f64,
+    (exponent, unit): (i64, f64),
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    if unit <= 0.0 {
+        return Err(MantraError::Numerical(
+            "lognormal prediction must be positive".into(),
+        ));
+    }
+    let log_prediction = mantra_model::scaled::ln_in_binary_units(exponent, unit);
+    let variance = sigma_log.powi(2);
+    let dr = vec![-1.0 / unit, 0.0];
+    let d2r = vec![vec![1.0 / (unit * unit), 0.0], vec![0.0, 0.0]];
+    let dv = vec![0.0, 2.0 * sigma_log];
+    let d2v = vec![vec![0.0, 0.0], vec![0.0, 2.0]];
+    if let Some(observation) = observation {
+        if observation <= 0.0 {
+            return Err(MantraError::Numerical(
+                "lognormal observations and predictions must be positive".into(),
+            ));
+        }
+        let u = math::ln(observation) - log_prediction;
+        let (nll, gradient, hessian) =
+            gaussian_style_nll_sensitivities(u, variance, &dr, &dv, &d2r, &d2v);
+        return Ok((nll + math::ln(observation), gradient, hessian));
+    }
+    let lloq = lloq.ok_or_else(|| {
+        MantraError::Validation("record has neither observation nor a censoring limit".into())
+    })?;
+    let w = math::ln(lloq) - log_prediction;
+    Ok(censored_style_nll_sensitivities(
+        w, variance, &dr, &dv, &d2r, &d2v,
+    ))
+}
+
 /// Reduces a `[pred, sigma_1, .., sigma_r]` joint `(gradient, hessian)` — as returned by
 /// `observed_nll_joint_derivatives`/`censored_nll_joint_derivatives`, evaluated at the *resolved*
 /// residual (every bound scale already carrying its `ResidualError::scaled_by_effect` value) —

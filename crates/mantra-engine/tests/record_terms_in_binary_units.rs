@@ -391,3 +391,196 @@ fn fourth_order_pass_is_the_closed_form(count: Count) {
         }
     }
 }
+
+// Issue #357: a prediction below `f64`'s range.
+//
+// At `eta` such that the last record's rate is `1e-400`, the plain pass's prediction is `0` and a
+// likelihood that reads its logarithm refused the record. The value pass and the joint
+// second-order pass now run the subject again over the log-space carrier and score it there; the
+// same closed form holds them (it composes in `ln lambda`, so it never forms the rate).
+
+/// The random effect at which the last record's rate is `1e-400`.
+fn underflow_eta() -> f64 {
+    let z = ln(DOSE / V) + 400.0 * ln(10.0);
+    ln(z / (TIMES[5] * CL / V))
+}
+
+#[test]
+fn a_prediction_below_the_range_is_scored_in_log_space_on_the_value_and_joint_passes() {
+    let eta = underflow_eta();
+    let solver = GenericOdeSolverPolicy::default();
+    for count in [Count::Poisson, Count::NegativeBinomial, Count::LogNormal] {
+        let population = population(count);
+        let subject = &population.subjects[0];
+        let plan = plan(count);
+        // What the plain pass computes, and why it refused the record.
+        let predictions = simulate_subject(&plan, subject, &[eta], solver).unwrap();
+        assert_eq!(predictions.last().unwrap().prediction, 0.0);
+        let (value, g, h, _, _) = closed_form(count, eta);
+        let what = |name: &str| format!("{name} ({})", count.name());
+        let value_pass = observation_nll_at_eta(&plan, subject, &[eta], solver)
+            .unwrap_or_else(|e| panic!("{}: {e}", what("value pass")));
+        close(value_pass, value, value.abs(), &what("value pass"));
+        let (term, gradient, hessian) =
+            observation_nll_joint_gradient_hessian(&plan, subject, &[eta], solver)
+                .unwrap_or_else(|e| panic!("{}: {e}", what("joint pass")));
+        close(term, value, value.abs(), &what("joint value"));
+        let index = |i: usize| match (count, i) {
+            (Count::NegativeBinomial | Count::LogNormal, 2) => 3,
+            _ => i,
+        };
+        for i in 0..3 {
+            close(gradient[index(i)], g[i], g[i].abs(), &what("gradient"));
+            for j in 0..3 {
+                close(
+                    hessian[index(i)][index(j)],
+                    h[i][j],
+                    h[i][j].abs(),
+                    &what("hessian"),
+                );
+            }
+        }
+        for row in &hessian {
+            assert!(row.iter().all(|x| x.is_finite()), "{hessian:?}");
+        }
+        // With the prior, and through the lane passes' per-subject fallback.
+        let (objective, prior_gradient, prior_hessian) =
+            mantra_engine::conditional_nll_joint_gradient_hessian(&plan, subject, &[eta], solver)
+                .unwrap();
+        let prior = 0.5 * eta * eta / OMEGA + 0.5 * ln(2.0 * std::f64::consts::PI * OMEGA);
+        close(objective, value + prior, value.abs(), &what("objective"));
+        let e = index(2);
+        close(
+            prior_gradient[e],
+            g[2] + eta / OMEGA,
+            g[2].abs(),
+            &what("eta gradient"),
+        );
+        close(
+            prior_hessian[e][e],
+            h[2][2] + 1.0 / OMEGA,
+            h[2][2].abs(),
+            &what("eta hessian"),
+        );
+        let (lanes, _) = mantra_engine::lane_passes::observation_nll_joint_gradient_hessians_at(
+            &plan,
+            subject,
+            &[&[eta], &[0.1]],
+            2,
+            solver,
+        );
+        let in_lanes = lanes[0].as_ref().unwrap();
+        assert_eq!(in_lanes.0.to_bits(), term.to_bits(), "{}", what("lanes"));
+    }
+}
+
+/// The passes the rerun does not cover refuse the record as before, naming issue #357 where the
+/// log-space carrier shows the prediction to be positive.
+#[test]
+fn the_passes_the_rerun_does_not_cover_refuse_by_name() {
+    let eta = underflow_eta();
+    let solver = GenericOdeSolverPolicy::default();
+    let population = population(Count::Poisson);
+    let subject = &population.subjects[0];
+    let plan = plan(Count::Poisson);
+    let fourth = conditional_nll_joint_higher_order_derivatives(
+        &plan,
+        subject,
+        &[eta],
+        GradingPolicy::Dense,
+        solver,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        fourth.contains("issue #357") && fourth.contains("fourth-order"),
+        "{fourth}"
+    );
+    let mode = conditional_nll_gradient_hessian(&plan, subject, &[eta], solver)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        mode.contains("issue #357") && mode.contains("conditional-mode search"),
+        "{mode}"
+    );
+}
+
+/// A two-compartment IV bolus whose clearances both carry the random effect, so that both
+/// exponents grow with it: the analytical `mammillary_linear` kernel at a rate of about `1e-400`,
+/// against `ln C = ln(D/V) - beta t + ln((k21 - beta) + (alpha - k21) e^(-(alpha - beta) t))
+/// - ln(alpha - beta)` with `alpha, beta` the roots of `s^2 - (k10 + k12 + k21) s + k10 k21`.
+#[test]
+fn the_analytical_mammillary_kernel_scores_a_prediction_below_the_range() {
+    const Q: f64 = 1.5;
+    const V2: f64 = 20.0;
+    let package = json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "issue-357-mammillary",
+            "parameters": [
+                {"id": "CL", "value": CL, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                {"id": "V", "value": V, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                {"id": "Q", "value": Q, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                {"id": "V2", "value": V2, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"}
+            ],
+            "random_effects": [{"id": "IIV", "effects": ["ETA"], "covariance": [[OMEGA]]}],
+            "individual_parameters": [
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                    {"op": "fixed", "id": "CL"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA"}}]}},
+                {"id": "Q_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                    {"op": "fixed", "id": "Q"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA"}}]}},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}},
+                {"id": "V2_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V2"}}
+            ],
+            "components": [{"kind": "mammillary_linear", "id": "PK",
+                "dosing": {"mode": "direct", "route": "iv_bolus"},
+                "central_clearance": "CL_i", "central_volume": "V_i",
+                "peripherals": [{"clearance": "Q_i", "volume": "V2_i"}]}],
+            "endpoints": [{"id": "DV", "component": "PK", "prediction": "central_concentration",
+                "likelihood": {"kind": "poisson"}}]
+        },
+        "data_bindings": [], "capability_requirements": [], "extensions": {}
+    });
+    let plan = load_model_package(&serde_json::to_vec(&package).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let population = population(Count::Poisson);
+    let subject = &population.subjects[0];
+    let solver = GenericOdeSolverPolicy::default();
+    let closed = |eta: f64| -> f64 {
+        let scale = exp(eta);
+        let (k10, k12, k21) = (CL * scale / V, Q * scale / V, Q * scale / V2);
+        let sum = k10 + k12 + k21;
+        let root = (sum * sum - 4.0 * k10 * k21).sqrt();
+        let (alpha, beta) = ((sum + root) / 2.0, (sum - root) / 2.0);
+        TIMES
+            .iter()
+            .zip(COUNTS)
+            .map(|(&t, y)| {
+                let log_rate = ln(DOSE / V) - beta * t
+                    + ln((k21 - beta) + (alpha - k21) * exp(-(alpha - beta) * t))
+                    - ln(alpha - beta);
+                exp(log_rate) - y * log_rate
+                    + mantra_reference::likelihood::reference_ln_gamma(y + 1.0)
+            })
+            .sum()
+    };
+    let eta = 8.0;
+    let predictions = simulate_subject(&plan, subject, &[eta], solver).unwrap();
+    assert_eq!(predictions.last().unwrap().prediction, 0.0);
+    let value = closed(eta);
+    let value_pass = observation_nll_at_eta(&plan, subject, &[eta], solver).unwrap();
+    close(value_pass, value, value.abs(), "mammillary value pass");
+    let (term, gradient, hessian) =
+        observation_nll_joint_gradient_hessian(&plan, subject, &[eta], solver).unwrap();
+    close(term, value, value.abs(), "mammillary joint value");
+    // The eta entries against central differences of the closed form.
+    let (h1, h2) = (1e-5, 1e-3);
+    let d1 = (closed(eta + h1) - closed(eta - h1)) / (2.0 * h1);
+    let d2 = (closed(eta + h2) - 2.0 * value + closed(eta - h2)) / (h2 * h2);
+    let e = gradient.len() - 1;
+    close_to(gradient[e], d1, d1.abs(), 1e-7, "mammillary eta gradient");
+    close_to(hessian[e][e], d2, d2.abs(), 1e-5, "mammillary eta hessian");
+}

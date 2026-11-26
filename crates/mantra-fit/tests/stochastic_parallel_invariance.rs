@@ -311,7 +311,14 @@ fn the_draw_stages_on_censored_and_count_records_are_thread_invariant() {
             )
         });
         if family == Family::Poisson {
-            assert!(evaluation.contains("log expression received a non-positive value"));
+            // The wide proposal's far-tail draws reach rates below `f64`'s range. They used to fail
+            // (`log expression received a non-positive value`); each is now its subject's log-space
+            // rerun (issue #357), at every thread count, and none fails.
+            assert!(
+                !evaluation.contains("non-positive value")
+                    && evaluation.contains("\"failed_draws\":0"),
+                "{evaluation}"
+            );
         }
         let design = MuDesign::new(
             &start,

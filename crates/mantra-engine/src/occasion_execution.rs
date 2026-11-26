@@ -873,6 +873,7 @@ pub fn simulate_subject_occasion_aware_with_joint_second_order_sensitivities(
                 .map(|i| (0..width).map(|j| record.dual.hessian[i][j]).collect())
                 .collect(),
             gradient: record.dual.gradient,
+            binary_units: None,
         }
     })
     .collect())

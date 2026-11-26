@@ -23,6 +23,7 @@ pub mod eval_counts;
 #[path = "../../support/evidence_provenance.rs"]
 mod evidence_provenance;
 pub mod frem;
+mod log_space;
 pub mod prepared;
 mod processed;
 #[cfg(test)]
@@ -2264,6 +2265,7 @@ impl KernelDispatch for GenericOdeDispatch {
                 prediction,
                 gradient,
                 hessian,
+                binary_units: None,
             }
         })
         .collect())
@@ -3924,6 +3926,10 @@ pub struct PredictionJointSecondOrderSensitivity {
     pub prediction: Prediction,
     pub gradient: Vec<f64>,
     pub hessian: Vec<Vec<f64>>,
+    /// `(exponent, unit value)` where the pass ran over the log-space carrier (issue #357): the
+    /// prediction is `2^exponent * unit` (`prediction.prediction` is that number rounded to
+    /// `f64`, possibly zero), and `gradient`/`hessian` are the unit's. `None` for every other pass.
+    pub binary_units: Option<(i64, f64)>,
 }
 
 impl From<SecondOrderPrediction> for PredictionJointSecondOrderSensitivity {
@@ -3932,6 +3938,7 @@ impl From<SecondOrderPrediction> for PredictionJointSecondOrderSensitivity {
             prediction: pass.prediction,
             gradient: pass.gradient,
             hessian: pass.hessian,
+            binary_units: pass.binary_units,
         }
     }
 }
@@ -5262,7 +5269,17 @@ pub fn observation_nll_at_eta(
     // here (issue #81 axis 3 phase 4a, mirroring phase 3's own `simulate_subject_stochastic`
     // precedent, see that function's own doc comment).
     let predictions = simulate_subject_predictions(model, subject, eta, generic_ode_solver)?;
-    observation_nll_for_plan_with_eta(&predictions, model, eta)
+    observation_nll_for_plan_with_eta(&predictions, model, eta).or_else(|error| {
+        // Issue #357: a prediction below `f64`'s range, read by a logarithm.
+        log_space::observation_nll_rerun(
+            model,
+            subject,
+            eta,
+            &predictions,
+            generic_ode_solver,
+            error,
+        )
+    })
 }
 
 /// Group-aware sibling of `conditional_nll` (issue #81 axis 1 phase 4b-ii-A): data NLL plus the
@@ -5466,6 +5483,26 @@ pub(crate) fn conditional_nll_gradient_hessian_internal(
 /// A held-zero eta's row and column are zero: its sensitivities are masked.
 #[allow(clippy::needless_range_loop)]
 pub(crate) fn observation_nll_gradient_hessian_internal(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<SubjectModeCarrier> {
+    observation_nll_gradient_hessian_in_f64(model, subject, eta, generic_ode_solver).map_err(
+        |error| {
+            log_space::name_uncovered_pass(
+                model,
+                subject,
+                eta,
+                generic_ode_solver,
+                "the eta-only second-order pass (the conditional-mode search)",
+                error,
+            )
+        },
+    )
+}
+
+fn observation_nll_gradient_hessian_in_f64(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
@@ -6000,7 +6037,19 @@ pub fn conditional_nll_joint_gradient_hessian(
         eta,
         generic_ode_solver,
     )?;
-    joint.compose(eta, &sensitivities)
+    joint.compose(eta, &sensitivities).or_else(|error| {
+        // Issue #357: a prediction below `f64`'s range, read by a logarithm.
+        log_space::joint_rerun(
+            model,
+            joint.structural_model(),
+            subject,
+            eta,
+            &sensitivities,
+            generic_ode_solver,
+            error,
+            |rows| joint.compose(eta, rows),
+        )
+    })
 }
 
 /// [`conditional_nll_joint_gradient_hessian`] without the eta prior: the observation term's
@@ -6021,7 +6070,21 @@ pub fn observation_nll_joint_gradient_hessian(
         eta,
         generic_ode_solver,
     )?;
-    joint.compose_observation_term(eta, &sensitivities)
+    joint
+        .compose_observation_term(eta, &sensitivities)
+        .or_else(|error| {
+            // Issue #357: a prediction below `f64`'s range, read by a logarithm.
+            log_space::joint_rerun(
+                model,
+                joint.structural_model(),
+                subject,
+                eta,
+                &sensitivities,
+                generic_ode_solver,
+                error,
+                |rows| joint.compose_observation_term(eta, rows),
+            )
+        })
 }
 
 /// Adds the eta prior `0.5 eta' Omega^-1 eta + 0.5 ln det Omega + q/2 ln 2 pi` to an observation
@@ -6183,9 +6246,17 @@ impl<'a> SecondOrderJoint<'a> {
                 }
                 continue;
             }
-            let Some((record_nll, local_gradient, local_hessian, scale)) =
-                record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
-            else {
+            // A log-space rerun's record (issue #357) is scored at its binary units, in which its
+            // sensitivities already are; every other record as before.
+            let derivatives = match sensitivity.binary_units {
+                Some(units) => log_space::record_nll_joint_derivatives_in_binary_units(
+                    &sensitivity.prediction,
+                    &residual,
+                    units,
+                )?,
+                None => record_nll_joint_derivatives(&sensitivity.prediction, &residual)?,
+            };
+            let Some((record_nll, local_gradient, local_hessian, scale)) = derivatives else {
                 continue;
             };
             observation_nll_val += record_nll;
@@ -7137,6 +7208,16 @@ pub fn conditional_nll_joint_higher_order_derivatives(
         policy,
         generic_ode_solver,
     )
+    .map_err(|error| {
+        log_space::name_uncovered_pass(
+            model,
+            subject,
+            eta,
+            generic_ode_solver,
+            "the fourth-order joint pass",
+            error,
+        )
+    })
 }
 
 pub fn conditional_nll_joint_third_order_derivatives(
