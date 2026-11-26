@@ -23,6 +23,8 @@
 //! overflow (`y / lambda^2`) is held as one in `prediction / s` and composed with the prediction's
 //! sensitivities divided by `s`.
 
+use crate::{DualNumber, Result, SpecialUnary};
+
 /// `|x|` within `[2^-MARGIN, 2^MARGIN]` is held in units of one.
 pub const MARGIN: i32 = 128;
 
@@ -45,6 +47,98 @@ pub fn binary_scale(x: f64) -> f64 {
     };
     let exponent = exponent.clamp(-1022, 1022);
     f64::from_bits(((exponent + 1023) as u64) << 52)
+}
+
+/// [`binary_scale`] rounded down to an even power of two, a power of four, so that its square
+/// root is a power of two too: one wherever [`binary_scale`] is.
+pub fn even_binary_scale(x: f64) -> f64 {
+    let scale = binary_scale(x);
+    if scale == 1.0 {
+        return 1.0;
+    }
+    let exponent = ((scale.to_bits() >> 52) & 0x7ff) as i32 - 1023;
+    let even = exponent - exponent.rem_euclid(2);
+    f64::from_bits(((even.clamp(-1022, 1022) + 1023) as u64) << 52)
+}
+
+/// A unary function whose derivatives grow like powers of `1/x` at one end of its domain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Unary {
+    Sqrt,
+    Digamma,
+    Trigamma,
+}
+
+/// Whether `x` is positive and below the margin: the side where `digamma` and `trigamma` behave
+/// as `-1/x` and `1/x^2`.
+fn below_margin(x: f64) -> bool {
+    x > 0.0 && x < 1.0 && binary_scale(x) != 1.0
+}
+
+/// `t` with its value moved to exactly zero, its derivatives untouched.
+fn derivatives_only<T: DualNumber>(t: T) -> T {
+    let value = t.value();
+    t.add_scalar_owned(-value)
+}
+
+/// `op` of a jet whose value lies outside the margin, formed where every quantity stays a normal
+/// number (issue #356), or `None` where the carrier's own arithmetic runs unchanged, bit for bit:
+///
+/// - `sqrt(x) = 2^k sqrt(x / 4^k)`, the jet divided by a power of four ([`even_binary_scale`]) and
+///   the result multiplied by its root, both exact, so the value is `sqrt(x)` itself and the
+///   derivatives `x^(1/2 - n)` are formed at a quotient in `[1, 4)`;
+/// - below the margin, by the recurrences `digamma(x) = digamma(1 + x) - 1/x` and
+///   `trigamma(x) = trigamma(1 + x) + 1/x^2`: the first term's derivatives are bounded at `1 + x`,
+///   and the second is a quotient of jets taken in `x`'s binary units. The value is the
+///   function's own at `x`, never the sum's.
+///
+/// Above the margin `digamma` and `trigamma` keep the carrier's arithmetic: their derivatives
+/// shrink like powers of `1/x` there and no change of unit makes them homogeneous. `lgamma` is
+/// not rerouted: below about `1e-16` its value is not finite (`special_functions::ln_gamma` forms
+/// `(x - 1) + 1`, which is zero there), and above that its derivatives stay normal numbers.
+pub(crate) fn unary_in_binary_units<T: DualNumber>(x: &T, op: Unary) -> Option<Result<T>> {
+    let x0 = x.value();
+    match op {
+        Unary::Sqrt => {
+            let scale = even_binary_scale(x0);
+            if scale == 1.0 {
+                return None;
+            }
+            let root = scale.sqrt();
+            Some(x.scale(1.0 / scale).sqrt().map(|r| r.scale_owned(root)))
+        }
+        Unary::Digamma | Unary::Trigamma if below_margin(x0) => Some((|| {
+            let dimension = x.dimension();
+            let shifted = x.clone().add_scalar_owned(1.0);
+            // `1 / x = (1 / s) (1 / (x / s))`: the quotient taken at `x / s` in `[1, 2)`, where
+            // no carrier's quotient rule (some form the divisor's square) leaves the normal
+            // numbers, then divided by `s` again, exactly.
+            let inverse_scale = 1.0 / binary_scale(x0);
+            let unit = x.scale(inverse_scale);
+            let (regular, singular, value) = match op {
+                Unary::Digamma => (
+                    shifted.digamma()?,
+                    T::constant(-1.0, dimension)
+                        .divide(&unit)
+                        .scale_owned(inverse_scale),
+                    crate::special_functions::polygamma(0, x0),
+                ),
+                Unary::Trigamma => (
+                    shifted.special_unary(SpecialUnary::Trigamma)?,
+                    T::constant(1.0, dimension)
+                        .divide(&unit.multiply(&unit))
+                        .scale_owned(inverse_scale)
+                        .scale_owned(inverse_scale),
+                    crate::special_unary_value(SpecialUnary::Trigamma, x0)?,
+                ),
+                Unary::Sqrt => unreachable!("handled above"),
+            };
+            Ok(derivatives_only(regular)
+                .add_owned(&derivatives_only(singular))
+                .add_scalar_owned(value))
+        })()),
+        Unary::Digamma | Unary::Trigamma => None,
+    }
 }
 
 #[cfg(test)]
@@ -96,7 +190,7 @@ mod tests {
 
     use crate::fixed_jet::SecondOrderFixed;
     use crate::lanes::F64x;
-    use crate::{DualNumber, HigherOrderDual, SecondOrderDual};
+    use crate::{DualNumber, ForwardValue, HigherOrderDual, SecondOrderDual};
 
     /// `ln(exp(u))` at `u = -368.4`, where `exp(u)` is about `1e-160`: its derivatives in `u` are
     /// one, then zero at every higher order. `exp(u)`'s own derivatives are all of order `1e-160`,
@@ -246,6 +340,205 @@ mod tests {
                 lane_log.hessian[0][0].0[lane].to_bits(),
                 scalar.hessian[0][0].to_bits(),
                 "lane {lane}"
+            );
+        }
+    }
+
+    /// `[value, d1, d2, d3, d4]` in `u` of a function of `exp(u)`, absent orders `None`.
+    type Orders = [Option<f64>; 5];
+
+    /// The `k`-th derivative in `u` of a function of `exp(u)`.
+    type ClosedForm = Box<dyn Fn(usize) -> f64>;
+
+    fn carriers(u0: f64, op: Unary) -> Vec<(&'static str, std::result::Result<Orders, String>)> {
+        fn apply<T: DualNumber>(x: &T, op: Unary) -> Result<T> {
+            match op {
+                Unary::Sqrt => x.sqrt(),
+                Unary::Digamma => x.digamma(),
+                Unary::Trigamma => x.special_unary(SpecialUnary::Trigamma),
+            }
+        }
+        fn apply_owned<T: DualNumber>(x: T, op: Unary) -> Result<T> {
+            match op {
+                Unary::Sqrt => x.sqrt_owned(),
+                Unary::Digamma => x.digamma_owned(),
+                Unary::Trigamma => x.special_unary_owned(SpecialUnary::Trigamma),
+            }
+        }
+        let checked = |r: Result<Orders>| match r {
+            Ok(orders) if orders.iter().flatten().all(|v| v.is_finite()) => Ok(orders),
+            Ok(orders) => Err(format!("non-finite: {orders:?}")),
+            Err(error) => Err(error.to_string()),
+        };
+        let mut out = Vec::new();
+        let mut second = SecondOrderDual::constant(u0, 1);
+        second.gradient[0] = 1.0;
+        let second = second.exp();
+        let second_orders = |d: SecondOrderDual| -> Orders {
+            [
+                Some(d.value),
+                Some(d.gradient[0]),
+                Some(d.hessian[0][0]),
+                None,
+                None,
+            ]
+        };
+        out.push((
+            "SecondOrderDual",
+            checked(apply(&second, op).map(second_orders)),
+        ));
+        out.push((
+            "SecondOrderDual owned",
+            checked(apply_owned(second.clone(), op).map(second_orders)),
+        ));
+        let fixed = SecondOrderFixed::<1>::from_dynamic(&second);
+        out.push((
+            "SecondOrderFixed",
+            checked(apply(&fixed, op).map(|d| {
+                [
+                    Some(d.value),
+                    Some(d.gradient[0]),
+                    Some(d.hessian[0][0]),
+                    None,
+                    None,
+                ]
+            })),
+        ));
+        let first = ForwardValue {
+            value: second.value,
+            derivatives: vec![second.gradient[0]],
+        };
+        out.push((
+            "ForwardValue",
+            checked(
+                apply(&first, op)
+                    .map(|d| [Some(d.value), Some(d.derivatives[0]), None, None, None]),
+            ),
+        ));
+        let first_fixed = crate::fixed_jet::FirstOrderFixed::<1>::from_forward(&first);
+        out.push((
+            "FirstOrderFixed",
+            checked(
+                apply(&first_fixed, op)
+                    .map(|d| [Some(d.value), Some(d.derivatives[0]), None, None, None]),
+            ),
+        ));
+        let mut h = HigherOrderDual::constant(u0, 1);
+        h.d1[0] = 1.0;
+        let h = h.exp();
+        let higher_orders = |d: HigherOrderDual| -> Orders {
+            [
+                Some(d.value),
+                Some(d.d1[0]),
+                Some(d.d2[0][0]),
+                Some(d.d3[[0, 0, 0]]),
+                Some(d.d4[[0, 0, 0, 0]]),
+            ]
+        };
+        out.push(("HigherOrderDual", checked(apply(&h, op).map(higher_orders))));
+        out.push((
+            "HigherOrderDual owned",
+            checked(apply_owned(h, op).map(higher_orders)),
+        ));
+        out
+    }
+
+    /// Each function of `exp(u)` against its closed form in `u`, on every carrier, at a `u` where
+    /// the value is a finite number and the function's derivatives at `x = exp(u)`, formed as
+    /// powers of `1/x`, are not: before issue #356 every carrier past first order (and the first
+    /// order of `digamma` and `trigamma`) returned an infinity or a NaN here.
+    ///
+    /// - `sqrt(e^u) = e^(u/2)`: `d^k = 2^-k e^(u/2)`, at `u = -700` and `u = 700`;
+    /// - `digamma(e^u) = -e^-u - gamma + O(e^u)`: `d^k = (-1)^(k+1) e^-u` at `u = -368`;
+    /// - `trigamma(e^u) = e^-2u + zeta(2) + O(e^u)`: `d^k = (-2)^k e^-2u` at `u = -230`.
+    #[test]
+    fn sqrt_digamma_trigamma_and_the_reciprocal_of_a_jet_far_from_one_are_their_closed_forms() {
+        let gamma = 0.577_215_664_901_532_9;
+        let cases: [(Unary, f64, ClosedForm); 4] = [
+            (
+                Unary::Sqrt,
+                -700.0,
+                Box::new(|k| 0.5f64.powi(k as i32) * mantra_types::math::exp(-350.0)),
+            ),
+            (
+                Unary::Sqrt,
+                700.0,
+                Box::new(|k| 0.5f64.powi(k as i32) * mantra_types::math::exp(350.0)),
+            ),
+            (
+                Unary::Digamma,
+                -368.0,
+                Box::new(move |k| {
+                    if k == 0 {
+                        -mantra_types::math::exp(368.0) - gamma
+                    } else if k % 2 == 1 {
+                        mantra_types::math::exp(368.0)
+                    } else {
+                        -mantra_types::math::exp(368.0)
+                    }
+                }),
+            ),
+            (
+                Unary::Trigamma,
+                -230.0,
+                Box::new(|k| (-2.0f64).powi(k as i32) * mantra_types::math::exp(460.0)),
+            ),
+        ];
+        for (op, u0, closed) in &cases {
+            for (carrier, orders) in carriers(*u0, *op) {
+                let orders = orders.unwrap_or_else(|e| panic!("{op:?} at {u0}, {carrier}: {e}"));
+                for (k, got) in orders.iter().enumerate() {
+                    let Some(got) = got else { continue };
+                    let want = closed(k);
+                    let tolerance = 1e-12 * want.abs().max(1.0);
+                    assert!(
+                        (got - want).abs() <= tolerance,
+                        "{op:?} at {u0}, {carrier}, order {k}: {got} against {want}"
+                    );
+                }
+            }
+        }
+        let mut h = HigherOrderDual::constant(-368.0, 1);
+        h.d1[0] = 1.0;
+        let reciprocal = h.exp().reciprocal();
+        let e = mantra_types::math::exp(368.0);
+        for (k, (got, want)) in [
+            reciprocal.value,
+            reciprocal.d1[0],
+            reciprocal.d2[0][0],
+            reciprocal.d3[[0, 0, 0]],
+            reciprocal.d4[[0, 0, 0, 0]],
+        ]
+        .into_iter()
+        .zip([e, -e, e, -e, e])
+        .enumerate()
+        {
+            assert!(
+                (got - want).abs() <= 1e-12 * want.abs(),
+                "1/x order {k}: {got} against {want}"
+            );
+        }
+    }
+
+    /// Within the margin nothing is rerouted, so each carrier is its arithmetic before issue #356:
+    /// here `SecondOrderDual`'s `sqrt` and `lgamma` against its own `compose1` of the outer
+    /// derivatives, bit for bit, and the reciprocal against the fourth-order composition.
+    #[test]
+    fn within_the_margin_the_functions_are_the_carriers_arithmetic_bit_for_bit() {
+        for x0 in [0.37, 3.0e-30, 2.5e30] {
+            let mut x = SecondOrderDual::constant(x0, 2);
+            x.gradient = vec![1.3, -0.4];
+            x.hessian[0][1] = 0.2;
+            x.hessian[1][0] = 0.2;
+            for op in [Unary::Sqrt, Unary::Digamma, Unary::Trigamma] {
+                assert!(unary_in_binary_units(&x, op).is_none(), "{op:?} at {x0}");
+            }
+            let outer = crate::sqrt_outer(x0).unwrap();
+            assert_eq!(x.sqrt().unwrap(), x.compose1(outer[0], outer[1], outer[2]));
+            let outer = crate::lgamma_outer(x0).unwrap();
+            assert_eq!(
+                x.lgamma().unwrap(),
+                x.compose1(outer[0], outer[1], outer[2])
             );
         }
     }

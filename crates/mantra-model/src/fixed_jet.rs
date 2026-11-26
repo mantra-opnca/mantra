@@ -327,6 +327,11 @@ impl<const N: usize> DualNumber for SecondOrderFixed<N> {
     }
 
     fn sqrt(&self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(self, crate::binary_scale::Unary::Sqrt)
+        {
+            return result;
+        }
         (*self).sqrt_owned()
     }
 
@@ -339,10 +344,23 @@ impl<const N: usize> DualNumber for SecondOrderFixed<N> {
     }
 
     fn digamma(&self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(self, crate::binary_scale::Unary::Digamma)
+        {
+            return result;
+        }
         (*self).digamma_owned()
     }
 
     fn special_unary(&self, op: SpecialUnary) -> Result<Self> {
+        if op == SpecialUnary::Trigamma {
+            if let Some(result) = crate::binary_scale::unary_in_binary_units(
+                self,
+                crate::binary_scale::Unary::Trigamma,
+            ) {
+                return result;
+            }
+        }
         (*self).special_unary_owned(op)
     }
 
@@ -434,6 +452,11 @@ impl<const N: usize> DualNumber for SecondOrderFixed<N> {
     }
 
     fn sqrt_owned(self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(&self, crate::binary_scale::Unary::Sqrt)
+        {
+            return result;
+        }
         let outer = sqrt_outer(self.value)?;
         Ok(self.compose1_owned(outer[0], outer[1], outer[2]))
     }
@@ -449,11 +472,24 @@ impl<const N: usize> DualNumber for SecondOrderFixed<N> {
     }
 
     fn digamma_owned(self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(&self, crate::binary_scale::Unary::Digamma)
+        {
+            return result;
+        }
         let outer = digamma_outer(self.value)?;
         Ok(self.compose1_owned(outer[0], outer[1], outer[2]))
     }
 
     fn special_unary_owned(self, op: SpecialUnary) -> Result<Self> {
+        if op == SpecialUnary::Trigamma {
+            if let Some(result) = crate::binary_scale::unary_in_binary_units(
+                &self,
+                crate::binary_scale::Unary::Trigamma,
+            ) {
+                return result;
+            }
+        }
         let outer = special_unary_outer(op, self.value)?;
         Ok(self.compose1_owned(outer[0], outer[1], outer[2]))
     }
@@ -723,6 +759,11 @@ impl<const N: usize> DualNumber for FirstOrderFixed<N> {
     }
 
     fn sqrt(&self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(self, crate::binary_scale::Unary::Sqrt)
+        {
+            return result;
+        }
         let outer = sqrt_outer(self.value)?;
         Ok(self.compose1(outer[0], outer[1]))
     }
@@ -738,11 +779,24 @@ impl<const N: usize> DualNumber for FirstOrderFixed<N> {
     }
 
     fn digamma(&self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(self, crate::binary_scale::Unary::Digamma)
+        {
+            return result;
+        }
         let outer = digamma_outer(self.value)?;
         Ok(self.compose1(outer[0], outer[1]))
     }
 
     fn special_unary(&self, op: SpecialUnary) -> Result<Self> {
+        if op == SpecialUnary::Trigamma {
+            if let Some(result) = crate::binary_scale::unary_in_binary_units(
+                self,
+                crate::binary_scale::Unary::Trigamma,
+            ) {
+                return result;
+            }
+        }
         let outer = special_unary_outer(op, self.value)?;
         Ok(self.compose1(outer[0], outer[1]))
     }
@@ -831,6 +885,11 @@ impl<const N: usize> DualNumber for FirstOrderFixed<N> {
     }
 
     fn sqrt_owned(self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(&self, crate::binary_scale::Unary::Sqrt)
+        {
+            return result;
+        }
         let outer = sqrt_outer(self.value)?;
         Ok(self.compose1_owned(outer[0], outer[1]))
     }
@@ -846,11 +905,24 @@ impl<const N: usize> DualNumber for FirstOrderFixed<N> {
     }
 
     fn digamma_owned(self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(&self, crate::binary_scale::Unary::Digamma)
+        {
+            return result;
+        }
         let outer = digamma_outer(self.value)?;
         Ok(self.compose1_owned(outer[0], outer[1]))
     }
 
     fn special_unary_owned(self, op: SpecialUnary) -> Result<Self> {
+        if op == SpecialUnary::Trigamma {
+            if let Some(result) = crate::binary_scale::unary_in_binary_units(
+                &self,
+                crate::binary_scale::Unary::Trigamma,
+            ) {
+                return result;
+            }
+        }
         let outer = special_unary_outer(op, self.value)?;
         Ok(self.compose1_owned(outer[0], outer[1]))
     }

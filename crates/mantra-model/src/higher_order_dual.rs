@@ -1193,12 +1193,22 @@ impl HigherOrderDual {
 
     /// `1/self`, evaluated as a scalar composition with the exact first-through-fourth
     /// derivatives of the reciprocal. The owned form reuses this value's packed derivative
-    /// buffers in place.
+    /// buffers in place. Outside [`crate::binary_scale::MARGIN`] (issue #356) the jet is divided
+    /// by its value's power of two `s` first and the result divided by `s` again, `1 / x =
+    /// (1 / s) (1 / (x / s))`, both exact: the derivatives `1 / x^k` are formed at a quotient in
+    /// `[1, 2)`, so they stay normal numbers where the jet's own derivatives share its scale.
     pub fn reciprocal(&self) -> Self {
         self.clone().reciprocal_owned()
     }
 
     pub fn reciprocal_owned(self) -> Self {
+        let scale = crate::binary_scale::binary_scale(self.value);
+        if scale != 1.0 {
+            return self
+                .jet_scale(1.0 / scale)
+                .reciprocal_owned()
+                .jet_scale(1.0 / scale);
+        }
         let x = self.value;
         compose_scalar_owned(
             self,
@@ -1589,6 +1599,11 @@ impl DualNumber for HigherOrderDual {
     }
 
     fn sqrt(&self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(self, crate::binary_scale::Unary::Sqrt)
+        {
+            return result;
+        }
         Ok(compose_scalar(self, &sqrt_outer(self.value)?))
     }
 
@@ -1601,10 +1616,23 @@ impl DualNumber for HigherOrderDual {
     }
 
     fn digamma(&self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(self, crate::binary_scale::Unary::Digamma)
+        {
+            return result;
+        }
         Ok(compose_scalar(self, &digamma_outer(self.value)?))
     }
 
     fn special_unary(&self, op: SpecialUnary) -> Result<Self> {
+        if op == SpecialUnary::Trigamma {
+            if let Some(result) = crate::binary_scale::unary_in_binary_units(
+                self,
+                crate::binary_scale::Unary::Trigamma,
+            ) {
+                return result;
+            }
+        }
         Ok(compose_scalar(self, &special_unary_outer(op, self.value)?))
     }
 
@@ -1693,6 +1721,11 @@ impl DualNumber for HigherOrderDual {
     }
 
     fn sqrt_owned(self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(&self, crate::binary_scale::Unary::Sqrt)
+        {
+            return result;
+        }
         let outer = sqrt_outer(self.value)?;
         Ok(compose_scalar_owned(self, &outer))
     }
@@ -1708,11 +1741,24 @@ impl DualNumber for HigherOrderDual {
     }
 
     fn digamma_owned(self) -> Result<Self> {
+        if let Some(result) =
+            crate::binary_scale::unary_in_binary_units(&self, crate::binary_scale::Unary::Digamma)
+        {
+            return result;
+        }
         let outer = digamma_outer(self.value)?;
         Ok(compose_scalar_owned(self, &outer))
     }
 
     fn special_unary_owned(self, op: SpecialUnary) -> Result<Self> {
+        if op == SpecialUnary::Trigamma {
+            if let Some(result) = crate::binary_scale::unary_in_binary_units(
+                &self,
+                crate::binary_scale::Unary::Trigamma,
+            ) {
+                return result;
+            }
+        }
         let outer = special_unary_outer(op, self.value)?;
         Ok(compose_scalar_owned(self, &outer))
     }
