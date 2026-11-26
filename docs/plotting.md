@@ -105,6 +105,7 @@ note, every record state keeps its own layer, failures stay in the denominator.
 |---|---|---|
 | `timeline::event_timeline` | an event document | `timeline EVENTS` |
 | `timeline::observations_vs_time`, `fit::overlay_predictions` | an event document; a diagnostics report's predictions | `observations EVENTS [--diagnostics D]` |
+| `profiles::observation_profiles` | an event document, output-trace reports, optionally a diagnostics report | `observations EVENTS --curve-source trace --trace T... --subject ID...` |
 | `diagnostics::residuals` | a diagnostics report | `residuals D [--kind K] [--against time\|prediction]` |
 | `diagnostics::eta_shrinkage` | a diagnostics report | `shrinkage D` |
 | `random_effects::*` | a diagnostics report (and its events) | `random-effects D [--view distribution\|qq\|covariate] [--level subject\|occasion]` |
@@ -257,6 +258,94 @@ LABEL=START:END`: a first dosing interval against a steady-state one, or scenari
 age band), drawn in one panel or each in a panel of its own (`--layout panels`). Its fill is a choice (`--fill`):
 `occlude` (the default for one group or panels), `transparent` (outlines alone in each group's colour,
 the default for overlaid groups, which stay distinct where they cross) or `translucent`.
+
+### Observation–prediction profiles
+
+`mantra plot observations` draws a subject's observations with lines through the diagnostics report's
+predictions at its records by default (`--curve-source record`, unchanged). Joined record by record,
+those lines can cut through an absorption peak that lies between two sparse samples, or suggest one that
+is not there. `--curve-source trace` (issue #327, `profiles::observation_profiles`) draws instead
+**residual-free curves sampled at declared probe times**, computed by the output-trace contract
+(`docs/output-traces.md`), never interpolated by a builder or a renderer and never added to the fitting
+data:
+
+- the **individual curve** is the `endpoint_prediction` of a `conditional_modes` trace (the fitted
+  package at this fit's modes), drawn under the individual-prediction role and named
+  `individual curve (conditional_modes trace)`;
+- the **typical curve** is the `endpoint_prediction` of a `typical_for_subject` trace (the fitted package,
+  every random effect zero, the subject's own covariates and events), named `typical curve
+  (typical_for_subject trace)`.
+
+Neither is called PRED or IPRED: those names stay with the diagnostics report's values at the records,
+which `--record-predictions` adds as points (`IPRED at fitted records`, `PRED at fitted records`) so the
+reader sees where the curve meets the values the fit used.
+
+**Requesting the traces.** A fit writes both into its bundle, beside its diagnostics, when it is given two
+requests (`--output-trace-request` is repeatable: the first is `output-traces.json`, the n-th
+`output-traces-n.json`):
+
+```sh
+mantra fit model.json events.json --bundle fit \
+  --output-trace-request individual.json --output-trace-request typical.json
+mantra plot observations fit --diagnostics fit --curve-source trace --trace fit \
+  --subject 1 --subject 2 --record-predictions --output profile.json
+```
+
+A fit that is already done is never refitted: `mantra outputs model.json events.json typical.json --fit
+fit` evaluates a request at its fitted package (and, under `conditional_modes`, its own modes) and names
+the fit in the report's `provenance.fit`. Each request is a `mantra.output-trace-request/v1alpha1` whose
+schedule is typically a `union` of a `grid` (`{"kind": "grid", "start": 0, "end": 24, "step": 0.1,
+"event_side": "after"}`, each time `start + i * step`, at most 100 000 of them), the `events` rows on
+both sides of every dose, infusion change and reset (`record_side` `before` and `after`), and the
+observation-class records (`after`), with one `endpoint_prediction` per endpoint drawn; the grid applies
+to every subject and endpoint of the request. The probes at the records are what let the curve be held to
+the diagnostics report: at each record the individual trace is the report's IPRED and the typical trace
+its PRED, to rounding (`validation/observation_profiles`). Resolution is the step: halve it until the
+curve stops changing where it matters; the request, not the figure, records the choice.
+
+**What is joined.** Probes are ordered by the total event order (a time probe `before` precedes every
+record at its time, `after` follows them; an event probe sits at its record's own place). A line runs only
+within a **segment**: one ends at every record that can move the prediction discontinuously (a dose, an
+infusion start or stop, a reset, a series event or covariate value, a state start, an occasion switch),
+wherever the occasion or period in force changes, and at every probe whose value is not `ok`, which stays
+in the table with no `y` and is counted in a note with its reason. A probe at a boundary belongs to the
+side the trace declares, so the `before` and `after` probes of a bolus are the two ends of its jump and no
+segment joins them. Lines never join across subjects, endpoints or contexts (the `segment_group` column, one polyline per value, which a flat view such as the terminal names by its layer alone).
+A discontinuity the event document does not hold (a model-supplied lag moving a bolus) is not known to
+the builder: probe it densely. A smooth-looking curve is a dense sample of the model, not a continuous
+guarantee, a spline or an uncertainty band, and it is not a stochastic simulation (`mantra simulate
+--sample-grid` is that). The approximations a trace names (`provenance.approximations`, such as a smooth
+covariate resampled at the executed event times) are repeated in the figure's notes.
+
+**Subjects, endpoints and other axes.** `--subject` is repeated to declare the set, at most
+`--max-subjects` (default 12); every observation state keeps its own layer from the event document and
+is counted (`records of the selected subjects: ...`), a missing record is counted and never drawn.
+Subjects are panels by default (`--subject-layout overlay` colours them in one panel), endpoints too
+(`--layout overlay`); overlaying both is refused by name, since the colours show one. `--endpoint`
+restricts the endpoints (the others' records are counted out); by default an observed endpoint with no
+curve is refused. `--x-quantity ID` draws against a row quantity of the traces instead of time (an
+evaluated quantity: a time-varying covariate is read through its individual parameter or an expression,
+never a column of the events); a quantity that is not monotone within a segment is refused unless
+`--x-path time-ordered` (a path in time order, not a function of x) or `--x-path points` is declared.
+`--annotate-covariate NAME` prints a declared time-invariant covariate in each subject's panel; a series
+is refused by name. `--mark-sampled-maximum` marks each curve's largest probe as a **sampled-grid
+maximum**, labelled `not Cmax`: the true maximum may lie between probes.
+
+**Identity and refusals.** Every trace is verified: a report's request must hash to the `request_hash` it
+records, its context must be one of the two, and a bundle's artifacts are hash-checked by the bundle. All
+traces, the diagnostics report and the figure must be of one model hash (the fitted package's), the
+traces of the given events' fingerprint, and of one fit (bundle id or estimates digest where they name
+one); a subject or endpoint a trace lacks, a curve requested without its trace (by default both are) and
+a trace for a curve not requested are named errors, never a substitution. A subject that failed in a
+trace keeps its rows, every one `failed`, and its failure is named. The figure's notes record each
+curve's context, request hash and report digest, its grid bounds and probe count, segments, solver
+policy and approximations; the provenance records the model hash, events fingerprint, objective and
+every source by digest. Each curve table keeps `context`, `segment_group`, `origin` (`time_probe` or `event_probe`;
+observations and fitted-record points are `record`), `side`, `requested_row`, `status`, `segment` and
+`event_kind` beside the record identity columns, so the exported figure is the exact plotted table.
+
+The workspace's observations view draws the same figure from a fit bundle's traces (`curves trace`,
+`docs/tui.md`), and a plotset plot may name the builder with these arguments (section 6).
 
 ### Visual predictive checks
 
