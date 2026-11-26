@@ -21,7 +21,15 @@
 //! the one that ran before, untouched. A caller that takes a record's derivatives in its prediction
 //! seeds the prediction with the same scale, so a derivative in the prediction that would itself
 //! overflow (`y / lambda^2`) is held as one in `prediction / s` and composed with the prediction's
-//! sensitivities divided by `s`.
+//! sensitivities divided by `s`; the built-in log-normal residual's hand-written derivatives are
+//! held the same way (`mantra-engine`'s `likelihood_derivatives`).
+//!
+//! The other jet functions whose derivatives are formed at the value as powers of `1/x` take the
+//! same route where the function allows it: `sqrt(x) = 2^k sqrt(x / 4^k)` and the fourth-order
+//! carrier's `1 / x = (1 / s) (1 / (x / s))` are exact changes of unit, and `digamma` and
+//! `trigamma` below the margin are their recurrences from `1 + x` plus a quotient taken in binary
+//! units (`unary_in_binary_units`). `lgamma` is left alone: where its derivatives would leave
+//! the normal numbers its value already has (see `unary_in_binary_units`).
 
 use crate::{DualNumber, Result, SpecialUnary};
 
