@@ -214,7 +214,9 @@ counterclockwise from its lower left.
 (`equal:N`: `N` levels in equal steps strictly inside the range; `pretty:N`, the default with `N =
 8`: multiples of a 1, 2 or 5 times a power of ten step near the range over `N`, strictly inside it;
 `quantile:N`: the values' Type 7 quantiles at `k / (N + 1)`, `mantra_types::quantile`, repeats kept
-once). The levels and the rule are recorded.
+once). Under declared limits a generated rule works on the range clipped to them (`quantile:N` on
+the values inside them), so every level it places has a colour; limits holding none of the values are
+refused. The levels and the rule are recorded.
 
 **Colour.** The fill scale gains four optional fields, each absent unless declared, so a figure that
 declares none (every tile view) is the figure it was, to the byte: `transform` (the scale the palette

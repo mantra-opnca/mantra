@@ -1038,10 +1038,37 @@ fn nice_step(raw: f64) -> f64 {
 /// The levels `rule` gives on `grid`, strictly increasing, each inside the value scale's
 /// transform.
 pub fn resolve_levels(grid: &Grid, rule: &LevelRule) -> Result<Vec<f64>, StatError> {
+    resolve_levels_within(grid, rule, None)
+}
+
+/// [`resolve_levels`] under the colour scale's declared `limits`: a generated rule places its
+/// levels over the grid's range clipped to the limits (`quantile:N` over the values inside them),
+/// so every generated level has a colour. Declared levels are not moved; the limits check refuses
+/// one outside them. Limits that are not increasing finite values of the transform are left to
+/// that check too.
+pub fn resolve_levels_within(
+    grid: &Grid,
+    rule: &LevelRule,
+    limits: Option<[f64; 2]>,
+) -> Result<Vec<f64>, StatError> {
     let t = grid.value_transform;
-    let (lo, hi) = grid
+    let (data_lo, data_hi) = grid
         .value_range()
         .ok_or_else(|| err("the grid has no finite value to place a level by"))?;
+    let window = limits.filter(|&[a, b]| {
+        a.is_finite() && b.is_finite() && a < b && t.apply(a).is_some() && t.apply(b).is_some()
+    });
+    let (lo, hi) = match window {
+        Some([a, b]) => (data_lo.max(a), data_hi.min(b)),
+        None => (data_lo, data_hi),
+    };
+    if let (Some([a, b]), false, false) = (window, matches!(rule, LevelRule::Explicit(_)), lo < hi)
+    {
+        return Err(err(format!(
+            "the limits [{a}, {b}] hold no range of the grid's values [{data_lo}, {data_hi}]: \
+             a level generator needs one; declare the levels"
+        )));
+    }
     let (tlo, thi) = (
         t.apply(lo).expect("placed on the grid"),
         t.apply(hi).expect("placed on the grid"),
@@ -1100,7 +1127,13 @@ pub fn resolve_levels(grid: &Grid, rule: &LevelRule) -> Result<Vec<f64>, StatErr
         }
         LevelRule::Quantile(n) => {
             generated_span()?;
-            let finite: Vec<f64> = grid.values.iter().flatten().copied().collect();
+            let finite: Vec<f64> = grid
+                .values
+                .iter()
+                .flatten()
+                .copied()
+                .filter(|v| *v >= lo && *v <= hi)
+                .collect();
             let mut out: Vec<f64> = Vec::new();
             for k in 1..=*n {
                 let (q, _) = quantile(&finite, k as f64 / (*n as f64 + 1.0), QuantileType::Type7);
@@ -1253,7 +1286,7 @@ pub fn add_contour_view(
             request.strip_height
         )));
     }
-    let levels = resolve_levels(grid, &request.levels)?;
+    let levels = resolve_levels_within(grid, &request.levels, request.limits)?;
     let limits = resolve_limits(grid, &levels, request)?;
     let (dmin, dmax) = grid.value_range().expect("checked");
     let t = request.value_transform;

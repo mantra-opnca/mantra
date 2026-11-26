@@ -707,3 +707,424 @@ fn the_renderer_draws_one_path_per_band_colour_exact_field_strips_and_the_colour
         .sum();
     assert_eq!(lines.matches("data-casing=\"true\"").count(), components);
 }
+
+/// `grid_figure`'s refusal, the statistic's message.
+fn refused(v: &[(f64, f64, Option<f64>)], kind: SurfaceView, request: &ContourRequest) -> String {
+    grid_figure(
+        "s",
+        Scale::continuous("x"),
+        Scale::continuous("y"),
+        "f",
+        None,
+        v,
+        kind,
+        request,
+    )
+    .unwrap_err()
+    .0
+}
+
+fn with_levels(levels: LevelRule) -> ContourRequest {
+    ContourRequest {
+        levels,
+        ..ContourRequest::default()
+    }
+}
+
+#[test]
+fn each_level_rule_is_recorded_and_named_in_the_figure() {
+    assert_eq!(LevelRule::parse("equal:3").unwrap(), LevelRule::Equal(3));
+    assert_eq!(
+        LevelRule::parse(" quantile:4").unwrap(),
+        LevelRule::Quantile(4)
+    );
+    assert_eq!(
+        LevelRule::parse("equal:65").unwrap_err().0,
+        "`equal:65` needs a level count from 1 to 64"
+    );
+    let s = steps(0.0, 1.0, 5);
+    let v = grid_of(&s, &s, |x, y| x + y);
+    for (rule, record, named) in [
+        (
+            LevelRule::Equal(3),
+            serde_json::json!({"rule": "equal", "count": 3, "scale": "transformed"}),
+            "levels 0.5, 1, 1.5 (3 equal steps)",
+        ),
+        (
+            LevelRule::Quantile(1),
+            serde_json::json!({"rule": "quantile", "count": 1, "type": 7}),
+            "levels 1 (1 quantiles)",
+        ),
+        (
+            LevelRule::Pretty(3),
+            serde_json::json!({"rule": "pretty", "count": 3, "scale": "transformed"}),
+            "levels 0.5, 1, 1.5 (pretty, about 3)",
+        ),
+    ] {
+        let figure = view(&v, SurfaceView::Contours, &with_levels(rule.clone()));
+        assert_eq!(
+            figure.layers[0].stat.parameters["level_rule"], record,
+            "{rule:?}"
+        );
+        assert!(
+            figure.notes[0].starts_with(&format!("contours view (marching_squares_v1): {named};")),
+            "{:?}",
+            figure.notes
+        );
+    }
+    // A quantile repeated by tied values is kept once: three quantiles of fifteen zeros and a
+    // one are all zero.
+    let s4 = steps(0.0, 3.0, 4);
+    let peak = grid(&grid_of(&s4, &s4, |x, y| {
+        if x == 3.0 && y == 3.0 {
+            1.0
+        } else {
+            0.0
+        }
+    }));
+    assert_eq!(
+        resolve_levels(&peak, &LevelRule::Quantile(3)).unwrap(),
+        [0.0]
+    );
+}
+
+#[test]
+fn a_level_rule_that_places_no_level_is_refused_by_name() {
+    let s = steps(0.0, 1.0, 3);
+    let flat = grid(&grid_of(&s, &s, |_, _| 5.0));
+    for rule in [
+        LevelRule::Pretty(4),
+        LevelRule::Equal(2),
+        LevelRule::Quantile(2),
+    ] {
+        assert_eq!(
+            resolve_levels(&flat, &rule).unwrap_err().0,
+            "every value of the grid is 5: a level generator needs a range; declare the levels",
+            "{rule:?}"
+        );
+    }
+    let ramp = grid(&grid_of(&s, &s, |x, _| x));
+    assert_eq!(
+        resolve_levels(&ramp, &LevelRule::Explicit(vec![]))
+            .unwrap_err()
+            .0,
+        "no level is declared"
+    );
+    assert_eq!(
+        resolve_levels(&ramp, &LevelRule::Explicit(vec![0.5, f64::NAN]))
+            .unwrap_err()
+            .0,
+        "the level NaN is not a finite value of the value scale's linear transform"
+    );
+    // A step of 5 times a power of ten: a third of the range is 0.33, so the step is 0.5.
+    assert_eq!(resolve_levels(&ramp, &LevelRule::Pretty(3)).unwrap(), [0.5]);
+    // A step of 10 times a power of ten: the range 0.75 over one level is 0.75, so the step is
+    // 1 and no multiple of it is strictly inside the range.
+    let short = grid(&grid_of(&s, &s, |x, _| 0.75 * x));
+    assert_eq!(
+        resolve_levels(&short, &LevelRule::Pretty(1)).unwrap_err().0,
+        "the level rule placed no level inside the grid's range"
+    );
+}
+
+#[test]
+fn limits_and_midpoints_that_cannot_colour_the_levels_are_refused_by_name() {
+    let s = steps(0.0, 1.0, 3);
+    let v = grid_of(&s, &s, |x, y| x + y);
+    let declared = ContourRequest {
+        levels: LevelRule::Explicit(vec![1.0]),
+        ..ContourRequest::default()
+    };
+    assert_eq!(
+        refused(
+            &v,
+            SurfaceView::Contours,
+            &ContourRequest {
+                limits: Some([1.0, 0.0]),
+                ..declared.clone()
+            }
+        ),
+        "the limits [1, 0] are not increasing finite values"
+    );
+    let positive = grid_of(&s, &s, |x, y| 1.0 + x + y);
+    assert_eq!(
+        refused(
+            &positive,
+            SurfaceView::FilledContours,
+            &ContourRequest {
+                limits: Some([-1.0, 10.0]),
+                value_transform: Transform::Log10,
+                levels: LevelRule::Explicit(vec![2.0]),
+                ..ContourRequest::default()
+            }
+        ),
+        "the limits [-1, 10] are outside the value scale's log10 transform"
+    );
+    // A flat grid's only level is its value: the colour scale has no range to spread.
+    let flat = grid_of(&s, &s, |_, _| 5.0);
+    assert_eq!(
+        refused(
+            &flat,
+            SurfaceView::Contours,
+            &with_levels(LevelRule::Explicit(vec![5.0]))
+        ),
+        "the colour scale's limits [5, 5] are empty: declare limits"
+    );
+    assert_eq!(
+        refused(
+            &v,
+            SurfaceView::Contours,
+            &ContourRequest {
+                midpoint: Some(3.0),
+                ..declared.clone()
+            }
+        ),
+        "the midpoint 3 is not inside the limits [0, 2]"
+    );
+    // Inside the limits, a midpoint of a sequential palette is recorded.
+    let figure = view(
+        &v,
+        SurfaceView::Contours,
+        &ContourRequest {
+            midpoint: Some(1.5),
+            ..declared
+        },
+    );
+    assert_eq!(figure.layers[0].stat.parameters["midpoint"], 1.5);
+}
+
+#[test]
+fn a_contour_view_refuses_the_tile_view_another_transform_and_a_flat_strip() {
+    use mantra_plot::contour::add_contour_view;
+    let s = steps(1.0, 2.0, 3);
+    let g = grid(&grid_of(&s, &s, |x, y| x * y));
+    let mut figure = Figure::new("s", Scale::continuous("x"), Scale::continuous("y"));
+    let request = ContourRequest::default();
+    let mut add = |view: SurfaceView, request: &ContourRequest| {
+        add_contour_view(&mut figure, &g, view, request, "f", None)
+            .unwrap_err()
+            .0
+    };
+    assert_eq!(
+        add(SurfaceView::Tiles, &request),
+        "the tile view is not a contour view"
+    );
+    assert_eq!(
+        add(
+            SurfaceView::Contours,
+            &ContourRequest {
+                value_transform: Transform::Log10,
+                ..request.clone()
+            }
+        ),
+        "the grid and the request name different value transforms"
+    );
+    for height in [0.0, -1.0, f64::INFINITY] {
+        assert_eq!(
+            add(
+                SurfaceView::GradientContours,
+                &ContourRequest {
+                    strip_height: height,
+                    ..request.clone()
+                }
+            ),
+            format!("a field's strip height of {height} CSS pixels is not positive")
+        );
+    }
+    // Nothing was added by a refused view.
+    assert!(figure.layers.is_empty() && figure.tables.is_empty());
+}
+
+#[test]
+fn positions_and_levels_outside_their_transforms_are_refused_by_name() {
+    let mut v = grid_of(&[0.0, 1.0], &[0.0, 1.0], |x, _| x);
+    v[1].0 = f64::NAN;
+    let e = Grid::from_vertices(
+        &v,
+        Transform::Linear,
+        Transform::Linear,
+        Transform::Linear,
+        MissingPolicy::Refuse,
+    )
+    .unwrap_err();
+    assert_eq!(e.0, "vertex 1: the position (NaN, 0) is not finite");
+    let e = Grid::from_vertices(
+        &grid_of(&[0.0, 1.0], &[-1.0, 1.0], |x, _| x),
+        Transform::Linear,
+        Transform::Sqrt,
+        Transform::Linear,
+        MissingPolicy::Refuse,
+    )
+    .unwrap_err();
+    assert_eq!(e.0, "y = -1 is outside the y axis's sqrt transform");
+    let logged = Grid::from_vertices(
+        &grid_of(&[0.0, 1.0], &[0.0, 1.0], |x, _| 1.0 + x),
+        Transform::Linear,
+        Transform::Linear,
+        Transform::Log10,
+        MissingPolicy::Refuse,
+    )
+    .unwrap();
+    assert_eq!(
+        isolines(&logged, -1.0).unwrap_err().0,
+        "the level -1 is outside the value scale's log10 transform"
+    );
+    assert_eq!(
+        isoband(&logged, Some(0.0), Some(1.5)).unwrap_err().0,
+        "the level 0 is outside the value scale's log10 transform"
+    );
+    let e = isoband(&logged, Some(1.5), Some(1.2)).unwrap_err();
+    assert_eq!(
+        e.0,
+        "the band [Some(1.5), Some(1.2)) is empty: its lower level is not below its upper"
+    );
+    // The figure builder refuses what the grid refuses.
+    let mut short = grid_of(&[0.0, 1.0, 2.0], &[0.0, 1.0], |x, _| x);
+    short.pop();
+    assert!(
+        refused(&short, SurfaceView::Tiles, &ContourRequest::default())
+            .contains("irregular or scattered")
+    );
+}
+
+#[test]
+fn a_peak_exactly_on_a_level_is_a_degenerate_component_dropped_and_counted() {
+    // The centre is the only vertex at or above 1: each of its four cells has a segment of zero
+    // length at it, which join to one ring of a single point.
+    let s = steps(0.0, 2.0, 3);
+    let g = grid(&grid_of(&s, &s, |x, y| {
+        if x == 1.0 && y == 1.0 {
+            1.0
+        } else {
+            0.0
+        }
+    }));
+    let lines = isolines(&g, 1.0).unwrap();
+    assert_eq!(lines.segments, 4);
+    assert!(lines.components.is_empty());
+    assert_eq!(lines.degenerate, 1);
+    // Just under the peak, the same cells hold a proper closed ring around it.
+    let lines = isolines(&g, 0.5).unwrap();
+    assert_eq!((lines.components.len(), lines.degenerate), (1, 0));
+    assert!(lines.components[0].closed);
+}
+
+#[test]
+fn the_tile_view_of_a_grid_is_a_cell_per_vertex_with_a_value() {
+    let xs = [0.0, 1.0, 3.0];
+    let ys = [0.0, 2.0];
+    let mut v = grid_of(&xs, &ys, |x, y| x + y);
+    // The vertex (1, 2) has no value: masked, it is no cell; refused by default.
+    v[4].2 = None;
+    let masked = ContourRequest {
+        missing: MissingPolicy::Mask,
+        ..ContourRequest::default()
+    };
+    let figure = view(&v, SurfaceView::Tiles, &masked);
+    assert!(
+        figure.problems(&[]).is_empty(),
+        "{:?}",
+        figure.problems(&[])
+    );
+    assert_eq!(figure.analysis.as_deref(), Some("grid_tiles"));
+    assert!(figure.table("vertices").is_none());
+    let cells = figure.table("cells").unwrap();
+    let column = |name: &str| -> Vec<f64> {
+        let c = cells.column(name).unwrap();
+        (0..c.values.len())
+            .map(|r| c.values.number_at(r).unwrap())
+            .collect()
+    };
+    assert_eq!(column("value"), [0.0, 1.0, 3.0, 2.0, 5.0]);
+    // Each cell reaches halfway to its neighbours, as far again at the grid's edge.
+    assert_eq!(column("xmin"), [-0.5, 0.5, 2.0, -0.5, 2.0]);
+    assert_eq!(column("xmax"), [0.5, 2.0, 4.0, 0.5, 4.0]);
+    assert_eq!(column("ymin"), [-1.0, -1.0, -1.0, 1.0, 1.0]);
+    assert_eq!(column("ymax"), [1.0, 1.0, 1.0, 3.0, 3.0]);
+    assert!(matches!(&figure.fill,
+        Some(mantra_plot::ColorScale::Continuous { label, .. }) if label == "f"));
+    assert!(refused(&v, SurfaceView::Tiles, &ContourRequest::default())
+        .contains("--contour-missing mask"));
+    // Under contour lines the tiles are the same cells.
+    let over = view(&v, SurfaceView::TilesContours, &masked);
+    assert_eq!(over.table("cells"), figure.table("cells"));
+    assert_eq!(over.analysis.as_deref(), Some("grid_tiles_contours"));
+}
+
+#[test]
+fn a_generated_rule_places_its_levels_inside_declared_limits() {
+    // The values span [0, 2]; limits narrower than that once made the default `pretty:8` place
+    // levels beyond them, which the limits check then refused.
+    let s = steps(0.0, 1.0, 5);
+    let v = grid_of(&s, &s, |x, y| x + y);
+    let narrow = |levels: LevelRule| ContourRequest {
+        levels,
+        limits: Some([0.5, 1.2]),
+        ..ContourRequest::default()
+    };
+    let levels_of = |figure: &Figure| -> Vec<f64> {
+        let layer = figure
+            .layers
+            .iter()
+            .find(|l| l.stat.transform == "isobands")
+            .expect("the bands' layer");
+        serde_json::from_value(layer.stat.parameters["levels"].clone()).unwrap()
+    };
+    let pretty = view(
+        &v,
+        SurfaceView::FilledContours,
+        &ContourRequest {
+            limits: Some([0.5, 1.2]),
+            ..ContourRequest::default()
+        },
+    );
+    assert_eq!(levels_of(&pretty), [0.6, 0.7, 0.8, 0.9, 1.0, 1.1]);
+    let fill = pretty.fill.as_ref().expect("a fill scale");
+    assert_eq!(
+        serde_json::to_value(fill).unwrap()["limits"],
+        serde_json::json!([0.5, 1.2])
+    );
+    for rule in [LevelRule::Equal(4), LevelRule::Quantile(3)] {
+        let levels = levels_of(&view(
+            &v,
+            SurfaceView::FilledContours,
+            &narrow(rule.clone()),
+        ));
+        assert!(!levels.is_empty(), "{rule:?}");
+        assert!(
+            levels.iter().all(|l| (0.5..=1.2).contains(l)),
+            "{rule:?}: {levels:?}"
+        );
+    }
+    // `equal:4` divides the clipped range [0.5, 1.2] into five steps.
+    let equal = levels_of(&view(
+        &v,
+        SurfaceView::FilledContours,
+        &narrow(LevelRule::Equal(4)),
+    ));
+    for (got, want) in equal.iter().zip([0.64, 0.78, 0.92, 1.06]) {
+        assert!((got - want).abs() < 1e-12, "{equal:?}");
+    }
+    // Declared levels are not moved: one outside the limits is still refused.
+    assert_eq!(
+        refused(
+            &v,
+            SurfaceView::Contours,
+            &narrow(LevelRule::Explicit(vec![1.5]))
+        ),
+        "the level 1.5 is outside the limits [0.5, 1.2]: it would have no colour"
+    );
+    // Limits that hold none of the values leave a generator no range.
+    assert_eq!(
+        refused(
+            &v,
+            SurfaceView::Contours,
+            &ContourRequest {
+                limits: Some([5.0, 6.0]),
+                ..ContourRequest::default()
+            }
+        ),
+        "the limits [5, 6] hold no range of the grid's values [0, 2]: a level generator needs \
+         one; declare the levels"
+    );
+}
