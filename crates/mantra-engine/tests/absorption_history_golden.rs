@@ -300,9 +300,11 @@ fn fingerprint<T: std::fmt::Debug, E: std::fmt::Debug>(result: Result<T, E>) -> 
         // digest valid, so agreement still proves every other field is bit-for-bit unchanged.
         // `Prediction.clocks` (issue #303) and `Prediction.state` (issue #197) are `None` too. The
         // later fields are stripped first: removing `state`, then `clocks`, then `summary`,
-        // restores the exact suffix the next strip expects.
+        // restores the exact suffix the next strip expects. A joint second-order row's
+        // `binary_units` (issue #357) is `None` for every pass but the log-space rerun.
         Ok(value) => digest(
             &format!("{value:?}")
+                .replace(", binary_units: None }", " }")
                 .replace("endpoint: 0, ", "")
                 .replace("uloq: None, ", "")
                 .replace(", state: None }", " }")
