@@ -14263,6 +14263,13 @@ mod tests {
     /// The one-compartment `generic_ode` model with elimination `-(CL/V) A^GAMMA`, the exponent an
     /// estimated parameter (issue #14).
     fn power_elimination_model(cl: f64, v: f64, gamma: f64) -> ExecutableModelPlan {
+        power_elimination_scientific_model(cl, v, gamma)
+            .compile()
+            .unwrap()
+    }
+
+    /// [`power_elimination_model`] before compilation.
+    fn power_elimination_scientific_model(cl: f64, v: f64, gamma: f64) -> ScientificModel {
         let mut model = one_compartment_generic_ode_scientific_model(cl, v);
         model.parameters.push(PopulationParameter {
             id: SemanticId("GAMMA".into()),
@@ -14303,7 +14310,7 @@ mod tests {
                 ],
             }),
         };
-        model.compile().unwrap()
+        model
     }
 
     /// The one-compartment `generic_ode` model with elimination `-(CL/V) sqrt(A)^powers`: with two
@@ -14726,7 +14733,10 @@ mod tests {
     /// base it now has the value 0 with its one-sided derivatives, and an amount that is zero in
     /// every direction (the empty compartment, its sensitivities zero) gives exactly zero. With
     /// `GAMMA = 1` the solve is `(R/k)(1 - exp(-k t))` and its eta-derivative, at every order;
-    /// with `GAMMA = 1.5` every order runs, and `bdf` and `rodas4` agree.
+    /// with `GAMMA = 1.5` every order runs, and `bdf` and `rodas4` agree. Issue #359: at second and
+    /// higher order `rodas4` forward-differences the augmented state, and a nudged derivative slot
+    /// gives `pow` a zero base carrying derivatives, which it refuses at `GAMMA = 1.5`; the column is
+    /// taken from just inside the domain, and `rodas4` agrees with the default policy there too.
     #[test]
     fn an_infusion_into_an_empty_compartment_through_pow_runs_at_every_order() {
         let (cl, v, rate) = (4.0, 20.0, 50.0);
@@ -14810,20 +14820,38 @@ mod tests {
         let rodas = GenericOdeSolverPolicy {
             value_only: GenericOdeSolverMethod::Rodas4,
             first_order: GenericOdeSolverMethod::Rodas4,
+            second_order: GenericOdeSolverMethod::Rodas4,
+            higher_order: GenericOdeSolverMethod::Rodas4,
             ..Default::default()
         };
         let bdf_value = crate::simulate_subject(&plan, &subject, &[0.0], policy).unwrap();
         let rodas_value = crate::simulate_subject(&plan, &subject, &[0.0], rodas).unwrap();
         let rodas_first =
             crate::simulate_subject_with_sensitivities(&plan, &subject, &[0.0], rodas).unwrap();
-        crate::simulate_subject_with_second_order_sensitivities(&plan, &subject, &[0.0], policy)
-            .unwrap();
-        crate::simulate_subject_with_joint_higher_order_sensitivities(
+        let default_second = crate::simulate_subject_with_second_order_sensitivities(
+            &plan,
+            &subject,
+            &[0.0],
+            policy,
+        )
+        .unwrap();
+        let rodas_second =
+            crate::simulate_subject_with_second_order_sensitivities(&plan, &subject, &[0.0], rodas)
+                .unwrap();
+        let default_higher = crate::simulate_subject_with_joint_higher_order_sensitivities(
             &plan,
             &subject,
             &[0.0],
             crate::GradingPolicy::Dense,
             policy,
+        )
+        .unwrap();
+        let rodas_higher = crate::simulate_subject_with_joint_higher_order_sensitivities(
+            &plan,
+            &subject,
+            &[0.0],
+            crate::GradingPolicy::Dense,
+            rodas,
         )
         .unwrap();
         let bdf_first =
@@ -14837,7 +14865,102 @@ mod tests {
                     rodas_first[i].eta_derivatives[0]
                 ) < 1e-4
             );
+            let (want, got) = (&default_second[i], &rodas_second[i]);
+            assert!(
+                rel(want.prediction.prediction, got.prediction.prediction) < 1e-5,
+                "second-order value at {}",
+                times[i]
+            );
+            assert!(
+                rel(want.eta_gradient[0], got.eta_gradient[0]) < 1e-4,
+                "second-order eta gradient at {}",
+                times[i]
+            );
+            assert!(
+                rel(want.eta_hessian[0][0], got.eta_hessian[0][0]) < 1e-3,
+                "second-order eta Hessian at {}: {} against {}",
+                times[i],
+                got.eta_hessian[0][0],
+                want.eta_hessian[0][0]
+            );
+            assert!(
+                rel(default_higher[i].dual.value, rodas_higher[i].dual.value) < 1e-5,
+                "higher-order value at {}",
+                times[i]
+            );
         }
+    }
+
+    /// Issue #359: where a derivative slot's difference is refused both at the start and just
+    /// inside the domain, `rodas4`'s augmented Jacobian is undefined there, and its second-order
+    /// solve refuses by name at the first step instead of shrinking it to the minimum. The amount
+    /// enters `pow` negated: zero in every direction at the empty start (value 0), negative once
+    /// displaced into the amount's domain.
+    #[test]
+    fn rodas4_refuses_an_augmented_jacobian_undefined_on_both_sides_of_its_start_by_name() {
+        let mut model = power_elimination_scientific_model(4.0, 20.0, 1.5);
+        let StructuralComponent::GenericOde { derivatives, .. } = &mut model.components[0] else {
+            unreachable!()
+        };
+        let Expression::Negate { arg } = &mut derivatives[0] else {
+            unreachable!()
+        };
+        let Expression::Multiply { args } = arg.as_mut() else {
+            unreachable!()
+        };
+        let Expression::Pow { base, .. } = &mut args[1] else {
+            unreachable!()
+        };
+        **base = Expression::Negate {
+            arg: Box::new(std::mem::replace(
+                base.as_mut(),
+                Expression::Constant { value: 0.0 },
+            )),
+        };
+        let plan = model.compile().unwrap();
+        let records = vec![
+            EventRecord {
+                nominal_time: None,
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time: 0.0,
+                order: None,
+                source_row: 0,
+                event: EventKind::InfusionStart {
+                    rate: 50.0,
+                    administration: DoseAdministration::Iv,
+                },
+            },
+            EventRecord {
+                nominal_time: None,
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time: 2.0,
+                order: None,
+                source_row: 1,
+                event: EventKind::Observation { value: 1.0 },
+            },
+        ];
+        let subject = compile_events(&records).unwrap().subjects.remove(0);
+        let rodas = GenericOdeSolverPolicy {
+            second_order: GenericOdeSolverMethod::Rodas4,
+            ..Default::default()
+        };
+        let error =
+            crate::simulate_subject_with_second_order_sensitivities(&plan, &subject, &[0.0], rodas)
+                .unwrap_err();
+        let MantraError::OdeSolverFailure { kind, message } = &error else {
+            panic!("{error}")
+        };
+        assert_eq!(
+            *kind,
+            mantra_types::OdeSolverFailureKind::Other,
+            "{message}"
+        );
+        assert!(
+            message.contains("augmented Jacobian") && message.contains("t=0"),
+            "{message}"
+        );
     }
 
     /// Issue #14: `bdf` crosses the same quiet tail. Once the amount is near its absolute

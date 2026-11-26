@@ -337,7 +337,31 @@ pub(crate) const FD_STEP_FLOOR: f64 = 1e-8;
 /// `augmented_len^2` factorization cost issue #112 originally fixed for `bdf`/`esdirk34`'s own
 /// Newton preconditioner. This is a real, measured cost tradeoff for Phase 5 to report, not one
 /// this function should paper over with an untested "smarter" sparsity guess.
-fn build_fd_jacobian<Rhs>(rhs_op: &Rhs, y: &Rhs::V, t: f64, n: usize) -> Rhs::M
+///
+/// # A column refused at the start (issue #359)
+///
+/// The augmented right-hand side can accept `y` and still refuse a nudge of one of its derivative
+/// slots. At an infusion into an empty compartment read through `pow(A, p)` with `1 < p < 2`, the
+/// amount and all its derivatives are zero, so the rate is exactly zero (`pow`'s one-sided rule).
+/// A nudged derivative slot gives `pow` a zero base that carries derivatives, and the second
+/// derivative it would then need, `p(p-1)A^(p-2)`, is infinite. That column has no value at `y`.
+/// The point does not depend on the step size, so every attempt from `y` used to fail the same
+/// way until the step underflowed. Each such column is now its one-sided limit from inside the
+/// domain, matching `pow`'s one-sided derivatives. It is the same forward difference, taken at
+/// `y` displaced by every physical slot's own difference step (the stencil the physical columns
+/// were just evaluated on, about `1.5e-16` at an empty compartment), so its error stays within
+/// what the forward difference already accepts. A column refused there too means the augmented
+/// Jacobian is undefined on both sides of `y`, and the step is refused by name rather than
+/// shrunk. A Jacobian with no refused column takes exactly the arithmetic it always did. A
+/// refused rate at `y` itself is the start's own refusal, left to the step controller as before.
+fn build_fd_jacobian<Rhs>(
+    rhs_op: &Rhs,
+    y: &Rhs::V,
+    t: f64,
+    n: usize,
+    physical_stride: usize,
+    physical_count: usize,
+) -> Result<Rhs::M>
 where
     Rhs: NonLinearOpJacobian<T = f64>,
 {
@@ -347,6 +371,9 @@ where
         rhs_op.call_inplace(y, t, &mut out);
         out
     };
+    let finite = |v: &Rhs::V| (0..n).all(|i| v.get_index(i).is_finite());
+    let start_accepted = finite(&f0);
+    let step = |value: f64| FD_RELATIVE_STEP * value.abs().max(FD_STEP_FLOOR);
 
     let mut jacobian = if Rhs::M::is_sparse() {
         let indices: Vec<(IndexType, IndexType)> = (0..n)
@@ -362,18 +389,62 @@ where
     let mut y_pert = y.clone();
     let mut column = Rhs::V::zeros(n, ctx.clone());
     let mut f1 = Rhs::V::zeros(n, ctx.clone());
+    let mut refused = Vec::new();
     for j in 0..n {
         let base_j = y.get_index(j);
-        let h = FD_RELATIVE_STEP * base_j.abs().max(FD_STEP_FLOOR);
+        let h = step(base_j);
         y_pert.set_index(j, base_j + h);
         rhs_op.call_inplace(&y_pert, t, &mut f1);
         y_pert.set_index(j, base_j);
+        if start_accepted && j % physical_stride != 0 && !finite(&f1) {
+            refused.push(j);
+            continue;
+        }
         for i in 0..n {
             column.set_index(i, (f1.get_index(i) - f0.get_index(i)) / h);
         }
         jacobian.set_column(j, &column);
     }
-    jacobian
+    if refused.is_empty() {
+        return Ok(jacobian);
+    }
+
+    // The refused columns, from `y` displaced into the domain by the physical columns' stencil.
+    let undefined = || MantraError::OdeSolverFailure {
+        kind: OdeSolverFailureKind::Other,
+        message: format!(
+            "rodas4's augmented Jacobian is undefined at t={t}: the right-hand side refuses a \
+             difference in a derivative slot both at the step's start and just inside the domain \
+             (as pow does at a zero base whose derivative of the carrier's order is infinite); \
+             rodas4_jet, bdf and auto do not form this Jacobian"
+        ),
+    };
+    let mut displaced = y.clone();
+    for c in 0..physical_count {
+        let i = c * physical_stride;
+        let base = y.get_index(i);
+        displaced.set_index(i, base + step(base));
+    }
+    let mut f0_displaced = Rhs::V::zeros(n, ctx.clone());
+    rhs_op.call_inplace(&displaced, t, &mut f0_displaced);
+    if !finite(&f0_displaced) {
+        return Err(undefined());
+    }
+    for j in refused {
+        let base_j = displaced.get_index(j);
+        let h = step(base_j);
+        displaced.set_index(j, base_j + h);
+        rhs_op.call_inplace(&displaced, t, &mut f1);
+        displaced.set_index(j, base_j);
+        if !finite(&f1) {
+            return Err(undefined());
+        }
+        for i in 0..n {
+            column.set_index(i, (f1.get_index(i) - f0_displaced.get_index(i)) / h);
+        }
+        jacobian.set_column(j, &column);
+    }
+    Ok(jacobian)
 }
 
 /// One Rodas4 step attempt from `(y, t)` over `dt`: builds and factors `W`, solves the six stages,
@@ -404,7 +475,9 @@ where
 /// values, and — combined with this error norm still covering every slot in the module's first
 /// version — stalled the step-size controller outright (`err_norm` plateaued under 1.0 across
 /// many orders of magnitude of `dt`, reproduced against a *linear* fixture with an exact,
-/// non-approximate physical-state Jacobian block, ruling out nonlinearity as the cause).
+/// non-approximate physical-state Jacobian block, ruling out nonlinearity as the cause). Where that
+/// Jacobian is undefined on both sides of `y` (issue #359), the attempt fails by name instead of
+/// returning a non-finite error norm: the Jacobian is taken at `y`, so no smaller step could pass.
 #[allow(clippy::too_many_arguments)]
 fn rodas4_stages<Rhs, LS>(
     rhs_op: &Rhs,
@@ -431,7 +504,7 @@ where
     // `bdf`/`esdirk34` use as a Newton preconditioner — see `build_fd_jacobian`'s doc comment for
     // why Rodas4 needs the true one instead.
     let jacobian = if physical_stride > 1 {
-        build_fd_jacobian(rhs_op, y, t, n)
+        build_fd_jacobian(rhs_op, y, t, n, physical_stride, physical_count)?
     } else {
         rhs_op.jacobian(y, t)
     };
