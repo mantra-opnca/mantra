@@ -1,0 +1,124 @@
+# Log-space predictions (issue #357): design, not implemented
+
+Status: a design written under issue #357. Nothing here is built. It is held back because it is
+far more than a focused change; the scope is the owner's to decide.
+
+## The defect
+
+At extreme random effects a closed-form kernel's predicted amount, concentration or rate
+underflows to exactly `0` in the value pass. A likelihood that reads the prediction's logarithm
+(`poisson`'s `y ln lambda`, `log_normal`'s `ln(pred)`, any custom `log(prediction)`) then refuses
+the record with "log expression received a non-positive value". The true prediction is positive,
+for example about `1e-400`, and its negative log-likelihood is finite (`-y ln lambda` is about
+`921 y`).
+
+On issue #355's Poisson fixture this is every remaining failure in `validation/saem/README.md`
+section 7:
+
+- SAEM's failed proposals (1, 0 and 4 of 72,000);
+- importance-sampling EM seeds 2 and 3 ending at `draw_budget`;
+- the importance-sampling evaluation's 2 failed draws per run;
+- the Louis run's 18 failed proposals.
+
+Each failure is counted and named today, never dropped. Issue #356 fixed a different mechanism:
+derivatives that overflow while the value is finite. Its binary units (`mantra_model::binary_scale`)
+need a value that is a normal or subnormal number. They cannot reach a value that is already `0`.
+
+## Where the underflow happens
+
+Every closed-form kernel builds its amounts from factors `exp(-lambda t)` (or `t^n exp(-k t)`),
+and each factor underflows once its exponent is below about `-745`. The kernels are generic over
+`mantra_model::lanes::JetAlgebra`, so one carrier change reaches all of them:
+
+| kernel | form | underflow |
+|---|---|---|
+| one-compartment linear (`kernel_steps/one_compartment.rs`) | `A0 e^(-k dt)` per segment; oral and infusion terms as differences of exponentials | the segment factor; an oral difference `e^(-k t) - e^(-ka t)` loses its smaller term first, which is ordinary rounding |
+| transit absorption | Erlang terms `t^n e^(-ktr t)` and the same disposition | the exponential factor |
+| mammillary, analytical (`mammillary.rs`, arrowhead decomposition) | `sum_i P_i e^(-lambda_i dt)` per segment | each eigen-term; the sum underflows when its slowest term does |
+| mammillary/linear, matrix-exponential backend (`matrix_exponential.rs`) | Pade [6/6] with scaling and squaring | inside the squaring; a scaled matrix would need a shift whose exponential is taken apart, which a general `A` has no exact form for |
+| Michaelis-Menten (`kernel_steps/michaelis_menten.rs`) | `Km W0(z)`, `z = (A0/Km) exp((A0 - Vmax t)/Km)` | `z`, then `W0(z) ~ z`; the Halley iteration would have to run on the extended carrier |
+| zero-order elimination | reaches an amount of exactly zero in finite time | not an underflow: the true amount is zero, and the refusal is right |
+| `generic_ode` (integrator and affine exponential backend) | integrates amounts under an absolute tolerance | an amount below `atol` is the solver's noise, not a number with a logarithm. It cannot be carried in log space in general, so the refusal stays, by name |
+
+## Representation
+
+The proposed representation is a carrier with an unbounded binary exponent: `Scaled<T> { exponent:
+i64, unit: T }`, meaning `2^exponent * unit`, where `T` is any carrier (`f64`, `ForwardValue`,
+`SecondOrderDual`, the fixed jets, `HigherOrderDual`) and the lane carriers hold one exponent per
+lane. This is issue #356's binary unit with the exponent freed from `f64`'s range. The rules:
+
+- `exp(x)` of a normal jet returns `exponent = floor(x0 / ln 2)` and `unit = exp(jet - exponent
+  ln 2)`, whose value is in `[1, 2)`. The jet's derivatives are all proportional to `e^x`, so they
+  live in the unit too.
+- `*` and `/` add and subtract exponents and multiply or divide units.
+- `+` and `-` align the smaller exponent to the larger, scaling the smaller unit by `2^-diff`.
+  When that addend underflows, the sum is correctly rounded: that is a sum's rounding, not a
+  floor. Results are renormalized when a unit leaves `[2^-MARGIN, 2^MARGIN]`.
+- `log` returns a plain carrier, `unit.log() + exponent ln 2`. It is normal: its derivatives are
+  `d unit / unit`.
+- Every other function (`sqrt`, `pow` through `log`, the special functions) either has an exact
+  rule on `(exponent, unit)` or converts the scaled number to `T` first, and that conversion's
+  underflow is the value's own rounding.
+
+A prediction leaves the kernel as `Scaled<T>`. A record whose likelihood reads the prediction is
+scored by evaluating the likelihood expression on `Scaled<T>`:
+
+- `log(prediction)` is then exact.
+- `lambda - y ln lambda` adds a `lambda` near `1e-400` to a term near `921 y`, and the sum is
+  correctly rounded.
+- The result is a plain finite carrier.
+
+The custom path's record derivatives are already taken with respect to `prediction / s`
+(issue #356); `s` becomes `2^exponent`. The sensitivities are kept scaled and divided by `s`,
+which makes them normal, so every composing site in `lib.rs`, `occasion_execution.rs` and
+`block_elimination.rs` keeps its arithmetic.
+
+## Keeping existing results byte-identical
+
+The scaled carrier runs only where the plain carrier underflowed, by detection and rerun.
+Whenever a pass produces a record whose prediction is `0` or subnormal, and the record is read by
+a likelihood that takes its logarithm, the pass reruns that subject on `Scaled<T>`. Today such a
+record is a refusal, or a subnormal with lost digits. The rerun computes the same mathematical
+quantity in a wider exponent range, and it is never a substitute value.
+
+Every subject whose predictions are normal numbers takes exactly the code it takes today, bit
+for bit. That covers every result in the committed evidence except the failures listed above.
+A subject that underflows takes the rerun at every thread count, so results stay bitwise
+thread-invariant.
+
+## The derivative carriers
+
+`Scaled<T>` over a `DualNumber` gets `JetAlgebra` through the blanket implementation, so the
+generic kernels take it unchanged. What does not come for free:
+
+- **Each pass's entry point.** The value pass, first order, the joint second order
+  (`SecondOrderJoint`), the fourth order (`ConditionalJoint`), the adjoint and the lane passes
+  each instantiate a concrete carrier. Each needs a `Scaled` instantiation and the rerun
+  dispatch. A lane group with an underflowing lane falls back to the per-subject function, as a
+  short group already does.
+- **Lane carriers** need a per-lane exponent: `Scaled<HigherOrderDual<F64x<L>>>`, `Scaled<SecondOrderFixed<N, F64x<L>>>`.
+- **The occasion, group, group-chain and group-occasion kernel loops** (`occasion_kernel_loops.rs`
+  and the group executions) instantiate their own carriers and need the same rerun.
+- **The checkpointed adjoint** is `generic_ode`-only and keeps its refusal.
+- **`Prediction`** would carry the scaled exponent as a never-serialized field, the way
+  `RecordState` carries `CarriedState`. Reports keep printing `0` for a prediction below `f64`'s
+  range, so the wire format is unchanged.
+
+## Scope
+
+The parts and rough estimates:
+
+- `Scaled<T>` with the full `DualNumber` surface and its tests: about two days.
+- The lane variant: one to two days.
+- The rerun dispatch in every pass entry point and structured loop, and the `Prediction` field:
+  three to five days.
+- Michaelis-Menten's `W0` on the extended carrier: one day, if its branches read only rates.
+- Evidence (closed-form tests at a prediction near `1e-400`, section 7 rerun, thread invariance):
+  about two days.
+
+Together that is roughly two weeks. The matrix-exponential backend and `generic_ode` stay refused
+by name. No grammar or wire change is needed. A focused subset is possible: the scalar
+one-compartment and analytical mammillary kernels on the value and joint second-order passes,
+which are what SAEM, importance sampling, importance-sampling EM and Louis read on the Poisson
+fixture. The occasion and group loops and the fourth-order and lane passes would then refuse the
+rerun by name until they are done.
