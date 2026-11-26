@@ -139,7 +139,11 @@ struct LayerStyle {
 }
 
 fn layer_styles(figure: &Figure, theme: &Theme) -> BTreeMap<String, LayerStyle> {
-    let mut seen: BTreeMap<SeriesRole, usize> = BTreeMap::new();
+    // Counted apart for marks and for connected geometries (issue #327): a role's points and its
+    // line are told apart by their geometry already, so each keeps the role's own colour (a
+    // curve and the predictions at its records in one hue), and only a second layer of the
+    // same role and kind moves to the next colour.
+    let mut seen: BTreeMap<(SeriesRole, bool), usize> = BTreeMap::new();
     let mut named: BTreeMap<(SeriesRole, String), usize> = BTreeMap::new();
     let mut out = BTreeMap::new();
     let palette = &theme.palette.qualitative;
@@ -158,8 +162,9 @@ fn layer_styles(figure: &Figure, theme: &Theme) -> BTreeMap<String, LayerStyle> 
         let k = match named.get(&(source.role, source.name.clone())) {
             Some(k) => *k,
             None => {
-                let k = *seen.entry(source.role).or_default();
-                seen.insert(source.role, k + 1);
+                let kind = (source.role, source.geom.is_connected());
+                let k = *seen.entry(kind).or_default();
+                seen.insert(kind, k + 1);
                 named.insert((source.role, source.name.clone()), k);
                 k
             }
