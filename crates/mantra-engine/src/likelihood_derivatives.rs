@@ -170,11 +170,36 @@ impl CensoredPartials {
     }
 }
 
+/// `(dr, d2r)` of `r = c - ln(pred)` with respect to `pred / scale` (issue #356): `-scale / pred`
+/// and `(scale / pred)^2`. In units of one these are `-1 / pred` and `1 / pred^2` as they always
+/// were, bit for bit; in the prediction's binary units (`scale` a power of two near `pred`, see
+/// `crate::record_prediction_scale`) they are of order one where `1 / pred^2` would overflow.
+fn log_prediction_derivatives(prediction: f64, scale: f64) -> (f64, f64) {
+    if scale == 1.0 {
+        (-1.0 / prediction, 1.0 / prediction.powi(2))
+    } else {
+        let ratio = scale / prediction;
+        (-ratio, ratio * ratio)
+    }
+}
+
 /// `(nll_contribution, d(nll)/d(pred), d²(nll)/d(pred)²)` for an observed (continuous) record.
+#[cfg(test)]
 pub(crate) fn observed_nll_derivatives(
     observation: f64,
     prediction: f64,
     residual: &ResidualError,
+) -> Result<(f64, f64, f64)> {
+    observed_nll_derivatives_in_units(observation, prediction, residual, 1.0)
+}
+
+/// [`observed_nll_derivatives`] with respect to `pred / scale`. Only the log-normal kernel is held
+/// in binary units (`crate::record_prediction_scale`); every other kernel takes `scale = 1`.
+pub(crate) fn observed_nll_derivatives_in_units(
+    observation: f64,
+    prediction: f64,
+    residual: &ResidualError,
+    scale: f64,
 ) -> Result<(f64, f64, f64)> {
     match residual {
         ResidualError::LogNormal { sigma_log } => {
@@ -185,17 +210,15 @@ pub(crate) fn observed_nll_derivatives(
             }
             let variance = sigma_log.powi(2);
             let u = math::ln(observation) - math::ln(prediction);
-            let (nll, d1, d2) = GaussianPartials::along_prediction(
-                u,
-                variance,
-                -1.0 / prediction,
-                0.0,
-                1.0 / prediction.powi(2),
-                0.0,
-            );
+            let (dr, d2r) = log_prediction_derivatives(prediction, scale);
+            let (nll, d1, d2) = GaussianPartials::along_prediction(u, variance, dr, 0.0, d2r, 0.0);
             Ok((nll + math::ln(observation), d1, d2))
         }
         _ => {
+            debug_assert_eq!(
+                scale, 1.0,
+                "only the log-normal kernel is held in binary units"
+            );
             let (v, v_prime, v_double_prime) = variance_derivatives(residual, prediction);
             let variance = crate::zero_variance::positive_variance(v, "observed_nll_derivatives")?;
             let r = observation - prediction;
@@ -212,10 +235,22 @@ pub(crate) fn observed_nll_derivatives(
 }
 
 /// `(nll_contribution, d(nll)/d(pred), d²(nll)/d(pred)²)` for a censored (BLQ) record.
+#[cfg(test)]
 pub(crate) fn censored_nll_derivatives(
     lloq: f64,
     prediction: f64,
     residual: &ResidualError,
+) -> Result<(f64, f64, f64)> {
+    censored_nll_derivatives_in_units(lloq, prediction, residual, 1.0)
+}
+
+/// [`censored_nll_derivatives`] with respect to `pred / scale`, as
+/// [`observed_nll_derivatives_in_units`].
+pub(crate) fn censored_nll_derivatives_in_units(
+    lloq: f64,
+    prediction: f64,
+    residual: &ResidualError,
+    scale: f64,
 ) -> Result<(f64, f64, f64)> {
     match residual {
         ResidualError::LogNormal { sigma_log } => {
@@ -224,16 +259,21 @@ pub(crate) fn censored_nll_derivatives(
                     "lognormal prediction must be positive".into(),
                 ));
             }
+            let (dw, d2w) = log_prediction_derivatives(prediction, scale);
             Ok(CensoredPartials::along_prediction(
                 math::ln(lloq) - math::ln(prediction),
                 sigma_log.powi(2),
-                -1.0 / prediction,
+                dw,
                 0.0,
-                1.0 / prediction.powi(2),
+                d2w,
                 0.0,
             ))
         }
         _ => {
+            debug_assert_eq!(
+                scale, 1.0,
+                "only the log-normal kernel is held in binary units"
+            );
             let (v, v_prime, v_double_prime) = variance_derivatives(residual, prediction);
             let v = crate::zero_variance::positive_variance(v, "censored_nll_derivatives")?;
             Ok(CensoredPartials::along_prediction(
@@ -448,10 +488,22 @@ fn censored_style_nll_sensitivities(
 /// ordering convention). This is the residual-parameter extension of `observed_nll_derivatives`:
 /// the value and index 0 of the returned gradient/hessian are `observed_nll_derivatives`' bit for
 /// bit, both being [`GaussianPartials`] at the `pred` direction.
+#[cfg(test)]
 pub(crate) fn observed_nll_joint_derivatives(
     observation: f64,
     prediction: f64,
     residual: &ResidualError,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    observed_nll_joint_derivatives_in_units(observation, prediction, residual, 1.0)
+}
+
+/// [`observed_nll_joint_derivatives`] with index 0 the coordinate `pred / scale`, as
+/// [`observed_nll_derivatives_in_units`].
+pub(crate) fn observed_nll_joint_derivatives_in_units(
+    observation: f64,
+    prediction: f64,
+    residual: &ResidualError,
+    scale: f64,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     match residual {
         ResidualError::LogNormal { sigma_log } => {
@@ -462,8 +514,9 @@ pub(crate) fn observed_nll_joint_derivatives(
             }
             let variance = sigma_log.powi(2);
             let u = math::ln(observation) - math::ln(prediction);
-            let dr = vec![-1.0 / prediction, 0.0];
-            let d2r = vec![vec![1.0 / prediction.powi(2), 0.0], vec![0.0, 0.0]];
+            let (dr0, d2r0) = log_prediction_derivatives(prediction, scale);
+            let dr = vec![dr0, 0.0];
+            let d2r = vec![vec![d2r0, 0.0], vec![0.0, 0.0]];
             let dv = vec![0.0, 2.0 * sigma_log];
             let d2v = vec![vec![0.0, 0.0], vec![0.0, 2.0]];
             let (nll, gradient, hessian) =
@@ -471,6 +524,10 @@ pub(crate) fn observed_nll_joint_derivatives(
             Ok((nll + math::ln(observation), gradient, hessian))
         }
         _ => {
+            debug_assert_eq!(
+                scale, 1.0,
+                "only the log-normal kernel is held in binary units"
+            );
             let (v, dv, d2v) = variance_joint_derivatives(residual, prediction);
             let variance =
                 crate::zero_variance::positive_variance(v, "observed_nll_joint_derivatives")?;
@@ -490,10 +547,22 @@ pub(crate) fn observed_nll_joint_derivatives(
 /// `[pred, sigma_1, .., sigma_r]` local coordinate as `observed_nll_joint_derivatives`. Index 0 of
 /// the returned gradient/hessian are `censored_nll_derivatives`' bit for bit, both being
 /// [`CensoredPartials`] at the `pred` direction.
+#[cfg(test)]
 pub(crate) fn censored_nll_joint_derivatives(
     lloq: f64,
     prediction: f64,
     residual: &ResidualError,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    censored_nll_joint_derivatives_in_units(lloq, prediction, residual, 1.0)
+}
+
+/// [`censored_nll_joint_derivatives`] with index 0 the coordinate `pred / scale`, as
+/// [`observed_nll_derivatives_in_units`].
+pub(crate) fn censored_nll_joint_derivatives_in_units(
+    lloq: f64,
+    prediction: f64,
+    residual: &ResidualError,
+    scale: f64,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     match residual {
         ResidualError::LogNormal { sigma_log } => {
@@ -504,8 +573,9 @@ pub(crate) fn censored_nll_joint_derivatives(
             }
             let variance = sigma_log.powi(2);
             let w = math::ln(lloq) - math::ln(prediction);
-            let dw = vec![-1.0 / prediction, 0.0];
-            let d2w = vec![vec![1.0 / prediction.powi(2), 0.0], vec![0.0, 0.0]];
+            let (dw0, d2w0) = log_prediction_derivatives(prediction, scale);
+            let dw = vec![dw0, 0.0];
+            let d2w = vec![vec![d2w0, 0.0], vec![0.0, 0.0]];
             let dv = vec![0.0, 2.0 * sigma_log];
             let d2v = vec![vec![0.0, 0.0], vec![0.0, 2.0]];
             Ok(censored_style_nll_sensitivities(
@@ -513,6 +583,10 @@ pub(crate) fn censored_nll_joint_derivatives(
             ))
         }
         _ => {
+            debug_assert_eq!(
+                scale, 1.0,
+                "only the log-normal kernel is held in binary units"
+            );
             let (v, dv, d2v) = variance_joint_derivatives(residual, prediction);
             let v = crate::zero_variance::positive_variance(v, "censored_nll_joint_derivatives")?;
             let n = dv.len();
@@ -1063,6 +1137,108 @@ unchained sigma-column value (s={s})"
                 mixed.abs() > 1e-3,
                 "{residual:?}: oracle's own cross term is too small"
             );
+        }
+    }
+
+    /// Issue #356: a log-normal record at a prediction of `1e-160`. Its derivatives in the
+    /// prediction overflow (`d2r = 1 / pred^2`); in the prediction's binary units they are the
+    /// closed form, with `q = pred / s`: `du/dq = -s / pred`, `d2u/dq2 = (s / pred)^2` for
+    /// `u = ln(y) - ln(pred)`. Within the margin the binary scale is one and the arithmetic is the
+    /// one in units of one, bit for bit.
+    #[test]
+    fn a_log_normal_record_at_a_tiny_prediction_is_finite_in_binary_units() {
+        let sigma_log: f64 = 0.4;
+        let residual = ResidualError::LogNormal { sigma_log };
+        let variance = sigma_log * sigma_log;
+        let prediction = 1e-160;
+        let scale = mantra_model::binary_scale::binary_scale(prediction);
+        assert_ne!(scale, 1.0);
+        let ratio = scale / prediction;
+        let observation: f64 = 1e-150;
+        // Observed: nll = 0.5 ln(2 pi v) + u^2 / (2 v) + ln y.
+        let u = math::ln(observation) - math::ln(prediction);
+        let (_, _, in_prediction) =
+            observed_nll_derivatives(observation, prediction, &residual).unwrap();
+        assert!(!in_prediction.is_finite(), "{in_prediction}");
+        let (value, d1, d2) =
+            observed_nll_derivatives_in_units(observation, prediction, &residual, scale).unwrap();
+        let close = |got: f64, want: f64, what: &str| {
+            assert!(
+                got.is_finite() && (got - want).abs() <= 1e-12 * want.abs().max(1.0),
+                "{what}: {got} against {want}"
+            );
+        };
+        close(
+            value,
+            0.5 * math::ln(2.0 * PI * variance) + u * u / (2.0 * variance) + math::ln(observation),
+            "observed value",
+        );
+        close(d1, -u * ratio / variance, "observed d1");
+        close(d2, ratio * ratio * (1.0 + u) / variance, "observed d2");
+        let (_, joint_gradient, joint_hessian) =
+            observed_nll_joint_derivatives_in_units(observation, prediction, &residual, scale)
+                .unwrap();
+        close(joint_gradient[0], d1, "joint d1");
+        close(joint_hessian[0][0], d2, "joint d2");
+        // d2 nll / dq d sigma: d/dsigma of (-u ratio / sigma^2) is 2 u ratio / sigma^3.
+        close(
+            joint_hessian[0][1],
+            2.0 * u * ratio / (variance * sigma_log),
+            "joint cross",
+        );
+        // Censored below a limit: nll = -ln Phi(z), z = (ln lloq - ln pred) / sigma.
+        let lloq: f64 = 1e-158;
+        let z = (math::ln(lloq) - math::ln(prediction)) / sigma_log;
+        let capital_phi = mantra_reference::likelihood::reference_normal_cdf(z);
+        let phi = math::exp(-0.5 * z * z) / (2.0 * PI).sqrt();
+        let mills = phi / capital_phi;
+        let dz = -ratio / sigma_log;
+        let d2z = ratio * ratio / sigma_log;
+        let (_, _, in_prediction) = censored_nll_derivatives(lloq, prediction, &residual).unwrap();
+        assert!(!in_prediction.is_finite(), "{in_prediction}");
+        let (value, d1, d2) =
+            censored_nll_derivatives_in_units(lloq, prediction, &residual, scale).unwrap();
+        close(value, -math::ln(capital_phi), "censored value");
+        close(d1, -mills * dz, "censored d1");
+        close(
+            d2,
+            mills * (z + mills) * dz * dz - mills * d2z,
+            "censored d2",
+        );
+        let (_, joint_gradient, joint_hessian) =
+            censored_nll_joint_derivatives_in_units(lloq, prediction, &residual, scale).unwrap();
+        close(joint_gradient[0], d1, "censored joint d1");
+        close(joint_hessian[0][0], d2, "censored joint d2");
+
+        // Within the margin the scale is one and the arithmetic is the one before issue #356,
+        // written out here with the prediction's own `-1 / pred` and `1 / pred^2`.
+        for prediction in [3.7, 2e-30, 4e30] {
+            let scale = mantra_model::binary_scale::binary_scale(prediction);
+            assert_eq!(scale, 1.0);
+            let u = math::ln(2.0) - math::ln(prediction);
+            let (nll, d1, d2) = GaussianPartials::along_prediction(
+                u,
+                variance,
+                -1.0 / prediction,
+                0.0,
+                1.0 / prediction.powi(2),
+                0.0,
+            );
+            let new = observed_nll_derivatives_in_units(2.0, prediction, &residual, scale).unwrap();
+            assert_eq!(new.0.to_bits(), (nll + math::ln(2.0)).to_bits());
+            assert_eq!(new.1.to_bits(), d1.to_bits());
+            assert_eq!(new.2.to_bits(), d2.to_bits());
+            let old = CensoredPartials::along_prediction(
+                math::ln(1.5) - math::ln(prediction),
+                variance,
+                -1.0 / prediction,
+                0.0,
+                1.0 / prediction.powi(2),
+                0.0,
+            );
+            let new = censored_nll_derivatives_in_units(1.5, prediction, &residual, scale).unwrap();
+            assert_eq!(new.1.to_bits(), old.1.to_bits());
+            assert_eq!(new.2.to_bits(), old.2.to_bits());
         }
     }
 }

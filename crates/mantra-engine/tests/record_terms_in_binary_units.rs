@@ -33,11 +33,34 @@ const OMEGA: f64 = 0.25;
 const ALPHA: f64 = 0.3;
 const TIMES: [f64; 6] = [0.5, 1.0, 2.0, 4.0, 6.0, 8.0];
 const COUNTS: [f64; 6] = [5.0, 4.0, 3.0, 1.0, 0.0, 1.0];
+/// Positive observations for the log-normal residual, the last of them far above its prediction.
+const CONCENTRATIONS: [f64; 6] = [4.2, 3.6, 2.9, 1.1, 0.3, 1e-150];
+const SIGMA_LOG: f64 = 0.4;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Count {
     Poisson,
     NegativeBinomial,
+    /// Not a count: the built-in `log_normal` residual, whose hand-written derivatives in the
+    /// prediction carry `1 / pred^2` (issue #356, held in the prediction's binary units too).
+    LogNormal,
+}
+
+impl Count {
+    fn name(self) -> &'static str {
+        match self {
+            Count::Poisson => "poisson",
+            Count::NegativeBinomial => "negative binomial",
+            Count::LogNormal => "log-normal",
+        }
+    }
+
+    fn observations(self) -> [f64; 6] {
+        match self {
+            Count::LogNormal => CONCENTRATIONS,
+            Count::Poisson | Count::NegativeBinomial => COUNTS,
+        }
+    }
 }
 
 fn plan(count: Count) -> ExecutableModelPlan {
@@ -53,6 +76,13 @@ fn plan(count: Count) -> ExecutableModelPlan {
                 "domain": "positive", "role": "residual"}),
             );
             json!({"kind": "negative_binomial", "alpha": "ALPHA"})
+        }
+        Count::LogNormal => {
+            parameters.push(
+                json!({"id": "SIGMA_LOG", "value": SIGMA_LOG, "unit": {"symbol": "1"},
+                "domain": "positive", "role": "residual"}),
+            );
+            json!({"kind": "log_normal", "sigma_log": "SIGMA_LOG"})
         }
     };
     let package = json!({
@@ -81,15 +111,15 @@ fn plan(count: Count) -> ExecutableModelPlan {
         .unwrap()
 }
 
-fn population() -> SegmentedPopulation {
+fn population(count: Count) -> SegmentedPopulation {
     let mut records = vec![
         json!({"subject": "s1", "time": 0.0, "order": 0, "source_row": 0,
         "kind": "dose", "administration": "iv", "amount": DOSE}),
     ];
-    for (row, (time, count)) in TIMES.iter().zip(COUNTS).enumerate() {
+    for (row, (time, value)) in TIMES.iter().zip(count.observations()).enumerate() {
         records.push(
             json!({"subject": "s1", "time": time, "order": null, "source_row": row + 1,
-            "kind": "observation", "value": count}),
+            "kind": "observation", "value": value}),
         );
     }
     let document = json!({"schema_version": "mantra.events/v1alpha5",
@@ -130,6 +160,13 @@ fn outer(count: Count, y: f64, log_rate: f64) -> [f64; 5] {
             let d4 = k * p * q * (1.0 - 6.0 * p * q);
             [value, d1, d2, d3, d4]
         }
+        Count::LogNormal => {
+            // 0.5 ln(2 pi v) + (ln y - L)^2 / (2 v) + ln y, v = SIGMA_LOG^2.
+            let v = SIGMA_LOG * SIGMA_LOG;
+            let u = ln(y) - log_rate;
+            let value = 0.5 * ln(2.0 * std::f64::consts::PI * v) + u * u / (2.0 * v) + ln(y);
+            [value, -u / v, 1.0 / v, 0.0, 0.0]
+        }
     }
 }
 
@@ -143,7 +180,7 @@ fn closed_form(
     let v = [1.0, -1.0, 1.0];
     let (mut value, mut g, mut h, mut t) = (0.0, [0.0; 3], [[0.0; 3]; 3], [[[0.0; 3]; 3]; 3]);
     let mut q4 = vec![0.0; 81];
-    for (time, y) in TIMES.iter().zip(COUNTS) {
+    for (time, y) in TIMES.iter().zip(count.observations()) {
         let z = time * exp(ln(CL) + eta - ln(V));
         let log_rate = ln(DOSE / V) - z;
         let l1 = [-z, z - 1.0, -z];
@@ -200,7 +237,7 @@ fn close_to(got: f64, want: f64, scale: f64, tolerance: f64, what: &str) {
 #[test]
 fn the_last_record_rate_is_far_below_the_square_root_of_the_smallest_normal_number() {
     let plan = plan(Count::Poisson);
-    let population = population();
+    let population = population(Count::Poisson);
     let subject = &population.subjects[0];
     let eta = tiny_rate_eta();
     let predictions =
@@ -234,11 +271,11 @@ fn the_last_record_rate_is_far_below_the_square_root_of_the_smallest_normal_numb
 
 #[test]
 fn the_joint_second_order_pass_on_a_tiny_rate_is_the_closed_form() {
-    let population = population();
-    let subject = &population.subjects[0];
     let eta = tiny_rate_eta();
     let solver = GenericOdeSolverPolicy::default();
-    for count in [Count::Poisson, Count::NegativeBinomial] {
+    for count in [Count::Poisson, Count::NegativeBinomial, Count::LogNormal] {
+        let population = population(count);
+        let subject = &population.subjects[0];
         let plan = plan(count);
         let (value, g, h, _, _) = closed_form(count, eta);
         let (term, gradient, hessian) =
@@ -248,7 +285,7 @@ fn the_joint_second_order_pass_on_a_tiny_rate_is_the_closed_form() {
         close(value_pass, value, value.abs(), "value pass");
         // The joint coordinate is [ln CL, ln V, (ln ALPHA,) eta].
         let index = |i: usize| match (count, i) {
-            (Count::NegativeBinomial, 2) => 3,
+            (Count::NegativeBinomial | Count::LogNormal, 2) => 3,
             _ => i,
         };
         for i in 0..3 {
@@ -262,7 +299,7 @@ fn the_joint_second_order_pass_on_a_tiny_rate_is_the_closed_form() {
                 );
             }
         }
-        if count == Count::NegativeBinomial {
+        if count != Count::Poisson {
             for row in &hessian {
                 assert!(row.iter().all(|x| x.is_finite()), "{hessian:?}");
             }
@@ -294,11 +331,22 @@ fn the_joint_second_order_pass_on_a_tiny_rate_is_the_closed_form() {
 
 #[test]
 fn the_fourth_order_pass_on_a_tiny_rate_is_the_closed_form() {
-    let population = population();
+    for count in [Count::Poisson, Count::LogNormal] {
+        fourth_order_pass_is_the_closed_form(count);
+    }
+}
+
+fn fourth_order_pass_is_the_closed_form(count: Count) {
+    let population = population(count);
     let subject = &population.subjects[0];
     let eta = tiny_rate_eta();
-    let plan = plan(Count::Poisson);
-    let (value, g, h, t, q4) = closed_form(Count::Poisson, eta);
+    let plan = plan(count);
+    let (value, g, h, t, q4) = closed_form(count, eta);
+    // The joint coordinate is [ln CL, ln V, (ln SIGMA_LOG,) eta].
+    let index = |i: usize| match (count, i) {
+        (Count::LogNormal, 2) => 3,
+        _ => i,
+    };
     let dual = conditional_nll_joint_higher_order_derivatives(
         &plan,
         subject,
@@ -307,20 +355,37 @@ fn the_fourth_order_pass_on_a_tiny_rate_is_the_closed_form() {
         GenericOdeSolverPolicy::default(),
     )
     .unwrap();
-    close(dual.value, value, value.abs(), "value");
+    let what = |order: &str| format!("{order} ({})", count.name());
+    close(dual.value, value, value.abs(), &what("value"));
     for i in 0..3 {
-        close(dual.d1[i], g[i], g[i].abs(), "d1");
+        close(dual.d1[index(i)], g[i], g[i].abs(), &what("d1"));
         for j in 0..3 {
-            close(dual.d2[i][j], h[i][j], h[i][j].abs(), "d2");
+            close(
+                dual.d2[index(i)][index(j)],
+                h[i][j],
+                h[i][j].abs(),
+                &what("d2"),
+            );
             for k in 0..3 {
-                close(dual.d3[[i, j, k]], t[i][j][k], t[i][j][k].abs(), "d3");
+                close(
+                    dual.d3[[index(i), index(j), index(k)]],
+                    t[i][j][k],
+                    t[i][j][k].abs(),
+                    &what("d3"),
+                );
                 for m in 0..3 {
                     // The pass composes the rate's own fourth derivatives, of order
                     // `lambda z^4` with `z` about 370, through the logarithm into a result of
                     // order `y z`: a cancellation of about `z^3 = 5e7`, so the fourth order holds
                     // about eight digits here (the closed form composes in `ln lambda`).
                     let want = q4[((i * 3 + j) * 3 + k) * 3 + m];
-                    close_to(dual.d4[[i, j, k, m]], want, want.abs(), 1e-7, "d4");
+                    close_to(
+                        dual.d4[[index(i), index(j), index(k), index(m)]],
+                        want,
+                        want.abs(),
+                        1e-7,
+                        &what("d4"),
+                    );
                 }
             }
         }

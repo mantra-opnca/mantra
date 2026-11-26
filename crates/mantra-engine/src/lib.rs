@@ -5294,11 +5294,13 @@ pub fn conditional_nll_with_group(
 /// finite (a Poisson record's `y / lambda^2` once `lambda` is below about `1e-154`). Every site
 /// composes them with the prediction's sensitivities divided by the scale ([`in_record_units`]),
 /// so the composed derivative is the same number and the prediction's scale cancels before any
-/// quantity leaves the normal numbers. The built-in normal-family kernels are held in units of
-/// one.
+/// quantity leaves the normal numbers. The log-normal kernel is held the same way (its `1 /
+/// pred^2`); the other built-in normal-family kernels are held in units of one.
 fn record_prediction_scale(prediction: &Prediction, residual: &ResidualError) -> f64 {
     match residual {
-        ResidualError::Custom(_) => mantra_model::binary_scale::binary_scale(prediction.prediction),
+        ResidualError::Custom(_) | ResidualError::LogNormal { .. } => {
+            mantra_model::binary_scale::binary_scale(prediction.prediction)
+        }
         _ => 1.0,
     }
 }
@@ -5366,9 +5368,19 @@ fn record_nll_derivatives(
     let (nll, d1, d2) = if let ResidualError::Custom(ref custom) = residual {
         custom_likelihood::evaluate_custom_nll_derivatives_in_units(prediction, custom, scale)?
     } else if let Some(value) = prediction.observation {
-        likelihood_derivatives::observed_nll_derivatives(value, prediction.prediction, residual)?
+        likelihood_derivatives::observed_nll_derivatives_in_units(
+            value,
+            prediction.prediction,
+            residual,
+            scale,
+        )?
     } else if let Some(lloq) = gaussian_censoring_limit(prediction)? {
-        likelihood_derivatives::censored_nll_derivatives(lloq, prediction.prediction, residual)?
+        likelihood_derivatives::censored_nll_derivatives_in_units(
+            lloq,
+            prediction.prediction,
+            residual,
+            scale,
+        )?
     } else {
         return Ok(None);
     };
@@ -5634,16 +5646,18 @@ fn record_nll_joint_derivatives(
             prediction, custom, scale,
         )?
     } else if let Some(value) = prediction.observation {
-        likelihood_derivatives::observed_nll_joint_derivatives(
+        likelihood_derivatives::observed_nll_joint_derivatives_in_units(
             value,
             prediction.prediction,
             residual,
+            scale,
         )?
     } else if let Some(lloq) = gaussian_censoring_limit(prediction)? {
-        likelihood_derivatives::censored_nll_joint_derivatives(
+        likelihood_derivatives::censored_nll_joint_derivatives_in_units(
             lloq,
             prediction.prediction,
             residual,
+            scale,
         )?
     } else {
         return Ok(None);
