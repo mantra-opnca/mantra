@@ -5,6 +5,7 @@
 use mantra_api::bundle::{self, RunBundleManifest, RunBundleVerificationReport};
 use mantra_api::data::CanonicalEventDocument;
 use mantra_api::engine::diagnostics::{PopulationDiagnostics, DIAGNOSTICS_REPORT_SCHEMA};
+use mantra_api::engine::output_trace::OutputTraceReport;
 use mantra_api::engine::{SimulationReport, SIMULATION_REPORT_SCHEMA};
 use mantra_api::fit::stage::FitDocument;
 use mantra_api::jobs::{job_state, JobFiles, JobState, ProgressTail};
@@ -389,6 +390,9 @@ pub struct BundleEntry {
     pub simulation: Option<SimulationReport>,
     /// A `diagnostics` or `fit` bundle's population diagnostics.
     pub diagnostics: Option<PopulationDiagnostics>,
+    /// A fit bundle's output-trace reports (issue #327), in the manifest's order, each with the
+    /// digest of its bytes: the observation view's sampled curves.
+    pub output_traces: Vec<(OutputTraceReport, String)>,
     /// Files that were present but did not read, by name and error.
     pub problems: Vec<String>,
 }
@@ -684,6 +688,14 @@ impl Opened {
             Self::Diagnostics(d) => Some(&d.report),
             Self::Bundle(b) => b.diagnostics.as_ref(),
             _ => None,
+        }
+    }
+
+    /// The output-trace reports a run holds (issue #327), each with its bytes' digest.
+    pub fn output_traces(&self) -> &[(OutputTraceReport, String)] {
+        match self {
+            Self::Bundle(b) => &b.output_traces,
+            _ => &[],
         }
     }
 
@@ -1194,6 +1206,22 @@ fn open_bundle_from(
             None
         }
     });
+    // Every output-trace report the run holds (issue #327).
+    let mut output_traces = Vec::new();
+    for entry in manifest
+        .artifacts
+        .iter()
+        .filter(|a| a.kind == "output_trace_report")
+    {
+        match read(&entry.path).and_then(|bytes| {
+            serde_json::from_slice::<OutputTraceReport>(&bytes)
+                .map(|report| (report, mantra_api::plot::bytes_digest(&bytes)))
+                .map_err(|e| e.to_string())
+        }) {
+            Ok(trace) => output_traces.push(trace),
+            Err(e) => problems.push(format!("{}: {e}", entry.path)),
+        }
+    }
     let diagnostics = artifact("population_diagnostics").and_then(|p| {
         match read_value(&p).and_then(|v| {
             serde_json::from_value::<PopulationDiagnostics>(v).map_err(|e| e.to_string())
@@ -1218,6 +1246,7 @@ fn open_bundle_from(
         uncertainty,
         simulation,
         diagnostics,
+        output_traces,
         problems,
     }))
 }

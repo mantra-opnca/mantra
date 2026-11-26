@@ -124,6 +124,13 @@ pub const COMMANDS: &[CommandSpec] = &[
         requires_argument: false,
     },
     CommandSpec {
+        id: "curves",
+        title: "curves",
+        description: "the observations view's prediction curves: the predictions at the records, or the run's output traces (individual and typical curves, each named by its context, split at every dose)",
+        argument: Some("record|trace"),
+        requires_argument: false,
+    },
+    CommandSpec {
         id: "log",
         title: "log",
         description: "toggle a log scale on the plot's y axis",
