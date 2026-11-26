@@ -64,10 +64,38 @@ pub fn reference_normal_cdf(z: f64) -> f64 {
 }
 
 /// Independent Lanczos approximation for ln(Gamma(z)) for z > 0 (g=7, n=9).
+///
+/// Below `2^-8` it is the Taylor series at zero (issue #356),
+/// `ln Gamma(z) = -ln z - gamma z + sum_{k >= 2} (-1)^k zeta(k) z^k / k`, summed to `k = 7`
+/// (a remainder below `z^8 / 8`, under `2e-20` relative there). The Lanczos sum's first term
+/// divides by `(z - 1) + 1`, which keeps only `z`'s part above the spacing of the numbers near one:
+/// it lost digits as `eps / z` and returned an infinity below about `1e-16`. Production takes
+/// `ln Gamma(1 + z) - ln z` there (`mantra_model`'s `special_functions::ln_gamma`); this series
+/// shares nothing with it.
 #[allow(clippy::excessive_precision, clippy::needless_range_loop)]
 pub fn reference_ln_gamma(z: f64) -> f64 {
     if z <= 0.0 {
         return f64::NAN;
+    }
+    if z < 1.0 / 256.0 {
+        const EULER_MASCHERONI: f64 = 0.577_215_664_901_532_9;
+        // zeta(2), ..., zeta(7).
+        const ZETA: [f64; 6] = [
+            1.644_934_066_848_226_4,
+            1.202_056_903_159_594_2,
+            1.082_323_233_711_138_2,
+            1.036_927_755_143_37,
+            1.017_343_061_984_449,
+            1.008_349_277_381_922_8,
+        ];
+        let mut tail = 0.0;
+        // Horner in z from the highest term down: sum_{k=2..7} (-1)^k zeta(k) z^(k-2) / k.
+        for (j, zeta) in ZETA.iter().enumerate().rev() {
+            let k = (j + 2) as f64;
+            let sign = if (j + 2) % 2 == 0 { 1.0 } else { -1.0 };
+            tail = tail * z + sign * zeta / k;
+        }
+        return -math::ln(z) - EULER_MASCHERONI * z + tail * z * z;
     }
     let p = [
         0.99999999999980993,
@@ -940,6 +968,33 @@ fn reference_linear_algebra(
 
 #[cfg(test)]
 mod tests {
+    /// Issue #356: below `2^-8` the reference is finite and is the series at zero. Its leading
+    /// terms `-ln z - gamma z` hold it to rounding at the smallest arguments (the next term is
+    /// `zeta(2) z^2 / 2`), the first correction is checked at `1e-3`, and at `2^-8` the series
+    /// meets the Lanczos form, which is accurate there, to `1e-11`.
+    #[test]
+    fn reference_ln_gamma_is_finite_and_its_series_below_two_to_the_minus_eight() {
+        use super::reference_ln_gamma;
+        use mantra_types::math;
+        let gamma = 0.577_215_664_901_532_9;
+        for z in [1e-16, 1e-30, 1e-160, 1e-300, 5e-320] {
+            let got = reference_ln_gamma(z);
+            let want = -math::ln(z) - gamma * z;
+            assert!(
+                got.is_finite() && (got - want).abs() <= 1e-15 * want.abs(),
+                "{z}: {got}"
+            );
+        }
+        let z = 1e-3;
+        let want = -math::ln(z) - gamma * z + 1.644_934_066_848_226_4 * z * z / 2.0;
+        assert!((reference_ln_gamma(z) - want).abs() < 1e-9 * z * z * 1e6);
+        // The series and the Lanczos form meet at 2^-8.
+        let edge = 1.0 / 256.0;
+        let below = reference_ln_gamma(edge * (1.0 - 1e-12));
+        let at = reference_ln_gamma(edge);
+        assert!((below - at).abs() < 1e-11, "{below} against {at}");
+    }
+
     use super::*;
 
     #[test]
