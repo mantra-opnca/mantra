@@ -295,3 +295,155 @@ fn a_facet_reads_a_carried_text_column_of_its_levels_with_a_column_to_wrap_into(
     figure.facet = Some(wrap("group", &["a", "b"], 0));
     only(&figure, "facet.columns: a wrap needs at least one column");
 }
+
+/// A 2 x 2 field of `value` on `(x, y)`, coloured on a sequential scale.
+fn field(xs: [f64; 4], ys: [Option<f64>; 4]) -> Figure {
+    let mut figure = Figure::new("f", Scale::continuous("x"), Scale::continuous("y"));
+    figure.tables.push(
+        DataTable::new("g")
+            .with(Column::finite("x", xs))
+            .with(Column::number("y", ys.to_vec()))
+            .with(Column::finite("value", [1.0, 2.0, 3.0, 4.0])),
+    );
+    let mut layer = Layer::new(
+        "f",
+        "field",
+        SeriesRole::Estimate,
+        Geom::Field {
+            interpolation: FieldInterpolation::BilinearV1,
+            strip_height: 2.0,
+        },
+    );
+    layer.table = Some("g".into());
+    layer.mapping = Mapping::xy("x", "y");
+    layer.mapping.fill = Some("value".into());
+    figure.layers.push(layer);
+    figure.fill = Some(ColorScale::continuous("value", PaletteKind::Sequential));
+    figure
+}
+
+const GRID_Y: [Option<f64>; 4] = [Some(0.0), Some(0.0), Some(1.0), Some(1.0)];
+
+#[test]
+fn a_field_is_a_complete_grid_on_a_continuous_fill_drawn_in_positive_strips() {
+    assert!(messages(&field([0.0, 1.0, 0.0, 1.0], GRID_Y)).is_empty());
+
+    let mut figure = field([0.0, 1.0, 0.0, 1.0], GRID_Y);
+    figure.layers[0].geom = Geom::Field {
+        interpolation: FieldInterpolation::BilinearV1,
+        strip_height: 0.0,
+    };
+    only(
+        &figure,
+        "layers[0].geom.strip_height: 0 is not a positive number of pixels",
+    );
+
+    let mut figure = field([0.0, 1.0, 0.0, 1.0], GRID_Y);
+    figure.fill = Some(ColorScale::Discrete {
+        label: "value".into(),
+        levels: vec!["low".into()],
+    });
+    assert_eq!(
+        messages(&figure),
+        [
+            "layers[0].mapping.fill: `value` is a number column on the wrong kind of fill scale",
+            "layers[0].geom: a field is coloured on a continuous fill scale",
+        ]
+    );
+
+    let mut row = GRID_Y;
+    row[1] = None;
+    only(
+        &field([0.0, 1.0, 0.0, 1.0], row),
+        "layers[0].table: row 1 has no finite position",
+    );
+    only(
+        &field(
+            [0.0, 0.0, 0.0, 0.0],
+            [Some(0.0), Some(1.0), Some(2.0), Some(3.0)],
+        ),
+        "layers[0].table: 1 distinct x and 4 distinct y: a grid has at least two on each axis",
+    );
+    only(
+        &field(
+            [0.0, 1.0, 0.0, 0.0],
+            [Some(0.0), Some(0.0), Some(1.0), Some(0.0)],
+        ),
+        "layers[0].table: the vertex (0, 0) appears twice",
+    );
+    // A missing mapping or column is named as such, never as a grid.
+    let mut figure = field([0.0, 1.0, 0.0, 1.0], GRID_Y);
+    figure.layers[0].mapping.y = None;
+    only(&figure, "layers[0].mapping.y: a field layer maps `y`");
+    assert_eq!(field_grid_problem(&figure.tables[0], "x", "absent"), None);
+}
+
+#[test]
+fn a_fill_scale_declares_values_inside_its_transform_in_increasing_order() {
+    let scale = |limits: Option<[f64; 2]>,
+                 midpoint: Option<f64>,
+                 breaks: Option<Vec<f64>>,
+                 steps: Option<Vec<f64>>| {
+        let mut figure = small();
+        figure.fill = Some(ColorScale::Continuous {
+            label: "level".into(),
+            unit: None,
+            palette: PaletteKind::Diverging,
+            limits,
+            midpoint,
+            transform: Transform::Log10,
+            breaks,
+            steps,
+            out_of_range: None,
+        });
+        figure
+    };
+    assert!(messages(&scale(
+        Some([1.0, 100.0]),
+        Some(10.0),
+        Some(vec![1.0, 10.0]),
+        Some(vec![1.0, 10.0, 100.0])
+    ))
+    .is_empty());
+    only(
+        &scale(Some([0.0, 10.0]), None, None, None),
+        "fill.limits: [0, 10] is not inside the transform's domain",
+    );
+    only(
+        &scale(None, Some(-1.0), None, None),
+        "fill.midpoint: -1 is not inside the transform's domain",
+    );
+    assert_eq!(
+        messages(&scale(None, None, Some(Vec::new()), Some(vec![1.0]))),
+        [
+            "fill.breaks: needs at least 1 values",
+            "fill.steps: needs at least 2 values",
+        ]
+    );
+    assert_eq!(
+        messages(&scale(None, None, Some(vec![1.0, 0.0]), None)),
+        [
+            "fill.breaks: 0 is not a finite value inside the transform's domain",
+            "fill.breaks: values are not strictly increasing",
+        ]
+    );
+    only(
+        &scale(None, None, None, Some(vec![1.0, 10.0, 10.0])),
+        "fill.steps: values are not strictly increasing",
+    );
+}
+
+#[test]
+fn only_a_polygon_with_a_mapped_fill_tiles_and_a_polygon_maps_both_positions() {
+    let mut figure = small();
+    figure.layers[0].tiled = true;
+    only(
+        &figure,
+        "layers[0].tiled: only a polygon layer with a mapped fill tiles regions",
+    );
+
+    let mut figure = small();
+    figure.layers[0].geom = Geom::Polygon;
+    figure.layers[0].mapping.y = None;
+    only(&figure, "layers[0].mapping.y: a polygon layer maps `y`");
+}

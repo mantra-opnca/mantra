@@ -358,3 +358,214 @@ fn a_surface_has_contour_views_beside_its_unchanged_tiles() {
     let e = exploration_surface(&report, &points, SurfaceView::Contours, &request).unwrap_err();
     assert!(e.contains("over two coordinates"), "{e}");
 }
+
+#[test]
+fn a_point_off_the_grid_is_no_tile_and_refuses_a_contour_view_by_name() {
+    use mantra_plot::contour::{ContourRequest, SurfaceView};
+    use mantra_plot::slices::exploration_surface;
+    let (report, mut points) = surface(false);
+    points[4].grid_index = vec![];
+    // Tiles: the other eight cells, the point without an index left out.
+    let tiles = exploration_slice(&report, &points).unwrap();
+    assert_eq!(numbers(&tiles, "cells", "value").len(), 8);
+    let request = ContourRequest::default();
+    assert_eq!(
+        exploration_surface(&report, &points, SurfaceView::Contours, &request).unwrap_err(),
+        "point 4 has no grid index: a contour view reads a tensor grid"
+    );
+    points[4].grid_index = vec![5, 0];
+    assert_eq!(
+        exploration_surface(&report, &points, SurfaceView::FilledContours, &request).unwrap_err(),
+        "point 4's grid index (5, 0) is outside the exploration's axes"
+    );
+}
+
+#[test]
+fn a_summary_other_than_a_profile_set_draws_no_threshold() {
+    let mut raw = report();
+    raw["nuisance_treatment"] = json!("profiled");
+    raw["summaries"] = json!([
+        {"kind": "projections", "evaluand": "population_nll", "bins": 2, "reading": "minimum",
+         "axes": [], "pairs": []},
+        {"kind": "profile_confidence_set", "evaluand": "population_nll", "level": 0.9,
+         "calibration": "chi_square", "degrees_of_freedom": 1, "threshold": 1.35,
+         "reference_minimum": -20.0, "reference_minimum_source": "grid", "points_in_set": 5,
+         "points_evaluated": 13, "lower_crossing": null, "upper_crossing": 2.0,
+         "range_ended_before_lower_crossing": true, "range_ended_before_upper_crossing": false}
+    ]);
+    let (report, points) = typed(raw, &points());
+    let figure = exploration_slice(&report, &points).unwrap();
+    let thresholds: Vec<&str> = figure
+        .layers
+        .iter()
+        .filter(|l| {
+            matches!(
+                l.geom,
+                Geom::Reference {
+                    line: ReferenceLine::Horizontal { .. }
+                }
+            )
+        })
+        .map(|l| l.name.as_str())
+        .collect();
+    assert_eq!(thresholds, ["90% profile set"]);
+    assert_eq!(
+        figure
+            .notes
+            .iter()
+            .filter(|n| n.contains("profile set"))
+            .collect::<Vec<_>>(),
+        [
+            "90% profile set (chi_square): the minimum -20.0000 plus 1.3500; crossings beyond the grid and 2.0000"
+        ]
+    );
+}
+
+/// A committed geometry report (`validation/geometry`), profile probes added where given.
+fn geometry(probes: Option<Value>) -> mantra_geometry::GeometryReport {
+    let mut raw: Value = serde_json::from_slice(
+        &std::fs::read(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../validation/geometry/reports/oral_geometry_report.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    if let Some(probes) = probes {
+        raw["profile_probes"] = probes;
+    }
+    serde_json::from_value(raw).unwrap()
+}
+
+/// A probe of direction 2 whose points have the given statuses at `t = -0.2, ..., 0.2`.
+fn probe(scaling: &str, statuses: [&str; 5], denominators: Value, error: Value) -> Value {
+    let lambda = 3.0;
+    let points: Vec<Value> = statuses
+        .iter()
+        .enumerate()
+        .map(|(i, status)| {
+            let t = (i as f64 - 2.0) * 0.1;
+            json!({"t": t, "status": status, "profiled_objective": 1.0 + t * t,
+                   "change_from_profile_at_zero": t * t,
+                   "quadratic_prediction": 0.5 * t * t * lambda, "gradient_max_norm": 1e-9,
+                   "failure": null})
+        })
+        .collect();
+    json!({"direction_index": 2, "eigenvalue": lambda, "scaling": scaling, "chart_radius": 0.2,
+           "capped": false, "unit_direction": [], "status": "ok",
+           "nuisance_treatment": "profiled", "objective": "LaplaceContinuous",
+           "anchor_objective": 1.0, "points": points, "denominators": denominators,
+           "symmetric_mean_over_prediction": null, "error": error})
+}
+
+#[test]
+fn a_geometry_report_s_spectrum_names_its_information_and_its_probes_are_panels() {
+    use mantra_plot::slices::{geometry_spectrum, profile_probe_slices};
+    use mantra_plot::GroupLayout;
+    let report = geometry(None);
+    let figure = geometry_spectrum("oral", &report);
+    assert!(
+        figure.problems(&[]).is_empty(),
+        "{:?}",
+        figure.problems(&[])
+    );
+    assert_eq!(figure.analysis.as_deref(), Some("geometry_spectrum"));
+    let information = &report.information;
+    assert!(
+        figure.title.contains(&format!(
+            "({}; {})",
+            information.expectation, information.random_effect_treatment
+        )),
+        "{}",
+        figure.title
+    );
+    let mut expected = report.spectrum.eigenvalues.clone();
+    expected.sort_by(|a, b| b.total_cmp(a));
+    let drawn = &figure.layers[0];
+    assert_eq!(drawn.name, "oral");
+    assert_eq!(
+        numbers(&figure, drawn.table.as_deref().unwrap(), "y"),
+        expected
+    );
+    let condition = report.spectrum.resolved_condition_number.unwrap();
+    assert!(figure.notes.contains(&format!(
+        "condition number over the resolved directions {condition:.3e}"
+    )));
+    assert!(figure.notes.iter().any(|n| n.contains(&format!(
+        "numerical rank {} of {}",
+        report.spectrum.numerical_rank,
+        expected.len()
+    ))));
+    // The report holds no profile probes: refused, naming the request that adds them.
+    let e = profile_probe_slices(&report, GroupLayout::Panels).unwrap_err();
+    assert!(e.contains("`profile_probes`"), "{e}");
+
+    // A probe that did not run is named; one whose points did not all converge is drawn with
+    // each point's state, and its denominators are stated.
+    let report = geometry(Some(json!([
+        probe(
+            "fixed_chart_radius",
+            ["evaluated"; 5],
+            Value::Null,
+            json!("the explore chart has no coordinate `log_Q`")
+        ),
+        probe(
+            "unit_information_distance",
+            [
+                "profile_not_converged",
+                "evaluated",
+                "evaluated",
+                "evaluated",
+                "profile_at_bound"
+            ],
+            json!({"requested": 5, "evaluated": 3, "profile_not_converged": 1,
+                   "profile_at_bound": 1, "evaluation_failed": 0}),
+            Value::Null
+        ),
+    ])));
+    let figure = profile_probe_slices(&report, GroupLayout::Panels).unwrap();
+    assert!(
+        figure.problems(&[]).is_empty(),
+        "{:?}",
+        figure.problems(&[])
+    );
+    assert!(figure.notes.contains(
+        &"direction 2, fixed chart radius (λ = 3.000e0): not run: the explore chart has no \
+          coordinate `log_Q`"
+            .to_string()
+    ));
+    assert!(figure.notes.contains(
+        &"direction 2, unit information distance (λ = 3.000e0): 3 of 5 evaluated, 1 not \
+          converged, 1 at a bound, 0 failed"
+            .to_string()
+    ));
+    // Only the probe that ran has a table, its five points each with their state.
+    assert!(figure.table("probe0").is_none());
+    let table = figure.table("probe1").unwrap();
+    let states: Vec<&str> = (0..table.rows())
+        .map(|r| table.column("state").unwrap().values.text_at(r).unwrap())
+        .collect();
+    assert_eq!(
+        states,
+        [
+            "profile not converged",
+            "evaluated",
+            "evaluated",
+            "evaluated",
+            "profile at a bound"
+        ]
+    );
+    assert!(figure.notes.iter().any(|n| n.starts_with(&format!(
+        "quadratic prediction from {}",
+        serde_json::to_value(report.information.kind)
+            .unwrap()
+            .as_str()
+            .unwrap()
+    ))));
+    // Overlaid, the two scalings share one panel in their own colours.
+    let overlaid = profile_probe_slices(&report, GroupLayout::Overlay).unwrap();
+    assert!(overlaid.facet.is_none());
+    assert!(matches!(&overlaid.fill,
+        Some(mantra_plot::ColorScale::Discrete { label, levels })
+            if label == "direction" && levels.len() == 2));
+}

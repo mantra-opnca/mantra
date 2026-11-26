@@ -1,9 +1,15 @@
 //! The layout's less travelled branches: references a scale cannot place are said (and still
 //! printed when they overflow the notes' space), every marker shape and geometry draws one mark
 //! per row, region opacities, empty panels and annotations, rows-only grids, angled discrete
-//! labels, the bottom and hidden legends, and every footer field.
+//! labels, the bottom and hidden legends, and every footer field; declared bar widths, rows and
+//! intervals without a position, a reference on a discrete scale, ticks thinned to fit a narrow
+//! panel, values off a log y scale in a panel, an extension drawer's pixel placement and a
+//! bottom legend with no fill key.
 
-use mantra_plot_render::{render_svg, RenderSettings, Rendered};
+use mantra_plot_render::scene::{polyline, Element, Stroke};
+use mantra_plot_render::{
+    render_svg, render_svg_with, text, ExtensionDrawer, PanelGeometry, RenderSettings, Rendered,
+};
 use mantra_plot_spec::theme::{resolve, ResolvedTheme};
 use mantra_plot_spec::*;
 use serde_json::json;
@@ -514,4 +520,404 @@ fn every_footer_field_is_written_from_the_provenance_and_settings() {
     let footer = group(&svg, "footer");
     assert!(footer.contains("subject s01"), "{footer}");
     assert!(!footer.contains("model"), "{footer}");
+}
+
+/// The value of attribute `name` on a one-element line.
+fn attr<'a>(line: &'a str, name: &str) -> &'a str {
+    let key = format!(" {name}=\"");
+    let start = line
+        .find(&key)
+        .unwrap_or_else(|| panic!("no {name} in {line}"))
+        + key.len();
+    &line[start..start + line[start..].find('"').unwrap()]
+}
+
+fn number(line: &str, name: &str) -> f64 {
+    attr(line, name).parse().unwrap()
+}
+
+/// The first panel's clip rectangle: (x, y, width, height).
+fn clip(svg: &str) -> (f64, f64, f64, f64) {
+    let line = svg
+        .lines()
+        .find(|l| l.contains("<clipPath id=\"clip-0\">"))
+        .unwrap();
+    let rect = &line[line.find("<rect").unwrap()..];
+    (
+        number(rect, "x"),
+        number(rect, "y"),
+        number(rect, "width"),
+        number(rect, "height"),
+    )
+}
+
+#[test]
+fn a_declared_bar_width_is_in_x_units() {
+    let bars = |width: f64| {
+        let mut figure = Figure::new("bars", Scale::continuous("x"), Scale::continuous("y"));
+        figure
+            .tables
+            .push(table("t", &[1.0, 2.0, 3.0], &[1.0, 2.0, 3.0]));
+        figure.layers.push(layer(
+            "bar",
+            SeriesRole::Estimate,
+            Geom::Bar {
+                baseline: 0.0,
+                width: Some(width),
+            },
+            "t",
+            Mapping::xy("x", "y"),
+        ));
+        render(&figure, &light(&[])).svg
+    };
+    for width in [0.25, 0.5] {
+        let svg = bars(width);
+        let (_, _, panel_w, _) = clip(&svg);
+        let rects: Vec<&str> = group(&svg, "layer-bar-all")
+            .lines()
+            .filter(|l| l.contains("data-row="))
+            .collect();
+        assert_eq!(rects.len(), 3);
+        // The x domain is the data's 1 to 3 padded by 5% each side: 2.2 units.
+        for rect in rects {
+            assert!(
+                (number(rect, "width") - width / 2.2 * panel_w).abs() < 0.02,
+                "{width}: {rect}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_row_or_an_interval_end_without_a_value_draws_no_mark() {
+    let mut figure = Figure::new("gaps", Scale::continuous("x"), Scale::continuous("y"));
+    let some = |v: [f64; 5], hole: usize| -> Vec<Option<f64>> {
+        v.iter()
+            .enumerate()
+            .map(|(i, x)| (i != hole).then_some(*x))
+            .collect()
+    };
+    figure.tables.push(
+        DataTable::new("t")
+            .with(Column::finite("x", [1.0, 2.0, 3.0, 4.0, 5.0]))
+            .with(Column::number("y", some([1.0, 2.0, 3.0, 4.0, 5.0], 2)))
+            .with(Column::number("xmin", some([0.5, 1.5, 2.5, 3.5, 4.5], 1)))
+            .with(Column::number("xmax", some([1.5, 2.5, 3.5, 4.5, 5.5], 2)))
+            .with(Column::number("ymin", some([0.5, 1.5, 2.5, 3.5, 4.5], 3)))
+            .with(Column::number("ymax", some([1.5, 2.5, 3.5, 4.5, 5.5], 4)))
+            .with(Column::text(
+                "label",
+                ColumnRole::Label,
+                vec![
+                    Some("a".into()),
+                    None,
+                    Some("c".into()),
+                    Some("d".into()),
+                    Some("e".into()),
+                ],
+            )),
+    );
+    let interval = Mapping {
+        xmin: Some("xmin".into()),
+        xmax: Some("xmax".into()),
+        ymin: Some("ymin".into()),
+        ymax: Some("ymax".into()),
+        ..Mapping::xy("x", "y")
+    };
+    figure.layers.push(layer(
+        "est",
+        SeriesRole::Estimate,
+        Geom::Point,
+        "t",
+        interval.clone(),
+    ));
+    figure.layers[0].interval = Some(IntervalDefinition::described("a 90% interval"));
+    let bar = Geom::Bar {
+        baseline: 0.0,
+        width: None,
+    };
+    figure.layers.push(layer(
+        "bar",
+        SeriesRole::Estimate,
+        bar,
+        "t",
+        Mapping::xy("x", "y"),
+    ));
+    figure.layers.push(layer(
+        "tick",
+        SeriesRole::Observed,
+        Geom::Tick,
+        "t",
+        Mapping::xy("x", "y"),
+    ));
+    figure.layers.push(layer(
+        "rect",
+        SeriesRole::Estimate,
+        Geom::Rect,
+        "t",
+        Mapping {
+            x: None,
+            y: None,
+            ..interval
+        },
+    ));
+    figure.layers.push(layer(
+        "text",
+        SeriesRole::Observed,
+        Geom::Text,
+        "t",
+        Mapping {
+            label: Some("label".into()),
+            ..Mapping::xy("x", "y")
+        },
+    ));
+    let svg = render(&figure, &light(&[])).svg;
+    let drawn = |id: &str, needle: &str| -> Vec<String> {
+        group(&svg, &format!("layer-{id}-all"))
+            .lines()
+            .filter(|l| l.contains(needle))
+            .map(|l| attr(l, "data-row").to_string())
+            .collect()
+    };
+    // A whisker needs both ends on each axis it spans: row 1 has no xmin, 2 no xmax, 3 no ymin
+    // and 4 no ymax.
+    assert_eq!(drawn("est", "data-part=\"interval\""), ["0"]);
+    // The mark needs its own position: row 2 has no y.
+    assert_eq!(drawn("bar", "data-row="), ["0", "1", "3", "4"]);
+    assert_eq!(drawn("tick", "data-row="), ["0", "1", "3", "4"]);
+    // A rectangle needs its four sides.
+    assert_eq!(drawn("rect", "data-row="), ["0"]);
+    // Text needs its position and its label.
+    let texts = group(&svg, "layer-text-all");
+    for label in [">a<", ">d<", ">e<"] {
+        assert!(texts.contains(label), "{texts}");
+    }
+    assert!(!texts.contains(">c<"), "{texts}");
+    assert_eq!(texts.matches("<text ").count(), 3);
+}
+
+#[test]
+fn a_reference_on_a_discrete_scale_is_said_and_not_drawn() {
+    let discrete = |levels: [&str; 2]| Scale::Discrete {
+        label: "arm".into(),
+        levels: levels.map(String::from).to_vec(),
+    };
+    let mut figure = Figure::new("discrete", discrete(["a", "b"]), discrete(["c", "d"]));
+    for (id, line) in [
+        ("v", ReferenceLine::Vertical { x: 1.0 }),
+        ("h", ReferenceLine::Horizontal { y: 1.0 }),
+    ] {
+        figure.layers.push(Layer::new(
+            id,
+            id,
+            SeriesRole::Reference,
+            Geom::Reference { line },
+        ));
+    }
+    let rendered = render(&figure, &light(&[]));
+    for id in ["v", "h"] {
+        assert!(
+            rendered
+                .rendered_notes
+                .iter()
+                .any(|n| *n == format!("{id}: the reference line is outside the scale")),
+            "{:?}",
+            rendered.rendered_notes
+        );
+        assert!(!rendered.svg.contains(&format!("id=\"layer-{id}-all\"")));
+    }
+    // Every level still labels its axis though no row places anything on it.
+    for level in ["a", "b", "c", "d"] {
+        assert!(rendered.svg.contains(&format!(">{level}<")), "{level}");
+    }
+}
+
+#[test]
+fn x_ticks_are_thinned_until_their_labels_fit_a_narrow_panel() {
+    let mut figure = Figure::new("ticks", Scale::continuous("x"), Scale::continuous("y"));
+    figure
+        .tables
+        .push(table("t", &[1234.0, 1234.1], &[0.0, 1.0]));
+    figure.layers.push(layer(
+        "obs",
+        SeriesRole::Observed,
+        Geom::Point,
+        "t",
+        Mapping::xy("x", "y"),
+    ));
+    let theme = light(&[]);
+    let x_labels = |width: f64| -> (Vec<(String, f64)>, f64) {
+        let settings = RenderSettings {
+            width,
+            ..RenderSettings::default()
+        };
+        let svg = render_svg(&figure, &theme, &settings).unwrap().svg;
+        let (_, top, panel_w, panel_h) = clip(&svg);
+        let labels = svg
+            .lines()
+            .filter(|l| l.starts_with("    <text ") || l.starts_with("      <text "))
+            .filter(|l| l.contains("text-anchor=\"middle\""))
+            .filter(|l| number(l, "y") > top + panel_h && number(l, "y") < top + panel_h + 30.0)
+            .map(|l| {
+                let t = &l[l.find('>').unwrap() + 1..l.rfind("</text>").unwrap()];
+                (t.to_string(), number(l, "font-size"))
+            })
+            .collect();
+        (labels, panel_w)
+    };
+    // Across widths every axis keeps at least two ticks and, on a panel wide enough for three,
+    // labels that fit it; at some widths the panel's own target, a tick per 70 pixels, would not
+    // have fit.
+    let mut thinned = 0;
+    for width in (300..=900).step_by(25) {
+        let (labels, panel_w) = x_labels(width as f64);
+        assert!(labels.len() >= 2, "{width}: {labels:?}");
+        let needed: f64 = labels
+            .iter()
+            .map(|(l, size)| text::width(l, *size, false) + 10.0)
+            .sum();
+        // Below a panel of three targets the two-tick floor wins over the fit.
+        assert!(
+            panel_w < 210.0 || needed <= panel_w,
+            "{width}: {needed} > {panel_w}"
+        );
+        if labels.len() < (panel_w / 70.0).clamp(2.0, 10.0) as usize {
+            thinned += 1;
+        }
+    }
+    assert!(thinned > 0);
+}
+
+#[test]
+fn values_off_a_log_y_scale_are_counted_in_their_panel() {
+    let mut figure = Figure::new(
+        "panels",
+        Scale::continuous("x"),
+        Scale::continuous("y").with_transform(Transform::Log10),
+    );
+    let arm =
+        |codes: Vec<Option<u32>>| Column::category("arm", vec!["a".into(), "b".into()], codes);
+    figure.tables.push(
+        table("t", &[1.0, 2.0, 3.0, 4.0], &[1.0, 2.0, -3.0, 4.0]).with(arm(vec![
+            Some(0),
+            Some(0),
+            Some(1),
+            Some(1),
+        ])),
+    );
+    figure.layers.push(layer(
+        "obs",
+        SeriesRole::Observed,
+        Geom::Point,
+        "t",
+        Mapping::xy("x", "y"),
+    ));
+    figure.facet = Some(Facet::Wrap {
+        variables: vec![FacetVariable {
+            column: "arm".into(),
+            label: "arm".into(),
+            levels: vec!["a".into(), "b".into()],
+        }],
+        columns: 2,
+        scales: FacetScales::Fixed,
+        empty: EmptyPanels::Show,
+    });
+    let rendered = render(&figure, &light(&[]));
+    assert_eq!(
+        rendered
+            .rendered_notes
+            .iter()
+            .filter(|n| n.contains("not on the log10 y scale"))
+            .collect::<Vec<_>>(),
+        ["obs: 1 values not on the log10 y scale in panel arm = b"]
+    );
+}
+
+/// Draws a vertical line at the payload's `x` through the panel's own placement.
+struct Probe;
+
+impl ExtensionDrawer for Probe {
+    fn capability(&self) -> &str {
+        "probe/v1"
+    }
+
+    fn draw(
+        &self,
+        payload: &serde_json::Value,
+        panel: &PanelGeometry,
+        _theme: &Theme,
+    ) -> Result<Vec<Element>, String> {
+        let x = payload["x"].as_f64().ok_or("no x")?;
+        let px = panel.px(x).ok_or("not on the scale")?;
+        Ok(vec![Element::Path {
+            d: polyline(&[(px, panel.y), (px, panel.y + panel.h)]),
+            fill: None,
+            stroke: Some(Stroke::solid("#000000", 1.0)),
+            data: vec![("probe".into(), format!("{x}"))],
+        }])
+    }
+}
+
+#[test]
+fn an_extension_drawer_places_its_marks_with_the_panels_x_scale() {
+    let probe = |reverse: bool, x: f64| {
+        let mut figure = Figure::new(
+            "probe",
+            Scale::continuous("x").with_reverse(reverse),
+            Scale::continuous("y"),
+        );
+        figure.tables.push(table("t", &[0.0, 10.0], &[0.0, 1.0]));
+        figure.layers.push(layer(
+            "obs",
+            SeriesRole::Observed,
+            Geom::Point,
+            "t",
+            Mapping::xy("x", "y"),
+        ));
+        for (capability, required) in [("probe/v1", true), ("absent/v1", false)] {
+            figure.extensions.push(Extension {
+                capability: capability.into(),
+                required,
+                payload: json!({ "x": x }),
+            });
+        }
+        let svg = render_svg_with(&figure, &light(&[]), &RenderSettings::default(), &[&Probe])
+            .unwrap()
+            .svg;
+        // An optional capability with no drawer is passed over.
+        assert!(!svg.contains("extension-absent"));
+        let line = group(&svg, "extension-probe-v1-all")
+            .lines()
+            .find(|l| l.contains("data-probe="))
+            .unwrap()
+            .to_string();
+        let d = attr(&line, "d");
+        let drawn: f64 = d[1..].split_whitespace().next().unwrap().parse().unwrap();
+        (drawn, clip(&svg))
+    };
+    // The domain is 0 to 10 padded by 5% each side: 5 is the middle, 0 is 1/22 in from its end.
+    let (middle, (x, _, w, _)) = probe(false, 5.0);
+    assert!((middle - (x + w / 2.0)).abs() < 0.02, "{middle} {x} {w}");
+    let (low, (x, _, w, _)) = probe(false, 0.0);
+    assert!((low - (x + w / 22.0)).abs() < 0.02, "{low}");
+    let (reversed, (x, _, w, _)) = probe(true, 0.0);
+    assert!(
+        (reversed - (x + w * 21.0 / 22.0)).abs() < 0.02,
+        "{reversed}"
+    );
+}
+
+#[test]
+fn a_bottom_legend_without_a_fill_scale_keeps_no_room_for_a_key() {
+    let mut figure = many_layers();
+    let bottom = light(&[json!({"legend": "bottom"})]);
+    let with_key = render(&figure, &bottom).svg;
+    figure.fill = None;
+    figure.layers[0].mapping.fill = None;
+    let without = render(&figure, &bottom).svg;
+    assert!(!group(&without, "legend").contains("exposure"));
+    assert!(!group(&without, "legend").contains("<rect "));
+    // The panel takes back the row the key would have used.
+    let (h_with, h_without) = (clip(&with_key).3, clip(&without).3);
+    assert!(h_without > h_with, "{h_without} <= {h_with}");
 }

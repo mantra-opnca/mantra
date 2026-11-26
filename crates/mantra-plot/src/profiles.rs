@@ -519,7 +519,9 @@ fn record_role(record: &EventRecord) -> Option<SeriesRole> {
 fn format_number(value: f64) -> String {
     let text = format!("{value:.6}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
-    if text.is_empty() || text == "-" {
+    // `{:.6}` always writes a decimal point, so the trim stops at it: a value that rounds to
+    // zero from below is `-0`, written `0`.
+    if text == "-0" {
         "0".into()
     } else {
         text.to_string()
@@ -2202,5 +2204,858 @@ mod tests {
             .unwrap()
             .ends_with("not Cmax"));
         assert!(figure.notes.iter().any(|n| n.contains("it is not Cmax")));
+    }
+
+    /// A trace report of `context` whose request asks for `quantities` (row-quantity JSON).
+    fn report_of(
+        context: &str,
+        document: &CanonicalEventDocument,
+        rows: Vec<Value>,
+        quantities: Value,
+    ) -> OutputTraceReport {
+        let mut report = report(context, document, rows);
+        report.request.row_quantities = serde_json::from_value(quantities).unwrap();
+        report.request_hash = mantra_data::canonical_hash(&report.request).unwrap();
+        report
+    }
+
+    fn endpoint_quantity(id: &str, endpoint: &str) -> Value {
+        json!({"id": id, "source": {"kind": "endpoint_prediction", "endpoint": endpoint}})
+    }
+
+    /// A time probe with the given quantity values.
+    fn probe(subject: &str, time: f64, n: usize, values: Value) -> Value {
+        json!({"subject": subject, "time": time, "origin": "time", "requested_row": n,
+               "side": "after", "values": values})
+    }
+
+    fn ok(id: &str, value: f64) -> Value {
+        json!({"id": id, "status": "ok", "value": value})
+    }
+
+    fn diagnostics(subjects: &[&str], residuals: Value) -> PopulationDiagnostics {
+        let subjects: Vec<Value> = subjects
+            .iter()
+            .map(|s| {
+                json!({"subject": s, "eta": [], "eta_standard_errors": [],
+                       "individual_parameters": [], "individual_shrinkage_percent": [],
+                       "information_distance": 0.0, "mean_leverage": null})
+            })
+            .collect();
+        serde_json::from_value(json!({
+            "schema_version": "mantra.diagnostics-report/v1alpha2",
+            "model_id": "m",
+            "model_hash": "model-hash",
+            "eta_shrinkage": [],
+            "epsilon_shrinkage": {"sd_shrinkage_fraction": 0.0, "sd_shrinkage_percent": 0.0,
+                                  "sd_iwres": 1.0, "sd_npde": null, "observation_count": 0},
+            "subjects": subjects,
+            "residuals": residuals,
+            "provenance": {"cwres_linearization": "-", "npde_replicates": null,
+                           "npde_seed": null, "shrinkage_definition": "-",
+                           "geometry_metric": "-"},
+        }))
+        .unwrap()
+    }
+
+    /// A residual record of an observed record with its PRED and IPRED.
+    fn residual(
+        subject: &str,
+        time: f64,
+        row: u64,
+        endpoint: Option<&str>,
+        pred: Option<f64>,
+        ipred: Option<f64>,
+    ) -> Value {
+        let mut value = json!({"subject": subject, "time": time, "source_row": row,
+            "record_state": "observed", "observation": 1.0, "pred": pred, "ipred": ipred,
+            "res": null, "ires": null, "wres": null, "iwres": null, "cwres": null, "pde": null,
+            "npde": null, "geometric_leverage": null, "geodesic_residual": null});
+        if let Some(e) = endpoint {
+            value["endpoint"] = json!(e);
+        }
+        value
+    }
+
+    /// The profile from `traces` (each with its fit bundle) and a diagnostics report.
+    fn profile(
+        document: &CanonicalEventDocument,
+        traces: &[(&OutputTraceReport, Option<&str>)],
+        request: &ProfileRequest,
+        diagnostics: Option<(&PopulationDiagnostics, Option<&str>)>,
+        objective: Option<&str>,
+    ) -> Result<Figure, String> {
+        let fingerprint = mantra_data::semantic_fingerprint(document).unwrap();
+        observation_profiles(
+            request,
+            &ProfileSources {
+                events: document,
+                events_fingerprint: &fingerprint,
+                diagnostics: diagnostics.map(|(d, b)| (d, b.map(str::to_string))),
+                traces: traces
+                    .iter()
+                    .map(|(report, bundle)| ProfileTrace {
+                        report,
+                        digest: Some("sha256:report".into()),
+                        fit_bundle: bundle.map(str::to_string),
+                    })
+                    .collect(),
+                objective: objective.map(str::to_string),
+            },
+        )
+    }
+
+    /// A layer's `(x, y)` rows, by its name.
+    fn points_of(figure: &Figure, name: &str) -> Vec<(f64, f64)> {
+        let layer = figure
+            .layers
+            .iter()
+            .find(|l| l.name == name)
+            .unwrap_or_else(|| panic!("no layer `{name}`"));
+        let table = figure.table(layer.table.as_ref().unwrap()).unwrap();
+        (0..table.rows())
+            .map(|r| {
+                (
+                    table.column("x").unwrap().values.number_at(r).unwrap(),
+                    table.column("y").unwrap().values.number_at(r).unwrap(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_curve_is_named_by_its_word_or_context_and_a_malformed_request_is_refused_by_name() {
+        assert_eq!(Curve::parse("individual"), Some(Curve::Individual));
+        assert_eq!(Curve::parse("conditional_modes"), Some(Curve::Individual));
+        assert_eq!(Curve::parse("typical"), Some(Curve::Typical));
+        assert_eq!(Curve::parse("typical_for_subject"), Some(Curve::Typical));
+        // Never PRED or IPRED, and no other context.
+        for word in ["PRED", "IPRED", "explicit_latents", ""] {
+            assert_eq!(Curve::parse(word), None, "{word}");
+        }
+        let document = two_bolus_subject();
+        let trace = report(
+            "typical_for_subject",
+            &document,
+            vec![row("a", 1.0, "after", None, Some(6.0), 0)],
+        );
+        let traces = std::slice::from_ref(&trace);
+        assert_eq!(
+            build(&document, traces, &typical(&[])).unwrap_err(),
+            "a profile draws a declared set of subjects: name at least one"
+        );
+        assert_eq!(
+            build(&document, traces, &typical(&["a", "a"])).unwrap_err(),
+            "subject `a` is declared twice"
+        );
+        assert_eq!(
+            build(
+                &document,
+                traces,
+                &ProfileRequest::new(vec!["a".into()], vec![])
+            )
+            .unwrap_err(),
+            "a profile draws at least one curve (individual or typical)"
+        );
+        assert_eq!(
+            build(
+                &document,
+                traces,
+                &ProfileRequest::new(vec!["a".into()], vec![Curve::Typical, Curve::Typical])
+            )
+            .unwrap_err(),
+            "the typical curve is requested twice"
+        );
+        let mut request = typical(&["a"]);
+        request.record_predictions = true;
+        assert_eq!(
+            build(&document, traces, &request).unwrap_err(),
+            "fitted-record predictions are read from a diagnostics report: give one"
+        );
+    }
+
+    #[test]
+    fn a_trace_that_is_not_a_curve_of_this_model_is_refused_by_name() {
+        let document = two_bolus_subject();
+        let rows = || vec![row("a", 1.0, "after", None, Some(6.0), 0)];
+        let typical_trace = report("typical_for_subject", &document, rows());
+        let mut other_schema = typical_trace.clone();
+        other_schema.schema_version = "mantra.output-trace-report/v0".into();
+        let error = build(&document, &[other_schema], &typical(&["a"])).unwrap_err();
+        assert_eq!(
+            error,
+            format!(
+                "a trace is a {OUTPUT_TRACE_REPORT_SCHEMA} report, not mantra.output-trace-report/v0"
+            )
+        );
+        // The provenance names another context than the request.
+        let mut relabelled = typical_trace.clone();
+        relabelled.provenance.context = "conditional_modes".into();
+        assert_eq!(
+            build(&document, &[relabelled], &typical(&["a"])).unwrap_err(),
+            "a trace's request is a typical_for_subject request and its provenance says \
+             conditional_modes"
+        );
+        // The individual curve's modes must be of the model its rows are of.
+        let individual = ProfileRequest::new(vec!["a".into()], vec![Curve::Individual]);
+        let mut modes = report("conditional_modes", &document, rows());
+        modes.provenance.evaluation_model_hash = Some("model-hash".into());
+        assert!(build(&document, std::slice::from_ref(&modes), &individual).is_ok());
+        modes.provenance.evaluation_model_hash = Some("another".into());
+        assert_eq!(
+            build(&document, &[modes], &individual).unwrap_err(),
+            "the conditional_modes trace's modes are of model another, its rows of model \
+             model-hash"
+        );
+        // A trace with no endpoint prediction holds no curve; one asking for an endpoint twice
+        // does not say which is the curve.
+        let without = report_of(
+            "typical_for_subject",
+            &document,
+            rows(),
+            json!([{"id": "cl", "source": {"kind": "individual_parameter", "parameter": "CL"}}]),
+        );
+        assert_eq!(
+            build(&document, &[without], &typical(&["a"])).unwrap_err(),
+            "the typical_for_subject trace has no endpoint_prediction quantity: it holds no curve"
+        );
+        let twice = report_of(
+            "typical_for_subject",
+            &document,
+            rows(),
+            json!([
+                endpoint_quantity("conc", "DV"),
+                endpoint_quantity("conc2", "DV")
+            ]),
+        );
+        let error = build(&document, &[twice], &typical(&["a"])).unwrap_err();
+        assert!(
+            error.starts_with("the typical_for_subject trace asks for endpoint `DV` twice"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn the_sources_must_name_one_fit_run_and_one_fit() {
+        let document = two_bolus_subject();
+        let rows = || vec![row("a", 1.0, "after", None, Some(6.0), 0)];
+        let typical_trace = report("typical_for_subject", &document, rows());
+        let diagnostics = diagnostics(&["a"], json!([]));
+        // The diagnostics report and a trace from different fit runs.
+        assert_eq!(
+            profile(
+                &document,
+                &[(&typical_trace, Some("run-2"))],
+                &typical(&["a"]),
+                Some((&diagnostics, Some("run-1"))),
+                None,
+            )
+            .unwrap_err(),
+            "the diagnostics report is of fit run run-1 and the typical_for_subject trace of fit \
+             run run-2: a profile reads one fit"
+        );
+        // The same run named twice is one fit.
+        assert!(profile(
+            &document,
+            &[(&typical_trace, Some("run-1"))],
+            &typical(&["a"]),
+            Some((&diagnostics, Some("run-1"))),
+            None,
+        )
+        .is_ok());
+        // A diagnostics report of another model.
+        let mut refitted = diagnostics.clone();
+        refitted.model_hash = "another".into();
+        assert_eq!(
+            profile(
+                &document,
+                &[(&typical_trace, None)],
+                &typical(&["a"]),
+                Some((&refitted, None)),
+                None,
+            )
+            .unwrap_err(),
+            "the diagnostics report is of model another and the traces of model model-hash: a \
+             fit's diagnostics and its traces are of its fitted model"
+        );
+        // A trace read from one run whose estimates name another.
+        let fit = |digest: &str, bundle: Option<&str>| {
+            Some(
+                serde_json::from_value(json!({
+                    "digest": digest, "bundle_id": bundle, "objective": "LaplaceContinuous"
+                }))
+                .unwrap(),
+            )
+        };
+        let mut estimated = typical_trace.clone();
+        estimated.provenance.fit = fit("sha256:aa", Some("run-3"));
+        let error = profile(
+            &document,
+            &[(&estimated, Some("run-1"))],
+            &typical(&["a"]),
+            None,
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(
+            error,
+            "the typical_for_subject trace is of fit run run-1 and the typical_for_subject \
+             trace's fit of fit run run-3: a profile reads one fit"
+        );
+        // Two traces evaluated at different estimates.
+        let both = ProfileRequest::new(vec!["a".into()], Curve::ALL.to_vec());
+        let mut modes = report("conditional_modes", &document, rows());
+        modes.provenance.fit = fit("sha256:bb", None);
+        estimated.provenance.fit = fit("sha256:aa", None);
+        assert_eq!(
+            profile(
+                &document,
+                &[(&estimated, None), (&modes, None)],
+                &both,
+                None,
+                None
+            )
+            .unwrap_err(),
+            "the conditional_modes trace was evaluated at the fit sha256:bb and the \
+             typical_for_subject trace at the fit sha256:aa: a profile reads one fit"
+        );
+        // At the same estimates: drawn, the objective read from them unless the caller names it.
+        modes.provenance.fit = fit("sha256:aa", None);
+        let figure = profile(
+            &document,
+            &[(&estimated, None), (&modes, None)],
+            &both,
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            figure.provenance.objective.as_deref(),
+            Some("LaplaceContinuous")
+        );
+        // Two traces: no single request digest stands for the figure.
+        assert_eq!(figure.provenance.request_digest, None);
+        let traces = &figure.extensions[0].payload["traces"];
+        assert_eq!(traces[0]["curve"], "individual");
+        assert_eq!(traces[0]["fit"]["digest"], "sha256:aa");
+        assert_eq!(traces[0]["report_digest"], "sha256:report");
+        let named = profile(
+            &document,
+            &[(&estimated, None), (&modes, None)],
+            &both,
+            None,
+            Some("map(LaplaceContinuous)"),
+        )
+        .unwrap();
+        assert_eq!(
+            named.provenance.objective.as_deref(),
+            Some("map(LaplaceContinuous)")
+        );
+    }
+
+    #[test]
+    fn fitted_record_predictions_are_drawn_beside_the_curves_and_a_missing_one_is_counted() {
+        let document = two_bolus_subject();
+        let rows = || vec![row("a", 1.0, "after", None, Some(6.0), 0)];
+        let typical_trace = report("typical_for_subject", &document, rows());
+        let modes = report("conditional_modes", &document, rows());
+        let mut request = ProfileRequest::new(vec!["a".into()], Curve::ALL.to_vec());
+        request.record_predictions = true;
+        let report = diagnostics(
+            &["a"],
+            json!([
+                residual("a", 1.0, 1, None, Some(5.5), Some(6.2)),
+                residual("a", 3.0, 3, None, Some(8.0), None),
+            ]),
+        );
+        let figure = profile(
+            &document,
+            &[(&typical_trace, None), (&modes, None)],
+            &request,
+            Some((&report, None)),
+            None,
+        )
+        .unwrap();
+        assert!(
+            figure.problems(&[]).is_empty(),
+            "{:?}",
+            figure.problems(&[])
+        );
+        assert_eq!(
+            points_of(&figure, "IPRED at fitted records (conditional modes)"),
+            [(1.0, 6.2)]
+        );
+        assert_eq!(
+            points_of(&figure, "PRED at fitted records (random effects zero)"),
+            [(1.0, 5.5), (3.0, 8.0)]
+        );
+        assert!(figure
+            .notes
+            .contains(&"1 fitted records have no IPRED to draw".to_string()));
+        assert!(!figure.notes.iter().any(|n| n.contains("no PRED")));
+        // A subject the report does not have, and a report whose records are not these events'.
+        let elsewhere = diagnostics(&[], json!([]));
+        assert_eq!(
+            profile(
+                &document,
+                &[(&typical_trace, None), (&modes, None)],
+                &request,
+                Some((&elsewhere, None)),
+                None,
+            )
+            .unwrap_err(),
+            "subject `a` is not in the diagnostics report"
+        );
+        let at_a_dose = diagnostics(
+            &["a"],
+            json!([residual("a", 0.0, 0, None, Some(1.0), None)]),
+        );
+        let error = profile(
+            &document,
+            &[(&typical_trace, None), (&modes, None)],
+            &request,
+            Some((&at_a_dose, None)),
+            None,
+        )
+        .unwrap_err();
+        assert!(
+            error.starts_with(
+                "the diagnostics report's record at source row 0 of subject `a` is not an \
+                 observation-class record of the given events"
+            ),
+            "{error}"
+        );
+    }
+
+    /// Subjects `a` and `b`, each a dose then a PK and a PD observation at 1 and a PK one at 2.
+    fn two_endpoint_events() -> CanonicalEventDocument {
+        let mut records = Vec::new();
+        for (k, subject) in ["a", "b"].iter().enumerate() {
+            let r = 4 * k as u64;
+            let mut pk = record(subject, 1.0, r + 1, observed(5.0));
+            pk["endpoint"] = json!("PK");
+            let mut pd = record(subject, 1.0, r + 2, observed(2.0));
+            pd["endpoint"] = json!("PD");
+            let mut late = record(subject, 2.0, r + 3, observed(3.0));
+            late["endpoint"] = json!("PK");
+            records.extend([record(subject, 0.0, r, bolus(100.0)), pk, pd, late]);
+        }
+        events(Value::Array(records))
+    }
+
+    fn two_endpoint_trace(
+        document: &CanonicalEventDocument,
+        endpoints: &[&str],
+    ) -> OutputTraceReport {
+        let mut rows = Vec::new();
+        for subject in ["a", "b"] {
+            for (n, t) in [0.5, 1.5].iter().enumerate() {
+                let values: Vec<Value> = endpoints
+                    .iter()
+                    .map(|e| ok(&e.to_lowercase(), 10.0 * t))
+                    .collect();
+                rows.push(probe(subject, *t, n, Value::Array(values)));
+            }
+        }
+        let quantities: Vec<Value> = endpoints
+            .iter()
+            .map(|e| endpoint_quantity(&e.to_lowercase(), e))
+            .collect();
+        report_of(
+            "typical_for_subject",
+            document,
+            rows,
+            Value::Array(quantities),
+        )
+    }
+
+    #[test]
+    fn endpoints_are_panels_with_their_own_y_or_overlaid_and_records_of_no_curve_are_named() {
+        let document = two_endpoint_events();
+        let trace = two_endpoint_trace(&document, &["PK", "PD"]);
+        let traces = std::slice::from_ref(&trace);
+        // One subject: a panel per endpoint, each with its own y.
+        let figure = build(&document, traces, &typical(&["a"])).unwrap();
+        assert!(
+            figure.problems(&[]).is_empty(),
+            "{:?}",
+            figure.problems(&[])
+        );
+        match &figure.facet {
+            Some(Facet::Wrap {
+                variables, scales, ..
+            }) => {
+                assert_eq!(variables.len(), 1);
+                assert_eq!(variables[0].column, "endpoint");
+                assert_eq!(variables[0].levels, ["PK", "PD"]);
+                assert_eq!(*scales, FacetScales::FreeY);
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(figure.provenance.endpoint, None);
+        // Two subjects: subject by endpoint, a column per endpoint.
+        let figure = build(&document, traces, &typical(&["a", "b"])).unwrap();
+        match &figure.facet {
+            Some(Facet::Wrap {
+                variables, columns, ..
+            }) => {
+                let named: Vec<&str> = variables.iter().map(|v| v.column.as_str()).collect();
+                assert_eq!(named, ["subject", "endpoint"]);
+                assert_eq!(*columns, 2);
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(figure.panels().len(), 4);
+        // The endpoints overlaid in their own colours; never both groupings at once.
+        let mut overlay = typical(&["a"]);
+        overlay.endpoint_layout = GroupLayout::Overlay;
+        let figure = build(&document, traces, &overlay).unwrap();
+        assert!(figure.facet.is_none());
+        assert!(
+            matches!(&figure.fill, Some(ColorScale::Discrete { label, levels })
+            if label == "endpoint" && levels == &["PK", "PD"])
+        );
+        let mut both = typical(&["a", "b"]);
+        both.endpoint_layout = GroupLayout::Overlay;
+        both.subject_layout = GroupLayout::Overlay;
+        assert!(build(&document, traces, &both)
+            .unwrap_err()
+            .starts_with("the subjects and the endpoints cannot both be overlaid"));
+        // A declared endpoint: the other endpoint's records are counted, not drawn.
+        let mut pk = typical(&["a"]);
+        pk.endpoints = vec!["PK".into()];
+        pk.record_predictions = true;
+        let report = diagnostics(
+            &["a"],
+            json!([
+                residual("a", 1.0, 1, Some("PK"), Some(4.5), None),
+                residual("a", 1.0, 2, Some("PD"), Some(2.5), None),
+            ]),
+        );
+        let figure = profile(
+            &document,
+            &[(&trace, None)],
+            &pk,
+            Some((&report, None)),
+            None,
+        )
+        .unwrap();
+        assert!(figure.facet.is_none());
+        assert_eq!(points_of(&figure, "observed"), [(1.0, 5.0), (2.0, 3.0)]);
+        assert_eq!(
+            points_of(&figure, "PRED at fitted records (random effects zero)"),
+            [(1.0, 4.5)]
+        );
+        assert!(figure.notes.contains(
+            &"1 records of endpoint PD are not drawn: no curve of it was requested".to_string()
+        ));
+        assert_eq!(figure.provenance.endpoint.as_deref(), Some("PK"));
+        // Records of an endpoint no trace predicts, undeclared, are refused.
+        let pk_only = two_endpoint_trace(&document, &["PK"]);
+        assert_eq!(
+            build(&document, &[pk_only], &typical(&["a"])).unwrap_err(),
+            "subject `a` has records of endpoint `PD`, which the traces predict no curve of"
+        );
+        // A record naming no endpoint, beside curves of two.
+        let unnamed = events(json!([
+            record("a", 0.0, 0, bolus(100.0)),
+            record("a", 1.0, 1, observed(5.0)),
+        ]));
+        let trace = two_endpoint_trace(&unnamed, &["PK", "PD"]);
+        assert_eq!(
+            build(&unnamed, &[trace], &typical(&["a"])).unwrap_err(),
+            "the record at source row 1 of subject `a` names no endpoint, and the curves are of 2 \
+             endpoints"
+        );
+    }
+
+    #[test]
+    fn a_subject_a_trace_failed_is_named_in_its_own_panel_and_approximations_are_stated() {
+        let document = events(json!([
+            record("a", 0.0, 0, bolus(100.0)),
+            record("a", 1.0, 1, observed(6.0)),
+            record("b", 0.0, 2, bolus(100.0)),
+            record("b", 1.0, 3, observed(7.0)),
+        ]));
+        let mut trace = report(
+            "typical_for_subject",
+            &document,
+            vec![
+                row("a", 0.5, "after", None, Some(8.0), 0),
+                row("a", 1.0, "after", None, Some(6.0), 1),
+            ],
+        );
+        trace.failures = serde_json::from_value(
+            json!([{"subject": "b", "message": "the solver stopped at t = 0.2"}]),
+        )
+        .unwrap();
+        trace.failed_subjects = 1;
+        trace.provenance.approximations = vec!["series resampled at event times".into()];
+        let mut request = typical(&["a", "b"]);
+        request.mark_sampled_maximum = true;
+        let figure = build(&document, &[trace], &request).unwrap();
+        assert!(figure.notes.contains(
+            &"typical curve: subject `b` failed in the typical_for_subject trace: the solver \
+              stopped at t = 0.2"
+                .to_string()
+        ));
+        assert!(
+            figure
+                .notes
+                .iter()
+                .any(|n| n.starts_with("typical curve: endpoint_prediction")
+                    && n.ends_with("; approximations: series resampled at event times")),
+            "{:?}",
+            figure.notes
+        );
+        let notes: Vec<(Option<&str>, &str)> = figure
+            .panel_notes
+            .iter()
+            .map(|n| (n.panel.level_of("subject"), n.text.as_str()))
+            .collect();
+        assert_eq!(
+            notes,
+            [(Some("b"), "no typical curve for b: it failed in the trace")]
+        );
+        // Only the subject with a curve has a sampled maximum.
+        assert_eq!(
+            points_of(&figure, "sampled-grid maximum (not Cmax)"),
+            [(0.5, 8.0)]
+        );
+    }
+
+    #[test]
+    fn every_probe_without_a_value_is_counted_by_status_with_its_reasons_once() {
+        let document = two_bolus_subject();
+        let status = |s: &str, reason: Option<&str>| {
+            let mut v = json!({"id": "conc", "status": s});
+            if let Some(r) = reason {
+                v["reason"] = json!(r);
+            }
+            json!([v])
+        };
+        let rows = vec![
+            probe("a", 0.25, 0, json!([ok("conc", 9.0)])),
+            probe("a", 0.5, 1, status("non_finite", None)),
+            probe(
+                "a",
+                0.75,
+                2,
+                status("unavailable", Some("before the first record")),
+            ),
+            probe("a", 1.0, 3, status("failed", Some("the solver stopped"))),
+            probe("a", 1.25, 4, status("failed", Some("the solver stopped"))),
+            probe("a", 1.5, 5, json!([ok("conc", 5.0)])),
+        ];
+        let trace = report("typical_for_subject", &document, rows);
+        let figure = build(&document, &[trace], &typical(&["a"])).unwrap();
+        assert!(
+            figure.notes.contains(
+                &"typical curve: 4 of 6 probes have no value (2 failed, 1 non_finite, 1 \
+                  unavailable) and break the line: before the first record; the solver stopped"
+                    .to_string()
+            ),
+            "{:?}",
+            figure.notes
+        );
+        let layer = curve_layer(&figure, Curve::Typical);
+        let table = figure.table(layer.table.as_ref().unwrap()).unwrap();
+        let statuses: Vec<&str> = (0..table.rows())
+            .map(|r| table.column("status").unwrap().values.text_at(r).unwrap())
+            .collect();
+        assert_eq!(
+            statuses,
+            ["ok", "non_finite", "unavailable", "failed", "failed", "ok"]
+        );
+        // Without a reason, the note ends at the break.
+        let trace = report(
+            "typical_for_subject",
+            &document,
+            vec![
+                probe("a", 0.25, 0, json!([ok("conc", 9.0)])),
+                probe("a", 0.5, 1, status("non_finite", None)),
+            ],
+        );
+        let figure = build(&document, &[trace], &typical(&["a"])).unwrap();
+        assert!(figure.notes.contains(
+            &"typical curve: 1 of 2 probes have no value (1 non_finite) and break the line"
+                .to_string()
+        ));
+    }
+
+    #[test]
+    fn probes_at_one_time_and_side_keep_their_requested_order() {
+        let document = two_bolus_subject();
+        let rows = vec![
+            row("a", 0.5, "after", None, Some(8.0), 1),
+            row("a", 0.5, "after", None, Some(7.0), 0),
+            row("a", 0.25, "after", None, Some(9.0), 2),
+        ];
+        let trace = report("typical_for_subject", &document, rows);
+        let figure = build(&document, &[trace], &typical(&["a"])).unwrap();
+        let ys: Vec<Option<f64>> = curve_rows(&figure, Curve::Typical)
+            .iter()
+            .map(|r| r.1)
+            .collect();
+        assert_eq!(ys, [Some(9.0), Some(7.0), Some(8.0)]);
+    }
+
+    #[test]
+    fn a_monotone_x_quantity_places_observations_and_fitted_records_at_their_own_rows() {
+        let document = two_bolus_subject();
+        let with_effect = |mut row: Value, effect: Option<f64>| {
+            row["values"].as_array_mut().unwrap().push(match effect {
+                Some(e) => json!({"id": "effect", "status": "ok", "value": e, "unit": "ng/mL"}),
+                None => json!({"id": "effect", "status": "unavailable"}),
+            });
+            row
+        };
+        let rows = vec![
+            with_effect(row("a", 0.5, "after", None, Some(8.0), 0), Some(1.0)),
+            // The observation at row 1 has its own row: it is drawn at that row's x.
+            with_effect(
+                row("a", 1.0, "after", Some((1, "observed")), Some(6.1), 1),
+                Some(1.5),
+            ),
+            // A probe whose x did not evaluate breaks the line and is counted.
+            with_effect(row("a", 1.5, "after", None, Some(5.0), 2), None),
+        ];
+        let trace = report_of(
+            "typical_for_subject",
+            &document,
+            rows,
+            json!([
+                endpoint_quantity("conc", "DV"),
+                {"id": "effect", "source": {"kind": "individual_parameter", "parameter": "E"}}
+            ]),
+        );
+        let mut request = typical(&["a"]);
+        request.x = XAxis::Quantity {
+            id: "effect".into(),
+            path: XPath::Refuse,
+        };
+        request.record_predictions = true;
+        let report = diagnostics(
+            &["a"],
+            json!([
+                residual("a", 1.0, 1, None, Some(5.9), None),
+                residual("a", 3.0, 3, None, Some(8.8), None),
+            ]),
+        );
+        let figure = profile(
+            &document,
+            &[(&trace, None)],
+            &request,
+            Some((&report, None)),
+            None,
+        )
+        .unwrap();
+        assert_eq!(figure.x.label(), "effect");
+        assert_eq!(figure.x.unit(), Some("ng/mL"));
+        // The observation at row 3 has no row to read its x from: counted, not drawn.
+        assert_eq!(points_of(&figure, "observed"), [(1.5, 6.0)]);
+        assert_eq!(
+            points_of(&figure, "PRED at fitted records (random effects zero)"),
+            [(1.5, 5.9)]
+        );
+        let notes = figure.notes.join("\n");
+        for expected in [
+            "1 observation records have no trace row to read their x from and are not drawn",
+            "1 fitted records have no PRED to draw",
+            "typical curve: 1 of 3 probes have no value (1 without x) and break the line",
+            "each curve is monotone in `effect` within every segment; observations are placed at \
+             `effect` read from the typical_for_subject trace's row at their record",
+        ] {
+            assert!(notes.contains(expected), "{expected}\n{notes}");
+        }
+    }
+
+    #[test]
+    fn aggregate_records_are_drawn_at_their_summary_or_their_limit() {
+        let document = json!({
+            "schema_version": "mantra.events/v1alpha5",
+            "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+            "summary_statistics": [{"id": "n", "value": {"type": "numeric", "unit": "1",
+                "lower": 1.0}, "missingness": {"policy": "forbidden"}}],
+            "records": [
+                record("a", 0.0, 0, bolus(100.0)),
+                record("a", 1.0, 1, json!({"kind": "aggregate_observation", "value": 12.5,
+                    "statistics": {"n": 24.0}})),
+                record("a", 2.0, 2, json!({"kind": "aggregate_observation", "lloq": 0.1,
+                    "statistics": {"n": 16.0}})),
+            ],
+        });
+        let document = mantra_data::load_event_document(&serde_json::to_vec(&document).unwrap())
+            .unwrap()
+            .document;
+        let trace = report(
+            "typical_for_subject",
+            &document,
+            vec![row("a", 1.0, "after", None, Some(12.0), 0)],
+        );
+        let figure = build(&document, &[trace], &typical(&["a"])).unwrap();
+        let layer = &figure.layers[0];
+        assert_eq!(layer.role, SeriesRole::Aggregate);
+        assert_eq!(points_of(&figure, &layer.name), [(1.0, 12.5), (2.0, 0.1)]);
+        assert!(figure.notes.iter().any(|n| {
+            n
+            == "records of the selected subjects: 0 observed, 0 censored, 2 aggregate, 0 missing, \
+                0 excluded, 1 dose"
+        }));
+    }
+
+    #[test]
+    fn a_categorical_covariate_annotates_its_level_and_an_absent_value_is_said() {
+        let document = json!({
+            "schema_version": "mantra.events/v1alpha5",
+            "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+            "covariates": [{"id": "SEX", "value": {"type": "categorical",
+                "levels": ["MALE", "FEMALE"]}, "missingness": {"policy": "explicit_states",
+                "states": ["not_recorded"]}}],
+            "records": [
+                record("a", 0.0, 0, bolus(100.0)),
+                record("a", 0.0, 1, json!({"kind": "covariate_value", "covariate": "SEX",
+                    "value": "FEMALE"})),
+                record("a", 1.0, 2, observed(6.0)),
+                record("b", 0.0, 3, bolus(100.0)),
+                record("b", 0.0, 4, json!({"kind": "covariate_value", "covariate": "SEX",
+                    "missing": "not_recorded"})),
+                record("b", 1.0, 5, observed(7.0)),
+            ],
+        });
+        let document = mantra_data::load_event_document(&serde_json::to_vec(&document).unwrap())
+            .unwrap()
+            .document;
+        let rows = vec![
+            row("a", 0.5, "after", None, Some(8.0), 0),
+            row("b", 0.5, "after", None, Some(9.0), 0),
+        ];
+        let trace = report("typical_for_subject", &document, rows);
+        let mut request = typical(&["a", "b"]);
+        request.annotate = vec!["SEX".into()];
+        let figure = build(&document, &[trace], &request).unwrap();
+        let notes: Vec<(Option<&str>, &str)> = figure
+            .panel_notes
+            .iter()
+            .map(|n| (n.panel.level_of("subject"), n.text.as_str()))
+            .collect();
+        assert_eq!(
+            notes,
+            [
+                (Some("a"), "SEX = FEMALE"),
+                (Some("b"), "SEX: no declared value")
+            ]
+        );
+    }
+
+    #[test]
+    fn a_number_is_written_without_trailing_zeros_and_never_as_negative_zero() {
+        assert_eq!(format_number(84.0), "84");
+        assert_eq!(format_number(61.5), "61.5");
+        assert_eq!(format_number(-0.25), "-0.25");
+        assert_eq!(format_number(0.0), "0");
+        assert_eq!(format_number(1e-9), "0");
+        assert_eq!(format_number(-1e-9), "0");
+        assert_eq!(format_number(1.0 / 3.0), "0.333333");
     }
 }

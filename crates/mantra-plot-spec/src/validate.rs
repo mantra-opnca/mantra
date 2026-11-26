@@ -31,11 +31,11 @@ fn required(geom: &Geom) -> &'static [&'static str] {
         }
         Geom::Tick => &["x", "y"],
         Geom::Ribbon => &["x", "ymin", "ymax"],
-        Geom::ErrorBar => &[],
+        // A reference line reads no table, so it is never asked.
+        Geom::ErrorBar | Geom::Reference { .. } => &[],
         Geom::Rect => &["xmin", "xmax", "ymin", "ymax"],
         Geom::Segment => &["x", "y", "xend", "yend"],
         Geom::Text => &["x", "y", "label"],
-        Geom::Reference { .. } => &[],
         Geom::Polygon => &["x", "y"],
         Geom::Field { .. } => &["x", "y", "fill"],
     }
