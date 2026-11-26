@@ -89,8 +89,9 @@ pub enum ModelCommand {
         /// The characters a text map may use; `ascii` is 7-bit.
         #[arg(long, default_value = "ascii", value_parser = ["ascii", "unicode"])]
         charset: String,
-        /// The width a text map's matrix must fit in; a wider one is printed as a coordinate
-        /// list of the same relations.
+        /// The width a text map's matrix must fit in; a wider one is printed in tiles of whole
+        /// columns in matrix order, or, where not even one column fits, as a coordinate list of
+        /// the same relations.
         #[arg(long, default_value_t = 100)]
         width: usize,
     },
