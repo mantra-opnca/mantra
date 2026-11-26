@@ -2149,6 +2149,8 @@ validation-serial:
     python3 validation/scripts/vpc_derived_evidence.py .
     python3 validation/scripts/nca_check_evidence.py .
     python3 validation/scripts/plotsets_evidence.py .
+    python3 validation/scripts/observation_profiles_evidence.py .
+    python3 validation/scripts/verify_observation_profiles.py .
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/check_denominator_conservation.py .
@@ -2171,6 +2173,16 @@ plotsets-evidence:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/plotsets_evidence.py .
     python3 validation/scripts/render_plotsets.py .
+
+# Observation–prediction profile evidence (issue #327, validation/observation_profiles/README.md): a
+# sparse oral fit's individual and typical output traces against its diagnostics, the event, endpoint,
+# occasion, series and failing-subject fixtures, the refusals, and their figures. A few seconds; part of
+# `just validation`.
+observation-profiles-evidence:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/observation_profiles_evidence.py .
+    python3 validation/scripts/verify_observation_profiles.py .
+    python3 validation/scripts/render_observation_profiles.py .
 
 # Visual predictive check evidence (issue #87, validation/vpc/README.md): the continuous checks of a
 # fitted model, the categorical and Kaplan-Meier checks, and the derived-metric and responder checks,

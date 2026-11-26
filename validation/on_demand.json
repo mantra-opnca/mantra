@@ -808,6 +808,9 @@
   "plateau-rule-study": {
    "class": "heavy"
   },
+  "observation-profiles-evidence": {
+   "class": "core"
+  },
   "plotsets-evidence": {
    "class": "core"
   },

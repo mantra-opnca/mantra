@@ -1,0 +1,317 @@
+{
+  "schema_version": "mantra.validation/observation-profiles/v1",
+  "record_tolerance": 1e-09,
+  "sparse_oral": {
+    "subjects": [
+      "simple-01",
+      "simple-02"
+    ],
+    "bundle_artifacts": [
+      "output-trace-request.json",
+      "output-traces.json",
+      "output-trace-request-2.json",
+      "output-traces-2.json"
+    ],
+    "agreement": {
+      "individual": {
+        "records": 34,
+        "max_relative_gap": 3.727338956586585e-15,
+        "against": "IPRED"
+      },
+      "typical": {
+        "records": 34,
+        "max_relative_gap": 3.6111785851066e-15,
+        "against": "PRED"
+      }
+    },
+    "peaks": [
+      {
+        "subject": "simple-01",
+        "grid_maximum": 2.856161055015282,
+        "grid_maximum_time": 2.2,
+        "observation_before": 0.25,
+        "observation_after": 8.0,
+        "largest_record_ipred": 1.1973542320311779,
+        "grid_step": 0.2
+      },
+      {
+        "subject": "simple-02",
+        "grid_maximum": 2.9780982817080144,
+        "grid_maximum_time": 2.6,
+        "observation_before": 0.25,
+        "observation_after": 8.0,
+        "largest_record_ipred": 2.7256439376101045,
+        "grid_step": 0.2
+      }
+    ],
+    "marked_maxima": [
+      {
+        "subject": "simple-01",
+        "x": 2.2,
+        "y": 2.856161055015282,
+        "context": "individual",
+        "label": "simple-01 individual sampled-grid maximum 2.856161 at 2.2 (after); not Cmax"
+      },
+      {
+        "subject": "simple-02",
+        "x": 2.6,
+        "y": 2.9780982817080144,
+        "context": "individual",
+        "label": "simple-02 individual sampled-grid maximum 2.978098 at 2.6 (after); not Cmax"
+      },
+      {
+        "subject": "simple-01",
+        "x": 2.0,
+        "y": 3.687950163326601,
+        "context": "typical",
+        "label": "simple-01 typical sampled-grid maximum 3.68795 at 2 (after); not Cmax"
+      },
+      {
+        "subject": "simple-02",
+        "x": 2.0,
+        "y": 3.687950163326601,
+        "context": "typical",
+        "label": "simple-02 typical sampled-grid maximum 3.68795 at 2 (after); not Cmax"
+      }
+    ],
+    "layers": {
+      "observed": "observed",
+      "censored": "censored",
+      "excluded": "excluded",
+      "IPRED at fitted records (conditional modes)": "predicted",
+      "PRED at fitted records (random effects zero)": "population_predicted",
+      "individual curve (conditional_modes trace)": "predicted",
+      "typical curve (typical_for_subject trace)": "population_predicted",
+      "sampled-grid maximum (not Cmax)": "other"
+    },
+    "notes": [
+      "records of the selected subjects: 7 observed, 1 censored, 0 aggregate, 1 missing, 1 excluded, 2 dose",
+      "1 missing records have no value and are not drawn",
+      "individual curve: endpoint_prediction of a conditional_modes trace (request 6a25dde86727), 362 time probes on [0, 36] and 14 event-row probes over 2 subject(s), 4 segment(s)",
+      "typical curve: endpoint_prediction of a typical_for_subject trace (request 1b34c9d9a6e7), 362 time probes on [0, 36] and 14 event-row probes over 2 subject(s), 4 segment(s)",
+      "curves are sampled residual-free model evaluations (output traces), joined only within segments that end at every dose, infusion change, reset, series or covariate event and occasion change; a smooth line is a dense sample, not a continuous guarantee, and neither curve is a stochastic simulation or an uncertainty band",
+      "a sampled-grid maximum is the largest probe value of its curve: the true maximum may lie between probes, and it is not Cmax"
+    ],
+    "probe_rows_drawn": 376,
+    "probe_rows_requested": 376,
+    "record_rows": {
+      "observed": 7,
+      "censored": 1,
+      "excluded": 1
+    },
+    "same_as_bundle_figure": true,
+    "outputs_fit_rows_equal_bundle": true,
+    "outputs_fit_threads_invariant": true,
+    "outputs_fit_names_fit": {
+      "objective": "LaplaceContinuous",
+      "has_bundle_id": true,
+      "has_digest": true
+    },
+    "objective": "LaplaceContinuous",
+    "model_hash_is_fitted": true
+  },
+  "events": {
+    "volume": 20.0,
+    "sides": [
+      {
+        "source_row": 0,
+        "kind": "dose",
+        "time": 0.0,
+        "before": 0.0,
+        "after": 5.0,
+        "jump": 5.0,
+        "expected_jump": 5.0,
+        "reset_to_zero": false
+      },
+      {
+        "source_row": 3,
+        "kind": "dose",
+        "time": 4.0,
+        "before": 2.2466448205861065,
+        "after": 2.2466448205861065,
+        "jump": 0.0,
+        "expected_jump": 0.0,
+        "reset_to_zero": false
+      },
+      {
+        "source_row": 6,
+        "kind": "reset",
+        "time": 10.0,
+        "before": 2.5283608187458055,
+        "after": 0.0,
+        "jump": -2.5283608187458055,
+        "expected_jump": null,
+        "reset_to_zero": true
+      },
+      {
+        "source_row": 8,
+        "kind": "dose",
+        "time": 12.0,
+        "before": 0.0,
+        "after": 2.5,
+        "jump": 2.5,
+        "expected_jump": 2.5,
+        "reset_to_zero": false
+      },
+      {
+        "source_row": 9,
+        "kind": "dose",
+        "time": 12.0,
+        "before": 2.5,
+        "after": 5.0,
+        "jump": 2.5,
+        "expected_jump": 2.5,
+        "reset_to_zero": false
+      },
+      {
+        "source_row": 11,
+        "kind": "dose",
+        "time": 16.0,
+        "before": 2.2466448205861083,
+        "after": 2.2466448205861083,
+        "jump": 0.0,
+        "expected_jump": 0.0,
+        "reset_to_zero": false
+      }
+    ],
+    "crossing_groups": {
+      "individual": 0,
+      "typical": 0
+    },
+    "segments": {
+      "individual": 7,
+      "typical": 7
+    },
+    "boundary_times": [
+      0.0,
+      4.0,
+      10.0,
+      12.0,
+      16.0
+    ],
+    "record_counts": {
+      "dose": 5,
+      "observation": 8,
+      "reset": 1
+    },
+    "notes": [
+      "records of the selected subjects: 8 observed, 0 censored, 0 aggregate, 0 missing, 0 excluded, 5 dose",
+      "individual curve: endpoint_prediction of a conditional_modes trace (request e14651cae2b3), 241 time probes on [0, 24] and 20 event-row probes over 1 subject(s), 7 segment(s)",
+      "typical curve: endpoint_prediction of a typical_for_subject trace (request 8e0056b32cba), 241 time probes on [0, 24] and 20 event-row probes over 1 subject(s), 7 segment(s)",
+      "curves are sampled residual-free model evaluations (output traces), joined only within segments that end at every dose, infusion change, reset, series or covariate event and occasion change; a smooth line is a dense sample, not a continuous guarantee, and neither curve is a stochastic simulation or an uncertainty band"
+    ],
+    "observations_drawn": 8
+  },
+  "multi_endpoint": {
+    "subjects": [
+      "subject-01",
+      "subject-02"
+    ],
+    "facet": {
+      "kind": "wrap",
+      "variables": [
+        {
+          "column": "subject",
+          "label": "subject",
+          "levels": [
+            "subject-01",
+            "subject-02"
+          ]
+        },
+        {
+          "column": "endpoint",
+          "label": "endpoint",
+          "levels": [
+            "DV_Parent",
+            "DV_Metabolite"
+          ]
+        }
+      ],
+      "columns": 2,
+      "scales": "free_y"
+    },
+    "groups_with_one_subject_and_endpoint": true,
+    "endpoints": [
+      "DV_Metabolite",
+      "DV_Parent"
+    ],
+    "y_unit": "mg",
+    "x_unit": "h",
+    "layer_names": [
+      "observed",
+      "typical curve (typical_for_subject trace)"
+    ],
+    "refusal_nonmonotone_x": "`parent` is not monotone along the typical curve of subject `subject-01`, endpoint `DV_Metabolite`: a prediction curve against it would not be single-valued; draw it as a path in time order or as points",
+    "refusal_double_overlay": "the subjects and the endpoints cannot both be overlaid: the colours show one of them; draw the other in panels",
+    "path_note": "each curve is a path in time order against `parent`, not a function of it"
+  },
+  "occasion": {
+    "subject": "iov-lumped-rq-a-001",
+    "occasions": [
+      0,
+      1,
+      2
+    ],
+    "occasion_change_times": [
+      24.0,
+      48.0
+    ],
+    "crossing_groups": 0,
+    "segments": 4
+  },
+  "covariate": {
+    "subject": "tv-001",
+    "series_times": [
+      6.1
+    ],
+    "cl_before": 3.1835746305955244,
+    "cl_after": 3.439021787826134,
+    "crossing_groups": 0,
+    "refusal_annotate_series": "`WT` is a time-varying series: it is read through its declared mapping as an evaluated trace quantity (an individual parameter or expression), never annotated as one value"
+  },
+  "failure": {
+    "failed_subjects": [
+      "subject-13"
+    ],
+    "trace_failed_subjects": 1,
+    "trace_failed_rows": 101,
+    "trace_requested_rows": 1505,
+    "failed_rows_in_table": 303,
+    "failed_rows_with_value": 0,
+    "failed_subject_rows_in_trace": 303,
+    "notes": [
+      "individual curve: 303 of 654 probes have no value (303 failed) and break the line: validation error: the supplied evaluation has no converged record for subject subject-13",
+      "individual curve: subject `subject-13` failed in the conditional_modes trace: validation error: the supplied evaluation has no converged record for subject subject-13"
+    ],
+    "panel_notes": [
+      "no individual curve for subject-13: it failed in the trace"
+    ],
+    "panels_naming_the_failure": 3
+  },
+  "refusals": {
+    "model": "the diagnostics report is of model e9f7b43d136dcae754d412f769e843b426fc3649c17fa97288bbd80091cd2dec and the traces of model cf53c3d1587057d57651e752733f8d528290622cca4400dbe04e0700715c3187: a fit's diagnostics and its traces are of its fitted model",
+    "events": "the conditional_modes trace was evaluated on events 93e61a135213844366d23b6f7d09492b9a2890763427b7bca23f7ca24aa20bff, not the given events (bfadb9387ea31f1d28a81450c576ef534b6848a4d2f9666f15e7b5fcb6966d94)",
+    "subject": "subject `simple-99` has no record in the events",
+    "endpoint": "the conditional_modes trace predicts no endpoint `PD` (it predicts DV)",
+    "missing_curve": "the individual curve was requested and no conditional_modes trace was given: a missing curve is never replaced by the other",
+    "record_source_option": "--trace is read with `--curve-source trace`; the record source draws the diagnostics report's predictions at its records",
+    "context_from_another_fit": "the conditional_modes trace is of model cf53c3d1587057d57651e752733f8d528290622cca4400dbe04e0700715c3187 and the typical_for_subject trace of model 9d7c4abb03a4089ba0c5ecde5ed53456b975cb03f9d7c04b23be2c8124118482"
+  },
+  "default_unchanged": true,
+  "plotset": {
+    "valid": true,
+    "outcome": "written",
+    "same_drawing": true
+  },
+  "figures": [
+    "covariate",
+    "events",
+    "failure",
+    "multi_endpoint",
+    "multi_endpoint_path",
+    "occasion",
+    "sparse_oral"
+  ],
+  "head": "df82214e07c4bcfc24908e840b23af281f17fdf1",
+  "working_tree_dirty": true
+}
