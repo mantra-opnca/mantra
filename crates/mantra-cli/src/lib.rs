@@ -8757,14 +8757,14 @@ fn run(
                     };
                     builder = builder
                         .with_artifact(
-                            &format!("output-trace-request{suffix}"),
-                            &format!("output-trace-request{suffix}.json"),
+                            format!("output-trace-request{suffix}"),
+                            format!("output-trace-request{suffix}.json"),
                             "output_trace_request",
                             serde_json::to_vec_pretty(request)?,
                         )
                         .with_artifact(
-                            &format!("output-traces{suffix}"),
-                            &format!("output-traces{suffix}.json"),
+                            format!("output-traces{suffix}"),
+                            format!("output-traces{suffix}.json"),
                             "output_trace_report",
                             serde_json::to_vec_pretty(report)?,
                         );
