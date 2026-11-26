@@ -347,6 +347,7 @@ pub fn compute_output_traces(
             solver: inputs.solver,
             threads: inputs.threads,
             approximations: approximations(plan, request),
+            fit: None,
         },
         rows,
         subject_values,
@@ -1320,6 +1321,11 @@ fn validate_schedule(schedule: &TraceSchedule, plan: &ExecutableModelPlan) -> Re
             }
             Ok(())
         }
+        TraceSchedule::Grid {
+            start, end, step, ..
+        } => TraceSchedule::grid_times(*start, *end, *step)
+            .map(|_| ())
+            .map_err(validation),
         TraceSchedule::Union { schedules } => {
             if schedules.is_empty() {
                 return Err(validation("a union schedule needs at least one member"));
@@ -1334,7 +1340,7 @@ fn validate_schedule(schedule: &TraceSchedule, plan: &ExecutableModelPlan) -> Re
 fn schedule_has_events(schedule: &TraceSchedule) -> bool {
     match schedule {
         TraceSchedule::Events { .. } => true,
-        TraceSchedule::Times { .. } => false,
+        TraceSchedule::Times { .. } | TraceSchedule::Grid { .. } => false,
         TraceSchedule::Union { schedules } => schedules.iter().any(schedule_has_events),
     }
 }
@@ -1455,6 +1461,23 @@ fn expand_schedule(subject: &SubjectEvents, schedule: &TraceSchedule) -> Result<
     Ok(specs)
 }
 
+fn push_times(values: &[f64], side: Side, out: &mut Vec<RowSpec>) {
+    for &time in values {
+        out.push(RowSpec {
+            requested_row: 0,
+            origin: RowOrigin::Time,
+            time,
+            side,
+            anchor: None,
+            key: None,
+            source_row: None,
+            order: None,
+            event_kind: None,
+            endpoint: None,
+        });
+    }
+}
+
 fn expand_into(records: &[EventRecord], schedule: &TraceSchedule, out: &mut Vec<RowSpec>) {
     match schedule {
         TraceSchedule::Events {
@@ -1491,22 +1514,18 @@ fn expand_into(records: &[EventRecord], schedule: &TraceSchedule, out: &mut Vec<
                 }
             }
         }
-        TraceSchedule::Times { values, event_side } => {
-            for &time in values {
-                out.push(RowSpec {
-                    requested_row: 0,
-                    origin: RowOrigin::Time,
-                    time,
-                    side: *event_side,
-                    anchor: None,
-                    key: None,
-                    source_row: None,
-                    order: None,
-                    event_kind: None,
-                    endpoint: None,
-                });
-            }
-        }
+        TraceSchedule::Times { values, event_side } => push_times(values, *event_side, out),
+        TraceSchedule::Grid {
+            start,
+            end,
+            step,
+            event_side,
+        } => push_times(
+            // Validated before any subject is expanded.
+            &TraceSchedule::grid_times(*start, *end, *step).unwrap_or_default(),
+            *event_side,
+            out,
+        ),
         TraceSchedule::Union { schedules } => {
             for member in schedules {
                 expand_into(records, member, out);

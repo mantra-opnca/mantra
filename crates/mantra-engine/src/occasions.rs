@@ -482,13 +482,17 @@ pub fn build_subject_schedule(
     // invoking the policy (a covariate value was once counted, which refused a `reject` model whose
     // covariate records were ordered before the first dose; found under issue #300).
     let first_trigger = triggers.first().map(|(index, _)| *index);
-    // A state start (issue #303) is neither: it says where the state begins.
+    // A state start (issue #303) is neither: it says where the state begins. Nor is an output
+    // trace's probe (issue #327): it reads the state where it stands and is never a record, so a
+    // probe before the first dose joins the first occasion instead of opening one of its own (it
+    // once gave the trace one more occasion group than the evaluation it read its modes from).
     let needs_occasion = |record: &mantra_data::EventRecord| {
         !matches!(
             record.event,
             EventKind::SeriesEvent { .. }
                 | EventKind::CovariateValue { .. }
                 | EventKind::StateStart
+                | EventKind::AnalysisProbe { .. }
         )
     };
     let pre_boundary_rows: Vec<usize> = subject
@@ -2235,6 +2239,32 @@ mod tests {
             &covariate_first,
         )
         .unwrap();
+        assert_eq!(schedule.record_group, [0, 0, 0]);
+
+        // So does an output trace's probe before the first dose (issue #327): under own_occasion
+        // it opened a group of its own, one more than the evaluation without probes had.
+        let probe_first = subject(vec![
+            record(
+                0,
+                0.0,
+                Some(i32::MIN),
+                EventKind::AnalysisProbe {
+                    side: mantra_data::AnalysisProbeSide::Before,
+                },
+            ),
+            record(1, 0.0, Some(0), dose(Iv, None)),
+            record(2, 1.0, None, observed()),
+        ]);
+        let schedule = build_subject_schedule(
+            &rule(
+                every_dose(),
+                OccasionSharing::Independent,
+                PreBoundaryPolicy::OwnOccasion,
+            ),
+            &probe_first,
+        )
+        .unwrap();
+        assert_eq!(schedule.group_count(), 1);
         assert_eq!(schedule.record_group, [0, 0, 0]);
 
         let no_trigger = subject(vec![record(0, 0.0, None, observed())]);

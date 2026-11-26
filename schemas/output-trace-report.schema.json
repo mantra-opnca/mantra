@@ -93,6 +93,33 @@
       },
       "type": "object"
     },
+    "FittedEstimates": {
+      "additionalProperties": false,
+      "description": "The fit a simulation's package took its values from: the estimates' digest, and the run\nbundle they were read from where they came from one.",
+      "properties": {
+        "bundle_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "digest": {
+          "description": "`sha256:<hex>` of the estimates file's bytes.",
+          "type": "string"
+        },
+        "objective": {
+          "description": "The objective the estimates are of.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "digest"
+      ],
+      "type": "object"
+    },
     "GenericOdeBackendChoice": {
       "description": "Which backend executes a `generic_ode` component (issue #139); see\n[`GenericOdeSolverPolicy::backend`].",
       "oneOf": [
@@ -564,6 +591,17 @@
             "string",
             "null"
           ]
+        },
+        "fit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FittedEstimates"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The fit whose estimates (and, under `conditional_modes`, whose modes) the trace was\nevaluated at, where `mantra outputs --fit` read one (issue #327). A trace a fit wrote into\nits own bundle names none: the bundle is its identity."
         },
         "solver": {
           "$ref": "#/$defs/GenericOdeSolverPolicy"
@@ -1353,6 +1391,38 @@
           "required": [
             "kind",
             "values",
+            "event_side"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A bounded regular grid (issue #327): `start + i * step` for `i = 0, 1, ...` while it is at\nmost `end` (each time computed from `i`, never accumulated), at most [`MAX_GRID_TIMES`]\nof them; read as `times` with the same `event_side`.",
+          "properties": {
+            "end": {
+              "format": "double",
+              "type": "number"
+            },
+            "event_side": {
+              "$ref": "#/$defs/Side"
+            },
+            "kind": {
+              "const": "grid",
+              "type": "string"
+            },
+            "start": {
+              "format": "double",
+              "type": "number"
+            },
+            "step": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "start",
+            "end",
+            "step",
             "event_side"
           ],
           "type": "object"

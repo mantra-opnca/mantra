@@ -996,6 +996,38 @@
           "type": "object"
         },
         {
+          "description": "A bounded regular grid (issue #327): `start + i * step` for `i = 0, 1, ...` while it is at\nmost `end` (each time computed from `i`, never accumulated), at most [`MAX_GRID_TIMES`]\nof them; read as `times` with the same `event_side`.",
+          "properties": {
+            "end": {
+              "format": "double",
+              "type": "number"
+            },
+            "event_side": {
+              "$ref": "#/$defs/Side"
+            },
+            "kind": {
+              "const": "grid",
+              "type": "string"
+            },
+            "start": {
+              "format": "double",
+              "type": "number"
+            },
+            "step": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "start",
+            "end",
+            "step",
+            "event_side"
+          ],
+          "type": "object"
+        },
+        {
           "description": "Stable concatenation of schedules; every requested row identity is kept.",
           "properties": {
             "kind": {
