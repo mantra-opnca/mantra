@@ -5,6 +5,7 @@ mod affine_state;
 pub mod binary_scale;
 pub mod clock_switches;
 pub mod clocks;
+pub mod scaled;
 pub use affine_state::{
     AffineStateAnalysis, AffineStateForm, AffineStateSummary, NotAffine, NotAffineReason,
 };
