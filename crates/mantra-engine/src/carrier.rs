@@ -180,7 +180,7 @@ pub(crate) fn lower_dose_context<C: SecondOrderCarrier>(
 }
 
 /// One prediction of a second-order pass with its gradient and Hessian in the pass's coordinate.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub(crate) struct SecondOrderPrediction {
     pub prediction: Prediction,
     pub gradient: Vec<f64>,
@@ -188,6 +188,21 @@ pub(crate) struct SecondOrderPrediction {
     /// `(exponent, unit value)` where the pass ran over the log-space carrier (issue #357): the
     /// prediction is `2^exponent * unit`, and `gradient`/`hessian` are the unit's.
     pub binary_units: Option<(i64, f64)>,
+}
+
+/// The derived rendering, `binary_units` left out where it is `None` (issue #357), as
+/// `PredictionJointSecondOrderSensitivity`'s.
+impl std::fmt::Debug for SecondOrderPrediction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut row = f.debug_struct("SecondOrderPrediction");
+        row.field("prediction", &self.prediction)
+            .field("gradient", &self.gradient)
+            .field("hessian", &self.hessian);
+        if let Some(units) = &self.binary_units {
+            row.field("binary_units", units);
+        }
+        row.finish()
+    }
 }
 
 /// A closed-form kernel's second-order pass over one subject, seeded and ready to run over any

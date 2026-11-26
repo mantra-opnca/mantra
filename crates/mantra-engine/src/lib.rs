@@ -3921,7 +3921,7 @@ pub fn simulate_subject_with_second_order_sensitivities(
 /// event-propagation kernel `simulate_subject_with_second_order_sensitivities` uses. The
 /// population-level (issue #25) extension of `PredictionSecondOrderSensitivity`, which treats
 /// fixed effects as constants.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct PredictionJointSecondOrderSensitivity {
     pub prediction: Prediction,
     pub gradient: Vec<f64>,
@@ -3930,6 +3930,22 @@ pub struct PredictionJointSecondOrderSensitivity {
     /// prediction is `2^exponent * unit` (`prediction.prediction` is that number rounded to
     /// `f64`, possibly zero), and `gradient`/`hessian` are the unit's. `None` for every other pass.
     pub binary_units: Option<(i64, f64)>,
+}
+
+/// The derived rendering, with `binary_units` left out where it is `None`: every pass but the
+/// log-space rerun (issue #357) prints what it printed before the field existed, which the
+/// golden files' digests read.
+impl std::fmt::Debug for PredictionJointSecondOrderSensitivity {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut row = f.debug_struct("PredictionJointSecondOrderSensitivity");
+        row.field("prediction", &self.prediction)
+            .field("gradient", &self.gradient)
+            .field("hessian", &self.hessian);
+        if let Some(units) = &self.binary_units {
+            row.field("binary_units", units);
+        }
+        row.finish()
+    }
 }
 
 impl From<SecondOrderPrediction> for PredictionJointSecondOrderSensitivity {
