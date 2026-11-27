@@ -275,3 +275,28 @@ fn every_broken_token_of_a_theme_is_named() {
     // A lifecycle state the marks do not know draws none.
     assert_eq!(theme.watermark.lifecycle.of("archived"), None);
 }
+
+/// The rule for strokes coloured by a continuous value (issue #360): a continuous palette's end is
+/// near the panel colour, so such a stroke is cased in the axis ink, which every built-in theme
+/// holds at 3:1 against its panel.
+#[test]
+fn the_ink_that_cases_a_stroke_coloured_by_value_stands_out_where_a_palette_end_does_not() {
+    for name in Theme::BUILT_IN {
+        let t = Theme::built_in(name).unwrap();
+        let panel = &t.colors.panel;
+        let c = contrast(&t.colors.axis, panel);
+        assert!(
+            c >= 3.0,
+            "{name}: casing ink {} on {panel} is {c:.2}:1",
+            t.colors.axis
+        );
+    }
+    let light = Theme::light();
+    let pale = contrast(&light.palette.sequential[0], &light.colors.panel);
+    assert!(
+        pale < 1.5,
+        "the light sequential palette's low end is {pale:.2}:1 on the panel"
+    );
+    let middle = &light.palette.diverging[light.palette.diverging.len() / 2];
+    assert!(contrast(middle, &light.colors.panel) < 1.5);
+}

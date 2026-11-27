@@ -993,6 +993,28 @@ pub struct Figure {
     /// The scale of any layer's `fill` aesthetic.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill: Option<ColorScale>,
+    /// How the panels' sides are proportioned (issue #360); absent sizes x and y each to the
+    /// space they have.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aspect: Option<Aspect>,
+}
+
+/// A declared proportion between a panel's axes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Aspect {
+    /// One unit of x's plotted coordinate is drawn the same length as one unit of y's (after
+    /// each axis's transform, which must be the same): a circle in data space is drawn as a
+    /// circle. The panels shrink along one side to hold it; the data range is never widened.
+    Equal,
+}
+
+impl Aspect {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Equal => "equal",
+        }
+    }
 }
 
 impl Figure {
@@ -1012,6 +1034,7 @@ impl Figure {
             provenance: Provenance::default(),
             extensions: Vec::new(),
             fill: None,
+            aspect: None,
         }
     }
 

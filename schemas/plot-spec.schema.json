@@ -34,6 +34,16 @@
       ],
       "type": "object"
     },
+    "Aspect": {
+      "description": "A declared proportion between a panel's axes.",
+      "oneOf": [
+        {
+          "const": "equal",
+          "description": "One unit of x's plotted coordinate is drawn the same length as one unit of y's (after\neach axis's transform, which must be the same): a circle in data space is drawn as a\ncircle. The panels shrink along one side to hold it; the data range is never widened.",
+          "type": "string"
+        }
+      ]
+    },
     "BuilderId": {
       "additionalProperties": false,
       "description": "The builder that wrote a figure.",
@@ -1508,6 +1518,17 @@
         "$ref": "#/$defs/Annotation"
       },
       "type": "array"
+    },
+    "aspect": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Aspect"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "How the panels' sides are proportioned (issue #360); absent sizes x and y each to the\nspace they have."
     },
     "extensions": {
       "items": {

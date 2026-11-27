@@ -227,3 +227,21 @@ fn a_bar_layer_makes_a_bar_chart_and_lines_alone_a_line_chart() {
     f.push_reference("h", ReferenceLine::Horizontal { y: 3.0 });
     assert_eq!(f.flatten(&PanelKey::default()).kind, PlotKind::Line);
 }
+
+#[test]
+fn a_declared_aspect_is_said_not_kept_in_the_flat_view() {
+    let mut f = figure();
+    assert!(!f
+        .flatten(&PanelKey::default())
+        .notes
+        .iter()
+        .any(|n| n.contains("aspect")));
+    f.aspect = Some(Aspect::Equal);
+    let notes = f.flatten(&PanelKey::default()).notes;
+    assert!(
+        notes.contains(
+            &"the `equal` aspect is not kept in this view; render it as SVG or PNG".to_string()
+        ),
+        "{notes:?}"
+    );
+}

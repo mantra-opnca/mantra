@@ -447,3 +447,68 @@ fn only_a_polygon_with_a_mapped_fill_tiles_and_a_polygon_maps_both_positions() {
     figure.layers[0].mapping.y = None;
     only(&figure, "layers[0].mapping.y: a polygon layer maps `y`");
 }
+
+#[test]
+fn an_equal_aspect_needs_two_continuous_scales_on_one_transform_and_fixed_facets() {
+    let mut figure = small();
+    figure.aspect = Some(Aspect::Equal);
+    assert!(messages(&figure).is_empty(), "{:?}", messages(&figure));
+
+    let mut discrete = figure.clone();
+    discrete.y = Scale::Discrete {
+        label: "y".into(),
+        levels: vec!["a".into()],
+    };
+    assert!(messages(&discrete)
+        .contains(&"aspect: an `equal` aspect needs continuous scales; y is discrete".to_string()));
+
+    let mut mixed = figure.clone();
+    mixed.x = Scale::continuous("x").with_transform(Transform::Log10);
+    only(
+        &mixed,
+        "aspect: an `equal` aspect holds a unit of x to a unit of y; x is on a log10 scale and y on a linear one",
+    );
+    let mut both_log = mixed.clone();
+    both_log.y = Scale::continuous("y").with_transform(Transform::Log10);
+    assert!(messages(&both_log).is_empty(), "{:?}", messages(&both_log));
+
+    let mut faceted = categorical();
+    faceted.aspect = Some(Aspect::Equal);
+    for (scales, refused) in [
+        (FacetScales::Fixed, false),
+        (FacetScales::FreeX, true),
+        (FacetScales::FreeY, true),
+        (FacetScales::Free, true),
+    ] {
+        faceted.facet = Some(Facet::Wrap {
+            variables: vec![FacetVariable {
+                column: "group".into(),
+                label: "group".into(),
+                levels: vec!["a".into(), "b".into()],
+            }],
+            columns: 2,
+            scales,
+            empty: EmptyPanels::Show,
+        });
+        let expected = "aspect: an `equal` aspect needs one domain in every panel; the facet's scales are free";
+        assert_eq!(
+            messages(&faceted).contains(&expected.to_string()),
+            refused,
+            "{scales:?}"
+        );
+    }
+}
+
+#[test]
+fn an_undeclared_aspect_is_not_written_and_a_declared_one_round_trips_into_the_digest() {
+    let figure = small();
+    let json = serde_json::to_string(&figure).unwrap();
+    assert!(!json.contains("aspect"));
+    let mut declared = figure.clone();
+    declared.aspect = Some(Aspect::Equal);
+    let json = serde_json::to_string(&declared).unwrap();
+    assert!(json.contains(r#""aspect":"equal""#), "{json}");
+    let back: Figure = serde_json::from_str(&json).unwrap();
+    assert_eq!(back, declared);
+    assert_ne!(declared.digest(), figure.digest());
+}

@@ -283,6 +283,13 @@ impl Figure {
             );
             return spec;
         }
+        // A character grid cannot hold a declared aspect: said, never implied.
+        if let Some(aspect) = self.aspect {
+            spec.notes.push(format!(
+                "the `{}` aspect is not kept in this view; render it as SVG or PNG",
+                aspect.name()
+            ));
+        }
         let mut references = Vec::new();
         for layer in &self.layers {
             if layer.attached_to.is_some() {

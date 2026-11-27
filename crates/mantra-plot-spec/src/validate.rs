@@ -144,6 +144,54 @@ fn color_scale_problems(scale: &crate::ColorScale) -> Vec<FigureProblem> {
     out
 }
 
+/// What a declared aspect needs (issue #360): two continuous scales on one transform, so a unit
+/// of each is the same kind of length, and one domain shared by every panel.
+fn aspect_problems(figure: &crate::Figure, aspect: crate::Aspect) -> Vec<FigureProblem> {
+    let mut out = Vec::new();
+    let path = "aspect";
+    let name = aspect.name();
+    for (axis, scale) in [("x", &figure.x), ("y", &figure.y)] {
+        if matches!(scale, Scale::Discrete { .. }) {
+            out.push(problem(
+                path,
+                format!("an `{name}` aspect needs continuous scales; {axis} is discrete"),
+            ));
+        }
+    }
+    if let (Scale::Continuous { .. }, Scale::Continuous { .. }) = (&figure.x, &figure.y) {
+        let (tx, ty) = (figure.x.transform(), figure.y.transform());
+        if tx != ty {
+            out.push(problem(
+                path,
+                format!(
+                    "an `{name}` aspect holds a unit of x to a unit of y; x is on a {} scale and y on a {} one",
+                    transform_word(tx),
+                    transform_word(ty)
+                ),
+            ));
+        }
+    }
+    if let Some(facet) = &figure.facet {
+        if facet.scales() != crate::FacetScales::Fixed {
+            out.push(problem(
+                path,
+                format!(
+                    "an `{name}` aspect needs one domain in every panel; the facet's scales are free"
+                ),
+            ));
+        }
+    }
+    out
+}
+
+fn transform_word(t: crate::Transform) -> &'static str {
+    match t {
+        crate::Transform::Linear => "linear",
+        crate::Transform::Log10 => "log10",
+        crate::Transform::Sqrt => "sqrt",
+    }
+}
+
 impl Figure {
     /// Every problem with the figure; empty when it is well formed. `supported` lists the
     /// extension capabilities the reader knows.
@@ -460,6 +508,9 @@ impl Figure {
         }
         if let Some(scale) = &self.fill {
             out.extend(color_scale_problems(scale));
+        }
+        if let Some(aspect) = self.aspect {
+            out.extend(aspect_problems(self, aspect));
         }
         for capability in self.unsupported_extensions(supported) {
             out.push(problem(
