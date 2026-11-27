@@ -170,6 +170,16 @@ thread-invariant and one smoke holds it (`crates/mantra-fit/tests/stochastic_par
 failed and appended draws, NUTS divergences and failed gradients, failed Gibbs proposals and resumed
 samplers; and the SAEM and sampler stages through the binary).
 
+The general first-order path (issue #341, `docs/execution-contract.md`,
+`validation/first_order_cost/`) changes in cost, never in bits:
+- A plan body keeps its data reads, residual parameter ids (`residual_parameter_count()` copies
+  nothing) and the one-compartment kernel's individual-parameter tape (`individual_tape.rs`), and a
+  value-only update carries them.
+- The first-order pass builds no per-record Hessian.
+- The posterior sampler's gradient binds each subject's covariates, as every other reader does.
+- Inline `ForwardValue` storage was slower than `Vec` and is parked as patches.
+- `first_order_allocations` holds a sampler gradient's allocation count.
+
 A **population prior** (issue #202, `docs/population-priors.md`) is an analysis request,
 `mantra.population-prior/v1alpha1` (`FitConfig::population_prior`, `mantra fit --population-prior`),
 never part of a model package: declared factors (`scalar` normal/lognormal/student_t/beta/

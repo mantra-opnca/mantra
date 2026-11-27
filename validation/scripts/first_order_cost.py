@@ -115,22 +115,30 @@ def figure(report, assets):
     fig, axes = plt.subplots(2, 2, figsize=(11, 7.5))
     for ax, (workload, field, unit, title) in zip(axes.flat, panels):
         values = [s["result"][workload][field] for s in stages]
-        bars = ax.bar(range(len(values)), values, color=style.SERIES[0 if "micro" in field else 1])
+        landed = style.SERIES[0 if "micro" in field else 1]
+        colors = [style.TEXT_MUTED if s.get("patch") else landed for s in stages]
+        bars = ax.bar(range(len(values)), values, color=colors)
         for bar, value in zip(bars, values):
-            ax.annotate(f"{value:,.0f}", (bar.get_x() + bar.get_width() / 2, bar.get_height()),
+            text = f"{value:.1f}" if "micro" in field else f"{value:,.0f}"
+            ax.annotate(text, (bar.get_x() + bar.get_width() / 2, bar.get_height()),
                         ha="center", va="bottom", fontsize=9, xytext=(0, 2), textcoords="offset points")
         ax.set_xticks(range(len(labels)), labels, rotation=25, ha="right", fontsize=9)
         ax.set_ylabel(unit)
         ax.set_title(title, fontsize=10)
         ax.set_ylim(0, max(values) * 1.15)
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+
     stan = report["stan"]["microseconds_per_gradient"]
-    if stan:
-        axes[0, 0].axhline(stan, color=style.ORANGE, linestyle="--", linewidth=1.2)
-        axes[0, 0].annotate(f"Stan 2.36, wall per gradient: {stan:.1f} µs", (len(labels) - 0.5, stan),
-                            ha="right", va="bottom", fontsize=9, color=style.ORANGE,
-                            xytext=(0, 3), textcoords="offset points")
+    axes[0, 0].axhline(stan, color=style.PINK, linestyle="--", linewidth=1.2)
+    fig.legend(handles=[Patch(color=style.SERIES[0], label="landed stage, time"),
+                        Patch(color=style.SERIES[1], label="landed stage, allocations"),
+                        Patch(color=style.TEXT_MUTED, label="parked experiment (a patch on its stage)"),
+                        Line2D([], [], color=style.PINK, linestyle="--",
+                               label=f"Stan 2.36, wall time per gradient ({stan:.1f} µs)")],
+               loc="lower center", ncol=4, fontsize=9, frameon=False)
     fig.suptitle("The first-order evaluation path's cost by stage (issue #341), one thread", fontsize=12)
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
     for ext in ("png", "svg"):
         fig.savefig(assets / f"first_order_cost.{ext}", dpi=150 if ext == "png" else None,
                     metadata={"Date": None} if ext == "svg" else None)

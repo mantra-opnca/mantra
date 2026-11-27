@@ -1125,6 +1125,14 @@
   ]
  },
  {
+  "script": "render_first_order_cost.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/first_order_cost/reports/first_order_cost.json"
+  ]
+ },
+ {
   "script": "render_model_map.py",
   "args": [],
   "write": true,

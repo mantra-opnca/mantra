@@ -1,0 +1,1428 @@
+diff --git a/crates/mantra-engine/examples/covariate_series_breakpoint_spike.rs b/crates/mantra-engine/examples/covariate_series_breakpoint_spike.rs
+index 7964bbe5..975c09d0 100644
+--- a/crates/mantra-engine/examples/covariate_series_breakpoint_spike.rs
++++ b/crates/mantra-engine/examples/covariate_series_breakpoint_spike.rs
+@@ -65,7 +65,7 @@ const WT_REF: f64 = 70.0;
+ fn seed(value: f64, index: usize) -> ForwardValue {
+     let mut derivatives = vec![0.0; DIM];
+     derivatives[index] = 1.0;
+-    ForwardValue { value, derivatives }
++    ForwardValue { value, derivatives: derivatives.into() }
+ }
+ 
+ /// One case's ground-truth parameters: a subject dosed `y0` at `t=0` whose weight changes from
+diff --git a/crates/mantra-engine/src/derived_metrics/sensitivity.rs b/crates/mantra-engine/src/derived_metrics/sensitivity.rs
+index 20f638d3..e6545257 100644
+--- a/crates/mantra-engine/src/derived_metrics/sensitivity.rs
++++ b/crates/mantra-engine/src/derived_metrics/sensitivity.rs
+@@ -195,7 +195,7 @@ fn moving_event_times(sampler: &KernelSampler<'_>) -> Result<Vec<(f64, Vec<f64>)
+             .unwrap_or_else(|| vec![0.0; nd]);
+         let mut start = ForwardValue {
+             value: record.time,
+-            derivatives: time,
++            derivatives: time.into(),
+         };
+         if let Some(lag) = seed("lag", *lag)? {
+             start = start.add(&lag);
+@@ -210,9 +210,9 @@ fn moving_event_times(sampler: &KernelSampler<'_>) -> Result<Vec<(f64, Vec<f64>)
+         };
+         if let Some(length) = length {
+             let stop = start.add(&length);
+-            events.push((stop.value, stop.derivatives));
++            events.push((stop.value, stop.derivatives.into_vec()));
+         }
+-        events.push((start.value, start.derivatives));
++        events.push((start.value, start.derivatives.into_vec()));
+     }
+     Ok(events)
+ }
+diff --git a/crates/mantra-engine/src/hidden_markov_generator.rs b/crates/mantra-engine/src/hidden_markov_generator.rs
+index 8d2cdba2..ee0716a9 100644
+--- a/crates/mantra-engine/src/hidden_markov_generator.rs
++++ b/crates/mantra-engine/src/hidden_markov_generator.rs
+@@ -224,7 +224,7 @@ mod tests {
+                 row.iter()
+                     .map(|&v| ForwardValue {
+                         value: v,
+-                        derivatives: vec![],
++                        derivatives: vec![].into(),
+                     })
+                     .collect()
+             })
+diff --git a/crates/mantra-engine/src/lib.rs b/crates/mantra-engine/src/lib.rs
+index e689eafb..aec8f4ea 100644
+--- a/crates/mantra-engine/src/lib.rs
++++ b/crates/mantra-engine/src/lib.rs
+@@ -1987,7 +1987,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
+             probes,
+         )?
+         .into_iter()
+-        .map(|(prediction, value)| (prediction, value.derivatives))
++        .map(|(prediction, value)| (prediction, value.derivatives.into_vec()))
+         .collect())
+     }
+     #[allow(clippy::too_many_arguments)]
+@@ -2193,7 +2193,7 @@ impl KernelDispatch for GenericOdeDispatch {
+         };
+         Ok(predictions
+             .into_iter()
+-            .map(|(prediction, value)| (prediction, value.derivatives))
++            .map(|(prediction, value)| (prediction, value.derivatives.into_vec()))
+             .collect())
+     }
+     #[allow(clippy::too_many_arguments)]
+@@ -2445,7 +2445,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
+             probes,
+         )?
+         .into_iter()
+-        .map(|(prediction, value)| (prediction, value.derivatives))
++        .map(|(prediction, value)| (prediction, value.derivatives.into_vec()))
+         .collect())
+     }
+     #[allow(clippy::too_many_arguments)]
+@@ -2629,7 +2629,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
+             probes,
+         )?
+         .into_iter()
+-        .map(|(prediction, value)| (prediction, value.derivatives))
++        .map(|(prediction, value)| (prediction, value.derivatives.into_vec()))
+         .collect())
+     }
+     #[allow(clippy::too_many_arguments)]
+@@ -2778,7 +2778,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
+             probes,
+         )?
+         .into_iter()
+-        .map(|(prediction, value)| (prediction, value.derivatives))
++        .map(|(prediction, value)| (prediction, value.derivatives.into_vec()))
+         .collect())
+     }
+     #[allow(clippy::too_many_arguments)]
+@@ -2936,7 +2936,7 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
+             probes,
+         )?
+         .into_iter()
+-        .map(|(prediction, value)| (prediction, value.derivatives))
++        .map(|(prediction, value)| (prediction, value.derivatives.into_vec()))
+         .collect())
+     }
+     #[allow(clippy::too_many_arguments)]
+@@ -3076,7 +3076,7 @@ impl KernelDispatch for MatrixExponentialDispatch {
+             probes,
+         )?
+         .into_iter()
+-        .map(|(prediction, value)| (prediction, value.derivatives))
++        .map(|(prediction, value)| (prediction, value.derivatives.into_vec()))
+         .collect())
+     }
+     #[allow(clippy::too_many_arguments)]
+@@ -3245,7 +3245,7 @@ pub fn simulate_subject_with_directional_sensitivities(
+             .into_iter()
+             .map(|(prediction, value)| PredictionDirectionalSensitivity {
+                 prediction,
+-                directional_derivatives: value.derivatives,
++                directional_derivatives: value.derivatives.to_vec(),
+             })
+             .collect())
+         }
+@@ -3348,7 +3348,7 @@ pub fn conditional_nll_directional_derivative(
+                 .collect();
+             let pred = ForwardValue {
+                 value: sensitivity.prediction.prediction,
+-                derivatives: sensitivity.directional_derivatives.clone(),
++                derivatives: sensitivity.directional_derivatives.clone().into(),
+             };
+             let state = state_likelihood::carried_first(&sensitivity.prediction)?;
+             if let Some(nll) = state_likelihood::record_nll(
+@@ -7915,7 +7915,7 @@ pub(crate) fn observation_nll_gradient(
+             let residual = model.endpoint_residual(endpoint_idx);
+             let pred = ForwardValue {
+                 value: sensitivity.prediction.prediction,
+-                derivatives: sensitivity.eta_derivatives.clone(),
++                derivatives: sensitivity.eta_derivatives.clone().into(),
+             };
+             let Some(nll) = state_likelihood::record_nll_mixed_first_order(
+                 model,
+diff --git a/crates/mantra-engine/src/ode.rs b/crates/mantra-engine/src/ode.rs
+index e8c5ada4..2fa10e47 100644
+--- a/crates/mantra-engine/src/ode.rs
++++ b/crates/mantra-engine/src/ode.rs
+@@ -2075,7 +2075,7 @@ fn solve_ode_segment(
+         .filter(|(id, value)| {
+             !coordinate_of.contains_key(*id) && value.derivatives.iter().any(|d| *d != 0.0)
+         })
+-        .map(|(id, value)| (id.clone(), value.derivatives.clone()))
++        .map(|(id, value)| (id.clone(), value.derivatives.to_vec()))
+         .collect();
+     let sens_data_tangents = data_tangents.clone();
+     let fixed_values: BTreeMap<SemanticId, f64> = fixed
+@@ -2274,7 +2274,7 @@ fn solve_ode_segment(
+                     id.clone(),
+                     ForwardValue {
+                         value: *value,
+-                        derivatives: vec![0.0],
++                        derivatives: vec![0.0].into(),
+                     },
+                 )
+             })
+@@ -2288,7 +2288,7 @@ fn solve_ode_segment(
+                     id.clone(),
+                     ForwardValue {
+                         value: *value,
+-                        derivatives: vec![0.0],
++                        derivatives: vec![0.0].into(),
+                     },
+                 )
+             })
+@@ -2348,7 +2348,7 @@ fn solve_ode_segment(
+                     id.clone(),
+                     ForwardValue {
+                         value: interpolator.value_at(segment_start + t),
+-                        derivatives: vec![0.0],
++                        derivatives: vec![0.0].into(),
+                     },
+                 );
+             }
+@@ -2449,7 +2449,7 @@ fn solve_ode_segment(
+                 let derivatives: Vec<f64> = (0..dimension)
+                     .map(|k| sens_mats[k].get_index(i, 0))
+                     .collect();
+-                ForwardValue { value, derivatives }
++                ForwardValue { value, derivatives: derivatives.into() }
+             })
+             .collect()
+     };
+@@ -2585,7 +2585,7 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
+                     }
+                     .unwrap_or(ForwardValue {
+                         value: f64::NAN,
+-                        derivatives: vec![f64::NAN; dimension],
++                        derivatives: vec![f64::NAN; dimension].into(),
+                     });
+                     y[base] = result.value + rhs_infusion_rates[i];
+                     for k in 0..dimension {
+@@ -2772,7 +2772,7 @@ fn solve_ode_run(
+         .filter(|(id, value)| {
+             !coordinate_of.contains_key(*id) && value.derivatives.iter().any(|d| *d != 0.0)
+         })
+-        .map(|(id, value)| (id.clone(), value.derivatives.clone()))
++        .map(|(id, value)| (id.clone(), value.derivatives.to_vec()))
+         .collect();
+     let sens_data_tangents = data_tangents.clone();
+     let fixed_values: BTreeMap<SemanticId, f64> = fixed
+@@ -2904,7 +2904,7 @@ fn solve_ode_run(
+                     id.clone(),
+                     ForwardValue {
+                         value: *value,
+-                        derivatives: vec![0.0],
++                        derivatives: vec![0.0].into(),
+                     },
+                 )
+             })
+@@ -2918,7 +2918,7 @@ fn solve_ode_run(
+                     id.clone(),
+                     ForwardValue {
+                         value: *value,
+-                        derivatives: vec![0.0],
++                        derivatives: vec![0.0].into(),
+                     },
+                 )
+             })
+@@ -3032,7 +3032,7 @@ fn solve_ode_run(
+                         let derivatives: Vec<f64> = (0..dimension)
+                             .map(|k| sens_mats[k].get_index(i, col))
+                             .collect();
+-                        ForwardValue { value, derivatives }
++                        ForwardValue { value, derivatives: derivatives.into() }
+                     })
+                     .collect();
+                 OdeState {
+@@ -3146,7 +3146,7 @@ fn solve_ode_run(
+                     }
+                     .unwrap_or(ForwardValue {
+                         value: f64::NAN,
+-                        derivatives: vec![f64::NAN; dimension],
++                        derivatives: vec![f64::NAN; dimension].into(),
+                     });
+                     y[base] = result.value + rhs_infusion_rates[i];
+                     for k in 0..dimension {
+@@ -6309,7 +6309,7 @@ fn push_value_prediction_or_probe(
+                 amounts: None,
+                 endpoint,
+                 value: observed.value,
+-                gradient: observed.derivatives,
++                gradient: observed.derivatives.to_vec(),
+                 side: *side,
+                 state: (!matches!(
+                     generic_ode_kernel(model)?.dosing,
+@@ -6432,7 +6432,7 @@ fn pack_first_order(dual: &ForwardValue) -> Vec<f64> {
+ fn unpack_first_order(chunk: &[f64], dimension: usize) -> ForwardValue {
+     ForwardValue {
+         value: chunk[0],
+-        derivatives: chunk[1..1 + dimension].to_vec(),
++        derivatives: (chunk[1..1 + dimension].to_vec()).into(),
+     }
+ }
+ 
+@@ -6616,7 +6616,7 @@ fn solve_ode_segment_directional(
+             .cloned()
+             .unwrap_or_else(|| ForwardValue {
+                 value: f64::NAN,
+-                derivatives: vec![f64::NAN; dimension],
++                derivatives: vec![f64::NAN; dimension].into(),
+             });
+             let mut packed = pack_first_order(&derivative);
+             packed[0] += rhs_infusion_rates[i];
+@@ -6921,7 +6921,7 @@ fn solve_ode_run_directional(
+             .cloned()
+             .unwrap_or_else(|| ForwardValue {
+                 value: f64::NAN,
+-                derivatives: vec![f64::NAN; dimension],
++                derivatives: vec![f64::NAN; dimension].into(),
+             });
+             let mut packed = pack_first_order(&derivative);
+             packed[0] += rhs_infusion_rates[i];
+@@ -7412,7 +7412,7 @@ fn simulate_subject_ode_scheduled_directional(
+                         .time
+                         .dual
+                         .as_ref()
+-                        .map_or_else(|| vec![0.0; dimension], |dual| dual.derivatives.clone());
++                        .map_or_else(|| vec![0.0; dimension], |dual| dual.derivatives.to_vec());
+                     if transit_shape.is_some_and(|shape| shape < 2.0)
+                         && d_time.iter().any(|g| *g != 0.0)
+                     {
+@@ -7424,7 +7424,7 @@ or jumps (n = 1) at the dose start, which no smooth tangent equation represents"
+                         ));
+                     }
+                     state.transit_history.push((step.time.value, amount.value));
+-                    history_tangents.push((amount.derivatives.clone(), d_time));
++                    history_tangents.push((amount.derivatives.to_vec(), d_time));
+                 }
+                 OdeDoseEffect::Jump { index, amount } => {
+                     state.compartments[index] = state.compartments[index].add(&amount);
+@@ -8106,7 +8106,7 @@ time between events (issue #303); the forward passes do"
+             initial
+                 .get(i)
+                 .and_then(Option::as_ref)
+-                .map_or_else(|| vec![0.0; parameters], |a| a.derivatives.clone())
++                .map_or_else(|| vec![0.0; parameters], |a| a.derivatives.to_vec())
+         })
+         .collect();
+     let widen = move |mut value: ForwardValue| {
+@@ -8161,7 +8161,7 @@ time between events (issue #303); the forward passes do"
+                 derivatives[parameters + i] = 1.0;
+                 ForwardValue {
+                     value: amount.value,
+-                    derivatives,
++                    derivatives: derivatives.into(),
+                 }
+             })
+             .collect();
+@@ -8606,7 +8606,7 @@ fn simulate_subject_ode_forward_adjoint_chunk(
+             baseline
+                 .get(i)
+                 .and_then(Option::as_ref)
+-                .map_or_else(|| vec![0.0; dimension], |a| a.derivatives.clone())
++                .map_or_else(|| vec![0.0; dimension], |a| a.derivatives.to_vec())
+         })
+         .collect();
+     // A carried state (the survivors of a partial reset, issue #105) starts the chunk instead of the
+@@ -8921,7 +8921,7 @@ unsplit (issues #129, #261)"
+                     id.clone(),
+                     ForwardValue {
+                         value: 0.0,
+-                        derivatives,
++                        derivatives: derivatives.into(),
+                     },
+                 )
+             })
+@@ -8955,7 +8955,7 @@ unsplit (issues #129, #261)"
+                 None
+             }
+             .map(|value| value.derivatives.clone())
+-            .unwrap_or_else(|| vec![f64::NAN; n]);
++            .unwrap_or_else(|| vec![f64::NAN; n].into());
+             let v_row = v[row];
+             for col in 0..n {
+                 acc[col] += derivatives[col] * v_row;
+@@ -8998,7 +8998,7 @@ unsplit (issues #129, #261)"
+                 id.clone(),
+                 ForwardValue {
+                     value: *value,
+-                    derivatives,
++                    derivatives: derivatives.into(),
+                 },
+             )
+         })
+@@ -9014,7 +9014,7 @@ unsplit (issues #129, #261)"
+                 id.clone(),
+                 ForwardValue {
+                     value: *value,
+-                    derivatives,
++                    derivatives: derivatives.into(),
+                 },
+             )
+         })
+@@ -9029,7 +9029,7 @@ unsplit (issues #129, #261)"
+                     id.clone(),
+                     ForwardValue {
+                         value: 0.0,
+-                        derivatives: vec![0.0; rsadj_k_dim],
++                        derivatives: vec![0.0; rsadj_k_dim].into(),
+                     },
+                 )
+             })
+@@ -9073,7 +9073,7 @@ unsplit (issues #129, #261)"
+                 None
+             }
+             .map(|value| value.derivatives.clone())
+-            .unwrap_or_else(|| vec![f64::NAN; k_dim]);
++            .unwrap_or_else(|| vec![f64::NAN; k_dim].into());
+             let v_row = v[row];
+             for k in 0..k_dim {
+                 acc[k] += derivatives[k] * v_row;
+@@ -9090,7 +9090,7 @@ unsplit (issues #129, #261)"
+             t,
+         )
+         .map(|value| value.derivatives)
+-        .unwrap_or_else(|_| vec![f64::NAN; k_dim]);
++        .unwrap_or_else(|_| vec![f64::NAN; k_dim].into());
+         if let Some(target) = transit_index {
+             let v_dose = v[target];
+             for k in 0..k_dim {
+@@ -19715,7 +19715,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
+                         id.clone(),
+                         ForwardValue {
+                             value: *value,
+-                            derivatives: vec![seed],
++                            derivatives: vec![seed].into(),
+                         },
+                     )
+                 })
+@@ -19728,7 +19728,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
+                         id.clone(),
+                         ForwardValue {
+                             value: *value,
+-                            derivatives: vec![seed],
++                            derivatives: vec![seed].into(),
+                         },
+                     )
+                 })
+diff --git a/crates/mantra-engine/src/rodas4_jet.rs b/crates/mantra-engine/src/rodas4_jet.rs
+index c952ea5b..11ed9767 100644
+--- a/crates/mantra-engine/src/rodas4_jet.rs
++++ b/crates/mantra-engine/src/rodas4_jet.rs
+@@ -933,7 +933,7 @@ mod tests {
+         .iter()
+         .map(|(value, derivatives)| ForwardValue {
+             value: *value,
+-            derivatives: derivatives.to_vec(),
++            derivatives: derivatives.to_vec().into(),
+         })
+         .collect();
+         let directions = vec![
+diff --git a/crates/mantra-engine/src/state_likelihood.rs b/crates/mantra-engine/src/state_likelihood.rs
+index 5e6352f2..e5392fad 100644
+--- a/crates/mantra-engine/src/state_likelihood.rs
++++ b/crates/mantra-engine/src/state_likelihood.rs
+@@ -200,7 +200,7 @@ pub(crate) fn record_nll_mixed_first_order(
+             let tail = &dual.derivatives[dual.derivatives.len() - state_tail..];
+             ForwardValue {
+                 value: dual.value,
+-                derivatives: widen(tail),
++                derivatives: widen(tail).into(),
+             }
+         })
+         .collect();
+@@ -214,7 +214,7 @@ pub(crate) fn record_nll_mixed_first_order(
+             }
+             ForwardValue {
+                 value: *value,
+-                derivatives,
++                derivatives: derivatives.into(),
+             }
+         })
+         .collect();
+@@ -224,7 +224,7 @@ pub(crate) fn record_nll_mixed_first_order(
+         residual,
+         &ForwardValue {
+             value: pred.value,
+-            derivatives: widen(&pred.derivatives),
++            derivatives: (widen(&pred.derivatives)).into(),
+         },
+         &sigma,
+         &state,
+@@ -307,7 +307,7 @@ impl JointPlacement<'_> {
+     ) -> Result<Option<f64>> {
+         let pred = ForwardValue {
+             value: prediction.prediction,
+-            derivatives: structural_gradient.to_vec(),
++            derivatives: structural_gradient.to_vec().into(),
+         };
+         let charts: Vec<f64> = self.local_charts().iter().map(|(d1, _)| *d1).collect();
+         let Some(nll) = record_nll_mixed_first_order(
+@@ -348,7 +348,7 @@ pub(crate) fn record_local_gradient(
+     let unit = |value: f64, slot: usize| {
+         let mut derivatives = vec![0.0; width];
+         derivatives[slot] = 1.0;
+-        ForwardValue { value, derivatives }
++        ForwardValue { value, derivatives: derivatives.into() }
+     };
+     let sigma: Vec<ForwardValue> = values
+         .iter()
+@@ -380,5 +380,5 @@ pub(crate) fn record_local_gradient(
+         &sigma,
+         &state,
+     )?;
+-    Ok((nll.map(|nll| nll.derivatives), reads.len()))
++    Ok((nll.map(|nll| nll.derivatives.into_vec()), reads.len()))
+ }
+diff --git a/crates/mantra-engine/src/step_test_support.rs b/crates/mantra-engine/src/step_test_support.rs
+index 0d0a4d14..5726ddc6 100644
+--- a/crates/mantra-engine/src/step_test_support.rs
++++ b/crates/mantra-engine/src/step_test_support.rs
+@@ -98,7 +98,7 @@ impl StepEntries for ForwardValue {
+     fn with_first_derivatives(value: f64, derivatives: &[f64]) -> Self {
+         ForwardValue {
+             value,
+-            derivatives: derivatives.to_vec(),
++            derivatives: derivatives.to_vec().into(),
+         }
+     }
+ 
+diff --git a/crates/mantra-engine/src/switch_jumps.rs b/crates/mantra-engine/src/switch_jumps.rs
+index 594463c9..c79f10ef 100644
+--- a/crates/mantra-engine/src/switch_jumps.rs
++++ b/crates/mantra-engine/src/switch_jumps.rs
+@@ -1746,7 +1746,7 @@ mod tests {
+             &ForwardValue::constant(2.0, 1),
+             &ForwardValue {
+                 value: 0.0,
+-                derivatives: vec![1.0],
++                derivatives: vec![1.0].into(),
+             },
+             1,
+             &mut |y: &[ForwardValue], _t: &ForwardValue| Ok(vec![y[0].scale(a)]),
+diff --git a/crates/mantra-engine/src/transit_absorption.rs b/crates/mantra-engine/src/transit_absorption.rs
+index 2be8a4c3..2289c541 100644
+--- a/crates/mantra-engine/src/transit_absorption.rs
++++ b/crates/mantra-engine/src/transit_absorption.rs
+@@ -2010,7 +2010,7 @@ mod tests {
+                 let seeded = |value: f64, index: usize| {
+                     let mut derivatives = vec![0.0; 2];
+                     derivatives[index] = 1.0;
+-                    ForwardValue { value, derivatives }
++                    ForwardValue { value, derivatives: derivatives.into() }
+                 };
+                 let dual =
+                     upper_incomplete_gamma_regularized(&seeded(a, 0), &seeded(x, 1)).unwrap();
+@@ -2076,7 +2076,7 @@ mod tests {
+                 let seeded = |value: f64, index: usize| {
+                     let mut derivatives = vec![0.0; 2];
+                     derivatives[index] = 1.0;
+-                    ForwardValue { value, derivatives }
++                    ForwardValue { value, derivatives: derivatives.into() }
+                 };
+                 let dual = transit_input_rate(
+                     &seeded(ktr, 0),
+diff --git a/crates/mantra-model/examples/first_order_fixed_bench.rs b/crates/mantra-model/examples/first_order_fixed_bench.rs
+index 8cf957a2..7cb6dce0 100644
+--- a/crates/mantra-model/examples/first_order_fixed_bench.rs
++++ b/crates/mantra-model/examples/first_order_fixed_bench.rs
+@@ -58,7 +58,7 @@ fn run<const W: usize>(
+                     id.clone(),
+                     ForwardValue {
+                         value: *v,
+-                        derivatives,
++                        derivatives: derivatives.into(),
+                     },
+                 )
+             })
+@@ -75,7 +75,7 @@ fn run<const W: usize>(
+                 SemanticId(name.clone()),
+                 ForwardValue {
+                     value: 0.9 + 0.17 * i as f64,
+-                    derivatives,
++                    derivatives: derivatives.into(),
+                 },
+             )
+         })
+diff --git a/crates/mantra-model/examples/first_order_jac_bench.rs b/crates/mantra-model/examples/first_order_jac_bench.rs
+index d9c6fddf..2e4e3aac 100644
+--- a/crates/mantra-model/examples/first_order_jac_bench.rs
++++ b/crates/mantra-model/examples/first_order_jac_bench.rs
+@@ -51,7 +51,7 @@ fn shifted(
+                 id.clone(),
+                 ForwardValue {
+                     value: v.value,
+-                    derivatives,
++                    derivatives: derivatives.into(),
+                 },
+             )
+         })
+diff --git a/crates/mantra-model/examples/first_order_sens_tape_bench.rs b/crates/mantra-model/examples/first_order_sens_tape_bench.rs
+index 82019e1f..dfb1003a 100644
+--- a/crates/mantra-model/examples/first_order_sens_tape_bench.rs
++++ b/crates/mantra-model/examples/first_order_sens_tape_bench.rs
+@@ -42,7 +42,7 @@ fn column(
+                 id.clone(),
+                 ForwardValue {
+                     value: v.value,
+-                    derivatives: vec![v.derivatives[j]],
++                    derivatives: vec![v.derivatives[j]].into(),
+                 },
+             )
+         })
+diff --git a/crates/mantra-model/src/affine_state.rs b/crates/mantra-model/src/affine_state.rs
+index 7332d569..5dd7f0eb 100644
+--- a/crates/mantra-model/src/affine_state.rs
++++ b/crates/mantra-model/src/affine_state.rs
+@@ -806,7 +806,7 @@ mod tests {
+         let variable = |value: f64, index: usize| {
+             let mut derivatives = vec![0.0; dimension];
+             derivatives[index] = 1.0;
+-            ForwardValue { value, derivatives }
++            ForwardValue { value, derivatives: derivatives.into() }
+         };
+         let fixed = parameters
+             .iter()
+diff --git a/crates/mantra-model/src/binary_scale.rs b/crates/mantra-model/src/binary_scale.rs
+index 7f4bb3f7..a6aa4c64 100644
+--- a/crates/mantra-model/src/binary_scale.rs
++++ b/crates/mantra-model/src/binary_scale.rs
+@@ -420,7 +420,7 @@ mod tests {
+         ));
+         let first = ForwardValue {
+             value: second.value,
+-            derivatives: vec![second.gradient[0]],
++            derivatives: vec![second.gradient[0]].into(),
+         };
+         out.push((
+             "ForwardValue",
+diff --git a/crates/mantra-model/src/derivatives.rs b/crates/mantra-model/src/derivatives.rs
+new file mode 100644
+index 00000000..cb9d5d7d
+--- /dev/null
++++ b/crates/mantra-model/src/derivatives.rs
+@@ -0,0 +1,231 @@
++//! A [`crate::ForwardValue`]'s derivative vector (issue #341): held inline up to
++//! [`Derivatives::INLINE`] entries and on the heap beyond, so the first-order path's
++//! arithmetic, which makes a new value for every operation, allocates nothing at the widths a
++//! population model has. It is a slice to every reader; only its storage differs from a `Vec`,
++//! and no operation on the entries changes, so every result is the same to the bit.
++
++use std::ops::{Deref, DerefMut};
++
++#[derive(Clone)]
++pub struct Derivatives(Storage);
++
++#[derive(Clone)]
++enum Storage {
++    Inline {
++        len: usize,
++        entries: [f64; Derivatives::INLINE],
++    },
++    Heap(Vec<f64>),
++}
++
++impl Derivatives {
++    /// The widest vector held inline.
++    pub const INLINE: usize = 6;
++
++    /// `n` zeros.
++    #[inline]
++    pub fn zeros(n: usize) -> Self {
++        if n <= Self::INLINE {
++            Self(Storage::Inline {
++                len: n,
++                entries: [0.0; Self::INLINE],
++            })
++        } else {
++            Self(Storage::Heap(vec![0.0; n]))
++        }
++    }
++
++    /// `n` entries, entry `i` being `entry(i)`, in order: what each arithmetic operation of a
++    /// forward value builds, as a counted loop over a buffer of known length.
++    #[inline]
++    pub fn from_fn(n: usize, mut entry: impl FnMut(usize) -> f64) -> Self {
++        if n <= Self::INLINE {
++            let mut entries = [0.0; Self::INLINE];
++            for (i, slot) in entries[..n].iter_mut().enumerate() {
++                *slot = entry(i);
++            }
++            Self(Storage::Inline { len: n, entries })
++        } else {
++            Self(Storage::Heap((0..n).map(entry).collect()))
++        }
++    }
++
++    /// A copy of `values`.
++    #[inline]
++    pub fn from_slice(values: &[f64]) -> Self {
++        if values.len() <= Self::INLINE {
++            let mut entries = [0.0; Self::INLINE];
++            entries[..values.len()].copy_from_slice(values);
++            Self(Storage::Inline {
++                len: values.len(),
++                entries,
++            })
++        } else {
++            Self(Storage::Heap(values.to_vec()))
++        }
++    }
++
++    /// The entries as a `Vec`.
++    #[inline]
++    pub fn into_vec(self) -> Vec<f64> {
++        match self.0 {
++            Storage::Inline { len, entries } => entries[..len].to_vec(),
++            Storage::Heap(values) => values,
++        }
++    }
++
++    /// Lengthens or shortens to `n` entries, new ones `value`.
++    #[inline]
++    pub fn resize(&mut self, n: usize, value: f64) {
++        match &mut self.0 {
++            Storage::Inline { len, entries } if n <= Self::INLINE => {
++                if n > *len {
++                    entries[*len..n].fill(value);
++                }
++                *len = n;
++            }
++            Storage::Inline { len, entries } => {
++                let mut values = entries[..*len].to_vec();
++                values.resize(n, value);
++                self.0 = Storage::Heap(values);
++            }
++            Storage::Heap(values) => values.resize(n, value),
++        }
++    }
++}
++
++impl Default for Derivatives {
++    #[inline]
++    fn default() -> Self {
++        Self::zeros(0)
++    }
++}
++
++impl Deref for Derivatives {
++    type Target = [f64];
++
++    #[inline]
++
++    fn deref(&self) -> &[f64] {
++        match &self.0 {
++            Storage::Inline { len, entries } => &entries[..*len],
++            Storage::Heap(values) => values,
++        }
++    }
++}
++
++impl DerefMut for Derivatives {
++    #[inline]
++    fn deref_mut(&mut self) -> &mut [f64] {
++        match &mut self.0 {
++            Storage::Inline { len, entries } => &mut entries[..*len],
++            Storage::Heap(values) => values,
++        }
++    }
++}
++
++impl PartialEq for Derivatives {
++    #[inline]
++    fn eq(&self, other: &Self) -> bool {
++        **self == **other
++    }
++}
++
++impl std::fmt::Debug for Derivatives {
++    #[inline]
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        (**self).fmt(f)
++    }
++}
++
++impl From<Vec<f64>> for Derivatives {
++    #[inline]
++    fn from(values: Vec<f64>) -> Self {
++        if values.len() <= Self::INLINE {
++            Self::from_slice(&values)
++        } else {
++            Self(Storage::Heap(values))
++        }
++    }
++}
++
++impl From<&[f64]> for Derivatives {
++    #[inline]
++    fn from(values: &[f64]) -> Self {
++        Self::from_slice(values)
++    }
++}
++
++impl From<Derivatives> for Vec<f64> {
++    #[inline]
++    fn from(values: Derivatives) -> Self {
++        values.into_vec()
++    }
++}
++
++impl FromIterator<f64> for Derivatives {
++    #[inline]
++    fn from_iter<I: IntoIterator<Item = f64>>(iter: I) -> Self {
++        let mut iter = iter.into_iter();
++        if iter.size_hint().0 > Self::INLINE {
++            return Self(Storage::Heap(iter.collect()));
++        }
++        let mut entries = [0.0; Self::INLINE];
++        let mut len = 0;
++        for value in iter.by_ref() {
++            if len == Self::INLINE {
++                let mut values = Vec::with_capacity(2 * Self::INLINE);
++                values.extend_from_slice(&entries);
++                values.push(value);
++                values.extend(iter);
++                return Self(Storage::Heap(values));
++            }
++            entries[len] = value;
++            len += 1;
++        }
++        Self(Storage::Inline { len, entries })
++    }
++}
++
++impl<'a> IntoIterator for &'a Derivatives {
++    type Item = &'a f64;
++    type IntoIter = std::slice::Iter<'a, f64>;
++
++    #[inline]
++
++    fn into_iter(self) -> Self::IntoIter {
++        self.iter()
++    }
++}
++
++impl<'a> IntoIterator for &'a mut Derivatives {
++    type Item = &'a mut f64;
++    type IntoIter = std::slice::IterMut<'a, f64>;
++
++    #[inline]
++
++    fn into_iter(self) -> Self::IntoIter {
++        self.iter_mut()
++    }
++}
++
++impl PartialEq<Vec<f64>> for Derivatives {
++    #[inline]
++    fn eq(&self, other: &Vec<f64>) -> bool {
++        **self == **other
++    }
++}
++
++impl PartialEq<Derivatives> for Vec<f64> {
++    #[inline]
++    fn eq(&self, other: &Derivatives) -> bool {
++        **self == **other
++    }
++}
++
++impl PartialEq<[f64]> for Derivatives {
++    #[inline]
++    fn eq(&self, other: &[f64]) -> bool {
++        **self == *other
++    }
++}
+diff --git a/crates/mantra-model/src/fixed_jet.rs b/crates/mantra-model/src/fixed_jet.rs
+index 68a9dd67..ad54e2b7 100644
+--- a/crates/mantra-model/src/fixed_jet.rs
++++ b/crates/mantra-model/src/fixed_jet.rs
+@@ -566,7 +566,7 @@ impl<const N: usize> FirstOrderFixed<N> {
+     pub fn to_forward(&self) -> ForwardValue {
+         ForwardValue {
+             value: self.value,
+-            derivatives: self.derivatives.to_vec(),
++            derivatives: crate::Derivatives::from_slice(&self.derivatives),
+         }
+     }
+ 
+diff --git a/crates/mantra-model/src/individual_tape.rs b/crates/mantra-model/src/individual_tape.rs
+index 66783eeb..336a1cbc 100644
+--- a/crates/mantra-model/src/individual_tape.rs
++++ b/crates/mantra-model/src/individual_tape.rs
+@@ -139,7 +139,7 @@ impl IndividualTape {
+                     },
+                 ) => {
+                     let parameter = &plan.model.parameters[*parameter];
+-                    let mut derivatives = vec![0.0; dimension];
++                    let mut derivatives = crate::Derivatives::zeros(dimension);
+                     if let Some(index) = coordinate {
+                         let (d1, _, _, _) =
+                             parameter.domain.coordinate_derivatives(parameter.value);
+@@ -159,7 +159,7 @@ impl IndividualTape {
+             let Some(index) = *index else {
+                 return Ok(None);
+             };
+-            let mut derivatives = vec![0.0; dimension];
++            let mut derivatives = crate::Derivatives::zeros(dimension);
+             derivatives[p + index] = 1.0;
+             random.push(ForwardValue {
+                 value: eta[index],
+diff --git a/crates/mantra-model/src/lib.rs b/crates/mantra-model/src/lib.rs
+index 6e4fc616..7f018541 100644
+--- a/crates/mantra-model/src/lib.rs
++++ b/crates/mantra-model/src/lib.rs
+@@ -5,6 +5,8 @@ mod affine_state;
+ pub mod binary_scale;
+ pub mod clock_switches;
+ pub mod clocks;
++mod derivatives;
++pub use derivatives::Derivatives;
+ mod individual_tape;
+ pub mod scaled;
+ pub use affine_state::{
+@@ -12794,7 +12796,7 @@ fn softplus_dual<T: DualNumber>(x: T) -> Result<T> {
+ #[derive(Debug, Clone, PartialEq)]
+ pub struct ForwardValue {
+     pub value: f64,
+-    pub derivatives: Vec<f64>,
++    pub derivatives: Derivatives,
+ }
+ 
+ impl ForwardValue {
+@@ -12806,7 +12808,9 @@ impl ForwardValue {
+     fn compose1(&self, phi0: f64, phi1: f64) -> Self {
+         Self {
+             value: phi0,
+-            derivatives: self.derivatives.iter().map(|d| phi1 * d).collect(),
++            derivatives: Derivatives::from_fn(self.derivatives.len(), |i| {
++                phi1 * self.derivatives[i]
++            }),
+         }
+     }
+ 
+@@ -12824,7 +12828,7 @@ impl ForwardValue {
+     /// derivative is exactly zero (issue #52 Stage 2). `slot_map` must be injective.
+     pub fn embed(&self, slot_map: &[usize], n: usize) -> Self {
+         debug_assert_eq!(slot_map.len(), self.derivatives.len());
+-        let mut derivatives = vec![0.0; n];
++        let mut derivatives = Derivatives::zeros(n);
+         for (local, &global) in slot_map.iter().enumerate() {
+             derivatives[global] = self.derivatives[local];
+         }
+@@ -12835,14 +12839,23 @@ impl ForwardValue {
+     }
+ }
+ 
++/// `op(left[i], right[i])` over the shorter of two derivative vectors, as `zip` gave it.
++#[inline]
++fn zip_with(left: &[f64], right: &[f64], op: impl Fn(f64, f64) -> f64) -> Derivatives {
++    let n = left.len().min(right.len());
++    Derivatives::from_fn(n, |i| op(left[i], right[i]))
++}
++
+ impl DualNumber for ForwardValue {
++    #[inline]
+     fn constant(value: f64, dimension: usize) -> Self {
+         Self {
+             value,
+-            derivatives: vec![0.0; dimension],
++            derivatives: Derivatives::zeros(dimension),
+         }
+     }
+ 
++    #[inline]
+     fn duplicate_into(&self, mut buffer: Self) -> Self {
+         if buffer.derivatives.len() == self.derivatives.len() {
+             buffer.value = self.value;
+@@ -12853,6 +12866,7 @@ impl DualNumber for ForwardValue {
+         }
+     }
+ 
++    #[inline]
+     fn constant_into(value: f64, dimension: usize, mut buffer: Self) -> Self {
+         if buffer.derivatives.len() == dimension {
+             buffer.value = value;
+@@ -12863,120 +12877,128 @@ impl DualNumber for ForwardValue {
+         }
+     }
+ 
++    #[inline]
+     fn with_gradient(value: f64, gradient: &[f64]) -> Option<Self> {
+         Some(Self {
+             value,
+-            derivatives: gradient.to_vec(),
++            derivatives: Derivatives::from_slice(gradient),
+         })
+     }
+ 
++    #[inline]
+     fn gradient_vector(&self) -> Vec<f64> {
+-        self.derivatives.clone()
++        self.derivatives.to_vec()
+     }
+ 
++    #[inline]
+     fn value(&self) -> f64 {
+         self.value
+     }
+ 
++    #[inline]
+     fn dimension(&self) -> usize {
+         self.derivatives.len()
+     }
+ 
++    #[inline]
+     fn add(&self, other: &Self) -> Self {
+         Self {
+             value: self.value + other.value,
+-            derivatives: self
+-                .derivatives
+-                .iter()
+-                .zip(&other.derivatives)
+-                .map(|(left, right)| left + right)
+-                .collect(),
++            derivatives: zip_with(&self.derivatives, &other.derivatives, |left, right| {
++                left + right
++            }),
+         }
+     }
+ 
++    #[inline]
+     fn subtract(&self, other: &Self) -> Self {
+         Self {
+             value: self.value - other.value,
+-            derivatives: self
+-                .derivatives
+-                .iter()
+-                .zip(&other.derivatives)
+-                .map(|(left, right)| left - right)
+-                .collect(),
++            derivatives: zip_with(&self.derivatives, &other.derivatives, |left, right| {
++                left - right
++            }),
+         }
+     }
+ 
++    #[inline]
+     fn multiply(&self, other: &Self) -> Self {
+         Self {
+             value: self.value * other.value,
+-            derivatives: self
+-                .derivatives
+-                .iter()
+-                .zip(&other.derivatives)
+-                .map(|(left, right)| left * other.value + self.value * right)
+-                .collect(),
++            derivatives: zip_with(&self.derivatives, &other.derivatives, |left, right| {
++                left * other.value + self.value * right
++            }),
+         }
+     }
+ 
++    #[inline]
+     fn divide(&self, other: &Self) -> Self {
+         Self {
+             value: self.value / other.value,
+-            derivatives: self
+-                .derivatives
+-                .iter()
+-                .zip(&other.derivatives)
+-                .map(|(left, right)| {
+-                    (left * other.value - self.value * right) / other.value.powi(2)
+-                })
+-                .collect(),
++            derivatives: zip_with(&self.derivatives, &other.derivatives, |left, right| {
++                (left * other.value - self.value * right) / other.value.powi(2)
++            }),
+         }
+     }
+ 
++    #[inline]
+     fn scale(&self, factor: f64) -> Self {
+         Self {
+             value: self.value * factor,
+-            derivatives: self.derivatives.iter().map(|d| d * factor).collect(),
++            derivatives: Derivatives::from_fn(self.derivatives.len(), |i| {
++                self.derivatives[i] * factor
++            }),
+         }
+     }
+ 
++    #[inline]
+     fn exp(&self) -> Self {
+         let value = math::exp(self.value);
+         Self {
+             value,
+-            derivatives: self.derivatives.iter().map(|d| value * d).collect(),
++            derivatives: Derivatives::from_fn(self.derivatives.len(), |i| {
++                value * self.derivatives[i]
++            }),
+         }
+     }
+ 
++    #[inline]
+     fn log(&self) -> Result<Self> {
+         if self.value <= 0.0 {
+             return Err(crate::log_of_a_non_positive_value());
+         }
+         Ok(Self {
+             value: math::ln(self.value),
+-            derivatives: self.derivatives.iter().map(|d| d / self.value).collect(),
++            derivatives: Derivatives::from_fn(self.derivatives.len(), |i| {
++                self.derivatives[i] / self.value
++            }),
+         })
+     }
+ 
++    #[inline]
+     fn sin(&self) -> Self {
+         let outer = sin_outer(self.value);
+         self.compose1(outer[0], outer[1])
+     }
+ 
++    #[inline]
+     fn cos(&self) -> Self {
+         let outer = cos_outer(self.value);
+         self.compose1(outer[0], outer[1])
+     }
+ 
++    #[inline]
+     fn asin(&self) -> Result<Self> {
+         let outer = asin_outer(self.value)?;
+         Ok(self.compose1(outer[0], outer[1]))
+     }
+ 
++    #[inline]
+     fn atan(&self) -> Self {
+         let outer = atan_outer(self.value);
+         self.compose1(outer[0], outer[1])
+     }
+ 
++    #[inline]
+     fn sqrt(&self) -> Result<Self> {
+         if let Some(result) =
+             crate::binary_scale::unary_in_binary_units(self, crate::binary_scale::Unary::Sqrt)
+@@ -12987,11 +13009,13 @@ impl DualNumber for ForwardValue {
+         Ok(self.compose1(outer[0], outer[1]))
+     }
+ 
++    #[inline]
+     fn abs(&self) -> Self {
+         let outer = abs_outer(self.value);
+         self.compose1(outer[0], outer[1])
+     }
+ 
++    #[inline]
+     fn lgamma(&self) -> Result<Self> {
+         if let Some(result) =
+             crate::binary_scale::unary_in_binary_units(self, crate::binary_scale::Unary::Lgamma)
+@@ -13002,6 +13026,7 @@ impl DualNumber for ForwardValue {
+         Ok(self.compose1(outer[0], outer[1]))
+     }
+ 
++    #[inline]
+     fn digamma(&self) -> Result<Self> {
+         if let Some(result) =
+             crate::binary_scale::unary_in_binary_units(self, crate::binary_scale::Unary::Digamma)
+@@ -13012,6 +13037,7 @@ impl DualNumber for ForwardValue {
+         Ok(self.compose1(outer[0], outer[1]))
+     }
+ 
++    #[inline]
+     fn special_unary(&self, op: SpecialUnary) -> Result<Self> {
+         if op == SpecialUnary::Trigamma {
+             if let Some(result) = crate::binary_scale::unary_in_binary_units(
+@@ -13025,6 +13051,7 @@ impl DualNumber for ForwardValue {
+         Ok(self.compose1(outer[0], outer[1]))
+     }
+ 
++    #[inline]
+     fn min(&self, other: &Self) -> Self {
+         if self.value < other.value {
+             self.clone()
+@@ -13035,6 +13062,7 @@ impl DualNumber for ForwardValue {
+         }
+     }
+ 
++    #[inline]
+     fn max(&self, other: &Self) -> Self {
+         if self.value > other.value {
+             self.clone()
+@@ -13045,6 +13073,7 @@ impl DualNumber for ForwardValue {
+         }
+     }
+ 
++    #[inline]
+     fn is_finite(&self) -> bool {
+         self.value.is_finite()
+             && self
+@@ -13053,10 +13082,12 @@ impl DualNumber for ForwardValue {
+                 .fold(true, |ok, d| ok & d.is_finite())
+     }
+ 
++    #[inline]
+     fn derivative_order(&self) -> usize {
+         1
+     }
+ 
++    #[inline]
+     fn has_derivatives(&self) -> bool {
+         self.derivatives.iter().any(|d| *d != 0.0)
+     }
+@@ -13065,6 +13096,7 @@ impl DualNumber for ForwardValue {
+     // expression per entry as the allocating method, written over the consumed operand's own
+     // storage. `forward_value_owned_operations_are_bit_identical_to_the_allocating_ones` holds
+     // each of them to bit equality.
++    #[inline]
+     fn add_owned(mut self, other: &Self) -> Self {
+         assert_eq!(self.derivatives.len(), other.derivatives.len());
+         for (a, b) in self.derivatives.iter_mut().zip(&other.derivatives) {
+@@ -13074,6 +13106,7 @@ impl DualNumber for ForwardValue {
+         self
+     }
+ 
++    #[inline]
+     fn subtract_owned(mut self, other: &Self) -> Self {
+         assert_eq!(self.derivatives.len(), other.derivatives.len());
+         for (a, b) in self.derivatives.iter_mut().zip(&other.derivatives) {
+@@ -13083,6 +13116,7 @@ impl DualNumber for ForwardValue {
+         self
+     }
+ 
++    #[inline]
+     fn multiply_owned(mut self, other: &Self) -> Self {
+         assert_eq!(self.derivatives.len(), other.derivatives.len());
+         let self_value = self.value;
+@@ -13093,6 +13127,7 @@ impl DualNumber for ForwardValue {
+         self
+     }
+ 
++    #[inline]
+     fn divide_owned(mut self, other: &Self) -> Self {
+         assert_eq!(self.derivatives.len(), other.derivatives.len());
+         let self_value = self.value;
+@@ -13103,6 +13138,7 @@ impl DualNumber for ForwardValue {
+         self
+     }
+ 
++    #[inline]
+     fn scale_owned(mut self, factor: f64) -> Self {
+         self.value *= factor;
+         for d in &mut self.derivatives {
+@@ -13111,6 +13147,7 @@ impl DualNumber for ForwardValue {
+         self
+     }
+ 
++    #[inline]
+     fn exp_owned(mut self) -> Self {
+         let value = math::exp(self.value);
+         for d in &mut self.derivatives {
+@@ -13120,6 +13157,7 @@ impl DualNumber for ForwardValue {
+         self
+     }
+ 
++    #[inline]
+     fn log_owned(mut self) -> Result<Self> {
+         if self.value <= 0.0 {
+             return Err(crate::log_of_a_non_positive_value());
+@@ -13132,26 +13170,31 @@ impl DualNumber for ForwardValue {
+         Ok(self)
+     }
+ 
++    #[inline]
+     fn sin_owned(self) -> Self {
+         let outer = sin_outer(self.value);
+         self.compose1_owned(outer[0], outer[1])
+     }
+ 
++    #[inline]
+     fn cos_owned(self) -> Self {
+         let outer = cos_outer(self.value);
+         self.compose1_owned(outer[0], outer[1])
+     }
+ 
++    #[inline]
+     fn asin_owned(self) -> Result<Self> {
+         let outer = asin_outer(self.value)?;
+         Ok(self.compose1_owned(outer[0], outer[1]))
+     }
+ 
++    #[inline]
+     fn atan_owned(self) -> Self {
+         let outer = atan_outer(self.value);
+         self.compose1_owned(outer[0], outer[1])
+     }
+ 
++    #[inline]
+     fn sqrt_owned(self) -> Result<Self> {
+         if let Some(result) =
+             crate::binary_scale::unary_in_binary_units(&self, crate::binary_scale::Unary::Sqrt)
+@@ -13162,11 +13205,13 @@ impl DualNumber for ForwardValue {
+         Ok(self.compose1_owned(outer[0], outer[1]))
+     }
+ 
++    #[inline]
+     fn abs_owned(self) -> Self {
+         let outer = abs_outer(self.value);
+         self.compose1_owned(outer[0], outer[1])
+     }
+ 
++    #[inline]
+     fn lgamma_owned(self) -> Result<Self> {
+         if let Some(result) =
+             crate::binary_scale::unary_in_binary_units(&self, crate::binary_scale::Unary::Lgamma)
+@@ -13177,6 +13222,7 @@ impl DualNumber for ForwardValue {
+         Ok(self.compose1_owned(outer[0], outer[1]))
+     }
+ 
++    #[inline]
+     fn digamma_owned(self) -> Result<Self> {
+         if let Some(result) =
+             crate::binary_scale::unary_in_binary_units(&self, crate::binary_scale::Unary::Digamma)
+@@ -13187,6 +13233,7 @@ impl DualNumber for ForwardValue {
+         Ok(self.compose1_owned(outer[0], outer[1]))
+     }
+ 
++    #[inline]
+     fn special_unary_owned(self, op: SpecialUnary) -> Result<Self> {
+         if op == SpecialUnary::Trigamma {
+             if let Some(result) = crate::binary_scale::unary_in_binary_units(
+@@ -13201,15 +13248,18 @@ impl DualNumber for ForwardValue {
+     }
+ 
+     // See `SecondOrderDual::add_scalar_owned`: only the value moves.
++    #[inline]
+     fn add_scalar_owned(mut self, c: f64) -> Self {
+         self.value += c;
+         self
+     }
+ 
++    #[inline]
+     fn is_positive_zero(&self) -> bool {
+         is_positive_zero(self.value) && self.derivatives.iter().copied().all(is_positive_zero)
+     }
+ 
++    #[inline]
+     fn add_positive_zero_owned(mut self) -> Self {
+         self.value += 0.0;
+         for derivative in &mut self.derivatives {
+@@ -29166,7 +29216,7 @@ mod tests {
+     fn forward_value_embed_scatters_and_zeros_elsewhere() {
+         let local = ForwardValue {
+             value: 3.5,
+-            derivatives: vec![1.0, 2.0, 3.0],
++            derivatives: vec![1.0, 2.0, 3.0].into(),
+         };
+         let embedded = local.embed(&[1, 3, 4], 6);
+         assert_eq!(embedded.value, 3.5);
+@@ -29472,7 +29522,7 @@ mod tests {
+             for buffer_dimension in [0usize, 1, 4, 5] {
+                 let dirty_fv = ForwardValue {
+                     value: 9.0,
+-                    derivatives: vec![7.0; buffer_dimension],
++                    derivatives: vec![7.0; buffer_dimension].into(),
+                 };
+                 assert_eq!(
+                     ForwardValue::constant_into(2.5, dimension, dirty_fv.clone()),
+@@ -32074,7 +32124,7 @@ got {a1}"
+             SemanticId("KA".into()),
+             ForwardValue {
+                 value: ka,
+-                derivatives: vec![ka],
++                derivatives: vec![ka].into(),
+             },
+         )]
+         .into_iter()
+@@ -33671,7 +33721,7 @@ got {a1}"
+     fn pow_at_a_zero_base_is_zero_with_its_one_sided_derivatives() {
+         let forward = |value: f64, derivatives: [f64; 2]| ForwardValue {
+             value,
+-            derivatives: derivatives.to_vec(),
++            derivatives: derivatives.to_vec().into(),
+         };
+         let second = |value: f64, gradient: [f64; 2]| SecondOrderDual {
+             value,
+@@ -38506,7 +38556,7 @@ but the order-{} entry is {}",
+                 .enumerate()
+                 .map(|(k, id)| ForwardValue {
+                     value: value_of(id),
+-                    derivatives: vec![0.25 + k as f64, -1.5],
++                    derivatives: vec![0.25 + k as f64, -1.5].into(),
+                 })
+                 .collect()
+         };
+@@ -40664,7 +40714,7 @@ but the order-{} entry is {}",
+             SemanticId("Central".into()),
+             ForwardValue {
+                 value: amount,
+-                derivatives: vec![1.0],
++                derivatives: vec![1.0].into(),
+             },
+         )]
+         .into();
+@@ -41443,7 +41493,7 @@ but the order-{} entry is {}",
+     fn likelihood_forward(document: serde_json::Value, prediction: f64) -> Result<(f64, f64)> {
+         let seed = ForwardValue {
+             value: prediction,
+-            derivatives: vec![1.0],
++            derivatives: vec![1.0].into(),
+         };
+         evaluate_likelihood_expression_forward_with_lag(
+             &expr(document),
+diff --git a/crates/mantra-model/src/networks.rs b/crates/mantra-model/src/networks.rs
+index c703d4ce..c4a585cc 100644
+--- a/crates/mantra-model/src/networks.rs
++++ b/crates/mantra-model/src/networks.rs
+@@ -1682,7 +1682,7 @@ mod tests {
+     fn clearance(package: &ModelPackage, eta: &[f64]) -> (f64, Vec<f64>) {
+         let plan = package.scientific_model.compile().unwrap();
+         let values = plan.differentiated_individual_values(eta).unwrap();
+-        (values.clearance.value, values.clearance.derivatives.clone())
++        (values.clearance.value, values.clearance.derivatives.to_vec())
+     }
+ 
+     fn check_against_hand(package: &ModelPackage, eta_cl: f64) {
+diff --git a/crates/mantra-model/src/seeding.rs b/crates/mantra-model/src/seeding.rs
+index 0f07c6c9..6ee8d974 100644
+--- a/crates/mantra-model/src/seeding.rs
++++ b/crates/mantra-model/src/seeding.rs
+@@ -215,7 +215,7 @@ impl ExecutableModelPlan {
+             .parameters
+             .iter()
+             .map(|parameter| {
+-                let mut derivatives = vec![0.0; dimension];
++                let mut derivatives = crate::Derivatives::zeros(dimension);
+                 if let Some(index) = self
+                     .fixed_parameter_ids
+                     .iter()
+@@ -240,7 +240,7 @@ impl ExecutableModelPlan {
+             .cloned()
+             .enumerate()
+             .map(|(index, id)| {
+-                let mut derivatives = vec![0.0; dimension];
++                let mut derivatives = crate::Derivatives::zeros(dimension);
+                 derivatives[self.fixed_parameter_ids.len() + index] = 1.0;
+                 (
+                     id,
+@@ -259,7 +259,7 @@ impl ExecutableModelPlan {
+                     .flat_map(|tier| tier.group_effect_ids.iter().cloned())
+                     .enumerate()
+                     .map(|(index, id)| {
+-                        let mut derivatives = vec![0.0; dimension];
++                        let mut derivatives = crate::Derivatives::zeros(dimension);
+                         derivatives[offset + index] = 1.0;
+                         (
+                             id,
+@@ -302,7 +302,7 @@ impl ExecutableModelPlan {
+                     let (d1, _, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
+                     directions.iter().map(|v| v[idx] * d1).collect()
+                 } else {
+-                    vec![0.0; k]
++                    crate::Derivatives::zeros(k)
+                 };
+                 (
+                     parameter.id.clone(),

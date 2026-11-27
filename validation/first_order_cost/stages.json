@@ -16,6 +16,11 @@
    "change": "direction 1 and the first-order-only wins: data reads and residual ids kept across value updates, no per-record Hessian, one residual and gradient vector per endpoint and record"
   },
   {
+   "label": "individual slots",
+   "revision": "c994c78bbb77e28d3fb2203bf33e32a731c2d348",
+   "change": "direction 2: the one-compartment kernel's individual parameters lowered once per body onto the generic_ode tape and seeded by index"
+  },
+  {
    "label": "inline K=4 (parked)",
    "revision": "bce82f34885436f4485d754dbd328336949c84db",
    "patch": "experiments/inline_forward_value.patch",
@@ -42,6 +47,20 @@
    "patch": "experiments/inline_forward_value.patch",
    "inline": 16,
    "change": "direction 3, parked: ForwardValue derivatives inline up to 16 entries, on top of the structural caches"
+  },
+  {
+   "label": "inline K=6 on slots (parked)",
+   "revision": "c994c78bbb77e28d3fb2203bf33e32a731c2d348",
+   "patch": "experiments/inline_forward_value_on_slots.patch",
+   "inline": 6,
+   "change": "direction 3 retried on direction 2: ForwardValue derivatives inline up to 6 entries"
+  },
+  {
+   "label": "inline K=8 on slots (parked)",
+   "revision": "c994c78bbb77e28d3fb2203bf33e32a731c2d348",
+   "patch": "experiments/inline_forward_value_on_slots.patch",
+   "inline": 8,
+   "change": "direction 3 retried on direction 2: ForwardValue derivatives inline up to 8 entries"
   }
  ]
 }

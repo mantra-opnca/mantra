@@ -220,6 +220,36 @@ just execution-invariance 9a46f194   # no strict result moved (the baseline is B
 just execution-scaling               # the scaling sweep and both relaxed audits (idle machine)
 ```
 
+## The general first-order path's cost (issue #341)
+
+One subject's observation term and its first-order gradient (`mantra_engine::
+observation_nll_joint_gradient`) is what a posterior sampler evaluates at every leapfrog step, and
+every Laplace fitter's first-order work runs through it. It was allocation-bound. What #341 changed
+does not change what it computes: every stage gives the same bits (`validation/first_order_cost/`).
+
+- **A plan body keeps what its structure gives.** The data its expressions read, its residual
+  parameter ids and the one-compartment kernel's individual-parameter tape are worked out once per
+  body. A value-only update (`ExecutableModelPlan::with_free_population_values`) works them out on
+  the body it starts from and carries them to the new one, since values never change them. Callers
+  that need only the number of residual parameters read `residual_parameter_count()`, which
+  copies nothing.
+- **The first-order pass builds only first-order quantities.** A built-in family's record takes its
+  gradient-only closed form (`record_nll_joint_gradient`), bit for bit the joint form's gradient; a
+  custom likelihood still takes the joint pass. Each endpoint's residual is resolved once per
+  subject, and each record keeps the kernel's own joint gradient vector
+  (`KernelDispatch::simulate_subject_with_joint_gradients_probing`).
+- **The one-compartment kernel's individual parameters run on slots** (`mantra-model`'s
+  `individual_tape.rs`). They are lowered by the `generic_ode` tape's lowering and run on its
+  executor, with only the tape's leaves seeded, by index. Where the lowering refuses a node or a
+  leaf cannot be seeded, the tree-walk runs; the slot path is held to the tree-walk's bits on every
+  one-compartment package.
+- **Inline derivative storage was measured and parked.** It cut allocations but was slower than
+  `Vec` on macOS's allocator at every inline capacity tried. The patches are in
+  `validation/first_order_cost/experiments/`.
+
+`crates/mantra-fit/tests/first_order_allocations.rs` (in `just check`) counts the heap allocations
+of one sampler gradient on the calibration posterior and fails above the recorded count.
+
 ## Model-triggered events (issue #194)
 
 A generated schedule is a function of the plan, the subject's canonical events and the parameters
