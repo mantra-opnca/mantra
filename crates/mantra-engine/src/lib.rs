@@ -13320,6 +13320,7 @@ mod tests {
             .unwrap()
             .value = 0.2;
         let equal_rates = equal_rates.model.compile().unwrap();
+        let equal_rates_daily = equal_rates.clone();
         let oral = vec![
             record(0, 0.0, None, EventKind::ExtravascularDose { amount: 100.0 }),
             observe(1, 0.5),
@@ -13381,6 +13382,66 @@ mod tests {
             &oral,
             &[0.02, -0.01, 0.03],
         );
+        // Issue #362: regimens whose intervals recur, so a step reads its factors from an earlier
+        // step's (`GapMemo`): every arm of the step, the equal-rate series included, and more
+        // distinct intervals than the memo keeps.
+        let daily = |dose: &dyn Fn(usize, f64) -> EventRecord| {
+            let mut records = Vec::new();
+            for day in 0..6 {
+                let start = 24.0 * day as f64;
+                records.push(dose(records.len(), start));
+                for offset in [1.0, 2.0, 3.0] {
+                    records.push(observe(records.len(), start + offset));
+                }
+                if day % 2 == 1 {
+                    records.push(observe(records.len(), start + 7.5 + day as f64));
+                }
+            }
+            records
+        };
+        let oral_daily = daily(&|row, time| {
+            record(
+                row,
+                time,
+                None,
+                EventKind::ExtravascularDose { amount: 100.0 },
+            )
+        });
+        push(
+            "bolus, daily",
+            model(AdministrationRoute::IvBolus),
+            &daily(&|row, time| record(row, time, None, EventKind::BolusDose { amount: 100.0 })),
+            &[0.1, -0.2],
+        );
+        push(
+            "depot, daily",
+            model(AdministrationRoute::ExtravascularFirstOrder),
+            &oral_daily,
+            &[0.1, -0.2, 0.15],
+        );
+        push(
+            "depot, equal rates, daily",
+            equal_rates_daily.clone(),
+            &oral_daily,
+            &[0.0, 0.0, 0.0],
+        );
+        push(
+            "infusion, daily",
+            model(AdministrationRoute::Infusion),
+            &{
+                let mut records = Vec::new();
+                for day in 0..4 {
+                    let start = 24.0 * day as f64;
+                    records.push(record(records.len(), start, None, infusion(10.0)));
+                    records.push(observe(records.len(), start + 1.0));
+                    records.push(observe(records.len(), start + 2.0));
+                    records.push(record(records.len(), start + 2.0, Some(1), stop(10.0)));
+                    records.push(observe(records.len(), start + 3.0));
+                }
+                records
+            },
+            &[0.1, -0.2],
+        );
         macro_rules! fixture {
             ($model:literal, $events:literal) => {{
                 let plan = load_model_package(include_bytes!(concat!("../../../", $model)))
@@ -13428,6 +13489,7 @@ mod tests {
         );
 
         let mut compared = 0usize;
+        let reads_before = kernel_steps::one_compartment::gap_memo_reads();
         for (name, plan, subject, eta) in &cases {
             let production = pass_bits(plan, subject, eta);
             let reference = reference_step::with(|| pass_bits(plan, subject, eta));
@@ -13452,6 +13514,9 @@ mod tests {
             compared += production.len();
         }
         assert!(compared > 400, "only {compared} rows compared");
+        // Control: the production passes read recurring intervals' factors from the memo.
+        let reads = kernel_steps::one_compartment::gap_memo_reads() - reads_before;
+        assert!(reads > 1000, "only {reads} steps read the gap memo");
     }
 
     /// Issue #17: the sign of a zero. With no infusion running the step does not compute the

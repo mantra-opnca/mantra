@@ -1,5 +1,7 @@
 //! The one-compartment step.
 
+use std::cell::{OnceCell, RefCell};
+
 use mantra_model::lanes::{branch, branch_on, JetAlgebra, LaneMask, LaneScalar, MaskOf};
 
 use super::{
@@ -25,6 +27,9 @@ pub(crate) struct OneCompartmentRates<T: JetAlgebra> {
     /// a zero infusion rate gives a zero infusion term.
     k_positive_and_finite: MaskOf<T>,
     ka_minus_k: Option<T>,
+    /// What steps under these rates computed from their intervals alone (issue #362). It is
+    /// built with the rates, so a change of them starts it empty.
+    gaps: RefCell<GapMemo<T>>,
 }
 
 impl<T: JetAlgebra> OneCompartmentRates<T> {
@@ -39,6 +44,144 @@ impl<T: JetAlgebra> OneCompartmentRates<T> {
                 .and_then(|| k.is_finite()),
             k,
             ka_minus_k,
+            gaps: RefCell::new(GapMemo::default()),
+        }
+    }
+}
+
+/// What one step computes from its interval and the rates alone, by the operations the step
+/// runs, in their order: the same interval under the same rates gives the same bits, so a step
+/// may read them from an earlier step of the pass (issue #362). The factors only one arm of the
+/// step reads are formed when that arm first runs.
+#[derive(Debug, Clone)]
+struct GapFactors<T: JetAlgebra> {
+    /// `exp(-k t)`.
+    exp_k: T,
+    /// `1 - exp(-k t)`, the infusion term's.
+    one_minus_exp_k: OnceCell<T>,
+    absorption: Option<AbsorptionFactors<T>>,
+}
+
+/// The factors of the absorption term of a kernel with a depot.
+#[derive(Debug, Clone)]
+struct AbsorptionFactors<T: JetAlgebra> {
+    /// `exp(-ka t)`.
+    exp_ka: T,
+    /// `(ka - k) t`.
+    scaled_rate_difference: T,
+    /// The lanes in which `|(ka - k) t|` is within the series band.
+    near_equal_rates: MaskOf<T>,
+    /// `phi((ka - k) t)`, the near-equal arm's.
+    series: OnceCell<T>,
+    /// `exp(-k t) - exp(-ka t)`, the other arm's.
+    decay_difference: OnceCell<T>,
+}
+
+impl<T: JetAlgebra> GapFactors<T> {
+    #[inline]
+    fn new(elapsed: &Elapsed<T>, rates: &OneCompartmentRates<T>) -> Self {
+        let exp_k = elapsed.decay(&rates.k);
+        let absorption =
+            rates
+                .ka
+                .as_ref()
+                .zip(rates.ka_minus_k.as_ref())
+                .map(|(ka, ka_minus_k)| {
+                    let scaled_rate_difference = elapsed.times(ka_minus_k);
+                    AbsorptionFactors {
+                        exp_ka: elapsed.decay(ka),
+                        near_equal_rates: scaled_rate_difference
+                            .value()
+                            .abs()
+                            .at_most(T::Scalar::splat(PHI_SERIES_BAND)),
+                        scaled_rate_difference,
+                        series: OnceCell::new(),
+                        decay_difference: OnceCell::new(),
+                    }
+                });
+        Self {
+            exp_k,
+            one_minus_exp_k: OnceCell::new(),
+            absorption,
+        }
+    }
+
+    fn one_minus_exp_k(&self) -> &T {
+        self.one_minus_exp_k
+            .get_or_init(|| T::constant(1.0, self.exp_k.dimension()).subtract(&self.exp_k))
+    }
+}
+
+impl<T: JetAlgebra> AbsorptionFactors<T> {
+    fn series(&self) -> &T {
+        self.series
+            .get_or_init(|| one_minus_exp_neg_over(&self.scaled_rate_difference))
+    }
+
+    fn decay_difference(&self, exp_k: &T) -> &T {
+        self.decay_difference
+            .get_or_init(|| exp_k.subtract(&self.exp_ka))
+    }
+}
+
+/// The factors of the last interval a pass under one set of rates stepped over.
+///
+/// On a regular regimen consecutive intervals recur: daily doses, records at the doses, the
+/// same 24 hours between one step and the next. A step over the interval the previous step
+/// covered reads the factors that step formed, and any other step forms its own in their place,
+/// so a pass whose intervals all differ forms what it always formed and allocates nothing more
+/// for it. An interval is matched by the bits of every lane, never by `==` (the two zeros decay
+/// to derivatives of different signs). A moving interval is never matched.
+#[derive(Debug, Clone)]
+struct GapMemo<T: JetAlgebra> {
+    last: Option<(T::Scalar, GapFactors<T>)>,
+}
+
+impl<T: JetAlgebra> Default for GapMemo<T> {
+    fn default() -> Self {
+        Self { last: None }
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Steps on this thread that read their factors from the memo, for the tests that must know
+    /// a comparison reached it.
+    static GAP_MEMO_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many steps on this thread have read their factors from a [`GapMemo`].
+#[cfg(test)]
+pub(crate) fn gap_memo_reads() -> usize {
+    GAP_MEMO_READS.with(std::cell::Cell::get)
+}
+
+/// Whether two numbers hold the same bits in every lane.
+fn same_bits<S: LaneScalar>(left: S, right: S) -> bool {
+    (0..S::LANES).all(|lane| left.lane(lane).to_bits() == right.lane(lane).to_bits())
+}
+
+impl<T: JetAlgebra> GapMemo<T> {
+    /// The factors of `interval` under `rates`: the last interval's, where it is the same.
+    #[inline]
+    fn factors(
+        &mut self,
+        interval: T::Scalar,
+        elapsed: &Elapsed<T>,
+        rates: &OneCompartmentRates<T>,
+    ) -> &GapFactors<T> {
+        let recurs = matches!(&self.last, Some((last, _)) if same_bits(*last, interval));
+        if !recurs {
+            return &self
+                .last
+                .insert((interval, GapFactors::new(elapsed, rates)))
+                .1;
+        }
+        #[cfg(test)]
+        GAP_MEMO_READS.with(|reads| reads.set(reads.get() + 1));
+        match &self.last {
+            Some((_, factors)) => factors,
+            None => unreachable!("an interval recurs only after one was kept"),
         }
     }
 }
@@ -59,8 +202,12 @@ impl<T: JetAlgebra> OneCompartmentRates<T> {
 ///   entry that is not finite a zero times it is a NaN, not a zero, so the term is computed.
 /// - **No depot.** The absorption term is the zero constant.
 ///
+/// What a step computes from its interval and the rates alone (`exp(-k t)`, `exp(-ka t)` and the
+/// absorption term's factor) it reads from the previous step where the interval is the same
+/// ([`GapMemo`], issue #362): the same operations on the same operands, so the same bits.
+///
 /// `the_step_gives_the_bits_of_the_step_that_computed_every_term` holds the whole step to the
-/// one that computed both, on every carrier.
+/// one that computed every term on every step, on every carrier.
 pub(crate) fn advance<T: JetAlgebra>(
     central: &mut T,
     gut: &mut T,
@@ -72,10 +219,19 @@ pub(crate) fn advance<T: JetAlgebra>(
     if still.all() {
         return;
     }
+    let mut memo = rates.gaps.borrow_mut();
+    let moving;
+    let factors = match elapsed {
+        Elapsed::Fixed(interval) => memo.factors(*interval, elapsed, rates),
+        Elapsed::Dual(_) => {
+            moving = GapFactors::new(elapsed, rates);
+            &moving
+        }
+    };
     let zero = T::Scalar::splat(0.0);
     let k = &rates.k;
-    let exp_k = elapsed.decay(k);
-    let decayed = central.multiply(&exp_k);
+    let exp_k = &factors.exp_k;
+    let decayed = central.multiply(exp_k);
     let no_infusion_term = rates
         .k_positive_and_finite
         .and_then(|| infusion_rate.is_positive_zero())
@@ -89,43 +245,38 @@ pub(crate) fn advance<T: JetAlgebra>(
                 zero.less_than(k.value()),
                 decayed,
                 |decayed| {
-                    let one = T::constant(1.0, k.dimension());
                     decayed.add_owned(
                         &infusion_rate
                             .divide(k)
-                            .multiply_owned(&one.subtract(&exp_k)),
+                            .multiply_owned(factors.one_minus_exp_k()),
                     )
                 },
                 |decayed| decayed.add_owned(&elapsed.times(infusion_rate)),
             )
         },
     );
-    let (Some(ka), Some(ka_minus_k)) = (&rates.ka, &rates.ka_minus_k) else {
+    let (Some(ka), Some(ka_minus_k), Some(absorption_factors)) =
+        (&rates.ka, &rates.ka_minus_k, &factors.absorption)
+    else {
         keep_where(still, central, with_infusion.add_positive_zero_owned());
         return;
     };
-    let exp_ka = elapsed.decay(ka);
-    let scaled_rate_difference = elapsed.times(ka_minus_k);
-    let near_equal_rates = scaled_rate_difference
-        .value()
-        .abs()
-        .at_most(T::Scalar::splat(PHI_SERIES_BAND));
     let absorption = branch(
-        near_equal_rates,
+        absorption_factors.near_equal_rates,
         || {
             elapsed
-                .times_owned(ka.multiply(gut).multiply_owned(&exp_k))
-                .multiply_owned(&one_minus_exp_neg_over(&scaled_rate_difference))
+                .times_owned(ka.multiply(gut).multiply_owned(exp_k))
+                .multiply_owned(absorption_factors.series())
         },
         || {
             // Preserve the established analytical evaluation order away from the cancellation
             // boundary; forward arithmetic still differentiates this expression exactly.
             ka.multiply(gut)
-                .multiply_owned(&exp_k.subtract(&exp_ka))
+                .multiply_owned(absorption_factors.decay_difference(exp_k))
                 .divide_owned(ka_minus_k)
         },
     );
-    let advanced_gut = gut.multiply(&exp_ka);
+    let advanced_gut = gut.multiply(&absorption_factors.exp_ka);
     keep_where(still, central, with_infusion.add_owned(&absorption));
     keep_where(still, gut, advanced_gut);
 }
