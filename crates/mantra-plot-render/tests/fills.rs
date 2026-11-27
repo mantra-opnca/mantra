@@ -1,6 +1,7 @@
 //! The fill scale's less travelled branches (issue #351): the colour bar laid under the panels
-//! with its steps, extension triangles, break ticks and label anchors; labels thinned where
-//! the breaks are dense; a scale with no values to show; fields with a vertex without a value,
+//! with its steps, extension triangles, break ticks and label anchors; labels moved apart and
+//! joined to their ticks where two levels are close, and thinned, the rest named in a note, where
+//! the breaks are too dense for that; a scale with no values to show; fields with a vertex without a value,
 //! a coordinate the scale cannot place, or a facet that cuts the grid; a diverging field read
 //! through its midpoint; a one-colour palette; a constant value; clipped tiles and regions.
 
@@ -254,6 +255,139 @@ fn dense_breaks_keep_every_tick_and_label_every_kth_without_overlap() {
             };
             assert!((a - b).abs() >= room - 0.02, "{position}: {ta} {tb}");
         }
+        // Every level left without a label is named in one rendered note; its tick is drawn.
+        let rendered = render(&figure, &light(&[json!({"legend": position})])).rendered_notes;
+        let note = rendered
+            .iter()
+            .find(|n| n.starts_with("colour bar: the levels "))
+            .unwrap_or_else(|| panic!("{position}: {rendered:?}"));
+        for value in &breaks {
+            let text = format!("{value}");
+            let labelled = values.contains(value);
+            let named = note
+                .trim_start_matches("colour bar: the levels ")
+                .split(" are not")
+                .next()
+                .unwrap()
+                .split(", ")
+                .any(|t| t == text);
+            assert!(
+                labelled != named,
+                "{position}: {text} labelled {labelled}, named {named}"
+            );
+        }
+    }
+}
+
+/// The saddle case of issue #360: two levels 6 pixels apart on a 120-pixel bar, which stride
+/// thinning cut to one label.
+#[test]
+fn levels_too_close_for_their_labels_are_moved_apart_and_joined_to_their_ticks() {
+    let scale = ColorScale::Continuous {
+        label: "f".into(),
+        unit: None,
+        palette: PaletteKind::Diverging,
+        limits: Some([-1.0, 1.0]),
+        midpoint: Some(0.0),
+        transform: Transform::Linear,
+        breaks: Some(vec![-0.05, 0.05]),
+        steps: Some(vec![-1.0, -0.05, 0.05, 1.0]),
+        out_of_range: None,
+    };
+    let figure = coloured_points(scale, vec![Some(-0.5), Some(0.5)]);
+    for position in ["right", "bottom"] {
+        let rendered = render(&figure, &light(&[json!({"legend": position})]));
+        assert!(
+            !rendered
+                .rendered_notes
+                .iter()
+                .any(|n| n.starts_with("colour bar")),
+            "{position}: {:?}",
+            rendered.rendered_notes
+        );
+        let legend = group(&rendered.svg, "legend");
+        let label = |value: &str| {
+            *lines_with(legend, "<text ")
+                .iter()
+                .find(|l| content(l) == value)
+                .unwrap_or_else(|| panic!("{position}: no label {value} in {legend}"))
+        };
+        let along = |l: &str| {
+            if position == "bottom" {
+                number(l, "x")
+            } else {
+                number(l, "y")
+            }
+        };
+        let (low, high) = (label("-0.05"), label("0.05"));
+        let size = number(low, "font-size");
+        let room = if position == "bottom" {
+            0.5 * (text::width("-0.05", size, false) + text::width("0.05", size, false)) + 6.0
+        } else {
+            size * 1.1
+        };
+        assert!(
+            (along(low) - along(high)).abs() >= room - 0.02,
+            "{position}"
+        );
+        // A leader from each tick to its label: it starts at the tick and ends at the label.
+        assert_eq!(
+            lines_with(legend, "data-leader=").len(),
+            2,
+            "{position}: {legend}"
+        );
+        for (value, text_line) in [("-0.05", low), ("0.05", high)] {
+            let leader = lines_with(legend, &format!("data-leader=\"{value}\""))[0];
+            let tick = lines_with(legend, &format!("data-break=\"{value}\""))[0];
+            let (from, to) = (vertices(leader)[0], vertices(leader)[1]);
+            if position == "bottom" {
+                assert!(
+                    (from.0 - vertices(tick)[0].0).abs() < 0.02,
+                    "{leader} {tick}"
+                );
+                assert!((to.0 - number(text_line, "x")).abs() < 0.02, "{leader}");
+            } else {
+                assert!(
+                    (from.1 - vertices(tick)[0].1).abs() < 0.02,
+                    "{leader} {tick}"
+                );
+                assert!(to.0 < number(text_line, "x"), "{leader}");
+            }
+        }
+        // The labels are moved symmetrically about the midpoint they straddle.
+        let ticks: Vec<f64> = lines_with(legend, "data-break=")
+            .iter()
+            .map(|t| {
+                if position == "bottom" {
+                    vertices(t)[0].0
+                } else {
+                    vertices(t)[0].1
+                }
+            })
+            .collect();
+        // An upright bar's text sits on a baseline a fixed share of its ascent below its place.
+        let baseline = if position == "bottom" {
+            0.0
+        } else {
+            text::ascent(size) * 0.35
+        };
+        let (d0, d1) = (
+            along(low) - ticks[0] - baseline,
+            along(high) - ticks[1] - baseline,
+        );
+        assert!(
+            (d0 + d1).abs() < 0.03 && d0.abs() > 1.0,
+            "{position}: {d0} {d1}"
+        );
+    }
+    // Levels whose labels already fit are drawn on their ticks, with no leader.
+    let spaced = coloured_points(
+        level_scale(vec![2.0, 8.0], None, None),
+        vec![Some(1.0), Some(9.0)],
+    );
+    for position in ["right", "bottom"] {
+        let svg = render(&spaced, &light(&[json!({"legend": position})])).svg;
+        assert!(!svg.contains("data-leader"), "{position}");
     }
 }
 
@@ -622,4 +756,75 @@ fn a_region_without_a_colour_or_three_vertices_is_not_drawn() {
     let paths = lines_with(group(&svg, "layer-reg-all"), "<path ");
     assert_eq!(paths.len(), 1, "{paths:?}");
     assert_eq!(vertices(paths[0]).len(), 3);
+}
+
+/// The rule of issue #360: a stroke coloured on a continuous scale keeps an ink edge whatever
+/// its value, a run of one point included; on a discrete scale the qualitative palette's colours
+/// need none.
+#[test]
+fn a_stroke_coloured_by_a_continuous_value_keeps_an_ink_edge_even_as_a_single_point() {
+    let lines = |fill: ColorScale, group: Vec<Option<String>>| {
+        let n = group.len();
+        let mut figure = Figure::new("lines", Scale::continuous("x"), Scale::continuous("y"));
+        figure.tables.push(
+            DataTable::new("t")
+                .with(Column::finite("x", (0..n).map(|i| i as f64)))
+                .with(Column::finite("y", (0..n).map(|i| (i % 2) as f64)))
+                .with(Column::text("g", ColumnRole::Value, group.clone()))
+                .with(Column::finite(
+                    "value",
+                    group
+                        .iter()
+                        .map(|g| if g.as_deref() == Some("a") { 0.0 } else { 1.0 }),
+                )),
+        );
+        let mut layer = Layer::new("l", "l", SeriesRole::Predicted, Geom::Line);
+        layer.table = Some("t".into());
+        layer.mapping = Mapping::xy("x", "y");
+        layer.mapping.group = Some("g".into());
+        layer.mapping.fill = Some(if matches!(fill, ColorScale::Discrete { .. }) {
+            "g".into()
+        } else {
+            "value".into()
+        });
+        figure.layers.push(layer);
+        figure.fill = Some(fill);
+        render(&figure, &light(&[])).svg
+    };
+    let groups = vec![
+        Some("a".into()),
+        Some("a".into()),
+        Some("a".into()),
+        Some("b".into()),
+    ];
+    let svg = lines(
+        continuous(PaletteKind::Sequential, None, None, None),
+        groups.clone(),
+    );
+    let layer = group(&svg, "layer-l-all");
+    // The three-point group: its casing beneath its stroke, in the axis ink.
+    let casings = lines_with(layer, "data-casing=\"true\"");
+    assert_eq!(casings.len(), 1, "{layer}");
+    assert!(casings[0].contains(&Theme::light().colors.axis));
+    let casing_at = layer.find("data-casing").unwrap();
+    let low = Theme::light().palette.sequential[0].clone();
+    let stroke_at = layer
+        .find(&format!("stroke=\"{low}\""))
+        .expect("the pale stroke");
+    assert!(casing_at < stroke_at, "the casing is drawn first");
+    // The one-point group: a dot with an ink ring over it.
+    let rings: Vec<&str> = lines_with(layer, "<path ")
+        .into_iter()
+        .filter(|l| l.contains(&format!("stroke=\"{}\"", Theme::light().colors.axis)))
+        .filter(|l| !l.contains("data-casing"))
+        .collect();
+    assert_eq!(rings.len(), 1, "{layer}");
+    // On a discrete scale neither is drawn.
+    let discrete = ColorScale::Discrete {
+        label: "g".into(),
+        levels: vec!["a".into(), "b".into()],
+    };
+    let svg = lines(discrete, groups);
+    let layer = group(&svg, "layer-l-all");
+    assert!(!layer.contains("data-casing"), "{layer}");
 }

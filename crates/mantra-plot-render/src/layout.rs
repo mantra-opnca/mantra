@@ -10,8 +10,8 @@ use mantra_plot_spec::theme::{
     Dash, FooterField, LegendPosition, MarkerShape, NotesDisplay, ResolvedTheme, Theme,
 };
 use mantra_plot_spec::{
-    ColumnValues, DataTable, Facet, FacetScales, Figure, Geom, Layer, PanelKey, Qualification,
-    ReferenceLine, Scale, SeriesRole, StepDirection, Transform,
+    Aspect, ColumnValues, DataTable, Facet, FacetScales, Figure, Geom, Layer, PanelKey,
+    Qualification, ReferenceLine, Scale, SeriesRole, StepDirection, Transform,
 };
 use std::collections::BTreeMap;
 
@@ -536,6 +536,37 @@ fn mark_element(
 }
 
 /// A whisker from `a` to `b` with short caps across it.
+/// The ink edge of a stroke or mark coloured by a value (issue #360), the one rule for every such
+/// stroke: a continuous palette's end, and a diverging palette's middle, are near the panel's
+/// colour, so a line or step coloured on a continuous scale is drawn over an ink casing in the
+/// theme's axis colour, which every built-in theme holds at 3:1 or more against its panel. Regions
+/// coloured by value are fills (a pale cell is a low value, and the colour bar is outlined) and
+/// text over a fill takes the contrasting ink; the qualitative palette, held at 3:1 against the
+/// background, needs no casing.
+fn value_casing(theme: &Theme, points: &[(f64, f64)], data_width: f64) -> Element {
+    Element::Path {
+        d: polyline(points),
+        fill: None,
+        stroke: Some(Stroke {
+            opacity: 0.55,
+            ..Stroke::solid(&theme.colors.axis, data_width + 0.8)
+        }),
+        data: vec![("casing".into(), "true".into())],
+    }
+}
+
+/// The ink outline of a mark coloured by a value, on any fill scale (see [`value_casing`]): drawn
+/// over the mark as a ring of its size, so a pale mark keeps its edge.
+fn value_outline(theme: &Theme, x: f64, y: f64, size: f64) -> Element {
+    let (d, _) = marker(MarkerShape::Circle, x, y, size);
+    Element::Path {
+        d,
+        fill: None,
+        stroke: Some(Stroke::solid(&theme.colors.axis, 0.8)),
+        data: Vec::new(),
+    }
+}
+
 fn whisker(a: (f64, f64), b: (f64, f64), cap: f64) -> String {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let length = (dx * dx + dy * dy).sqrt();
@@ -803,16 +834,8 @@ fn draw_layer(
                         theme.lines.interval,
                         Some(r),
                     ));
-                    // A mark coloured by its value keeps an ink outline: a value near the middle
-                    // of a diverging palette is near the background colour.
                     if filled.is_some() {
-                        let (d, _) = marker(MarkerShape::Circle, x, y, size);
-                        children.push(Element::Path {
-                            d,
-                            fill: None,
-                            stroke: Some(Stroke::solid(&theme.colors.axis, 0.8)),
-                            data: Vec::new(),
-                        });
+                        children.push(value_outline(theme, x, y, size));
                     }
                 }
             }
@@ -861,7 +884,14 @@ fn draw_layer(
                         }
                         _ => run,
                     };
+                    let cased = grouped.is_some()
+                        && matches!(
+                            fills.scale(),
+                            Some(mantra_plot_spec::ColorScale::Continuous { .. })
+                        );
                     if points.len() == 1 {
+                        // A run of one point is a dot in the line's colour, outlined as a mark
+                        // coloured by value is.
                         children.push(mark_element(
                             style,
                             MarkerShape::Disc,
@@ -871,25 +901,17 @@ fn draw_layer(
                             data_width,
                             None,
                         ));
+                        if cased {
+                            children.push(value_outline(
+                                theme,
+                                points[0].0,
+                                points[0].1,
+                                size * 0.5,
+                            ));
+                        }
                     } else {
-                        // A line coloured by a value on a continuous scale keeps an ink casing,
-                        // as a coloured mark keeps an ink outline: a palette's pale end is near
-                        // the background colour.
-                        if grouped.is_some()
-                            && matches!(
-                                fills.scale(),
-                                Some(mantra_plot_spec::ColorScale::Continuous { .. })
-                            )
-                        {
-                            children.push(Element::Path {
-                                d: polyline(&points),
-                                fill: None,
-                                stroke: Some(Stroke {
-                                    opacity: 0.55,
-                                    ..Stroke::solid(&theme.colors.axis, data_width + 0.8)
-                                }),
-                                data: vec![("casing".into(), "true".into())],
-                            });
+                        if cased {
+                            children.push(value_casing(theme, &points, data_width));
                         }
                         children.push(Element::Path {
                             d: polyline(&points),
@@ -1501,6 +1523,9 @@ fn contrasting_ink(background: &str) -> String {
     }
 }
 
+/// A panel's strip text: the lines on top, and a grid's row level on the side.
+type Strip = (Vec<String>, Option<String>);
+
 /// A colour bar's level ticks, steps and out-of-range rule.
 type BarExtras<'a> = (
     Option<&'a Vec<f64>>,
@@ -1559,38 +1584,132 @@ fn bar_cells(fills: &Fills, steps: Option<&Vec<f64>>) -> Vec<(f64, f64, String)>
     }
 }
 
-/// The values a colour bar labels, at their palette positions: the breaks, thinned to every
-/// k-th for the smallest k at which no two overlap (`fits`), then each limit and the midpoint
-/// where they overlap none already placed.
-fn bar_labels(
+/// One label of a colour bar, in palette positions (0 the low end): its tick's place (`None` for
+/// a limit or the midpoint, which have none), the place its text is drawn at, and the text.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct BarLabel {
+    pub tick: Option<f64>,
+    pub at: f64,
+    pub text: String,
+}
+
+/// A colour bar's labels (issue #360): every declared level where the bar can hold them, moved
+/// apart along it where they would overlap; the levels it could not hold even then.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub(crate) struct BarLabels {
+    pub labels: Vec<BarLabel>,
+    /// Whether any level's label was moved off its tick (each then joined to it by a leader).
+    pub displaced: bool,
+    /// The declared levels left without a label: named in a rendered note, their ticks drawn.
+    pub unlabelled: Vec<f64>,
+}
+
+/// The nondecreasing sequence nearest `y` in least squares (pool adjacent violators).
+fn isotonic(y: &[f64]) -> Vec<f64> {
+    let mut blocks: Vec<(f64, usize)> = Vec::with_capacity(y.len());
+    for &v in y {
+        blocks.push((v, 1));
+        while blocks.len() >= 2 {
+            let (s2, c2) = blocks[blocks.len() - 1];
+            let (s1, c1) = blocks[blocks.len() - 2];
+            if s1 / c1 as f64 > s2 / c2 as f64 {
+                blocks.truncate(blocks.len() - 2);
+                blocks.push((s1 + s2, c1 + c2));
+            } else {
+                break;
+            }
+        }
+    }
+    blocks
+        .into_iter()
+        .flat_map(|(sum, count)| std::iter::repeat_n(sum / count as f64, count))
+        .collect()
+}
+
+/// Labels at pixel places `s` (increasing) moved as little as possible, in least squares, so
+/// consecutive ones are at least `gaps` apart and all lie in `[lo, hi]`; `None` where the gaps do
+/// not fit, and `s` itself where nothing overlaps. With `c` the cumulative gaps, `z - c` is the
+/// nondecreasing sequence nearest `s - c`, clipped to `[lo, hi - c_last]`: the gaps make every
+/// bound but the first label's lower and the last's upper redundant, and clipping an isotonic
+/// fit to a common box is the box-constrained fit.
+pub(crate) fn spread_labels(s: &[f64], gaps: &[f64], lo: f64, hi: f64) -> Option<Vec<f64>> {
+    if s.windows(2).zip(gaps).all(|(w, g)| w[1] - w[0] >= *g) {
+        return Some(s.to_vec());
+    }
+    let mut c = Vec::with_capacity(s.len());
+    let mut total = 0.0;
+    for i in 0..s.len() {
+        if i > 0 {
+            total += gaps[i - 1];
+        }
+        c.push(total);
+    }
+    if total > hi - lo {
+        return None;
+    }
+    let shifted: Vec<f64> = s.iter().zip(&c).map(|(v, c)| v - c).collect();
+    Some(
+        isotonic(&shifted)
+            .into_iter()
+            .zip(&c)
+            .map(|(u, c)| u.clamp(lo, hi - total) + c)
+            .collect(),
+    )
+}
+
+/// The labels of a colour bar `length` pixels long with `ext` pixels of extension mark beyond
+/// each end. Every break is labelled where the labels fit when moved apart (`spread_labels`,
+/// within the bar and its marks); where they do not, every k-th for the smallest k at which they
+/// do, the rest named as unlabelled. Then each limit and the midpoint where it overlaps none
+/// already placed. `gap(a, b)` is the least distance in pixels between the places of two labels.
+pub(crate) fn bar_labels(
     fills: &Fills,
     breaks: Option<&Vec<f64>>,
-    fits: impl Fn((f64, &str), (f64, &str)) -> bool,
-) -> Vec<(f64, String, bool)> {
+    length: f64,
+    ext: f64,
+    gap: impl Fn(&str, &str) -> f64,
+) -> BarLabels {
     let Some((lo, mid, hi)) = fills.range() else {
-        return Vec::new();
+        return BarLabels::default();
     };
-    let candidates: Vec<(f64, String)> = breaks
+    let candidates: Vec<(f64, f64, String)> = breaks
         .map(|b| {
             b.iter()
-                .map(|v| (fills.position(*v), ticks::label(*v, None)))
-                .filter(|(p, _)| (0.0..=1.0).contains(p))
+                .map(|v| (fills.position(*v), *v, ticks::label(*v, None)))
+                .filter(|(p, _, _)| (0.0..=1.0).contains(p))
                 .collect()
         })
         .unwrap_or_default();
-    let mut placed: Vec<(f64, String, bool)> = Vec::new();
+    let mut out = BarLabels::default();
     for stride in 1..=candidates.len().max(1) {
-        let chosen: Vec<&(f64, String)> = candidates.iter().step_by(stride).collect();
-        if chosen
+        let chosen: Vec<usize> = (0..candidates.len()).step_by(stride).collect();
+        let places: Vec<f64> = chosen.iter().map(|&i| candidates[i].0 * length).collect();
+        let gaps: Vec<f64> = chosen
             .windows(2)
-            .all(|w| fits((w[0].0, &w[0].1), (w[1].0, &w[1].1)))
-        {
-            placed = chosen
-                .into_iter()
-                .map(|(p, t)| (*p, t.clone(), false))
-                .collect();
-            break;
-        }
+            .map(|w| gap(&candidates[w[0]].2, &candidates[w[1]].2))
+            .collect();
+        let Some(at) = spread_labels(&places, &gaps, -ext, length + ext) else {
+            continue;
+        };
+        out.displaced = at != places;
+        out.labels = chosen
+            .iter()
+            .zip(at)
+            .map(|(&i, z)| BarLabel {
+                tick: Some(candidates[i].0),
+                at: if out.displaced {
+                    z / length
+                } else {
+                    candidates[i].0
+                },
+                text: candidates[i].2.clone(),
+            })
+            .collect();
+        out.unlabelled = (0..candidates.len())
+            .filter(|i| !chosen.contains(i))
+            .map(|i| candidates[i].1)
+            .collect();
+        break;
     }
     let mut extra = vec![(0.0, lo), (1.0, hi)];
     if let Some(m) = mid {
@@ -1598,15 +1717,40 @@ fn bar_labels(
     }
     for (p, v) in extra {
         let text = ticks::label(v, None);
-        if placed.iter().any(|(_, t, _)| *t == text) {
+        if out.labels.iter().any(|l| l.text == text) {
             continue;
         }
-        if placed.iter().all(|(q, t, _)| fits((p, &text), (*q, t))) {
-            placed.push((p, text, true));
+        if out
+            .labels
+            .iter()
+            .all(|l| (p - l.at).abs() * length >= gap(&text, &l.text))
+        {
+            out.labels.push(BarLabel {
+                tick: None,
+                at: p,
+                text,
+            });
         }
     }
-    placed.sort_by(|a, b| a.0.total_cmp(&b.0));
-    placed
+    out.labels.sort_by(|a, b| a.at.total_cmp(&b.at));
+    out
+}
+
+/// The rendered note naming the declared levels a colour bar could not label, if any.
+fn unlabelled_note(unlabelled: &[f64]) -> Option<String> {
+    if unlabelled.is_empty() {
+        return None;
+    }
+    let levels: Vec<String> = unlabelled.iter().map(|v| ticks::label(*v, None)).collect();
+    let (noun, verb, pronoun) = if levels.len() == 1 {
+        ("level", "is", "its tick is")
+    } else {
+        ("levels", "are", "their ticks are")
+    };
+    Some(format!(
+        "colour bar: the {noun} {} {verb} not labelled, too close to fit; {pronoun} drawn",
+        levels.join(", ")
+    ))
 }
 
 /// A colour bar with level ticks, steps or extension marks (issue #351), vertical at (x, body):
@@ -1618,7 +1762,7 @@ fn vertical_bar(
     x: f64,
     body: f64,
     extras: BarExtras,
-) -> Vec<Element> {
+) -> (Vec<Element>, Vec<f64>) {
     let ty = &theme.typography;
     let (breaks, steps, out_of_range) = extras;
     let (bar_w, height) = (14.0, 120.0);
@@ -1683,18 +1827,38 @@ fn vertical_bar(
             data: vec![("break".into(), format!("{b}"))],
         });
     }
-    let gap = ty.tick * 1.1 / height;
-    for (p, text, _) in bar_labels(fills, breaks, |a, b| (a.0 - b.0).abs() >= gap) {
+    let plan = bar_labels(fills, breaks, height, ext, |_, _| ty.tick * 1.1);
+    // Labels moved apart sit a little further out, each joined to its tick by a leader.
+    let text_x = x + bar_w + if plan.displaced { 12.0 } else { 6.0 };
+    for label in &plan.labels {
+        if let (true, Some(tick)) = (plan.displaced, label.tick) {
+            out.push(leader(
+                theme,
+                &label.text,
+                (x + bar_w + 4.0, y_of(tick)),
+                (x + bar_w + 10.0, y_of(label.at)),
+            ));
+        }
         out.push(text_el(
-            x + bar_w + 6.0,
-            y_of(p) + text::ascent(ty.tick) * 0.35,
-            &text,
+            text_x,
+            y_of(label.at) + text::ascent(ty.tick) * 0.35,
+            &label.text,
             ty.tick,
             Anchor::Start,
             &theme.colors.text,
         ));
     }
-    out
+    (out, plan.unlabelled)
+}
+
+/// A thin line from a colour bar's tick to its label moved apart from it.
+fn leader(theme: &Theme, text: &str, from: (f64, f64), to: (f64, f64)) -> Element {
+    Element::Path {
+        d: polyline(&[from, to]),
+        fill: None,
+        stroke: Some(Stroke::solid(&theme.colors.muted, 0.6)),
+        data: vec![("leader".into(), text.into())],
+    }
 }
 
 /// [`vertical_bar`] laid horizontally under the panels at (bar_x, bar_y), `bar_w` long and
@@ -1708,7 +1872,7 @@ fn horizontal_bar(
     bar_w: f64,
     bar_h: f64,
     extras: BarExtras,
-) -> Vec<Element> {
+) -> (Vec<Element>, f64, Vec<f64>) {
     let ty = &theme.typography;
     let (breaks, steps, out_of_range) = extras;
     let ext = if out_of_range == Some(mantra_plot_spec::OutOfRange::Extend) {
@@ -1776,36 +1940,46 @@ fn horizontal_bar(
             data: vec![("break".into(), format!("{b}"))],
         });
     }
-    let span = right - left;
-    let fits = |a: (f64, &str), b: (f64, &str)| {
-        (a.0 - b.0).abs() * span
-            >= 0.5 * (text::width(a.1, ty.tick, false) + text::width(b.1, ty.tick, false)) + 6.0
+    let gap = |a: &str, b: &str| {
+        0.5 * (text::width(a, ty.tick, false) + text::width(b, ty.tick, false)) + 6.0
     };
-    for (p, text, limit) in bar_labels(fills, breaks, fits) {
-        let anchor = match (limit, p) {
+    let plan = bar_labels(fills, breaks, right - left, ext, gap);
+    // Labels moved apart sit a little lower, each joined to its tick by a leader.
+    let drop = if plan.displaced { 5.0 } else { 0.0 };
+    for label in &plan.labels {
+        if let (true, Some(tick)) = (plan.displaced, label.tick) {
+            out.push(leader(
+                theme,
+                &label.text,
+                (x_of(tick), bar_y + bar_h + 3.0),
+                (x_of(label.at), bar_y + bar_h + 3.0 + drop),
+            ));
+        }
+        let anchor = match (label.tick.is_none(), label.at) {
             (true, p) if p <= 0.0 => Anchor::Start,
             (true, p) if p >= 1.0 => Anchor::End,
             _ => Anchor::Middle,
         };
         out.push(text_el(
-            x_of(p),
-            bar_y + bar_h + 3.0 + text::ascent(ty.tick) + 2.0,
-            &text,
+            x_of(label.at),
+            bar_y + bar_h + 3.0 + drop + text::ascent(ty.tick) + 2.0,
+            &label.text,
             ty.tick,
             anchor,
             &theme.colors.text,
         ));
     }
-    out
+    (out, drop, plan.unlabelled)
 }
 
 /// The fill scale's legend at (x, top): its title, then a swatch per level or a colour bar with
 /// its low, middle and high values.
-fn fill_legend(fills: &Fills, theme: &Theme, x: f64, top: f64) -> Vec<Element> {
+/// Also returns the declared levels its colour bar left unlabelled.
+fn fill_legend(fills: &Fills, theme: &Theme, x: f64, top: f64) -> (Vec<Element>, Vec<f64>) {
     let ty = &theme.typography;
     let colors = &theme.colors;
     let Some(scale) = fills.scale() else {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     };
     let mut out = Vec::new();
     let (label, unit) = match scale {
@@ -1852,13 +2026,16 @@ fn fill_legend(fills: &Fills, theme: &Theme, x: f64, top: f64) -> Vec<Element> {
         }
         mantra_plot_spec::ColorScale::Continuous { .. } => {
             if let Some(extras) = bar_extras(scale) {
+                let mut unlabelled = Vec::new();
                 if fills.range().is_some() {
-                    out.extend(vertical_bar(fills, theme, x, body, extras));
+                    let (bar, left) = vertical_bar(fills, theme, x, body, extras);
+                    out.extend(bar);
+                    unlabelled = left;
                 }
-                return out;
+                return (out, unlabelled);
             }
             let Some((lo, mid, hi)) = fills.range() else {
-                return out;
+                return (out, Vec::new());
             };
             let (steps, height) = (48usize, 120.0);
             for k in 0..steps {
@@ -1890,7 +2067,7 @@ fn fill_legend(fills: &Fills, theme: &Theme, x: f64, top: f64) -> Vec<Element> {
             }
         }
     }
-    out
+    (out, Vec::new())
 }
 
 /// The fill scale's key laid out under the panels, and the height it takes: the scale's title,
@@ -1902,11 +2079,11 @@ fn fill_legend_bottom(
     x: f64,
     top: f64,
     width: f64,
-) -> (Vec<Element>, f64) {
+) -> (Vec<Element>, f64, Vec<f64>) {
     let ty = &theme.typography;
     let colors = &theme.colors;
     let Some(scale) = fills.scale() else {
-        return (Vec::new(), 0.0);
+        return (Vec::new(), 0.0, Vec::new());
     };
     let (label, unit) = match scale {
         mantra_plot_spec::ColorScale::Continuous { label, unit, .. } => {
@@ -1958,21 +2135,25 @@ fn fill_legend_bottom(
                 ));
                 cursor += w;
             }
-            (out, (row + 1) as f64 * row_h)
+            (out, (row + 1) as f64 * row_h, Vec::new())
         }
         mantra_plot_spec::ColorScale::Continuous { .. } => {
             let Some((lo, mid, hi)) = fills.range() else {
-                return (out, row_h);
+                return (out, row_h, Vec::new());
             };
             let bar_x = x + title_w;
             let bar_w = (width - title_w).clamp(40.0, 200.0);
             let (steps, bar_h) = (48usize, ty.legend * 0.9);
             let bar_y = top + text::ascent(ty.legend) - bar_h;
             if let Some(extras) = bar_extras(scale) {
-                out.extend(horizontal_bar(
-                    fills, theme, bar_x, bar_y, bar_w, bar_h, extras,
-                ));
-                return (out, text::ascent(ty.legend) + 5.0 + ty.tick * 1.4);
+                let (bar, drop, unlabelled) =
+                    horizontal_bar(fills, theme, bar_x, bar_y, bar_w, bar_h, extras);
+                out.extend(bar);
+                return (
+                    out,
+                    text::ascent(ty.legend) + 5.0 + drop + ty.tick * 1.4,
+                    unlabelled,
+                );
             }
             for k in 0..steps {
                 let t = (k as f64 + 0.5) / steps as f64;
@@ -2000,7 +2181,11 @@ fn fill_legend_bottom(
                     &colors.text,
                 ));
             }
-            (out, text::ascent(ty.legend) + 2.0 + ty.tick * 1.4)
+            (
+                out,
+                text::ascent(ty.legend) + 2.0 + ty.tick * 1.4,
+                Vec::new(),
+            )
         }
     }
 }
@@ -2367,7 +2552,7 @@ pub fn layout(
     };
     // Under the panels the fill scale's key is a row of its own beneath the entries.
     let fill_bottom_h = if theme.legend == LegendPosition::Bottom {
-        let (_, h) = fill_legend_bottom(&fills, theme, 0.0, 0.0, inner_w);
+        let (_, h, _) = fill_legend_bottom(&fills, theme, 0.0, 0.0, inner_w);
         if h > 0.0 {
             h + ty.legend * 0.4
         } else {
@@ -2455,6 +2640,14 @@ pub fn layout(
             ));
         }
     }
+    // A colour bar that cannot hold every declared level's label says which it left out
+    // (issue #360). Its labels depend only on the scale, the theme and the figure's width.
+    let unlabelled = match theme.legend {
+        LegendPosition::Right => fill_legend(&fills, theme, 0.0, 0.0).1,
+        LegendPosition::Bottom => fill_legend_bottom(&fills, theme, 0.0, 0.0, inner_w).2,
+        LegendPosition::Hidden => Vec::new(),
+    };
+    rendered.extend(unlabelled_note(&unlabelled));
     let notes_preview = figure_notes(figure, &rendered);
     let note_lines = printed_notes(theme.notes, &notes_preview, ty.note, inner_w);
     let notes_h = if note_lines.is_empty() {
@@ -2477,34 +2670,39 @@ pub fn layout(
     let gap = theme.spacing.panel_gap;
     let gap_x = gap + if free_y { y_label_w + TICK + 4.0 } else { 0.0 };
     let block_w = plot_right - plot_left;
-    let panel_w = (block_w - gap_x * (grid.cols as f64 - 1.0)) / grid.cols as f64;
+    let mut panel_w = (block_w - gap_x * (grid.cols as f64 - 1.0)) / grid.cols as f64;
     // A strip's text wraps to its panel's width rather than being cut.
-    let strips: Vec<(Vec<String>, Option<String>)> = strips
-        .into_iter()
-        .map(|(top, side)| {
-            // Each line wraps to two at most, the second shortened where it still does not fit.
-            let limit = (panel_w - 8.0).max(20.0);
-            let wrapped = top
-                .iter()
-                .flat_map(|line| {
-                    let mut lines = text::wrap(line, ty.strip, limit);
-                    if lines.len() > 2 {
-                        let rest = lines[1..].concat();
-                        lines.truncate(1);
-                        lines.push(clip_text(&rest, ty.strip, limit));
-                    }
-                    lines
-                })
-                .collect();
-            (wrapped, side)
-        })
-        .collect();
-    let strip_rows = strips.iter().map(|s| s.0.len()).max().unwrap_or(0);
-    let strip_h = if strip_rows > 0 {
-        strip_rows as f64 * ty.strip * 1.35 + ty.strip * 0.5
-    } else {
-        0.0
+    let wrap_strips = |panel_w: f64| -> (Vec<Strip>, f64) {
+        let wrapped: Vec<Strip> = strips
+            .iter()
+            .map(|(top, side)| {
+                // Each line wraps to two at most, the second shortened where it still does not
+                // fit.
+                let limit = (panel_w - 8.0).max(20.0);
+                let wrapped = top
+                    .iter()
+                    .flat_map(|line| {
+                        let mut lines = text::wrap(line, ty.strip, limit);
+                        if lines.len() > 2 {
+                            let rest = lines[1..].concat();
+                            lines.truncate(1);
+                            lines.push(clip_text(&rest, ty.strip, limit));
+                        }
+                        lines
+                    })
+                    .collect();
+                (wrapped, side.clone())
+            })
+            .collect();
+        let strip_rows = wrapped.iter().map(|s| s.0.len()).max().unwrap_or(0);
+        let strip_h = if strip_rows > 0 {
+            strip_rows as f64 * ty.strip * 1.35 + ty.strip * 0.5
+        } else {
+            0.0
+        };
+        (wrapped, strip_h)
     };
+    let (mut strips, mut strip_h) = wrap_strips(panel_w);
     // Discrete x labels wider than their band are angled at 40 degrees rather than run together;
     // the height they take is reserved below the panels.
     const ANGLE_SIN: f64 = 0.642_787_609_686_539_3;
@@ -2529,9 +2727,13 @@ pub fn layout(
     } else {
         x_label_h
     };
-    let gap_y = gap + strip_h + if free_x { x_label_h + TICK } else { 0.0 };
+    let gap_y_of = |strip_h: f64| gap + strip_h + if free_x { x_label_h + TICK } else { 0.0 };
+    let mut gap_y = gap_y_of(strip_h);
     let block_h = plot_bottom - plot_top - x_label_h - TICK - x_title_h;
-    let panel_h = (block_h - strip_h - gap_y * (grid.rows as f64 - 1.0)) / grid.rows as f64;
+    let panel_h_of = |strip_h: f64, gap_y: f64| {
+        (block_h - strip_h - gap_y * (grid.rows as f64 - 1.0)) / grid.rows as f64
+    };
+    let mut panel_h = panel_h_of(strip_h, gap_y);
     if panel_w < 40.0 || panel_h < 30.0 {
         return Err(RenderError::TooSmall(format!(
             "{width}x{height} leaves {}x{} pixels for each of {} panels ({}x{}); give a larger size",
@@ -2541,6 +2743,39 @@ pub fn layout(
             grid.rows,
             grid.cols
         )));
+    }
+    // A declared equal aspect (issue #360) shrinks each panel along one side until a unit of x is
+    // as long as a unit of y; the domains are the figure's, never widened. Strips wrapped to a
+    // narrower panel may take another line, which shortens the panels; a second pass takes that.
+    let mut block_offset = (0.0, 0.0);
+    let mut pixels_per_unit = None;
+    if figure.aspect == Some(Aspect::Equal) {
+        let (sx, sy) = (shared_x.hi - shared_x.lo, shared_y.hi - shared_y.lo);
+        let available_w = panel_w;
+        let mut k = 0.0;
+        for _ in 0..2 {
+            k = (available_w / sx).min(panel_h / sy);
+            let (rewrapped, h) = wrap_strips(k * sx);
+            if h > strip_h {
+                strips = rewrapped;
+                strip_h = h;
+                gap_y = gap_y_of(strip_h);
+                panel_h = panel_h_of(strip_h, gap_y);
+            } else {
+                strips = rewrapped;
+                break;
+            }
+        }
+        k = k.min(panel_h / sy);
+        panel_w = k * sx;
+        panel_h = k * sy;
+        pixels_per_unit = Some(k);
+        let cols = grid.cols as f64;
+        let rows = grid.rows as f64;
+        block_offset = (
+            0.5 * (block_w - (cols * panel_w + gap_x * (cols - 1.0))),
+            0.5 * (block_h - (strip_h + rows * panel_h + gap_y * (rows - 1.0))),
+        );
     }
     // Ticks as many as each panel's size holds.
     let y_ticks: Vec<Vec<(f64, String)>> = domains
@@ -2567,8 +2802,8 @@ pub fn layout(
             x_reverse: figure.x.reversed(),
             y_reverse: figure.y.reversed(),
             key: key.clone(),
-            x: plot_left + c as f64 * (panel_w + gap_x),
-            y: plot_top + strip_h + r as f64 * (panel_h + gap_y),
+            x: plot_left + block_offset.0 + c as f64 * (panel_w + gap_x),
+            y: plot_top + block_offset.1 + strip_h + r as f64 * (panel_h + gap_y),
             w: panel_w,
             h: panel_h,
             xd,
@@ -2854,13 +3089,19 @@ pub fn layout(
             class: Some("panel".into()),
             title: (!panel.key.0.is_empty()).then(|| panel.key.describe()),
             clip: None,
-            data: Vec::new(),
+            data: match pixels_per_unit {
+                Some(k) => vec![
+                    ("aspect".into(), Aspect::Equal.name().into()),
+                    ("pixels-per-unit".into(), num(k)),
+                ],
+                None => Vec::new(),
+            },
             children: panel_children,
         });
     }
     // Axis titles, centred on the panel block.
-    let block_left = plot_left;
-    let block_right = placed.iter().map(|p| p.x + p.w).fold(plot_left, f64::max);
+    let block_left = plot_left + block_offset.0;
+    let block_right = placed.iter().map(|p| p.x + p.w).fold(block_left, f64::max);
     let block_top = placed.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
     let block_bottom = placed.iter().map(|p| p.y + p.h).fold(0.0, f64::max);
     if !x_title.is_empty() {
@@ -2874,7 +3115,8 @@ pub fn layout(
         ));
     }
     if !y_title.is_empty() {
-        let x = margin + text::ascent(ty.axis_title);
+        // The title stays beside the block where an aspect moved it.
+        let x = margin + text::ascent(ty.axis_title) + block_offset.0;
         let y = (block_top + block_bottom) / 2.0;
         elements.push(Element::Text {
             x,
@@ -2990,7 +3232,7 @@ pub fn layout(
         }
         if theme.legend == LegendPosition::Right {
             let top = plot_top + strip_h + entries.len() as f64 * row_h + ty.legend;
-            legend.extend(fill_legend(&fills, theme, width - margin - legend_w, top));
+            legend.extend(fill_legend(&fills, theme, width - margin - legend_w, top).0);
         }
         elements.push(Element::Group {
             id: Some("legend".into()),
@@ -3183,4 +3425,63 @@ fn describe(figure: &Figure, notes: &[String]) -> String {
         parts.push(format!("notes: {}", notes.join("; ")));
     }
     parts.join(". ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{isotonic, spread_labels};
+
+    /// The least total squared displacement over every placement on a fine grid that keeps the
+    /// gaps and bounds: a brute-force reference for `spread_labels`.
+    fn brute_force(s: &[f64], gaps: &[f64], lo: f64, hi: f64) -> f64 {
+        let step = 0.05;
+        let mut best = f64::INFINITY;
+        let n = ((hi - lo) / step).round() as usize;
+        let grid = |i: usize| lo + i as f64 * step;
+        for a in 0..=n {
+            for b in 0..=n {
+                for c in 0..=n {
+                    let z = [grid(a), grid(b), grid(c)];
+                    if z[1] - z[0] >= gaps[0] - 1e-9 && z[2] - z[1] >= gaps[1] - 1e-9 {
+                        let cost: f64 = z.iter().zip(s).map(|(z, s)| (z - s).powi(2)).sum();
+                        best = best.min(cost);
+                    }
+                }
+            }
+        }
+        best
+    }
+
+    #[test]
+    fn isotonic_pools_violators_and_keeps_an_ordered_sequence() {
+        assert_eq!(isotonic(&[1.0, 2.0, 3.0]), [1.0, 2.0, 3.0]);
+        assert_eq!(isotonic(&[3.0, 1.0, 2.0]), [2.0, 2.0, 2.0]);
+        assert_eq!(isotonic(&[1.0, 4.0, 2.0, 5.0]), [1.0, 3.0, 3.0, 5.0]);
+        assert!(isotonic(&[]).is_empty());
+    }
+
+    #[test]
+    fn labels_move_least_keep_their_order_gaps_and_bounds_or_say_they_cannot() {
+        // Nothing overlaps: the places themselves, to the bit.
+        let s = [0.0, 20.0, 40.0];
+        assert_eq!(spread_labels(&s, &[10.0, 10.0], 0.0, 40.0).unwrap(), s);
+        // More gap than room.
+        assert_eq!(spread_labels(&s, &[25.0, 25.0], 0.0, 40.0), None);
+        for (s, gaps, lo, hi) in [
+            ([5.0, 6.0, 7.0], [3.0, 3.0], 0.0, 12.0),
+            ([0.0, 0.5, 9.0], [3.0, 3.0], 0.0, 12.0),
+            ([10.0, 11.0, 12.0], [2.5, 4.0], 0.0, 12.0),
+            ([0.0, 0.0, 0.0], [2.0, 2.0], -1.0, 12.0),
+        ] {
+            let z = spread_labels(&s, &gaps, lo, hi).unwrap();
+            assert!(z[0] >= lo - 1e-12 && z[2] <= hi + 1e-12, "{z:?}");
+            assert!(z[1] - z[0] >= gaps[0] - 1e-12 && z[2] - z[1] >= gaps[1] - 1e-12);
+            let cost: f64 = z.iter().zip(&s).map(|(z, s)| (z - s).powi(2)).sum();
+            let reference = brute_force(&s, &gaps, lo, hi);
+            assert!(
+                cost <= reference + 1e-9,
+                "{s:?}: {cost} > {reference} ({z:?})"
+            );
+        }
+    }
 }

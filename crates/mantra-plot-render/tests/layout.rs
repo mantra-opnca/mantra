@@ -921,3 +921,144 @@ fn a_bottom_legend_without_a_fill_scale_keeps_no_room_for_a_key() {
     let (h_with, h_without) = (clip(&with_key).3, clip(&without).3);
     assert!(h_without > h_with, "{h_without} <= {h_with}");
 }
+
+/// Every panel clip rectangle: (x, y, width, height), in panel order.
+fn clips(svg: &str) -> Vec<(f64, f64, f64, f64)> {
+    svg.lines()
+        .filter(|l| l.contains("<clipPath id=\"clip-"))
+        .map(|line| {
+            let rect = &line[line.find("<rect").unwrap()..];
+            (
+                number(rect, "x"),
+                number(rect, "y"),
+                number(rect, "width"),
+                number(rect, "height"),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn an_equal_aspect_draws_a_unit_of_x_as_long_as_a_unit_of_y_and_centres_the_block() {
+    let theme = light(&[]);
+    // Data spans of 10 by 1 (padded alike, so 11 by 1.1) and 1 by 10: one panel wide and
+    // short, one narrow and tall, each as large as the space allows along one side.
+    for (xs, ys, wide) in [
+        ([0.0, 10.0], [0.0, 1.0], true),
+        ([0.0, 1.0], [0.0, 10.0], false),
+    ] {
+        let mut figure = Figure::new("aspect", Scale::continuous("x"), Scale::continuous("y"));
+        figure.tables.push(table("t", &xs, &ys));
+        figure.layers.push(layer(
+            "obs",
+            SeriesRole::Observed,
+            Geom::Point,
+            "t",
+            Mapping::xy("x", "y"),
+        ));
+        let free = render(&figure, &theme).svg;
+        assert!(!free.contains("data-aspect"));
+        let (fx, fy, fw, fh) = clip(&free);
+        figure.aspect = Some(Aspect::Equal);
+        let svg = render(&figure, &theme).svg;
+        let (x, y, w, h) = clip(&svg);
+        let ratio = (xs[1] - xs[0]) / (ys[1] - ys[0]);
+        assert!(
+            (w / h - ratio).abs() < 0.02 * ratio,
+            "{w} x {h}, wanted {ratio}:1"
+        );
+        if wide {
+            assert!((w - fw).abs() < 0.02 && h < fh, "{w} {h} against {fw} {fh}");
+            assert!(
+                ((y + h / 2.0) - (fy + fh / 2.0)).abs() < 0.02,
+                "centred vertically"
+            );
+        } else {
+            assert!((h - fh).abs() < 0.02 && w < fw, "{w} {h} against {fw} {fh}");
+            assert!(
+                ((x + w / 2.0) - (fx + fw / 2.0)).abs() < 0.02,
+                "centred horizontally"
+            );
+        }
+        let k: f64 = attr(
+            svg.lines()
+                .find(|l| l.contains("data-aspect=\"equal\""))
+                .unwrap(),
+            "data-pixels-per-unit",
+        )
+        .parse()
+        .unwrap();
+        assert!((k - w / ((xs[1] - xs[0]) * 1.1)).abs() < 0.01, "{k}");
+        // The axis titles stay centred on the panel they title.
+        let x_title = svg
+            .lines()
+            .find(|l| l.contains(">x</text>"))
+            .expect("x title");
+        assert!((number(x_title, "x") - (x + w / 2.0)).abs() < 0.02);
+        let y_title = svg
+            .lines()
+            .find(|l| l.contains(">y</text>"))
+            .expect("y title");
+        assert!((number(y_title, "y") - (y + h / 2.0)).abs() < 0.02);
+        assert!(
+            number(y_title, "x") < x,
+            "the y title stays left of the panel"
+        );
+    }
+}
+
+#[test]
+fn an_equal_aspect_holds_in_every_panel_of_a_fixed_facet_and_reads_declared_limits() {
+    let mut figure = Figure::new(
+        "facets",
+        Scale::Continuous {
+            label: "x".into(),
+            unit: None,
+            transform: Transform::Linear,
+            limits: Some([-1.0, 1.0]),
+            breaks: None,
+            reverse: false,
+        },
+        Scale::Continuous {
+            label: "y".into(),
+            unit: None,
+            transform: Transform::Linear,
+            limits: Some([-2.0, 2.0]),
+            breaks: None,
+            reverse: true,
+        },
+    );
+    figure.tables.push(
+        table("t", &[0.0, 0.5, -0.5], &[0.0, 1.0, -1.0]).with(Column::category(
+            "arm",
+            vec!["a".into(), "b".into(), "c".into()],
+            vec![Some(0), Some(1), Some(2)],
+        )),
+    );
+    figure.layers.push(layer(
+        "obs",
+        SeriesRole::Observed,
+        Geom::Point,
+        "t",
+        Mapping::xy("x", "y"),
+    ));
+    figure.facet = Some(Facet::Wrap {
+        variables: vec![FacetVariable {
+            column: "arm".into(),
+            label: "arm".into(),
+            levels: vec!["a".into(), "b".into(), "c".into()],
+        }],
+        columns: 3,
+        scales: FacetScales::Fixed,
+        empty: EmptyPanels::Show,
+    });
+    figure.aspect = Some(Aspect::Equal);
+    let svg = render(&figure, &light(&[])).svg;
+    let panels = clips(&svg);
+    assert_eq!(panels.len(), 3);
+    for (_, _, w, h) in &panels {
+        // Declared limits are not padded: 2 by 4.
+        assert!((h / w - 2.0).abs() < 0.01, "{w} x {h}");
+    }
+    assert_eq!(svg.matches("data-aspect=\"equal\"").count(), 3);
+}
