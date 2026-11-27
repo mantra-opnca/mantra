@@ -49,6 +49,8 @@ fn bytes(value: &impl serde::Serialize) -> String {
         match value {
             Value::Object(map) => {
                 map.remove("execution");
+                // What a request for lanes reached depends on the threads (issue #362).
+                map.remove("lanes");
                 map.remove("wall_seconds");
                 map.remove("total_wall_seconds");
                 map.values_mut().for_each(strip);
@@ -627,6 +629,70 @@ fn the_posterior_samplers_are_thread_invariant() {
             },
         ));
         assert_ne!(one, other, "{kernel:?}");
+    }
+}
+
+/// Issue #362: NUTS with its gradients' engine passes in lanes, on the calibration study's
+/// posterior (eight subjects of one shape, a one-compartment kernel): the same bytes at every lane
+/// count and every thread count as with no lanes, and Metropolis-within-Gibbs, which takes no
+/// gradient, the same with lanes asked for and none offered.
+#[test]
+fn the_posterior_samplers_are_the_same_bytes_with_their_passes_in_lanes() {
+    let root = root();
+    let plan = mantra_model::load_model_package(
+        &std::fs::read(root.join("validation/posterior_sbc/fixtures/iv_bolus.model.json")).unwrap(),
+    )
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let population = compile_event_document(
+        &load_event_document(
+            &std::fs::read(root.join("validation/first_order_cost/fixtures/sbc.events.json"))
+                .unwrap(),
+        )
+        .unwrap()
+        .document,
+    )
+    .unwrap();
+    let prior: mantra_fit::population_prior::PopulationPriorDocument = serde_json::from_slice(
+        &std::fs::read(root.join("validation/first_order_cost/fixtures/sbc.prior.json")).unwrap(),
+    )
+    .unwrap();
+    let config = FitConfig {
+        population_prior: Some(Box::new(prior)),
+        ..posterior_config(posterior_rules())
+    };
+    for kernel in SAMPLERS {
+        let run = |policy: &RuntimePolicy| {
+            mantra_fit::stage::fit_stage("posterior", kernel, &plan, &population, policy, &config)
+                .unwrap()
+        };
+        let reference = run(&threads(1));
+        assert!(reference.posterior_sample().unwrap().lanes.is_none());
+        let reference = bytes(&reference);
+        let mut in_lanes = 0;
+        for lanes in [2, 4, 8] {
+            for count in THREADS {
+                let result = run(&RuntimePolicy {
+                    lanes: Some(lanes),
+                    ..threads(count)
+                });
+                let used = result.posterior_sample().unwrap().lanes.unwrap();
+                assert_eq!(used.requested, lanes);
+                in_lanes += used.passes_in_lanes;
+                if kernel == OptimizerKind::MetropolisGibbs {
+                    assert_eq!(used.passes_offered, 0);
+                }
+                assert_eq!(
+                    bytes(&result),
+                    reference,
+                    "{kernel:?}: {lanes} lanes, {count} threads"
+                );
+            }
+        }
+        // Control: NUTS took passes in lanes.
+        assert_eq!(in_lanes > 0, kernel == OptimizerKind::Nuts, "{kernel:?}");
     }
 }
 

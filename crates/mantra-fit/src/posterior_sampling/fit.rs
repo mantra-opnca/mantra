@@ -281,6 +281,7 @@ fn fit_in_region(
             declaration: document.as_ref().clone(),
         },
         held: plan.held_parameter_request(),
+        lanes: target.lane_use(),
         execution: (!policy.execution.is_default()).then(|| policy.execution.provenance()),
         rules,
     })

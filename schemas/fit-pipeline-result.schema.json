@@ -8778,6 +8778,35 @@
       ],
       "type": "object"
     },
+    "LaneUse": {
+      "description": "What a request for lanes amounted to (issue #17). Lanes change how a kernel pass is computed\nand never its result, so this says nothing about the fit's numbers: it says how much of the\nwork the request reached.",
+      "properties": {
+        "passes_in_lanes": {
+          "description": "How many of those a lane pass computed; the rest had no lane form and were taken per\nsubject.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "passes_offered": {
+          "description": "Per-subject kernel passes the fit's iterations offered to lane passes.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "requested": {
+          "description": "The lane count the runtime policy asked for.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "requested",
+        "passes_offered",
+        "passes_in_lanes"
+      ],
+      "type": "object"
+    },
     "LatentSeed": {
       "additionalProperties": false,
       "description": "A whitened latent vector per subject with the exact covariance factor it is whitened by: the\nhand-over a conditional-moment stage (#307) may make. A destination stage reconverges and\nverifies it; a first-order stage never sets one.",
@@ -14582,6 +14611,17 @@
               "type": "null"
             }
           ]
+        },
+        "lanes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LaneUse"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the runtime policy's request for lanes amounted to over the run's gradients (issue\n#362). Omitted when no lanes were asked for, so a run's result is unchanged; lanes change\nhow an engine pass is computed and never a draw."
         },
         "model": {
           "description": "The model `output_model` names: the start, or a declared posterior summary."

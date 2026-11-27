@@ -52,9 +52,10 @@ use crate::population_conditional_nll_closure::{
     free_theta_prefix_positions, mode_second_order,
     subject_implicit_function_theorem_closure_with_precomputed_cached, theta_parameter_names,
     whitened_joint_blocks_at, whitened_joint_blocks_from, whitened_joint_gradient_blocks_at,
-    JetLayout, OmegaPrecomputedDerivatives, PopulationGradientDecomposition,
-    PopulationGradientKind, PopulationGradientVector, SubjectGradientContribution,
-    SubjectImplicitFunctionTheoremClosure, SubjectJointBlocks, SubjectSensitivityMap,
+    whitened_joint_gradient_blocks_from, JetLayout, OmegaPrecomputedDerivatives,
+    PopulationGradientDecomposition, PopulationGradientKind, PopulationGradientVector,
+    SubjectGradientContribution, SubjectImplicitFunctionTheoremClosure, SubjectJointBlocks,
+    SubjectJointGradientBlocks, SubjectSensitivityMap,
 };
 use crate::{
     factorization_status, InformationKind, InformationMatrix, SubjectInformationContribution,
@@ -623,13 +624,13 @@ fn agq_closure_without_omega_reads(
     let mut lse = OnlineLogSumExp::new(payload_len);
     let mut nodes = 0usize;
     let mut payload = vec![0.0; payload_len];
-    // With lanes asked for (issue #17), the second-order passes at the nodes are taken a group
-    // at a time, the nodes of a group in the lanes of one pass: the subject's records are the
-    // same in every lane and each lane has its own random effects. A group is as many
-    // consecutive nodes as there are lanes, so the nodes are still folded in their fixed order
-    // and no more than a group's blocks are held at once. A gradient's first-order node passes
-    // have no lane form.
-    let node_lanes = if with_hessian && model.free_omega_cell_reads().is_empty() {
+    // With lanes asked for (issue #17), the passes at the nodes are taken a group at a time, the
+    // nodes of a group in the lanes of one pass: the subject's records are the same in every
+    // lane and each lane has its own random effects. A group is as many consecutive nodes as
+    // there are lanes, so the nodes are still folded in their fixed order and no more than a
+    // group's blocks are held at once. The second-order passes of a Hessian and the first-order
+    // passes of a gradient alike (issue #362).
+    let node_lanes = if model.free_omega_cell_reads().is_empty() {
         mantra_engine::lane_passes::requested(policy)?
     } else {
         1
@@ -656,7 +657,29 @@ fn agq_closure_without_omega_reads(
             .collect();
         let mut taken: Vec<Option<Result<SubjectJointBlocks>>> =
             group.iter().map(|_| None).collect();
-        if node_lanes > 1 {
+        let mut taken_gradient: Vec<Option<Result<SubjectJointGradientBlocks>>> =
+            group.iter().map(|_| None).collect();
+        if node_lanes > 1 && !with_hessian {
+            let away: Vec<usize> = (0..group.len())
+                .filter(|&at| group[at].x_norm_sq != 0.0)
+                .collect();
+            let away_etas: Vec<&[f64]> = away.iter().map(|&at| etas[at].as_slice()).collect();
+            let (joints, in_lanes) = mantra_engine::lane_passes::observation_nll_joint_gradients_at(
+                model,
+                subject,
+                &away_etas,
+                node_lanes,
+                policy.generic_ode_solver,
+            );
+            node_passes_offered += away.len();
+            node_passes_in_lanes += in_lanes;
+            for (&at, joint) in away.iter().zip(joints) {
+                taken_gradient[at] = Some(joint.and_then(|joint| {
+                    whitened_joint_gradient_blocks_from(model, &zs[at], whitening, joint)
+                }));
+            }
+        }
+        if node_lanes > 1 && with_hessian {
             // The centre of an odd grid is the mode, whose blocks the closure already holds.
             let away: Vec<usize> = (0..group.len())
                 .filter(|&at| group[at].x_norm_sq != 0.0)
@@ -678,7 +701,9 @@ fn agq_closure_without_omega_reads(
                 }));
             }
         }
-        for ((point, z_k), taken) in group.into_iter().zip(zs).zip(taken) {
+        for (((point, z_k), taken), taken_gradient) in
+            group.into_iter().zip(zs).zip(taken).zip(taken_gradient)
+        {
             let centre = point.x_norm_sq == 0.0;
             let (conditional_nll, u, theta_gradient, full): (
                 f64,
@@ -714,13 +739,17 @@ fn agq_closure_without_omega_reads(
                     None,
                 )
             } else {
-                let blocks = whitened_joint_gradient_blocks_at(
-                    model,
-                    subject,
-                    &z_k,
-                    whitening,
-                    policy.generic_ode_solver,
-                )?;
+                let blocks = if let Some(taken) = taken_gradient {
+                    taken?
+                } else {
+                    whitened_joint_gradient_blocks_at(
+                        model,
+                        subject,
+                        &z_k,
+                        whitening,
+                        policy.generic_ode_solver,
+                    )?
+                };
                 (
                     blocks.conditional_nll,
                     blocks.eta_gradient,

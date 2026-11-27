@@ -309,6 +309,11 @@ pub struct PosteriorSampleResult {
     pub population_prior: SamplingPriorRecord,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<mantra_model::held::HeldParameterRequest>,
+    /// What the runtime policy's request for lanes amounted to over the run's gradients (issue
+    /// #362). Omitted when no lanes were asked for, so a run's result is unchanged; lanes change
+    /// how an engine pass is computed and never a draw.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lanes: Option<crate::result::LaneUse>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub execution: Option<mantra_types::ExecutionProvenance>,
 }

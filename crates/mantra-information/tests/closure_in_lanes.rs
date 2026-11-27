@@ -291,7 +291,7 @@ fn run_quadrature(
     )
 }
 
-/// The second-order passes one subject's grid offers to lane passes and how many a lane pass
+/// The node passes one subject's grid offers to lane passes and how many a lane pass
 /// computes: the points away from the centre, taken `lanes` consecutive points at a time. A
 /// group with one point away from the centre takes it on its own.
 fn node_passes(nodes: usize, dimension: usize, lanes: usize) -> (u64, u64) {
@@ -311,8 +311,9 @@ fn node_passes(nodes: usize, dimension: usize, lanes: usize) -> (u64, u64) {
 
 /// Issue #17: the adaptive Gauss-Hermite closure takes each subject's joint pass at its mode the
 /// way the Laplace closure does, and is the same closure with those passes in lanes: its
-/// gradient (a third-order pass) and its observed Hessian (a fourth-order one). For the Hessian
-/// the second-order passes at the nodes are in lanes too, the nodes of one subject side by side.
+/// gradient (a third-order pass) and its observed Hessian (a fourth-order one). The passes at
+/// the nodes are in lanes too, the nodes of one subject side by side: second-order ones for the
+/// Hessian, and (issue #362) first-order ones for the gradient.
 #[test]
 fn the_quadrature_closure_is_the_same_bits_with_its_passes_in_lanes() {
     let check = |name: &str,
@@ -348,12 +349,10 @@ fn the_quadrature_closure_is_the_same_bits_with_its_passes_in_lanes() {
                         laned, per_subject.0,
                         "{name}: {lanes} lanes, {threads} threads, Hessian {with_hessian}"
                     );
-                    // The mode passes, and for the Hessian every subject's node passes.
-                    let (node_offered, node_in_lanes) = if with_hessian {
-                        node_passes(nodes, plan.eta_dimension(), lanes)
-                    } else {
-                        (0, 0)
-                    };
+                    // The mode passes, and every subject's node passes: second order for the
+                    // Hessian, first order for the gradient (issue #362).
+                    let (node_offered, node_in_lanes) =
+                        node_passes(nodes, plan.eta_dimension(), lanes);
                     assert_eq!(
                         (was_offered, was_in_lanes),
                         (

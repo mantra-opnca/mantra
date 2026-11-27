@@ -238,7 +238,7 @@ pub struct FitResult {
 /// What a request for lanes amounted to (issue #17). Lanes change how a kernel pass is computed
 /// and never its result, so this says nothing about the fit's numbers: it says how much of the
 /// work the request reached.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct LaneUse {
     /// The lane count the runtime policy asked for.
     pub requested: usize,

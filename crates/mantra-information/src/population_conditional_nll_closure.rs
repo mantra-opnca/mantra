@@ -340,15 +340,29 @@ pub(crate) fn whitened_joint_gradient_blocks_at(
     whitening: &OmegaWhitening,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<SubjectJointGradientBlocks> {
+    let eta = crate::whitened_eta::unwhiten_vector(&whitening.lower, z);
+    whitened_joint_gradient_blocks_from(
+        model,
+        z,
+        whitening,
+        mantra_engine::observation_nll_joint_gradient(model, subject, &eta, generic_ode_solver)?,
+    )
+}
+
+/// [`whitened_joint_gradient_blocks_at`] from the observation term and its joint gradient at
+/// `eta = L z`, however that pass was taken (one subject's quadrature nodes in lanes, issue #362).
+pub(crate) fn whitened_joint_gradient_blocks_from(
+    model: &ExecutableModelPlan,
+    z: &[f64],
+    whitening: &OmegaWhitening,
+    (observation_nll, joint_gradient): (f64, Vec<f64>),
+) -> Result<SubjectJointGradientBlocks> {
     let p_full = model.fixed_parameter_ids.len();
     let r_full = model.residual_parameter_count();
     let free_positions = free_theta_prefix_positions(model);
     let free_len = free_positions.len();
     let q = z.len();
     let precomputed = &whitening.derivatives;
-    let eta = crate::whitened_eta::unwhiten_vector(&whitening.lower, z);
-    let (observation_nll, joint_gradient) =
-        mantra_engine::observation_nll_joint_gradient(model, subject, &eta, generic_ode_solver)?;
     let (omega_gradient, _) = eta_prior_omega_natural_derivatives(z, &precomputed.omega)?;
     let mut theta_gradient = vec![0.0; free_len + precomputed.m];
     for (out, &full) in free_positions.iter().enumerate() {
@@ -1758,39 +1772,145 @@ pub fn subject_moving_joint_gradient_at(
     basis: &MovingBasis,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<SubjectJointGradient> {
-    if model.frem().is_some() {
-        return Err(MantraError::Validation(
-            "the moving-basis joint gradient has no FREM covariate term (issue #212); a FREM \
-             plan is refused here"
-                .into(),
-        ));
+    let held = MovingGradientSeat::new(model, subject, w, basis)?;
+    let (value, gradient) = mantra_engine::observation_nll_joint_gradient(
+        held.plan(model),
+        subject,
+        &held.eta,
+        generic_ode_solver,
+    )?;
+    held.compose(model, w, basis, value, &gradient)
+}
+
+/// [`subject_moving_joint_gradient_at`] for every subject of `subjects` at its own latent vector
+/// (`ws[i]` for `subjects[i]`), bit for bit, the engine passes that can share a lane pass of
+/// `lanes` lanes run in one (issue #362, `mantra_engine::lane_passes::observation_nll_joint_gradients`),
+/// with how many engine passes were offered to lanes and how many a lane pass computed. A
+/// posterior sampler's leapfrog step asks for this.
+///
+/// Each subject's result is the per-subject function's, its error included: the binding of its
+/// covariates and its refusals come before its engine pass, which comes before the composition,
+/// as there. A lane pass reads the lowered columns of `subjects`, so it is used only inside a
+/// region over them (`mantra_engine::prepared::region`); elsewhere every pass is per subject.
+pub fn subjects_moving_joint_gradients_at(
+    model: &ExecutableModelPlan,
+    subjects: &[SubjectEvents],
+    ws: &[&[f64]],
+    basis: &MovingBasis,
+    lanes: usize,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> (Vec<Result<SubjectJointGradient>>, usize, usize) {
+    let indices: Vec<usize> = (0..subjects.len()).collect();
+    let held = mantra_exec::map(mantra_exec::Axis::Subject, &indices, |&i| {
+        MovingGradientSeat::new(model, &subjects[i], ws[i], basis)
+    });
+    let reached: Vec<(usize, &MovingGradientSeat)> = held
+        .iter()
+        .enumerate()
+        .filter_map(|(i, held)| Some((i, held.as_ref().ok()?)))
+        .collect();
+    let passes: Vec<mantra_engine::lane_passes::SubjectPass<'_>> = reached
+        .iter()
+        .map(|&(i, held)| mantra_engine::lane_passes::SubjectPass {
+            model: held.plan(model),
+            subject: &subjects[i],
+            eta: &held.eta,
+        })
+        .collect();
+    let batch = mantra_engine::lane_passes::observation_nll_joint_gradients(
+        subjects,
+        &passes,
+        lanes,
+        generic_ode_solver,
+    );
+    let (offered, in_lanes) = (passes.len(), batch.in_lanes);
+    let observed: Vec<(usize, &MovingGradientSeat, Result<(f64, Vec<f64>)>)> = reached
+        .into_iter()
+        .zip(batch.results)
+        .map(|((i, held), result)| (i, held, result))
+        .collect();
+    let composed = mantra_exec::map(
+        mantra_exec::Axis::Subject,
+        &observed,
+        |(i, held, result)| match result {
+            Ok((value, gradient)) => held.compose(model, ws[*i], basis, *value, gradient),
+            Err(error) => Err(error.clone()),
+        },
+    );
+    let mut composed = composed.into_iter();
+    let results = held
+        .into_iter()
+        .map(|held| match held {
+            Ok(_) => composed.next().expect("one composition per pass"),
+            Err(error) => Err(error),
+        })
+        .collect();
+    (results, offered, in_lanes)
+}
+
+/// What [`subject_moving_joint_gradient_at`] holds before its engine pass: the subject's plan with
+/// its covariates bound (`None` where the plan reads none) and `eta = B(c) w`.
+struct MovingGradientSeat {
+    bound: Option<ExecutableModelPlan>,
+    eta: Vec<f64>,
+}
+
+impl MovingGradientSeat {
+    /// The seat of `subject` at `w`, or the refusal the per-subject function makes before its
+    /// engine pass.
+    fn new(
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        w: &[f64],
+        basis: &MovingBasis,
+    ) -> Result<Self> {
+        if model.frem().is_some() {
+            return Err(MantraError::Validation(
+                "the moving-basis joint gradient has no FREM covariate term (issue #212); a FREM \
+                 plan is refused here"
+                    .into(),
+            ));
+        }
+        // The subject's covariates are bound here, as every other reader of a subject's
+        // observation term binds them (issue #341: this path did not, and a covariate model's
+        // gradient failed on its first covariate leaf); a no-op, with no clone, for a plan that
+        // reads none.
+        let bound = mantra_engine::covariates::bind_subject_covariates(model, subject)?;
+        Ok(Self {
+            bound,
+            eta: basis.eta(w),
+        })
     }
-    // The subject's covariates are bound here, as every other reader of a subject's observation
-    // term binds them (issue #341: this path did not, and a covariate model's gradient failed on
-    // its first covariate leaf); a no-op, with no clone, for a plan that reads none.
-    let bound;
-    let model =
-        if let Some(plan) = mantra_engine::covariates::bind_subject_covariates(model, subject)? {
-            bound = plan;
-            &bound
-        } else {
-            model
-        };
-    let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_count();
-    let eta = basis.eta(w);
-    let (value, gradient) =
-        mantra_engine::observation_nll_joint_gradient(model, subject, &eta, generic_ode_solver)?;
-    let composed = basis.compose_gradient(theta_count, w, &gradient)?;
-    let layout = JetLayout::moving_basis(model, basis.coordinates());
-    Ok(SubjectJointGradient {
-        conditional_nll: value + 0.5 * w.iter().map(|v| v * v).sum::<f64>(),
-        theta_gradient: layout.positions.iter().map(|&c| composed[c]).collect(),
-        latent_gradient: w
-            .iter()
-            .enumerate()
-            .map(|(j, value)| composed[layout.latent_offset + j] + value)
-            .collect(),
-    })
+
+    /// The plan the subject's engine pass runs on.
+    fn plan<'a>(&'a self, model: &'a ExecutableModelPlan) -> &'a ExecutableModelPlan {
+        self.bound.as_ref().unwrap_or(model)
+    }
+
+    /// The subject's value and gradient from its engine pass's observation term and joint
+    /// gradient.
+    fn compose(
+        &self,
+        model: &ExecutableModelPlan,
+        w: &[f64],
+        basis: &MovingBasis,
+        value: f64,
+        gradient: &[f64],
+    ) -> Result<SubjectJointGradient> {
+        let model = self.plan(model);
+        let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_count();
+        let composed = basis.compose_gradient(theta_count, w, gradient)?;
+        let layout = JetLayout::moving_basis(model, basis.coordinates());
+        Ok(SubjectJointGradient {
+            conditional_nll: value + 0.5 * w.iter().map(|v| v * v).sum::<f64>(),
+            theta_gradient: layout.positions.iter().map(|&c| composed[c]).collect(),
+            latent_gradient: w
+                .iter()
+                .enumerate()
+                .map(|(j, value)| composed[layout.latent_offset + j] + value)
+                .collect(),
+        })
+    }
 }
 
 /// The observation term's joint derivative over `[fixed; residual; c; w]` at `eta = B(c) w`, and

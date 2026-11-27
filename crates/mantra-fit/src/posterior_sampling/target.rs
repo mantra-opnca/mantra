@@ -31,7 +31,10 @@ use mantra_data::SegmentedPopulation;
 use mantra_engine::zero_variance::{is_zero_density, observation_nll_at_eta_or_zero_density};
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
-use mantra_information::{subject_moving_joint_gradient_at, MovingBasis};
+use mantra_information::{
+    subject_moving_joint_gradient_at, subjects_moving_joint_gradients_at, MovingBasis,
+    SubjectJointGradient,
+};
 use mantra_model::parameter_relations::RelationTarget;
 use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result};
@@ -78,6 +81,13 @@ pub struct PosteriorTarget<'a> {
     labels: Vec<String>,
     population_dimension: usize,
     latent_dimension: usize,
+    /// The lane count the runtime policy asks for (issue #362): every subject's first-order
+    /// engine pass at a state is then taken in one batch, those that can share a lane pass in
+    /// one. One asks for none.
+    lanes: usize,
+    /// The engine passes offered to lane passes, and those a lane pass computed, over every
+    /// gradient this target and its clones evaluated.
+    lane_passes: Arc<[std::sync::atomic::AtomicU64; 2]>,
 }
 
 impl<'a> PosteriorTarget<'a> {
@@ -162,6 +172,18 @@ impl<'a> PosteriorTarget<'a> {
             labels,
             population_dimension,
             latent_dimension,
+            lanes: mantra_engine::lane_passes::requested(policy)?,
+            lane_passes: Default::default(),
+        })
+    }
+
+    /// What the runtime policy's request for lanes amounted to over every gradient this target
+    /// evaluated (issue #362); `None` where no lanes were asked for.
+    pub fn lane_use(&self) -> Option<crate::result::LaneUse> {
+        (self.lanes > 1).then(|| crate::result::LaneUse {
+            requested: self.lanes,
+            passes_offered: self.lane_passes[0].load(std::sync::atomic::Ordering::Relaxed),
+            passes_in_lanes: self.lane_passes[1].load(std::sync::atomic::Ordering::Relaxed),
         })
     }
 
@@ -312,17 +334,48 @@ impl<'a> PosteriorTarget<'a> {
         let basis = MovingBasis::for_omega(&plan)?;
         let indices: Vec<usize> = (0..self.subjects()).collect();
         let solver = self.policy.generic_ode_solver;
-        let terms = mantra_exec::try_map(Axis::Subject, &indices, |&i| {
+        // A subject of zero density has no term; any other failure stops the evaluation with the
+        // first failing subject's error, in population order.
+        let term = |i: usize, result: Result<SubjectJointGradient>| {
             let subject = &self.population.subjects[i];
             let w = self.latent(state, i);
-            match subject_moving_joint_gradient_at(&plan, subject, w, &basis, solver) {
+            match result {
                 Ok(term) => Ok(Some(term)),
                 Err(error) if is_zero_density(&plan, subject, &basis.eta(w), solver, &error) => {
                     Ok(None)
                 }
                 Err(error) => Err(self.failed(i, error)),
             }
-        })?;
+        };
+        let terms = if self.lanes == 1 {
+            mantra_exec::try_map(Axis::Subject, &indices, |&i| {
+                let subject = &self.population.subjects[i];
+                let w = self.latent(state, i);
+                term(
+                    i,
+                    subject_moving_joint_gradient_at(&plan, subject, w, &basis, solver),
+                )
+            })?
+        } else {
+            // Every subject's engine pass in one batch (issue #362): the same results, each
+            // subject's error included.
+            let ws: Vec<&[f64]> = indices.iter().map(|&i| self.latent(state, i)).collect();
+            let (results, offered, in_lanes) = subjects_moving_joint_gradients_at(
+                &plan,
+                &self.population.subjects,
+                &ws,
+                &basis,
+                self.lanes,
+                solver,
+            );
+            self.lane_passes[0].fetch_add(offered as u64, std::sync::atomic::Ordering::Relaxed);
+            self.lane_passes[1].fetch_add(in_lanes as u64, std::sync::atomic::Ordering::Relaxed);
+            results
+                .into_iter()
+                .enumerate()
+                .map(|(i, result)| term(i, result))
+                .collect::<Result<Vec<_>>>()?
+        };
         let order = self.policy.execution.reduction();
         let p = self.population_dimension;
         let k = self.latent_dimension;
