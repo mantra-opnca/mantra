@@ -61,6 +61,21 @@
    "patch": "experiments/inline_forward_value_on_slots.patch",
    "inline": 8,
    "change": "direction 3 retried on direction 2: ForwardValue derivatives inline up to 8 entries"
+  },
+  {
+   "label": "decay reuse",
+   "revision": "f82ac20eb7e2c7aba1ffcc8db133743f02745c8f",
+   "change": "issue #362's quick item: the one-compartment step reads its decay factors from the previous step where the interval recurs"
+  },
+  {
+   "label": "first-order lanes",
+   "revision": "37b37addd5ed0f00a04a7f07a8138b466e62e6a5",
+   "lanes": [
+    2,
+    4,
+    8
+   ],
+   "change": "issue #362: the first-order engine pass in lanes of the fixed-width carrier, timed per subject and at 2, 4 and 8 lanes"
   }
  ]
 }
