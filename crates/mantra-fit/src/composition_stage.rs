@@ -339,7 +339,7 @@ fn upstream_modes(
         let mut package = upstream.clone();
         package.scientific_model = fit.model.clone();
         let plan = package.compile()?;
-        let p = plan.fixed_parameter_ids.len() + plan.residual_parameter_ids().len();
+        let p = plan.fixed_parameter_ids.len() + plan.residual_parameter_count();
         for subject in &population.subjects {
             let mode = eta.get(&subject.subject.0).ok_or_else(|| {
                 error(format!(

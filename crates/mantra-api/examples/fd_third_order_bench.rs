@@ -112,7 +112,7 @@ fn main() {
     policy.generic_ode_solver.backend = mantra_model::GenericOdeBackendChoice::Integrator;
 
     let p_full = plan.fixed_parameter_ids.len();
-    let r_full = plan.residual_parameter_ids().len();
+    let r_full = plan.residual_parameter_count();
     let mut positions = plan.free_fixed_indices();
     positions.extend(plan.free_residual_indices().into_iter().map(|i| p_full + i));
     let free_len = positions.len();

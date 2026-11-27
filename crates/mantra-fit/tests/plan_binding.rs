@@ -206,3 +206,43 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
         );
     }
 }
+
+/// What a plan body's expressions read depends on the expressions alone, so a value-only update
+/// keeps it (issue #341): a posterior sampler writes new values at every leapfrog step, and each
+/// new body used to scan its expressions again (7% of a gradient on the calibration posterior).
+#[test]
+fn a_value_only_update_keeps_what_the_body_reads() {
+    let plan = plan(include_bytes!(
+        "../../../validation/basic/fixtures/simple_covariate.model.json"
+    ));
+    assert!(plan.values_reach_three_fields());
+    assert!(plan.uses_covariates());
+    let fixed: Vec<f64> = plan
+        .free_fixed_coordinates()
+        .iter()
+        .map(|v| v + 0.1)
+        .collect();
+    let residual: Vec<f64> = plan
+        .free_residual_log_coordinates()
+        .iter()
+        .map(|v| v - 0.1)
+        .collect();
+    let (moved, counts) = counted(|| {
+        let moved = plan
+            .with_free_population_values(&fixed, &residual, None)
+            .unwrap();
+        assert!(moved.uses_covariates());
+        assert_eq!(moved.covariate_ids(), plan.covariate_ids());
+        moved
+    });
+    assert_eq!(counts.plan_value_updates, 1);
+    assert_eq!(counts.plan_data_read_scans, 0, "{counts:?}");
+    // The moved plan is the recompiled one, and its reads are the same.
+    let recompiled = plan
+        .with_free_fixed_coordinates(&fixed)
+        .unwrap()
+        .with_free_residual_log_coordinates(&residual)
+        .unwrap();
+    assert!(moved == recompiled);
+    assert_eq!(moved.covariate_ids(), recompiled.covariate_ids());
+}

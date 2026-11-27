@@ -261,7 +261,7 @@ fn group_carrier_gradient_and_hessian_match_finite_differences() {
 /// not already covered by the test above.
 fn group_full_nll_at(base: &ExecutableModelPlan, members: &[&SubjectEvents], theta: &[f64]) -> f64 {
     let p = base.fixed_parameter_ids.len();
-    let r = base.residual_parameter_ids().len();
+    let r = base.residual_parameter_count();
     let group_r = base.group_dimension();
     let q = base.eta_dimension();
     let plan = base

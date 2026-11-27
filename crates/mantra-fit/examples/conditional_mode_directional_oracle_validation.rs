@@ -77,7 +77,7 @@ fn check_algebraic_identity(
     policy: mantra_model::GenericOdeSolverPolicy,
 ) -> (f64, serde_json::Value) {
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let q = eta_hat.len();
     let (_, _, joint_hessian) =
         conditional_nll_joint_gradient_hessian(plan, subject, eta_hat, policy)

@@ -54,7 +54,7 @@ fn coordinates(plan: &ExecutableModelPlan) -> (Vec<f64>, Vec<f64>) {
 /// The plan at joint coordinate `x = [fixed_log; residual; eta]`, and its eta.
 fn at(plan: &ExecutableModelPlan, x: &[f64]) -> (ExecutableModelPlan, Vec<f64>) {
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let moved = plan
         .with_fixed_log_coordinates(&x[..p])
         .unwrap()
@@ -148,7 +148,7 @@ fn orders_three_and_four_match_finite_differences_of_the_next_lower_order() {
     let base = dual_at(&x);
     // Low orders agree with the joint gradient/Hessian wherever the eta prior does not enter.
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let (_, gradient, hessian) = joint(plan, &subject, &x);
     for i in 0..p + r {
         assert!((base.d1[i] - gradient[i]).abs() < 1e-10 * (1.0 + gradient[i].abs()));
@@ -219,7 +219,7 @@ fn the_hessian_vector_jet_contracts_the_hessian_against_the_direction() {
         let plan = &scenario.plan;
         let x = base_point(plan);
         let p = plan.fixed_parameter_ids.len();
-        let r = plan.residual_parameter_ids().len();
+        let r = plan.residual_parameter_count();
         let q = ETA.len();
         let direction: Vec<f64> = (0..p + r).map(|i| 0.3 - 0.11 * i as f64).collect();
         let (moved, eta) = at(plan, &x);

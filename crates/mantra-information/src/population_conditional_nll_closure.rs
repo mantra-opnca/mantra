@@ -169,7 +169,7 @@ pub(crate) fn restrict_to_free_residuals(
     gradient: Vec<f64>,
     hessian: Vec<Vec<f64>>,
 ) -> (Vec<f64>, Vec<Vec<f64>>) {
-    let all = model.residual_parameter_ids().len();
+    let all = model.residual_parameter_count();
     let free = model.free_residual_indices();
     if free.len() == all {
         return (gradient, hessian);
@@ -298,7 +298,7 @@ pub(crate) fn whitened_joint_blocks_from(
     whitening: &OmegaWhitening,
     observation: mantra_engine::lane_passes::JointGradientHessian,
 ) -> Result<SubjectJointBlocks> {
-    let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+    let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_count();
     joint_blocks_from(
         model,
         z,
@@ -341,7 +341,7 @@ pub(crate) fn whitened_joint_gradient_blocks_at(
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<SubjectJointGradientBlocks> {
     let p_full = model.fixed_parameter_ids.len();
-    let r_full = model.residual_parameter_ids().len();
+    let r_full = model.residual_parameter_count();
     let free_positions = free_theta_prefix_positions(model);
     let free_len = free_positions.len();
     let q = z.len();
@@ -983,13 +983,13 @@ impl JetLayout {
     pub(crate) fn fixed_basis(model: &ExecutableModelPlan) -> Self {
         Self {
             positions: free_theta_prefix_positions(model),
-            latent_offset: model.fixed_parameter_ids.len() + model.residual_parameter_ids().len(),
+            latent_offset: model.fixed_parameter_ids.len() + model.residual_parameter_count(),
         }
     }
 
     /// `[fixed; residual; c; w]` with `chart` Omega coordinates `c`.
     pub(crate) fn moving_basis(model: &ExecutableModelPlan, chart: usize) -> Self {
-        let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+        let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_count();
         let mut positions = free_theta_prefix_positions(model);
         positions.extend(theta_count..theta_count + chart);
         Self {
@@ -1016,7 +1016,7 @@ pub(crate) fn moving_joint_blocks_from(
     w: &[f64],
     observation: mantra_engine::lane_passes::JointGradientHessian,
 ) -> Result<SubjectJointBlocks> {
-    let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+    let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_count();
     let layout = JetLayout::moving_basis(model, basis.coordinates());
     let (mut value, mut gradient, mut joint_hessian) =
         basis.compose_second_order(theta_count, w, observation)?;
@@ -1229,7 +1229,7 @@ pub(crate) fn joint_blocks_from(
     (conditional_nll, joint_gradient, joint_hessian): mantra_engine::lane_passes::JointGradientHessian,
 ) -> Result<SubjectJointBlocks> {
     let p_full = model.fixed_parameter_ids.len();
-    let r_full = model.residual_parameter_ids().len();
+    let r_full = model.residual_parameter_count();
     let free_positions = free_theta_prefix_positions(model);
     let free_len = free_positions.len();
     let q = eta.len();
@@ -1346,7 +1346,7 @@ fn logdet_first_order(
     precomputed: &OmegaPrecomputedDerivatives,
 ) -> Result<LogDetFirstOrder> {
     let p_full = model.fixed_parameter_ids.len();
-    let r_full = model.residual_parameter_ids().len();
+    let r_full = model.residual_parameter_count();
     let free_positions = free_theta_prefix_positions(model);
     let q = model.eta_dimension();
     let m = precomputed.m;
@@ -1562,7 +1562,7 @@ fn half_logdet_jet_without_omega_reads(
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<SubjectLogDetJet> {
     let p_full = model.fixed_parameter_ids.len();
-    let r_full = model.residual_parameter_ids().len();
+    let r_full = model.residual_parameter_count();
     let free_positions = free_theta_prefix_positions(model);
     let free_len = free_positions.len();
     let q = eta.len();
@@ -1776,7 +1776,7 @@ pub fn subject_moving_joint_gradient_at(
         } else {
             model
         };
-    let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+    let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_count();
     let eta = basis.eta(w);
     let (value, gradient) =
         mantra_engine::observation_nll_joint_gradient(model, subject, &eta, generic_ode_solver)?;
@@ -1815,7 +1815,7 @@ impl MovingLogDet {
         higher: &HigherOrderDual,
         policy: GradingPolicy,
     ) -> Result<Self> {
-        let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+        let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_count();
         let higher = basis.compose(higher, theta_count, w, policy, None)?;
         let layout = JetLayout::moving_basis(model, basis.coordinates());
         let k = w.len();
@@ -2565,7 +2565,7 @@ fn adjoint_gradient_without_omega_reads(
         return run();
     }
     let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let r = model.residual_parameter_count();
     let q = model.eta_dimension();
     let m = precomputed.chart_dimension();
     let k = precomputed.moving_basis()?.latent_dimension();
@@ -2611,7 +2611,7 @@ fn adjoint_gradient_in_scope(
     let eta_hat = evaluation.eta;
     let converged = evaluation.converged;
     let p_full = model.fixed_parameter_ids.len();
-    let r_full = model.residual_parameter_ids().len();
+    let r_full = model.residual_parameter_count();
     let free_positions = free_theta_prefix_positions(model);
     let free_len = free_positions.len();
     let q = eta_hat.len();
@@ -2955,7 +2955,7 @@ pub(crate) fn laplace_literal_shapes(
     let fold = OmegaCellFold::new(model, precomputed)?;
     let plan = fold.as_ref().map_or(model, |fold| &fold.plan);
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let q = plan.eta_dimension();
     let m = precomputed.chart_dimension();
     let k = precomputed.moving_basis()?.latent_dimension();
@@ -3047,7 +3047,7 @@ fn laplace_closure_without_omega_reads(
     let model = held.plan();
     let base = &held.base;
     let h_inverse = &held.h_inverse;
-    let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+    let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_count();
     let exact_logdet_hessian = policy.logdet_hessian == LogDetHessianModel::Exact;
     // Issue #278: the random effects are eliminated in the basis `eta = B(c) w` that moves with
     // Omega's chart (`moving_basis`). `higher` becomes the joint derivative of the observation
@@ -5312,7 +5312,7 @@ mod tests {
             .collect();
 
         let full_len =
-            model.declared_fixed_parameter_ids().len() + model.residual_parameter_ids().len();
+            model.declared_fixed_parameter_ids().len() + model.residual_parameter_count();
         let free_len =
             model.free_fixed_parameter_ids().len() + model.free_residual_parameter_ids().len();
         assert!(free_len < full_len, "fixture must actually hold something");
@@ -5738,7 +5738,7 @@ mod tests {
         assert!(closure.converged);
 
         let p = model.fixed_parameter_ids.len();
-        let r = model.residual_parameter_ids().len();
+        let r = model.residual_parameter_count();
         let x0 = {
             let mut v = model.fixed_log_coordinates();
             v.extend(model.residual_log_coordinates());

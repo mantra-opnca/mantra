@@ -378,7 +378,7 @@ fn occasion_scenarios(out: &mut BTreeMap<String, String>) {
                 &model, &subject, &schedule, &latent, solver,
             )),
         );
-        let p_plus_s = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+        let p_plus_s = model.fixed_parameter_ids.len() + model.residual_parameter_count();
         let fixed_direction: Vec<f64> = (0..p_plus_s).map(|i| 0.3 - 0.07 * i as f64).collect();
         let latent_direction: Vec<f64> = (0..latent.len()).map(|i| 0.2 + 0.03 * i as f64).collect();
         put(

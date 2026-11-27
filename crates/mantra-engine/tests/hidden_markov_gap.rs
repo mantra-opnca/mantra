@@ -120,7 +120,7 @@ fn joint_derivatives_including_the_gap_coefficients_match_finite_differences() {
     let plan = &scenario.plan;
     let subject = subject(&pattern());
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     assert_eq!(r, 6, "DELTA, PI_ACTIVE, T_QA, G_QA, T_AQ, G_AQ");
     let mut x = plan.fixed_log_coordinates();
     x.extend(plan.residual_log_coordinates());
@@ -227,7 +227,7 @@ fn the_sampler_uses_the_gap_and_agrees_with_the_likelihood() {
     let n = 3000;
     let worst = |scorer: &ExecutableModelPlan| {
         let p = scorer.fixed_parameter_ids.len();
-        let r = scorer.residual_parameter_ids().len();
+        let r = scorer.residual_parameter_count();
         let (mut sum, mut sq) = (vec![0.0; r], vec![0.0; r]);
         for replicate in 0..n {
             let records =

@@ -234,7 +234,7 @@ impl SubjectLaplaceHessianVectorOperator {
             model
         };
         let p = model.fixed_parameter_ids.len();
-        let r = model.residual_parameter_ids().len();
+        let r = model.residual_parameter_count();
         let seed = cache.and_then(|c| c.seed_for(&subject.subject));
         let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
         let z_hat = evaluation.eta_whitened;
@@ -745,7 +745,7 @@ impl PopulationLaplaceHessianVectorOperator {
         Ok(Self {
             scope,
             p: outer_model.fixed_parameter_ids.len(),
-            r: outer_model.residual_parameter_ids().len(),
+            r: outer_model.residual_parameter_count(),
             m: precomputed.chart_dimension(),
             subjects,
             failed_subjects,
@@ -2234,7 +2234,7 @@ mod tests {
     fn apply_joint_matches_an_independent_finite_difference_reoptimization_oracle() {
         for (name, _, (model, subject, policy)) in joint_fixtures() {
             let p = model.fixed_parameter_ids.len();
-            let r = model.residual_parameter_ids().len();
+            let r = model.residual_parameter_count();
             let operator =
                 SubjectLaplaceHessianVectorOperator::new(&model, &subject, &policy, None).unwrap();
             let d = operator.joint_dimension();
@@ -2292,7 +2292,7 @@ mod tests {
     fn joint_logdet_directional_trace_matches_an_independent_finite_difference_oracle() {
         for (name, _, (model, subject, policy)) in joint_fixtures() {
             let p = model.fixed_parameter_ids.len();
-            let r = model.residual_parameter_ids().len();
+            let r = model.residual_parameter_count();
             let operator =
                 SubjectLaplaceHessianVectorOperator::new(&model, &subject, &policy, None).unwrap();
             let d = operator.joint_dimension();
@@ -2351,7 +2351,7 @@ mod tests {
         .unwrap();
         let dense = &hessian_decomp.information.values;
         let p = model.fixed_parameter_ids.len();
-        let r = model.residual_parameter_ids().len();
+        let r = model.residual_parameter_count();
         let d = dense.len();
         let o = d - p - r;
         let coord_to_closure = |i: usize| -> usize {

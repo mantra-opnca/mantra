@@ -235,7 +235,7 @@ fn the_occasion_joint_derivatives_and_third_order_contraction_match_finite_diffe
     let subject = subject();
     let schedule = schedule(&plan, &subject);
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let n_latent = LATENT.len();
     let coordinates = |plan: &ExecutableModelPlan| {
         let mut x = plan.fixed_log_coordinates();

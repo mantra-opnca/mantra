@@ -298,7 +298,7 @@ fn subject_adequacy(
     )
     .map_err(|error| fail(format!("third/fourth-order jet: {error}")))?;
     let p_full = model.fixed_parameter_ids.len();
-    let r_full = model.residual_parameter_ids().len();
+    let r_full = model.residual_parameter_count();
     let pos = |k: usize| p_full + r_full + k;
     let mut t3 = vec![vec![vec![0.0; q]; q]; q];
     let mut t4 = vec![vec![vec![vec![0.0; q]; q]; q]; q];

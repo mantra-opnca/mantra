@@ -122,7 +122,7 @@ fn the_censored_branch_and_the_step_are_not_optional() {
 
 fn coordinates(plan: &ExecutableModelPlan) -> (Vec<f64>, usize, usize) {
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let mut x = plan.fixed_log_coordinates();
     x.extend(plan.residual_log_coordinates());
     x.extend(ETA);
@@ -357,7 +357,7 @@ fn the_sampler_with_censoring_agrees_with_the_likelihood() {
     let n = 3000;
     let worst = |sampler: &ExecutableModelPlan, scorer: &ExecutableModelPlan| {
         let p = scorer.fixed_parameter_ids.len();
-        let r = scorer.residual_parameter_ids().len();
+        let r = scorer.residual_parameter_count();
         let (mut sum, mut sq) = (vec![0.0; r], vec![0.0; r]);
         let mut censored = 0usize;
         for replicate in 0..n {

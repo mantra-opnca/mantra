@@ -250,7 +250,7 @@ fn the_objectives_directional_derivative_with_model_dose_values_is_the_gradient_
         let plan = plan(case);
         let subject = subject(case);
         let p = plan.fixed_parameter_ids.len();
-        let r = plan.residual_parameter_ids().len();
+        let r = plan.residual_parameter_count();
         let width = p + r + plan.eta_ids.len();
         let directions: Vec<Vec<f64>> = (0..2)
             .map(|k| {

@@ -596,7 +596,7 @@ fn main() {
         let plan = create_n_eta_model(q);
         let dim_omega = q * (q + 1) / 2;
         let p = plan.fixed_parameter_ids.len();
-        let r = plan.residual_parameter_ids().len();
+        let r = plan.residual_parameter_count();
         let theta_dim = p + r + dim_omega;
 
         // Synthetic rich observations for 1 subject

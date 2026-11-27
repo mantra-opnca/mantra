@@ -728,7 +728,7 @@ fn directional_third_order_contraction_matches_a_finite_difference_of_the_hessia
     let latent = latent();
     let solver = GenericOdeSolverPolicy::default();
     let p = plan.fixed_parameter_ids.len();
-    let s = plan.residual_parameter_ids().len();
+    let s = plan.residual_parameter_count();
     let n = latent.len();
     let direction: Vec<f64> = (0..n).map(|i| 0.3 + 0.1 * i as f64).collect();
     let contraction = conditional_nll_occasion_aware_directional_third_order_contraction(

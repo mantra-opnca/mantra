@@ -196,7 +196,7 @@ fn correctness_check(model: &ExecutableModelPlan, subject: &SubjectEvents) -> Va
     .unwrap();
     let mode = detailed.result.mode.clone();
     let p = model.fixed_parameter_ids.len();
-    let s = model.residual_parameter_ids().len();
+    let s = model.residual_parameter_count();
     let n_x = mode.len();
 
     // A direction with one fixed-effect component (index 0) and an arbitrary latent component,
@@ -292,7 +292,7 @@ fn correctness_check_block_sparse(model: &ExecutableModelPlan, subject: &Subject
     .unwrap();
     let mode = detailed.result.mode.clone();
     let p = model.fixed_parameter_ids.len();
-    let s = model.residual_parameter_ids().len();
+    let s = model.residual_parameter_count();
     let n_x = mode.len();
 
     let mut w_theta = vec![0.0; p + s];
@@ -391,7 +391,7 @@ fn cost_check(model: &ExecutableModelPlan, k: usize, include_round1_exact: bool)
     .unwrap();
     let mode = detailed.result.mode.clone();
     let p = model.fixed_parameter_ids.len();
-    let s = model.residual_parameter_ids().len();
+    let s = model.residual_parameter_count();
     let n_x = mode.len();
     let mut w_theta = vec![0.0; p + s];
     w_theta[0] = 1.0;

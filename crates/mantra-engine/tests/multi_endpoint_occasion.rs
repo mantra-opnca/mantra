@@ -303,7 +303,7 @@ fn assert_factorizes(
         joint(first_plan, &subject_of(&prior_only), &LATENT);
     let p = multi_plan.fixed_parameter_ids.len();
     let n = gradient.len();
-    assert_eq!(multi_plan.residual_parameter_ids().len(), 2);
+    assert_eq!(multi_plan.residual_parameter_count(), 2);
     assert!(
         (value - (value_a + value_b - value_prior)).abs() <= 1e-9 * (1.0 + value.abs()),
         "objective {value} vs {}",

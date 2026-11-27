@@ -155,7 +155,7 @@ impl<'a> ConditionalSurrogate<'a> {
         let plan = self.plan_at(x)?;
         let q = plan.omega_lower()?.len();
         let p = plan.fixed_parameter_ids.len();
-        let r = plan.residual_parameter_ids().len();
+        let r = plan.residual_parameter_count();
         let joint: Vec<usize> = self.coordinates.iter().map(|c| c.joint).collect();
         let k = joint.len();
         let solver = self.policy.generic_ode_solver;

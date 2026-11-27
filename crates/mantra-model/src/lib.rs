@@ -5766,7 +5766,7 @@ pub struct PlanBody {
     pub fixed_parameter_ids: Vec<SemanticId>,
     /// Issue #146 round 2: an optional diagonal affine chart-scale vector over
     /// `[fixed_log; residual_log]` (length `fixed_parameter_ids.len() +
-    /// residual_parameter_ids().len()`, fixed positions first matching
+    /// residual_parameter_count()`, fixed positions first matching
     /// `fixed_parameter_ids` order, then residual positions matching
     /// `residual_parameter_ids()` order). For a diagonal affine reparametrization
     /// `theta_c = theta_c0 + scale_c * theta_tilde_c`, an order-`n` coordinate
@@ -6072,10 +6072,29 @@ const LEVELLED_BODIES_KEPT: usize = 256;
 /// What was derived from a plan body and is valid only for that body as it stands.
 #[derive(Debug, Default)]
 struct Derived {
-    data_reads: std::sync::OnceLock<DataReads>,
+    data_reads: std::sync::OnceLock<std::sync::Arc<DataReads>>,
+    /// [`ExecutableModelPlan::residual_parameter_ids`], a function of the endpoints' likelihoods
+    /// and the residual relations alone (issue #341).
+    residual_ids: std::sync::OnceLock<std::sync::Arc<[SemanticId]>>,
     levelled: std::sync::RwLock<LevelledBodies>,
     /// The Cholesky factors of the body's prior covariances (issue #278).
     prior_factors: prior_factors::PriorFactorCache,
+}
+
+impl Derived {
+    /// What a body written only in its values keeps (issue #341): the data its expressions read
+    /// and its residual parameters, which depend on the expressions and likelihoods alone.
+    /// Levelled bodies and prior factors carry the old values and are worked out again.
+    fn carried_across_values(&self) -> Self {
+        let carried = Self::default();
+        if let Some(reads) = self.data_reads.get() {
+            let _ = carried.data_reads.set(std::sync::Arc::clone(reads));
+        }
+        if let Some(ids) = self.residual_ids.get() {
+            let _ = carried.residual_ids.set(std::sync::Arc::clone(ids));
+        }
+        carried
+    }
 }
 
 /// A plan body and what was derived from it, behind one shared pointer.
@@ -6407,12 +6426,12 @@ impl ExecutableModelPlan {
     fn data_reads(&self) -> &DataReads {
         self.shared.derived.data_reads.get_or_init(|| {
             count_plan(PlanCount::DataReadScan, &PLAN_DATA_READ_SCANS);
-            DataReads {
+            std::sync::Arc::new(DataReads {
                 covariate_ids: self.scan_covariate_ids(),
                 has_covariate_occurred_ids: self.scan_has_covariate_occurred_ids(),
                 categorical_covariate_value_references: self
                     .scan_categorical_covariate_value_references(),
-            }
+            })
         })
     }
 }
@@ -7385,14 +7404,27 @@ was supplied to resolve it against",
     /// A relation between residual parameters (issue #98) adds its auxiliary after every
     /// endpoint's slots: a residual coordinate no endpoint's range covers.
     pub fn residual_parameter_ids(&self) -> Vec<SemanticId> {
-        let mut ids: Vec<SemanticId> = self
-            .model
-            .endpoints
-            .iter()
-            .flat_map(|endpoint| likelihood_residual_parameter_ids(&endpoint.likelihood))
-            .collect();
-        ids.extend(self.residual_relation_auxiliaries());
-        ids
+        self.residual_parameter_id_slice().to_vec()
+    }
+
+    /// [`Self::residual_parameter_ids`] as kept by the plan body: worked out once per body
+    /// (issue #341; a first-order pass asked for it several times per subject).
+    pub fn residual_parameter_id_slice(&self) -> &[SemanticId] {
+        self.shared.derived.residual_ids.get_or_init(|| {
+            let mut ids: Vec<SemanticId> = self
+                .model
+                .endpoints
+                .iter()
+                .flat_map(|endpoint| likelihood_residual_parameter_ids(&endpoint.likelihood))
+                .collect();
+            ids.extend(self.residual_relation_auxiliaries());
+            ids.into()
+        })
+    }
+
+    /// The number of [`Self::residual_parameter_ids`], with nothing copied.
+    pub fn residual_parameter_count(&self) -> usize {
+        self.residual_parameter_id_slice().len()
     }
 
     pub fn residual_log_coordinates(&self) -> Vec<f64> {
@@ -7424,7 +7456,7 @@ was supplied to resolve it against",
     /// `ParameterDomain::coordinate_derivatives` a fixed effect uses, so the engine never assumes
     /// `dσ/dθ = σ`.
     pub fn residual_chart_derivatives(&self) -> Vec<(f64, f64, f64, f64)> {
-        self.residual_parameter_ids()
+        self.residual_parameter_id_slice()
             .iter()
             .map(|id| {
                 self.residual_coordinate_domain(id).coordinate_derivatives(
@@ -7854,7 +7886,7 @@ block"
     /// this does not go through `model.compile()` — the chart scale isn't part of `self.model`
     /// and needs no domain revalidation, it only affects how higher-order derivatives are seeded.
     pub fn with_chart_scale(&self, scale: &[f64]) -> Result<Self> {
-        let expected = self.fixed_parameter_ids.len() + self.residual_parameter_ids().len();
+        let expected = self.fixed_parameter_ids.len() + self.residual_parameter_count();
         if scale.len() != expected {
             return Err(MantraError::Validation(format!(
                 "chart scale dimension {} does not match [fixed_log; residual_log] dimension {expected}",

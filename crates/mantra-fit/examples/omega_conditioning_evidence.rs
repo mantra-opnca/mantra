@@ -505,7 +505,7 @@ fn group_row(model: &ExecutableModelPlan, people: &SegmentedPopulation, pivot: f
         ..RuntimePolicy::default()
     };
     let omega_end = model.fixed_parameter_ids.len()
-        + model.residual_parameter_ids().len()
+        + model.residual_parameter_count()
         + model.omega_coordinate_dimension();
     let mut theta = group_theta_coordinates(model).unwrap();
     theta[omega_end - 2] = 0.03;

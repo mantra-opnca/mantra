@@ -771,7 +771,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     for (fixture_name, native_base_plan, subject) in &fixtures {
         let p = native_base_plan.fixed_parameter_ids.len();
-        let r = native_base_plan.residual_parameter_ids().len();
+        let r = native_base_plan.residual_parameter_count();
         let precomputed = OmegaPrecomputedDerivatives::new(&native_base_plan.omega)?;
 
         let points: Vec<(&'static str, ExecutableModelPlan)> = vec![

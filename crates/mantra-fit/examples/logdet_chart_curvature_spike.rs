@@ -464,7 +464,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let policy = RuntimePolicy::default();
     let precomputed = OmegaPrecomputedDerivatives::new(&plan.omega)?;
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
 
     let (truth_result, truth_eta_hat, truth_order3) =
         evaluate_point("truth", &plan, &subject, &policy, &precomputed, p, r)?;

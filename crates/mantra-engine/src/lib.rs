@@ -1674,14 +1674,18 @@ pub(crate) trait KernelDispatch {
         generic_ode_solver: GenericOdeSolverPolicy,
         probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
     ) -> Result<Vec<Prediction>>;
-    fn simulate_subject_with_sensitivities_probing(
+    /// Every prediction with its first-order gradient in the joint `[fixed_log_coordinates();
+    /// eta]` coordinate, the kernel's forward value's own derivative vector moved out (issue
+    /// #341: one vector per record, where splitting it into [`PredictionSensitivity`]'s two and
+    /// joining them again made three).
+    fn simulate_subject_with_joint_gradients_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         generic_ode_solver: GenericOdeSolverPolicy,
         probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
-    ) -> Result<Vec<PredictionSensitivity>>;
+    ) -> Result<Vec<(Prediction, Vec<f64>)>>;
     fn simulate_subject_with_sensitivities(
         &self,
         model: &ExecutableModelPlan,
@@ -1689,13 +1693,22 @@ pub(crate) trait KernelDispatch {
         eta: &[f64],
         generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionSensitivity>> {
-        self.simulate_subject_with_sensitivities_probing(
-            model,
-            subject,
-            eta,
-            generic_ode_solver,
-            None,
-        )
+        let p = model.fixed_parameter_ids.len();
+        Ok(self
+            .simulate_subject_with_joint_gradients_probing(
+                model,
+                subject,
+                eta,
+                generic_ode_solver,
+                None,
+            )?
+            .into_iter()
+            .map(|(prediction, gradient)| PredictionSensitivity {
+                prediction,
+                fixed_log_derivatives: gradient[..p].to_vec(),
+                eta_derivatives: gradient[p..].to_vec(),
+            })
+            .collect())
     }
     /// The kernel's second-order pass in the coordinate `seeding` names (issue #17). A closed-form
     /// kernel describes it once and `carrier::run_second_order` picks the carrier it runs over;
@@ -1924,15 +1937,14 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_sensitivities_probing(
+    fn simulate_subject_with_joint_gradients_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
         probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
-    ) -> Result<Vec<PredictionSensitivity>> {
-        let p = model.fixed_parameter_ids.len();
+    ) -> Result<Vec<(Prediction, Vec<f64>)>> {
         let (breakpoints, categorical_breakpoints, active_covariates) =
             initial_series_covariate_state(model, subject)?;
         let bound;
@@ -1975,11 +1987,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             probes,
         )?
         .into_iter()
-        .map(|(prediction, value)| PredictionSensitivity {
-            prediction,
-            fixed_log_derivatives: value.derivatives[..p].to_vec(),
-            eta_derivatives: value.derivatives[p..].to_vec(),
-        })
+        .map(|(prediction, value)| (prediction, value.derivatives))
         .collect())
     }
     #[allow(clippy::too_many_arguments)]
@@ -2159,15 +2167,14 @@ impl KernelDispatch for GenericOdeDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_sensitivities_probing(
+    fn simulate_subject_with_joint_gradients_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         generic_ode_solver: GenericOdeSolverPolicy,
         probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
-    ) -> Result<Vec<PredictionSensitivity>> {
-        let p = model.fixed_parameter_ids.len();
+    ) -> Result<Vec<(Prediction, Vec<f64>)>> {
         let (fixed, random) = ode::seed_fixed_and_random(model, eta);
         let predictions = if generic_ode_exponential::selected(model, generic_ode_solver) {
             generic_ode_exponential::simulate_subject_forward(
@@ -2186,11 +2193,7 @@ impl KernelDispatch for GenericOdeDispatch {
         };
         Ok(predictions
             .into_iter()
-            .map(|(prediction, value)| PredictionSensitivity {
-                prediction,
-                fixed_log_derivatives: value.derivatives[..p].to_vec(),
-                eta_derivatives: value.derivatives[p..].to_vec(),
-            })
+            .map(|(prediction, value)| (prediction, value.derivatives))
             .collect())
     }
     #[allow(clippy::too_many_arguments)]
@@ -2388,18 +2391,17 @@ impl KernelDispatch for MammillaryLinearDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_sensitivities_probing(
+    fn simulate_subject_with_joint_gradients_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
         probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
-    ) -> Result<Vec<PredictionSensitivity>> {
+    ) -> Result<Vec<(Prediction, Vec<f64>)>> {
         let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
             unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
         };
-        let p = model.fixed_parameter_ids.len();
         let (breakpoints, categorical_breakpoints, active_covariates) =
             initial_series_covariate_state(model, subject)?;
         let bound;
@@ -2443,11 +2445,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             probes,
         )?
         .into_iter()
-        .map(|(prediction, value)| PredictionSensitivity {
-            prediction,
-            fixed_log_derivatives: value.derivatives[..p].to_vec(),
-            eta_derivatives: value.derivatives[p..].to_vec(),
-        })
+        .map(|(prediction, value)| (prediction, value.derivatives))
         .collect())
     }
     #[allow(clippy::too_many_arguments)]
@@ -2609,15 +2607,14 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_sensitivities_probing(
+    fn simulate_subject_with_joint_gradients_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
         probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
-    ) -> Result<Vec<PredictionSensitivity>> {
-        let p = model.fixed_parameter_ids.len();
+    ) -> Result<Vec<(Prediction, Vec<f64>)>> {
         let values = model.differentiated_michaelis_menten_values(eta)?;
         let (vmax, km, volume) = michaelis_menten::unpack(values);
         let initial = initial_state::first_order(model, subject, eta)?;
@@ -2632,11 +2629,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
             probes,
         )?
         .into_iter()
-        .map(|(prediction, value)| PredictionSensitivity {
-            prediction,
-            fixed_log_derivatives: value.derivatives[..p].to_vec(),
-            eta_derivatives: value.derivatives[p..].to_vec(),
-        })
+        .map(|(prediction, value)| (prediction, value.derivatives))
         .collect())
     }
     #[allow(clippy::too_many_arguments)]
@@ -2764,15 +2757,14 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_sensitivities_probing(
+    fn simulate_subject_with_joint_gradients_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
         probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
-    ) -> Result<Vec<PredictionSensitivity>> {
-        let p = model.fixed_parameter_ids.len();
+    ) -> Result<Vec<(Prediction, Vec<f64>)>> {
         let values = model.differentiated_zero_order_elimination_values(eta)?;
         let (k0, volume) = zero_order_elimination::unpack(values);
         let initial = initial_state::first_order(model, subject, eta)?;
@@ -2786,11 +2778,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             probes,
         )?
         .into_iter()
-        .map(|(prediction, value)| PredictionSensitivity {
-            prediction,
-            fixed_log_derivatives: value.derivatives[..p].to_vec(),
-            eta_derivatives: value.derivatives[p..].to_vec(),
-        })
+        .map(|(prediction, value)| (prediction, value.derivatives))
         .collect())
     }
     #[allow(clippy::too_many_arguments)]
@@ -2924,15 +2912,14 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_sensitivities_probing(
+    fn simulate_subject_with_joint_gradients_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
         probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
-    ) -> Result<Vec<PredictionSensitivity>> {
-        let p = model.fixed_parameter_ids.len();
+    ) -> Result<Vec<(Prediction, Vec<f64>)>> {
         let values = model.differentiated_transit_absorption_values(eta)?;
         let initial = initial_state::first_order(model, subject, eta)?;
         Ok(transit_absorption::simulate_subject_forward(
@@ -2949,11 +2936,7 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
             probes,
         )?
         .into_iter()
-        .map(|(prediction, value)| PredictionSensitivity {
-            prediction,
-            fixed_log_derivatives: value.derivatives[..p].to_vec(),
-            eta_derivatives: value.derivatives[p..].to_vec(),
-        })
+        .map(|(prediction, value)| (prediction, value.derivatives))
         .collect())
     }
     #[allow(clippy::too_many_arguments)]
@@ -3075,15 +3058,14 @@ impl KernelDispatch for MatrixExponentialDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
-    fn simulate_subject_with_sensitivities_probing(
+    fn simulate_subject_with_joint_gradients_probing(
         &self,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
         probes: Option<&mut Vec<derived_metrics::probe::TrajectoryPoint>>,
-    ) -> Result<Vec<PredictionSensitivity>> {
-        let p = model.fixed_parameter_ids.len();
+    ) -> Result<Vec<(Prediction, Vec<f64>)>> {
         let (fixed, random) = ode::seed_fixed_and_random(model, eta);
         Ok(matrix_exponential::simulate_subject_forward(
             model,
@@ -3094,11 +3076,7 @@ impl KernelDispatch for MatrixExponentialDispatch {
             probes,
         )?
         .into_iter()
-        .map(|(prediction, value)| PredictionSensitivity {
-            prediction,
-            fixed_log_derivatives: value.derivatives[..p].to_vec(),
-            eta_derivatives: value.derivatives[p..].to_vec(),
-        })
+        .map(|(prediction, value)| (prediction, value.derivatives))
         .collect())
     }
     #[allow(clippy::too_many_arguments)]
@@ -3200,7 +3178,7 @@ pub(crate) fn evaluate_probes_with_sensitivities(
         model
     };
     let mut probes = Vec::new();
-    kernel_dispatch(&model.kernel).simulate_subject_with_sensitivities_probing(
+    kernel_dispatch(&model.kernel).simulate_subject_with_joint_gradients_probing(
         model,
         subject,
         eta,
@@ -3321,7 +3299,7 @@ pub fn conditional_nll_directional_derivative(
     reject_iov_lumped(model, "conditional_nll_directional_derivative")?;
     reject_time_varying_inputs_except_dose_inputs(model, "conditional_nll_directional_derivative")?;
     let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let r = model.residual_parameter_count();
     // A residual relation's dependent slot (issue #98) moves with its source and auxiliary: each
     // direction is written over the slots first.
     let forwarded = forward_residual_directions(model, directions, p);
@@ -3514,7 +3492,7 @@ subject {} declares a state_start at {} (issue #303)",
         }
     }
     let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let r = model.residual_parameter_count();
     let q = model.eta_ids.len();
     // `d(residual)/d(coordinate)` per residual coordinate: `sigma` on the log chart, but the
     // logit/identity/shifted-log Jacobian for a `bounded`/`real`/`greater_than` residual.
@@ -5718,6 +5696,45 @@ fn record_nll_joint_derivatives(
     Ok(Some((nll, gradient, hessian, scale)))
 }
 
+/// [`record_nll_joint_derivatives`]' value, gradient and scale alone (issue #341): a built-in
+/// family's record takes its gradient-only closed form, bit for bit the joint one's gradient,
+/// and builds no Hessian; a custom likelihood still takes the joint pass and drops its Hessian.
+fn record_nll_joint_gradient(
+    prediction: &Prediction,
+    residual: &ResidualError,
+) -> Result<Option<(f64, Vec<f64>, f64)>> {
+    if let ResidualError::Custom(_) = residual {
+        return Ok(record_nll_joint_derivatives(prediction, residual)?
+            .map(|(nll, gradient, _, scale)| (nll, gradient, scale)));
+    }
+    if matches!(
+        prediction.record_state,
+        PredictionRecordState::Excluded | PredictionRecordState::Missing
+    ) {
+        return Ok(None);
+    }
+    require_scorable_record(prediction, residual)?;
+    let scale = record_prediction_scale(prediction, residual);
+    let (nll, gradient) = if let Some(value) = prediction.observation {
+        likelihood_derivatives::observed_nll_joint_gradient_in_units(
+            value,
+            prediction.prediction,
+            residual,
+            scale,
+        )?
+    } else if let Some(lloq) = gaussian_censoring_limit(prediction)? {
+        likelihood_derivatives::censored_nll_joint_gradient_in_units(
+            lloq,
+            prediction.prediction,
+            residual,
+            scale,
+        )?
+    } else {
+        return Ok(None);
+    };
+    Ok(Some((nll, gradient, scale)))
+}
+
 /// `Omega^-1`, computed once via the shared Cholesky factorization and used by
 /// `eta_prior_omega_natural_derivatives`'s closed-form matrix calculus. Does not support
 /// held-zero indices (issue #199) — callers that must (the per-subject conditional-mode search)
@@ -6114,7 +6131,7 @@ pub fn add_eta_prior_to_joint(
     (observation_nll, mut gradient, mut hessian): (f64, Vec<f64>, Vec<Vec<f64>>),
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let r = model.residual_parameter_count();
     let q = eta.len();
     let omega_lower = model.omega_lower()?;
     let omega_inv_eta = solve_cholesky(omega_lower, eta)?;
@@ -6199,7 +6216,7 @@ impl<'a> SecondOrderJoint<'a> {
     ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
         let model = self.model;
         let p = model.fixed_parameter_ids.len();
-        let r = model.residual_parameter_ids().len();
+        let r = model.residual_parameter_count();
         let q = eta.len();
         let n = p + r + q;
         // Residual parameters, like fixed effects, are carried in log-positive coordinates
@@ -6477,7 +6494,7 @@ pub fn conditional_nll_joint_gradient(
     let (observation_nll_val, mut gradient) =
         observation_nll_joint_gradient(model, subject, eta, generic_ode_solver)?;
     let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let r = model.residual_parameter_count();
     let q = eta.len();
     let omega_lower = model.omega_lower()?;
     let omega_inv_eta = solve_cholesky(omega_lower, eta)?;
@@ -6513,7 +6530,7 @@ pub fn observation_nll_joint_gradient(
     reject_non_subject_residual_effect_bindings(model, WHO)?;
     telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::Joint);
     let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let r = model.residual_parameter_count();
     let q = eta.len();
     let n = p + r + q;
     let chart = model.residual_chart_derivatives();
@@ -6532,18 +6549,26 @@ pub fn observation_nll_joint_gradient(
         joint_first_order_sensitivities(structural_model, subject, eta, generic_ode_solver)?;
     let mut observation_nll_val = 0.0;
     let mut gradient = vec![0.0; n];
+    // An endpoint's residual at `eta` and its subject-level bindings are the same for each of its
+    // records: resolved on the endpoint's first record, not on every record (issue #341).
+    let mut endpoints: Vec<Option<FirstOrderEndpoint>> = Vec::new();
+    endpoints.resize_with(model.endpoints.len(), || None);
     for sensitivity in &sensitivities {
         let endpoint_idx = sensitivity.prediction.endpoint;
         let endpoint = &model.endpoints[endpoint_idx];
         if hidden_markov::is_hidden_markov(&endpoint.residual) {
             continue;
         }
-        let bindings: Vec<&CompiledResidualEffectBinding> = model
-            .residual_effect_bindings
-            .iter()
-            .filter(|b| b.endpoint == endpoint_idx && b.level == ResidualEffectLevel::Subject)
-            .collect();
-        let residual = model.resolved_endpoint_residual(endpoint_idx, eta, &[])?;
+        let resolved = match &mut endpoints[endpoint_idx] {
+            Some(resolved) => resolved,
+            slot => slot.insert(FirstOrderEndpoint::resolve(model, endpoint_idx, eta)?),
+        };
+        let FirstOrderEndpoint {
+            residual,
+            bindings,
+            mult,
+        } = &*resolved;
+        let residual = residual.as_ref();
         if state_likelihood::reads_state(&sensitivity.prediction) {
             // The likelihood reads the state too (issue #197).
             if !bindings.is_empty() {
@@ -6559,7 +6584,7 @@ pub fn observation_nll_joint_gradient(
             if let Some(record_nll) = placement.add_first_order(
                 model,
                 &sensitivity.prediction,
-                &residual,
+                residual,
                 &sensitivity.gradient,
                 &mut gradient,
             )? {
@@ -6567,17 +6592,13 @@ pub fn observation_nll_joint_gradient(
             }
             continue;
         }
-        let Some((record_nll, local_gradient, _, scale)) =
-            record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
+        let Some((record_nll, local_gradient, scale)) =
+            record_nll_joint_gradient(&sensitivity.prediction, residual)?
         else {
             continue;
         };
         observation_nll_val += record_nll;
         let residual_start = endpoint.residual_range.start;
-        let mut mult = vec![1.0; endpoint.residual_range.len()];
-        for binding in &bindings {
-            mult[binding.scale_index] = math::exp(eta[binding.effect_index]);
-        }
         add_record_joint_gradient(
             &mut gradient,
             &RecordGradientTerms {
@@ -6587,10 +6608,10 @@ pub fn observation_nll_joint_gradient(
                 p,
                 r,
                 residual_start,
-                mult: &mult,
+                mult,
                 chart: &chart,
-                bindings: &bindings,
-                residual: &residual,
+                bindings,
+                residual,
             },
         );
     }
@@ -6606,6 +6627,43 @@ pub fn observation_nll_joint_gradient(
     // A residual relation's dependent slot (issue #98) folds onto its source and auxiliary.
     model.residual_fold().fold_gradient(&mut gradient, p);
     Ok((observation_nll_val, gradient))
+}
+
+/// What [`observation_nll_joint_gradient`] reads of one endpoint for each of its records: its
+/// residual at the subject's `eta` (borrowed from the plan where no binding scales it), its
+/// subject-level residual-effect bindings and their multipliers `exp(eta)` per residual slot.
+struct FirstOrderEndpoint<'a> {
+    residual: std::borrow::Cow<'a, ResidualError>,
+    bindings: Vec<&'a CompiledResidualEffectBinding>,
+    mult: Vec<f64>,
+}
+
+impl<'a> FirstOrderEndpoint<'a> {
+    fn resolve(model: &'a ExecutableModelPlan, endpoint: usize, eta: &[f64]) -> Result<Self> {
+        let bindings: Vec<&CompiledResidualEffectBinding> = model
+            .residual_effect_bindings
+            .iter()
+            .filter(|b| b.endpoint == endpoint && b.level == ResidualEffectLevel::Subject)
+            .collect();
+        let residual = if model
+            .residual_effect_bindings
+            .iter()
+            .any(|b| b.endpoint == endpoint)
+        {
+            std::borrow::Cow::Owned(model.resolved_endpoint_residual(endpoint, eta, &[])?)
+        } else {
+            std::borrow::Cow::Borrowed(model.endpoint_residual(endpoint))
+        };
+        let mut mult = vec![1.0; model.endpoints[endpoint].residual_range.len()];
+        for binding in &bindings {
+            mult[binding.scale_index] = math::exp(eta[binding.effect_index]);
+        }
+        Ok(Self {
+            residual,
+            bindings,
+            mult,
+        })
+    }
 }
 
 /// A prediction with its first-order gradient in the joint `[fixed_log; eta]` coordinate (the
@@ -6635,8 +6693,23 @@ fn joint_first_order_sensitivities(
             .collect(),
         );
     }
-    let rows = simulate_subject_with_sensitivities(model, subject, eta, generic_ode_solver)?;
-    Ok(rows.into_iter().map(JointFirstOrderRow::from).collect())
+    reject_occasion_level_random_effects(model, "simulate_subject_with_sensitivities")?;
+    reject_group_level_random_effects(model, "simulate_subject_with_sensitivities")?;
+    reject_non_subject_residual_effect_bindings(model, "simulate_subject_with_sensitivities")?;
+    Ok(kernel_dispatch(&model.kernel)
+        .simulate_subject_with_joint_gradients_probing(
+            model,
+            subject,
+            eta,
+            generic_ode_solver,
+            None,
+        )?
+        .into_iter()
+        .map(|(prediction, gradient)| JointFirstOrderRow {
+            prediction,
+            gradient,
+        })
+        .collect())
 }
 
 impl From<PredictionSensitivity> for JointFirstOrderRow {
@@ -6689,7 +6762,7 @@ pub fn conditional_nll_with_group_joint_gradient_hessian(
             generic_ode_solver,
         )?;
     let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let r = model.residual_parameter_count();
     let q = model.eta_dimension();
     let omega_lower = model.omega_lower()?;
     let omega_inv_eta = solve_cholesky(omega_lower, eta)?;
@@ -6774,7 +6847,7 @@ group-aware yet"
         ));
     }
     let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let r = model.residual_parameter_count();
     let q = eta.len();
     let g = group.len();
     let n = p + r + q + g;
@@ -7402,7 +7475,7 @@ impl<'a> ConditionalJoint<'a> {
     ) -> Result<HigherOrderDual> {
         let model = self.model;
         let p = model.fixed_parameter_ids.len();
-        let r = model.residual_parameter_ids().len();
+        let r = model.residual_parameter_count();
         let q = eta.len();
         let n = p + r + q;
         let chart = model.residual_chart_derivatives();
@@ -7552,7 +7625,7 @@ pub fn conditional_nll_joint_hessian_vector_jet(
     reject_non_subject_residual_effect_bindings(model, "conditional_nll_joint_hessian_vector_jet")?;
     telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::JointHigher);
     let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let r = model.residual_parameter_count();
     let q = eta.len();
     if fixed_residual_direction.len() != p + r {
         return Err(MantraError::Validation(format!(
@@ -12701,7 +12774,7 @@ mod tests {
         let (_, gradient, hessian) =
             conditional_nll_joint_gradient_hessian(&model, subject, &eta, solver).unwrap();
         let p = model.fixed_parameter_ids.len();
-        let r = model.residual_parameter_ids().len();
+        let r = model.residual_parameter_count();
         let q = eta.len();
         let n = p + r + q;
         assert_eq!(gradient.len(), n);
@@ -12985,7 +13058,7 @@ mod tests {
             conditional_nll_joint_gradient_hessian(&model, subject, &eta, solver).unwrap();
         assert!((joint_nll - nll).abs() < 1e-9);
         let p = model.fixed_parameter_ids.len();
-        let r = model.residual_parameter_ids().len();
+        let r = model.residual_parameter_count();
         let q = model.eta_dimension();
         for i in 0..q {
             assert!((joint_gradient[p + r + i] - gradient[i]).abs() < 1e-9);
@@ -13538,7 +13611,7 @@ mod tests {
     fn widen_structural_matches_a_reference_forward_loop_implementation() {
         let plan = model(AdministrationRoute::IvBolus);
         let p = plan.fixed_parameter_ids.len();
-        let r = plan.residual_parameter_ids().len();
+        let r = plan.residual_parameter_count();
         let q = 2;
         let m = p + q;
         let n = p + r + q;
@@ -15553,7 +15626,7 @@ mod tests {
         let plan = model(AdministrationRoute::IvBolus);
         let eta = [0.08, -0.05];
         let p = plan.fixed_parameter_ids.len();
-        let r = plan.residual_parameter_ids().len();
+        let r = plan.residual_parameter_count();
 
         let (nll, gradient, hessian) = conditional_nll_joint_gradient_hessian(
             &plan,
@@ -15602,7 +15675,7 @@ mod tests {
         let plan = model(AdministrationRoute::IvBolus);
         let eta = [0.08, -0.05];
         let p = plan.fixed_parameter_ids.len();
-        let r = plan.residual_parameter_ids().len();
+        let r = plan.residual_parameter_count();
         let q = eta.len();
 
         let (_, gradient, hessian) = conditional_nll_joint_gradient_hessian(
@@ -15784,7 +15857,7 @@ mod tests {
         let plan = model(AdministrationRoute::IvBolus);
         let eta = [0.08, -0.05];
         let p = plan.fixed_parameter_ids.len();
-        let r = plan.residual_parameter_ids().len();
+        let r = plan.residual_parameter_count();
         let q = eta.len();
         let n = p + r + q;
 
@@ -15861,7 +15934,7 @@ mod tests {
         let plan = model(AdministrationRoute::IvBolus);
         let eta = [0.08, -0.05];
         let p = plan.fixed_parameter_ids.len();
-        let r = plan.residual_parameter_ids().len();
+        let r = plan.residual_parameter_count();
         let q = eta.len();
         let n = p + r + q;
 
@@ -15949,7 +16022,7 @@ mod tests {
         let subject = &population.subjects[0];
         let eta = [0.15, -0.1, 0.05];
         let p = model.fixed_parameter_ids.len();
-        let r = model.residual_parameter_ids().len();
+        let r = model.residual_parameter_count();
         let q = eta.len();
         let n = p + r + q;
 
@@ -16047,7 +16120,7 @@ mod tests {
         let plan = model(AdministrationRoute::IvBolus);
         let eta = [0.08, -0.05];
         let p = plan.fixed_parameter_ids.len();
-        let r = plan.residual_parameter_ids().len();
+        let r = plan.residual_parameter_count();
         let q = eta.len();
         let n = p + r + q;
         let direction: Vec<f64> = (0..(p + r)).map(|i| 0.4 - 0.35 * i as f64).collect();
@@ -16145,7 +16218,7 @@ mod tests {
         let subject = &population.subjects[0];
         let eta = [0.15, -0.1, 0.05];
         let p = model.fixed_parameter_ids.len();
-        let r = model.residual_parameter_ids().len();
+        let r = model.residual_parameter_count();
         let q = eta.len();
         let n = p + r + q;
         let direction: Vec<f64> = (0..(p + r)).map(|i| 0.4 - 0.35 * i as f64).collect();

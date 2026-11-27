@@ -44,7 +44,7 @@ fn check_case(
     let policy = integrator();
 
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let q = eta.len();
     let n = p + r + q;
 

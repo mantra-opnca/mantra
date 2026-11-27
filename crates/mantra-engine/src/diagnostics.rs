@@ -1784,7 +1784,7 @@ pub fn compute_population_diagnostics_for_group_block(
                             solver,
                         )?;
                     let p = model.fixed_parameter_ids.len();
-                    let r = model.residual_parameter_ids().len();
+                    let r = model.residual_parameter_count();
                     let prefix = p + r;
                     Ok((0..group_dimension)
                         .map(|a| {
@@ -2013,8 +2013,7 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
         .contains(&crate::occasion_diagnostics::KappaShrinkageCandidate::GeometryFirst);
     let occasion_fisher_overrides: Option<std::collections::BTreeMap<SubjectId, Vec<Vec<f64>>>> =
         if occasion_geometry_first_requested {
-            let theta_prefix =
-                model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+            let theta_prefix = model.fixed_parameter_ids.len() + model.residual_parameter_count();
             let mut overrides = std::collections::BTreeMap::new();
             for group in &evaluation.groups {
                 let member_refs: Vec<&SubjectEvents> = group.members.iter().collect();
@@ -2089,7 +2088,7 @@ pub fn compute_population_diagnostics_for_group_occasion_block(
                             solver,
                         )?;
                     let p = model.fixed_parameter_ids.len();
-                    let r = model.residual_parameter_ids().len();
+                    let r = model.residual_parameter_count();
                     let prefix = p + r;
                     Ok((0..group_dimension)
                         .map(|a| {

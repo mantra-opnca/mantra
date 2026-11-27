@@ -2186,7 +2186,7 @@ fn add_latent_prior_to_joint(
     latent: &[f64],
     (observation_nll, mut gradient, mut hessian): (f64, Vec<f64>, Vec<Vec<f64>>),
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
-    let offset = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+    let offset = model.fixed_parameter_ids.len() + model.residual_parameter_count();
     let n_latent = latent.len();
     let prior = LatentPrior::new(
         model,
@@ -2225,7 +2225,7 @@ pub fn occasion_aware_joint_observation_term_and_period(
         "conditional_nll_occasion_aware_joint_gradient_hessian_and_period",
     )?;
     let p = model.fixed_parameter_ids.len();
-    let s = model.residual_parameter_ids().len();
+    let s = model.residual_parameter_count();
     let n_latent = latent.len();
     let n = p + s + n_latent;
     let chart = model.residual_chart_derivatives();
@@ -2583,7 +2583,7 @@ yet"
         ));
     }
     let p = model.fixed_parameter_ids.len();
-    let s = model.residual_parameter_ids().len();
+    let s = model.residual_parameter_count();
     let n_latent = latent.len();
     let group_dim = model.group_dimension();
     let n = p + s + n_latent + group_dim;
@@ -3305,7 +3305,7 @@ pub fn conditional_nll_occasion_aware_directional_third_order_contraction(
         ));
     }
     let p = model.fixed_parameter_ids.len();
-    let s = model.residual_parameter_ids().len();
+    let s = model.residual_parameter_count();
     if fixed_residual_direction.len() != p + s {
         return Err(MantraError::Validation(format!(
             "fixed/residual direction has length {} but the model has {p} fixed effects and {s} \
@@ -3448,7 +3448,7 @@ pub fn conditional_nll_occasion_aware_directional_third_order_contraction_block_
         ));
     }
     let p = model.fixed_parameter_ids.len();
-    let s = model.residual_parameter_ids().len();
+    let s = model.residual_parameter_count();
     if fixed_residual_direction.len() != p + s {
         return Err(MantraError::Validation(format!(
             "fixed/residual direction has length {} but the model has {p} fixed effects and {s} \
@@ -4908,7 +4908,7 @@ mod tests {
         assert_eq!(schedule.group_count(), 1);
         let latent = [0.05, -0.1, 0.03, 0.2];
         let p = plan.fixed_parameter_ids.len();
-        let s = plan.residual_parameter_ids().len();
+        let s = plan.residual_parameter_count();
         let mut fixed_residual_direction = vec![0.0; p + s];
         fixed_residual_direction[0] = 1.0;
         let latent_direction: Vec<f64> = (0..latent.len()).map(|i| 0.3 + 0.1 * i as f64).collect();
@@ -4964,7 +4964,7 @@ mod tests {
         assert_eq!(schedule.group_count(), 2);
         let latent = [0.05, -0.1, 0.03, 0.2, -0.15];
         let p = plan.fixed_parameter_ids.len();
-        let s = plan.residual_parameter_ids().len();
+        let s = plan.residual_parameter_count();
         let mut fixed_residual_direction = vec![0.0; p + s];
         fixed_residual_direction[0] = 1.0;
         let latent_direction: Vec<f64> = (0..latent.len()).map(|i| 0.3 + 0.1 * i as f64).collect();
@@ -6333,7 +6333,7 @@ mod tests {
         ] {
             let plan = stage4_iv_plan(kernel);
             let p = plan.fixed_parameter_ids.len();
-            let s = plan.residual_parameter_ids().len();
+            let s = plan.residual_parameter_count();
             let n_latent = plan.eta_dimension() + plan.kappa_dimension() * schedule.group_count();
             assert_eq!((p, s, n_latent), (2, 2, 5));
             let latent = stage4_latent(n_latent);
@@ -6418,7 +6418,7 @@ mod tests {
         ];
         for (plan, gradient_tolerance, hessian_tolerance) in cases {
             let p = plan.fixed_parameter_ids.len();
-            let s = plan.residual_parameter_ids().len();
+            let s = plan.residual_parameter_count();
             let n_latent = plan.eta_dimension() + plan.kappa_dimension() * schedule.group_count();
             let latent = stage4_latent(n_latent);
             let mut x0 = plan.fixed_log_coordinates();
@@ -6482,7 +6482,7 @@ mod tests {
         let (occasion_schedule, period_schedule) = period_iov_schedules(&plan, &subject);
         let solver = mantra_model::GenericOdeSolverPolicy::default();
         let p = plan.fixed_parameter_ids.len();
-        let s = plan.residual_parameter_ids().len();
+        let s = plan.residual_parameter_count();
         let latent = period_iov_latent();
         let mut x0 = plan.fixed_log_coordinates();
         x0.extend(plan.residual_log_coordinates());
@@ -6572,7 +6572,7 @@ mod tests {
         let (occasion_schedule, period_schedule) = period_iov_schedules(&plan, &subject);
         let solver = mantra_model::GenericOdeSolverPolicy::default();
         let p = plan.fixed_parameter_ids.len();
-        let s = plan.residual_parameter_ids().len();
+        let s = plan.residual_parameter_count();
         let latent = period_iov_latent();
 
         let (nll, gradient, hessian) =
@@ -6683,7 +6683,7 @@ mod tests {
         let (occasion_schedule, period_schedule) = period_iov_schedules(&plan, &subject);
         let solver = mantra_model::GenericOdeSolverPolicy::default();
         let p = plan.fixed_parameter_ids.len();
-        let s = plan.residual_parameter_ids().len();
+        let s = plan.residual_parameter_count();
         let latent = period_iov_latent();
 
         let (nll, gradient, hessian) =
@@ -6780,7 +6780,7 @@ mod tests {
                 1.4,
             );
             let p = plan.fixed_parameter_ids.len();
-            let s = plan.residual_parameter_ids().len();
+            let s = plan.residual_parameter_count();
             let n_latent = plan.eta_dimension() + plan.kappa_dimension() * schedule.group_count();
             let latent = stage4_latent(n_latent);
             let mut x0 = plan.fixed_log_coordinates();

@@ -321,7 +321,7 @@ fn widths(plan: &ExecutableModelPlan, population: &SegmentedPopulation) -> [usiz
 fn check_joint_matches_per_member_truth(weight: WeightSource) {
     let population = events(weight, None);
     let plan = plan_for(weight, &population);
-    let prefix = plan.fixed_parameter_ids.len() + plan.residual_parameter_ids().len();
+    let prefix = plan.fixed_parameter_ids.len() + plan.residual_parameter_count();
     let widths = widths(&plan, &population);
     assert_eq!(widths, [3, 2], "the members have different latent widths");
     let members = [member(&population, "a"), member(&population, "b")];
@@ -372,7 +372,7 @@ fn truth_gradient_norm(
     plan: &ExecutableModelPlan,
     mode: &[f64],
 ) -> f64 {
-    let prefix = plan.fixed_parameter_ids.len() + plan.residual_parameter_ids().len();
+    let prefix = plan.fixed_parameter_ids.len() + plan.residual_parameter_count();
     let widths = widths(plan, population);
     let (_, gradient, _) = per_member_truth(population, mode, prefix, widths);
     gradient[prefix..].iter().map(|g| g * g).sum::<f64>().sqrt()

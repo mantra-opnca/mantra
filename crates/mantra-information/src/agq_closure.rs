@@ -506,7 +506,7 @@ fn agq_closure_without_omega_reads(
     let eta_hat = base.eta_hat.clone();
     let q = eta_hat.len();
     let p_full = model.fixed_parameter_ids.len();
-    let r_full = model.residual_parameter_ids().len();
+    let r_full = model.residual_parameter_count();
     let free_positions = free_theta_prefix_positions(model);
     let free_len = free_positions.len();
     let theta_dim = free_len + precomputed.m;

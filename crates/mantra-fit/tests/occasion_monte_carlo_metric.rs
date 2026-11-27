@@ -93,7 +93,7 @@ fn the_field_metric_is_the_closure_score_information_in_the_fields_coordinate_or
     )
     .unwrap();
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let n = coordinates.len();
     assert_eq!(closure.values.len(), n);
     let place_in_closure = |index: usize| {

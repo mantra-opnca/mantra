@@ -251,7 +251,7 @@ fn a_record_no_parameter_reaches_adds_its_closed_form_term_to_the_objective() {
             }
         }
         // The Hessian-vector jet composes on the same rows.
-        let width = plan.fixed_parameter_ids.len() + plan.residual_parameter_ids().len();
+        let width = plan.fixed_parameter_ids.len() + plan.residual_parameter_count();
         let direction: Vec<f64> = (0..width).map(|i| 0.3 - 0.1 * i as f64).collect();
         let jet = |subject: &SubjectEvents| {
             conditional_nll_joint_hessian_vector_jet(&plan, subject, &eta, &direction, solver)

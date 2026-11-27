@@ -37,7 +37,7 @@ const ETA: [f64; 1] = [0.12];
 
 fn joint_point(plan: &ExecutableModelPlan) -> (Vec<f64>, usize, usize) {
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let mut x: Vec<f64> = plan
         .fixed_parameter_values()
         .iter()

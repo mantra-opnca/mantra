@@ -74,7 +74,7 @@ fn main() {
 
     let population = |records: &[EventRecord]| compile_events(records).unwrap().subjects.remove(0);
     let p = multi.fixed_parameter_ids.len();
-    let r_total = multi.residual_parameter_ids().len();
+    let r_total = multi.residual_parameter_count();
     let mut coordinate_names: Vec<String> = multi
         .fixed_parameter_ids
         .iter()

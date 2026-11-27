@@ -356,7 +356,7 @@ fn agq_fit(nodes: usize) -> (mantra_fit::FitResult, SegmentedPopulation, ModelPa
 
 fn plan_at_coordinates(base: &ExecutableModelPlan, coordinates: &[f64]) -> ExecutableModelPlan {
     let p = base.fixed_parameter_ids.len();
-    let r = base.residual_parameter_ids().len();
+    let r = base.residual_parameter_count();
     let (fixed, rest) = coordinates.split_at(p);
     let (residual, omega) = rest.split_at(r);
     let matrix = SpdPoint::from_coordinates(base.eta_dimension(), omega)

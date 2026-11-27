@@ -366,7 +366,7 @@ fn multi_endpoint_objective_factorizes_into_single_endpoint_objectives() {
 
 fn nll_at(base: &ExecutableModelPlan, subject: &mantra_data::SubjectEvents, theta: &[f64]) -> f64 {
     let p = base.fixed_parameter_ids.len();
-    let r = base.residual_parameter_ids().len();
+    let r = base.residual_parameter_count();
     let plan = base
         .with_fixed_log_coordinates(&theta[..p])
         .unwrap()
@@ -381,7 +381,7 @@ fn joint_gradient_and_hessian_match_finite_differences_across_every_endpoint_blo
     let events = subject(&records());
     let eta = [0.1];
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     assert_eq!((p, r), (3, 2), "one residual parameter per endpoint");
     let (nll, gradient, hessian) =
         conditional_nll_joint_gradient_hessian(&plan, &events, &eta, solver()).unwrap();

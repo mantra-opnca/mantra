@@ -113,7 +113,7 @@ fn measure_point(spec: SyntheticChainSpec, residual: SyntheticResidual) -> Sweep
     let subject = synthetic_chain_subject(100.0, &[0.5, 1.0, 2.0, 4.0, 8.0]);
     let policy = RuntimePolicy::default();
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let q = plan.eta_dimension();
     let m = q * (q + 1) / 2;
     let d = p + r + m;

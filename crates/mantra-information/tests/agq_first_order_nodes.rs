@@ -194,7 +194,7 @@ fn assert_engine_fd(
     tolerance: f64,
 ) {
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let q = plan.eta_dimension();
     let solver = tight_policy().generic_ode_solver;
     let subject = &population.subjects[0];
@@ -369,7 +369,7 @@ fn the_first_order_node_gradient_matches_finite_differences_of_the_objective() {
             .unwrap()
         };
         let p = plan.fixed_parameter_ids.len();
-        let r = plan.residual_parameter_ids().len();
+        let r = plan.residual_parameter_count();
         let q = plan.omega_free_dimension();
         let mut theta = plan.fixed_log_coordinates();
         theta.extend(plan.residual_log_coordinates());

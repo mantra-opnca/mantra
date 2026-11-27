@@ -297,45 +297,19 @@ fn variance_joint_derivatives(
     residual: &ResidualError,
     prediction: f64,
 ) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
-    match residual {
-        ResidualError::Additive { sigma_add } => {
-            let v = residual.variance(prediction, None);
-            let dv = vec![0.0, 2.0 * sigma_add];
-            let d2v = vec![vec![0.0, 0.0], vec![0.0, 2.0]];
-            (v, dv, d2v)
-        }
-        ResidualError::Proportional { sigma_prop } => {
-            let v = residual.variance(prediction, None);
-            let dv = vec![
-                2.0 * sigma_prop.powi(2) * prediction,
-                2.0 * sigma_prop * prediction.powi(2),
-            ];
-            let d2v = vec![
-                vec![2.0 * sigma_prop.powi(2), 4.0 * sigma_prop * prediction],
-                vec![4.0 * sigma_prop * prediction, 2.0 * prediction.powi(2)],
-            ];
-            (v, dv, d2v)
-        }
-        ResidualError::Combined {
-            sigma_add,
-            sigma_prop,
-        } => {
-            let v = residual.variance(prediction, None);
-            // Joint order matches `residual_parameter_ids`: [pred, sigma_add, sigma_prop].
-            let dv = vec![
-                2.0 * sigma_prop.powi(2) * prediction,
-                2.0 * sigma_add,
-                2.0 * sigma_prop * prediction.powi(2),
-            ];
-            let d2v = vec![
-                vec![2.0 * sigma_prop.powi(2), 0.0, 4.0 * sigma_prop * prediction],
-                vec![0.0, 2.0, 0.0],
-                vec![4.0 * sigma_prop * prediction, 0.0, 2.0 * prediction.powi(2)],
-            ];
-            (v, dv, d2v)
-        }
+    let (v, dv) = variance_joint_gradient(residual, prediction);
+    let d2v = match residual {
+        ResidualError::Additive { .. } => vec![vec![0.0, 0.0], vec![0.0, 2.0]],
+        ResidualError::Proportional { sigma_prop } => vec![
+            vec![2.0 * sigma_prop.powi(2), 4.0 * sigma_prop * prediction],
+            vec![4.0 * sigma_prop * prediction, 2.0 * prediction.powi(2)],
+        ],
+        ResidualError::Combined { sigma_prop, .. } => vec![
+            vec![2.0 * sigma_prop.powi(2), 0.0, 4.0 * sigma_prop * prediction],
+            vec![0.0, 2.0, 0.0],
+            vec![4.0 * sigma_prop * prediction, 0.0, 2.0 * prediction.powi(2)],
+        ],
         ResidualError::Power { sigma_prop, power } => {
-            let v = residual.variance(prediction, None);
             let a = prediction.abs();
             let sign = prediction.signum();
             let k = 2.0 * power;
@@ -343,47 +317,35 @@ fn variance_joint_derivatives(
             let a_k = math::powf(a, k);
             let a_km1 = math::powf(a, k - 1.0);
             let a_km2 = math::powf(a, k - 2.0);
-            // Joint order matches `residual_parameter_ids`: [pred, sigma_prop, power].
-            let dv = vec![
-                sigma_prop.powi(2) * k * a_km1 * sign,
-                2.0 * sigma_prop * a_k,
-                sigma_prop.powi(2) * a_k * 2.0 * ln_a,
-            ];
             let d2_pred_pred = sigma_prop.powi(2) * k * (k - 1.0) * a_km2;
             let d2_pred_sigma = 4.0 * power * sigma_prop * a_km1 * sign;
             let d2_pred_power = sigma_prop.powi(2) * sign * 2.0 * a_km1 * (1.0 + k * ln_a);
             let d2_sigma_sigma = 2.0 * a_k;
             let d2_sigma_power = 4.0 * sigma_prop * a_k * ln_a;
             let d2_power_power = 4.0 * sigma_prop.powi(2) * a_k * ln_a.powi(2);
-            let d2v = vec![
+            vec![
                 vec![d2_pred_pred, d2_pred_sigma, d2_pred_power],
                 vec![d2_pred_sigma, d2_sigma_sigma, d2_sigma_power],
                 vec![d2_pred_power, d2_sigma_power, d2_power_power],
-            ];
-            (v, dv, d2v)
+            ]
         }
         ResidualError::CombinedSd {
             sigma_add,
             sigma_prop,
         } => {
-            let v = residual.variance(prediction, None);
             let a = prediction.abs();
             let sign = prediction.signum();
-            let s = sigma_add + sigma_prop * a;
-            // Joint order matches `residual_parameter_ids`: [pred, sigma_add, sigma_prop].
-            let dv = vec![2.0 * s * sigma_prop * sign, 2.0 * s, 2.0 * s * a];
             let d2_pred_pred = 2.0 * sigma_prop.powi(2);
             let d2_pred_add = 2.0 * sigma_prop * sign;
             let d2_pred_prop = 2.0 * sign * (sigma_add + 2.0 * sigma_prop * a);
             let d2_add_add = 2.0;
             let d2_add_prop = 2.0 * a;
             let d2_prop_prop = 2.0 * a.powi(2);
-            let d2v = vec![
+            vec![
                 vec![d2_pred_pred, d2_pred_add, d2_pred_prop],
                 vec![d2_pred_add, d2_add_add, d2_add_prop],
                 vec![d2_pred_prop, d2_add_prop, d2_prop_prop],
-            ];
-            (v, dv, d2v)
+            ]
         }
         ResidualError::LogNormal { .. } => {
             unreachable!("log-normal variance is handled directly by its callers")
@@ -391,7 +353,61 @@ fn variance_joint_derivatives(
         ResidualError::Custom(_) => {
             unreachable!("custom likelihood does not use closed-form variance derivatives")
         }
-    }
+    };
+    (v, dv, d2v)
+}
+
+/// [`variance_joint_derivatives`]' `(v(pred), dv/dx)` alone: what a first-order pass reads
+/// (issue #341), with no second derivative built.
+fn variance_joint_gradient(residual: &ResidualError, prediction: f64) -> (f64, Vec<f64>) {
+    let v = residual.variance(prediction, None);
+    let dv = match residual {
+        ResidualError::Additive { sigma_add } => vec![0.0, 2.0 * sigma_add],
+        ResidualError::Proportional { sigma_prop } => vec![
+            2.0 * sigma_prop.powi(2) * prediction,
+            2.0 * sigma_prop * prediction.powi(2),
+        ],
+        // Joint order matches `residual_parameter_ids`: [pred, sigma_add, sigma_prop].
+        ResidualError::Combined {
+            sigma_add,
+            sigma_prop,
+        } => vec![
+            2.0 * sigma_prop.powi(2) * prediction,
+            2.0 * sigma_add,
+            2.0 * sigma_prop * prediction.powi(2),
+        ],
+        ResidualError::Power { sigma_prop, power } => {
+            let a = prediction.abs();
+            let sign = prediction.signum();
+            let k = 2.0 * power;
+            let ln_a = math::ln(a);
+            let a_k = math::powf(a, k);
+            let a_km1 = math::powf(a, k - 1.0);
+            // Joint order matches `residual_parameter_ids`: [pred, sigma_prop, power].
+            vec![
+                sigma_prop.powi(2) * k * a_km1 * sign,
+                2.0 * sigma_prop * a_k,
+                sigma_prop.powi(2) * a_k * 2.0 * ln_a,
+            ]
+        }
+        ResidualError::CombinedSd {
+            sigma_add,
+            sigma_prop,
+        } => {
+            let a = prediction.abs();
+            let sign = prediction.signum();
+            let s = sigma_add + sigma_prop * a;
+            // Joint order matches `residual_parameter_ids`: [pred, sigma_add, sigma_prop].
+            vec![2.0 * s * sigma_prop * sign, 2.0 * s, 2.0 * s * a]
+        }
+        ResidualError::LogNormal { .. } => {
+            unreachable!("log-normal variance is handled directly by its callers")
+        }
+        ResidualError::Custom(_) => {
+            unreachable!("custom likelihood does not use closed-form variance derivatives")
+        }
+    };
+    (v, dv)
 }
 
 /// `(V(pred), dV/dpred, dV/d(sigma_at_scale_index))` — the pieces `subject_data_fisher_information`
@@ -443,6 +459,16 @@ fn gaussian_style_nll_sensitivities(
     (partials.nll, gradient, hessian)
 }
 
+/// [`gaussian_style_nll_sensitivities`]' value and gradient alone (issue #341): the same
+/// [`GaussianPartials`] terms, with no Hessian built.
+fn gaussian_style_nll_gradient(r: f64, v: f64, dr: &[f64], dv: &[f64]) -> (f64, Vec<f64>) {
+    let partials = GaussianPartials::at(r, v);
+    let gradient = (0..dr.len())
+        .map(|i| partials.first(dr[i], dv[i]))
+        .collect();
+    (partials.nll, gradient)
+}
+
 /// `(nll, nll'(z), nll''(z))` for the censored link `nll = -ln(Phi(z))`, the link of
 /// [`CensoredPartials`], shared by the scalar (`pred`-only) and joint chain-rule paths: `nll' = -lambda`, `nll'' = lambda (z + lambda)` with `lambda = phi(z)/Phi(z)`
 /// the inverse Mills ratio from `log_standard_normal_cdf_with_mills` (issue #249).
@@ -481,6 +507,16 @@ fn censored_style_nll_sensitivities(
         })
         .collect();
     (partials.nll, gradient, hessian)
+}
+
+/// [`censored_style_nll_sensitivities`]' value and gradient alone (issue #341): the same
+/// [`CensoredPartials`] terms, with no Hessian built.
+fn censored_style_nll_gradient(w: f64, v: f64, dw: &[f64], dv: &[f64]) -> (f64, Vec<f64>) {
+    let partials = CensoredPartials::at(w, v);
+    let gradient = (0..dw.len())
+        .map(|i| partials.link1 * partials.dz(dw[i], dv[i]))
+        .collect();
+    (partials.nll, gradient)
 }
 
 /// `(nll_contribution, gradient, hessian)` for an observed (continuous) record, over the joint
@@ -595,6 +631,84 @@ pub(crate) fn censored_nll_joint_derivatives_in_units(
             dw[0] = -1.0;
             let d2w = vec![vec![0.0; n]; n];
             Ok(censored_style_nll_sensitivities(w, v, &dw, &dv, &d2w, &d2v))
+        }
+    }
+}
+
+/// [`observed_nll_joint_derivatives_in_units`]' value and gradient alone, bit for bit (issue
+/// #341: the first-order pass discarded a Hessian it built for every record).
+pub(crate) fn observed_nll_joint_gradient_in_units(
+    observation: f64,
+    prediction: f64,
+    residual: &ResidualError,
+    scale: f64,
+) -> Result<(f64, Vec<f64>)> {
+    match residual {
+        ResidualError::LogNormal { sigma_log } => {
+            if observation <= 0.0 || prediction <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "lognormal observations and predictions must be positive".into(),
+                ));
+            }
+            let variance = sigma_log.powi(2);
+            let u = math::ln(observation) - math::ln(prediction);
+            let (dr0, _) = log_prediction_derivatives(prediction, scale);
+            let (nll, gradient) =
+                gaussian_style_nll_gradient(u, variance, &[dr0, 0.0], &[0.0, 2.0 * sigma_log]);
+            Ok((nll + math::ln(observation), gradient))
+        }
+        _ => {
+            debug_assert_eq!(
+                scale, 1.0,
+                "only the log-normal kernel is held in binary units"
+            );
+            let (v, dv) = variance_joint_gradient(residual, prediction);
+            let variance =
+                crate::zero_variance::positive_variance(v, "observed_nll_joint_derivatives")?;
+            let r = observation - prediction;
+            let mut dr = vec![0.0; dv.len()];
+            dr[0] = -1.0;
+            Ok(gaussian_style_nll_gradient(r, variance, &dr, &dv))
+        }
+    }
+}
+
+/// [`censored_nll_joint_derivatives_in_units`]' value and gradient alone, bit for bit (issue
+/// #341).
+pub(crate) fn censored_nll_joint_gradient_in_units(
+    lloq: f64,
+    prediction: f64,
+    residual: &ResidualError,
+    scale: f64,
+) -> Result<(f64, Vec<f64>)> {
+    match residual {
+        ResidualError::LogNormal { sigma_log } => {
+            if prediction <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "lognormal prediction must be positive".into(),
+                ));
+            }
+            let variance = sigma_log.powi(2);
+            let w = math::ln(lloq) - math::ln(prediction);
+            let (dw0, _) = log_prediction_derivatives(prediction, scale);
+            Ok(censored_style_nll_gradient(
+                w,
+                variance,
+                &[dw0, 0.0],
+                &[0.0, 2.0 * sigma_log],
+            ))
+        }
+        _ => {
+            debug_assert_eq!(
+                scale, 1.0,
+                "only the log-normal kernel is held in binary units"
+            );
+            let (v, dv) = variance_joint_gradient(residual, prediction);
+            let v = crate::zero_variance::positive_variance(v, "censored_nll_joint_derivatives")?;
+            let w = lloq - prediction;
+            let mut dw = vec![0.0; dv.len()];
+            dw[0] = -1.0;
+            Ok(censored_style_nll_gradient(w, v, &dw, &dv))
         }
     }
 }
@@ -891,6 +1005,55 @@ mod tests {
         let mut variants = residual_variants();
         variants.push(ResidualError::LogNormal { sigma_log: 0.3 });
         variants
+    }
+
+    /// The first-order pass's value and gradient are the joint pass's, bit for bit (issue #341),
+    /// for every built-in family, observed and censored, in units and in binary units.
+    #[test]
+    fn the_gradient_alone_is_the_joint_gradient_to_the_bit() {
+        let bits = |values: &[f64]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+        for residual in bit_exact_variants() {
+            let scales: &[f64] = if matches!(residual, ResidualError::LogNormal { .. }) {
+                &[1.0, 0.25, 1024.0]
+            } else {
+                &[1.0]
+            };
+            for &scale in scales {
+                for prediction in [0.3, 2.2140223282651177, 3.48434878380924, 6.0, 40.0] {
+                    let at = format!("{residual:?} at {prediction}, scale {scale}");
+                    for observation in [0.4, 1.7, 5.0, 12.5] {
+                        let (nll, gradient, _) = observed_nll_joint_derivatives_in_units(
+                            observation,
+                            prediction,
+                            &residual,
+                            scale,
+                        )
+                        .unwrap();
+                        let (alone, alone_gradient) = observed_nll_joint_gradient_in_units(
+                            observation,
+                            prediction,
+                            &residual,
+                            scale,
+                        )
+                        .unwrap();
+                        assert_eq!(nll.to_bits(), alone.to_bits(), "{at}: observed value");
+                        assert_eq!(bits(&gradient), bits(&alone_gradient), "{at}: observed");
+                    }
+                    for lloq in [0.5, 2.5, 9.0] {
+                        let (nll, gradient, _) = censored_nll_joint_derivatives_in_units(
+                            lloq, prediction, &residual, scale,
+                        )
+                        .unwrap();
+                        let (alone, alone_gradient) = censored_nll_joint_gradient_in_units(
+                            lloq, prediction, &residual, scale,
+                        )
+                        .unwrap();
+                        assert_eq!(nll.to_bits(), alone.to_bits(), "{at}: censored value");
+                        assert_eq!(bits(&gradient), bits(&alone_gradient), "{at}: censored");
+                    }
+                }
+            }
+        }
     }
 
     /// Bit for bit, not to a tolerance: the latent-only and joint conditional-objective carriers

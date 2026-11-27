@@ -59,7 +59,7 @@ fn args() -> (bool, Option<String>) {
 /// `plan` at the `[fixed_log; residual_log; omega_log_cholesky]` coordinate `theta`.
 fn at_theta(plan: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let free = plan.omega_free_dimension();
     let updated = plan
         .with_fixed_log_coordinates(&theta[..p])
@@ -142,7 +142,7 @@ fn closure_check(label: &str, plan: &ExecutableModelPlan, subject: &SubjectEvent
 fn tensor_check(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> Vec<Value> {
     let eta = [0.12, -0.08];
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let n = p + r + eta.len();
     let dual_at = |x: &[f64]| {
         let moved = plan

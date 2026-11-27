@@ -1023,7 +1023,7 @@ pub(crate) fn parameter_point_at_of(
     // Every declared structural parameter is a natural entry, a held one too (issue #320).
     let declared_fixed = candidate.declared_fixed_parameter_ids();
     let p_full = declared_fixed.len();
-    let r_full = candidate.residual_parameter_ids().len();
+    let r_full = candidate.residual_parameter_count();
     let free_fixed_positions = candidate.free_declared_fixed_indices();
     let free_residual_positions = candidate.free_residual_indices();
     let free_p = free_fixed_positions.len();

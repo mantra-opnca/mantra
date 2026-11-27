@@ -182,7 +182,7 @@ fn population() -> SegmentedPopulation {
 /// `theta = [fixed_log; residual_log; omega_log_cholesky]` and the fitted weights' ALR chart.
 fn plan_at(base: &ExecutableModelPlan, theta: &[f64], phi: Option<&[f64]>) -> ExecutableModelPlan {
     let p = base.fixed_parameter_ids.len();
-    let r = base.residual_parameter_ids().len();
+    let r = base.residual_parameter_count();
     let (fixed, rest) = theta.split_at(p);
     let (residual, omega) = rest.split_at(r);
     let mut plan = base

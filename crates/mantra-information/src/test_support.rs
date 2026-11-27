@@ -9,7 +9,7 @@ pub(crate) fn model_at_joint_coordinates(
     theta: &[f64],
 ) -> ExecutableModelPlan {
     let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let r = model.residual_parameter_count();
     let q = model.eta_dimension();
     let omega = mantra_manifolds::SpdPoint::from_coordinates(q, &theta[p + r..]).unwrap();
     model

@@ -64,7 +64,7 @@ fn fixture_in(root: &str, model: &str, events: &str) -> (ExecutableModelPlan, Se
 /// 3 x 3 chart), scattered back through `expand_omega_like`, not the eta dimension.
 fn plan_at(base: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
     let p = base.fixed_parameter_ids.len();
-    let r = base.residual_parameter_ids().len();
+    let r = base.residual_parameter_count();
     let q = base.omega_free_dimension();
     let (fixed, rest) = theta.split_at(p);
     let (residual, omega) = rest.split_at(r);

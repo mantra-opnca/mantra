@@ -193,7 +193,7 @@ fn group_occasion_full_joint_terms(
     Vec<crate::objective_decomposition::EndpointTerms>,
 )> {
     let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let r = model.residual_parameter_count();
     let group_r = model.group_dimension();
     let theta_prefix = p + r;
     let widths: Vec<usize> = schedules
@@ -346,7 +346,7 @@ fn group_occasion_joint_carrier_terms(
     with_priors: bool,
 ) -> Result<SubjectModeCarrier> {
     let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let r = model.residual_parameter_count();
     let offset = p + r;
     let (conditional_nll, gradient, hessian, member_endpoints) = group_occasion_full_joint_terms(
         model,
@@ -676,7 +676,7 @@ mod tests {
         )
         .unwrap();
         assert!(nll.is_finite());
-        let theta_prefix = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+        let theta_prefix = model.fixed_parameter_ids.len() + model.residual_parameter_count();
         assert_eq!(gradient.len(), theta_prefix + point.len());
 
         let step = 1e-6;
@@ -866,8 +866,7 @@ mod tests {
             )
             .unwrap_or_else(|error| panic!("effect {effect}: {error}"));
             assert!(nll.is_finite(), "effect {effect}");
-            let theta_prefix =
-                model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+            let theta_prefix = model.fixed_parameter_ids.len() + model.residual_parameter_count();
             assert_eq!(
                 gradient.len(),
                 theta_prefix + point.len(),

@@ -69,7 +69,7 @@ fn the_cross_term_is_the_dense_joint_hessian_block_and_the_sensitivity_solves_ag
         .eta;
     assert!(eta.iter().any(|e| e.abs() > 1e-4), "{eta:?}");
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let q = eta.len();
     assert_eq!((p, q), (4, 2));
     let (_, _, joint) =

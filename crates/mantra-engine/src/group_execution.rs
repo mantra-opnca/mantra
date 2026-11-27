@@ -173,7 +173,7 @@ fn group_full_joint_terms(
     Vec<crate::objective_decomposition::EndpointTerms>,
 )> {
     let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let r = model.residual_parameter_count();
     let group_r = model.group_dimension();
     let q = model.eta_dimension();
     let m = members.len();
@@ -311,7 +311,7 @@ fn group_joint_carrier_terms(
     with_priors: bool,
 ) -> Result<SubjectModeCarrier> {
     let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let r = model.residual_parameter_count();
     let offset = p + r;
     let (conditional_nll, gradient, hessian, member_endpoints) =
         group_full_joint_terms(model, members, point, generic_ode_solver, with_priors)?;

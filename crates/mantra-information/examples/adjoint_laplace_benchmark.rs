@@ -128,9 +128,8 @@ fn main() {
     }
     let adjoint_ms = start.elapsed().as_secs_f64() * 1000.0 / f64::from(repeats);
 
-    let joint_dimension = model.fixed_parameter_ids.len()
-        + model.residual_parameter_ids().len()
-        + model.eta_dimension();
+    let joint_dimension =
+        model.fixed_parameter_ids.len() + model.residual_parameter_count() + model.eta_dimension();
     let order3 = combinations_with_replacement(joint_dimension, 3);
     let order4 = combinations_with_replacement(joint_dimension, 4);
     let synthetic_theta = 0.8;

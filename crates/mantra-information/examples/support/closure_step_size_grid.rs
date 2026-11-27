@@ -64,7 +64,7 @@ pub struct Grid {
 
 fn apply_theta(model: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
     let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let r = model.residual_parameter_count();
     let d = model.eta_dimension();
     let (fixed_log, rest) = theta.split_at(p);
     let (residual_log, omega_coordinates) = rest.split_at(r);

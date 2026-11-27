@@ -350,7 +350,7 @@ fn coupling_diagnostic(
     let h = &hessian.information.values;
     let g = &gradient.gradient.values;
     let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let r = model.residual_parameter_count();
     let block_of = |i: usize| {
         if i < p {
             0

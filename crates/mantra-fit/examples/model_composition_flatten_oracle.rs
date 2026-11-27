@@ -227,8 +227,8 @@ fn row(name: &str, monolith: &str, strip: bool, fit_it: bool) -> Value {
         .collect();
     let hand_eta: Vec<f64> = {
         let mut out = vec![0.0; eta.len()];
-        let p = flat.fixed_parameter_ids.len() + flat.residual_parameter_ids().len();
-        let q = hand.fixed_parameter_ids.len() + hand.residual_parameter_ids().len();
+        let p = flat.fixed_parameter_ids.len() + flat.residual_parameter_count();
+        let q = hand.fixed_parameter_ids.len() + hand.residual_parameter_count();
         for (k, value) in eta.iter().enumerate() {
             out[map[p + k] - q] = *value;
         }

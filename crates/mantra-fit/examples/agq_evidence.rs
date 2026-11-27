@@ -176,7 +176,7 @@ fn reference_subjects(
 
 fn plan_at(base: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
     let p = base.fixed_parameter_ids.len();
-    let r = base.residual_parameter_ids().len();
+    let r = base.residual_parameter_count();
     let (fixed, rest) = theta.split_at(p);
     let (residual, omega) = rest.split_at(r);
     let matrix = SpdPoint::from_coordinates(base.eta_dimension(), omega)

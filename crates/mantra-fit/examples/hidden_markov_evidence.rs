@@ -364,7 +364,7 @@ fn flatten(m: &[Vec<f64>]) -> Vec<f64> {
 
 fn coordinates(plan: &ExecutableModelPlan, eta: &[f64]) -> (Vec<f64>, usize, usize) {
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let mut x = plan.fixed_log_coordinates();
     x.extend(plan.residual_log_coordinates());
     x.extend(eta);
@@ -561,7 +561,7 @@ fn worst_score_z(sampler: &ExecutableModelPlan, scorer: &ExecutableModelPlan) ->
     let template = subject(&observed(&[1.0; 6]));
     let config = sim_config(20_260_921, SAMPLER_REPLICATES);
     let p = scorer.fixed_parameter_ids.len();
-    let r = scorer.residual_parameter_ids().len();
+    let r = scorer.residual_parameter_count();
     let (mut sum, mut sq) = (vec![0.0; r], vec![0.0; r]);
     for replicate in 0..SAMPLER_REPLICATES {
         let records = simulate_subject_stochastic(sampler, &template, replicate, &config).unwrap();
@@ -1483,7 +1483,7 @@ fn implementation() -> Value {
     let mc = monte_carlo_score_information(plan, &template, &policy, 16, 20_260_921).unwrap();
     let mc_seconds = started.elapsed().as_secs_f64();
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let theta = json!({"names": mc.parameters, "fixed": p, "residual": r, "omega_log_cholesky": plan.omega_coordinate_dimension(),
         "metric_layout": "block-diagonal [fixed | omega | residual]; the closure's theta is [fixed; residual; omega; pi]",
         "monte_carlo_metric": {"replicates": 16, "subjects": 20, "subject_scores": mc.subject_draws, "seconds_per_assembly": mc_seconds}});

@@ -1070,7 +1070,7 @@ mod tests {
         let (model, _) = fixture();
         let names = theta_parameter_names(&model);
         let p = model.fixed_parameter_ids.len();
-        let s = model.residual_parameter_ids().len();
+        let s = model.residual_parameter_count();
         assert_eq!(names.len(), p + s + 6 + 1);
         assert_eq!(names[p + s], "omega_log_cholesky_0_0");
         assert_eq!(names.last().unwrap(), "pi_log_cholesky_0_0");

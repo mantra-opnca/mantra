@@ -640,7 +640,7 @@ impl<'a> GroupOccasionMetricField<'a> {
     pub fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint> {
         let candidate = self.apply_coordinates(coordinates)?;
         let p_full = crate::relation_rows::natural_fixed_ids(&candidate).len();
-        let r_full = candidate.residual_parameter_ids().len();
+        let r_full = candidate.residual_parameter_count();
         let q = candidate.eta_dimension();
         let omega_natural = q * (q + 1) / 2;
         let omega_coordinates = candidate.omega_coordinate_dimension();

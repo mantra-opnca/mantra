@@ -78,7 +78,7 @@ impl ExecutableModelPlan {
         let plan = Self {
             shared: std::sync::Arc::new(SharedBody {
                 body,
-                derived: Default::default(),
+                derived: self.shared.derived.carried_across_values(),
             }),
             binding: self.binding.clone(),
         };

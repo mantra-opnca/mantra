@@ -2025,7 +2025,7 @@ mod tests {
     /// held-parameter/replica cases to share the more general machinery for.
     fn apply_theta(model: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
         let p = model.fixed_parameter_ids.len();
-        let r = model.residual_parameter_ids().len();
+        let r = model.residual_parameter_count();
         let free_dim = model.omega_free_dimension();
         let (fixed_log, rest) = theta.split_at(p);
         let (residual_log, omega_coordinates) = rest.split_at(r);
@@ -2157,7 +2157,7 @@ mod tests {
         // A representative mixed partial (fixed effect vs. Omega) via a mixed central-difference
         // stencil.
         let p = model.fixed_parameter_ids.len();
-        let r = model.residual_parameter_ids().len();
+        let r = model.residual_parameter_count();
         let (a, b) = (0usize, p + r);
         let h2 = 2e-3;
         let mixed = {

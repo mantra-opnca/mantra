@@ -176,7 +176,7 @@ fn two_effect_population() -> SegmentedPopulation {
 /// `theta = [fixed_log; residual_log; omega_log_cholesky]` -> a perturbed plan.
 fn plan_at(base: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
     let p = base.fixed_parameter_ids.len();
-    let r = base.residual_parameter_ids().len();
+    let r = base.residual_parameter_count();
     let q = base.eta_dimension();
     let (fixed, rest) = theta.split_at(p);
     let (residual, omega) = rest.split_at(r);
@@ -663,7 +663,7 @@ fn hessian_matches_second_differences_of_the_objective() {
     let dim = theta.len();
     // A fixed effect, a residual scale and an Omega coordinate, diagonal and crossed.
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     for &(i, j) in &[
         (0, 0),
         (0, 1),
@@ -985,7 +985,7 @@ fn production_hessian_matches_the_independent_reference_second_differences() {
         .flatten()
         .fold(0.0_f64, |m, v| m.max(v.abs()));
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     for &(i, j) in &[
         (0usize, 0usize),
         (0, 1),

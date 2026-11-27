@@ -194,7 +194,7 @@ fn subject_events() -> SubjectEvents {
 /// eta-only joint gradient/Hessian.
 fn nll_at(base: &ExecutableModelPlan, subject: &SubjectEvents, theta: &[f64]) -> f64 {
     let p = base.fixed_parameter_ids.len();
-    let r = base.residual_parameter_ids().len();
+    let r = base.residual_parameter_count();
     let q = base.eta_ids.len();
     let plan = base
         .with_fixed_log_coordinates(&theta[..p])
@@ -242,7 +242,7 @@ fn joint_gradient_and_hessian_match_finite_differences_with_a_subject_level_resi
     let eta = [0.15];
     let group = [-0.2];
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let q = eta.len();
     let g = group.len();
     let (nll, gradient, hessian) =
@@ -312,7 +312,7 @@ fn joint_gradient_and_hessian_match_finite_differences_with_a_group_level_residu
     let eta = [0.15];
     let group = [-0.2];
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let q = eta.len();
     let g = group.len();
     let (nll, gradient, hessian) =
@@ -374,7 +374,7 @@ fn joint_gradient_and_hessian_match_finite_differences() {
     let eta = [0.15];
     let group = [-0.2];
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let q = eta.len();
     let g = group.len();
     let (nll, gradient, hessian) =

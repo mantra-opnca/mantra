@@ -572,7 +572,7 @@ impl<'a> OccasionMetricField<'a> {
             .as_ref()
             .expect("occasion block validated in OccasionMetricField::new");
         let p_full = crate::relation_rows::natural_fixed_ids(&candidate).len();
-        let r_full = candidate.residual_parameter_ids().len();
+        let r_full = candidate.residual_parameter_count();
         let q = candidate.eta_dimension();
         let omega_natural = q * (q + 1) / 2;
         let omega_coordinates = candidate.omega_coordinate_dimension();
@@ -646,7 +646,7 @@ impl<'a> OccasionMetricField<'a> {
         let o = q * (q + 1) / 2;
         let tiers = crate::geometric_uncertainty::covariance_tiers(self.model);
         let k: usize = tiers.iter().map(|tier| tier.natural_count()).sum();
-        let r = self.model.residual_parameter_ids().len();
+        let r = self.model.residual_parameter_count();
         // A relation's dependents (issue #98) are trailing entries with no coordinate.
         let dependents = crate::relation_rows::dependent_ids(self.model).len();
         if natural_values.len() != p + o + k + r + dependents {

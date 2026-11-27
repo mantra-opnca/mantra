@@ -101,7 +101,7 @@ fn subject() -> SubjectEvents {
 /// `plan` moved to the joint `[fixed_log; residual_log]` coordinate `x[..p + r]`.
 fn moved(plan: &ExecutableModelPlan, x: &[f64]) -> ExecutableModelPlan {
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     plan.with_fixed_log_coordinates(&x[..p])
         .and_then(|m| m.with_residual_log_coordinates(&x[p..p + r]))
         .unwrap()
@@ -128,7 +128,7 @@ fn joint_gradient_and_hessian_match_finite_differences_including_the_sigma_axes(
     let plan = plan();
     let subject = subject();
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let x0 = base_point(&plan, &ETA);
     let (_, gradient, hessian) =
         conditional_nll_joint_gradient_hessian(&plan, &subject, &ETA, solver()).unwrap();
@@ -185,7 +185,7 @@ fn dual_at(
     order: u8,
 ) -> HigherOrderDual {
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let m = moved(plan, x);
     if order == 3 {
         conditional_nll_joint_third_order_derivatives(
@@ -251,7 +251,7 @@ fn the_hessian_vector_jet_contracts_the_ordinary_tensor_against_the_direction() 
     let plan = plan();
     let subject = subject();
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let q = ETA.len();
     let direction: Vec<f64> = (0..p + r).map(|i| 0.3 + 0.2 * i as f64).collect();
     let jet = conditional_nll_joint_hessian_vector_jet(&plan, &subject, &ETA, &direction, solver())

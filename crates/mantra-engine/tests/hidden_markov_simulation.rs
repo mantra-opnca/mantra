@@ -166,7 +166,7 @@ fn with_counts(template: &SubjectEvents, counts: &[f64]) -> SubjectEvents {
 
 fn residual_score(plan: &ExecutableModelPlan, subject: &SubjectEvents, eta: &[f64]) -> Vec<f64> {
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let (_, gradient, _) = conditional_nll_joint_gradient_hessian(
         plan,
         subject,
@@ -181,7 +181,7 @@ fn residual_score(plan: &ExecutableModelPlan, subject: &SubjectEvents, eta: &[f6
 fn worst_z(sampler: &ExecutableModelPlan, scorer: &ExecutableModelPlan) -> f64 {
     let template = subject(&observed(&[1.0, 1.0, 1.0, 1.0, 1.0, 1.0]));
     let config = config();
-    let r = scorer.residual_parameter_ids().len();
+    let r = scorer.residual_parameter_count();
     let (mut sum, mut square) = (vec![0.0; r], vec![0.0; r]);
     for replicate in 0..REPLICATES {
         let records = simulate_subject_stochastic(sampler, &template, replicate, &config).unwrap();

@@ -322,7 +322,7 @@ fn subject_closure(
     let w_hat = &base.whitened.z;
     let sensitivity = &base.whitened.sensitivity;
     let fixed = plan.fixed_parameter_ids.len();
-    let residual_count = plan.residual_parameter_ids().len();
+    let residual_count = plan.residual_parameter_count();
     let theta_count = fixed + residual_count;
     let jet_layout = JetLayout::moving_basis(plan, basis.coordinates());
     let q = w_hat.len();

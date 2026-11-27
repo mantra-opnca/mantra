@@ -5442,7 +5442,7 @@ mod tests {
     /// via `expand_omega_like`, provably a no-op when `omega_replicas` is empty (issues #98/#186).
     fn apply_theta(model: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
         let p = model.fixed_parameter_ids.len();
-        let r = model.residual_parameter_ids().len();
+        let r = model.residual_parameter_count();
         let free_dim = model.omega_free_dimension();
         let (fixed_log, rest) = theta.split_at(p);
         let (residual_log, omega_coordinates) = rest.split_at(r);
@@ -5596,7 +5596,7 @@ mod tests {
         let model = iv_model_combined_residual();
         let population = richly_observed_population();
         let policy = RuntimePolicy::default();
-        assert_eq!(model.residual_parameter_ids().len(), 2);
+        assert_eq!(model.residual_parameter_count(), 2);
 
         let (gradient_decomposition, _) =
             population_conditional_nll_implicit_function_theorem_closure(
@@ -5796,7 +5796,7 @@ mod tests {
             .unwrap();
 
         let p = model.fixed_parameter_ids.len();
-        let r = model.residual_parameter_ids().len();
+        let r = model.residual_parameter_count();
         assert_eq!(
             gradient_decomposition.gradient.parameters.len(),
             p + r + model.omega_coordinate_dimension(),
@@ -5962,7 +5962,7 @@ mod tests {
         // A representative off-diagonal mixed partial (fixed-effect vs. Omega) via a mixed
         // central-difference stencil.
         let p = model.fixed_parameter_ids.len();
-        let r = model.residual_parameter_ids().len();
+        let r = model.residual_parameter_count();
         let (a, b) = (0usize, p + r);
         let h2 = 2e-3;
         let mixed = {
@@ -6011,7 +6011,7 @@ mod tests {
         let population = richly_observed_population();
         let policy = RuntimePolicy::default();
         let subject = &population.subjects[0];
-        assert_eq!(model.residual_parameter_ids().len(), 2);
+        assert_eq!(model.residual_parameter_count(), 2);
 
         let closure =
             subject_laplace_implicit_function_theorem_closure(&model, subject, &policy).unwrap();
@@ -7234,7 +7234,7 @@ mod tests {
         // A carried eta of ordinary size in the whitened coordinates, at an `Omega` whose factor
         // has a tilted last row and a small last pivot.
         let base = iv_model(0.4);
-        let p = base.fixed_parameter_ids.len() + base.residual_parameter_ids().len();
+        let p = base.fixed_parameter_ids.len() + base.residual_parameter_count();
         let z = [0.4, -0.7];
         for pivot in [1e-2, 1e-4, 1e-6] {
             let lower = [[0.3, 0.0], [0.2, pivot]];

@@ -64,7 +64,7 @@ fn measure_point(spec: SyntheticChainSpec) -> SweepPoint {
     let eta = vec![0.0; spec.n_eta];
     let policy = integrator();
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let q = spec.n_eta;
     let n = p + r + q;
 

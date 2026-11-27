@@ -113,7 +113,7 @@ fn nll_max_rel_error_at_step(
     h: f64,
 ) -> f64 {
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let mut worst: f64 = 0.0;
     for (index, direction) in directions.iter().enumerate() {
         let plan_plus =
@@ -163,7 +163,7 @@ fn main() {
 
     let eta = vec![0.0];
     let p = plan.fixed_parameter_ids.len();
-    let r = plan.residual_parameter_ids().len();
+    let r = plan.residual_parameter_count();
     let policy = integrator();
     let h = 1e-4;
 
