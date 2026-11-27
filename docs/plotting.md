@@ -67,6 +67,16 @@ A figure is:
   rule, see "Contour and field views") or `discrete` (categories in level order through the qualitative palette,
   from its second colour, the first being the ink). A region whose fill value is absent is drawn
   unfilled, and text over a fill takes black or white, whichever contrasts more.
+- **an aspect** (issue #360), optional: `equal` draws one unit of x's plotted coordinate as long as one
+  unit of y's, so a circle in data space is a circle on the page. It needs two continuous scales on
+  one transform and a facet with fixed scales (each refused by name otherwise). The renderer shrinks
+  every panel along one side to hold it and centres the panel block where the panels would have been;
+  it never widens a domain, declared or padded, and each panel's group carries `data-aspect` and
+  `data-pixels-per-unit`. The terminal's flat view cannot keep it and says so in its notes. Absent, each
+  axis is sized to its space and the figure is the figure it was, to the byte. `mantra plot slice
+  --aspect equal` declares it on a surface over two coordinates of one chart (the report records each
+  axis's chart and no unit, so the figure's notes say the equality is the request's); refused on a
+  curve, on two charts, and on a geometry report.
 - **notes** (facts printed beside the figure: `3 missing records are not drawn`), **panel notes**
   (a panel's own counts, printed in its strip), **annotations** in data coordinates.
 - **provenance**: the model id and semantic hash, events fingerprint, bundle, run, attempt and project
@@ -83,8 +93,8 @@ apart from any rendering of it.
 `Figure::problems` lists every way a figure breaks the specification, each with the path of its field:
 an unknown table or column, a column whose length is not its table's, a number on a discrete scale or
 text on a continuous one, a value outside a discrete scale's or a facet's levels, a geometry missing a
-column it reads, an interval drawn with no definition, a level outside (0, 1), duplicate ids, a required
-extension the reader does not know. `read_figure` reads a document of any known version, migrates it,
+column it reads, an interval drawn with no definition, a level outside (0, 1), duplicate ids, an aspect its
+scales or facet cannot hold, a required extension the reader does not know. `read_figure` reads a document of any known version, migrates it,
 and refuses it with those problems; `mantra plot validate` prints them.
 
 ### Version 1alpha1
@@ -228,9 +238,15 @@ the limits. A value outside the limits is drawn per `--out-of-range`: `extend` (
 nearer end colour, the colour bar marking that end with a triangle; `clip` unfilled. A filled band
 takes the colour of its midpoint on the transformed scale between its edges clipped to the limits; a
 declared limit inside the values' range is a band edge too, and a band beyond a limit is `under` or
-`over`. The colour bar is outlined, so a pale end and its extension mark stay visible; its tick
-labels are the levels, thinned to every k-th for the smallest k at which none overlap, then the limits
-and midpoint where they fit. A theme changes how all of this looks, never a level or a piece.
+`over`. The colour bar is outlined, so a pale end and its extension mark stay visible. Every level
+inside the limits keeps a tick and a label (issue #360): labels that would overlap are moved apart
+along the bar as little as possible in least squares (pool-adjacent-violators on the label places less
+their cumulative least gaps, kept within the bar and its extension marks), each moved label joined to
+its tick by a thin leader, and labels that already fit are drawn on their ticks exactly as before.
+Only where the bar is too short for every label even moved apart are they thinned to every k-th, for
+the smallest k at which the rest fit, and a rendered note names each level left unlabelled (its tick
+is still drawn). The limits and midpoint are then labelled where they overlap no label already placed.
+A theme changes how all of this looks, never a level or a piece.
 
 **The field** (`gradient-contours`) is a new geometry, `field`: one vertex per row (`x`, `y`, `fill`),
 its interpolation declared (`bilinear_v1`: within each cell the bilinear interpolant of its four
@@ -500,6 +516,18 @@ viewer without DejaVu Sans substitutes the theme's fallbacks in the SVG; the PNG
 
 Discrete x labels wider than their band are angled at 40 degrees, and text moved beside its point
 by an offset is anchored on that side, so labels neither run together nor sit on their marks.
+
+**Strokes and marks coloured by value** follow one rule (issue #360). A continuous palette's end, and
+a diverging palette's middle, are close to the panel's colour, so a line or step whose colour is read
+from a continuous fill scale is drawn over an ink casing in the theme's `axis` colour (its width plus
+0.8 pixels, at 0.55 opacity), and a one-point run of such a line is a dot with an ink ring; a mark
+coloured from any fill scale keeps an ink ring of its size. Every built-in theme holds the axis colour
+at 3:1 or more against its panel, where the light sequential palette's low end and diverging middle
+are under 1.5:1 (`crates/mantra-plot-spec/tests/theme.rs`). The casing keeps the stroke in the colour
+the colour bar shows for its value, which a palette trimmed for strokes would not, and it covers a
+diverging middle, which trimming cannot. Regions coloured by value are fills (a pale cell is a low
+value, and the colour bar is outlined), text over a fill takes black or white, and the qualitative
+palette, held at 3:1 against the background, needs no casing.
 
 The renderer computes no statistic. A value a scale cannot place (zero or below on a log scale) is
 counted on the figure; a reference line outside the scale is named; a figure that breaks the
