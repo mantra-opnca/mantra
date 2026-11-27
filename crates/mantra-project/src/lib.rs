@@ -58,10 +58,10 @@ pub use lineage::{lineage, Lineage, LINEAGE_SCHEMA};
 pub use manifests::*;
 pub use provenance::{validate_acyclic, Capture, Derivation, ProvenanceError};
 pub use register::{
-    arguments_of_flags, ingest_bundle, materialize_run, publish_run, record_analysis,
-    record_attempt_from_job, register_data, register_data_file, register_model,
-    register_whole_view, resolve_analysis, AnalysisInputs, AnalysisResolution, Ingested, Recorder,
-    ResolvedAnalysisInputs, RunPublication, BUNDLE_ADAPTER,
+    arguments_of_flags, attempt_of_ended_job, ingest_bundle, jobs_root_kind, materialize_run,
+    publish_run, record_analysis, record_attempt_from_job, register_data, register_data_file,
+    register_model, register_whole_view, resolve_analysis, AnalysisInputs, AnalysisResolution,
+    Ingested, Recorder, ResolvedAnalysisInputs, RunPublication, BUNDLE_ADAPTER,
 };
 pub use run_record::{RunRecord, RUN_RECORD_SCHEMA};
 pub use run_table::{run_table, RunTable, RUN_TABLE_SCHEMA};

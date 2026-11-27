@@ -4255,10 +4255,23 @@ impl App {
     /// Reads the live feeds; true when something moved.
     pub fn tick(&mut self) -> bool {
         let mut changed = false;
+        let mut unrecorded = Vec::new();
         for entry in &mut self.opened {
             if let Some(progress) = entry.progress_mut() {
+                let undecided = progress.registration.is_none();
                 changed |= progress.poll();
+                if let (true, Some(Err(reason))) = (undecided, &progress.registration) {
+                    unrecorded.push(reason.clone());
+                }
             }
+        }
+        // A project job that ended without its attempt recorded is said so on the read that
+        // found it, never left to look complete (issue #358).
+        if let Some(reason) = unrecorded.first() {
+            self.set_status(
+                format!("job ended but its attempt was not recorded: {reason}"),
+                StateKind::Fail,
+            );
         }
         if let Some(waiting) = self.agent_waiting.as_mut() {
             if let Some(answer) = waiting.poll() {

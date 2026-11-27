@@ -107,9 +107,9 @@ fn manifest(project: &Path, kind: &str, id: &str) -> Value {
     .unwrap()
 }
 
-#[test]
-fn template_bind_fit_revise_fit_compare_decide_from_the_palette() {
-    let dir = scratch("path");
+/// A model from a template and the data bound by its declared profile, then a project with the
+/// model as the revision `base` and the data as the view `all`.
+fn workflow_project(dir: &Path) -> (App, PathBuf) {
     let csv = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/workflow.csv");
     let profile = root().join("fixtures/one_compartment_oral.binding.json");
     let project = dir.join("project");
@@ -164,6 +164,14 @@ fn template_bind_fit_revise_fit_compare_decide_from_the_palette() {
             s(&dir.join("report.json"))
         ),
     );
+
+    (app, project)
+}
+
+#[test]
+fn template_bind_fit_revise_fit_compare_decide_from_the_palette() {
+    let dir = scratch("path");
+    let (mut app, project) = workflow_project(&dir);
 
     // A fit of the base revision on the whole view, previewed, then submitted once.
     let previewed = run(&mut app, "fit", "revision base all --max-iterations 3");
@@ -278,4 +286,102 @@ fn template_bind_fit_revise_fit_compare_decide_from_the_palette() {
     let revised = run(&mut app, "compare", "revise B");
     assert!(revised.contains("a draft of revision"), "{revised}");
     assert!(app.comparison.is_some());
+}
+
+/// Submits a fit of `base` on `all` from the palette, waits for its job to end and returns its
+/// job directory.
+fn submit_fit(app: &mut App) -> PathBuf {
+    let previewed = run(app, "fit", "revision base all --max-iterations 3");
+    assert!(previewed.contains("ready"), "{previewed}");
+    run(app, "submit", "");
+    assert_eq!(wait_for_end(app), "completed");
+    app.selected_entry().unwrap().job().unwrap().0.to_path_buf()
+}
+
+/// Waits for a job's supervisor to exit: until then it may still be running its registrar.
+fn wait_for_supervisor(job: &Path) {
+    let start = Instant::now();
+    while mantra_api::jobs::JobFiles::read(job).supervisor_alive == Some(true) {
+        assert!(
+            start.elapsed() < Duration::from_secs(60),
+            "the supervisor did not exit"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+fn attempt_file(project: &Path, job: &Path) -> PathBuf {
+    project
+        .join("manifests/attempts")
+        .join(job.file_name().unwrap())
+        .with_extension("json")
+}
+
+/// Issue #358: the supervisor writes a job's exit record, and only then registers its attempt.
+/// A reader that saw the job end in that gap listed its run (the run record is the command's)
+/// and then found no attempt to compare. The workspace is a reader that registers: a project
+/// job reads ended only once its attempt is recorded (`docs/project-contract.md` section 10).
+#[test]
+fn a_project_job_reads_ended_only_once_its_attempt_is_recorded() {
+    let dir = scratch("registrar");
+    let (mut app, project) = workflow_project(&dir);
+    let first = submit_fit(&mut app);
+    let second = submit_fit(&mut app);
+    assert!(attempt_file(&project, &first).is_file());
+
+    // The gap, made to last: the exit record not yet written, the attempt not yet registered,
+    // the run record already the command's. The supervisor has gone first, so nothing else
+    // writes the attempt.
+    wait_for_supervisor(&second);
+    let exit = second.join("exit.json");
+    let held = second.join("exit.json.held");
+    fs::rename(&exit, &held).unwrap();
+    fs::remove_file(attempt_file(&project, &second)).unwrap();
+    let mut reader = App::open(Vec::new(), Theme::plain());
+    reader.mantra = Ok(mantra_executable());
+    run(&mut reader, "open", &s(&second));
+    // Its supervisor has gone, so the job reads unknown rather than running: not ended.
+    assert_eq!(reader.selected_entry().unwrap().status_word(), "unknown");
+    assert!(!attempt_file(&project, &second).is_file());
+
+    // The exit record lands; the tick that reads it registers the attempt before saying so.
+    fs::rename(&held, &exit).unwrap();
+    reader.handle(Action::Tick);
+    assert_eq!(reader.selected_entry().unwrap().status_word(), "completed");
+    assert!(
+        attempt_file(&project, &second).is_file(),
+        "the job reads completed while its attempt is not recorded"
+    );
+
+    // Both attempts compare.
+    run(&mut reader, "open", &s(&project));
+    let runs = project_runs(&reader);
+    assert_eq!(runs.len(), 2);
+    for i in runs {
+        run(&mut reader, "select", &(i + 1).to_string());
+        run(&mut reader, "mark", "");
+    }
+    run(&mut reader, "compare", "");
+    assert!(reader.comparison.is_some());
+}
+
+/// A project opened after its job ended with no attempt registered (a supervisor whose
+/// registrar did not run) registers it, and the run reads its data cut from it.
+#[test]
+fn opening_a_project_registers_an_ended_job_with_no_attempt() {
+    let dir = scratch("open-registers");
+    let (mut app, project) = workflow_project(&dir);
+    let job = submit_fit(&mut app);
+    wait_for_supervisor(&job);
+    fs::remove_file(attempt_file(&project, &job)).unwrap();
+
+    let mut reader = App::open(Vec::new(), Theme::plain());
+    reader.mantra = Ok(mantra_executable());
+    run(&mut reader, "open", &s(&project));
+    assert!(attempt_file(&project, &job).is_file());
+    let runs = project_runs(&reader);
+    assert_eq!(runs.len(), 1);
+    run(&mut reader, "select", &(runs[0] + 1).to_string());
+    let revised = run(&mut reader, "model", "revise");
+    assert!(revised.contains("never edited"), "{revised}");
 }

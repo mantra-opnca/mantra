@@ -419,11 +419,7 @@ impl Phase {
 #[derive(Debug)]
 enum ChainState {
     Waiting,
-    Running {
-        phase: Phase,
-        job_id: String,
-        job_dir: PathBuf,
-    },
+    Running { phase: Phase, job_dir: PathBuf },
     Done,
     NotRunStopped,
     NotRunBudget,
@@ -654,7 +650,6 @@ impl Driver<'_> {
         match submit(self.ctx, &dir, None, self.jobs_root, false, None, &links)? {
             Submitted::Receipt(receipt) => Ok(ChainState::Running {
                 phase,
-                job_id: receipt.attempt_id.clone(),
                 job_dir: PathBuf::from(&receipt.job_dir),
             }),
             _ => anyhow::bail!("a trial submission returned no receipt"),
@@ -676,11 +671,8 @@ impl Driver<'_> {
     }
 
     /// The attempt a job left, once it has ended.
-    fn attempt_of(&self, job_id: &str, job_dir: &Path) -> Result<project::Attempt> {
-        if let Ok(attempt) = self.store.attempt(job_id) {
-            return Ok(attempt);
-        }
-        project::record_attempt_from_job(
+    fn attempt_of(&self, job_dir: &Path) -> Result<project::Attempt> {
+        project::attempt_of_ended_job(
             self.store,
             job_dir,
             project::JobsRootKind::Project,
@@ -756,20 +748,15 @@ pub(crate) fn drive(
     loop {
         // Advance every running chain whose job has ended.
         for (index, chain) in chains.iter_mut().enumerate() {
-            let ChainState::Running {
-                phase,
-                job_id,
-                job_dir,
-            } = &*chain
-            else {
+            let ChainState::Running { phase, job_dir, .. } = &*chain else {
                 continue;
             };
             let state = jobs::job_state(&jobs::JobFiles::read(job_dir));
             if !(state.is_terminal() || state == jobs::JobState::Unknown) {
                 continue;
             }
-            let (phase, job_id, job_dir) = (*phase, job_id.clone(), job_dir.clone());
-            let attempt = driver.attempt_of(&job_id, &job_dir)?;
+            let (phase, job_dir) = (*phase, job_dir.clone());
+            let attempt = driver.attempt_of(&job_dir)?;
             driver.refresh()?;
             *chain = if stop_at.is_some_and(|s| index >= s) {
                 ChainState::PastStopPoint
@@ -1011,14 +998,11 @@ pub(crate) fn rerun(
         linked: BTreeMap::new(),
         steps: 0,
     };
-    let ChainState::Running {
-        job_id, job_dir, ..
-    } = driver.launch(index, Phase::Full, earlier)?
-    else {
+    let ChainState::Running { job_dir, .. } = driver.launch(index, Phase::Full, earlier)? else {
         anyhow::bail!("the rerun was not started");
     };
     super::jobs_cli::wait_for_end(&job_dir, None, &|_| {});
-    driver.attempt_of(&job_id, &job_dir)
+    driver.attempt_of(&job_dir)
 }
 
 /// The report of a driver run, printed as it was written.

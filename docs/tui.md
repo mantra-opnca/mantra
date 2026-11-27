@@ -437,7 +437,12 @@ revised instead:
   so the preview is what the attempt runs. Its result is a run record, so `set --bundle` is
   refused; `submit` writes a step with `project new-step` and submits it with `project submit
   --step`, the step's receipt being the acknowledgement (a lost one is read back from the step,
-  never submitted again).
+  never submitted again). A project job reads ended only once its attempt is recorded: the
+  supervisor writes the exit record before it registers the attempt, so the read that finds the
+  exit record registers it first where it is missing (`project record-attempt --job` in process;
+  `docs/project-contract.md` section 10), as does opening a project whose job ended unregistered.
+  An attempt that could not be recorded is named on the status line and in the monitor's
+  `attempt` row, never shown as a run that compares (issue #358).
 - From a comparison, `compare revise LETTER` opens that run and starts the draft of its
   revision; `C` still returns to the comparison.
 

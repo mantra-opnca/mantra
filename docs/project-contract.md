@@ -229,7 +229,13 @@ The command writes its result atomically, as today. The supervisor writes the jo
 submitting client on exit or by any reader that finds an exit record without an attempt
 manifest, ingests the result and writes the attempt manifest; it is idempotent because the run
 id is the bundle id and the attempt id is the job id. No reader ever marks work complete that
-its records do not show complete.
+its records do not show complete. The readers that register are `project submit --wait`,
+`project record-attempt --job`, a tuning sweep's driver and `mantra ui` (which registers on the
+read that finds the exit record, before it shows the job ended, and when it opens a project).
+Each goes through `attempt_of_ended_job`: an attempt already recorded is returned as it is, so
+a reader whose environment differs from the supervisor's (a failed job leaves no run record,
+and its attempt carries the registering process's environment) takes the supervisor's record
+rather than being refused, and only an `unknown` record is replaced (issue #358).
 
 ## 11. Boundaries with the issues around this one
 

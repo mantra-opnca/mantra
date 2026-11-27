@@ -430,6 +430,9 @@ pub struct ProgressEntry {
     pub tail: ProgressTail,
     /// The job directory the feed belongs to, where it is one.
     pub job: Option<(PathBuf, JobFiles)>,
+    /// For a project job that has ended: its attempt recorded (its id), or why it was not.
+    /// Decided once, on the read that found the exit record (issue #358).
+    pub registration: Option<Result<String, String>>,
 }
 
 /// A simulation report written with `--output` (`mantra.simulation-report/v1alpha1`).
@@ -960,6 +963,21 @@ fn open_bundle(path: &Path) -> Opened {
 /// project's `jobs/` where it holds a job. A store that does not open is listed invalid with
 /// its reason, and `jobs/` is still opened.
 fn open_project(path: &Path) -> Vec<Opened> {
+    // The jobs are read first: one that ended with no attempt is registered as it is opened
+    // (issue #358), so the run it wrote reads that attempt below. They are listed after the runs.
+    let jobs = path.join(project::layout::JOBS_DIR);
+    let has_jobs = std::fs::read_dir(&jobs)
+        .map(|entries| {
+            entries
+                .flatten()
+                .any(|e| e.path().join("request.json").is_file())
+        })
+        .unwrap_or(false);
+    let job_entries = if has_jobs {
+        open_directory(&jobs)
+    } else {
+        Vec::new()
+    };
     let mut opened = Vec::new();
     match Store::open(path) {
         Ok(store) => match store.list_ids(project::layout::RUNS_DIR) {
@@ -992,17 +1010,7 @@ fn open_project(path: &Path) -> Vec<Opened> {
             reason: error.to_string(),
         }),
     }
-    let jobs = path.join(project::layout::JOBS_DIR);
-    let has_jobs = std::fs::read_dir(&jobs)
-        .map(|entries| {
-            entries
-                .flatten()
-                .any(|e| e.path().join("request.json").is_file())
-        })
-        .unwrap_or(false);
-    if has_jobs {
-        opened.extend(open_directory(&jobs));
-    }
+    opened.extend(job_entries);
     if opened.is_empty() {
         opened.push(Opened::Invalid {
             path: path.to_path_buf(),
@@ -1408,11 +1416,14 @@ fn open_progress(path: &Path, job_dir: Option<&Path>) -> Opened {
             reason: "no such file".into(),
         };
     }
-    Opened::Progress(Box::new(ProgressEntry {
+    let mut entry = ProgressEntry {
         path: path.to_path_buf(),
         tail,
         job,
-    }))
+        registration: None,
+    };
+    entry.record_attempt();
+    Opened::Progress(Box::new(entry))
 }
 
 impl ProgressEntry {
@@ -1423,10 +1434,50 @@ impl ProgressEntry {
             let fresh = JobFiles::read(dir);
             if job_state(&fresh) != job_state(files) {
                 *files = fresh;
+                self.record_attempt();
                 return true;
             }
         }
         consumed > 0
+    }
+
+    /// Registers a project job that has ended as its project's attempt, unless it is recorded
+    /// already: the supervisor writes the exit record first and registers after, and a reader
+    /// that finds an exit record with no attempt registers it (`docs/project-contract.md`
+    /// section 10), through the CLI's own `project record-attempt --job`. It runs on the read
+    /// that finds the exit record, so the workspace never shows a project job ended while its
+    /// attempt is missing (issue #358).
+    fn record_attempt(&mut self) {
+        let Some((dir, files)) = &self.job else {
+            return;
+        };
+        let (Some(request), Some(_)) = (&files.request, &files.exit) else {
+            return;
+        };
+        let Some(binding) = &request.project else {
+            return;
+        };
+        if self.registration.is_some() {
+            return;
+        }
+        let id = request.job_id.as_str().to_string();
+        let recorded = Store::open(Path::new(&binding.root))
+            .and_then(|store| store.attempt(&id))
+            .is_ok_and(|attempt| attempt.execution.state != JobState::Unknown);
+        self.registration = Some(if recorded {
+            Ok(id)
+        } else {
+            let words = [
+                "project",
+                "record-attempt",
+                "--project",
+                &binding.root,
+                "--job",
+                &dir.display().to_string(),
+            ]
+            .map(str::to_string);
+            crate::draft::run_cli(&words).map(|_| id)
+        });
     }
 
     pub fn job_state(&self) -> Option<JobState> {
@@ -1438,5 +1489,7 @@ impl ProgressEntry {
         if let Some((dir, files)) = &mut self.job {
             *files = JobFiles::read(dir);
         }
+        // A later poll sees no change of state: this read is the one that registers.
+        self.record_attempt();
     }
 }

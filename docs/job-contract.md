@@ -98,7 +98,9 @@ ID`, in its own process group (`child_pgid`), stdout and stderr to the log files
 `SIGTERM`, and `SIGKILL` ten seconds later if the command is still there. When the command has
 ended it reads the feed's last event and writes `exit.json` last, by temporary file and rename,
 then, for a project job, runs the registrar (`docs/project-contract.md` section 10), whose
-failure it writes to `supervisor.log` without changing the exit record. Cancellation is forced
+failure it writes to `supervisor.log` without changing the exit record. Between the two, the job
+reads ended and its attempt is not yet recorded; a reader that needs the attempt registers it
+itself (issue #358). Cancellation is forced
 termination: a bundle write is atomic (`validation/run-bundle/`), so no partial bundle survives
 one, and checkpoint or resume of a fit is a separate scientific contract this document does not
 promise. The supervisor is a supervisor: it computes nothing, and a result it did not see in the

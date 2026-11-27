@@ -258,6 +258,19 @@ fn the_example_commands_record_what_they_did_through_the_binary() {
     assert_eq!(failed["execution"]["state"], "failed");
     let reason = failed["failure"].as_str().unwrap();
     assert!(reason.contains("covariate 'WT'"), "{reason}");
+    // A reader registering after the supervisor takes the attempt it recorded (issue #358).
+    let job = project
+        .join("jobs")
+        .join(failed["attempt_id"].as_str().unwrap());
+    let again = json_of(&[
+        "project",
+        "record-attempt",
+        "--project",
+        &p,
+        "--job",
+        &s(&job),
+    ]);
+    assert_eq!(again, failed);
 
     // A stochastic simulation is a project result.
     json_of(&[

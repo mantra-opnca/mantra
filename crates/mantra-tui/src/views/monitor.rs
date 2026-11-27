@@ -604,6 +604,16 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
                     theme,
                 ));
             }
+            match &progress.registration {
+                Some(Ok(id)) => out.push(kv("attempt", format!("{id} (recorded)"), KEY, theme)),
+                Some(Err(reason)) => out.push(kv_styled(
+                    "attempt",
+                    theme.state_span(StateKind::Fail, &format!("not recorded: {reason}")),
+                    KEY,
+                    theme,
+                )),
+                None => {}
+            }
             if files.cancel_requested {
                 out.push(kv_styled(
                     "cancel",

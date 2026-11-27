@@ -1032,7 +1032,7 @@ pub(crate) fn supervise(ctx: &Ctx<'_>, dir: &Path) -> Result<Exit> {
     // waited and registers too finds the manifest already written.
     if let Some(binding) = &request.project {
         let registered = project::Store::open(Path::new(&binding.root)).and_then(|store| {
-            let kind = super::project_cli::jobs_root_kind(&store, dir);
+            let kind = project::jobs_root_kind(&store, dir);
             project::record_attempt_from_job(&store, dir, kind, ctx.frontend.environment())
         });
         if let Err(error) = registered {

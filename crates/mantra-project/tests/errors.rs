@@ -1298,3 +1298,107 @@ fn an_analysis_resolved_in_memory_is_the_one_recorded_and_writes_nothing() {
     assert_ne!(other_engine.fingerprint, resolution.fingerprint);
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// Issue #358: every reader that finds an exit record registers through `attempt_of_ended_job`,
+/// which takes the attempt already recorded rather than refusing a second registration whose
+/// bytes differ. A failed job leaves no run record, so its attempt carries the environment of
+/// whoever registered first (the supervisor); a reader with another environment gets that one.
+#[test]
+fn a_reader_registering_after_the_supervisor_takes_the_attempt_it_recorded() {
+    let dir = scratch("reader-registers");
+    let (store, _, _, _, analysis) = populated(&dir);
+    let id = "fit-20261018-100900-0001";
+    let job = dir.join(layout::JOBS_DIR).join(id);
+    fs::create_dir_all(&job).unwrap();
+    let request = mantra_jobs::JobRequest {
+        schema_version: mantra_jobs::JOB_REQUEST_SCHEMA.into(),
+        job_id: JobId::parse(id).unwrap(),
+        created_at: "2026-10-18T10:09:00Z".into(),
+        argv: vec!["mantra".into(), "fit".into()],
+        cwd: "/".into(),
+        result: mantra_jobs::JobResult::RunRecord {
+            project: dir.display().to_string(),
+            run_id: format!("run-{id}"),
+        },
+        submitted_by: mantra_jobs::Submitter {
+            frontend: "test".into(),
+            pid: 1,
+            hostname: "h".into(),
+        },
+        project: Some(mantra_jobs::ProjectBinding {
+            root: dir.display().to_string(),
+            analysis_id: analysis.analysis_id.clone(),
+            activity: None,
+        }),
+        external: None,
+    };
+    mantra_jobs::write_json_atomically(&job.join("request.json"), &request).unwrap();
+    let supervisor = mantra_jobs::JobSupervisorRecord {
+        schema_version: mantra_jobs::JOB_SUPERVISOR_SCHEMA.into(),
+        supervisor_pid: 1,
+        child_pid: 1,
+        child_pgid: None,
+        started_at: "2026-10-18T10:09:01Z".into(),
+        hostname: "another-host".into(),
+        mantra_version: "0.1.0".into(),
+    };
+    mantra_jobs::write_json_atomically(&job.join("supervisor.json"), &supervisor).unwrap();
+    assert_eq!(jobs_root_kind(&store, &job), JobsRootKind::Project);
+    assert_eq!(
+        jobs_root_kind(&store, &dir.join("elsewhere/x")),
+        JobsRootKind::User
+    );
+
+    let supervisor_env = mantra_interop::bundle::BundleEnvironment::capture(vec!["mantra".into()]);
+    let mut reader_env = supervisor_env.clone();
+    reader_env.frontend = Some(mantra_interop::bundle::BundleFrontend {
+        name: "mantra-ui".into(),
+        version: "0".into(),
+        call: "record-attempt".into(),
+    });
+
+    // Its supervisor gone with no exit record: a reader records it unknown, as the registrar does.
+    let unknown =
+        attempt_of_ended_job(&store, &job, JobsRootKind::Project, supervisor_env.clone()).unwrap();
+    assert_eq!(unknown.execution.state, JobState::Unknown);
+    // Asked again while still unknown, with another environment: the record kept, not refused.
+    let again =
+        attempt_of_ended_job(&store, &job, JobsRootKind::Project, reader_env.clone()).unwrap();
+    assert_eq!(again, unknown);
+
+    // The exit record lands (a failure, no run record): the unknown record is reconciled once.
+    let exit = mantra_jobs::JobExit {
+        schema_version: mantra_jobs::JOB_EXIT_SCHEMA.into(),
+        ended_at: "2026-10-18T10:10:00Z".into(),
+        outcome: mantra_jobs::ExitOutcome::Exited { code: 1 },
+        cancelled: false,
+        result_present: false,
+        last_progress: None,
+    };
+    mantra_jobs::write_json_atomically(&job.join("exit.json"), &exit).unwrap();
+    let failed =
+        attempt_of_ended_job(&store, &job, JobsRootKind::Project, supervisor_env.clone()).unwrap();
+    assert_eq!(failed.execution.state, JobState::Failed);
+    assert_eq!(failed.environment.frontend, None);
+    assert_eq!(store.attempt(id).unwrap(), failed);
+
+    // The registrar alone refuses a reader's second registration, whose bytes differ...
+    let error = record_attempt_from_job(&store, &job, JobsRootKind::Project, reader_env.clone())
+        .unwrap_err();
+    assert!(matches!(error, StoreError::Conflict { .. }), "{error}");
+    // ...and a reader takes the supervisor's record, with nothing written.
+    let manifest = dir.join(layout::manifest_path(layout::ATTEMPTS_DIR, id));
+    let before = fs::read(&manifest).unwrap();
+    let taken = attempt_of_ended_job(&store, &job, JobsRootKind::Project, reader_env).unwrap();
+    assert_eq!(taken, failed);
+    assert_eq!(fs::read(&manifest).unwrap(), before);
+
+    // An attempt missing behind an exit record (the supervisor's registrar not yet run) is
+    // recorded by the reader.
+    fs::remove_file(&manifest).unwrap();
+    let recorded =
+        attempt_of_ended_job(&store, &job, JobsRootKind::Project, supervisor_env).unwrap();
+    assert_eq!(recorded, failed);
+    assert!(manifest.is_file());
+    let _ = fs::remove_dir_all(&dir);
+}

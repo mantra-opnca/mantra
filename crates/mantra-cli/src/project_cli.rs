@@ -1356,8 +1356,8 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                         .attempt
                 }
                 (None, Some(job)) => {
-                    let root = jobs_root_kind(&store, &job);
-                    project::record_attempt_from_job(&store, &job, root, ctx.frontend.environment())
+                    let root = project::jobs_root_kind(&store, &job);
+                    project::attempt_of_ended_job(&store, &job, root, ctx.frontend.environment())
                         .map_err(anyhow::Error::msg)?
                 }
                 _ => anyhow::bail!("record-attempt takes --bundle DIR or --job DIR"),
@@ -2173,25 +2173,6 @@ fn locate_mantra_with(
     )
 }
 
-pub(crate) fn jobs_root_kind(store: &Store, job_dir: &Path) -> JobsRootKind {
-    let project_jobs = store.root().join(project::layout::JOBS_DIR);
-    let under_project = absolute(job_dir)
-        .parent()
-        .map(|parent| {
-            parent
-                .canonicalize()
-                .ok()
-                .zip(project_jobs.canonicalize().ok())
-                .is_some_and(|(a, b)| a == b)
-        })
-        .unwrap_or(false);
-    if under_project {
-        JobsRootKind::Project
-    } else {
-        JobsRootKind::User
-    }
-}
-
 /// Submits a step (section 9): prepares the submission, writes the job request with the
 /// run-record destination and the project binding, writes the receipt, and starts the detached
 /// supervisor, which runs the command with the live feed injected and registers the attempt
@@ -2323,11 +2304,8 @@ pub(crate) fn submit(
     super::jobs_cli::wait_for_end(&job_dir, None, &|_| {});
     // The supervisor registers the attempt on exit: that record is the attempt. Registering
     // covers a supervisor that could not (its log says why); a submitter running inside another
-    // job (a pipeline's driver, issue #305) would otherwise record its own environment over it.
-    if let Ok(attempt) = store.attempt(job_id.as_str()) {
-        return Ok(Submitted::Attempt(Box::new(attempt)));
-    }
-    let attempt = project::record_attempt_from_job(
+    // job (a pipeline's driver, issue #305) never records its own environment over it.
+    let attempt = project::attempt_of_ended_job(
         store,
         &job_dir,
         match root.source {

@@ -810,6 +810,54 @@ pub fn record_attempt_from_job(
     }
 }
 
+/// The attempt a project job that has ended left: the one already recorded, or the one the
+/// registrar records now (`docs/project-contract.md` section 10). Every reader that finds an
+/// exit record calls this, never `record_attempt_from_job` directly: the supervisor registers
+/// first, and a reader that comes after it, or races it, takes the attempt the supervisor wrote.
+/// That matters where the job left no run record (failed, cancelled), since the attempt then
+/// carries the environment of whoever registered it and a second registration's bytes differ
+/// (issue #358). An attempt recorded `unknown` is still reconciled by its one replacement.
+pub fn attempt_of_ended_job(
+    store: &Store,
+    job_dir: &Path,
+    jobs_root: JobsRootKind,
+    environment: BundleEnvironment,
+) -> Result<Attempt> {
+    let id = JobFiles::read(job_dir)
+        .request
+        .map(|request| request.job_id.as_str().to_string());
+    let recorded = || id.as_deref().and_then(|id| store.attempt(id).ok());
+    if let Some(attempt) = recorded().filter(|a| a.execution.state != JobState::Unknown) {
+        return Ok(attempt);
+    }
+    match record_attempt_from_job(store, job_dir, jobs_root, environment) {
+        Err(StoreError::Conflict { path }) => recorded().ok_or(StoreError::Conflict { path }),
+        other => other,
+    }
+}
+
+/// Which jobs root a job directory is in: the project's own `jobs/`, or another (a user's).
+pub fn jobs_root_kind(store: &Store, job_dir: &Path) -> JobsRootKind {
+    let project_jobs = store.root().join(JOBS_DIR);
+    let job_dir = if job_dir.is_absolute() {
+        job_dir.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .map(|cwd| cwd.join(job_dir))
+            .unwrap_or_else(|_| job_dir.to_path_buf())
+    };
+    let under_project = job_dir
+        .parent()
+        .and_then(|parent| parent.canonicalize().ok())
+        .zip(project_jobs.canonicalize().ok())
+        .is_some_and(|(a, b)| a == b);
+    if under_project {
+        JobsRootKind::Project
+    } else {
+        JobsRootKind::User
+    }
+}
+
 /// Reads a manifest-shaped JSON file beside a store, for callers that take paths.
 pub fn read_json_file<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
     read_json(path)
