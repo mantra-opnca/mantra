@@ -19,7 +19,7 @@ use crate::dose_events::DoseContext;
 use crate::initial_state::InitialAmounts;
 use crate::Prediction;
 use mantra_model::scaled::Scaled;
-use mantra_model::{DualNumber, SecondOrderDual, SecondOrderFixed};
+use mantra_model::{DualNumber, FirstOrderFixed, ForwardValue, SecondOrderDual, SecondOrderFixed};
 use mantra_types::{Result, SemanticId};
 use std::collections::BTreeMap;
 
@@ -256,6 +256,62 @@ macro_rules! with_fixed_second_order_width {
 }
 
 pub(crate) use with_fixed_second_order_width;
+
+/// The widest first-order pass run over [`FirstOrderFixed`] (the `generic_ode` sensitivity tape's
+/// fixed-width pass, issue #256, and the first-order lane passes, issue #362); a wider one stays
+/// on [`ForwardValue`].
+pub(crate) const FIRST_ORDER_FIXED_MAX: usize = 12;
+
+/// Runs `$body` with `$carrier` bound to `FirstOrderFixed<N>` (or, in the `const` form, the
+/// constant `$n` bound to `N`) for the `N` equal to `$width`, or evaluates `$otherwise` when no
+/// fixed width is instantiated for it. The one list of instantiated first-order widths, up to
+/// [`FIRST_ORDER_FIXED_MAX`].
+macro_rules! with_fixed_first_order_width {
+    ($width:expr, const $n:ident => $body:expr, otherwise $otherwise:expr) => {
+        $crate::carrier::with_fixed_first_order_width!(@arms $width, $n, $body, $otherwise;
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
+    };
+    ($width:expr, $carrier:ident => $body:expr, otherwise $otherwise:expr) => {
+        $crate::carrier::with_fixed_first_order_width!($width, const N => {
+            type $carrier = mantra_model::FirstOrderFixed<N>;
+            $body
+        }, otherwise $otherwise)
+    };
+    (@arms $width:expr, $n:ident, $body:expr, $otherwise:expr; $($w:literal),*) => {
+        match $width {
+            $($w => {
+                const $n: usize = $w;
+                $body
+            })*
+            _ => $otherwise,
+        }
+    };
+}
+
+pub(crate) use with_fixed_first_order_width;
+
+// The macro's list ends at the widest width.
+const _: () = assert!(FIRST_ORDER_FIXED_MAX == 12);
+
+/// A first-order carrier a pass can be lowered into from [`ForwardValue`] and read back out of:
+/// the same entries, so the same bits (`fixed_first_order_matches_forward_value_bit_for_bit` in
+/// `mantra-model`).
+pub(crate) trait FirstOrderCarrier: 'static + DualNumber {
+    /// The carrier holding `value`'s entries.
+    fn lower(value: &ForwardValue) -> Self;
+    /// The derivative entries, as the [`ForwardValue`] pass reports them.
+    fn into_derivatives(self) -> Vec<f64>;
+}
+
+impl<const N: usize> FirstOrderCarrier for FirstOrderFixed<N> {
+    fn lower(value: &ForwardValue) -> Self {
+        FirstOrderFixed::from_forward(value)
+    }
+
+    fn into_derivatives(self) -> Vec<f64> {
+        self.derivatives.to_vec()
+    }
+}
 
 /// One row of a pass as a prediction reports it: the gradient and Hessian read out of `value`.
 pub(crate) fn reported<C: SecondOrderCarrier>(

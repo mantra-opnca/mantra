@@ -4455,10 +4455,6 @@ impl<const W: usize> SensPass for FixedSensPass<W> {
     }
 }
 
-/// The widest first-order pass instantiated over `FirstOrderFixed` (`n + d`; a wider one, a tape with a `sin`/`cos`/`tan` op and a
-/// tape reading a leaf the maps lack stay on `ForwardValue`).
-const FIRST_ORDER_FIXED_MAX: usize = 12;
-
 /// The pass for a `FirstOrderSensColumns` of width `n + d`: fixed-width when it applies, else the maps.
 fn sens_pass(
     plan: &ExecutableModelPlan,
@@ -4469,21 +4465,18 @@ fn sens_pass(
     width: usize,
     allow_fixed: bool,
 ) -> Box<dyn SensPass> {
-    macro_rules! fixed_width {
-        ($($w:literal),*) => {
-            match width {
-                $($w => FixedSensPass::<$w>::new(plan, compartments, &fixed, &random, &state)
-                    .map(|pass| Box::new(pass) as Box<dyn SensPass>),)*
-                _ => None,
-            }
-        };
-    }
-    let chosen =
-        if !allow_fixed || plan.ode_tape_has_trigonometry() || width > FIRST_ORDER_FIXED_MAX {
-            None
-        } else {
-            fixed_width!(2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
-        };
+    // A width of one, a wider one than `FIRST_ORDER_FIXED_MAX`, a tape with a `sin`/`cos`/`tan`
+    // op and a tape reading a leaf the maps lack stay on `ForwardValue`.
+    let chosen = if !allow_fixed || plan.ode_tape_has_trigonometry() || width < 2 {
+        None
+    } else {
+        crate::carrier::with_fixed_first_order_width!(
+            width,
+            const W => FixedSensPass::<W>::new(plan, compartments, &fixed, &random, &state)
+            .map(|pass| Box::new(pass) as Box<dyn SensPass>),
+            otherwise None
+        )
+    };
     chosen.unwrap_or_else(|| {
         Box::new(DynamicSensPass {
             compartments: compartments.to_vec(),

@@ -12,6 +12,7 @@
 //! caller's runtime policy, never part of a model.
 
 use crate::bolus_only_lanes::{self, bolus_only_lane_eligible};
+use crate::first_order_lanes::{self, FirstOrderRow};
 use crate::lane_seats::{LaneSeat, SeatPass};
 use crate::mammillary_lanes::{self, mammillary_lane_eligible};
 use crate::matrix_exponential_lanes::{self, matrix_exponential_lane_eligible};
@@ -25,8 +26,9 @@ use crate::{
     reject_group_level_random_effects, reject_non_subject_residual_effect_bindings,
     reject_occasion_level_random_effects,
     simulate_subject_with_joint_derivatives_through_order_directed,
-    simulate_subject_with_joint_second_order_sensitivities, ConditionalJoint,
-    PredictionJointHigherOrderSensitivity, PredictionJointSecondOrderSensitivity,
+    simulate_subject_with_joint_second_order_sensitivities, ConditionalJoint, FirstOrderFrame,
+    JointFirstOrderRow, PredictionJointHigherOrderSensitivity,
+    PredictionJointSecondOrderSensitivity,
 };
 use mantra_data::SubjectEvents;
 use mantra_model::{
@@ -84,6 +86,9 @@ pub struct LaneCapability {
     /// slower than its per-subject pass at every lane count: the pass exists and is timed
     /// ([`joint_second_order_sensitivities`]), and no closure asks for it.
     pub second_order_in_lanes: bool,
+    /// Whether this kernel's first-order passes run in lanes where a caller asks for them
+    /// ([`observation_nll_joint_gradients`], issue #362).
+    pub first_order_in_lanes: bool,
     #[serde(skip)]
     form: Option<LaneForm>,
 }
@@ -115,6 +120,7 @@ pub static LANE_CAPABILITIES: [LaneCapability; 10] = [
         readiness: LaneReadiness::Stepped,
         doses_in_lanes: CENTRAL_DOSES,
         second_order_in_lanes: true,
+        first_order_in_lanes: true,
         form: Some(LaneForm::OneCompartment),
     },
     LaneCapability {
@@ -123,6 +129,7 @@ pub static LANE_CAPABILITIES: [LaneCapability; 10] = [
         readiness: LaneReadiness::Stepped,
         doses_in_lanes: EVERY_DOSE,
         second_order_in_lanes: true,
+        first_order_in_lanes: true,
         form: Some(LaneForm::Mammillary),
     },
     LaneCapability {
@@ -131,6 +138,7 @@ pub static LANE_CAPABILITIES: [LaneCapability; 10] = [
         readiness: LaneReadiness::History,
         doses_in_lanes: &[],
         second_order_in_lanes: false,
+        first_order_in_lanes: false,
         form: None,
     },
     LaneCapability {
@@ -140,6 +148,7 @@ pub static LANE_CAPABILITIES: [LaneCapability; 10] = [
         readiness: LaneReadiness::InferredBackend,
         doses_in_lanes: &[],
         second_order_in_lanes: false,
+        first_order_in_lanes: false,
         form: None,
     },
     LaneCapability {
@@ -148,6 +157,7 @@ pub static LANE_CAPABILITIES: [LaneCapability; 10] = [
         readiness: LaneReadiness::Stepped,
         doses_in_lanes: &["bolus_dose"],
         second_order_in_lanes: true,
+        first_order_in_lanes: true,
         form: Some(LaneForm::BolusOnly),
     },
     LaneCapability {
@@ -156,6 +166,7 @@ pub static LANE_CAPABILITIES: [LaneCapability; 10] = [
         readiness: LaneReadiness::Stepped,
         doses_in_lanes: &["bolus_dose"],
         second_order_in_lanes: true,
+        first_order_in_lanes: true,
         form: Some(LaneForm::BolusOnly),
     },
     LaneCapability {
@@ -164,6 +175,7 @@ pub static LANE_CAPABILITIES: [LaneCapability; 10] = [
         readiness: LaneReadiness::History,
         doses_in_lanes: &[],
         second_order_in_lanes: false,
+        first_order_in_lanes: false,
         form: None,
     },
     LaneCapability {
@@ -172,6 +184,7 @@ pub static LANE_CAPABILITIES: [LaneCapability; 10] = [
         readiness: LaneReadiness::Stepped,
         doses_in_lanes: EVERY_DOSE,
         second_order_in_lanes: false,
+        first_order_in_lanes: true,
         form: Some(LaneForm::MatrixExponential),
     },
     LaneCapability {
@@ -180,6 +193,7 @@ pub static LANE_CAPABILITIES: [LaneCapability; 10] = [
         readiness: LaneReadiness::Integrator,
         doses_in_lanes: &[],
         second_order_in_lanes: false,
+        first_order_in_lanes: false,
         form: None,
     },
     LaneCapability {
@@ -188,6 +202,7 @@ pub static LANE_CAPABILITIES: [LaneCapability; 10] = [
         readiness: LaneReadiness::InferredBackend,
         doses_in_lanes: &[],
         second_order_in_lanes: false,
+        first_order_in_lanes: false,
         form: None,
     },
 ];
@@ -223,7 +238,7 @@ pub fn lane_capability(model: &ExecutableModelPlan) -> &'static LaneCapability {
 }
 
 /// The passes a kernel with a lane form takes in lanes, and the ones it does not.
-pub const LANE_PASSES: [(&str, &str); 3] = [
+pub const LANE_PASSES: [(&str, &str); 4] = [
     (
         "joint second order",
         "in lanes where the pass is at most nine coordinates wide: the fixed-width carriers have \
@@ -234,15 +249,18 @@ pub const LANE_PASSES: [(&str, &str); 3] = [
         "in lanes at any width: the fourth-order carrier has a lane form",
     ),
     (
-        "value and first order",
-        "per subject: no caller takes them in lanes",
+        "joint first order (the observation term's gradient)",
+        "in lanes where the pass is at most twelve coordinates wide and a caller asks for it (the \
+         posterior sampler's gradient, the quadrature objective's gradient at its nodes): the \
+         fixed-width first-order carrier has a lane form and no wider one is instantiated",
     ),
+    ("value", "per subject: no caller takes it in lanes"),
 ];
 
 /// What keeps a pass of a kernel with a lane form on the per-subject function, and why. Every
 /// entry is a fall back to the code that ran before, and none is silent: the count of passes
 /// computed in lanes is returned.
-pub const LANE_FALLBACKS: [(&str, &str); 13] = [
+pub const LANE_FALLBACKS: [(&str, &str); 14] = [
     (
         "the plan reads a series-backed covariate",
         "its parameters change inside the stream, at times that differ by subject",
@@ -297,6 +315,10 @@ pub const LANE_FALLBACKS: [(&str, &str); 13] = [
         "a second-order pass is wider than nine coordinates",
         "no fixed-width carrier is instantiated past nine; the fourth-order carrier has no such \
          limit",
+    ),
+    (
+        "a first-order pass is wider than twelve coordinates",
+        "no fixed-width first-order carrier is instantiated past twelve",
     ),
     (
         "the lane count is not 2, 4 or 8, no region over the population is open, or a full lane \
@@ -363,7 +385,7 @@ fn in_batches<Rows: Send>(
     subjects: &[SubjectEvents],
     passes: &[SubjectPass<'_>],
     lanes: usize,
-    guarded: impl Fn(&SubjectPass<'_>) -> bool,
+    guarded: impl Fn(usize, &SubjectPass<'_>) -> bool,
     single: impl Fn(usize, &SubjectPass<'_>) -> Result<Rows> + Sync + Send,
     group: impl Fn(usize, &StreamColumns, &[usize], &[LaneSeat<'_>]) -> Vec<SeatPass<Rows>>
         + Sync
@@ -393,7 +415,7 @@ fn in_batches<Rows: Send>(
     let mut by_length: BTreeMap<(LaneForm, usize), Vec<(usize, usize)>> = BTreeMap::new();
     let mut work = Vec::new();
     for (index, pass) in passes.iter().enumerate() {
-        let form = guarded(pass)
+        let form = guarded(index, pass)
             .then(|| lane_form_for(pass.model, pass.subject))
             .flatten();
         match form.zip(column_of(pass.subject)) {
@@ -514,7 +536,7 @@ pub fn joint_second_order_sensitivities(
         subjects,
         passes,
         lanes,
-        |pass| {
+        |_, pass| {
             reaches_the_kernel_pass(
                 pass,
                 "simulate_subject_with_joint_second_order_sensitivities",
@@ -563,6 +585,268 @@ fn joint_second_order_in_lanes(
         (_, 2) => one_compartment_in_lanes::<2>(columns, seats, joint),
         (_, 4) => one_compartment_in_lanes::<4>(columns, seats, joint),
         (_, _) => one_compartment_in_lanes::<8>(columns, seats, joint),
+    }
+}
+
+/// A subject's observation term and its joint gradient, as
+/// [`crate::observation_nll_joint_gradient`] returns them.
+pub type ObservationGradient = (f64, Vec<f64>);
+
+/// [`crate::observation_nll_joint_gradient`] of every pass of `passes`, in that order and bit
+/// for bit, the kernel passes that can share a lane pass of `lanes` lanes run in one (issue
+/// #362). Each subject's rows are scored in its own task by the source the per-subject function
+/// scores with ([`crate::FirstOrderFrame`]).
+///
+/// `subjects` is the population the passes' subjects belong to; see [`in_batches`] for which
+/// passes a lane pass computes. The refusals of the per-subject function are its own: a pass it
+/// refuses before its kernel pass goes through it.
+pub fn observation_nll_joint_gradients(
+    subjects: &[SubjectEvents],
+    passes: &[SubjectPass<'_>],
+    lanes: usize,
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Batch<ObservationGradient> {
+    let frames: Vec<Option<FirstOrderFrame<'_>>> = passes
+        .iter()
+        .map(|pass| FirstOrderFrame::new(pass.model, pass.eta.len()).ok())
+        .collect();
+    // The kernel pass of each subject runs on its frame's plan.
+    let kernel_passes: Vec<SubjectPass<'_>> = passes
+        .iter()
+        .zip(&frames)
+        .map(|(pass, frame)| SubjectPass {
+            model: frame
+                .as_ref()
+                .map_or(pass.model, FirstOrderFrame::kernel_model),
+            ..*pass
+        })
+        .collect();
+    in_batches(
+        subjects,
+        &kernel_passes,
+        lanes,
+        |index, pass| {
+            frames[index].is_some()
+                && reaches_the_kernel_pass(pass, "simulate_subject_with_sensitivities")
+                && lane_capability(pass.model).first_order_in_lanes
+        },
+        |index, _| first_order_single(frames[index].as_ref(), &passes[index], generic_ode_solver),
+        |lanes, columns, indices, seats| {
+            let group_frames: Vec<&FirstOrderFrame<'_>> = indices
+                .iter()
+                .map(|&index| {
+                    frames[index]
+                        .as_ref()
+                        .expect("a pass in a lane group has a frame")
+                })
+                .collect();
+            let etas: Vec<&[f64]> = indices.iter().map(|&index| passes[index].eta).collect();
+            scored(
+                joint_first_order_in_lanes(lanes, columns, seats, generic_ode_solver),
+                &group_frames,
+                &etas,
+            )
+        },
+    )
+}
+
+/// [`crate::observation_nll_joint_gradient`] of `pass` from its frame, made once for the pass:
+/// the per-subject function where the frame was refused, which refuses it again.
+fn first_order_single(
+    frame: Option<&FirstOrderFrame<'_>>,
+    pass: &SubjectPass<'_>,
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>)> {
+    match frame {
+        Some(frame) => {
+            let rows = crate::joint_first_order_sensitivities(
+                frame.kernel_model(),
+                pass.subject,
+                pass.eta,
+                generic_ode_solver,
+            )?;
+            frame.score(pass.eta, &rows)
+        }
+        None => crate::observation_nll_joint_gradient(
+            pass.model,
+            pass.subject,
+            pass.eta,
+            generic_ode_solver,
+        ),
+    }
+}
+
+/// A lane group's kernel rows scored by each seat's frame.
+fn scored(
+    passes: Vec<SeatPass<Vec<FirstOrderRow>>>,
+    frames: &[&FirstOrderFrame<'_>],
+    etas: &[&[f64]],
+) -> Vec<SeatPass<(f64, Vec<f64>)>> {
+    passes
+        .into_iter()
+        .zip(frames.iter().zip(etas))
+        .map(|(pass, (frame, eta))| SeatPass {
+            rows: pass.rows.and_then(|rows| {
+                let rows: Vec<JointFirstOrderRow> = rows
+                    .into_iter()
+                    .map(|(prediction, gradient)| JointFirstOrderRow {
+                        prediction,
+                        gradient,
+                    })
+                    .collect();
+                frame.score(eta, &rows)
+            }),
+            in_lane: pass.in_lane,
+        })
+        .collect()
+}
+
+/// [`crate::observation_nll_joint_gradient`] of one subject at each of `etas`, in that order and
+/// bit for bit, and how many of them a lane pass computed (issue #362): the gradient-only node
+/// passes of the quadrature objective, as [`observation_nll_joint_gradient_hessians_at`] takes
+/// its second-order ones. The subject's stream is the same in every lane and each lane has its
+/// own random effects. A last group smaller than `lanes` runs at the smallest lane count that
+/// holds it, and a point on its own through the per-subject function.
+///
+/// The points are the per-subject function's wherever a pass of the subject would be
+/// ([`in_batches`]), and where no population-level lane pass of the region in force has built
+/// the columns (`prepared::columns_of`).
+pub fn observation_nll_joint_gradients_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    etas: &[&[f64]],
+    lanes: usize,
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> (Vec<Result<ObservationGradient>>, usize) {
+    // One frame per point, as the per-subject function makes one per call.
+    let frames: Vec<Option<FirstOrderFrame<'_>>> = etas
+        .iter()
+        .map(|eta| FirstOrderFrame::new(model, eta.len()).ok())
+        .collect();
+    let single = |at: usize| {
+        let pass = SubjectPass {
+            model,
+            subject,
+            eta: etas[at],
+        };
+        first_order_single(frames[at].as_ref(), &pass, generic_ode_solver)
+    };
+    let kernel_model = frames
+        .first()
+        .and_then(Option::as_ref)
+        .map(FirstOrderFrame::kernel_model);
+    let columns = (LANE_COUNTS.contains(&lanes) && etas.len() > 1)
+        .then(|| prepared::columns_of(subject))
+        .flatten()
+        .filter(|_| {
+            frames.iter().all(Option::is_some)
+                && kernel_model.is_some_and(|kernel_model| {
+                    let pass = SubjectPass {
+                        model: kernel_model,
+                        subject,
+                        eta: &[],
+                    };
+                    reaches_the_kernel_pass(&pass, "simulate_subject_with_sensitivities")
+                        && lane_capability(kernel_model).first_order_in_lanes
+                        && lane_form_for(kernel_model, subject).is_some()
+                })
+        });
+    let (Some((columns, column)), Some(kernel_model)) = (columns, kernel_model) else {
+        return ((0..etas.len()).map(single).collect(), 0);
+    };
+    let mut results = Vec::with_capacity(etas.len());
+    let mut in_lanes = 0;
+    for (start, group) in etas
+        .chunks(lanes)
+        .enumerate()
+        .map(|(g, group)| (g * lanes, group))
+    {
+        if group.len() == 1 {
+            results.push(single(start));
+            continue;
+        }
+        let width = LANE_COUNTS
+            .into_iter()
+            .find(|&width| width >= group.len())
+            .expect("a group holds at most the widest lane count");
+        let seats: Vec<LaneSeat<'_>> = group
+            .iter()
+            .map(|eta| LaneSeat {
+                model: kernel_model,
+                subject,
+                eta,
+                column,
+            })
+            .collect();
+        let group_frames: Vec<&FirstOrderFrame<'_>> = frames[start..start + group.len()]
+            .iter()
+            .map(|frame| frame.as_ref().expect("every point has a frame"))
+            .collect();
+        for pass in scored(
+            joint_first_order_in_lanes(width, &columns, &seats, generic_ode_solver),
+            &group_frames,
+            group,
+        ) {
+            in_lanes += usize::from(pass.in_lane);
+            results.push(pass.rows);
+        }
+    }
+    (results, in_lanes)
+}
+
+/// One lane group's first-order kernel pass at `lanes` lanes, one of [`LANE_COUNTS`].
+fn joint_first_order_in_lanes(
+    lanes: usize,
+    columns: &StreamColumns,
+    seats: &[LaneSeat<'_>],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Vec<SeatPass<Vec<FirstOrderRow>>> {
+    let per_subject =
+        |seat: &LaneSeat<'_>| first_order_lanes::per_subject(seat, generic_ode_solver);
+    match (lane_form(seats[0].model), lanes) {
+        (Some(LaneForm::OneCompartment), 2) => {
+            first_order_lanes::one_compartment_in_lanes::<2>(columns, seats, &per_subject)
+        }
+        (Some(LaneForm::OneCompartment), 4) => {
+            first_order_lanes::one_compartment_in_lanes::<4>(columns, seats, &per_subject)
+        }
+        (Some(LaneForm::OneCompartment), _) => {
+            first_order_lanes::one_compartment_in_lanes::<8>(columns, seats, &per_subject)
+        }
+        (Some(LaneForm::Mammillary), 2) => {
+            first_order_lanes::mammillary_in_lanes::<2>(columns, seats, &per_subject)
+        }
+        (Some(LaneForm::Mammillary), 4) => {
+            first_order_lanes::mammillary_in_lanes::<4>(columns, seats, &per_subject)
+        }
+        (Some(LaneForm::Mammillary), _) => {
+            first_order_lanes::mammillary_in_lanes::<8>(columns, seats, &per_subject)
+        }
+        (Some(LaneForm::BolusOnly), 2) => {
+            first_order_lanes::bolus_only_in_lanes::<2>(columns, seats, &per_subject)
+        }
+        (Some(LaneForm::BolusOnly), 4) => {
+            first_order_lanes::bolus_only_in_lanes::<4>(columns, seats, &per_subject)
+        }
+        (Some(LaneForm::BolusOnly), _) => {
+            first_order_lanes::bolus_only_in_lanes::<8>(columns, seats, &per_subject)
+        }
+        (Some(LaneForm::MatrixExponential), 2) => {
+            first_order_lanes::matrix_exponential_in_lanes::<2>(columns, seats, &per_subject)
+        }
+        (Some(LaneForm::MatrixExponential), 4) => {
+            first_order_lanes::matrix_exponential_in_lanes::<4>(columns, seats, &per_subject)
+        }
+        (Some(LaneForm::MatrixExponential), _) => {
+            first_order_lanes::matrix_exponential_in_lanes::<8>(columns, seats, &per_subject)
+        }
+        (None, _) => seats
+            .iter()
+            .map(|seat| SeatPass {
+                rows: per_subject(seat),
+                in_lane: false,
+            })
+            .collect(),
     }
 }
 
@@ -815,7 +1099,7 @@ pub fn joint_higher_order_sensitivities(
         subjects,
         passes,
         lanes,
-        |pass| pass.model.iov_lumped.is_empty(),
+        |_, pass| pass.model.iov_lumped.is_empty(),
         |_, pass| {
             simulate_subject_with_joint_derivatives_through_order_directed(
                 pass.model,
@@ -956,7 +1240,7 @@ pub fn conditional_nll_joint_derivatives<Out: Send>(
         subjects,
         passes,
         lanes,
-        |pass| {
+        |_, pass| {
             reaches_the_kernel_pass(pass, name) && ConditionalJoint::runs_on_the_model(pass.model)
         },
         |index, pass| {
@@ -1109,6 +1393,94 @@ mod tests {
         }
     }
 
+    /// The observation term and its joint gradient, bit for bit (a NaN is one value).
+    fn shown_first_order(result: &Result<(f64, Vec<f64>)>) -> Vec<String> {
+        let bits = |value: f64| {
+            if value.is_nan() {
+                f64::NAN.to_bits()
+            } else {
+                value.to_bits()
+            }
+        };
+        match result {
+            Err(error) => vec![format!("error: {error}")],
+            Ok((value, gradient)) => std::iter::once(*value)
+                .chain(gradient.iter().copied())
+                .map(|value| format!("{:016x}", bits(value)))
+                .collect(),
+        }
+    }
+
+    /// Issue #362: [`observation_nll_joint_gradients`] at every lane count and at 1, 2 and 8
+    /// threads against the per-subject function, and the number of passes a lane pass computed.
+    /// A kernel whose first-order passes run in lanes takes `expected_in_lanes`, where its
+    /// first-order width has a fixed-width carrier; every other kernel takes none.
+    fn check_first_order(
+        name: &str,
+        plan: &ExecutableModelPlan,
+        population: &SegmentedPopulation,
+        passes: &[SubjectPass<'_>],
+        expected_in_lanes: &dyn Fn(usize) -> bool,
+    ) {
+        let solver = GenericOdeSolverPolicy::default();
+        let single: Vec<Vec<String>> = passes
+            .iter()
+            .map(|pass| {
+                shown_first_order(&crate::observation_nll_joint_gradient(
+                    pass.model,
+                    pass.subject,
+                    pass.eta,
+                    solver,
+                ))
+            })
+            .collect();
+        let distinct: BTreeSet<&Vec<String>> = single.iter().collect();
+        assert!(distinct.len() > single.len() / 2, "{name}");
+        let laned = lane_capability(plan).first_order_in_lanes
+            && plan.fixed_parameter_ids.len() + plan.eta_dimension()
+                <= crate::carrier::FIRST_ORDER_FIXED_MAX;
+        for threads in [1, 2, 8] {
+            for lanes in [2, 4, 8] {
+                let batch = prepared::region(&population.subjects, Some(threads), || {
+                    observation_nll_joint_gradients(&population.subjects, passes, lanes, solver)
+                })
+                .unwrap();
+                // At eight threads a small population runs a pass per subject rather than leave a
+                // thread without a task (`width_that_leaves_no_thread_idle`).
+                let in_lanes_as_expected = if laned {
+                    expected_in_lanes(batch.in_lanes) || (threads == 8 && batch.in_lanes == 0)
+                } else {
+                    batch.in_lanes == 0
+                };
+                assert!(
+                    in_lanes_as_expected,
+                    "{name}: first order, {} in lanes at {lanes} lanes, {threads} threads",
+                    batch.in_lanes
+                );
+                for (subject, (batched, single)) in batch.results.iter().zip(&single).enumerate() {
+                    assert_eq!(
+                        &shown_first_order(batched),
+                        single,
+                        "{name}: first order, subject {subject}, {lanes} lanes, {threads} threads"
+                    );
+                }
+            }
+        }
+        // Not asked for lanes, or asked outside a region over the population.
+        for batch in [
+            prepared::region(&population.subjects, Some(2), || {
+                observation_nll_joint_gradients(&population.subjects, passes, 1, solver)
+            })
+            .unwrap(),
+            observation_nll_joint_gradients(&population.subjects, passes, 4, solver),
+        ] {
+            assert_eq!(batch.in_lanes, 0, "{name}: first order");
+            for (batched, single) in batch.results.iter().zip(&single) {
+                assert_eq!(&shown_first_order(batched), single, "{name}: first order");
+            }
+        }
+    }
+
     /// The batch at every lane count and thread count against the per-subject function, and the
     /// number of passes a lane pass computed at each lane count.
     fn check(
@@ -1215,6 +1587,20 @@ mod tests {
                 assert_eq!(&shown(batched), single, "{name}");
             }
         }
+
+        // The first-order carrier is a fixed-width one, which stores a literal as a seeded
+        // parameter is stored: where the second-order pass has a lane carrier the first-order
+        // pass takes what it takes, and elsewhere what the fourth-order pass takes.
+        let second_order_laned = plan.fixed_parameter_ids.len() + plan.eta_dimension()
+            <= crate::carrier::SECOND_ORDER_FIXED_MAX;
+        let expected_first_order = |in_lanes: usize| {
+            if second_order_laned {
+                in_lanes == expected_second_order_in_lanes
+            } else {
+                expected_in_lanes(in_lanes)
+            }
+        };
+        check_first_order(name, plan, population, &passes, &expected_first_order);
 
         // The fourth-order pass the same way, as the closures ask for it: to fourth order under
         // the Hessian grading, to third order, and with a fixed-effect direction column.

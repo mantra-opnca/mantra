@@ -32,6 +32,7 @@ mod switch_jumps;
 pub use dose_events::EventScopedValues;
 mod bolus_only_lanes;
 pub mod dense;
+mod first_order_lanes;
 mod generic_ode_exponential;
 pub mod group_chain_execution;
 pub mod group_diagnostics;
@@ -6523,110 +6524,159 @@ pub fn observation_nll_joint_gradient(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>)> {
-    const WHO: &str = "conditional_nll_joint_gradient";
-    reject_occasion_level_random_effects(model, WHO)?;
-    reject_unfolded_omega_reads(model, WHO)?;
-    reject_group_level_random_effects(model, WHO)?;
-    reject_non_subject_residual_effect_bindings(model, WHO)?;
-    telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::Joint);
-    let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_count();
-    let q = eta.len();
-    let n = p + r + q;
-    let chart = model.residual_chart_derivatives();
-    let shadow = model.with_structural_sigma_coordinates();
-    let structural_model = shadow.as_ref().map_or(model, |s| &s.plan);
-    let coords = structural_coordinates(
-        p,
-        r,
-        q,
-        shadow.as_ref().map_or(&[][..], |s| &s.residual_indices),
-    );
-    if shadow.is_some() {
-        reject_hidden_markov_with_structural_sigma(model, WHO)?;
-    }
+    let frame = FirstOrderFrame::new(model, eta.len())?;
     let sensitivities =
-        joint_first_order_sensitivities(structural_model, subject, eta, generic_ode_solver)?;
-    let mut observation_nll_val = 0.0;
-    let mut gradient = vec![0.0; n];
-    // An endpoint's residual at `eta` and its subject-level bindings are the same for each of its
-    // records: resolved on the endpoint's first record, not on every record (issue #341).
-    let mut endpoints: Vec<Option<FirstOrderEndpoint>> = Vec::new();
-    endpoints.resize_with(model.endpoints.len(), || None);
-    for sensitivity in &sensitivities {
-        let endpoint_idx = sensitivity.prediction.endpoint;
-        let endpoint = &model.endpoints[endpoint_idx];
-        if hidden_markov::is_hidden_markov(&endpoint.residual) {
-            continue;
-        }
-        let resolved = match &mut endpoints[endpoint_idx] {
-            Some(resolved) => resolved,
-            slot => slot.insert(FirstOrderEndpoint::resolve(model, endpoint_idx, eta)?),
-        };
-        let FirstOrderEndpoint {
-            residual,
-            bindings,
-            mult,
-        } = &*resolved;
-        let residual = residual.as_ref();
-        if state_likelihood::reads_state(&sensitivity.prediction) {
-            // The likelihood reads the state too (issue #197).
-            if !bindings.is_empty() {
-                return Err(state_and_binding_refusal());
-            }
-            let placement = state_likelihood::JointPlacement {
-                coords: &coords,
-                p,
-                residual_start: endpoint.residual_range.start,
-                r_local: endpoint.residual_range.len(),
-                charts: &chart,
-            };
-            if let Some(record_nll) = placement.add_first_order(
-                model,
-                &sensitivity.prediction,
-                residual,
-                &sensitivity.gradient,
-                &mut gradient,
-            )? {
-                observation_nll_val += record_nll;
-            }
-            continue;
-        }
-        let Some((record_nll, local_gradient, scale)) =
-            record_nll_joint_gradient(&sensitivity.prediction, residual)?
-        else {
-            continue;
-        };
-        observation_nll_val += record_nll;
-        let residual_start = endpoint.residual_range.start;
-        add_record_joint_gradient(
-            &mut gradient,
-            &RecordGradientTerms {
-                coords: &coords,
-                structural_gradient: &in_record_units(&sensitivity.gradient, scale),
-                local_gradient: &local_gradient,
-                p,
-                r,
-                residual_start,
-                mult,
-                chart: &chart,
-                bindings,
-                residual,
-            },
+        joint_first_order_sensitivities(frame.kernel_model(), subject, eta, generic_ode_solver)?;
+    frame.score(eta, &sensitivities)
+}
+
+/// What [`observation_nll_joint_gradient`] holds around a subject's kernel pass: the plan's
+/// refusals, made before the pass, the plan the pass runs on and the coordinates its gradient
+/// is placed in, and the scoring of its rows, which is where the per-subject function and a
+/// batch of passes taken in lanes ([`lane_passes::observation_nll_joint_gradients`], issue #362)
+/// meet. A row is scored by the same source whichever pass computed it.
+pub(crate) struct FirstOrderFrame<'a> {
+    model: &'a ExecutableModelPlan,
+    shadow: Option<mantra_model::StructuralSigmaCoordinates>,
+    p: usize,
+    r: usize,
+    q: usize,
+    chart: Vec<(f64, f64, f64, f64)>,
+    coords: Vec<usize>,
+}
+
+impl<'a> FirstOrderFrame<'a> {
+    /// The frame of a pass of `model` at random effects of dimension `q`, or the refusal the
+    /// per-subject function makes before its kernel pass.
+    pub(crate) fn new(model: &'a ExecutableModelPlan, q: usize) -> Result<Self> {
+        const WHO: &str = "conditional_nll_joint_gradient";
+        reject_occasion_level_random_effects(model, WHO)?;
+        reject_unfolded_omega_reads(model, WHO)?;
+        reject_group_level_random_effects(model, WHO)?;
+        reject_non_subject_residual_effect_bindings(model, WHO)?;
+        telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::Joint);
+        let p = model.fixed_parameter_ids.len();
+        let r = model.residual_parameter_count();
+        let chart = model.residual_chart_derivatives();
+        let shadow = model.with_structural_sigma_coordinates();
+        let coords = structural_coordinates(
+            p,
+            r,
+            q,
+            shadow.as_ref().map_or(&[][..], |s| &s.residual_indices),
         );
+        if shadow.is_some() {
+            reject_hidden_markov_with_structural_sigma(model, WHO)?;
+        }
+        Ok(Self {
+            model,
+            shadow,
+            p,
+            r,
+            q,
+            chart,
+            coords,
+        })
     }
-    let rows: Vec<(&Prediction, &[f64])> = sensitivities
-        .iter()
-        .map(|s| (&s.prediction, s.gradient.as_slice()))
-        .collect();
-    let (chain_nll, chain_gradient) = hidden_markov::joint_first_order(model, &rows, p, r, q)?;
-    observation_nll_val += chain_nll;
-    for i in 0..n {
-        gradient[i] += chain_gradient[i];
+
+    /// The plan the kernel pass runs on: the plan, or its copy with the structural sigma
+    /// coordinates (issue #97).
+    pub(crate) fn kernel_model(&self) -> &ExecutableModelPlan {
+        self.shadow.as_ref().map_or(self.model, |s| &s.plan)
     }
-    // A residual relation's dependent slot (issue #98) folds onto its source and auxiliary.
-    model.residual_fold().fold_gradient(&mut gradient, p);
-    Ok((observation_nll_val, gradient))
+
+    /// The observation term and its joint gradient from the kernel pass's rows.
+    pub(crate) fn score(
+        &self,
+        eta: &[f64],
+        sensitivities: &[JointFirstOrderRow],
+    ) -> Result<(f64, Vec<f64>)> {
+        let model = self.model;
+        let (p, r, q) = (self.p, self.r, self.q);
+        let n = p + r + q;
+        let chart = &self.chart;
+        let coords = &self.coords;
+        let mut observation_nll_val = 0.0;
+        let mut gradient = vec![0.0; n];
+        // An endpoint's residual at `eta` and its subject-level bindings are the same for each of its
+        // records: resolved on the endpoint's first record, not on every record (issue #341).
+        let mut endpoints: Vec<Option<FirstOrderEndpoint>> = Vec::new();
+        endpoints.resize_with(model.endpoints.len(), || None);
+        for sensitivity in sensitivities {
+            let endpoint_idx = sensitivity.prediction.endpoint;
+            let endpoint = &model.endpoints[endpoint_idx];
+            if hidden_markov::is_hidden_markov(&endpoint.residual) {
+                continue;
+            }
+            let resolved = match &mut endpoints[endpoint_idx] {
+                Some(resolved) => resolved,
+                slot => slot.insert(FirstOrderEndpoint::resolve(model, endpoint_idx, eta)?),
+            };
+            let FirstOrderEndpoint {
+                residual,
+                bindings,
+                mult,
+            } = &*resolved;
+            let residual = residual.as_ref();
+            if state_likelihood::reads_state(&sensitivity.prediction) {
+                // The likelihood reads the state too (issue #197).
+                if !bindings.is_empty() {
+                    return Err(state_and_binding_refusal());
+                }
+                let placement = state_likelihood::JointPlacement {
+                    coords,
+                    p,
+                    residual_start: endpoint.residual_range.start,
+                    r_local: endpoint.residual_range.len(),
+                    charts: chart,
+                };
+                if let Some(record_nll) = placement.add_first_order(
+                    model,
+                    &sensitivity.prediction,
+                    residual,
+                    &sensitivity.gradient,
+                    &mut gradient,
+                )? {
+                    observation_nll_val += record_nll;
+                }
+                continue;
+            }
+            let Some((record_nll, local_gradient, scale)) =
+                record_nll_joint_gradient(&sensitivity.prediction, residual)?
+            else {
+                continue;
+            };
+            observation_nll_val += record_nll;
+            let residual_start = endpoint.residual_range.start;
+            add_record_joint_gradient(
+                &mut gradient,
+                &RecordGradientTerms {
+                    coords,
+                    structural_gradient: &in_record_units(&sensitivity.gradient, scale),
+                    local_gradient: &local_gradient,
+                    p,
+                    r,
+                    residual_start,
+                    mult,
+                    chart,
+                    bindings,
+                    residual,
+                },
+            );
+        }
+        let rows: Vec<(&Prediction, &[f64])> = sensitivities
+            .iter()
+            .map(|s| (&s.prediction, s.gradient.as_slice()))
+            .collect();
+        let (chain_nll, chain_gradient) = hidden_markov::joint_first_order(model, &rows, p, r, q)?;
+        observation_nll_val += chain_nll;
+        for i in 0..n {
+            gradient[i] += chain_gradient[i];
+        }
+        // A residual relation's dependent slot (issue #98) folds onto its source and auxiliary.
+        model.residual_fold().fold_gradient(&mut gradient, p);
+        Ok((observation_nll_val, gradient))
+    }
 }
 
 /// What [`observation_nll_joint_gradient`] reads of one endpoint for each of its records: its
@@ -6668,16 +6718,16 @@ impl<'a> FirstOrderEndpoint<'a> {
 
 /// A prediction with its first-order gradient in the joint `[fixed_log; eta]` coordinate (the
 /// layout [`hidden_markov::JointRow`] and the joint second-order sensitivities use).
-struct JointFirstOrderRow {
-    prediction: Prediction,
-    gradient: Vec<f64>,
+pub(crate) struct JointFirstOrderRow {
+    pub(crate) prediction: Prediction,
+    pub(crate) gradient: Vec<f64>,
 }
 
 /// First-order joint `[fixed_log; eta]` sensitivities of every prediction, dispatching on the
 /// plan as `simulate_subject_with_joint_second_order_sensitivities` does: a plan with
 /// `iov_lumped` declarations takes the masked first-order pass, every other plan the kernels' own
 /// first-order sensitivities.
-fn joint_first_order_sensitivities(
+pub(crate) fn joint_first_order_sensitivities(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
@@ -14038,6 +14088,64 @@ mod tests {
                             &shown(&laned.rows),
                             scalar,
                             "{name}: {seeding:?}, {} lanes",
+                            $lanes
+                        );
+                    }
+                )*};
+            }
+            at_lanes!(1, 2, 4, 8);
+        }
+
+        // The same subjects through the first-order pass (issue #362), in lanes of the
+        // fixed-width first-order carrier.
+        {
+            use crate::first_order_lanes::{self, FirstOrderRow};
+            let shown_first = |result: &Result<Vec<FirstOrderRow>>| match result {
+                Err(error) => vec![format!("error: {error}")],
+                Ok(rows) => rows
+                    .iter()
+                    .map(|(prediction, gradient)| {
+                        let entries: Vec<u64> = std::iter::once(prediction.prediction)
+                            .chain(gradient.iter().copied())
+                            .map(bits)
+                            .collect();
+                        format!("{prediction:?} {entries:?}")
+                    })
+                    .collect(),
+            };
+            let per_subject = |seat: &LaneSeat<'_>| {
+                first_order_lanes::per_subject(seat, GenericOdeSolverPolicy::default())
+            };
+            let scalar: Vec<Vec<String>> = seats
+                .iter()
+                .map(|seat| shown_first(&per_subject(seat)))
+                .collect();
+            assert!(scalar[4][0].contains("infusion stop exceeds active rate"));
+            let distinct: BTreeSet<&Vec<String>> = scalar.iter().collect();
+            assert_eq!(distinct.len(), scalar.len());
+            macro_rules! at_lanes {
+                ($($lanes:literal),*) => {$(
+                    let laned: Vec<_> = seats
+                        .chunks($lanes)
+                        .flat_map(|group| {
+                            first_order_lanes::one_compartment_in_lanes::<$lanes>(
+                                &columns,
+                                group,
+                                &per_subject,
+                            )
+                        })
+                        .collect();
+                    assert_eq!(
+                        laned.iter().map(|pass| pass.in_lane).collect::<Vec<_>>(),
+                        [true, true, true, true, false, false, true],
+                        "first order, {} lanes",
+                        $lanes
+                    );
+                    for ((laned, scalar), (name, _)) in laned.iter().zip(&scalar).zip(&subjects) {
+                        assert_eq!(
+                            &shown_first(&laned.rows),
+                            scalar,
+                            "{name}: first order, {} lanes",
                             $lanes
                         );
                     }

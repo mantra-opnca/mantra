@@ -249,6 +249,13 @@ mod tests {
                     (columns, group, max_order, policy, direction, per_subject)
                 )
             },
+            first_order_in_lanes: &|lanes, columns, group, per_subject| {
+                at_lane_count!(
+                    lanes,
+                    crate::first_order_lanes::mammillary_in_lanes,
+                    (columns, group, per_subject)
+                )
+            },
         }
     }
 

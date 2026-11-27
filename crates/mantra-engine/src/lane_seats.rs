@@ -224,7 +224,8 @@ pub(crate) fn seats_in_lanes<Seeds, Shape: PartialEq, Rows>(
 #[cfg(test)]
 pub(crate) mod conformance {
     use super::{LaneSeat, SeatPass};
-    use crate::carrier::{SecondOrderPrediction, SECOND_ORDER_FIXED_MAX};
+    use crate::carrier::{SecondOrderPrediction, FIRST_ORDER_FIXED_MAX, SECOND_ORDER_FIXED_MAX};
+    use crate::first_order_lanes::{self, FirstOrderRow};
     use crate::prepared::{PreparedPopulation, RecordKind, StreamColumns};
     use crate::second_order_pass::SecondOrderSeeding;
     use crate::{
@@ -259,6 +260,13 @@ pub(crate) mod conformance {
             HigherOrder<'_>,
             &dyn Fn(&LaneSeat<'_>) -> Result<HigherOrderRows>,
         ) -> Vec<SeatPass<HigherOrderRows>>,
+        /// The first-order lane pass (issue #362), with the per-subject pass as its fallback.
+        pub first_order_in_lanes: &'a dyn Fn(
+            usize,
+            &StreamColumns,
+            &[LaneSeat<'_>],
+            &dyn Fn(&LaneSeat<'_>) -> Result<Vec<FirstOrderRow>>,
+        ) -> Vec<SeatPass<Vec<FirstOrderRow>>>,
     }
 
     /// `function::<L>(arguments)` for the lane count `lanes` holds at run time.
@@ -298,6 +306,22 @@ pub(crate) mod conformance {
                         .map(bits)
                         .collect();
                     format!("{:?} {entries:?}", row.prediction)
+                })
+                .collect(),
+        }
+    }
+
+    fn shown_first(result: &Result<Vec<FirstOrderRow>>) -> Vec<String> {
+        match result {
+            Err(error) => vec![format!("error: {error}")],
+            Ok(rows) => rows
+                .iter()
+                .map(|(prediction, gradient)| {
+                    let entries: Vec<u64> = std::iter::once(prediction.prediction)
+                        .chain(gradient.iter().copied())
+                        .map(bits)
+                        .collect();
+                    format!("{prediction:?} {entries:?}")
                 })
                 .collect(),
         }
@@ -461,6 +485,44 @@ pub(crate) mod conformance {
                         "{name}, {listed}: {seeding:?}, {lanes} lanes"
                     );
                 }
+            }
+        }
+
+        // The first-order pass in the joint coordinate (issue #362): a pass wider than the widest
+        // fixed-width first-order carrier has no lane carrier.
+        let per_subject = |seat: &LaneSeat<'_>| {
+            first_order_lanes::per_subject(seat, GenericOdeSolverPolicy::default())
+        };
+        let scalar: Vec<Vec<String>> = seats
+            .iter()
+            .map(|seat| shown_first(&per_subject(seat)))
+            .collect();
+        assert!(scalar[error.0][0].contains(error.1), "{name}: first order");
+        let distinct: BTreeSet<&Vec<String>> = scalar.iter().collect();
+        assert_eq!(distinct.len(), scalar.len(), "{name}: first order");
+        let width = plan.fixed_parameter_ids.len() + plan.eta_dimension();
+        let expected: Vec<bool> = in_lane
+            .iter()
+            .map(|&laned| laned && width <= FIRST_ORDER_FIXED_MAX)
+            .collect();
+        for lanes in [1, 2, 4, 8] {
+            let laned: Vec<_> = seats
+                .chunks(lanes)
+                .flat_map(|group| {
+                    (passes.first_order_in_lanes)(lanes, &columns, group, &per_subject)
+                })
+                .collect();
+            assert_eq!(
+                laned.iter().map(|pass| pass.in_lane).collect::<Vec<_>>(),
+                expected,
+                "{name}: first order, {lanes} lanes"
+            );
+            for ((laned, scalar), (listed, _)) in laned.iter().zip(&scalar).zip(subjects) {
+                assert_eq!(
+                    &shown_first(&laned.rows),
+                    scalar,
+                    "{name}, {listed}: first order, {lanes} lanes"
+                );
             }
         }
 
