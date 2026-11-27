@@ -1,0 +1,57 @@
+{
+ "schema_version": "mantra.population-prior/v1alpha1",
+ "factors": [
+  {
+   "kind": "scalar",
+   "parameter": "CL",
+   "measure": "natural",
+   "family": {
+    "kind": "lognormal",
+    "mu": 1.3862943611198906,
+    "sigma": 0.3
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "V",
+   "measure": "natural",
+   "family": {
+    "kind": "lognormal",
+    "mu": 2.995732273553991,
+    "sigma": 0.3
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "SIGMA_PROP",
+   "measure": "natural",
+   "family": {
+    "kind": "lognormal",
+    "mu": -2.3025850929940455,
+    "sigma": 0.3
+   }
+  },
+  {
+   "kind": "inverse_wishart",
+   "block": "IIV",
+   "effects": [
+    "ETA_CL",
+    "ETA_V"
+   ],
+   "input": {
+    "convention": "mode",
+    "matrix": [
+     [
+      0.1,
+      0.0
+     ],
+     [
+      0.0,
+      0.1
+     ]
+    ],
+    "df": 10.0
+   }
+  }
+ ]
+}

@@ -355,6 +355,9 @@
    "class": "heavy",
    "external": "the FeRx harness (nightly Rust, native nlopt)"
   },
+  "first-order-cost": {
+   "class": "record"
+  },
   "first-order-gaussian": {
    "class": "core"
   },

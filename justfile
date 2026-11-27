@@ -1206,6 +1206,12 @@ posterior-stan:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/posterior_stan.py .
     python3 validation/scripts/render_posterior_stan.py .
 
+# Issue #341, on demand: the general first-order evaluation path's cost at each stage listed in
+# validation/first_order_cost/stages.json, every stage's commit built in a worktree under target/ and
+# measured by this tree's `first_order_gradient_cost` example in one sitting, single-threaded.
+first-order-cost:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/first_order_cost.py . run
+
 # Issue #304, on demand: every proposal policy over ten seeds on both nonlinear fixtures, every seed in the
 # denominators; writes validation/importance_em/reports/recovery.json and assets/recovery.png. The evidence
 # gate GA chooses the default proposal policy from. Estimated half an hour.

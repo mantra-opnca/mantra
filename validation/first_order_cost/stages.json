@@ -1,0 +1,9 @@
+{
+ "stages": [
+  {
+   "label": "baseline",
+   "revision": "ee0afc1a0876047296902698969390496f50f697",
+   "change": "before issue #341 (after b51c217d's value-only plan update)"
+  }
+ ]
+}
