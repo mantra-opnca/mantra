@@ -61,6 +61,8 @@ def worktree(root, revision):
     path = root / WORKTREE
     if path.exists():
         sh(["git", "checkout", "-q", "-f", "--detach", revision], path)
+        # What a previous stage's patch added (an untracked file) goes too.
+        sh(["git", "clean", "-fdq"], path)
     else:
         sh(["git", "worktree", "add", "-q", "--detach", str(path), revision], root)
     return path

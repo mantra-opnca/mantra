@@ -25,7 +25,7 @@ workloads; the renderer fails otherwise. Every-commit evidence is the allocation
 `crates/mantra-fit/tests/first_order_allocations.rs` fails when one sampler gradient on the
 calibration posterior makes more heap allocations than the landed stages left.
 
-On demand: `just on-demand first-order-cost` (it builds each stage; about four minutes a stage).
+On demand: `just on-demand first-order-cost` (it builds each stage: about 45 minutes for the ten).
 Stan's reference is its median wall time per gradient over the Stan comparison's twenty datasets
 (`validation/posterior_stan/`). That is a whole CmdStan run divided by its gradients, warm-up and
 output included, so it is an upper bound on what one of Stan's gradients costs.
