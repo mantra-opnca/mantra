@@ -18,10 +18,15 @@ subject on the large-scale cohort, and a hash of every output's bits; every stag
 same bits, since #341 changes the cost of the path and never its results. Writes
 `reports/first_order_cost.json` and `assets/first_order_cost.{png,svg}`; the README is rendered by
 `render_first_order_cost.py`.
+
+A stage may instead be a parked experiment: a commit, a patch under the layer (`patch`) applied on
+top of it, and the inline capacity of the patch's derivative storage (`inline`), so a negative
+result is measured beside the stages that landed, by the same instrument.
 """
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -61,12 +66,20 @@ def worktree(root, revision):
     return path
 
 
-def measure(root, revision):
+def measure(root, stage):
     import os
 
-    tree = worktree(root, revision)
+    tree = worktree(root, stage["revision"])
     example = f"crates/mantra-fit/examples/{EXAMPLE}.rs"
     (tree / example).write_bytes((root / example).read_bytes())
+    if stage.get("patch"):
+        # A parked experiment: the stage's commit with the patch applied and its inline capacity set.
+        sh(["git", "apply", str(root / LAYER / stage["patch"])], tree)
+        if "inline" in stage:
+            path = tree / "crates/mantra-model/src/derivatives.rs"
+            text = re.sub(r"pub const INLINE: usize = \d+;", f"pub const INLINE: usize = {stage['inline']};",
+                          path.read_text())
+            path.write_bytes(text.encode())
     env = dict(os.environ, CARGO_TARGET_DIR=str(root / TARGET))
     sh(["cargo", "build", "-q", "--release", "-p", "mantra-fit", "--example", EXAMPLE], tree, env=env)
     binary = root / TARGET / "release" / "examples" / EXAMPLE
@@ -145,7 +158,7 @@ def main():
     stages = []
     for stage in plan["stages"]:
         print(f"{stage['label']}: {stage['revision'][:10]}", file=sys.stderr)
-        stages.append({**stage, "result": measure(root, stage["revision"])})
+        stages.append({**stage, "result": measure(root, stage)})
     report = {"schema": "mantra.first-order-cost/v1alpha1", "issue": 341, "threads": 1,
               "stan": stan_reference(root), "stages": stages}
     evidence_provenance.stamp(report, root)

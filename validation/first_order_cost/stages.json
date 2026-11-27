@@ -4,6 +4,44 @@
    "label": "baseline",
    "revision": "ee0afc1a0876047296902698969390496f50f697",
    "change": "before issue #341 (after b51c217d's value-only plan update)"
+  },
+  {
+   "label": "covariates bound",
+   "revision": "391738af9593ca9042618d584901c15bc893c4e2",
+   "change": "the sampler's gradient path binds each subject's covariates (a correctness fix; no cost change expected)"
+  },
+  {
+   "label": "structural caches",
+   "revision": "bce82f34885436f4485d754dbd328336949c84db",
+   "change": "direction 1 and the first-order-only wins: data reads and residual ids kept across value updates, no per-record Hessian, one residual and gradient vector per endpoint and record"
+  },
+  {
+   "label": "inline K=4 (parked)",
+   "revision": "bce82f34885436f4485d754dbd328336949c84db",
+   "patch": "experiments/inline_forward_value.patch",
+   "inline": 4,
+   "change": "direction 3, parked: ForwardValue derivatives inline up to 4 entries, on top of the structural caches"
+  },
+  {
+   "label": "inline K=6 (parked)",
+   "revision": "bce82f34885436f4485d754dbd328336949c84db",
+   "patch": "experiments/inline_forward_value.patch",
+   "inline": 6,
+   "change": "direction 3, parked: ForwardValue derivatives inline up to 6 entries, on top of the structural caches"
+  },
+  {
+   "label": "inline K=8 (parked)",
+   "revision": "bce82f34885436f4485d754dbd328336949c84db",
+   "patch": "experiments/inline_forward_value.patch",
+   "inline": 8,
+   "change": "direction 3, parked: ForwardValue derivatives inline up to 8 entries, on top of the structural caches"
+  },
+  {
+   "label": "inline K=16 (parked)",
+   "revision": "bce82f34885436f4485d754dbd328336949c84db",
+   "patch": "experiments/inline_forward_value.patch",
+   "inline": 16,
+   "change": "direction 3, parked: ForwardValue derivatives inline up to 16 entries, on top of the structural caches"
   }
  ]
 }
