@@ -406,3 +406,77 @@ where
         .map(|(read, seat)| read.map(|read| rows(seat, read)))
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::carrier::FIRST_ORDER_FIXED_MAX;
+    use crate::prepared::PreparedPopulation;
+    use mantra_model::load_model_package;
+
+    /// Issue #362: a pass wider than the widest fixed-width first-order carrier has no lane
+    /// carrier, and every seat is the per-subject pass's. The plan is the multi-route fixture with
+    /// ten more fixed parameters, which no expression reads and which widen the pass.
+    #[test]
+    fn a_pass_wider_than_the_widest_carrier_is_the_per_subject_pass() {
+        let mut package: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../fixtures/one_compartment_multi_route.model.json"
+        ))
+        .unwrap();
+        let parameters = package["scientific_model"]["parameters"]
+            .as_array_mut()
+            .unwrap();
+        let first = parameters[0].clone();
+        for i in 0..10 {
+            let mut padding = first.clone();
+            padding["id"] = serde_json::json!(format!("PAD{i}"));
+            parameters.push(padding);
+        }
+        let plan = load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        assert!(plan.fixed_parameter_ids.len() + plan.eta_dimension() > FIRST_ORDER_FIXED_MAX);
+        let population = mantra_data::compile_event_document(
+            &mantra_data::load_event_document(include_bytes!(
+                "../../../fixtures/one_compartment_multi_route.events.json"
+            ))
+            .unwrap()
+            .document,
+        )
+        .unwrap();
+        let prepared = PreparedPopulation::new(&population.subjects);
+        let columns = prepared.lowered_columns().unwrap();
+        let eta = vec![0.05; plan.eta_dimension()];
+        let seats: Vec<LaneSeat<'_>> = population
+            .subjects
+            .iter()
+            .enumerate()
+            .map(|(column, subject)| LaneSeat {
+                model: &plan,
+                subject,
+                eta: &eta,
+                column,
+            })
+            .collect();
+        assert!(seats.len() > 1);
+        // Control: the width is what keeps them out: each seat is otherwise one a lane takes.
+        for seat in &seats {
+            assert!(one_compartment_lane_eligible(seat.model, seat.subject));
+            assert!(dose_events::styles::first_order(seat.model, seat.eta).is_none());
+        }
+        let solver = GenericOdeSolverPolicy::default();
+        let fallback = |seat: &LaneSeat<'_>| per_subject(seat, solver);
+        let shown = |rows: &Result<Vec<FirstOrderRow>>| format!("{rows:?}");
+        for group in seats.chunks(2) {
+            for (pass, seat) in one_compartment_in_lanes::<2>(&columns, group, &fallback)
+                .iter()
+                .zip(group)
+            {
+                assert!(!pass.in_lane);
+                assert_eq!(shown(&pass.rows), shown(&per_subject(seat, solver)));
+            }
+        }
+    }
+}

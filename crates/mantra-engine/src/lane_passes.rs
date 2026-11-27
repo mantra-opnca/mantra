@@ -803,50 +803,44 @@ fn joint_first_order_in_lanes(
 ) -> Vec<SeatPass<Vec<FirstOrderRow>>> {
     let per_subject =
         |seat: &LaneSeat<'_>| first_order_lanes::per_subject(seat, generic_ode_solver);
-    match (lane_form(seats[0].model), lanes) {
-        (Some(LaneForm::OneCompartment), 2) => {
+    let form = lane_form(seats[0].model).expect("a lane group's kernel has a lane form");
+    match (form, lanes) {
+        (LaneForm::OneCompartment, 2) => {
             first_order_lanes::one_compartment_in_lanes::<2>(columns, seats, &per_subject)
         }
-        (Some(LaneForm::OneCompartment), 4) => {
+        (LaneForm::OneCompartment, 4) => {
             first_order_lanes::one_compartment_in_lanes::<4>(columns, seats, &per_subject)
         }
-        (Some(LaneForm::OneCompartment), _) => {
+        (LaneForm::OneCompartment, _) => {
             first_order_lanes::one_compartment_in_lanes::<8>(columns, seats, &per_subject)
         }
-        (Some(LaneForm::Mammillary), 2) => {
+        (LaneForm::Mammillary, 2) => {
             first_order_lanes::mammillary_in_lanes::<2>(columns, seats, &per_subject)
         }
-        (Some(LaneForm::Mammillary), 4) => {
+        (LaneForm::Mammillary, 4) => {
             first_order_lanes::mammillary_in_lanes::<4>(columns, seats, &per_subject)
         }
-        (Some(LaneForm::Mammillary), _) => {
+        (LaneForm::Mammillary, _) => {
             first_order_lanes::mammillary_in_lanes::<8>(columns, seats, &per_subject)
         }
-        (Some(LaneForm::BolusOnly), 2) => {
+        (LaneForm::BolusOnly, 2) => {
             first_order_lanes::bolus_only_in_lanes::<2>(columns, seats, &per_subject)
         }
-        (Some(LaneForm::BolusOnly), 4) => {
+        (LaneForm::BolusOnly, 4) => {
             first_order_lanes::bolus_only_in_lanes::<4>(columns, seats, &per_subject)
         }
-        (Some(LaneForm::BolusOnly), _) => {
+        (LaneForm::BolusOnly, _) => {
             first_order_lanes::bolus_only_in_lanes::<8>(columns, seats, &per_subject)
         }
-        (Some(LaneForm::MatrixExponential), 2) => {
+        (LaneForm::MatrixExponential, 2) => {
             first_order_lanes::matrix_exponential_in_lanes::<2>(columns, seats, &per_subject)
         }
-        (Some(LaneForm::MatrixExponential), 4) => {
+        (LaneForm::MatrixExponential, 4) => {
             first_order_lanes::matrix_exponential_in_lanes::<4>(columns, seats, &per_subject)
         }
-        (Some(LaneForm::MatrixExponential), _) => {
+        (LaneForm::MatrixExponential, _) => {
             first_order_lanes::matrix_exponential_in_lanes::<8>(columns, seats, &per_subject)
         }
-        (None, _) => seats
-            .iter()
-            .map(|seat| SeatPass {
-                rows: per_subject(seat),
-                in_lane: false,
-            })
-            .collect(),
     }
 }
 
@@ -2453,6 +2447,76 @@ mod tests {
             // Some subjects share lane passes and some do not: neither all nor none.
             &|in_lanes| 0 < in_lanes && in_lanes < subjects,
         );
+    }
+
+    /// Issue #362: a pass the per-subject first-order function refuses before its kernel pass
+    /// (here a plan with group-level random effects) is refused the same way in a batch and among
+    /// one subject's points, and none is taken in lanes.
+    #[test]
+    fn a_first_order_pass_the_per_subject_function_refuses_is_refused_the_same() {
+        let (plan, population) = fixture!(
+            "fixtures/one_compartment_iv_bolus_group_iov.model.json",
+            "fixtures/one_compartment_iv_bolus_group_iov.events.json"
+        );
+        let solver = GenericOdeSolverPolicy::default();
+        let (plans, etas) = bound(&plan, &population);
+        let passes: Vec<SubjectPass<'_>> = population
+            .subjects
+            .iter()
+            .zip(&plans)
+            .zip(&etas)
+            .map(|((subject, model), eta)| SubjectPass {
+                model,
+                subject,
+                eta,
+            })
+            .collect();
+        assert!(passes.len() > 1);
+        let single: Vec<Vec<String>> = passes
+            .iter()
+            .map(|pass| {
+                shown_first_order(&crate::observation_nll_joint_gradient(
+                    pass.model,
+                    pass.subject,
+                    pass.eta,
+                    solver,
+                ))
+            })
+            .collect();
+        // Control: every pass is refused.
+        assert!(single.iter().all(|shown| shown[0].starts_with("error")));
+        let batch = prepared::region(&population.subjects, Some(1), || {
+            observation_nll_joint_gradients(&population.subjects, &passes, 2, solver)
+        })
+        .unwrap();
+        assert_eq!(batch.in_lanes, 0);
+        for (batched, single) in batch.results.iter().zip(&single) {
+            assert_eq!(&shown_first_order(batched), single);
+        }
+        let points: Vec<&[f64]> = etas.iter().map(Vec::as_slice).collect();
+        let (results, in_lanes) = prepared::region(&population.subjects, Some(1), || {
+            build_columns(&population.subjects);
+            observation_nll_joint_gradients_at(
+                &plans[0],
+                &population.subjects[0],
+                &points,
+                2,
+                solver,
+            )
+        })
+        .unwrap();
+        assert_eq!(in_lanes, 0);
+        for (result, eta) in results.iter().zip(&etas) {
+            assert_eq!(
+                shown_first_order(result),
+                shown_first_order(&crate::observation_nll_joint_gradient(
+                    &plans[0],
+                    &population.subjects[0],
+                    eta,
+                    solver,
+                ))
+            );
+        }
     }
 
     #[test]

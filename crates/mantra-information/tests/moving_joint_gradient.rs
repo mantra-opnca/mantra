@@ -176,3 +176,145 @@ fn a_frem_plan_is_refused_by_name() {
     .unwrap_err();
     assert!(error.to_string().contains("FREM"), "{error}");
 }
+
+/// Issue #362: the batch a posterior sampler takes at a state is each subject's per-subject
+/// gradient to the bit, its error included, with the engine passes in lanes or not: subjects in
+/// lanes (the oral fixture at several dose levels), a subject the engine refuses among others in
+/// lanes, and
+/// a FREM plan, refused before any engine pass.
+#[test]
+fn the_batch_is_each_subjects_gradient_to_the_bit() {
+    use mantra_information::subjects_moving_joint_gradients_at;
+    let solver = GenericOdeSolverPolicy::default();
+    let bits =
+        |result: &mantra_types::Result<mantra_information::SubjectJointGradient>| match result {
+            Err(error) => format!("error: {error}"),
+            Ok(term) => format!(
+                "{:016x} {:?} {:?}",
+                term.conditional_nll.to_bits(),
+                term.theta_gradient
+                    .iter()
+                    .map(|v| v.to_bits())
+                    .collect::<Vec<_>>(),
+                term.latent_gradient
+                    .iter()
+                    .map(|v| v.to_bits())
+                    .collect::<Vec<_>>()
+            ),
+        };
+    let check = |label: &str,
+                 plan: &ExecutableModelPlan,
+                 population: &mantra_data::SegmentedPopulation,
+                 laned: bool| {
+        let basis = MovingBasis::for_omega(plan).unwrap();
+        let k = basis.latent_dimension();
+        let ws: Vec<Vec<f64>> = (0..population.subjects.len())
+            .map(|s| {
+                (0..k)
+                    .map(|j| 0.4 * math::sin(0.9 * (j + 3 * s) as f64 + 0.2))
+                    .collect()
+            })
+            .collect();
+        let ws: Vec<&[f64]> = ws.iter().map(Vec::as_slice).collect();
+        let single: Vec<String> = population
+            .subjects
+            .iter()
+            .zip(&ws)
+            .map(|(subject, w)| {
+                bits(&subject_moving_joint_gradient_at(
+                    plan, subject, w, &basis, solver,
+                ))
+            })
+            .collect();
+        let mut in_lanes = 0;
+        for (lanes, threads) in [(1, 1), (2, 1), (4, 2), (8, 8)] {
+            let (results, offered, taken) =
+                mantra_engine::prepared::region(&population.subjects, Some(threads), || {
+                    subjects_moving_joint_gradients_at(
+                        plan,
+                        &population.subjects,
+                        &ws,
+                        &basis,
+                        lanes,
+                        solver,
+                    )
+                })
+                .unwrap();
+            assert!(taken <= offered && offered <= population.subjects.len());
+            in_lanes += taken;
+            let batched: Vec<String> = results.iter().map(bits).collect();
+            assert_eq!(batched, single, "{label}: {lanes} lanes, {threads} threads");
+        }
+        // Outside a region over the population every pass is per subject.
+        let (results, _, taken) =
+            subjects_moving_joint_gradients_at(plan, &population.subjects, &ws, &basis, 2, solver);
+        assert_eq!(taken, 0, "{label}");
+        assert_eq!(
+            results.iter().map(bits).collect::<Vec<_>>(),
+            single,
+            "{label}"
+        );
+        assert_eq!(in_lanes > 0, laned, "{label}");
+        single
+    };
+
+    // The oral fixture's two subjects at four dose levels: eight subjects of two lengths.
+    let mut document = load_event_document(include_bytes!(
+        "../../../fixtures/one_compartment_oral.events.json"
+    ))
+    .unwrap()
+    .document;
+    let once = std::mem::take(&mut document.records);
+    for copy in 0..4 {
+        for record in &once {
+            let mut record = record.clone();
+            record.subject = mantra_types::SubjectId(format!("{}-{copy}", record.subject.0));
+            record.source_row = document.records.len();
+            if let mantra_data::EventKind::Dose {
+                amount: Some(amount),
+                ..
+            } = &mut record.event
+            {
+                *amount *= 1.0 + 0.2 * copy as f64;
+            }
+            document.records.push(record);
+        }
+    }
+    let population = compile_event_document(&document).unwrap();
+    let plan = moved(&compile(include_bytes!(
+        "../../../fixtures/one_compartment_oral.model.json"
+    )));
+    let shown = check("oral", &plan, &population, true);
+    assert!(shown.iter().all(|shown| !shown.starts_with("error")));
+
+    // A subject the engine refuses, among subjects it does not.
+    let plan = compile(include_bytes!(
+        "../../../validation/error-handling/fixtures/oral_lognormal.model.json"
+    ));
+    let population = compile_event_document(
+        &load_event_document(include_bytes!(
+            "../../../validation/error-handling/fixtures/mixed_population.events.json"
+        ))
+        .unwrap()
+        .document,
+    )
+    .unwrap();
+    let shown = check("a failing subject", &plan, &population, true);
+    assert!(shown.iter().any(|shown| shown.starts_with("error")));
+    assert!(shown.iter().any(|shown| !shown.starts_with("error")));
+
+    // A FREM plan: every subject refused before its engine pass.
+    let plan = compile(include_bytes!(
+        "../../../fixtures/frem/one_compartment_oral_frem.model.json"
+    ));
+    let population = compile_event_document(
+        &load_event_document(include_bytes!(
+            "../../../fixtures/frem/one_compartment_oral_frem.events.json"
+        ))
+        .unwrap()
+        .document,
+    )
+    .unwrap();
+    let shown = check("FREM", &plan, &population, false);
+    assert!(shown.iter().all(|shown| shown.contains("FREM")));
+}
