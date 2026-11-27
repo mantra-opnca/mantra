@@ -33,6 +33,13 @@ statistic (`crates/mantra-plot/src/contour.rs`) and the renderer to an oracle wr
   sampled at least three CSS pixels inside a band, or on the field, must be the oracle's colour.
 - **Refusals.** Scattered points, a vertex without a value under the default rule, a diverging palette
   without its midpoint and a level outside the limits are refused by name.
+- **Aspect and colour-bar labels (issue #360).** The radial fixtures (`circle`, `nested`) declare an
+  equal aspect. The study reads the grid's extent on the page and requires a unit of x to be drawn as
+  long as a unit of y within 0.5%, and each closed paraboloid ring's SVG path to be as wide as it is
+  tall within 1%. The figures that declare none are measured too, to show what the declaration
+  changes. On every figure, each level inside the limits must be labelled on the colour bar: the
+  saddle's two levels, 6 pixels apart on the bar, are moved apart and each joined to its tick by a
+  leader.
 
 The terminal's refusal of every contour view, the tile view's byte identity and the statistic's unit
 cases (both saddle outcomes, the exact-level rule, nonuniform and transformed scales, row order) are in
@@ -59,10 +66,14 @@ python3 validation/scripts/verify_contours.py .   # what this page states, again
 | Serialized band pieces simple and counterclockwise | 5215 / 5215 |
 | SVG band fills in the palette's colours and in band order | 13 / 13 |
 | Field gradient stops checked against the oracle's bilinear colour (largest channel difference) | 36,511 stops, 1 |
-| PNG pixels sampled inside bands and fields (largest channel difference) | 8,440 samples, 2 |
+| PNG pixels sampled inside bands and fields (largest channel difference) | 8,382 samples, 2 |
+| Levels labelled on their colour bar (labels moved apart and joined to their ticks) | 95 / 95 (2 figures with leaders) |
+| Equal aspect declared: a unit of x drawn as a unit of y (largest departure of the ratio from 1) | 4 figures, 3.4e-05 |
+| Equal aspect declared: each closed paraboloid ring's width to height | 1.0000 to 1.0001 |
+| No aspect declared: a unit of x to a unit of y on the page (for contrast) | 0.76 to 1.66 |
 | Renders the same bytes twice (SVG and PNG) | 58 / 58 |
 | Refusals named | 4 / 4 |
-| MANTRA revision | `5db5723bc6` |
+| MANTRA revision | a working tree based at `5bb8214cfb` with uncommitted changes to the code |
 <!-- summary:end -->
 
 ## Fixtures
@@ -224,13 +235,13 @@ counted as degenerate in its record.
 | Figure | View | Grid | Masked cells | Figure bytes | SVG / PNG bytes | Bar ticks | Extension marks | Gradient stops checked | PNG samples |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|
 | `plane.contours` | `contours` | 11 x 9 | 0 | 16,243 | 14,202 / 111,158 | 5 | 0 |  |  |
-| `circle.filled` | `filled_contours` | 21 x 21 | 0 | 291,128 | 39,713 / 70,209 | 3 | 0 |  | 457 (max 0) |
-| `circle.contours` | `contours` | 21 x 21 | 0 | 55,615 | 15,394 / 114,718 | 3 | 0 |  |  |
-| `circle.gradient` | `gradient_contours` | 21 x 21 | 0 | 57,502 | 481,864 / 209,330 | 3 | 0 | 7375 | 425 (max 2) |
+| `circle.filled` | `filled_contours` | 21 x 21 | 0 | 291,149 | 39,076 / 63,905 | 3 | 0 |  | 433 (max 0) |
+| `circle.contours` | `contours` | 21 x 21 | 0 | 55,636 | 14,917 / 95,614 | 3 | 0 |  |  |
+| `circle.gradient` | `gradient_contours` | 21 x 21 | 0 | 57,523 | 488,770 / 173,830 | 3 | 0 | 7375 | 409 (max 2) |
 | `reversed.filled` | `filled_contours` | 21 x 21 | 0 | 291,175 | 39,744 / 70,600 | 3 | 0 |  | 457 (max 0) |
 | `reversed.gradient` | `gradient_contours` | 21 x 21 | 0 | 57,549 | 481,889 / 210,017 | 3 | 0 | 7375 | 425 (max 2) |
-| `saddle.contours` | `contours` | 4 x 4 | 0 | 7,518 | 11,562 / 76,595 | 2 | 0 |  |  |
-| `saddle.filled` | `filled_contours` | 4 x 4 | 0 | 17,142 | 8,537 / 57,767 | 2 | 0 |  | 493 (max 0) |
+| `saddle.contours` | `contours` | 4 x 4 | 0 | 7,518 | 11,940 / 77,563 | 2 | 0 |  |  |
+| `saddle.filled` | `filled_contours` | 4 x 4 | 0 | 17,142 | 8,915 / 58,975 | 2 | 0 |  | 493 (max 0) |
 | `nonuniform.contours` | `contours` | 6 x 5 | 0 | 9,609 | 12,294 / 94,718 | 3 | 0 |  |  |
 | `nonuniform.filled` | `filled_contours` | 6 x 5 | 0 | 27,556 | 10,160 / 61,293 | 3 | 0 |  | 486 (max 0) |
 | `exact.contours` | `contours` | 5 x 5 | 0 | 6,518 | 10,676 / 88,525 | 2 | 0 |  |  |
@@ -238,7 +249,7 @@ counted as degenerate in its record.
 | `degenerate.contours` | `contours` | 5 x 3 | 0 | 6,253 | 11,323 / 44,551 | 2 | 0 |  |  |
 | `degenerate.filled` | `filled_contours` | 5 x 3 | 0 | 9,219 | 7,472 / 42,878 | 2 | 0 |  | 483 (max 0) |
 | `disconnected.filled` | `filled_contours` | 21 x 21 | 0 | 332,720 | 41,780 / 70,025 | 2 | 0 |  | 453 (max 0) |
-| `nested.filled` | `filled_contours` | 37 x 37 | 0 | 1,042,818 | 108,797 / 85,116 | 2 | 0 |  | 435 (max 0) |
+| `nested.filled` | `filled_contours` | 37 x 37 | 0 | 1,042,839 | 108,440 / 78,042 | 2 | 0 |  | 417 (max 0) |
 | `transformed.gradient` | `gradient_contours` | 13 x 13 | 0 | 24,978 | 333,000 / 202,571 | 5 | 0 | 4425 | 462 (max 1) |
 | `transformed.filled` | `filled_contours` | 13 x 13 | 0 | 109,959 | 19,490 / 61,372 | 5 | 0 |  | 462 (max 0) |
 | `masked.filled` | `filled_contours` | 17 x 17 | 12 | 186,228 | 30,468 / 72,073 | 3 | 0 |  | 425 (max 0) |

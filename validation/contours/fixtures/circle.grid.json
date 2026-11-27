@@ -2213,17 +2213,20 @@
   {
    "id": "circle.filled",
    "view": "filled_contours",
-   "levels": "0.2,0.45,0.8"
+   "levels": "0.2,0.45,0.8",
+   "aspect": "equal"
   },
   {
    "id": "circle.contours",
    "view": "contours",
-   "levels": "0.2,0.45,0.8"
+   "levels": "0.2,0.45,0.8",
+   "aspect": "equal"
   },
   {
    "id": "circle.gradient",
    "view": "gradient_contours",
-   "levels": "0.2,0.45,0.8"
+   "levels": "0.2,0.45,0.8",
+   "aspect": "equal"
   }
  ],
  "expect": {

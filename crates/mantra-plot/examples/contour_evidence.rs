@@ -11,7 +11,7 @@
 //! refusals, so the study can hold the figure to its row order.
 
 use mantra_plot::contour::{grid_figure, ContourRequest, LevelRule, MissingPolicy, SurfaceView};
-use mantra_plot::{OutOfRange, PaletteKind, Scale, Transform};
+use mantra_plot::{Aspect, OutOfRange, PaletteKind, Scale, Transform};
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -110,6 +110,15 @@ fn main() {
                     view_of(spec["view"].as_str().expect("view")),
                     &request(spec),
                 )
+                .map(|mut figure| {
+                    // A view may declare its panel's aspect (issue #360).
+                    match spec["aspect"].as_str() {
+                        Some("equal") => figure.aspect = Some(Aspect::Equal),
+                        Some(other) => panic!("{id}: unknown aspect {other}"),
+                        None => {}
+                    }
+                    figure
+                })
             };
             match (build(&vertices), build(&permuted)) {
                 (Ok(figure), Ok(again)) => {

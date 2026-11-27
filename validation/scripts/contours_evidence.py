@@ -82,10 +82,11 @@ def fixtures():
                                                        "0.6": [1, 0], "0.75": [1, 0]}},
     })
     circle = lin(-1.0, 1.0, 21)
+    # The radial fixtures declare an equal aspect (issue #360): their rings are drawn as circles.
     circle_views = [
-        {"id": "circle.filled", "view": "filled_contours", "levels": "0.2,0.45,0.8"},
-        {"id": "circle.contours", "view": "contours", "levels": "0.2,0.45,0.8"},
-        {"id": "circle.gradient", "view": "gradient_contours", "levels": "0.2,0.45,0.8"},
+        {"id": "circle.filled", "view": "filled_contours", "levels": "0.2,0.45,0.8", "aspect": "equal"},
+        {"id": "circle.contours", "view": "contours", "levels": "0.2,0.45,0.8", "aspect": "equal"},
+        {"id": "circle.gradient", "view": "gradient_contours", "levels": "0.2,0.45,0.8", "aspect": "equal"},
     ]
     out.append({
         "name": "circle", "title": "A paraboloid: closed rings",
@@ -160,7 +161,7 @@ def fixtures():
         "name": "nested", "title": "Concentric waves: nested rings and holes",
         "description": "f = cos(2 pi r) on [-1.1, 1.1]^2: discs, annuli and the square's corners alternate",
         "vertices": vertices(n, n, lambda x, y: math.cos(2.0 * math.pi * math.hypot(x, y))),
-        "views": [{"id": "nested.filled", "view": "filled_contours", "levels": "-0.5,0.5"}],
+        "views": [{"id": "nested.filled", "view": "filled_contours", "levels": "-0.5,0.5", "aspect": "equal"}],
         "expect": {"bands": [[5, 1], [6, 2], [2, 1]]},
     })
     t = lin(0.0, 1.5, 13)
@@ -727,9 +728,55 @@ def check_figure(fixture, view, figure, theme, svg_bytes, png_path, failures):
     want_ext = 2 if figure["fill"].get("out_of_range") == "extend" else 0
     if len(ext) != want_ext:
         failures.append(f"{fid}: {len(ext)} extension marks, the rule `{figure['fill'].get('out_of_range')}` gives {want_ext}")
+    # Every level inside the limits labelled on the colour bar (issue #360): moved apart and
+    # joined to its tick by a leader where two are close, never dropped while the bar holds them.
+    legend = next(g for g in root.iter(f"{SVG_NS}g") if g.get("id") == "legend")
+    shown = []
+    for t in legend.iter(f"{SVG_NS}text"):
+        try:
+            shown.append(float((t.text or "").replace("\u2212", "-")))
+        except ValueError:
+            pass
+    labelled = [lv for lv in inside if any(abs(v - lv) <= 1e-6 * max(1.0, abs(lv)) for v in shown)]
+    leaders = [e for e in legend.iter() if e.get("data-leader") is not None]
+    rec["colour_bar_labels"] = {"levels": len(inside), "labelled": len(labelled), "leaders": len(leaders)}
+    if len(labelled) != len(inside):
+        failures.append(f"{fid}: the colour bar labels {len(labelled)} of its {len(inside)} levels")
+    if leaders and len(leaders) != len(inside):
+        failures.append(f"{fid}: {len(leaders)} leaders for {len(inside)} labels moved apart")
 
     # The field: every gradient stop the oracle's bilinear colour on its strip's centre line.
     box = grid_box(root, figure)
+    # The aspect (issue #360): a declared equal aspect draws a unit of x as long as a unit of y,
+    # read from the grid's extent on the page and, for lines alone, from each closed ring's.
+    declared = figure.get("aspect") == "equal"
+    aspect = {"declared": declared}
+    if box is not None:
+        px_x = (box[1] - box[0]) / (xs[-1] - xs[0])
+        px_y = (box[3] - box[2]) / (ys[-1] - ys[0])
+        aspect["grid_unit_ratio"] = px_x / px_y
+    rings = []
+    g = svg_layer(root, "isolines")
+    if g is not None:
+        for q in g.iter(f"{SVG_NS}path"):
+            if q.get("data-casing") is not None:
+                continue
+            pts = parse_path_points(q.get("d"))
+            closed = (q.get("d") or "").rstrip().endswith("Z") or (len(pts) > 3 and math.dist(pts[0], pts[-1]) < 0.02)
+            if closed:
+                w = max(p[0] for p in pts) - min(p[0] for p in pts)
+                h = max(p[1] for p in pts) - min(p[1] for p in pts)
+                rings.append(w / h)
+    if rings and fixture["name"] == "circle":
+        aspect["ring_width_to_height"] = [min(rings), max(rings)]
+    rec["aspect"] = aspect
+    if declared:
+        ratio = aspect.get("grid_unit_ratio")
+        if ratio is not None and abs(ratio - 1.0) > 0.005:
+            failures.append(f"{fid}: a unit of x is drawn {ratio:.4f} times a unit of y under an equal aspect")
+        if fixture["name"] == "circle" and "isolines" in layers:
+            if not rings or max(abs(r - 1.0) for r in rings) > 0.01:
+                failures.append(f"{fid}: the rings' widths to heights are {rings}, not 1 within 1%")
     if "field" in layers:
         g = svg_layer(root, "field")
         rects = {r.get("fill")[5:-1]: r for r in g.iter(f"{SVG_NS}rect")}

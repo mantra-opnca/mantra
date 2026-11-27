@@ -6853,7 +6853,8 @@
   {
    "id": "nested.filled",
    "view": "filled_contours",
-   "levels": "-0.5,0.5"
+   "levels": "-0.5,0.5",
+   "aspect": "equal"
   }
  ],
  "expect": {

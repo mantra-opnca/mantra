@@ -33,6 +33,8 @@ def summary_block(report):
     fields = [f for f in figs if "field" in f]
     pngs = [f for f in figs if "png" in f]
     pieces = [f["pieces"] for f in bands]
+    declared = [f for f in figs if f["aspect"]["declared"]]
+    square_free = [f for f in figs if not f["aspect"]["declared"] and "grid_unit_ratio" in f["aspect"]]
     rows = [
         ["Analytical fixtures", str(len(report["fixtures"]))],
         ["Figures built (views of the fixtures)", str(len(figs))],
@@ -50,6 +52,16 @@ def summary_block(report):
          f"{sum(f['field']['stops_checked'] for f in fields):,} stops, {max(f['field']['max_channel_difference'] for f in fields)}"],
         ["PNG pixels sampled inside bands and fields (largest channel difference)",
          f"{sum(f['png']['samples'] for f in pngs):,} samples, {max(f['png']['max_channel_difference'] for f in pngs)}"],
+        ["Levels labelled on their colour bar (labels moved apart and joined to their ticks)",
+         f"{sum(f['colour_bar_labels']['labelled'] for f in figs)} / {sum(f['colour_bar_labels']['levels'] for f in figs)}"
+         f" ({sum(1 for f in figs if f['colour_bar_labels']['leaders'])} figures with leaders)"],
+        ["Equal aspect declared: a unit of x drawn as a unit of y (largest departure of the ratio from 1)",
+         f"{len(declared)} figures, {max(abs(f['aspect']['grid_unit_ratio'] - 1) for f in declared if 'grid_unit_ratio' in f['aspect']):.1e}"],
+        ["Equal aspect declared: each closed paraboloid ring's width to height",
+         f"{min(r for f in declared for r in f['aspect'].get('ring_width_to_height', [])):.4f} to "
+         f"{max(r for f in declared for r in f['aspect'].get('ring_width_to_height', [])):.4f}"],
+        ["No aspect declared: a unit of x to a unit of y on the page (for contrast)",
+         f"{min(f['aspect']['grid_unit_ratio'] for f in square_free):.2f} to {max(f['aspect']['grid_unit_ratio'] for f in square_free):.2f}"],
         ["Renders the same bytes twice (SVG and PNG)",
          f"{sum(r['identical_on_rerun'] for f in figs for r in f['renders'].values())} / {2 * len(figs)}"],
         ["Refusals named", f"{count(report['refusals'], 'refused_by_name')} / {len(report['refusals'])}"],

@@ -51,6 +51,22 @@ def main():
             check(f["png"]["samples"] >= 20, f"{fid}: PNG sampled")
         if "same_statistic_as" in f:
             check(f["same_statistic_as"]["equal"], f"{fid}: the reversed axes give the same statistic")
+    # Issue #360: every level labelled on its colour bar; a declared equal aspect held.
+    for f in figs:
+        bar = f["colour_bar_labels"]
+        check(bar["labelled"] == bar["levels"], f"{f['id']}: every level labelled on the colour bar")
+        a = f["aspect"]
+        if a["declared"] and "grid_unit_ratio" in a:
+            check(abs(a["grid_unit_ratio"] - 1.0) <= 0.005, f"{f['id']}: a unit of x as long as a unit of y")
+        if a["declared"] and "ring_width_to_height" in a:
+            lo, hi = a["ring_width_to_height"]
+            check(abs(lo - 1.0) <= 0.01 and abs(hi - 1.0) <= 0.01, f"{f['id']}: rings as wide as tall")
+    declared = {f["id"] for f in figs if f["aspect"]["declared"]}
+    check(declared == {"circle.filled", "circle.contours", "circle.gradient", "nested.filled"},
+          f"the radial fixtures declare an equal aspect: {sorted(declared)}")
+    saddle_filled = next(f for f in figs if f["id"] == "saddle.filled")
+    check(saddle_filled["colour_bar_labels"]["leaders"] == 2,
+          "the saddle's two close levels moved apart, each joined to its tick")
     names = {f["fixture"] for f in figs}
     for wanted in ["plane", "circle", "reversed", "saddle", "nonuniform", "exact", "degenerate", "disconnected",
                    "nested", "transformed", "masked", "boundary", "diverging", "extended"]:
