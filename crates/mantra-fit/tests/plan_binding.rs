@@ -216,7 +216,6 @@ fn a_value_only_update_keeps_what_the_body_reads() {
         "../../../validation/basic/fixtures/simple_covariate.model.json"
     ));
     assert!(plan.values_reach_three_fields());
-    assert!(plan.uses_covariates());
     let fixed: Vec<f64> = plan
         .free_fixed_coordinates()
         .iter()
@@ -227,16 +226,27 @@ fn a_value_only_update_keeps_what_the_body_reads() {
         .iter()
         .map(|v| v - 0.1)
         .collect();
+    // Updates from a plan nothing has asked yet, as a sampler's base plan is: the first one
+    // scans the body it starts from, and no update's new body scans again.
     let (moved, counts) = counted(|| {
-        let moved = plan
-            .with_free_population_values(&fixed, &residual, None)
-            .unwrap();
-        assert!(moved.uses_covariates());
-        assert_eq!(moved.covariate_ids(), plan.covariate_ids());
-        moved
+        let mut moved = None;
+        for step in 0..4 {
+            let shift = 0.01 * step as f64;
+            let fixed: Vec<f64> = fixed.iter().map(|v| v + shift).collect();
+            let next = plan
+                .with_free_population_values(&fixed, &residual, None)
+                .unwrap();
+            assert!(next.uses_covariates());
+            moved = Some(next);
+        }
+        moved.unwrap()
     });
-    assert_eq!(counts.plan_value_updates, 1);
-    assert_eq!(counts.plan_data_read_scans, 0, "{counts:?}");
+    assert_eq!(counts.plan_value_updates, 4);
+    assert_eq!(counts.plan_data_read_scans, 1, "{counts:?}");
+    assert_eq!(moved.covariate_ids(), plan.covariate_ids());
+    let moved = plan
+        .with_free_population_values(&fixed, &residual, None)
+        .unwrap();
     // The moved plan is the recompiled one, and its reads are the same.
     let recompiled = plan
         .with_free_fixed_coordinates(&fixed)

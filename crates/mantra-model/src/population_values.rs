@@ -64,6 +64,11 @@ impl ExecutableModelPlan {
             .ok_or_else(|| MantraError::Validation("model has no subject-level block".into()))?;
         validate_block_covariance(block, true)?;
         crate::count_plan(crate::PlanCount::ValueUpdate, &crate::PLAN_VALUE_UPDATES);
+        // What the body's structure gives is worked out here once, on the body every update starts
+        // from, so each update's new body carries it (issue #341).
+        self.data_reads();
+        self.residual_parameter_id_slice();
+        self.individual_tape();
         let mut body = self.shared.body.clone();
         body.omega = block.covariance.clone();
         for endpoint in &mut body.endpoints {

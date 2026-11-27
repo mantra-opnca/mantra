@@ -5,6 +5,7 @@ mod affine_state;
 pub mod binary_scale;
 pub mod clock_switches;
 pub mod clocks;
+mod individual_tape;
 pub mod scaled;
 pub use affine_state::{
     AffineStateAnalysis, AffineStateForm, AffineStateSummary, NotAffine, NotAffineReason,
@@ -5439,6 +5440,33 @@ pub struct IndividualValues<T> {
     pub absorption_rate: Option<T>,
 }
 
+/// `values`, refused where the clearance or volume, or the absorption rate, is not positive and
+/// finite: the one check every evaluation of the one-compartment kernel's individual values ends
+/// with.
+fn checked_individual_values<T: DualNumber>(
+    values: IndividualValues<T>,
+) -> Result<IndividualValues<T>> {
+    if !values.clearance.value().is_finite()
+        || values.clearance.value() <= 0.0
+        || !values.volume.value().is_finite()
+        || values.volume.value() <= 0.0
+    {
+        return Err(MantraError::Numerical(
+            "individual clearance and volume must be positive and finite".into(),
+        ));
+    }
+    if values
+        .absorption_rate
+        .as_ref()
+        .is_some_and(|value| !value.value().is_finite() || value.value() <= 0.0)
+    {
+        return Err(MantraError::Numerical(
+            "individual absorption rate must be positive and finite".into(),
+        ));
+    }
+    Ok(values)
+}
+
 /// How a joint `[fixed_log; eta]` `HigherOrderDual` carrier is seeded.
 ///
 /// `policy` picks which `d3`/`d4` slots are retained. `fixed_direction`, when present, has one
@@ -6076,6 +6104,9 @@ struct Derived {
     /// [`ExecutableModelPlan::residual_parameter_ids`], a function of the endpoints' likelihoods
     /// and the residual relations alone (issue #341).
     residual_ids: std::sync::OnceLock<std::sync::Arc<[SemanticId]>>,
+    /// The one-compartment kernel's individual parameters on a tape (issue #341,
+    /// `individual_tape.rs`), from the expressions alone; `None` where they do not lower.
+    individual_tape: std::sync::OnceLock<Option<std::sync::Arc<individual_tape::IndividualTape>>>,
     levelled: std::sync::RwLock<LevelledBodies>,
     /// The Cholesky factors of the body's prior covariances (issue #278).
     prior_factors: prior_factors::PriorFactorCache,
@@ -6092,6 +6123,9 @@ impl Derived {
         }
         if let Some(ids) = self.residual_ids.get() {
             let _ = carried.residual_ids.set(std::sync::Arc::clone(ids));
+        }
+        if let Some(tape) = self.individual_tape.get() {
+            let _ = carried.individual_tape.set(tape.clone());
         }
         carried
     }
@@ -7422,6 +7456,15 @@ was supplied to resolve it against",
         })
     }
 
+    /// [`individual_tape::IndividualTape`] for this body, lowered the first time it is asked.
+    fn individual_tape(&self) -> Option<&individual_tape::IndividualTape> {
+        self.shared
+            .derived
+            .individual_tape
+            .get_or_init(|| individual_tape::IndividualTape::build(self).map(std::sync::Arc::new))
+            .as_deref()
+    }
+
     /// The number of [`Self::residual_parameter_ids`], with nothing copied.
     pub fn residual_parameter_count(&self) -> usize {
         self.residual_parameter_id_slice().len()
@@ -8268,24 +8311,7 @@ continuously between events",
                 )
             })
             .transpose()?;
-        if !clearance.value().is_finite()
-            || clearance.value() <= 0.0
-            || !volume.value().is_finite()
-            || volume.value() <= 0.0
-        {
-            return Err(MantraError::Numerical(
-                "individual clearance and volume must be positive and finite".into(),
-            ));
-        }
-        if absorption_rate
-            .as_ref()
-            .is_some_and(|value| !value.value().is_finite() || value.value() <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "individual absorption rate must be positive and finite".into(),
-            ));
-        }
-        Ok(IndividualValues {
+        checked_individual_values(IndividualValues {
             clearance,
             volume,
             absorption_rate,
@@ -9055,6 +9081,24 @@ changes within the subject, so the instant would move with it (issue #303)",
         eta: &[f64],
     ) -> Result<IndividualValues<ForwardValue>> {
         self.individual_values_eta_dimension_check(eta)?;
+        if let Some(values) = self
+            .individual_tape()
+            .map(|tape| tape.evaluate(self, eta))
+            .transpose()?
+            .flatten()
+        {
+            return checked_individual_values(values);
+        }
+        self.differentiated_individual_values_by_tree_walk(eta)
+    }
+
+    /// [`Self::differentiated_individual_values`] by walking each expression over seed maps
+    /// keyed by name: what runs where the slot path does not (`individual_tape.rs`), and what
+    /// that path is held to.
+    pub(crate) fn differentiated_individual_values_by_tree_walk(
+        &self,
+        eta: &[f64],
+    ) -> Result<IndividualValues<ForwardValue>> {
         let (mut fixed, random) = self.seed_fixed_and_random(eta);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
