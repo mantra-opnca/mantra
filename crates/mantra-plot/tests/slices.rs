@@ -569,3 +569,44 @@ fn a_geometry_report_s_spectrum_names_its_information_and_its_probes_are_panels(
         Some(mantra_plot::ColorScale::Discrete { label, levels })
             if label == "direction" && levels.len() == 2));
 }
+
+#[test]
+fn an_equal_aspect_is_declared_on_a_surface_over_two_coordinates_of_one_chart_only() {
+    use mantra_plot::contour::{ContourRequest, SurfaceView};
+    use mantra_plot::slices::{declare_equal_aspect, exploration_surface};
+    use mantra_plot::Aspect;
+    let (grid, grid_points) = surface(false);
+    let request = ContourRequest::default();
+    for view in [SurfaceView::Tiles, SurfaceView::FilledContours] {
+        let mut figure = exploration_surface(&grid, &grid_points, view, &request).unwrap();
+        let before = figure.digest();
+        declare_equal_aspect(&mut figure, &grid).unwrap();
+        assert_eq!(figure.aspect, Some(Aspect::Equal));
+        assert_ne!(figure.digest(), before);
+        assert!(
+            figure.problems(&[]).is_empty(),
+            "{:?}",
+            figure.problems(&[])
+        );
+        assert!(figure
+            .notes
+            .iter()
+            .any(|n| n.starts_with("equal aspect, as requested:") && n.contains("`log_positive`")));
+    }
+    // Two charts: no common unit to hold.
+    let mut other = grid.clone();
+    other.axes[1].chart = "declared_domain_chart".into();
+    let mut figure =
+        exploration_surface(&other, &grid_points, SurfaceView::Tiles, &request).unwrap();
+    let e = declare_equal_aspect(&mut figure, &other).unwrap_err();
+    assert!(
+        e.contains("different charts (`log_positive` and `declared_domain_chart`)"),
+        "{e}"
+    );
+    assert_eq!(figure.aspect, None);
+    // One coordinate: a curve against the objective.
+    let (one, one_points) = typed(report(), &points());
+    let mut curve = exploration_slice(&one, &one_points).unwrap();
+    let e = declare_equal_aspect(&mut curve, &one).unwrap_err();
+    assert!(e.contains("this exploration scanned 1"), "{e}");
+}

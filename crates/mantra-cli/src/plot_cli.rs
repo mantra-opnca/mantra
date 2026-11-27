@@ -176,6 +176,13 @@ impl From<SurfaceViewArg> for plot::contour::SurfaceView {
     }
 }
 
+/// A declared proportion between a panel's axes (issue #360).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum AspectArg {
+    /// A unit of x drawn as long as a unit of y: the two axes must be on one chart.
+    Equal,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum ValueTransformArg {
     Linear,
@@ -615,6 +622,10 @@ pub enum PlotCommand {
         /// The gradient view's strip height in CSS pixels (default 1).
         #[arg(long)]
         strip_height: Option<f64>,
+        /// A surface's panel proportioned so a unit of each axis is drawn the same length; both
+        /// axes must be on one chart (default: each axis sized to its space).
+        #[arg(long, value_enum)]
+        aspect: Option<AspectArg>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1716,6 +1727,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             out_of_range,
             contour_missing,
             strip_height,
+            aspect,
             output,
         } => {
             let contour = ContourArgs {
@@ -1752,6 +1764,9 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 if view != SurfaceViewArg::Tiles {
                     bail!("a geometry report's profile probes are curves: a contour view is of a surface exploration over two coordinates");
                 }
+                if aspect.is_some() {
+                    bail!("--aspect is of a surface exploration over two coordinates; a geometry report's profile probes are curves");
+                }
                 let report: mantra_api::geometry::GeometryReport =
                     serde_json::from_slice(&read.bytes).with_context(|| {
                         format!("{} is not a geometry report", source.display())
@@ -1782,8 +1797,14 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 }
                 let (_, rows) = mantra_api::explore::parse_point_stream(&text)
                     .map_err(|e| anyhow!("{}: {e}", table.display()))?;
-                plot::slices::exploration_surface(&report, &rows, view.into(), &request)
-                    .map_err(anyhow::Error::msg)?
+                let mut figure =
+                    plot::slices::exploration_surface(&report, &rows, view.into(), &request)
+                        .map_err(anyhow::Error::msg)?;
+                if let Some(AspectArg::Equal) = aspect {
+                    plot::slices::declare_equal_aspect(&mut figure, &report)
+                        .map_err(|e| anyhow!("--aspect equal: {e}"))?;
+                }
+                figure
             };
             stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;

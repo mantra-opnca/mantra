@@ -356,6 +356,40 @@ pub fn exploration_surface(
     Ok(figure)
 }
 
+/// Declares an equal aspect on a surface built by [`exploration_surface`] (issue #360,
+/// `mantra plot slice --aspect equal`): a unit of one axis's chart coordinate drawn as long as a
+/// unit of the other's. The report records each axis's chart but no unit, so the two axes must be
+/// on one chart, and the figure says that the equality is the request's.
+pub fn declare_equal_aspect(figure: &mut Figure, report: &ExplorationReport) -> Result<(), String> {
+    let [a, b] = report.axes.as_slice() else {
+        return Err(format!(
+            "an equal aspect is of a surface over two coordinates; this exploration scanned {}",
+            report.axes.len()
+        ));
+    };
+    if a.chart != b.chart {
+        return Err(format!(
+            "an equal aspect draws a unit of {} as long as a unit of {}; they are on different charts (`{}` and `{}`)",
+            a.coordinate, b.coordinate, a.chart, b.chart
+        ));
+    }
+    figure.aspect = Some(crate::Aspect::Equal);
+    let problems = figure.problems(&[]);
+    if !problems.is_empty() {
+        figure.aspect = None;
+        return Err(problems
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("; "));
+    }
+    figure.notes.push(format!(
+        "equal aspect, as requested: a unit of {} and a unit of {} on the `{}` chart are drawn the same length",
+        a.coordinate, b.coordinate, a.chart
+    ));
+    Ok(())
+}
+
 /// A geometry report's profile probes: per weak eigendirection a panel (or one panel, the
 /// directions in their own colours) of the profiled objective's change from the evaluation point
 /// against the chart distance along the unit eigenvector, beside the declared information's

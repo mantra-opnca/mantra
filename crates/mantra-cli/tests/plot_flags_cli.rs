@@ -1,5 +1,6 @@
 //! The plot command's options and refusals, end to end through the binary: every contour option of
-//! `plot slice` recorded on the figure it sets (issue #351) or refused by name, a non-time x of an
+//! `plot slice` recorded on the figure it sets (issue #351) or refused by name, its equal aspect
+//! declared (issue #360), a non-time x of an
 //! observation–prediction profile drawn as points or as a path in time order and refused where it
 //! is not monotone (issue #327), and each source that is not what its schema says refused naming
 //! the file.
@@ -138,6 +139,22 @@ fn each_contour_option_is_recorded_on_the_figure_it_sets() {
     let field = &gradient["layers"][0]["geom"];
     assert_eq!(field["kind"], "field");
     assert_eq!(field["strip_height"], 3.0);
+
+    // An equal aspect is recorded on the figure, with the note saying it is the request's
+    // (issue #360), on the tile view as on a contour view.
+    for view in ["tiles", "filled-contours"] {
+        let equal = ok(&["plot", "slice", &b, "--view", view, "--aspect", "equal"]);
+        assert_eq!(equal["aspect"], "equal", "{view}");
+        assert!(
+            equal["notes"].as_array().unwrap().iter().any(|n| n
+                .as_str()
+                .unwrap()
+                .starts_with("equal aspect, as requested:")),
+            "{view}"
+        );
+    }
+    let free = ok(&["plot", "slice", &b, "--view", "tiles"]);
+    assert!(free.get("aspect").is_none());
 
     // A transform the values cannot take is refused at the first value outside it.
     let error = refused(&[
@@ -395,6 +412,10 @@ fn a_source_that_is_not_what_its_schema_says_is_refused_naming_the_file() {
             vec!["slice", &geometry, "--points", "points.ndjson"],
             "--points is a surface exploration's point table; a geometry report holds its probes"
                 .into(),
+        ),
+        (
+            vec!["slice", &geometry, "--aspect", "equal"],
+            "--aspect is of a surface exploration over two coordinates; a geometry report's profile probes are curves".into(),
         ),
     ] {
         let mut full = vec!["plot"];
