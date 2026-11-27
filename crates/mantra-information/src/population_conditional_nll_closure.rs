@@ -1765,6 +1765,17 @@ pub fn subject_moving_joint_gradient_at(
                 .into(),
         ));
     }
+    // The subject's covariates are bound here, as every other reader of a subject's observation
+    // term binds them (issue #341: this path did not, and a covariate model's gradient failed on
+    // its first covariate leaf); a no-op, with no clone, for a plan that reads none.
+    let bound;
+    let model =
+        if let Some(plan) = mantra_engine::covariates::bind_subject_covariates(model, subject)? {
+            bound = plan;
+            &bound
+        } else {
+            model
+        };
     let theta_count = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
     let eta = basis.eta(w);
     let (value, gradient) =

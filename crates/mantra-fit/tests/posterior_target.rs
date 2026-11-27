@@ -116,6 +116,73 @@ fn nuts_chains_on_the_posterior_are_the_same_bits_at_every_thread_count() {
     assert_ne!(one[0].draws, one[1].draws);
 }
 
+/// A plan that reads a time-invariant covariate (`CL * WT / 70`): the gradient pass binds each
+/// subject's covariates as the value pass does (issue #341). Before, it bound none, and every
+/// gradient failed on the first covariate leaf, so NUTS could not sample such a model.
+#[test]
+fn a_covariate_model_has_the_gradient_of_its_potential() {
+    let plan = load_model_package(include_bytes!(
+        "../../../validation/basic/fixtures/simple_covariate.model.json"
+    ))
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let population = compile_event_document(
+        &load_event_document(include_bytes!(
+            "../../../validation/basic/fixtures/simple_covariate.events.json"
+        ))
+        .unwrap()
+        .document,
+    )
+    .unwrap();
+    let document = prior(json!([
+        {"kind": "scalar", "parameter": "CL", "measure": "natural",
+         "family": {"kind": "lognormal", "mu": 1.0, "sigma": 0.5}},
+        {"kind": "scalar", "parameter": "V", "measure": "natural",
+         "family": {"kind": "lognormal", "mu": 3.0, "sigma": 0.5}},
+        {"kind": "scalar", "parameter": "SIGMA_ADD", "measure": "natural",
+         "family": {"kind": "lognormal", "mu": -2.0, "sigma": 0.8}},
+        {"kind": "inverse_wishart", "block": "IIV", "effects": ["ETA_CL"],
+         "input": {"convention": "mode", "matrix": [[0.1]], "df": 5.0}}
+    ]));
+    let policy = RuntimePolicy::default();
+    let target = PosteriorTarget::new(&plan, &population, &policy, &document, "nuts").unwrap();
+    let x = state(&target);
+    let with_gradient = target.potential_with_gradient(&x).unwrap();
+    let value = target.potential(&x).unwrap().total();
+    assert!(
+        (with_gradient.parts.total() - value).abs() <= 1e-10 * value.abs(),
+        "{} vs {value}",
+        with_gradient.parts.total()
+    );
+    let h = 1e-5;
+    for i in 0..x.len() {
+        let at = |delta: f64| {
+            let mut y = x.clone();
+            y[i] += delta;
+            target.potential(&y).unwrap().total()
+        };
+        let fd = (at(h) - at(-h)) / (2.0 * h);
+        let exact = with_gradient.gradient[i];
+        assert!(
+            (fd - exact).abs() <= 1e-5 * (1.0 + exact.abs()),
+            "coordinate {i}: finite difference {fd} against the gradient {exact}"
+        );
+    }
+    // Each subject binds its own plan inside its worker: the same bits at every thread count.
+    let bits = |threads: usize| {
+        mantra_exec::scope(Some(threads), || {
+            let g = target.potential_with_gradient(&x).unwrap();
+            let mut bits: Vec<u64> = g.gradient.iter().map(|value| value.to_bits()).collect();
+            bits.push(g.parts.total().to_bits());
+            bits
+        })
+        .unwrap()
+    };
+    assert_eq!(bits(1), bits(8));
+}
+
 fn refusal(plan: &ExecutableModelPlan, document: &PopulationPriorDocument) -> String {
     let population = population();
     let policy = RuntimePolicy::default();
