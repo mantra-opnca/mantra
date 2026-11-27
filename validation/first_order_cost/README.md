@@ -71,7 +71,7 @@ Run at `a7a5014e`, every stage on 1 thread in one sitting. Stan's reference is `
 <!-- cost:end -->
 
 <!-- bits:start -->
-Every stage gives the same output bits: `3af48e62bd432b66` on the calibration posterior (the potential and its 22-coordinate gradient) and `a17d4cafb39598da` on the cohort (each subject's observation term and joint gradient), a hash of every number's bits that this page's renderer checks for each stage.
+Every stage gives the same output bits: `3af48e62bd432b66` on the calibration posterior (the potential and its 22-coordinate gradient) and `a17d4cafb39598da` on the cohort (each subject's observation term and joint gradient), a hash of every number's bits that this page's renderer checks for each stage and each lane count.
 <!-- bits:end -->
 
 <!-- reading:start -->

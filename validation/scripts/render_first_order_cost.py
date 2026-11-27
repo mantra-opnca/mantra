@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Render `validation/first_order_cost/README.md` from its report (issue #341), and fail where a
-stage changed a result: every stage must give the same output bits on both workloads, since #341
-changes the cost of the first-order path and never what it computes. `--check` writes nothing and
-fails when the page is out of date.
+"""Render `validation/first_order_cost/README.md` from its report (issues #341 and #362), and fail
+where a stage or a lane count changed a result: every stage, and every lane row of a stage with
+lanes, must give the same output bits on both workloads, since both issues change the cost of the
+first-order path and never what it computes. `--check` writes nothing and fails when the page is
+out of date.
 
     python3 validation/scripts/render_first_order_cost.py [ROOT] [--check]
 """
@@ -13,9 +14,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_tier  # noqa: E402
+from first_order_cost import rows  # noqa: E402
 from readme_blocks import table  # noqa: E402
 
-TITLE = "The general first-order evaluation path's cost (issue #341)"
+TITLE = "The general first-order evaluation path's cost (issues #341 and #362)"
 RECIPE = "first-order-cost"
 WORKLOADS = ("sbc", "large_scale")
 
@@ -25,9 +27,8 @@ def fail(message):
 
 
 def gate(report):
-    stages = report["stages"]
     for workload in WORKLOADS:
-        bits = {s["label"]: s["result"][workload]["bits"] for s in stages}
+        bits = {r["label"]: r[workload]["bits"] for r in rows(report)}
         if len(set(bits.values())) != 1:
             fail(f"{workload}: the stages' output bits differ: {bits}")
 
@@ -51,11 +52,11 @@ def stages_block(report):
 def cost_block(report):
     base = report["stages"][0]["result"]
     stan = report["stan"]["microseconds_per_gradient"]
-    rows = []
-    for s in report["stages"]:
-        a, b = s["result"]["sbc"], s["result"]["large_scale"]
-        rows.append([
-            s["label"],
+    out = []
+    for r in rows(report):
+        a, b = r["sbc"], r["large_scale"]
+        out.append([
+            r["label"],
             f"{a['microseconds_per_gradient']:.1f}",
             f"{base['sbc']['microseconds_per_gradient'] / a['microseconds_per_gradient']:.2f}x",
             f"{a['microseconds_per_gradient'] / stan:.2f}",
@@ -66,7 +67,7 @@ def cost_block(report):
         ])
     head = ["stage", "posterior: µs per gradient", "speed-up", "against Stan's wall per gradient",
             "allocations per gradient", "cohort: µs per subject", "speed-up", "allocations per subject"]
-    return table(head, ["---"] + ["---:"] * (len(head) - 1), rows)
+    return table(head, ["---"] + ["---:"] * (len(head) - 1), out)
 
 
 def bits_block(report):
@@ -74,7 +75,8 @@ def bits_block(report):
     return (f"Every stage gives the same output bits: `{first['sbc']['bits']}` on the calibration posterior "
             f"(the potential and its {first['sbc']['dimension']}-coordinate gradient) and "
             f"`{first['large_scale']['bits']}` on the cohort (each subject's observation term and joint "
-            f"gradient), a hash of every number's bits that this page's renderer checks for each stage.")
+            f"gradient), a hash of every number's bits that this page's renderer checks for each stage "
+            f"and each lane count.")
 
 
 def reading_block(report):
@@ -91,6 +93,16 @@ def reading_block(report):
                 < base["large_scale"]["microseconds_per_subject"])
 
     kept = [s["label"] for s in parked if faster(s)]
+    laned = [r for r in rows(report) if r["kind"] == "lanes"]
+    lanes = ""
+    if laned:
+        best = min(laned, key=lambda r: r["large_scale"]["microseconds_per_subject"])
+        sbc_best = min(laned, key=lambda r: r["sbc"]["microseconds_per_gradient"])
+        lanes = (f" With the engine passes in lanes the cohort's pass is "
+                 f"{best['large_scale']['microseconds_per_subject']:.1f} µs per subject at {best['lanes']} "
+                 f"lanes ({last['large_scale']['microseconds_per_subject'] / best['large_scale']['microseconds_per_subject']:.2f}x "
+                 f"the stage's own pass per subject), and the sampler's gradient "
+                 f"{sbc_best['sbc']['microseconds_per_gradient']:.1f} µs at {sbc_best['lanes']} lanes.")
     return (f"The landed stages take the sampler's gradient from "
             f"{first['sbc']['microseconds_per_gradient']:.1f} to {last['sbc']['microseconds_per_gradient']:.1f} µs "
             f"({first['sbc']['microseconds_per_gradient'] / last['sbc']['microseconds_per_gradient']:.2f}x) and "
@@ -100,7 +112,8 @@ def reading_block(report):
             f"{first['large_scale']['microseconds_per_subject']:.1f} to "
             f"{last['large_scale']['microseconds_per_subject']:.1f} µs per subject. "
             + ("No parked experiment is faster than the stage it was applied to on both workloads."
-               if not kept else "Faster than its stage on both workloads: " + ", ".join(kept) + "."))
+               if not kept else "Faster than its stage on both workloads: " + ", ".join(kept) + ".")
+            + lanes)
 
 
 def main():

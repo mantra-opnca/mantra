@@ -17,120 +17,24 @@
 //! Writes one JSON object to stdout. `--loop` instead evaluates one workload for that many seconds
 //! and prints nothing, for an outside sampler (`sample(1)`) on a `--profile profiling` build.
 
-use std::alloc::{GlobalAlloc, Layout, System};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
-use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_fit::population_prior::PopulationPriorDocument;
 use mantra_fit::posterior_sampling::PosteriorTarget;
-use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::RuntimePolicy;
 use serde_json::json;
 
-struct CountingAllocator;
+#[path = "support/first_order_cost.rs"]
+mod support;
 
-static ALLOCATIONS: AtomicU64 = AtomicU64::new(0);
-static ALLOCATED_BYTES: AtomicU64 = AtomicU64::new(0);
-
-unsafe impl GlobalAlloc for CountingAllocator {
-    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
-        ALLOCATED_BYTES.fetch_add(layout.size() as u64, Ordering::Relaxed);
-        unsafe { System.alloc(layout) }
-    }
-
-    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
-        ALLOCATED_BYTES.fetch_add(layout.size() as u64, Ordering::Relaxed);
-        unsafe { System.alloc_zeroed(layout) }
-    }
-
-    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
-        ALLOCATED_BYTES.fetch_add(new_size as u64, Ordering::Relaxed);
-        unsafe { System.realloc(ptr, layout, new_size) }
-    }
-
-    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        unsafe { System.dealloc(ptr, layout) }
-    }
-}
+use support::{
+    cohort_etas, measure, plan, population, sbc_state, Bits, CountingAllocator, LARGE_EVENTS,
+    LARGE_MODEL, SBC_EVENTS, SBC_MODEL, SBC_PRIOR,
+};
 
 #[global_allocator]
 static GLOBAL: CountingAllocator = CountingAllocator;
-
-const SBC_MODEL: &str = "validation/posterior_sbc/fixtures/iv_bolus.model.json";
-const SBC_EVENTS: &str = "validation/first_order_cost/fixtures/sbc.events.json";
-const SBC_PRIOR: &str = "validation/first_order_cost/fixtures/sbc.prior.json";
-const LARGE_MODEL: &str = "validation/large_scale/fixtures/sparse_multidose_study.model.json";
-const LARGE_EVENTS: &str = "validation/large_scale/fixtures/sparse_multidose_study.events.json";
-
-/// FNV-1a over the bits of every output, in order.
-#[derive(Default)]
-struct Bits(u64);
-
-impl Bits {
-    fn new() -> Self {
-        Self(0xcbf2_9ce4_8422_2325)
-    }
-
-    fn add(&mut self, value: f64) {
-        for byte in value.to_bits().to_le_bytes() {
-            self.0 ^= u64::from(byte);
-            self.0 = self.0.wrapping_mul(0x0000_0100_0000_01b3);
-        }
-    }
-}
-
-fn plan(root: &Path, path: &str) -> ExecutableModelPlan {
-    let bytes = std::fs::read(root.join(path)).unwrap();
-    load_model_package(&bytes)
-        .unwrap()
-        .package
-        .compile()
-        .unwrap()
-}
-
-fn population(root: &Path, path: &str) -> SegmentedPopulation {
-    let bytes = std::fs::read(root.join(path)).unwrap();
-    compile_event_document(&load_event_document(&bytes).unwrap().document).unwrap()
-}
-
-fn median(mut values: Vec<f64>) -> f64 {
-    values.sort_by(f64::total_cmp);
-    values[values.len() / 2]
-}
-
-/// Times `call` in `batches` batches of `per_batch` calls after `warmup` calls, counting the
-/// allocations of every timed call. Returns (seconds per call, allocations per call, bytes per
-/// call).
-fn measure(
-    warmup: usize,
-    batches: usize,
-    per_batch: usize,
-    mut call: impl FnMut(),
-) -> (f64, f64, f64) {
-    for _ in 0..warmup {
-        call();
-    }
-    let allocations = ALLOCATIONS.load(Ordering::Relaxed);
-    let bytes = ALLOCATED_BYTES.load(Ordering::Relaxed);
-    let mut seconds = Vec::with_capacity(batches);
-    for _ in 0..batches {
-        let start = Instant::now();
-        for _ in 0..per_batch {
-            call();
-        }
-        seconds.push(start.elapsed().as_secs_f64() / per_batch as f64);
-    }
-    let calls = (batches * per_batch) as f64;
-    (
-        median(seconds),
-        (ALLOCATIONS.load(Ordering::Relaxed) - allocations) as f64 / calls,
-        (ALLOCATED_BYTES.load(Ordering::Relaxed) - bytes) as f64 / calls,
-    )
-}
 
 fn sbc(root: &Path, policy: &RuntimePolicy) -> serde_json::Value {
     let plan = plan(root, SBC_MODEL);
@@ -140,11 +44,7 @@ fn sbc(root: &Path, policy: &RuntimePolicy) -> serde_json::Value {
     let subjects = population.subjects.len();
     mantra_engine::prepared::region(&population.subjects, Some(1), || {
         let target = PosteriorTarget::new(&plan, &population, policy, &prior, "nuts").unwrap();
-        // The plan's start moved off its declared point, every latent vector away from zero.
-        let mut state = target.start().unwrap();
-        for (i, value) in state.iter_mut().enumerate() {
-            *value += 0.15 * mantra_types::math::sin(0.9 * i as f64 + 0.3);
-        }
+        let state = sbc_state(target.start().unwrap());
         let evaluated = target.potential_with_gradient(&state).unwrap();
         let mut bits = Bits::new();
         bits.add(evaluated.parts.total());
@@ -174,14 +74,7 @@ fn large_scale(root: &Path, policy: &RuntimePolicy) -> serde_json::Value {
     let plan = plan(root, LARGE_MODEL);
     let population = population(root, LARGE_EVENTS);
     let subjects = &population.subjects;
-    let q = plan.eta_ids.len();
-    let etas: Vec<Vec<f64>> = (0..subjects.len())
-        .map(|i| {
-            (0..q)
-                .map(|j| 0.1 * mantra_types::math::sin(0.7 * (i * q + j) as f64 + 0.2))
-                .collect()
-        })
-        .collect();
+    let etas = cohort_etas(&plan, subjects.len());
     let solver = policy.generic_ode_solver;
     let records: usize = subjects.iter().map(|subject| subject.events.len()).sum();
     mantra_engine::prepared::region(subjects, Some(1), || {

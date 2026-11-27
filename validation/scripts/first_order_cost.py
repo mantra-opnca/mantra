@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The general first-order evaluation path's cost, stage by stage (issue #341).
+"""The general first-order evaluation path's cost, stage by stage (issues #341 and #362).
 
     uv run python3 validation/scripts/first_order_cost.py [ROOT] fixtures
     uv run python3 validation/scripts/first_order_cost.py [ROOT] run [--redraw]
@@ -22,6 +22,10 @@ same bits, since #341 changes the cost of the path and never its results. Writes
 A stage may instead be a parked experiment: a commit, a patch under the layer (`patch`) applied on
 top of it, and the inline capacity of the patch's derivative storage (`inline`), so a negative
 result is measured beside the stages that landed, by the same instrument.
+
+A stage that has the first-order lane passes (issue #362) lists its lane counts (`lanes`): this
+tree's `first_order_lane_cost` example is built there too and times both workloads with the engine
+passes in lanes at each count, and every lane row must give the stage's bits.
 """
 
 import argparse
@@ -36,6 +40,8 @@ import evidence_provenance  # noqa: E402
 
 LAYER = "validation/first_order_cost"
 EXAMPLE = "first_order_gradient_cost"
+LANE_EXAMPLE = "first_order_lane_cost"
+SUPPORT = "crates/mantra-fit/examples/support/first_order_cost.rs"
 WORKTREE = "target/first-order-cost-worktree"
 TARGET = "target/first-order-cost-target"
 
@@ -72,8 +78,10 @@ def measure(root, stage):
     import os
 
     tree = worktree(root, stage["revision"])
-    example = f"crates/mantra-fit/examples/{EXAMPLE}.rs"
-    (tree / example).write_bytes((root / example).read_bytes())
+    (tree / SUPPORT).parent.mkdir(parents=True, exist_ok=True)
+    examples = [EXAMPLE] + ([LANE_EXAMPLE] if stage.get("lanes") else [])
+    for path in [SUPPORT] + [f"crates/mantra-fit/examples/{name}.rs" for name in examples]:
+        (tree / path).write_bytes((root / path).read_bytes())
     if stage.get("patch"):
         # A parked experiment: the stage's commit with the patch applied and its inline capacity set.
         sh(["git", "apply", str(root / LAYER / stage["patch"])], tree)
@@ -83,9 +91,32 @@ def measure(root, stage):
                           path.read_text())
             path.write_bytes(text.encode())
     env = dict(os.environ, CARGO_TARGET_DIR=str(root / TARGET))
-    sh(["cargo", "build", "-q", "--release", "-p", "mantra-fit", "--example", EXAMPLE], tree, env=env)
-    binary = root / TARGET / "release" / "examples" / EXAMPLE
-    return json.loads(sh([str(binary), str(root)], root, capture=True))
+    built = [arg for name in examples for arg in ("--example", name)]
+    sh(["cargo", "build", "-q", "--release", "-p", "mantra-fit", *built], tree, env=env)
+
+    def run(name):
+        return json.loads(sh([str(root / TARGET / "release" / "examples" / name), str(root)], root, capture=True))
+
+    result = run(EXAMPLE)
+    if stage.get("lanes"):
+        result["lanes"] = run(LANE_EXAMPLE)
+    return result
+
+
+def rows(report):
+    """Every measured row in order: each stage per subject, and each lane count of a stage that has
+    lanes after it. `kind` is `landed`, `parked` or `lanes`; `sbc` and `large_scale` hold the
+    fields the page and the figure read."""
+    out = []
+    for s in report["stages"]:
+        out.append({"label": s["label"], "kind": "parked" if s.get("patch") else "landed",
+                    "sbc": s["result"]["sbc"], "large_scale": s["result"]["large_scale"]})
+        lanes = s["result"].get("lanes")
+        if lanes:
+            for a, b in zip(lanes["sbc"]["lanes"], lanes["large_scale"]["lanes"]):
+                out.append({"label": f"{s['label']}, {a['lanes']} lanes", "kind": "lanes", "sbc": a,
+                            "large_scale": b, "lanes": a["lanes"]})
+    return out
 
 
 def stan_reference(root):
@@ -106,25 +137,28 @@ def figure(report, assets):
     import dashboard_style as style
 
     style.use()
-    stages = report["stages"]
-    labels = [s["label"] for s in stages]
+    measured = rows(report)
+    labels = [r["label"] for r in measured]
     panels = [
         ("sbc", "microseconds_per_gradient", "µs per gradient", "Calibration posterior (8 subjects)"),
         ("sbc", "allocations_per_gradient", "allocations per gradient", "Calibration posterior (8 subjects)"),
         ("large_scale", "microseconds_per_subject", "µs per subject", "Large-scale cohort (300 subjects)"),
         ("large_scale", "allocations_per_subject", "allocations per subject", "Large-scale cohort (300 subjects)"),
     ]
-    fig, axes = plt.subplots(2, 2, figsize=(11, 7.5))
+    fig, axes = plt.subplots(2, 2, figsize=(13, 8.5))
     for ax, (workload, field, unit, title) in zip(axes.flat, panels):
-        values = [s["result"][workload][field] for s in stages]
+        values = [r[workload][field] for r in measured]
         landed = style.SERIES[0 if "micro" in field else 1]
-        colors = [style.TEXT_MUTED if s.get("patch") else landed for s in stages]
+        palette = {"landed": landed, "parked": style.TEXT_MUTED, "lanes": style.SERIES[2]}
+        colors = [palette[r["kind"]] for r in measured]
         bars = ax.bar(range(len(values)), values, color=colors)
         for bar, value in zip(bars, values):
-            text = f"{value:.1f}" if "micro" in field else f"{value:,.0f}"
+            # Allocations past a thousand in thousands, so neighbouring labels do not run together.
+            text = (f"{value:.1f}" if "micro" in field
+                    else f"{value / 1000:.2f}k" if value >= 1000 else f"{value:.0f}")
             ax.annotate(text, (bar.get_x() + bar.get_width() / 2, bar.get_height()),
-                        ha="center", va="bottom", fontsize=9, xytext=(0, 2), textcoords="offset points")
-        ax.set_xticks(range(len(labels)), labels, rotation=25, ha="right", fontsize=9)
+                        ha="center", va="bottom", fontsize=8, xytext=(0, 2), textcoords="offset points")
+        ax.set_xticks(range(len(labels)), labels, rotation=35, ha="right", fontsize=9)
         ax.set_ylabel(unit)
         ax.set_title(title, fontsize=10)
         ax.set_ylim(0, max(values) * 1.15)
@@ -136,11 +170,13 @@ def figure(report, assets):
     fig.legend(handles=[Patch(color=style.SERIES[0], label="landed stage, time"),
                         Patch(color=style.SERIES[1], label="landed stage, allocations"),
                         Patch(color=style.TEXT_MUTED, label="parked experiment (a patch on its stage)"),
+                        Patch(color=style.SERIES[2], label="engine passes in lanes (time and allocations)"),
                         Line2D([], [], color=style.PINK, linestyle="--",
                                label=f"Stan 2.36, wall time per gradient ({stan:.1f} µs)")],
-               loc="lower center", ncol=4, fontsize=9, frameon=False)
-    fig.suptitle("The first-order evaluation path's cost by stage (issue #341), one thread", fontsize=12)
-    fig.tight_layout(rect=(0, 0.05, 1, 1))
+               loc="lower center", ncol=3, fontsize=9, frameon=False)
+    fig.suptitle("The first-order evaluation path's cost by stage (issues #341 and #362), one thread",
+                 fontsize=12)
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     for ext in ("png", "svg"):
         fig.savefig(assets / f"first_order_cost.{ext}", dpi=150 if ext == "png" else None,
                     metadata={"Date": None} if ext == "svg" else None)
@@ -169,7 +205,7 @@ def main():
     for stage in plan["stages"]:
         print(f"{stage['label']}: {stage['revision'][:10]}", file=sys.stderr)
         stages.append({**stage, "result": measure(root, stage)})
-    report = {"schema": "mantra.first-order-cost/v1alpha1", "issue": 341, "threads": 1,
+    report = {"schema": "mantra.first-order-cost/v1alpha1", "issues": [341, 362], "threads": 1,
               "stan": stan_reference(root), "stages": stages}
     evidence_provenance.stamp(report, root)
     out.write_bytes((json.dumps(report, indent=1) + "\n").encode())
