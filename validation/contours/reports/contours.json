@@ -2909,7 +2909,7 @@
     "saddle.filled",
     "diverging.tiles"
   ],
-  "head": "5bb8214cfba5c3e4a15e1bb6de1cd37b4e53e49f",
+  "head": "7bde63fb4d61917590c685f47a19243a5a9b478d",
   "refusals": [
     {
       "expected": "--contour-missing mask",
@@ -2937,5 +2937,5 @@
     }
   ],
   "schema": "mantra.contours-evidence/v1alpha1",
-  "working_tree_dirty": true
+  "working_tree_dirty": false
 }
