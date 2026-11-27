@@ -179,6 +179,13 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
 - The posterior sampler's gradient binds each subject's covariates, as every other reader does.
 - Inline `ForwardValue` storage was slower than `Vec` and is parked as patches.
 - `first_order_allocations` holds a sampler gradient's allocation count.
+- Issue #362, still bit for bit: the one-compartment step reads its decay factors from the previous
+  step where the interval recurs (`kernel_steps::one_compartment::GapMemo`, inside the rates, so a
+  change of rates empties it). The first-order pass runs in lanes of `FirstOrderFixed<N, F64x<L>>`
+  (`first_order_lanes.rs`, `with_fixed_first_order_width!` up to 12) for every lane-form kernel.
+  It is reached through `lane_passes::observation_nll_joint_gradients` and `..._at`, scored by the
+  one `FirstOrderFrame`. The NUTS gradient (`PosteriorSampleResult.lanes`) and the quadrature
+  gradient's nodes take it under `--lanes`.
 
 A **population prior** (issue #202, `docs/population-priors.md`) is an analysis request,
 `mantra.population-prior/v1alpha1` (`FitConfig::population_prior`, `mantra fit --population-prior`),

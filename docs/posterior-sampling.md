@@ -48,6 +48,15 @@ Each chain runs on the execution layer's chain axis (`mantra_exec::Axis::Chain`)
 its own streams during warm-up only, and shares nothing with another chain. The result is the same
 bits at every thread count, interrupted and resumed or not.
 
+With `--lanes 2|4|8` (`RuntimePolicy.lanes`, issue #362), a NUTS gradient takes every subject's
+first-order engine pass in one batch. Subjects of one record count under a kernel with a lane
+form share a lane pass (`mantra_engine::lane_passes::observation_nll_joint_gradients`), and every
+other subject is taken per subject. Lanes never change a draw. The result's `lanes` entry says how
+many passes were offered and how many a lane pass took, and depends on the thread count.
+Metropolis-within-Gibbs takes no gradient, so it offers none. On the calibration posterior, lanes
+save about 7% of a gradient (`validation/first_order_cost/`), since that posterior's six-record
+kernel is a small part of a gradient.
+
 ## The request
 
 `PosteriorSamplingPolicy`. Every field has a default, so a request names only what it changes.

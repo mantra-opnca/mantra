@@ -175,10 +175,10 @@ program, which is #88's first phase. Section 4 says what exists to lower.
 
 | Kernel | Lane form on the CPU | State for a device | What a backend would have to provide |
 |---|---|---|---|
-| `one_compartment_linear` | yes: second-order pass up to nine coordinates, third and fourth order at any width | lowerable. One source for one lane and for several, bit for bit (section 10) | the lane loop over the prepared columns, with per-lane masks for dose records |
-| `mammillary_linear`, central dosing and depots | yes | lowerable (section 10) | the same loop, and one spectral decomposition per parameter set |
-| `one_compartment_michaelis_menten`, `one_compartment_zero_order_elimination` | yes, bolus doses | lowerable (section 10) | the same loop |
-| `matrix_exponential` | yes: fourth-order pass; the second-order pass was measured slower in lanes | lowerable with masking: scaling depth and pivoting are decided per lane (section 11) | a matrix exponential whose squaring count and pivots are selected per lane |
+| `one_compartment_linear` | yes: first-order pass up to twelve coordinates (issue #362), second-order pass up to nine, third and fourth order at any width | lowerable. One source for one lane and for several, bit for bit (section 10) | the lane loop over the prepared columns, with per-lane masks for dose records |
+| `mammillary_linear`, central dosing and depots | yes, the first-order pass included | lowerable (section 10) | the same loop, and one spectral decomposition per parameter set |
+| `one_compartment_michaelis_menten`, `one_compartment_zero_order_elimination` | yes, bolus doses, the first-order pass included | lowerable (section 10) | the same loop |
+| `matrix_exponential` | yes: first-order and fourth-order passes; the second-order pass was measured slower in lanes | lowerable with masking: scaling depth and pivoting are decided per lane (section 11) | a matrix exponential whose squaring count and pivots are selected per lane |
 | `mammillary_linear` past three peripherals (the matrix-exponential backend compilation infers, issue #92) | no: the scalar loop | lowerable with masking, as `matrix_exponential`'s step it reuses; not built | the `matrix_exponential` lane step with the mammillary read-out (`central / V`) and depot targets |
 | `mammillary_linear` with an absorption model, `transit_absorption_linear` | no | needs a dose history per lane and series each lane ends for itself; not built | a per-lane history and per-lane series termination |
 | `generic_ode` | no (gate G5a: not built) | subject-local: a backend is handed one subject's solve, not a lane of one | a stepper with a step size per lane. The right-hand side already lowers to lanes with the scalar walk's bits, and 85% or more of lane slots do work under per-lane steps; the only stepper that can be lowered (Rosenbrock) does 2.1x to 30x the work of the CPU default at the same accuracy (section 12) |
@@ -210,7 +210,9 @@ The axes a backend can batch over, in the order the measurements favour them:
   a lot of surface for a small CPU gain, and folded into this contract with one measured
   sub-gate.
 - **No ODE lanes** (gate G5a), and no lane form for the dose-history kernels.
-- **Lanes are opt-in** (gate G3) and reach the Laplace, quadrature and mixture closures.
+- **Lanes are opt-in** (gate G3). They reach the Laplace, quadrature and mixture closures and,
+  through the first-order lane pass of issue #362, the posterior sampler's gradient and the
+  quadrature gradient's nodes (`validation/first_order_cost/`).
 
 ## 6. Reproducing
 
