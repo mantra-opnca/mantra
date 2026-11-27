@@ -333,7 +333,7 @@
     "dir": "first_order_cost",
     "evidence": "The general first-order evaluation path's cost, stage by stage (issue #341): microseconds and heap allocations per gradient of the posterior sampler's potential on the calibration study's IV bolus posterior and per subject of the engine's first-order pass on the large-scale cohort, single-threaded, each stage's commit measured by the same instrument in one sitting, against Stan's wall time per gradient; every stage must give the same output bits on both workloads.",
     "tier": "on demand",
-    "runs": "`just on-demand first-order-cost` (builds and runs each stage's commit; a few minutes per stage); the allocation count per gradient is held every commit by `cargo test -p mantra-fit --test first_order_allocations`"
+    "runs": "`just on-demand first-order-cost` (builds and runs each stage's commit, about an hour for the ten stages); the allocation count per gradient is held every commit by `cargo test -p mantra-fit --test first_order_allocations`"
   },
   {
     "dir": "first_order_gaussian",

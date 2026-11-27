@@ -25,17 +25,30 @@ workloads; the renderer fails otherwise. Every-commit evidence is the allocation
 `crates/mantra-fit/tests/first_order_allocations.rs` fails when one sampler gradient on the
 calibration posterior makes more heap allocations than the landed stages left.
 
-On demand: `just on-demand first-order-cost` (it builds each stage: about 45 minutes for the ten).
+On demand: `just on-demand first-order-cost` (it builds each stage: about an hour for the ten).
 Stan's reference is its median wall time per gradient over the Stan comparison's twenty datasets
 (`validation/posterior_stan/`). That is a whole CmdStan run divided by its gradients, warm-up and
 output included, so it is an upper bound on what one of Stan's gradients costs.
 
 <!-- provenance:start -->
+Run at `a7a5014e`, every stage on 1 thread in one sitting. Stan's reference is `validation/posterior_stan/reports/stan.json` (run at `9da7fd9a`).
 <!-- provenance:end -->
 
 ## Stages
 
 <!-- stages:start -->
+| stage | commit | change |
+|---|---|---|
+| baseline | `ee0afc1a` | before issue #341 (after b51c217d's value-only plan update) |
+| covariates bound | `391738af` | the sampler's gradient path binds each subject's covariates (a correctness fix; no cost change expected) |
+| structural caches | `bce82f34` | direction 1 and the first-order-only wins: data reads and residual ids kept across value updates, no per-record Hessian, one residual and gradient vector per endpoint and record |
+| individual slots | `c994c78b` | direction 2: the one-compartment kernel's individual parameters lowered once per body onto the generic_ode tape and seeded by index |
+| inline K=4 (parked) | `bce82f34` with [`experiments/inline_forward_value.patch`](experiments/inline_forward_value.patch) | direction 3, parked: ForwardValue derivatives inline up to 4 entries, on top of the structural caches |
+| inline K=6 (parked) | `bce82f34` with [`experiments/inline_forward_value.patch`](experiments/inline_forward_value.patch) | direction 3, parked: ForwardValue derivatives inline up to 6 entries, on top of the structural caches |
+| inline K=8 (parked) | `bce82f34` with [`experiments/inline_forward_value.patch`](experiments/inline_forward_value.patch) | direction 3, parked: ForwardValue derivatives inline up to 8 entries, on top of the structural caches |
+| inline K=16 (parked) | `bce82f34` with [`experiments/inline_forward_value.patch`](experiments/inline_forward_value.patch) | direction 3, parked: ForwardValue derivatives inline up to 16 entries, on top of the structural caches |
+| inline K=6 on slots (parked) | `c994c78b` with [`experiments/inline_forward_value_on_slots.patch`](experiments/inline_forward_value_on_slots.patch) | direction 3 retried on direction 2: ForwardValue derivatives inline up to 6 entries |
+| inline K=8 on slots (parked) | `c994c78b` with [`experiments/inline_forward_value_on_slots.patch`](experiments/inline_forward_value_on_slots.patch) | direction 3 retried on direction 2: ForwardValue derivatives inline up to 8 entries |
 <!-- stages:end -->
 
 ## Cost
@@ -43,12 +56,26 @@ output included, so it is an upper bound on what one of Stan's gradients costs.
 ![Cost by stage](assets/first_order_cost.png)
 
 <!-- cost:start -->
+| stage | posterior: µs per gradient | speed-up | against Stan's wall per gradient | allocations per gradient | cohort: µs per subject | speed-up | allocations per subject |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 33.0 | 1.00x | 2.23 | 2,022 | 27.9 | 1.00x | 1,922 |
+| covariates bound | 33.6 | 0.98x | 2.26 | 2,022 | 28.3 | 0.99x | 1,922 |
+| structural caches | 25.5 | 1.30x | 1.72 | 1,301 | 26.4 | 1.06x | 1,803 |
+| individual slots | 21.5 | 1.54x | 1.45 | 1,104 | 27.0 | 1.04x | 1,790 |
+| inline K=4 (parked) | 27.0 | 1.22x | 1.82 | 1,069 | 31.6 | 0.88x | 1,803 |
+| inline K=6 (parked) | 27.9 | 1.19x | 1.88 | 1,069 | 27.9 | 1.00x | 65 |
+| inline K=8 (parked) | 27.1 | 1.22x | 1.83 | 1,069 | 31.1 | 0.90x | 65 |
+| inline K=16 (parked) | 29.4 | 1.12x | 1.98 | 1,069 | 38.3 | 0.73x | 65 |
+| inline K=6 on slots (parked) | 23.4 | 1.41x | 1.58 | 848 | 28.0 | 1.00x | 48 |
+| inline K=8 on slots (parked) | 23.1 | 1.43x | 1.56 | 848 | 30.4 | 0.92x | 48 |
 <!-- cost:end -->
 
 <!-- bits:start -->
+Every stage gives the same output bits: `3af48e62bd432b66` on the calibration posterior (the potential and its 22-coordinate gradient) and `a17d4cafb39598da` on the cohort (each subject's observation term and joint gradient), a hash of every number's bits that this page's renderer checks for each stage.
 <!-- bits:end -->
 
 <!-- reading:start -->
+The landed stages take the sampler's gradient from 33.0 to 21.5 µs (1.54x) and 2,022 to 1,104 allocations, 1.45 times Stan's wall time per gradient (14.8 µs), and the cohort's first-order pass from 27.9 to 27.0 µs per subject. No parked experiment is faster than the stage it was applied to on both workloads.
 <!-- reading:end -->
 
 ## Where the time went
@@ -120,3 +147,5 @@ What remains of the gap to Stan is the kernel's arithmetic over the events, the 
 and the plan's value update itself (`with_free_population_values` copies the body it writes). #341
 left code generation for a specific model out of scope; this layer measures the general path's
 overhead.
+
+<!-- evidence-tier: full -->

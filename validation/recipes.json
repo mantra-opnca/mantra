@@ -769,6 +769,13 @@
    ],
    "seconds": 435.8
   },
+  "first-order-cost": {
+   "head": "a7a5014eb6dee91e49582917ff514764449dc068",
+   "reports": [
+    "validation/first_order_cost/reports/first_order_cost.json"
+   ],
+   "seconds": 3398.5
+  },
   "first-order-jac-bench": {
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
    "reports": [],
