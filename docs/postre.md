@@ -1,0 +1,409 @@
+# Likelihood-surface covariate identification (PostRe, research)
+
+Issue #318 (`gen:G3`, `type:research`). **Maturity: research.** This page is the decision record:
+it fixes the estimand, the names, the bank coordinates, the covariance treatment, the candidate
+scope, the regularizers, the projection loss, the selection rule and the exclusions before any of
+them is tuned. Whatever the evidence in `validation/postre/` and `validation/pmx_coveval/` shows,
+promotion out of research is a separate decision taken after independent reproduction (§10). A
+negative result is an acceptable outcome and is reported as one.
+
+The method follows the local PostRe projects (an R optimisation and selection package, a Python
+bank builder, and an assessment project with a PMX-CovEval runner) and their specification and
+assessment protocol. Those projects are design inputs. Nothing they computed is evidence for the
+native workflow, and no number from them is reused as a reference.
+
+## 1. The question
+
+Can covariate–parameter relations be identified from **subject-level likelihood surfaces** banked
+once around one qualified base fit, a compact model then chosen by a simultaneous regularized
+reference fit followed by projection, and enough evidence kept to know when that recycled ranking
+agrees with full NLME refits?
+
+## 2. Estimand and names
+
+For subject `i`, eligible population-location chart coordinates `z` (§3), and the **fixed** base
+structural model, random-effect covariance `Omega_0`, residual parameters `Sigma_0` and marginal
+approximation `A`:
+
+$$
+D_i^A(z) = 2\,\mathrm{NLL}_i^A(z;\Omega_0,\Sigma_0),
+$$
+
+up to a constant that does not depend on `z`. The first implementation fixes
+`A = LaplaceContinuous`, evaluated by the production per-subject evaluator: its conditional-mode
+search, its Laplace term, and the conditional-Hessian audit (#271).
+
+A **bank** records `D_i^A(z_b)` for every subject and design point `b`. A fitted **surface**
+`\hat D_i` then gives, for a candidate covariate map `z_i = g_M(x_i; beta_M)`:
+
+$$
+\widetilde{\mathrm{NLL}}_M(\beta_M) = \tfrac12 \sum_i \hat D_i\{g_M(x_i;\beta_M)\}.
+$$
+
+| quantity | name | what it is not |
+|---|---|---|
+| `\tilde{NLL}_M` | `SurfaceRecycledLaplaceContinuous` | never `LaplaceContinuous`. Interpolation and frozen nuisance parameters change the target. |
+| the same sum evaluated exactly at each subject's own `z_i` | `FrozenNuisanceLaplaceContinuous` | the candidate's `LaplaceContinuous` with Omega and Sigma held at the base fit, not its fitted objective |
+| surrogate plus a declared prior | `recycled_map(<prior>)` (arm G), `recycled_posterior(<prior>)` (arm H) | not a population MAP or posterior of the NLME model |
+| a difference of two recycled objectives | recycled delta | not a likelihood-ratio statistic. No p-value is attached to it or to any selected model. |
+
+Every sum over subjects is taken in the execution contract's canonical subject order through
+`mantra_exec::reduce::Accumulator` in the declared numerical mode. Threads and lanes never change
+a bit of a result (§9).
+
+### Error decomposition
+
+Because a bank axis is a population location (§3), a candidate map moves each subject's location
+and nothing else. The candidate package's single-level `LaplaceContinuous` with Omega and Sigma
+held at the base fit is then exactly `sum_i D_i(g(x_i; beta))`. That quantity can be evaluated
+through the production evaluator for any `beta`, with no surface. It splits every comparison into
+two parts, reported apart:
+
+- **surface error**: `SurfaceRecycledLaplaceContinuous` minus `FrozenNuisanceLaplaceContinuous`,
+  at the same `beta`;
+- **frozen-nuisance error**: `FrozenNuisanceLaplaceContinuous` at its own optimum minus the
+  candidate's refitted `LaplaceContinuous`, with Omega, Sigma and the population parameters free.
+
+The first is the method's numerical fidelity and the second its modelling limitation. A selection
+disagreement with full refits is attributed to one or the other, or to both.
+
+## 3. Bank coordinates
+
+A bank axis is a **free fixed-effect chart coordinate that the plan's mu-reference analysis
+(`plan.mu_reference`) proves is the population location of one individual parameter**, read on
+that parameter's chart (the log chart for a positive parameter). That is the coordinate an
+additive covariate predictor `sum beta_g f_g(x)` enters on. A coordinate that is not provably
+mu-referenced is refused by name (`axis_not_population_location`). An axis held by the fit, an
+axis in a parameter relation, and an axis on a `bounded_variability` parameter whose form is not
+additive on its chart are refused too.
+
+The axes are named in the request, never inferred. At most 6 are allowed in this release, and the
+limit is declared and measured (§5).
+
+## 4. What is held, and the covariance treatment
+
+- **Held at the base fit:** Omega, Sigma, every fixed effect that is not an axis, and the
+  structural model.
+- **Stated on every recycled estimate:** Omega_0 and Sigma_0 cannot represent a candidate's reduced
+  unexplained variability. A variance-consistency measure (the base variance of the targeted
+  effect against the explained share of its location's spread) is reported as a diagnostic and
+  never enters the objective. An approximate penalty, if one is studied, is named as such and is
+  not a default.
+- **Reference covariance** (the inverse Hessian of `recycled_map`, the draws of
+  `recycled_posterior`) is local to its own objective. It is never presented as frequentist
+  uncertainty for the final NLME fit.
+
+## 5. The bank
+
+**Pins.** A bank records:
+
+- the base package's semantic hash;
+- the event document's fingerprint;
+- the base fit's digest;
+- the axis charts;
+- the approximation;
+- Omega_0 and Sigma_0;
+- the design and its seed;
+- the runtime policy's fingerprint.
+
+**Refusals.** A bank is refused, by name, for:
+
+- a base fit that is not qualified (converged, no conditional-Hessian flag, no block evaluation,
+  no failed subject, and a coordinate covariance that factors with full rank without a ridge,
+  which is the same rule the covariate score screen applies to its null);
+- a mismatched package or events;
+- a latent structure other than single level;
+- a mixture or FREM plan;
+- a prior-informed fit;
+- an unsupported axis.
+
+**Design.**
+
+- **Default:** scrambled Sobol' points (`mantra-engine`'s `ScrambledSobol`), mapped through the
+  normal quantile and scaled by the Cholesky factor of the fit's own coordinate covariance
+  restricted to the axes, times a declared inflation. The scaling is covariance-informed, not
+  diagonal.
+- **Other declared options:** a box design over declared chart limits, and a hybrid.
+- **Anchor:** the base estimate is always point 0.
+- **Scrambles:** independent scrambles are replicate keys. One declared scramble is a **diagnostic
+  holdout** that no surface is tuned on.
+- **Augmentation:** append-only. Design ids continue from the parent, and the parent bank's
+  digest is recorded.
+
+**Evaluation.** Each point is one compiled plan with the axes moved, evaluated through the
+production population evaluator.
+
+- Every subject's mode search is seeded from the **base fit's mode**, never from a neighbouring
+  point, so no row depends on evaluation order. A seed only starts a search; it is never a
+  replacement for one.
+- Every `(design_id, subject)` gets exactly one row:
+  - a success, with `D_i`, the audit verdict and the search's iterations and status;
+  - or a named failure.
+- A failed row stays in every denominator and is never interpolated as if observed.
+- The bank reports, per point and in total:
+  - conditional-Hessian flags, refusals of non-positive-definite Hessians, stopped-short searches,
+    record-state counts, evaluations, wall time and peak memory;
+  - two checks, each within a declared tolerance: the canonical sum of the subject terms against
+    the point's population objective, and the anchor's population objective against the base
+    fit's objective.
+
+## 6. Surfaces and the support certificate
+
+**Surfaces.**
+
+- **Default:** a shared-basis radial surface. A Gaussian kernel on the axes is whitened by the
+  design's Cholesky factor, plus a full quadratic trend (cross terms included). It is one ridge
+  solve shared by all subjects (one right-hand side per subject).
+- **Tuning:** the kernel width and the ridge are tuned by leave-one-scramble-out on training
+  points only. The diagnostic scramble and every candidate-derived location are held out of
+  tuning.
+- **Comparator:** an independent weighted full-quadratic least-squares surface about the anchor.
+- **Derivatives:** both surfaces give exact values, gradients and full Hessians.
+
+**Support.** For each subject and query point the certificate reports:
+
+- the whitened distance to the nearest successful design point;
+- the margin to the region the design covers;
+- the leave-out error of the nearest points.
+
+The certificate's verdict is `qualified`, `augmentation_required` (inside the design's region but
+too far from a successful point, or near failed points) or `refit_required` (outside the region,
+or where the leave-out error exceeds the declared tolerance). A query that is not `qualified`
+never enters a ranking. The thresholds are declared in the request and recorded.
+
+**Fidelity.** Surface fidelity is measured on held-out design points **and** on candidate-derived
+locations evaluated exactly (the frozen-nuisance evaluation, §2). The measures are:
+
+- by-subject and aggregate absolute and relative iOFV error;
+- candidate delta error;
+- gradient and Hessian error;
+- anchor reproduction;
+- scramble sensitivity;
+- nearest distance and boundary margin.
+
+## 7. Candidates, reference fits, projection and selection
+
+### Candidates
+
+Candidate maps are valid transformations of declared **time-invariant** subject values. They are
+built from the covariate vocabulary that `add_covariate_term` already writes:
+
+- centred linear on the identity or log chart (the exponential and power effects);
+- fractional polynomials;
+- restricted cubic splines;
+- treatment contrasts.
+
+Every function is zero at its reference. A **group** is one (parameter, covariate) pair.
+Hierarchy: a nonlinear deviation needs its linear parent, and an interaction needs its main
+effects. Forced groups are declared.
+
+**Value states.** A series covariate is refused by name (`covariate_time_varying`). A missing
+value or one outside a form's domain is an explicit state and is refused in this release
+(`covariate_missing`, `covariate_out_of_domain`), with the subject count.
+
+**Out of scope here.** Effects on residual error, the structural equations, latent structure or a
+covariance parameter need a different bank and are refused by name.
+
+### Reference fits
+
+The objective is `SurfaceRecycledLaplaceContinuous`, with exact gradient and Hessian through the
+surface. A trial at which any subject's query leaves support is a refused trial. The reference is
+built two ways, and the default is chosen at Gate 1 from the evidence (§10):
+
+- **Arm H, `recycled_posterior(grouped_regularized_horseshoe)`.**
+  - Per-group local scales and a global scale on the log scale, with a regularizing slab.
+  - Non-centred coefficients.
+  - A nonlinear deviation is shrunk through its parent's scale.
+  - Sampled by MANTRA's NUTS on keyed chains, with R-hat, bulk and tail ESS, divergences and a
+    declared qualification rule.
+  - Its point summary is named a posterior summary, never a MAP.
+- **Arm G, `recycled_map(gaussian_group)`.**
+  - A declared Gaussian prior on each group's coefficients, with a fixed declared scale.
+  - Minimized by the shared trust-region core from keyed multistarts. Every materially distinct
+    qualified mode and every failed start is kept.
+  - Its draws are the Gaussian at the MAP under the objective's own Hessian (Laplace draws, named
+    as such). The Hessian's spectrum is reported before any ridge.
+
+Each reference reports its surrogate part and its prior part separately. Correlated covariates
+that the data do not resolve are reported as **near-equivalence sets**, from the correlation of
+their design columns and of their reference draws.
+
+### Projection
+
+Each reference draw's subject-level location map `z_R,i` is projected onto admissible reduced
+structures `S`. The loss is a **local surface-curvature loss**:
+
+$$
+L(S) = \tfrac12 \sum_i (z_{S,i}-z_{R,i})^\top W_i (z_{S,i}-z_{R,i}),
+$$
+
+where `W_i` is the full surface Hessian at `z_R,i`, made positive semidefinite by an eigenvalue
+floor that is recorded per subject. `L(S)` is minimized over the structure's coefficients by
+weighted least squares over whole groups.
+
+The bank holds likelihoods of **observed** outcomes, so this is not an exact predictive KL
+projection, and it is not called one. Projecting the point summary only is named
+`point_projection`, and it cannot satisfy a rule stated over draws.
+
+### Search
+
+Search is exhaustive where the dictionary is small; exhaustive search is the oracle. A larger
+dictionary takes a bounded deterministic grouped beam with exchange moves. The search records
+every structure visited, pruned, infeasible or failed.
+
+### Adequacy and selection
+
+Adequacy is checked separately from the projection loss:
+
+- a subject-level **held-out recycled log score**: each held-out subject's surface value at its own
+  mapped location, under a structure fitted on the training subjects;
+- clinically scaled effect-curve tolerances.
+
+Preprocessing, priors, knots, surface tuning and the reference are all refitted inside each
+training fold.
+
+The selection rule is declared, with its tolerances. The selected, the best-predictive, the
+full-reference and the near-equivalent structures are reported separately.
+
+## 8. Final refit
+
+Selected and prespecified alternative structures are written as packages by `add_covariate_term`.
+Each is refitted from the recycled estimate (estimate transfer) under `LaplaceContinuous`, with
+the population parameters, Omega and Sigma free, and with the fit's own convergence and
+uncertainty rules. The frozen-nuisance fit is the decomposition arm.
+
+The report gives:
+
+- recycled, frozen-nuisance and refitted estimates;
+- objective rankings, each under its own name;
+- Omega and Sigma shifts;
+- effect curves;
+- predictive checks and diagnostics;
+- every reversal of the recycled selection.
+
+The recycled fit is never the authoritative final fit. Under the fit-pipeline contract only a
+qualified final marginal-integral stage is.
+
+## 9. Parallel invariance
+
+Every result in this workflow is bitwise identical at every thread count and lane width:
+
+- **Bank:**
+  - Points run through `mantra_exec::map_outer` and subjects through `map`.
+  - A row depends only on its point and the base modes, and design points are keyed
+    `(seed, scramble, design id)`.
+  - Sums go through `Accumulator` in canonical order.
+- **Surface solves:** one fixed operation order.
+- **Reference:**
+  - NUTS chains are keyed and share nothing.
+  - Multistarts are keyed and run through `map_outer`.
+- **Projection and search:** candidates are collected in canonical structure order.
+- **Folds:** subject folds come from `mantra_data::replication`.
+
+Byte-identity tests run at 1, 2 and 8 threads. Each run includes a failed subject, a failed point,
+a NUTS divergence and a failed start.
+
+## 10. Assessment, gates and promotion
+
+The staged protocol is preregistered in `validation/postre/protocol.json` before anything is tuned
+against PMX-CovEval results.
+
+1. **Component oracles.** Independent linear-Gaussian subject surfaces with closed-form gradients
+   and projection, and non-quadratic and boundary cases where a quadratic or an EBE reduction
+   fails. Production and reference paths share types, never the algorithm.
+2. **Controlled simulation.**
+   - Null, weak and strong effects.
+   - Sparse and dense observations.
+   - 1, 2, 4 and 6 axes, and several bank sizes.
+   - Correlated and near-equivalent covariates.
+   - Functional-form truth and misspecification.
+   - Large Omega changes after covariate addition.
+   - Missing and time-varying cases.
+   - Failed modes and support gaps.
+
+   Fidelity and selection are reported apart.
+3. **Ablation on identical dictionaries and subject splits.**
+   - Surfaces with projection (arms H and G).
+   - Surfaces with a declared stepwise comparator.
+   - EBE regression.
+   - Direct candidate fitting.
+   - The covariate score screen (#85).
+
+   Comparators that are not executable here are named unavailable: SAMBA, COSSAC and covSAMBA
+   (Monolix), and the posterior-summary method of Ooka et al. unless it can be reproduced from its
+   paper, which is decided at Gate 1.
+4. **Locked PMX-CovEval run** (§11).
+   - Primary outcomes: pair recovery, prediction, calibration and runtime.
+   - Stratified by model family, observation richness, effect size, covariate correlation, support
+     status and objective comparability.
+   - Failed attempts stay in denominators.
+   - A full-cost break-even: base fit, bank, surface, search, folds, augmentation and refits
+     against direct fitting.
+5. **Independent reproduction** from the pinned bundle and declared thresholds.
+
+**Gate 1** follows step 3 and fixes:
+
+- the reference default (arm H or arm G);
+- whether the Ooka comparator is built;
+- the frozen tolerances;
+- go or no-go for the locked run.
+
+**Gate 2** follows step 4: the outcome, stage by stage, reported plainly, and whether a separate
+capability issue is warranted. A stage may pass mathematical correctness while the method fails
+selection or runtime gates.
+
+## 11. PMX-CovEval
+
+The benchmark (Karlsen et al. 2026, CPT:PSP 15:e70278) is ported as a **benchmark contract**: its
+127 scenario ids, datasets, truth table and named metrics are kept as they are.
+
+**Upstream state at the pin** (`sanofi-public/PMX-CovEval`, commit `4ace651b`, MIT):
+
+- Present: the datasets, the NONMEM and Monolix base-model assets, the EBE tables, the scenario
+  truth table and the true individual parameters.
+- Missing: the reference results file, which upstream deleted as corrupted ("the fixed initial
+  benchmark will be uploaded"). There are also no NONMEM run outputs and no metric scripts; each
+  metric is a one-line description.
+
+**Handling.** The upstream files are fetched on demand into a git-ignored cache and verified
+against committed hashes, and they are never modified. MANTRA's bindings, packages and results
+live in a separate tree, `validation/pmx_coveval/`.
+
+**Metric definitions.** The definitions written there are MANTRA's reading of those descriptions.
+Each metric is reported only where its inputs are comparable.
+
+**Strata.** Differences in estimation approximation (FOCEI against `LaplaceContinuous`), residual
+model (NONMEM's `IPREDADJ` floor at a zero prediction) and event semantics are named comparability
+strata, never silent tolerances. No NONMEM or FOCEI compatibility is claimed.
+
+**Integrity.** Scenarios are never altered to favour the method. Method-specific stress tests live
+in the simulation layer.
+
+## 12. Notes on the PostRe R package
+
+The survey for this record found that the R package's reference fit and its cross-validated
+recycled score centre every subject's quadratic on the **same** bank anchor and never use the
+fitted gradient. On a real bank the data term is then minimized with every subject at the anchor,
+and covariate effects cannot be identified. Its tests pass because their synthetic fixtures build a
+per-subject anchor by hand. The native workflow evaluates each subject's surface at its own mapped
+location and never uses an anchor-centred quadratic. A mutation test holds that.
+
+Other limits of the R surfaces that the native engine does not inherit:
+
+- diagonal-only curvature;
+- box-only support;
+- a coverage gate that triggered in none of the insufficient-coverage cells of its pilot;
+- a pairwise-distance loop that capped banks near a thousand points.
+
+## References
+
+- Prague M, Lavielle M. SAMBA: a novel method for fast automatic model building in nonlinear
+  mixed-effects models. CPT Pharmacometrics Syst Pharmacol 2022;11:161–172.
+- Ooka J et al. Variance-consistent covariate modeling from posterior summaries in population
+  pharmacokinetics. Pharm Res 2026;43:2711–2720.
+- Piironen J, Vehtari A. Comparison of Bayesian predictive methods for model selection. Stat Comput
+  2017;27:711–735. Sparsity information and regularization in the horseshoe and other shrinkage
+  priors. Electron J Stat 2017;11:5018–5051.
+- Karlsen M et al. PMX-CovEval: a framework including a simulated pharmacokinetic database for
+  covariate model building methods benchmarking. CPT Pharmacometrics Syst Pharmacol
+  2026;15:e70278.

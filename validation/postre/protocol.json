@@ -1,0 +1,42 @@
+{
+  "schema_version": "mantra.postre-protocol/v1",
+  "status": "draft_until_gate_1",
+  "note": "Issue #318 (docs/postre.md section 10). Draft preregistration written at Stage 0, before any surface, reference or selection rule is tuned. Gate 1 freezes it (status 'frozen'); after that a changed limit is an amendment with its date and reason, never an edit. Rates are over planned replicates and scenarios; a replicate, bank point or scenario that failed counts in its denominator as failed.",
+  "estimand": {
+    "subject_term": "D_i^A(z) = 2 NLL_i^A(z; Omega_0, Sigma_0), A = LaplaceContinuous",
+    "recycled_objective": "SurfaceRecycledLaplaceContinuous",
+    "exact_frozen_objective": "FrozenNuisanceLaplaceContinuous",
+    "reference_arms": ["recycled_posterior(grouped_regularized_horseshoe)", "recycled_map(gaussian_group)"]
+  },
+  "component_limits": {
+    "anchor_reproduction_abs_nats": 1e-8,
+    "subject_sum_reconciliation_rel": 1e-12,
+    "lmm_surface_value_rel": 1e-8,
+    "lmm_surface_gradient_rel": 1e-6,
+    "lmm_projection_coefficient_rel": 1e-8,
+    "beam_recovers_exhaustive_frontier_fraction": 0.95,
+    "support_failure_flagged_fraction": 0.99
+  },
+  "fidelity_limits": {
+    "candidate_delta_abs_error_nats_median": 0.5,
+    "candidate_delta_abs_error_nats_p95": 2.0,
+    "delta_decision_disagreement_fraction": 0.02,
+    "rank_correlation_with_exact_frozen_min": 0.95
+  },
+  "selection_limits": {
+    "null_false_positive_pair_rate_max": 0.075,
+    "tpr_noninferiority_margin_vs_direct_fitting": 0.05,
+    "ppv_noninferiority_margin_vs_direct_fitting": 0.05,
+    "ranking_agreement_with_full_refit_min": 0.9,
+    "effect_contrast_relative_bias_max": 0.10,
+    "prediction_rrmse_relative_excess_max": 0.05
+  },
+  "operational_limits": {
+    "minimum_core_hour_reduction_factor_full_cost": 5.0
+  },
+  "gates": {
+    "gate_1": ["reference default (arm H or G)", "Ooka comparator built or named unavailable", "these limits frozen", "go or no-go for the locked PMX-CovEval run"],
+    "gate_2": ["stage-by-stage outcome reported", "whether a separate capability issue is warranted"]
+  },
+  "amendments": []
+}

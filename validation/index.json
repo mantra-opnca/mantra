@@ -930,6 +930,12 @@
     "runs": "`just on-demand posterior-stan` (about 25 minutes; needs cmdstanpy and CmdStan in `MANTRA_STAN_ENV`, default `~/.mantra-envs/stan`)"
   },
   {
+    "dir": "postre",
+    "evidence": "Issue #318 (research): the draft preregistered protocol for likelihood-surface covariate identification (`protocol.json`, frozen at Gate 1); docs/postre.md is the decision record. Bank, surface, reference and selection evidence arrive with their stages.",
+    "tier": "fixed record",
+    "runs": "Nothing yet: the protocol is a written record"
+  },
+  {
     "dir": "prior_moment_gaussian",
     "evidence": "Research pilot (issue #222): the PriorMomentGaussianContinuous law (the records' prior moments under a fixed Gauss-Hermite rule) in a preregistered comparison with the FO, conditional FO and Laplace objectives against a resolved adaptive Gauss-Hermite reference: marginal log-density error, recovery, held-out log score, calibration, failures and cost, the declared accuracy and cost gates, and the G3 trigger.",
     "tier": "on demand",
