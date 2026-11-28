@@ -297,6 +297,20 @@ def replicate(scenario, k):
                      "frozen_fit": s["frozen_fit"].get("objective"), "refit": s["refit"].get("objective")}
                     for s in refits["structures"]]
                 out["selection_reversed"] = refits["selection_reversed"]
+                # The CL~WT coefficient wherever a refitted structure carries it.
+                wt = next((g["forms"][0]["coefficients"][0] for g in selection["dictionary"]["groups"]
+                           if g["id"] == "CL_i~WT"), None)
+                out["wt_effect"] = []
+                for s in refits["structures"]:
+                    if wt in s["coefficient_ids"]:
+                        k = s["coefficient_ids"].index(wt)
+                        pick = lambda values: values[k] if len(values) > k else None  # noqa: E731
+                        out["wt_effect"].append({
+                            "label": s["label"], "roles": s["roles"],
+                            "recycled": pick(s["recycled_coefficients"]),
+                            "frozen_fit": pick(s["frozen_fit"]["coefficients"]),
+                            "refit": pick(s["refit"]["coefficients"]),
+                        })
                 out["bank_checks"] = read(bank_path)["checks"]
         except RuntimeError as error:
             out["failures"][f"postre_{arm}"] = str(error)
@@ -364,6 +378,7 @@ def main():
         "mode": MODE,
         "replicates": REPLICATES,
         "pairs": PAIRS,
+        "truth": {name: SCENARIOS[name]["truth"] for name in scenarios},
         "summary": summarize(rows),
         "fidelity_abs_nats": {"count": len(fidelity), "max": max(fidelity) if fidelity else None,
                               "median": float(np.median(fidelity)) if fidelity else None},

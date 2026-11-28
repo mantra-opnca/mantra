@@ -34,4 +34,12 @@
 | `wt_power_075` | 0 | 0.00e+00 | 0.0e+00 | 4.2e-08 | True | False | True | none |
 <!-- banks:end -->
 
+<!-- figures:start -->
+![Pair recovery by scenario and method (95% Wilson intervals)](assets/recovery-smoke.png)
+
+![Recycled against exact frozen-nuisance objective at every refitted structure](assets/fidelity-smoke.png)
+
+![The CL~WT coefficient: recycled, frozen-nuisance fit and full refit, against the truth](assets/effect-smoke.png)
+<!-- figures:end -->
+
 <!-- evidence-tier: smoke -->

@@ -1529,12 +1529,14 @@ covariate-score-screening-smoke:
 # `just postre-study` (on demand). About 15 s.
 postre-smoke:
     python3 validation/scripts/postre_evidence.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_postre.py . --mode smoke
     python3 validation/scripts/render_postre.py . --mode smoke
 
 # Issue #318, the full tier (on demand): seven scenarios, twenty replicates; writes
 # validation/postre/reports/study.json and the tables of validation/postre/README.md.
 postre-study:
     python3 validation/scripts/postre_evidence.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_postre.py . --mode full
     python3 validation/scripts/render_postre.py . --mode full
 
 # Issue #195: hypothesis-specific critical values from score and likelihood geometry, the full tier

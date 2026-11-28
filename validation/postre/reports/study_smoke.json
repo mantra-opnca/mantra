@@ -10,6 +10,12 @@
   "CL_i~SEX",
   "V_i~WT"
  ],
+ "truth": {
+  "null": [],
+  "wt_power_075": [
+   "CL_i~WT"
+  ]
+ },
  "summary": [
   {
    "scenario": "null",
@@ -161,14 +167,14 @@
    },
    "failures": {},
    "seconds": {
-    "base_fit": 0.20647666696459055,
-    "bank": 0.13209833396831527,
-    "select_G": 0.4986069580190815,
-    "refit_G": 3.7092096660053357,
-    "select_Gs": 0.4691195000195876,
-    "select_H": 2.543402584036812,
-    "ooka": 1.4432181660085917,
-    "scm": 1.1130085419863462
+    "base_fit": 0.18883379100589082,
+    "bank": 0.11996524996357039,
+    "select_G": 0.4388493339647539,
+    "refit_G": 3.4766093750367872,
+    "select_Gs": 0.4310623339843005,
+    "select_H": 2.463221291953232,
+    "ooka": 1.394122082972899,
+    "scm": 1.207897457992658
    },
    "reference_G_qualified": true,
    "fidelity": [
@@ -398,6 +404,154 @@
     }
    ],
    "selection_reversed": true,
+   "wt_effect": [
+    {
+     "label": "CL_i~WT:linear + CL_i~AGE:linear + CL_i~BSA:linear",
+     "roles": [
+      "best_predictive",
+      "near_equivalent"
+     ],
+     "recycled": 0.20663484547396643,
+     "frozen_fit": 0.9850950348027079,
+     "refit": 0.9790584574111318
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~AGE:linear + CL_i~BSA:linear + CL_i~SEX:contrasts + V_i~WT:linear",
+     "roles": [
+      "full_reference",
+      "near_equivalent"
+     ],
+     "recycled": 0.19721163409822362,
+     "frozen_fit": 0.9684246337124001,
+     "refit": 0.9621254188578253
+    },
+    {
+     "label": "CL_i~WT:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.07811715420220247,
+     "frozen_fit": 0.09716508077678997,
+     "refit": 0.09753774416364962
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~AGE:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.06159954494115806,
+     "frozen_fit": 0.07696452133699093,
+     "refit": 0.07419997728094056
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~BSA:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.269327088388812,
+     "frozen_fit": 1.0391375532289382,
+     "refit": 1.0404225602876358
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~SEX:contrasts",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.0831274397076044,
+     "frozen_fit": 0.10376232524440891,
+     "refit": 0.10327109392013074
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~AGE:linear + CL_i~SEX:contrasts",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.06259668110445145,
+     "frozen_fit": 0.08266905489104548,
+     "refit": 0.07965698006383105
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~BSA:linear + CL_i~SEX:contrasts",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.24605134181775287,
+     "frozen_fit": 1.0170513020611753,
+     "refit": 1.017341139518256
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~AGE:linear + CL_i~BSA:linear + CL_i~SEX:contrasts",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.2058244523145395,
+     "frozen_fit": 0.977192459091742,
+     "refit": 0.9693850960725909
+    },
+    {
+     "label": "CL_i~WT:linear + V_i~WT:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.06924434102718607,
+     "frozen_fit": 0.0881874960651484,
+     "refit": 0.08819987450399706
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~AGE:linear + V_i~WT:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.0527203812160008,
+     "frozen_fit": 0.06797512841847463,
+     "refit": 0.0673394221814902
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~BSA:linear + V_i~WT:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.26071195771424677,
+     "frozen_fit": 1.030375536121112,
+     "refit": 1.030723290019039
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~AGE:linear + CL_i~BSA:linear + V_i~WT:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.19801444437774926,
+     "frozen_fit": 0.9763219040012396,
+     "refit": 0.9715692630802594
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~SEX:contrasts + V_i~WT:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.07425494140843257,
+     "frozen_fit": 0.09478424649623143,
+     "refit": 0.09494153235584288
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~AGE:linear + CL_i~SEX:contrasts + V_i~WT:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.05371625778540629,
+     "frozen_fit": 0.07367917182812588,
+     "refit": 0.07332291582245914
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~BSA:linear + CL_i~SEX:contrasts + V_i~WT:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.23744669356592887,
+     "frozen_fit": 1.008295533509424,
+     "refit": 1.0082231826148536
+    }
+   ],
    "bank_checks": {
     "fit_objective": 181.78280413936056,
     "anchor_objective": 181.78280413936056,
@@ -448,14 +602,14 @@
    },
    "failures": {},
    "seconds": {
-    "base_fit": 0.2089428750332445,
-    "bank": 0.13217391696525738,
-    "select_G": 0.5186957090045325,
-    "refit_G": 3.8104625419946387,
-    "select_Gs": 0.4648168330313638,
-    "select_H": 3.702795374963898,
-    "ooka": 3.2621808330295607,
-    "scm": 1.2212676670169458
+    "base_fit": 0.1862314169993624,
+    "bank": 0.11783962504705414,
+    "select_G": 0.4568654170143418,
+    "refit_G": 3.461451457988005,
+    "select_Gs": 0.46560079097980633,
+    "select_H": 3.7763600409962237,
+    "ooka": 3.1067254170193337,
+    "scm": 1.1967034169938415
    },
    "reference_G_qualified": true,
    "fidelity": [
@@ -685,6 +839,155 @@
     }
    ],
    "selection_reversed": true,
+   "wt_effect": [
+    {
+     "label": "CL_i~WT:linear + V_i~WT:linear",
+     "roles": [
+      "selected",
+      "near_equivalent"
+     ],
+     "recycled": 0.5344159749337738,
+     "frozen_fit": 0.584993579147433,
+     "refit": 0.5847501442840677
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~BSA:linear + V_i~WT:linear",
+     "roles": [
+      "best_predictive",
+      "near_equivalent"
+     ],
+     "recycled": 0.41225580925105265,
+     "frozen_fit": 0.11353711239183659,
+     "refit": 0.08720136960021943
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~AGE:linear + CL_i~BSA:linear + CL_i~SEX:contrasts + V_i~WT:linear",
+     "roles": [
+      "full_reference",
+      "near_equivalent"
+     ],
+     "recycled": 0.3899642532708794,
+     "frozen_fit": 0.11346997696432398,
+     "refit": 0.0915437777351959
+    },
+    {
+     "label": "CL_i~WT:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.5084726128440907,
+     "frozen_fit": 0.5574534127095108,
+     "refit": 0.5841165754613402
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~AGE:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.5071829115370228,
+     "frozen_fit": 0.5546553545243522,
+     "refit": 0.5834091156235693
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~BSA:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.38584428200599824,
+     "frozen_fit": 0.08519936426387502,
+     "refit": 0.08783682675953257
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~AGE:linear + CL_i~BSA:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.38615618141446517,
+     "frozen_fit": 0.08980886972518412,
+     "refit": 0.09863215212545824
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~SEX:contrasts",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.5250128554998023,
+     "frozen_fit": 0.564690263764731,
+     "refit": 0.5855033205325462
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~AGE:linear + CL_i~SEX:contrasts",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.5219645247575654,
+     "frozen_fit": 0.5636795357655211,
+     "refit": 0.5872976799626543
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~BSA:linear + CL_i~SEX:contrasts",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.36066655165425276,
+     "frozen_fit": 0.08003838898501676,
+     "refit": 0.08523733416768697
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~AGE:linear + CL_i~BSA:linear + CL_i~SEX:contrasts",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.3634965224005535,
+     "frozen_fit": 0.08511983885153594,
+     "refit": 0.09546856349883216
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~AGE:linear + V_i~WT:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.5331261917851156,
+     "frozen_fit": 0.5821869240058732,
+     "refit": 0.579300626817678
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~AGE:linear + CL_i~BSA:linear + V_i~WT:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.4125671974027488,
+     "frozen_fit": 0.11817790037974149,
+     "refit": 0.09375999946480591
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~SEX:contrasts + V_i~WT:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.5509155347382511,
+     "frozen_fit": 0.5923055181082102,
+     "refit": 0.5864861061874075
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~AGE:linear + CL_i~SEX:contrasts + V_i~WT:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.5478671983386753,
+     "frozen_fit": 0.5912948981767402,
+     "refit": 0.5838460382454758
+    },
+    {
+     "label": "CL_i~WT:linear + CL_i~BSA:linear + CL_i~SEX:contrasts + V_i~WT:linear",
+     "roles": [
+      "near_equivalent"
+     ],
+     "recycled": 0.38713384592173006,
+     "frozen_fit": 0.10835164809927365,
+     "refit": 0.08541547299576616
+    }
+   ],
    "bank_checks": {
     "fit_objective": 186.27423078712707,
     "anchor_objective": 186.27423078712707,
@@ -706,6 +1009,6 @@
    "scm_fits": 10
   }
  ],
- "head": "ba7b6328b86339234a8fb3735d1fdc8925f3e377",
+ "head": "fb2433e33796e8eb87e51eea724fa94b5113722a",
  "working_tree_dirty": true
 }

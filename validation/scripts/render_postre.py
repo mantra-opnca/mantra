@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from evidence_tier import add_mode_argument, check_readme_blocks, report_path, splice_readme_blocks  # noqa: E402
+from evidence_tier import add_mode_argument, asset_name, check_readme_blocks, report_path, splice_readme_blocks  # noqa: E402
 from readme_blocks import table as aligned_table  # noqa: E402
 
 TITLE = "Likelihood-surface covariate identification (issue #318)"
@@ -92,6 +92,15 @@ def main():
                         "cold start (nats)", "arm G qualified", "arm H qualified", "selection reversed by refit",
                         "failed stages"], bank_rows),
     }
+    figures = ["recovery", "fidelity", "effect"] + (["cost"] if args.mode == "full" else [])
+    captions = {
+        "recovery": "Pair recovery by scenario and method (95% Wilson intervals)",
+        "fidelity": "Recycled against exact frozen-nuisance objective at every refitted structure",
+        "effect": "The CL~WT coefficient: recycled, frozen-nuisance fit and full refit, against the truth",
+        "cost": "Seconds per replicate by stage",
+    }
+    blocks["figures"] = "\n\n".join(
+        f"![{captions[name]}](assets/{asset_name(name, 'png', args.mode)})" for name in figures)
     if args.mode == "full":
         import statistics
         stages = [("base_fit", "base fit"), ("bank", "bank"), ("select_G", "select, arm G"),

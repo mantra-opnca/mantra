@@ -25,6 +25,18 @@ replicate is in each method's denominator: a replicate whose stage failed counts
 its reason below. The full tier is `just on-demand postre-study`; the smoke tier
 (`README.smoke.md`) runs in `just validation`.
 
+## Figures
+
+<!-- figures:start -->
+![Pair recovery by scenario and method (95% Wilson intervals)](assets/recovery.png)
+
+![Recycled against exact frozen-nuisance objective at every refitted structure](assets/fidelity.png)
+
+![The CL~WT coefficient: recycled, frozen-nuisance fit and full refit, against the truth](assets/effect.png)
+
+![Seconds per replicate by stage](assets/cost.png)
+<!-- figures:end -->
+
 ## Pair recovery
 
 <!-- selection:start -->
