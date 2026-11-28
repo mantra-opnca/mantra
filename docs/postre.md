@@ -549,6 +549,33 @@ The benchmark (Karlsen et al. 2026, CPT:PSP 15:e70278) is ported as a **benchmar
 against committed hashes, and they are never modified. MANTRA's bindings, packages and results
 live in a separate tree, `validation/pmx_coveval/`.
 
+**What the port decided (Stage 8, 2026-11-28).** `validation/pmx_coveval/README.md` has the detail.
+
+- **The pin.** `pin.json` records the commit, the licence and the SHA-256 of all 1,021 files read.
+  `fetch_pmx_coveval.py` makes a sparse checkout of them; the Monolix projects are not fetched.
+- **The derived dataset.** It changes two things.
+  - NONMEM's `.` becomes an empty cell, which the binding reads as zero ADDL repeats.
+  - A file-order `ORDER` column is added, because NONMEM takes records at one time in file order and
+    the data put pre-dose observations before their dose.
+- **The base models.** Each is upstream's `BM_NONMEM` model transcribed:
+  - Upstream's `$OMEGA` records become a block-diagonal structure, so a diagonal record keeps its
+    covariances at zero, as NONMEM does. A dense block would estimate them.
+  - The proportional error is `sqrt(SIGMA)`.
+  - strm_3 and strm_4 are `generic_ode`s observed through a concentration output.
+- **The truth.** It is read from `scenario_table.csv`, and `emax` is kept as a form no candidate
+  matches.
+- **The ledger.** It puts 118 scenarios in PostRe's scope. The other 9 have a true pair on
+  `TIMEVARCLCR`, a series covariate, and are unsupported by name.
+- **Fixed-parameter commutability.** At upstream's true individual parameters, MANTRA agrees with an
+  independent SciPy oracle:
+  - to 3e-10 on the closed forms;
+  - to 1.4e-7 on the ODE families, which is the integrator's default tolerance (2e-8 at
+    `--generic-ode-rtol 1e-11`).
+
+  Upstream's simulated observations scatter around both with its sigma (robust spread 0.20–0.21,
+  median about 0.01). The exceptions are three strm_1 records predicted near 1e-11 mg/L, which are
+  listed in the report.
+
 **Metric definitions.** The definitions written there are MANTRA's reading of those descriptions.
 Each metric is reported only where its inputs are comparable.
 

@@ -1,0 +1,139 @@
+"""Fetch the PMX-CovEval benchmark (issue #318, Stage 8) at its pinned commit into a git-ignored cache.
+
+Upstream is `sanofi-public/PMX-CovEval` (MIT). Nothing of it is committed here: this script checks out
+the files the port reads, sparsely and at the commit `validation/pmx_coveval/pin.json` names, into
+`.cache/pmx_coveval/<commit>`, then checks every file against its recorded SHA-256 and refuses a
+mismatch, an extra file or a missing one. Upstream is never modified.
+
+    python3 validation/scripts/fetch_pmx_coveval.py .                     # fetch (if absent) and verify
+    python3 validation/scripts/fetch_pmx_coveval.py . --source PATH       # clone from a local mirror
+    python3 validation/scripts/fetch_pmx_coveval.py . --write-pin         # record the hashes (once)
+
+`--source` may be any git URL or path holding the pinned commit (default: the upstream URL, or the
+`PMX_COVEVAL_SOURCE` environment variable). `--write-pin` records the hashes of what the pinned commit
+holds and is only for creating the pin; a later change to the file set is a reviewed edit of it.
+"""
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+UPSTREAM = "https://github.com/sanofi-public/PMX-CovEval.git"
+COMMIT = "4ace651bed2225fa2ba6f18bb4dab51623166261"
+# What the port reads. BM_Monolix (670 MB of Monolix projects, no results) and the appendix's plots
+# are left out.
+SPARSE = [
+    "/LICENSE",
+    "/README.md",
+    "/scenario_table.csv",
+    "/datasets/",
+    "/BM_NONMEM/",
+    "/EBEs/",
+    "/appendix/ind_params/",
+    "/appendix/FM_NONMEM/",
+    "/appendix/BM_NONMEM_runs_minimization_check.csv",
+    "/appendix/FM_NONMEM_runs_minimization_check.csv",
+]
+
+
+def git(*args, cwd=None):
+    subprocess.run(["git", *args], cwd=cwd, check=True, stdout=subprocess.DEVNULL)
+
+
+def checkout(source, target):
+    partial = target.with_name(target.name + ".partial")
+    shutil.rmtree(partial, ignore_errors=True)
+    git("clone", "--quiet", "--no-checkout", "--filter=blob:none", source, str(partial))
+    git("sparse-checkout", "set", "--no-cone", *SPARSE, cwd=partial)
+    git("checkout", "--quiet", COMMIT, cwd=partial)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=partial, check=True, capture_output=True,
+                          text=True).stdout.strip()
+    if head != COMMIT:
+        sys.exit(f"pmx_coveval: checked out {head}, not the pinned {COMMIT}")
+    partial.rename(target)
+
+
+def listing(root):
+    return sorted(str(p.relative_to(root)) for p in root.rglob("*")
+                  if p.is_file() and ".git" not in p.relative_to(root).parts)
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def cache_dir(root):
+    return Path(root).resolve() / ".cache" / "pmx_coveval" / COMMIT
+
+
+def ensure(root, source=None):
+    """The verified checkout's directory, fetched first if absent."""
+    target = cache_dir(root)
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        checkout(source or os.environ.get("PMX_COVEVAL_SOURCE") or UPSTREAM, target)
+    pin = json.loads((Path(root) / "validation" / "pmx_coveval" / "pin.json").read_text())
+    if pin["commit"] != COMMIT:
+        sys.exit(f"pmx_coveval: pin.json names {pin['commit']}, this script {COMMIT}")
+    files = listing(target)
+    expected = pin["files"]
+    missing = sorted(set(expected) - set(files))
+    extra = sorted(set(files) - set(expected))
+    wrong = [name for name in files if name in expected and digest(target / name) != expected[name]]
+    if missing or extra or wrong:
+        sys.exit(f"pmx_coveval: the checkout at {target} does not match pin.json: "
+                 f"{len(missing)} missing {missing[:3]}, {len(extra)} extra {extra[:3]}, "
+                 f"{len(wrong)} with another SHA-256 {wrong[:3]}")
+    return target
+
+
+def write_pin(root, source):
+    target = cache_dir(root)
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        checkout(source or os.environ.get("PMX_COVEVAL_SOURCE") or UPSTREAM, target)
+    license_text = (target / "LICENSE").read_text()
+    pin = {
+        "schema_version": "mantra.pmx-coveval-pin/v1",
+        "issue": 318,
+        "upstream": UPSTREAM,
+        "commit": COMMIT,
+        "license": "MIT",
+        "license_text": license_text,
+        "sparse_paths": SPARSE,
+        "notes": [
+            "Upstream's benchmark.csv (the reference results) was deleted as corrupted and is not at this "
+            "commit; its README still describes it. No NONMEM output (.lst/.ext) and no metric script is "
+            "published; the metrics are the README's one-line descriptions.",
+            "BM_Monolix (Monolix projects, no results) and the appendix's figures are not fetched.",
+        ],
+        "files": {name: digest(target / name) for name in listing(target)},
+    }
+    out = Path(root) / "validation" / "pmx_coveval" / "pin.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(pin, indent=1) + "\n")
+    print(f"wrote {out} ({len(pin['files'])} files)")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("root", nargs="?", default=".")
+    parser.add_argument("--source", help="git URL or path holding the pinned commit")
+    parser.add_argument("--write-pin", action="store_true")
+    args = parser.parse_args()
+    if args.write_pin:
+        write_pin(args.root, args.source)
+    target = ensure(args.root, args.source)
+    print(f"pmx_coveval: {target} matches pin.json")
+
+
+if __name__ == "__main__":
+    main()

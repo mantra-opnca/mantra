@@ -1,0 +1,412 @@
+{
+ "schema_version": "mantra.data-binding/v1alpha2",
+ "id": "pmx-coveval-strm_2_statm_2_covm_35_clint_pooled_covs_timevar",
+ "columns": {
+  "id": "ID",
+  "time": "TIME",
+  "evid": "EVID",
+  "amt": "AMT",
+  "dv": "DV",
+  "mdv": "MDV",
+  "addl": "ADDL",
+  "ii": "II",
+  "compartment": "CMT",
+  "order": "ORDER"
+ },
+ "event_codes": {
+  "0": "observation",
+  "1": "dose"
+ },
+ "mdv_mapping": {
+  "true_values": [
+   "1"
+  ],
+  "false_values": [
+   "0"
+  ],
+  "blank_is_false": false
+ },
+ "compartment_mappings": {
+  "1": "extravascular"
+ },
+ "units": {
+  "time": {
+   "source_unit": "h",
+   "canonical_unit": "h",
+   "factor": 1.0
+  },
+  "amount": {
+   "source_unit": "mg",
+   "canonical_unit": "mg",
+   "factor": 1.0
+  },
+  "concentration": {
+   "source_unit": "mg/L",
+   "canonical_unit": "mg/L",
+   "factor": 1.0
+  },
+  "rate": {
+   "source_unit": "mg/h",
+   "canonical_unit": "mg/h",
+   "factor": 1.0
+  }
+ },
+ "covariate_columns": [
+  {
+   "column": "AGE",
+   "declaration": {
+    "id": "AGE",
+    "value": {
+     "type": "numeric",
+     "unit": "a"
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "unit_conversion": {
+    "source_unit": "a",
+    "canonical_unit": "a",
+    "factor": 1.0
+   }
+  },
+  {
+   "column": "WEIGHT",
+   "declaration": {
+    "id": "WEIGHT",
+    "value": {
+     "type": "numeric",
+     "unit": "kg"
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "unit_conversion": {
+    "source_unit": "kg",
+    "canonical_unit": "kg",
+    "factor": 1.0
+   }
+  },
+  {
+   "column": "HEIGHT",
+   "declaration": {
+    "id": "HEIGHT",
+    "value": {
+     "type": "numeric",
+     "unit": "cm"
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "unit_conversion": {
+    "source_unit": "cm",
+    "canonical_unit": "cm",
+    "factor": 1.0
+   }
+  },
+  {
+   "column": "FAT",
+   "declaration": {
+    "id": "FAT",
+    "value": {
+     "type": "numeric",
+     "unit": "kg"
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "unit_conversion": {
+    "source_unit": "kg",
+    "canonical_unit": "kg",
+    "factor": 1.0
+   }
+  },
+  {
+   "column": "SCR",
+   "declaration": {
+    "id": "SCR",
+    "value": {
+     "type": "numeric",
+     "unit": "mg/dL"
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "unit_conversion": {
+    "source_unit": "mg/dL",
+    "canonical_unit": "mg/dL",
+    "factor": 1.0
+   }
+  },
+  {
+   "column": "ALT",
+   "declaration": {
+    "id": "ALT",
+    "value": {
+     "type": "numeric",
+     "unit": "U/L"
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "unit_conversion": {
+    "source_unit": "U/L",
+    "canonical_unit": "U/L",
+    "factor": 1.0
+   }
+  },
+  {
+   "column": "AST",
+   "declaration": {
+    "id": "AST",
+    "value": {
+     "type": "numeric",
+     "unit": "U/L"
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "unit_conversion": {
+    "source_unit": "U/L",
+    "canonical_unit": "U/L",
+    "factor": 1.0
+   }
+  },
+  {
+   "column": "ALP",
+   "declaration": {
+    "id": "ALP",
+    "value": {
+     "type": "numeric",
+     "unit": "U/L"
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "unit_conversion": {
+    "source_unit": "U/L",
+    "canonical_unit": "U/L",
+    "factor": 1.0
+   }
+  },
+  {
+   "column": "ALBUMIN",
+   "declaration": {
+    "id": "ALBUMIN",
+    "value": {
+     "type": "numeric",
+     "unit": "g/dL"
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "unit_conversion": {
+    "source_unit": "g/dL",
+    "canonical_unit": "g/dL",
+    "factor": 1.0
+   }
+  },
+  {
+   "column": "BILIRUBIN",
+   "declaration": {
+    "id": "BILIRUBIN",
+    "value": {
+     "type": "numeric",
+     "unit": "mg/dL"
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "unit_conversion": {
+    "source_unit": "mg/dL",
+    "canonical_unit": "mg/dL",
+    "factor": 1.0
+   }
+  },
+  {
+   "column": "CLCR",
+   "declaration": {
+    "id": "CLCR",
+    "value": {
+     "type": "numeric",
+     "unit": "mL/min"
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "unit_conversion": {
+    "source_unit": "mL/min",
+    "canonical_unit": "mL/min",
+    "factor": 1.0
+   }
+  },
+  {
+   "column": "BMI",
+   "declaration": {
+    "id": "BMI",
+    "value": {
+     "type": "numeric",
+     "unit": "kg/m2"
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "unit_conversion": {
+    "source_unit": "kg/m2",
+    "canonical_unit": "kg/m2",
+    "factor": 1.0
+   }
+  },
+  {
+   "column": "HISP",
+   "declaration": {
+    "id": "HISP",
+    "value": {
+     "type": "categorical",
+     "levels": [
+      "0",
+      "1"
+     ]
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "level_codes": {
+    "0": "0",
+    "1": "1"
+   }
+  },
+  {
+   "column": "WHITE",
+   "declaration": {
+    "id": "WHITE",
+    "value": {
+     "type": "categorical",
+     "levels": [
+      "0",
+      "1"
+     ]
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "level_codes": {
+    "0": "0",
+    "1": "1"
+   }
+  },
+  {
+   "column": "AFRAMER",
+   "declaration": {
+    "id": "AFRAMER",
+    "value": {
+     "type": "categorical",
+     "levels": [
+      "0",
+      "1"
+     ]
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "level_codes": {
+    "0": "0",
+    "1": "1"
+   }
+  },
+  {
+   "column": "ASIAN",
+   "declaration": {
+    "id": "ASIAN",
+    "value": {
+     "type": "categorical",
+     "levels": [
+      "0",
+      "1"
+     ]
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "level_codes": {
+    "0": "0",
+    "1": "1"
+   }
+  },
+  {
+   "column": "SEX",
+   "declaration": {
+    "id": "SEX",
+    "value": {
+     "type": "categorical",
+     "levels": [
+      "1",
+      "2"
+     ]
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "level_codes": {
+    "1": "1",
+    "2": "2"
+   }
+  },
+  {
+   "column": "OBESE",
+   "declaration": {
+    "id": "OBESE",
+    "value": {
+     "type": "categorical",
+     "levels": [
+      "0",
+      "1"
+     ]
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "level_codes": {
+    "0": "0",
+    "1": "1"
+   }
+  }
+ ],
+ "series_columns": [
+  {
+   "column": "TIMEVARCLCR",
+   "declaration": {
+    "id": "TIMEVARCLCR",
+    "value": {
+     "type": "numeric",
+     "unit": "mL/min"
+    },
+    "missingness": {
+     "policy": "forbidden"
+    }
+   },
+   "unit_conversion": {
+    "source_unit": "mL/min",
+    "canonical_unit": "mL/min",
+    "factor": 1.0
+   }
+  }
+ ]
+}

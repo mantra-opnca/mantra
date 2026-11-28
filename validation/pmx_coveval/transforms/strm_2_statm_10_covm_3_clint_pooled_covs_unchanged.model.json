@@ -1,0 +1,229 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "pmx-coveval-strm_2_statm_10_covm_3_clint_pooled_covs_unchanged",
+  "parameters": [
+   {
+    "id": "V",
+    "value": 628.0,
+    "unit": {
+     "symbol": "L"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "VP",
+    "value": 1900.0,
+    "unit": {
+     "symbol": "L"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "Q",
+    "value": 22.9,
+    "unit": {
+     "symbol": "L/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "KA",
+    "value": 0.75,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "CL",
+    "value": 19.2,
+    "unit": {
+     "symbol": "L/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "SIGMA_PROP",
+    "value": 0.4,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "positive",
+    "role": "residual"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "IIV",
+    "effects": [
+     "ETA_V",
+     "ETA_KA",
+     "ETA_CL"
+    ],
+    "covariance": [
+     [
+      0.3074846997479605,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.1844027229977793,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.3319994151810908
+     ]
+    ],
+    "structure": {
+     "kind": "block_diagonal",
+     "blocks": [
+      [
+       "ETA_V"
+      ],
+      [
+       "ETA_KA"
+      ],
+      [
+       "ETA_CL"
+      ]
+     ]
+    }
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "V_i",
+    "unit": {
+     "symbol": "L"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "V"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_V"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VP_i",
+    "unit": {
+     "symbol": "L"
+    },
+    "expression": {
+     "op": "fixed",
+     "id": "VP"
+    }
+   },
+   {
+    "id": "Q_i",
+    "unit": {
+     "symbol": "L/h"
+    },
+    "expression": {
+     "op": "fixed",
+     "id": "Q"
+    }
+   },
+   {
+    "id": "KA_i",
+    "unit": {
+     "symbol": "1/h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "KA"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_KA"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "CL_i",
+    "unit": {
+     "symbol": "L/h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "CL"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_CL"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "mammillary_linear",
+    "id": "PK",
+    "dosing": {
+     "mode": "depot",
+     "depots": [
+      {
+       "rate_constant": "KA_i",
+       "dosing": "bolus",
+       "dose_fraction": null
+      }
+     ]
+    },
+    "central_clearance": "CL_i",
+    "central_volume": "V_i",
+    "peripherals": [
+     {
+      "clearance": "Q_i",
+      "volume": "VP_i"
+     }
+    ]
+   }
+  ],
+  "endpoints": [
+   {
+    "id": "DV",
+    "component": "PK",
+    "prediction": "central_concentration",
+    "likelihood": {
+     "kind": "proportional_normal",
+     "sigma_prop": "SIGMA_PROP"
+    }
+   }
+  ]
+ },
+ "data_bindings": [],
+ "capability_requirements": [],
+ "extensions": {}
+}

@@ -1539,6 +1539,16 @@ postre-study:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_postre.py . --mode full
     python3 validation/scripts/render_postre.py . --mode full
 
+# Issue #318, Stage 8 (on demand): PMX-CovEval's fixed-parameter commutability. Fetches the pinned upstream
+# checkout into .cache/pmx_coveval (PMX_COVEVAL_SOURCE names a local mirror), checks the committed
+# transforms against the generator, and predicts five scenarios at upstream's true individual parameters by
+# MANTRA and by an independent SciPy oracle; validation/pmx_coveval/README.md. About 1.5 minutes.
+pmx-coveval-commutability:
+    python3 validation/scripts/fetch_pmx_coveval.py .
+    python3 validation/scripts/pmx_coveval_port.py .
+    python3 validation/scripts/pmx_coveval_commutability.py .
+    python3 validation/scripts/render_pmx_coveval.py .
+
 # Issue #195: hypothesis-specific critical values from score and likelihood geometry, the full tier
 # (on demand, about fifteen minutes): the weighted chi-square law against Imhof's integral, an exact
 # linear-Gaussian fixture, the size study over subjects x sampling x variance (500 replicates per cell,

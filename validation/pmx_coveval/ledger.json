@@ -1,0 +1,1706 @@
+{
+ "schema_version": "mantra.pmx-coveval-ledger/v1",
+ "issue": 318,
+ "commit": "4ace651bed2225fa2ba6f18bb4dab51623166261",
+ "scenarios": [
+  {
+   "scenario": "strm_1_statm_2_covm_3_clint_pooled_covs_unchanged",
+   "strm": "1",
+   "statm": "2",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_10_covm_3_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "10",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_11_covm_3_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "11",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_12_covm_3_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "12",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_13_covm_3_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "13",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_10_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "10",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "lin",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_11_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "11",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "emax"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_12_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "12",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "emax",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_13_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "13",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "emax",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_14_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "14",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~AFRAMER": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_15_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "15",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~AFRAMER": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_16_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "16",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~AFRAMER": "lin",
+    "CL_i~OBESE": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_17_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "17",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~AFRAMER": "lin",
+    "CL_i~OBESE": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_18_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "18",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AFRAMER": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_19_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "19",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~AFRAMER": "lin",
+    "CL_i~OBESE": "lin",
+    "CL_i~SEX": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_1_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "1",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {},
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_20_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "20",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_21_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "21",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_22_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "22",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_23_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "23",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_24_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "24",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_25_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "25",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_26_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "26",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "V_i~WEIGHT": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_27_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "27",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "V_i~WEIGHT": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_28_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "28",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp",
+    "V_i~WEIGHT": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_29_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "29",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "V_i~WEIGHT": "exp",
+    "V_i~ALBUMIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_2_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "2",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_30_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "30",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp",
+    "V_i~WEIGHT": "exp",
+    "V_i~ALBUMIN": "exp",
+    "V_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_31_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "31",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "V_i~WEIGHT": "exp",
+    "KA_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_32_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "32",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "V_i~WEIGHT": "exp",
+    "V_i~ALBUMIN": "exp",
+    "KA_i~AGE": "exp",
+    "KA_i~BMI": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_33_clint_pooled_covs_timevar",
+   "strm": "2",
+   "statm": "1",
+   "covm": "33",
+   "clint": "pooled",
+   "covs": "timevar",
+   "truth": {
+    "CL_i~TIMEVARCLCR": "exp"
+   },
+   "postre": "unsupported",
+   "postre_reason": "the true pair CL_i~TIMEVARCLCR is on a time-varying covariate; PostRe refuses series covariates (docs/postre.md)"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_34_clint_pooled_covs_timevar",
+   "strm": "2",
+   "statm": "1",
+   "covm": "34",
+   "clint": "pooled",
+   "covs": "timevar",
+   "truth": {
+    "CL_i~TIMEVARCLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "unsupported",
+   "postre_reason": "the true pair CL_i~TIMEVARCLCR is on a time-varying covariate; PostRe refuses series covariates (docs/postre.md)"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_35_clint_pooled_covs_timevar",
+   "strm": "2",
+   "statm": "1",
+   "covm": "35",
+   "clint": "pooled",
+   "covs": "timevar",
+   "truth": {
+    "CL_i~TIMEVARCLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "unsupported",
+   "postre_reason": "the true pair CL_i~TIMEVARCLCR is on a time-varying covariate; PostRe refuses series covariates (docs/postre.md)"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_3_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_4_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "4",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_5_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "5",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "pow"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_6_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "6",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "pow",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_7_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "7",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "pow",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_8_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "8",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_1_covm_9_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "1",
+   "covm": "9",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "lin",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_10_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "10",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "lin",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_11_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "11",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "emax"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_12_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "12",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "emax",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_13_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "13",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "emax",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_14_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "14",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~AFRAMER": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_15_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "15",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~AFRAMER": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_16_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "16",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~AFRAMER": "lin",
+    "CL_i~OBESE": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_17_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "17",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~AFRAMER": "lin",
+    "CL_i~OBESE": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_18_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "18",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AFRAMER": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_19_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "19",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~AFRAMER": "lin",
+    "CL_i~OBESE": "lin",
+    "CL_i~SEX": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_1_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "1",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {},
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_20_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "20",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_21_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "21",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_22_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "22",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_23_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "23",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_24_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "24",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_25_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "25",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_26_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "26",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "V_i~WEIGHT": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_27_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "27",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "V_i~WEIGHT": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_28_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "28",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp",
+    "V_i~WEIGHT": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_29_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "29",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "V_i~WEIGHT": "exp",
+    "V_i~ALBUMIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_2_clint_phase1_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "2",
+   "clint": "phase1",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_2_clint_pooled_covs_timevar",
+   "strm": "2",
+   "statm": "2",
+   "covm": "2",
+   "clint": "pooled",
+   "covs": "timevar",
+   "truth": {
+    "CL_i~CLCR": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_2_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "2",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_2_clint_pooled_covs_uncorrelatedCLCR",
+   "strm": "2",
+   "statm": "2",
+   "covm": "2",
+   "clint": "pooled",
+   "covs": "uncorrelatedCLCR",
+   "truth": {
+    "CL_i~CLCR": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_30_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "30",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp",
+    "V_i~WEIGHT": "exp",
+    "V_i~ALBUMIN": "exp",
+    "V_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_31_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "31",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "V_i~WEIGHT": "exp",
+    "KA_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_32_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "32",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "V_i~WEIGHT": "exp",
+    "V_i~ALBUMIN": "exp",
+    "KA_i~AGE": "exp",
+    "KA_i~BMI": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_33_clint_pooled_covs_timevar",
+   "strm": "2",
+   "statm": "2",
+   "covm": "33",
+   "clint": "pooled",
+   "covs": "timevar",
+   "truth": {
+    "CL_i~TIMEVARCLCR": "exp"
+   },
+   "postre": "unsupported",
+   "postre_reason": "the true pair CL_i~TIMEVARCLCR is on a time-varying covariate; PostRe refuses series covariates (docs/postre.md)"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_34_clint_pooled_covs_timevar",
+   "strm": "2",
+   "statm": "2",
+   "covm": "34",
+   "clint": "pooled",
+   "covs": "timevar",
+   "truth": {
+    "CL_i~TIMEVARCLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "unsupported",
+   "postre_reason": "the true pair CL_i~TIMEVARCLCR is on a time-varying covariate; PostRe refuses series covariates (docs/postre.md)"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_35_clint_pooled_covs_timevar",
+   "strm": "2",
+   "statm": "2",
+   "covm": "35",
+   "clint": "pooled",
+   "covs": "timevar",
+   "truth": {
+    "CL_i~TIMEVARCLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "unsupported",
+   "postre_reason": "the true pair CL_i~TIMEVARCLCR is on a time-varying covariate; PostRe refuses series covariates (docs/postre.md)"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_3_clint_phase1_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "3",
+   "clint": "phase1",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_3_clint_pooled_covs_timevar",
+   "strm": "2",
+   "statm": "2",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "timevar",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_3_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_3_clint_pooled_covs_uncorrelatedCLCR",
+   "strm": "2",
+   "statm": "2",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "uncorrelatedCLCR",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_4_clint_phase1_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "4",
+   "clint": "phase1",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_4_clint_pooled_covs_timevar",
+   "strm": "2",
+   "statm": "2",
+   "covm": "4",
+   "clint": "pooled",
+   "covs": "timevar",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_4_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "4",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_4_clint_pooled_covs_uncorrelatedCLCR",
+   "strm": "2",
+   "statm": "2",
+   "covm": "4",
+   "clint": "pooled",
+   "covs": "uncorrelatedCLCR",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_5_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "5",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "pow"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_6_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "6",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "pow",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_7_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "7",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "pow",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_8_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "8",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_9_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "2",
+   "covm": "9",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "lin",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_10_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "10",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "lin",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_11_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "11",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "emax"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_12_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "12",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "emax",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_13_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "13",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "emax",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_14_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "14",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~AFRAMER": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_15_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "15",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~AFRAMER": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_16_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "16",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~AFRAMER": "lin",
+    "CL_i~OBESE": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_17_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "17",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~AFRAMER": "lin",
+    "CL_i~OBESE": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_18_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "18",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AFRAMER": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_19_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "19",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~AFRAMER": "lin",
+    "CL_i~OBESE": "lin",
+    "CL_i~SEX": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_1_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "1",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {},
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_20_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "20",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_21_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "21",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_22_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "22",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_23_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "23",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_24_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "24",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_25_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "25",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_26_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "26",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "V_i~WEIGHT": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_27_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "27",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "V_i~WEIGHT": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_28_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "28",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp",
+    "V_i~WEIGHT": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_29_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "29",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "V_i~WEIGHT": "exp",
+    "V_i~ALBUMIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_2_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "2",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_30_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "30",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp",
+    "V_i~WEIGHT": "exp",
+    "V_i~ALBUMIN": "exp",
+    "V_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_31_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "31",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "V_i~WEIGHT": "exp",
+    "KA_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_32_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "32",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "V_i~WEIGHT": "exp",
+    "V_i~ALBUMIN": "exp",
+    "KA_i~AGE": "exp",
+    "KA_i~BMI": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_33_clint_pooled_covs_timevar",
+   "strm": "2",
+   "statm": "3",
+   "covm": "33",
+   "clint": "pooled",
+   "covs": "timevar",
+   "truth": {
+    "CL_i~TIMEVARCLCR": "exp"
+   },
+   "postre": "unsupported",
+   "postre_reason": "the true pair CL_i~TIMEVARCLCR is on a time-varying covariate; PostRe refuses series covariates (docs/postre.md)"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_34_clint_pooled_covs_timevar",
+   "strm": "2",
+   "statm": "3",
+   "covm": "34",
+   "clint": "pooled",
+   "covs": "timevar",
+   "truth": {
+    "CL_i~TIMEVARCLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "unsupported",
+   "postre_reason": "the true pair CL_i~TIMEVARCLCR is on a time-varying covariate; PostRe refuses series covariates (docs/postre.md)"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_35_clint_pooled_covs_timevar",
+   "strm": "2",
+   "statm": "3",
+   "covm": "35",
+   "clint": "pooled",
+   "covs": "timevar",
+   "truth": {
+    "CL_i~TIMEVARCLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "unsupported",
+   "postre_reason": "the true pair CL_i~TIMEVARCLCR is on a time-varying covariate; PostRe refuses series covariates (docs/postre.md)"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_3_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_4_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "4",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_5_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "5",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "pow"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_6_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "6",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "pow",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_7_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "7",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "pow",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_8_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "8",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "lin"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_3_covm_9_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "3",
+   "covm": "9",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "lin",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_4_covm_3_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "4",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_5_covm_3_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "5",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_6_covm_3_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "6",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_7_covm_3_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "7",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_8_covm_3_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "8",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_2_statm_9_covm_3_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "statm": "9",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_3_statm_2_covm_3_clint_pooled_covs_unchanged",
+   "strm": "3",
+   "statm": "2",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "VMAX_i~CLCR": "exp",
+    "VMAX_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  },
+  {
+   "scenario": "strm_4_statm_2_covm_3_clint_pooled_covs_unchanged",
+   "strm": "4",
+   "statm": "2",
+   "covm": "3",
+   "clint": "pooled",
+   "covs": "unchanged",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre": "in_scope"
+  }
+ ]
+}

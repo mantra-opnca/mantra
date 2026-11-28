@@ -1,0 +1,177 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "pmx-coveval-strm_1_statm_2_covm_3_clint_pooled_covs_unchanged",
+  "parameters": [
+   {
+    "id": "V",
+    "value": 628.0,
+    "unit": {
+     "symbol": "L"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "KA",
+    "value": 0.75,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "CL",
+    "value": 19.2,
+    "unit": {
+     "symbol": "L/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "SIGMA_PROP",
+    "value": 0.2,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "positive",
+    "role": "residual"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "IIV",
+    "effects": [
+     "ETA_V",
+     "ETA_KA",
+     "ETA_CL"
+    ],
+    "covariance": [
+     [
+      0.1844027229977793,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.1844027229977793,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.2089174384309096
+     ]
+    ],
+    "structure": {
+     "kind": "block_diagonal",
+     "blocks": [
+      [
+       "ETA_V"
+      ],
+      [
+       "ETA_KA"
+      ],
+      [
+       "ETA_CL"
+      ]
+     ]
+    }
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "V_i",
+    "unit": {
+     "symbol": "L"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "V"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_V"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "KA_i",
+    "unit": {
+     "symbol": "1/h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "KA"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_KA"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "CL_i",
+    "unit": {
+     "symbol": "L/h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "CL"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_CL"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "one_compartment_linear",
+    "id": "PK",
+    "administration": "extravascular_first_order",
+    "absorption_rate": "KA_i",
+    "clearance": "CL_i",
+    "volume": "V_i"
+   }
+  ],
+  "endpoints": [
+   {
+    "id": "DV",
+    "component": "PK",
+    "prediction": "central_concentration",
+    "likelihood": {
+     "kind": "proportional_normal",
+     "sigma_prop": "SIGMA_PROP"
+    }
+   }
+  ]
+ },
+ "data_bindings": [],
+ "capability_requirements": [],
+ "extensions": {}
+}
