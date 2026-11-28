@@ -489,6 +489,36 @@ Two changes made the fix:
 The augmentation box takes every draw's location, kept or dropped, and an exit that is not a draw
 only when there is no draw.
 
+**The rerun (fourth Layer B run, at `5a546309`).**
+
+Arm H qualified in 112 of 140 replicates:
+- Of the 26 unqualified, 24 have 1 to 17 divergences after warm-up, and two have an R-hat of
+  1.012 and 1.013.
+- One more is refused by name: its continuation is not convex in the coefficients on its
+  augmented bank.
+- The 140th has no qualified base fit.
+- At least 97% of every replicate's retained draws were kept, although almost every replicate's
+  trajectories left support.
+
+Selection by arm H and by arm Gs was close:
+- Arm H found a little more of the weak and step effects.
+- Arm Gs had the lower false-positive rate wherever WT and its correlated decoy BSA share the
+  signal.
+- Arm H's selection costs about 14 times arm Gs's (a median of 62 s against 4.5 s).
+
+The largest recycled-against-exact error rose to 1.1e-3 nats, in the replicate whose bank took a
+second round. That is within the preregistered fidelity limits.
+
+**Default (owner, 2026-11-28): arm Gs is the likely default, decided after PMX-CovEval and the
+many-covariate stage.** On one-pair scenarios it does as well as the other options at a fraction
+of arm H's cost, and PostRe's point is to reduce cost. Arm H stays a candidate only if one of these
+holds:
+- In many-covariate (FREM/FFEM-like) settings, its shrinkage gives better effect sizes (bias,
+  RMSE, coverage).
+- Its cost, as a share of direct stepwise fitting, falls on the ODE models PMX-CovEval needs.
+
+Both are measured there.
+
 **Gate 1** follows step 3 and fixes:
 
 - the reference default (arm H or arm G);

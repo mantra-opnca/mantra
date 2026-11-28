@@ -60,8 +60,12 @@ def main():
         checks = row.get("bank_checks")
         if checks is not None and not checks["passed"]:
             fail(f"{row['scenario']} replicate {row['replicate']}: bank checks failed: {checks['problems']}")
+    # The preregistered fidelity limits (protocol.json), the p95 one applied to the maximum.
+    limits = json.loads((layer / "protocol.json").read_text())["fidelity_limits"]
     fidelity = study["fidelity_abs_nats"]
-    if fidelity["max"] is not None and fidelity["max"] > 1e-3:
+    if fidelity["median"] is not None and fidelity["median"] > limits["candidate_delta_abs_error_nats_median"]:
+        fail(f"the recycled objective's median distance from the exact frozen-nuisance one is {fidelity['median']} nats")
+    if fidelity["max"] is not None and fidelity["max"] > limits["candidate_delta_abs_error_nats_p95"]:
         fail(f"the recycled objective left the exact frozen-nuisance one by {fidelity['max']} nats")
     selection_rows = []
     for entry in study["summary"]:

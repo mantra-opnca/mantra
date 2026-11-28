@@ -100,11 +100,15 @@ def fidelity(study, path):
             ax.scatter(np.maximum(errors, 1e-12), k + rng.uniform(-0.2, 0.2, len(errors)), s=6,
                        alpha=0.5, color=style.TEAL)
     ax.set_xscale("log")
-    ax.axvline(1e-3, color=style.ORANGE, ls="--", lw=0.9, label="1e-3 nats (the page's claim)")
+    limits = json.loads((Path(path).parents[1] / "protocol.json").read_text())["fidelity_limits"]
+    ax.axvline(limits["candidate_delta_abs_error_nats_median"], color=style.ORANGE, ls="--", lw=0.9,
+               label=f"{limits['candidate_delta_abs_error_nats_median']:g} nats (preregistered median limit)")
+    ax.axvline(limits["candidate_delta_abs_error_nats_p95"], color=style.ORANGE, ls=":", lw=0.9,
+               label=f"{limits['candidate_delta_abs_error_nats_p95']:g} nats (preregistered 95th-percentile limit)")
     ax.set_yticks(range(len(scenarios)), scenarios, fontsize=9)
     ax.set_xlabel("|recycled - exact frozen-nuisance| at each refitted structure's start (nats)", fontsize=9)
     ax.set_ylim(-0.6, len(scenarios) - 0.4)
-    ax.legend(fontsize=9, loc="upper center", bbox_to_anchor=(0.5, -0.28), ncol=1, frameon=False)
+    ax.legend(fontsize=9, loc="upper center", bbox_to_anchor=(0.5, -0.28), ncol=2, frameon=False)
     ax.grid(True, axis="x")
     fig.tight_layout()
     fig.savefig(path, dpi=130)
@@ -165,6 +169,7 @@ def cost(study, path):
     ax.set_xlabel("seconds per replicate (wall time on this machine)", fontsize=9)
     ax.legend(fontsize=9, loc="lower right")
     ax.grid(True, axis="x")
+    ax.set_axisbelow(True)
     fig.tight_layout()
     fig.savefig(path, dpi=130)
     plt.close(fig)

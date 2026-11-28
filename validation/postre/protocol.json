@@ -57,6 +57,13 @@
     "reference_default": "arm H, recycled_posterior(grouped_regularized_horseshoe); arm G kept and reworked (a chi-square-scaled projection tolerance, `postre_Gs`)",
     "chain_rule": "kept as declared (rank-normalized R-hat at most 1.01, bulk and tail ESS at least 100 for every coefficient); the reference samples more (four chains of 1000 retained draws after 1000 warm-up), the projection reading 400 of them",
     "comparators": "the Ooka et al. posterior-summary method is built (validation/scripts/ooka_comparator.py, as published); SAMBA, COSSAC and covSAMBA are named unavailable (Monolix only)",
-    "next": "rerun the Layer B study with these, then freeze the tolerances and start the PMX-CovEval port"
+    "next": "freeze these tolerances, then start the PMX-CovEval port",
+    "after_draw_certification": {
+      "date": "2026-11-28",
+      "by": "owner",
+      "after_run": "5a546309 (validation/postre/reports/study.json)",
+      "result": "arm H qualified in 112 of 140 replicates (8 before draw certification); arms H and Gs select alike; arm H's selection costs about 14 times arm Gs's",
+      "reference_default": "arm Gs (recycled_map(gaussian_group), chi-square-scaled tolerance) is the likely default; the call is made after the PMX-CovEval port and the many-covariate stage, where arm H's effect-size accuracy and its cost against direct fitting are measured"
+    }
   }
 }
