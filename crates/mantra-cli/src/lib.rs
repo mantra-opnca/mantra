@@ -3892,7 +3892,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 102] = [
+        let cases: [(&str, &[&str]); 104] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4172,6 +4172,14 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "postre-request.schema.json",
                 &["fixtures/postre/simple.request.json"],
+            ),
+            (
+                "postre-bank.schema.json",
+                &["fixtures/postre/simple.bank.json"],
+            ),
+            (
+                "postre-selection.schema.json",
+                &["fixtures/postre/simple.selection.json"],
             ),
             (
                 "mie-bioequivalence-request.schema.json",
