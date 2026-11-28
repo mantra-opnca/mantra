@@ -67,6 +67,10 @@ pub enum ReferenceArm {
         chains: usize,
         #[serde(default = "default_warmup")]
         warmup: usize,
+        /// Draws each chain keeps after warm-up; every one is read by the diagnostics, and the
+        /// projection reads `draws` of them, thinned evenly.
+        #[serde(default = "default_samples_per_chain")]
+        samples_per_chain: usize,
         #[serde(default)]
         nuts: NutsSettings,
     },
@@ -82,7 +86,10 @@ fn default_chains() -> usize {
     4
 }
 fn default_warmup() -> usize {
-    500
+    1000
+}
+fn default_samples_per_chain() -> usize {
+    1000
 }
 
 /// One start of arm G.
@@ -473,6 +480,7 @@ fn horseshoe(
     slab_scale: f64,
     chains: usize,
     warmup: usize,
+    samples_per_chain: usize,
     nuts: &NutsSettings,
     seed: u64,
     draws: usize,
@@ -481,12 +489,11 @@ fn horseshoe(
     let potential = horseshoe_potential(recycled, global_scale, slab_scale);
     let groups = potential.groups;
     let p = recycled.dimension();
-    let per_chain = draws.div_ceil(chains.max(1));
     let schedule = ChainSchedule {
         seed,
         run: "postre-reference-horseshoe".into(),
         warmup,
-        draws: per_chain,
+        draws: samples_per_chain,
     };
     let starts: Vec<Vec<f64>> = (0..chains)
         .map(|chain| {
@@ -514,7 +521,6 @@ fn horseshoe(
         }
         sampled.extend(betas);
     }
-    sampled.truncate(draws);
     let n = sampled.len().max(1) as f64;
     let point: Vec<f64> = (0..p)
         .map(|k| sampled.iter().map(|b| b[k]).sum::<f64>() / n)
@@ -549,6 +555,15 @@ fn horseshoe(
         }
     }
     let surrogate_part = recycled.evaluate(&point).ok().map(|e| e.value);
+    // The projection reads `draws` of the retained draws, evenly spaced.
+    let total = sampled.len();
+    let sampled: Vec<Vec<f64>> = if draws == 0 || total <= draws {
+        sampled
+    } else {
+        (0..draws)
+            .map(|k| sampled[k * total / draws].clone())
+            .collect()
+    };
     Ok(Reference {
         objective: RECYCLED_POSTERIOR_HORSESHOE.into(),
         labels,
@@ -600,6 +615,7 @@ pub fn fit_reference(
             slab_scale,
             chains,
             warmup,
+            samples_per_chain,
             nuts,
         } => horseshoe(
             recycled,
@@ -608,6 +624,7 @@ pub fn fit_reference(
             *slab_scale,
             *chains,
             *warmup,
+            *samples_per_chain,
             nuts,
             request.seed,
             request.draws,

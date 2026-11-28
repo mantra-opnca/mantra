@@ -161,6 +161,7 @@ fn both_arms_recover_a_declared_covariate_map() {
             slab_scale: 2.0,
             chains: 2,
             warmup: 300,
+            samples_per_chain: 200,
             nuts: Default::default(),
         },
         seed: 11,

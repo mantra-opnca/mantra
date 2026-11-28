@@ -22,6 +22,15 @@
   },
   {
    "scenario": "null",
+   "method": "postre_Gs",
+   "planned": 1,
+   "failed_or_none": 0,
+   "tpr_pair": null,
+   "fpr_pair": 0.0,
+   "correct_model": 1.0
+  },
+  {
+   "scenario": "null",
    "method": "postre_H",
    "planned": 1,
    "failed_or_none": 0,
@@ -41,6 +50,15 @@
   {
    "scenario": "null",
    "method": "ebe_regression",
+   "planned": 1,
+   "failed_or_none": 0,
+   "tpr_pair": null,
+   "fpr_pair": 0.0,
+   "correct_model": 1.0
+  },
+  {
+   "scenario": "null",
+   "method": "ooka",
    "planned": 1,
    "failed_or_none": 0,
    "tpr_pair": null,
@@ -67,6 +85,15 @@
   },
   {
    "scenario": "wt_power_075",
+   "method": "postre_Gs",
+   "planned": 1,
+   "failed_or_none": 0,
+   "tpr_pair": 1.0,
+   "fpr_pair": 0.0,
+   "correct_model": 1.0
+  },
+  {
+   "scenario": "wt_power_075",
    "method": "postre_H",
    "planned": 1,
    "failed_or_none": 0,
@@ -86,6 +113,15 @@
   {
    "scenario": "wt_power_075",
    "method": "ebe_regression",
+   "planned": 1,
+   "failed_or_none": 0,
+   "tpr_pair": 0.0,
+   "fpr_pair": 0.25,
+   "correct_model": 0.0
+  },
+  {
+   "scenario": "wt_power_075",
+   "method": "ooka",
    "planned": 1,
    "failed_or_none": 0,
    "tpr_pair": 0.0,
@@ -116,19 +152,23 @@
      "CL_i~AGE",
      "V_i~WT"
     ],
+    "postre_Gs": [],
     "postre_H": [],
     "ebe_regression": [],
+    "ooka": [],
     "scm": [],
     "score_screen": []
    },
    "failures": {},
    "seconds": {
-    "base_fit": 0.16885620797984302,
-    "bank": 0.10938579199137166,
-    "select_G": 0.445968207961414,
-    "refit_G": 3.3965694579528645,
-    "select_H": 1.9010143750347197,
-    "scm": 0.7109344159835018
+    "base_fit": 0.20647666696459055,
+    "bank": 0.13209833396831527,
+    "select_G": 0.4986069580190815,
+    "refit_G": 3.7092096660053357,
+    "select_Gs": 0.4691195000195876,
+    "select_H": 2.543402584036812,
+    "ooka": 1.4432181660085917,
+    "scm": 1.1130085419863462
    },
    "reference_G_qualified": true,
    "fidelity": [
@@ -372,7 +412,10 @@
     },
     "passed": true
    },
+   "reference_Gs_qualified": true,
    "reference_H_qualified": false,
+   "ooka_fits": 6,
+   "ooka_mean_posterior_trace": 0.00500993792944555,
    "scm_fits": 6
   },
   {
@@ -383,10 +426,16 @@
      "CL_i~WT",
      "V_i~WT"
     ],
+    "postre_Gs": [
+     "CL_i~WT"
+    ],
     "postre_H": [
      "CL_i~WT"
     ],
     "ebe_regression": [
+     "CL_i~BSA"
+    ],
+    "ooka": [
      "CL_i~BSA"
     ],
     "scm": [
@@ -399,12 +448,14 @@
    },
    "failures": {},
    "seconds": {
-    "base_fit": 0.16598133399384096,
-    "bank": 0.10922812495846301,
-    "select_G": 0.464659416989889,
-    "refit_G": 3.4477409590035677,
-    "select_H": 2.9168778339517303,
-    "scm": 1.1925958329811692
+    "base_fit": 0.2089428750332445,
+    "bank": 0.13217391696525738,
+    "select_G": 0.5186957090045325,
+    "refit_G": 3.8104625419946387,
+    "select_Gs": 0.4648168330313638,
+    "select_H": 3.702795374963898,
+    "ooka": 3.2621808330295607,
+    "scm": 1.2212676670169458
    },
    "reference_G_qualified": true,
    "fidelity": [
@@ -648,10 +699,13 @@
     },
     "passed": true
    },
+   "reference_Gs_qualified": true,
    "reference_H_qualified": false,
+   "ooka_fits": 10,
+   "ooka_mean_posterior_trace": 0.004893515084395097,
    "scm_fits": 10
   }
  ],
- "head": "0965f721f9fea24a292ec3575311452f5a7e374f",
+ "head": "ba7b6328b86339234a8fb3735d1fdc8925f3e377",
  "working_tree_dirty": true
 }

@@ -6,14 +6,18 @@
 | scenario | method | planned | failed or no selection | TPR (pair) | FPR (pair) | exactly the truth |
 |---|---|---:|---:|---:|---:|---:|
 | `null` | PostRe, arm G (Gaussian MAP) | 1 | 0 |  | 0.400 | 0.000 |
+| `null` | PostRe, arm G, chi-square-scaled tolerance | 1 | 0 |  | 0.000 | 1.000 |
 | `null` | PostRe, arm H (horseshoe) | 1 | 0 |  | 0.000 | 1.000 |
 | `null` | stepwise, direct fits | 1 | 0 |  | 0.000 | 1.000 |
 | `null` | EBE regression | 1 | 0 |  | 0.000 | 1.000 |
+| `null` | Ooka et al. posterior summaries | 1 | 0 |  | 0.000 | 1.000 |
 | `null` | score screen (#85) | 1 | 0 |  | 0.000 | 1.000 |
 | `wt_power_075` | PostRe, arm G (Gaussian MAP) | 1 | 0 | 1.000 | 0.250 | 0.000 |
+| `wt_power_075` | PostRe, arm G, chi-square-scaled tolerance | 1 | 0 | 1.000 | 0.000 | 1.000 |
 | `wt_power_075` | PostRe, arm H (horseshoe) | 1 | 0 | 1.000 | 0.000 | 1.000 |
 | `wt_power_075` | stepwise, direct fits | 1 | 0 | 0.000 | 0.250 | 0.000 |
 | `wt_power_075` | EBE regression | 1 | 0 | 0.000 | 0.250 | 0.000 |
+| `wt_power_075` | Ooka et al. posterior summaries | 1 | 0 | 0.000 | 0.250 | 0.000 |
 | `wt_power_075` | score screen (#85) | 1 | 0 | 1.000 | 0.250 | 0.000 |
 <!-- selection:end -->
 

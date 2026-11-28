@@ -43,6 +43,9 @@ pub struct SelectionRequest {
     /// a relative loss is scale free and cannot tell a reference of noise from one of signal.
     pub loss_tolerance: f64,
     pub probability: f64,
+    /// How the tolerance grows with what a structure drops (Gate 1, issue #318).
+    #[serde(default)]
+    pub tolerance_rule: ToleranceRule,
     /// Subject folds for the held-out recycled score.
     #[serde(default = "default_folds")]
     pub folds: usize,
@@ -60,6 +63,37 @@ pub struct SelectionRequest {
     /// near-equivalence set.
     #[serde(default = "default_correlation")]
     pub equivalence_correlation: f64,
+}
+
+/// The projection tolerance of a structure.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ToleranceRule {
+    /// `loss_tolerance` nats for every structure.
+    #[default]
+    Absolute,
+    /// `loss_tolerance + 1/2 chi-square_d(quantile)` nats, `d` the coefficients the structure
+    /// drops from the full reference: a draw of an unshrunk reference costs about
+    /// `1/2 chi-square_1` nats per null coefficient dropped, whatever the data's information,
+    /// and this rule allows for it. Declared for the Gaussian reference (arm G); a shrinking
+    /// reference (arm H) needs none.
+    ChiSquareScaled { quantile: f64 },
+}
+
+impl ToleranceRule {
+    /// The tolerance of a structure dropping `dropped` coefficients.
+    pub fn tolerance(&self, base: f64, dropped: usize) -> Result<f64> {
+        Ok(match self {
+            Self::Absolute => base,
+            Self::ChiSquareScaled { quantile } => {
+                if dropped == 0 {
+                    base
+                } else {
+                    base + 0.5 * mantra_model::chi_square::quantile(*quantile, dropped)?
+                }
+            }
+        })
+    }
 }
 
 fn default_floor() -> f64 {
@@ -86,6 +120,11 @@ impl SelectionRequest {
         }
         if !(self.loss_tolerance.is_finite() && self.loss_tolerance > 0.0) {
             return bad("the loss tolerance is a positive number of nats");
+        }
+        if let ToleranceRule::ChiSquareScaled { quantile } = self.tolerance_rule {
+            if !(quantile > 0.0 && quantile < 1.0) {
+                return bad("a chi-square-scaled tolerance's quantile is in (0, 1)");
+            }
         }
         if !(self.probability > 0.0 && self.probability <= 1.0) {
             return bad("the probability is in (0, 1]");
@@ -256,6 +295,8 @@ pub struct StructureRecord {
     /// projected for counts against it).
     pub probability_within_tolerance: f64,
     pub failed_draws: usize,
+    /// The structure's tolerance under the declared rule, in nats.
+    pub loss_tolerance: f64,
     /// The point summary's projection (`point_projection`) coefficients and relative loss.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub point_coefficients: Vec<f64>,
@@ -439,6 +480,12 @@ fn record(
     request: &SelectionRequest,
 ) -> StructureRecord {
     let dictionary = inputs.dictionary;
+    let dropped =
+        dictionary.columns(&dictionary.full()).len() - dictionary.columns(structure).len();
+    let tolerance = request
+        .tolerance_rule
+        .tolerance(request.loss_tolerance, dropped)
+        .unwrap_or(request.loss_tolerance);
     let mut losses = Vec::new();
     let mut absolute = Vec::new();
     let mut within = 0usize;
@@ -450,7 +497,7 @@ fn record(
         });
         match projected {
             Some((loss, relative)) => {
-                if loss <= request.loss_tolerance {
+                if loss <= tolerance {
                     within += 1;
                 }
                 absolute.push(loss);
@@ -492,6 +539,7 @@ fn record(
             .then(|| losses.iter().sum::<f64>() / losses.len() as f64),
         probability_within_tolerance: within as f64 / total as f64,
         failed_draws: failed,
+        loss_tolerance: tolerance,
         point_coefficients,
         point_relative_loss,
         held_out_score,
@@ -634,7 +682,7 @@ pub fn select(inputs: &SelectionInputs<'_>, request: &SelectionRequest) -> Resul
         if record.probability_within_tolerance < request.probability {
             because.push(format!(
                 "projection loss within {} nats in {:.3} of the draws, below {}",
-                request.loss_tolerance, record.probability_within_tolerance, request.probability
+                record.loss_tolerance, record.probability_within_tolerance, request.probability
             ));
         }
         match (record.held_out_score, best_score, margin) {
@@ -736,4 +784,20 @@ fn correlation(x: &[f64], y: &[f64]) -> Option<f64> {
     let sxx: f64 = x.iter().map(|a| (a - mx).powi(2)).sum();
     let syy: f64 = y.iter().map(|b| (b - my).powi(2)).sum();
     (sxx > 0.0 && syy > 0.0).then(|| sxy / (sxx * syy).sqrt())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ToleranceRule;
+
+    #[test]
+    fn a_chi_square_scaled_tolerance_adds_half_the_quantile_of_what_is_dropped() {
+        let rule = ToleranceRule::ChiSquareScaled { quantile: 0.95 };
+        assert_eq!(rule.tolerance(2.0, 0).unwrap(), 2.0);
+        assert!(
+            (rule.tolerance(2.0, 1).unwrap() - (2.0 + 0.5 * 3.841_458_820_694_124)).abs() < 1e-9
+        );
+        assert!((rule.tolerance(0.0, 2).unwrap() - 0.5 * 5.991_464_547_107_979).abs() < 1e-9);
+        assert_eq!(ToleranceRule::Absolute.tolerance(2.0, 3).unwrap(), 2.0);
+    }
 }

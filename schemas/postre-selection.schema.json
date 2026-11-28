@@ -651,6 +651,11 @@
         "label": {
           "type": "string"
         },
+        "loss_tolerance": {
+          "description": "The structure's tolerance under the declared rule, in nats.",
+          "format": "double",
+          "type": "number"
+        },
         "mean_loss": {
           "description": "Mean projection loss `L(S)` over the draws, in nats.",
           "format": "double",
@@ -707,6 +712,7 @@
         "visited_by",
         "probability_within_tolerance",
         "failed_draws",
+        "loss_tolerance",
         "adequate"
       ],
       "type": "object"

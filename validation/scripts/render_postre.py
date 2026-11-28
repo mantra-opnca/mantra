@@ -25,9 +25,11 @@ TITLE = "Likelihood-surface covariate identification (issue #318)"
 FULL_RECIPE = "postre-study"
 METHODS = {
     "postre_G": "PostRe, arm G (Gaussian MAP)",
+    "postre_Gs": "PostRe, arm G, chi-square-scaled tolerance",
     "postre_H": "PostRe, arm H (horseshoe)",
     "scm": "stepwise, direct fits",
     "ebe_regression": "EBE regression",
+    "ooka": "Ooka et al. posterior summaries",
     "score_screen": "score screen (#85)",
 }
 
@@ -93,7 +95,7 @@ def main():
     if args.mode == "full":
         import statistics
         stages = [("base_fit", "base fit"), ("bank", "bank"), ("select_G", "select, arm G"),
-                  ("select_H", "select, arm H"), ("refit_G", "refits, arm G"), ("scm", "stepwise, direct fits")]
+                  ("select_Gs", "select, arm G scaled"), ("select_H", "select, arm H"), ("refit_G", "refits, arm G"), ("scm", "stepwise, direct fits"), ("ooka", "Ooka et al.")]
         cost_rows = []
         for key, label in stages:
             values = [row["seconds"][key] for row in rows if key in row.get("seconds", {})]

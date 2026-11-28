@@ -66,9 +66,11 @@ report carries no coefficients.
   missing value and a value outside a form's domain are each refused by name, in the selection's
   `dictionary.refused`.
 - `reference` declares `gaussian_map {scale, starts}` or
-  `horseshoe {global_scale, slab_scale, chains, warmup, nuts}`, with a seed and a draw count.
+  `horseshoe {global_scale, slab_scale, chains, warmup, samples_per_chain, nuts}`, with a seed and
+  the number of draws the projection reads.
 - `selection` declares the curvature floor, the exhaustive limit and beam width, the loss
-  tolerance and probability, the folds and their seed, the held-out tolerance, the fold fits'
+  tolerance (in nats), its rule (`absolute`, or `chi_square_scaled {quantile}`, which adds half the
+  chi-square quantile of the coefficients a structure drops), the probability, the folds and their seed, the held-out tolerance, the fold fits'
   prior scale, optional per-axis effect tolerances and the equivalence correlation.
 
 **The selection report** (`mantra.postre-selection/v1alpha1`) holds:
@@ -430,6 +432,13 @@ against PMX-CovEval results.
    - A full-cost break-even: base fit, bank, surface, search, folds, augmentation and refits
      against direct fitting.
 5. **Independent reproduction** from the pinned bundle and declared thresholds.
+
+**Gate 1 decisions (owner, 2026-11-28, after the first Layer B run):** arm H is the default
+reference; arm G is kept and reworked with a chi-square-scaled projection tolerance
+(`selection.tolerance_rule: chi_square_scaled`); the chain qualification rule is kept and the
+horseshoe samples more (`samples_per_chain`, every retained draw read by the diagnostics, the
+projection reading `draws` of them, thinned evenly); the posterior-summary method of Ooka et al. is
+built as a comparator, and SAMBA, COSSAC and covSAMBA are named unavailable.
 
 **Gate 1** follows step 3 and fixes:
 

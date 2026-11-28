@@ -10,6 +10,9 @@ dictionary (CL by WT, AGE, BSA and SEX; V by WT, each linear on its chart or by 
   `horseshoe`), the selection's structure, with the refits of the structures it names;
 - a stepwise covariate model by direct fitting (forward at chi-square 3.84, backward at 6.63, every
   model fitted by `mantra fit` from the dictionary's own `add_covariate_term` operations);
+- PostRe arm G with the chi-square-scaled tolerance (`postre_Gs`, the rework Gate 1 asked for);
+- the posterior-summary method of Ooka et al. (`ooka_comparator.py`, as published: MCMC summaries,
+  the variance-matching penalty, stepwise LRT);
 - empirical-Bayes regression (each subject's conditional mode regressed on the same columns by
   forward OLS at p < 0.05, numpy only);
 - the covariate score screen (`mantra screen-covariates`, issue #85, Laplace expected information,
@@ -38,6 +41,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import evidence_provenance  # noqa: E402
 import evidence_tier  # noqa: E402
+import ooka_comparator  # noqa: E402
 from score_study_common import RICH, SPARSE, null_model, run, simulate_population, write_json  # noqa: E402
 
 parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -88,11 +92,21 @@ def group_specs():
     return specs
 
 
+OOKA_DESIGN = {
+    "CL_i~WT": (0, lambda v: math.log(v["WT"] / 70.0)),
+    "CL_i~AGE": (0, lambda v: math.log(v["AGE"] / 50.0)),
+    "CL_i~BSA": (0, lambda v: math.log(v["BSA"] / 1.8)),
+    "CL_i~SEX": (0, lambda v: float(v["SEX"] == "M")),
+    "V_i~WT": (1, lambda v: math.log(v["WT"] / 70.0)),
+}
+
+
 def postre_request(arm):
     points = 32 if SMOKE else 64
-    reference = {"kind": "gaussian_map", "scale": 0.5, "starts": 2} if arm == "G" else {
+    reference = {"kind": "gaussian_map", "scale": 0.5, "starts": 2} if arm in ("G", "Gs") else {
         "kind": "horseshoe", "global_scale": 0.05, "slab_scale": 1.0, "chains": 2 if SMOKE else 4,
-        "warmup": 500 if SMOKE else 1000}
+        "warmup": 500 if SMOKE else 1000, "samples_per_chain": 250 if SMOKE else 1000}
+    tolerance_rule = {"kind": "chi_square_scaled", "quantile": 0.95} if arm == "Gs" else {"kind": "absolute"}
     return {
         "schema_version": "mantra.postre-request/v1alpha1",
         "bank": {"axes": ["CL", "V"], "seed": 318, "cold_start_control_points": 2,
@@ -101,7 +115,8 @@ def postre_request(arm):
         "surface": {"support": {"local_error_max": 1.0, "nearest_distance_multiple": 4.0}},
         "candidates": {"groups": group_specs()},
         "reference": {"arm": reference, "seed": 5, "draws": 200 if SMOKE else 400},
-        "selection": {"loss_tolerance": 2.0, "probability": 0.8, "folds": 5, "fold_seed": 9,
+        "selection": {"loss_tolerance": 2.0, "probability": 0.8, "tolerance_rule": tolerance_rule,
+                      "folds": 5, "fold_seed": 9,
                       "cv_tolerance": 2.0, "fold_prior_scale": 0.5},
     }
 
@@ -252,7 +267,7 @@ def replicate(scenario, k):
         return out
     fit = read(fit_path)
     dictionary = None
-    for arm in ("G", "H"):
+    for arm in ("G", "Gs", "H"):
         request_path = work / f"postre_{arm}.request.json"
         write_json(request_path, postre_request(arm))
         bank_path = work / "bank.json"
@@ -286,6 +301,15 @@ def replicate(scenario, k):
         except RuntimeError as error:
             out["failures"][f"postre_{arm}"] = str(error)
     out["methods"]["ebe_regression"] = ebe_regression(fit, events)
+    started = time.perf_counter()
+    try:
+        pairs, fits, trace = ooka_comparator.ooka(events, fit, SEED[scenario] + 500 + k, OOKA_DESIGN)
+        out["methods"]["ooka"] = pairs
+        out["ooka_fits"] = fits
+        out["ooka_mean_posterior_trace"] = trace
+    except Exception as error:  # noqa: BLE001 - a failed comparator stays in its denominator
+        out["failures"]["ooka"] = str(error)
+    out["seconds"]["ooka"] = time.perf_counter() - started
     if dictionary is not None:
         try:
             started = time.perf_counter()
@@ -303,7 +327,7 @@ def replicate(scenario, k):
 
 
 def summarize(rows):
-    methods = ["postre_G", "postre_H", "scm", "ebe_regression", "score_screen"]
+    methods = ["postre_G", "postre_Gs", "postre_H", "scm", "ebe_regression", "ooka", "score_screen"]
     table = []
     for scenario in sorted({r["scenario"] for r in rows}):
         truth = set(SCENARIOS[scenario]["truth"])

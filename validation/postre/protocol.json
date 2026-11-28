@@ -6,14 +6,17 @@
     "subject_term": "D_i^A(z) = 2 NLL_i^A(z; Omega_0, Sigma_0), A = LaplaceContinuous",
     "recycled_objective": "SurfaceRecycledLaplaceContinuous",
     "exact_frozen_objective": "FrozenNuisanceLaplaceContinuous",
-    "reference_arms": ["recycled_posterior(grouped_regularized_horseshoe)", "recycled_map(gaussian_group)"]
+    "reference_arms": [
+      "recycled_posterior(grouped_regularized_horseshoe)",
+      "recycled_map(gaussian_group)"
+    ]
   },
   "component_limits": {
-    "anchor_reproduction_abs_nats": 1e-8,
+    "anchor_reproduction_abs_nats": 1e-08,
     "subject_sum_reconciliation_rel": 1e-12,
-    "lmm_surface_value_rel": 1e-8,
-    "lmm_surface_gradient_rel": 1e-6,
-    "lmm_projection_coefficient_rel": 1e-8,
+    "lmm_surface_value_rel": 1e-08,
+    "lmm_surface_gradient_rel": 1e-06,
+    "lmm_projection_coefficient_rel": 1e-08,
     "beam_recovers_exhaustive_frontier_fraction": 0.95,
     "support_failure_flagged_fraction": 0.99
   },
@@ -28,15 +31,32 @@
     "tpr_noninferiority_margin_vs_direct_fitting": 0.05,
     "ppv_noninferiority_margin_vs_direct_fitting": 0.05,
     "ranking_agreement_with_full_refit_min": 0.9,
-    "effect_contrast_relative_bias_max": 0.10,
+    "effect_contrast_relative_bias_max": 0.1,
     "prediction_rrmse_relative_excess_max": 0.05
   },
   "operational_limits": {
     "minimum_core_hour_reduction_factor_full_cost": 5.0
   },
   "gates": {
-    "gate_1": ["reference default (arm H or G)", "Ooka comparator built or named unavailable", "these limits frozen", "go or no-go for the locked PMX-CovEval run"],
-    "gate_2": ["stage-by-stage outcome reported", "whether a separate capability issue is warranted"]
+    "gate_1": [
+      "reference default (arm H or G)",
+      "Ooka comparator built or named unavailable",
+      "these limits frozen",
+      "go or no-go for the locked PMX-CovEval run"
+    ],
+    "gate_2": [
+      "stage-by-stage outcome reported",
+      "whether a separate capability issue is warranted"
+    ]
   },
-  "amendments": []
+  "amendments": [],
+  "gate_1_decisions": {
+    "date": "2026-11-28",
+    "by": "owner",
+    "after_run": "ba7b6328 (validation/postre/reports/study.json)",
+    "reference_default": "arm H, recycled_posterior(grouped_regularized_horseshoe); arm G kept and reworked (a chi-square-scaled projection tolerance, `postre_Gs`)",
+    "chain_rule": "kept as declared (rank-normalized R-hat at most 1.01, bulk and tail ESS at least 100 for every coefficient); the reference samples more (four chains of 1000 retained draws after 1000 warm-up), the projection reading 400 of them",
+    "comparators": "the Ooka et al. posterior-summary method is built (validation/scripts/ooka_comparator.py, as published); SAMBA, COSSAC and covSAMBA are named unavailable (Monolix only)",
+    "next": "rerun the Layer B study with these, then freeze the tolerances and start the PMX-CovEval port"
+  }
 }

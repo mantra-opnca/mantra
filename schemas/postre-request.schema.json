@@ -613,13 +613,20 @@
                 "term_buffer": 50
               }
             },
+            "samples_per_chain": {
+              "default": 1000,
+              "description": "Draws each chain keeps after warm-up; every one is read by the diagnostics, and the\nprojection reads `draws` of them, thinned evenly.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
             "slab_scale": {
               "description": "The slab scale `c`.",
               "format": "double",
               "type": "number"
             },
             "warmup": {
-              "default": 500,
+              "default": 1000,
               "format": "uint",
               "minimum": 0,
               "type": "integer"
@@ -727,6 +734,13 @@
         "probability": {
           "format": "double",
           "type": "number"
+        },
+        "tolerance_rule": {
+          "$ref": "#/$defs/ToleranceRule",
+          "default": {
+            "kind": "absolute"
+          },
+          "description": "How the tolerance grows with what a structure drops (Gate 1, issue #318)."
         }
       },
       "required": [
@@ -849,6 +863,44 @@
         }
       },
       "type": "object"
+    },
+    "ToleranceRule": {
+      "description": "The projection tolerance of a structure.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`loss_tolerance` nats for every structure.",
+          "properties": {
+            "kind": {
+              "const": "absolute",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`loss_tolerance + 1/2 chi-square_d(quantile)` nats, `d` the coefficients the structure\ndrops from the full reference: a draw of an unshrunk reference costs about\n`1/2 chi-square_1` nats per null coefficient dropped, whatever the data's information,\nand this rule allows for it. Declared for the Gaussian reference (arm G); a shrinking\nreference (arm H) needs none.",
+          "properties": {
+            "kind": {
+              "const": "chi_square_scaled",
+              "type": "string"
+            },
+            "quantile": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "quantile"
+          ],
+          "type": "object"
+        }
+      ]
     }
   },
   "$id": "mantra.postre-request/v1alpha1",
