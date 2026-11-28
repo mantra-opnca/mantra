@@ -41,6 +41,13 @@
     "BindingColumns": {
       "additionalProperties": false,
       "properties": {
+        "addl": {
+          "description": "Additional-doses column (`ADDL`-style, issue #318): on a dose row, the number of further\nidentical doses at `II` intervals after it, each bound as its own dose record. Requires\n`ii`; a blank cell is zero.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "amt": {
           "default": null,
           "type": [
@@ -102,6 +109,13 @@
         },
         "id": {
           "type": "string"
+        },
+        "ii": {
+          "description": "Interdose-interval column (`II`-style, issue #318), read in TIME's source unit; required\nbeside `addl`.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "lloq": {
           "default": null,

@@ -25,6 +25,13 @@ Executable fixtures in `mantra-data` and `mantra-engine` cover:
 - explicit pre-dose and post-dose observations at one timestamp;
 - rejection of ambiguous action/observation ties and duplicate explicit order keys;
 - retention and additive execution of repeated simultaneous doses;
+- additional doses (`ADDL`/`II`, issue #318), bound as explicit dose records:
+  - each repeat gets a row of its own after the last data row, and a `dose_expansion` table maps
+    it back to its data row;
+  - infusion repeats keep their rate and duration, and II is converted in TIME's unit;
+  - each meaningless combination is refused by name, and `SS` stays refused;
+  - a source with ADDL evaluates to the bit like the same doses written out row by row
+    (`crates/mantra-data/tests/additional_doses.rs`, `crates/mantra-engine/tests/additional_doses.rs`);
 - observations at finite-dose boundaries, checked against a piecewise closed form;
 - rejection of nonpositive rates and inconsistent amount/rate/duration triples; and
 - preservation of observed, censored, missing, and excluded observations as distinct

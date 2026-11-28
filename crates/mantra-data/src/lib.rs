@@ -1704,6 +1704,15 @@ pub struct BindingColumns {
     /// each observation or dose record's `nominal_time`; a blank cell declares none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nominal_time: Option<String>,
+    /// Additional-doses column (`ADDL`-style, issue #318): on a dose row, the number of further
+    /// identical doses at `II` intervals after it, each bound as its own dose record. Requires
+    /// `ii`; a blank cell is zero.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub addl: Option<String>,
+    /// Interdose-interval column (`II`-style, issue #318), read in TIME's source unit; required
+    /// beside `addl`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ii: Option<String>,
 }
 
 impl BindingColumns {
@@ -1726,6 +1735,8 @@ impl BindingColumns {
                 &self.order,
                 &self.endpoint,
                 &self.nominal_time,
+                &self.addl,
+                &self.ii,
             ]
             .into_iter()
             .filter_map(|name| name.as_deref()),
@@ -2393,6 +2404,23 @@ pub struct SeriesLoweringEntry {
     pub unchanged_rows: usize,
 }
 
+/// One additional dose bound from an `addl` column (issue #318). The record is the data row's
+/// dose repeated at `time = row time + addl_index * interval`; it carries `record_row`, a row
+/// numbered after the source's last data row, so that every record of a document keeps a row of
+/// its own, and `source_row` is the data row it came from.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DoseExpansionEntry {
+    pub subject: SubjectId,
+    pub source_row: usize,
+    pub record_row: usize,
+    /// `1..=ADDL`.
+    pub addl_index: usize,
+    /// The interdose interval in the canonical time unit.
+    pub interval: f64,
+    pub time: f64,
+}
+
 /// One covariate value emitted by binding (issue #60, Stage 1), with the source rows whose
 /// repeated value it covers. Unlike [`SeriesLoweringEntry`], a *differing* value is never lowered
 /// here — it is a fatal binding error instead (see [`bind_csv`]).
@@ -2622,6 +2650,13 @@ impl DataBindingProfile {
                 )))
             }
             (Some(_), Some(_)) => {}
+        }
+        if self.columns.addl.is_some() != self.columns.ii.is_some() {
+            return Err(MantraError::Validation(
+                "an additional-doses column (`addl`) and an interdose-interval column (`ii`) are \
+bound together or not at all (issue #318)"
+                    .into(),
+            ));
         }
         match self.schema_version.as_str() {
             DATA_BINDING_SCHEMA => {}
@@ -2917,6 +2952,10 @@ pub struct DataBindingReport {
     /// Covariate values emitted from declared covariate columns (issue #60, Stage 1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub covariate_lowering: Vec<CovariateLoweringEntry>,
+    /// Every additional dose an `addl` column implied (issue #318), with the row its record
+    /// carries and the data row it came from.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dose_expansion: Vec<DoseExpansionEntry>,
     /// The digest of the unit definitions the conversions were checked against (issue #240).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit_definitions: Option<String>,
@@ -2984,6 +3023,7 @@ fn failed_outcome(
             lineage: Vec::new(),
             series_lowering: Vec::new(),
             covariate_lowering: Vec::new(),
+            dose_expansion: Vec::new(),
         },
     }
 }
@@ -3233,9 +3273,12 @@ pub fn bind_csv_with_definitions(
             .any(|binding| binding.column == *header);
         let bound_as_endpoint = profile.columns.endpoint.as_deref() == Some(header);
         let bound_as_nominal = profile.columns.nominal_time.as_deref() == Some(header);
+        let bound_as_repeat = profile.columns.addl.as_deref() == Some(header)
+            || profile.columns.ii.as_deref() == Some(header);
         !bound_as_series
             && !bound_as_endpoint
             && !bound_as_nominal
+            && !bound_as_repeat
             && UNSUPPORTED_SEMANTIC_COLUMNS
                 .iter()
                 .any(|unsupported| header.eq_ignore_ascii_case(unsupported))
@@ -3315,6 +3358,8 @@ pub fn bind_csv_with_definitions(
     type LoweredCovariateCell = (SubjectId, f64, usize, usize, SeriesCell);
     let mut covariate_cells: Vec<LoweredCovariateCell> = Vec::new();
     let mut derivations: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+    // (record index, source row, ADDL index, interval) of every additional dose (issue #318).
+    let mut expanded_doses: Vec<(usize, usize, usize, f64)> = Vec::new();
     // Calendar timestamps (issue #303): the zone, and seconds per canonical time unit.
     let calendar_reader = match profile.calendar.as_ref().map(|calendar| {
         Ok::<_, MantraError>((
@@ -3352,6 +3397,8 @@ pub fn bind_csv_with_definitions(
         let mut row_covariates: Vec<(f64, usize, SeriesCell)> = Vec::new();
         let mut row_measurements: Vec<(f64, usize, MeasurementCell)> = Vec::new();
         let mut row_extra: RowTimes = (None, Vec::new(), None, Vec::new());
+        // The row's additional doses (issue #318): their count and the converted interval.
+        let mut row_repeat: Option<(usize, f64)> = None;
         let compiled = (|| -> Result<Vec<CompiledRowEvent>> {
             let subject = value_at(&record, &indices, &profile.columns.id)?.trim();
             if subject.is_empty() {
@@ -3495,6 +3542,53 @@ pub fn bind_csv_with_definitions(
             };
             let reason =
                 optional_value(&record, &indices, &profile.columns.exclusion_reason)?.trim();
+            let additional = parse_number(
+                optional_value(&record, &indices, &profile.columns.addl)?,
+                "ADDL",
+                false,
+            )?
+            .map(|value| {
+                if value.fract() != 0.0 || value < 0.0 || value > u32::MAX as f64 {
+                    Err(MantraError::Validation(format!(
+                        "ADDL must be a nonnegative integer, not {value} (issue #318)"
+                    )))
+                } else {
+                    Ok(value as usize)
+                }
+            })
+            .transpose()?
+            .unwrap_or(0);
+            let interval = parse_number(
+                optional_value(&record, &indices, &profile.columns.ii)?,
+                "II",
+                false,
+            )?;
+            if additional > 0 {
+                if *class != BindingRowClass::Dose {
+                    return Err(MantraError::Validation(format!(
+                        "ADDL {additional} on a row that is not a dose (issue #318)"
+                    )));
+                }
+                let Some(interval) = interval.filter(|value| *value > 0.0) else {
+                    return Err(MantraError::Validation(format!(
+                        "ADDL {additional} needs a positive II (issue #318)"
+                    )));
+                };
+                if nominal_time.is_some() {
+                    return Err(MantraError::Validation(
+                        "an ADDL row with a nominal time: the additional doses' nominal times \
+are not declared, and a nominal time is never synthesized (issues #303, #318)"
+                            .into(),
+                    ));
+                }
+                let interval = profile.units.time.apply(interval, "II")?;
+                conversion_counts[0] += 1;
+                row_repeat = Some((additional, interval));
+            } else if interval.is_some_and(|value| value < 0.0) {
+                return Err(MantraError::Validation(
+                    "II cannot be negative (issue #318)".into(),
+                ));
+            }
             let mut output = Vec::new();
             match class {
                 BindingRowClass::StateStart => {
@@ -3866,6 +3960,9 @@ column '{}' ({first} and {anchor}); an anchor occurs once (issue #303)",
         for (event, time, order, _) in compiled {
             let carries_schedule =
                 event.is_observation() || matches!(event, EventKind::Dose { .. });
+            let repeats = matches!(event, EventKind::Dose { .. })
+                .then_some(row_repeat)
+                .flatten();
             records.push(EventRecord {
                 nominal_time: if carries_schedule { nominal_time } else { None },
                 endpoint: if event.is_observation() {
@@ -3879,7 +3976,43 @@ column '{}' ({first} and {anchor}); an anchor occurs once (issue #303)",
                 source_row,
                 event,
             });
+            // Each additional dose is its own record at `time + k II` (issue #318). Its source
+            // row is assigned after the last data row, below, so every record keeps a row of
+            // its own; the dose-expansion table maps it back to this row.
+            if let Some((additional, interval)) = repeats {
+                let parent = records.last().expect("just pushed").clone();
+                for index in 1..=additional {
+                    let mut repeat = parent.clone();
+                    repeat.time = parent.time + index as f64 * interval;
+                    expanded_doses.push((records.len(), source_row, index, interval));
+                    records.push(repeat);
+                }
+                derivations.entry(source_row).or_default().push(format!(
+                    "ADDL {additional} at II {interval} expanded into {additional} additional \
+dose records"
+                ));
+            }
         }
+    }
+    // Synthetic rows for the additional doses, numbered after the last data row in the order
+    // the expansions were made (source row, then dose index).
+    let mut dose_expansion = Vec::with_capacity(expanded_doses.len());
+    let mut repeat_parents: BTreeMap<usize, usize> = BTreeMap::new();
+    for (offset, (record_index, source_row, addl_index, interval)) in
+        expanded_doses.iter().enumerate()
+    {
+        let record_row = source_count + offset;
+        let record = &mut records[*record_index];
+        record.source_row = record_row;
+        repeat_parents.insert(record_row, *source_row);
+        dose_expansion.push(DoseExpansionEntry {
+            subject: record.subject.clone(),
+            source_row: *source_row,
+            record_row,
+            addl_index: *addl_index,
+            interval: *interval,
+            time: record.time,
+        });
     }
 
     // Lower each series column to events at a subject's first row and each value change, in
@@ -4103,7 +4236,11 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
         *state_counts
             .entry(event_state(&record.event).into())
             .or_insert(0) += 1;
-        lineage.entry(record.source_row).or_default().push(index);
+        let row = repeat_parents
+            .get(&record.source_row)
+            .copied()
+            .unwrap_or(record.source_row);
+        lineage.entry(row).or_default().push(index);
     }
     let lineage = (0..source_count)
         .map(|source_row| BindingLineage {
@@ -4158,6 +4295,7 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
             lineage,
             series_lowering,
             covariate_lowering,
+            dose_expansion,
             unit_definitions: definitions.digest().map(str::to_owned),
         },
     }

@@ -291,6 +291,49 @@
       ],
       "type": "object"
     },
+    "DoseExpansionEntry": {
+      "additionalProperties": false,
+      "description": "One additional dose bound from an `addl` column (issue #318). The record is the data row's\ndose repeated at `time = row time + addl_index * interval`; it carries `record_row`, a row\nnumbered after the source's last data row, so that every record of a document keeps a row of\nits own, and `source_row` is the data row it came from.",
+      "properties": {
+        "addl_index": {
+          "description": "`1..=ADDL`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "interval": {
+          "description": "The interdose interval in the canonical time unit.",
+          "format": "double",
+          "type": "number"
+        },
+        "record_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "subject",
+        "source_row",
+        "record_row",
+        "addl_index",
+        "interval",
+        "time"
+      ],
+      "type": "object"
+    },
     "EquivalenceBasis": {
       "description": "What an equivalence factor relates.",
       "oneOf": [
@@ -418,6 +461,13 @@
     "diagnostics": {
       "items": {
         "$ref": "#/$defs/Diagnostic"
+      },
+      "type": "array"
+    },
+    "dose_expansion": {
+      "description": "Every additional dose an `addl` column implied (issue #318), with the row its record\ncarries and the data row it came from.",
+      "items": {
+        "$ref": "#/$defs/DoseExpansionEntry"
       },
       "type": "array"
     },

@@ -46,6 +46,26 @@ series and emits one occurrence per subject that fills the column, so a model re
 `time_since` that marker. A subject whose rows give an anchor column two different values fails the
 binding by name; a subject that leaves it blank has no such anchor.
 
+**Additional doses (issue #318).** `columns.addl` and `columns.ii` (an `ADDL` and an `II`
+column, bound together or not at all, and otherwise refused as unsupported semantic columns) bind
+a dose row with `ADDL = n` and `II = d` as the row's dose plus `n` further identical dose records
+at `t + d, ..., t + n d`. Each repeat copies the route, amount, rate and duration, and the explicit
+order. A blank ADDL is zero. II is read in TIME's source unit and converted with it. These are
+refused by name:
+
+- a non-integer or negative ADDL;
+- ADDL without a positive II;
+- a negative II;
+- ADDL on a row that is not a dose;
+- ADDL on a row with a nominal time, since a repeat's nominal time is never synthesized.
+
+`SS` stays refused. Every record keeps a row of its own, because the engine names a record by its
+row: the repeats carry rows numbered after the last data row, in the order the expansion makes
+them (data row, then dose index). The report's `dose_expansion` table maps each repeat to its data
+row and index. The data row's lineage lists the repeats' canonical indices and an `ADDL n at II d`
+derivation. A repeat is bound like any other dose, so a repeat that ties an observation needs an
+explicit order or a declared event priority, as a written-out dose would.
+
 **Calendar timestamps (issue #303, Stage 4).** A `calendar` block (`{"format": "%Y-%m-%d %H:%M",
 "time_zone": "America/New_York", "ambiguous": "earlier" | "later" | "reject", "origin_column":
 "ORIGIN"}`) says TIME, the nominal time and every anchor column hold local readings in `format`
@@ -117,7 +137,7 @@ CSV binding does not yet emit aggregate records: they are authored in the canoni
 document. A summary-statistic column binding is separately scoped.
 
 The executable scope is one structural component with one or more continuous endpoints
-(issue #46). A time-invariant covariate is supported (below); ADDL/SS, nominal time derivations,
+(issue #46). A time-invariant covariate is supported (below), and ADDL/II is bound as explicit doses (above); SS, nominal time derivations,
 offset conversions, and other unsupported semantics are rejected rather than partially
 interpreted.
 
