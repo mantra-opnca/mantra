@@ -1441,14 +1441,14 @@
    "working_tree_dirty": false
   },
   "validation/large_scale/reports/large_scale_validation_benchmark.json": {
-   "finished": "2026-11-25T02:26:20Z",
-   "head": "6630966f6ea224325d7681fe0c186540ed8770f6",
+   "finished": "2026-11-28T03:31:53Z",
+   "head": "0f31370771610bb5fcb28ec3e6dcfc96a1396024",
    "recipe": "validation-large-scale",
    "working_tree_dirty": false
   },
   "validation/large_scale/reports/large_scale_verification_summary.json": {
-   "finished": "2026-11-25T02:26:20Z",
-   "head": "6630966f6ea224325d7681fe0c186540ed8770f6",
+   "finished": "2026-11-28T03:31:53Z",
+   "head": "0f31370771610bb5fcb28ec3e6dcfc96a1396024",
    "recipe": "validation-large-scale",
    "working_tree_dirty": false
   },
@@ -1819,14 +1819,14 @@
    "working_tree_dirty": false
   },
   "validation/parallel/reports/parallel_scaling_report.json": {
-   "finished": "2026-11-25T02:26:20Z",
-   "head": "6630966f6ea224325d7681fe0c186540ed8770f6",
+   "finished": "2026-11-28T03:31:53Z",
+   "head": "0f31370771610bb5fcb28ec3e6dcfc96a1396024",
    "recipe": "validation-large-scale",
    "working_tree_dirty": false
   },
   "validation/parallel/reports/parallel_verification_summary.json": {
-   "finished": "2026-11-25T02:26:20Z",
-   "head": "6630966f6ea224325d7681fe0c186540ed8770f6",
+   "finished": "2026-11-28T03:31:53Z",
+   "head": "0f31370771610bb5fcb28ec3e6dcfc96a1396024",
    "recipe": "validation-large-scale",
    "working_tree_dirty": false
   },
