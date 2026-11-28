@@ -50,6 +50,10 @@
       "when": "a second-order pass is wider than nine coordinates"
     },
     {
+      "because": "no fixed-width first-order carrier is instantiated past twelve",
+      "when": "a first-order pass is wider than twelve coordinates"
+    },
+    {
       "because": "there are no columns to read, or a thread is worth more than a lane",
       "when": "the lane count is not 2, 4 or 8, no region over the population is open, or a full lane pass would leave a thread without a task"
     }
@@ -64,6 +68,7 @@
         "infusion_start",
         "infusion_stop"
       ],
+      "first_order_in_lanes": true,
       "kernel": "one_compartment_linear",
       "plans": "all",
       "readiness": "stepped",
@@ -79,6 +84,7 @@
         "extravascular_infusion_start",
         "extravascular_infusion_stop"
       ],
+      "first_order_in_lanes": true,
       "kernel": "mammillary_linear",
       "plans": "central dosing, depots, and route sets of those",
       "readiness": "stepped",
@@ -87,6 +93,7 @@
     {
       "checked_in_models": 10,
       "doses_in_lanes": [],
+      "first_order_in_lanes": false,
       "kernel": "mammillary_linear",
       "plans": "an absorption model",
       "readiness": "history",
@@ -95,6 +102,7 @@
     {
       "checked_in_models": 1,
       "doses_in_lanes": [],
+      "first_order_in_lanes": false,
       "kernel": "mammillary_linear",
       "plans": "more peripherals than the analytical kernel solves (the matrix-exponential backend)",
       "readiness": "inferred_backend",
@@ -105,6 +113,7 @@
       "doses_in_lanes": [
         "bolus_dose"
       ],
+      "first_order_in_lanes": true,
       "kernel": "one_compartment_michaelis_menten",
       "plans": "all",
       "readiness": "stepped",
@@ -115,6 +124,7 @@
       "doses_in_lanes": [
         "bolus_dose"
       ],
+      "first_order_in_lanes": true,
       "kernel": "one_compartment_zero_order_elimination",
       "plans": "all",
       "readiness": "stepped",
@@ -123,6 +133,7 @@
     {
       "checked_in_models": 5,
       "doses_in_lanes": [],
+      "first_order_in_lanes": false,
       "kernel": "transit_absorption_linear",
       "plans": "all",
       "readiness": "history",
@@ -138,6 +149,7 @@
         "extravascular_infusion_start",
         "extravascular_infusion_stop"
       ],
+      "first_order_in_lanes": true,
       "kernel": "matrix_exponential",
       "plans": "all",
       "readiness": "stepped",
@@ -146,6 +158,7 @@
     {
       "checked_in_models": 92,
       "doses_in_lanes": [],
+      "first_order_in_lanes": false,
       "kernel": "generic_ode",
       "plans": "integrated (not proved affine in its state, or kept on the integrator)",
       "readiness": "integrator",
@@ -154,6 +167,7 @@
     {
       "checked_in_models": 43,
       "doses_in_lanes": [],
+      "first_order_in_lanes": false,
       "kernel": "generic_ode",
       "plans": "proved affine in its state (the matrix-exponential backend, issue #139)",
       "readiness": "inferred_backend",
@@ -172,8 +186,12 @@
       "pass": "joint third and fourth order, under any grading, with or without a direction column"
     },
     {
-      "how": "per subject: no caller takes them in lanes",
-      "pass": "value and first order"
+      "how": "in lanes where the pass is at most twelve coordinates wide and a caller asks for it (the posterior sampler's gradient, the quadrature objective's gradient at its nodes): the fixed-width first-order carrier has a lane form and no wider one is instantiated",
+      "pass": "joint first order (the observation term's gradient)"
+    },
+    {
+      "how": "per subject: no caller takes it in lanes",
+      "pass": "value"
     }
   ]
 }

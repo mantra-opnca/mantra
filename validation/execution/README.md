@@ -1985,7 +1985,8 @@ For a kernel on the lane loop:
 |---|---|
 | joint second order | in lanes where the pass is at most nine coordinates wide: the fixed-width carriers have a lane form and no wider one is instantiated |
 | joint third and fourth order, under any grading, with or without a direction column | in lanes at any width: the fourth-order carrier has a lane form |
-| value and first order | per subject: no caller takes them in lanes |
+| joint first order (the observation term's gradient) | in lanes where the pass is at most twelve coordinates wide and a caller asks for it (the posterior sampler's gradient, the quadrature objective's gradient at its nodes): the fixed-width first-order carrier has a lane form and no wider one is instantiated |
+| value | per subject: no caller takes it in lanes |
 
 What the per-subject function computes instead, and why:
 
@@ -2003,6 +2004,7 @@ What the per-subject function computes instead, and why:
 | the plan has occasion-level or group-level random effects, residual effects bound above the subject, or lumped occasion effects | those passes run other loops |
 | the plan reads a residual parameter structurally (a `sigma` leaf) | its conditional derivative takes its kernel pass on a shadow plan built for the call |
 | a second-order pass is wider than nine coordinates | no fixed-width carrier is instantiated past nine; the fourth-order carrier has no such limit |
+| a first-order pass is wider than twelve coordinates | no fixed-width first-order carrier is instantiated past twelve |
 | the lane count is not 2, 4 or 8, no region over the population is open, or a full lane pass would leave a thread without a task | there are no columns to read, or a thread is worth more than a lane |
 <!-- generated:lane-capabilities:end -->
 

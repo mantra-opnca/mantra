@@ -148,9 +148,11 @@ def main():
     rows, sweep = [], []
     with tempfile.TemporaryDirectory() as tmp:
         output = Path(tmp) / "fit.json"
+        # The single-level fits only: the occasion-level ones run `mantra fit` too since issue #185,
+        # whose structured fitters refuse a lane count by name.
         cases = [(name, binds, arguments, repetitions)
                  for name, (binds, arguments, _, repetitions) in CASES.items()
-                 if arguments[0] == "fit"]
+                 if arguments[0] == "fit" and not name.startswith("fit-occasion")]
         for subjects in POOLED:
             events = Path(tmp) / f"pooled_{subjects}.events.json"
             base.sh([str(cohort), "--write-cohort", str(subjects), "--to", str(events)], root)
