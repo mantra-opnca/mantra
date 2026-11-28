@@ -310,6 +310,14 @@ fn wait_for_supervisor(job: &Path) {
     }
 }
 
+fn inspector_text(app: &App) -> String {
+    mantra_tui::views::monitor::inspector_lines(app)
+        .iter()
+        .map(|l| l.to_string())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn attempt_file(project: &Path, job: &Path) -> PathBuf {
     project
         .join("manifests/attempts")
@@ -352,6 +360,8 @@ fn a_project_job_reads_ended_only_once_its_attempt_is_recorded() {
         attempt_file(&project, &second).is_file(),
         "the job reads completed while its attempt is not recorded"
     );
+    let inspector = inspector_text(&reader);
+    assert!(inspector.contains("(recorded)"), "{inspector}");
 
     // Both attempts compare.
     run(&mut reader, "open", &s(&project));
@@ -384,4 +394,41 @@ fn opening_a_project_registers_an_ended_job_with_no_attempt() {
     run(&mut reader, "select", &(runs[0] + 1).to_string());
     let revised = run(&mut reader, "model", "revise");
     assert!(revised.contains("never edited"), "{revised}");
+}
+
+/// Issue #358, the other side: a project job that ends while its attempt cannot be recorded
+/// says so on the read that found it, on the status line and in the inspector, rather than
+/// reading as ended with nothing to compare.
+#[cfg(unix)]
+#[test]
+fn a_project_job_whose_attempt_cannot_be_recorded_says_so() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = scratch("unrecorded");
+    let (mut app, project) = workflow_project(&dir);
+    let job = submit_fit(&mut app);
+    wait_for_supervisor(&job);
+    let exit = job.join("exit.json");
+    let held = job.join("exit.json.held");
+    fs::rename(&exit, &held).unwrap();
+    fs::remove_file(attempt_file(&project, &job)).unwrap();
+    let mut reader = App::open(Vec::new(), Theme::plain());
+    reader.mantra = Ok(mantra_executable());
+    run(&mut reader, "open", &s(&job));
+
+    // The exit record lands where no attempt can be written.
+    let attempts = project.join("manifests/attempts");
+    fs::set_permissions(&attempts, fs::Permissions::from_mode(0o555)).unwrap();
+    fs::rename(&held, &exit).unwrap();
+    reader.handle(Action::Tick);
+    fs::set_permissions(&attempts, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(!attempt_file(&project, &job).is_file());
+    assert!(
+        reader
+            .status
+            .contains("job ended but its attempt was not recorded"),
+        "{}",
+        reader.status
+    );
+    let inspector = inspector_text(&reader);
+    assert!(inspector.contains("not recorded"), "{inspector}");
 }
