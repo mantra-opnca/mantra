@@ -1,0 +1,93 @@
+{
+ "schema_version": "mantra.pmx-coveval-commutability/v1",
+ "issue": 318,
+ "commit": "4ace651bed2225fa2ba6f18bb4dab51623166261",
+ "scenarios": [
+  {
+   "scenario": "strm_1_statm_2_covm_3_clint_pooled_covs_unchanged",
+   "subjects": 637,
+   "observations": 3085,
+   "max_relative_difference": 3.17273279752174e-10,
+   "median_relative_difference": 7.941300091061576e-14,
+   "residual_median": 0.009890572068681935,
+   "residual_robust_sd": 0.20069694867420362,
+   "residual_mean": 14.341170272689824,
+   "residual_sd": 794.2905018816988,
+   "residuals_beyond_one": [
+    {
+     "data_row": 1687,
+     "prediction": 4.749248660313766e-10,
+     "residual": 1.5244056611526902
+    },
+    {
+     "data_row": 1999,
+     "prediction": 1.035693123736076e-11,
+     "residual": 97.5383753829852
+    },
+    {
+     "data_row": 2000,
+     "prediction": 2.2588599179878053e-14,
+     "residual": 44117.03113834946
+    }
+   ]
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_3_clint_pooled_covs_unchanged",
+   "subjects": 637,
+   "observations": 3085,
+   "max_relative_difference": 9.956935661013079e-11,
+   "median_relative_difference": 6.830770776123235e-14,
+   "residual_median": 0.009866264435465455,
+   "residual_robust_sd": 0.19959211434866503,
+   "residual_mean": 0.008635456406916174,
+   "residual_sd": 0.19931615409110712,
+   "residuals_beyond_one": []
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_3_clint_phase1_covs_unchanged",
+   "subjects": 83,
+   "observations": 1591,
+   "max_relative_difference": 8.920788852575511e-11,
+   "median_relative_difference": 2.365855980305881e-13,
+   "residual_median": 0.011005037875017498,
+   "residual_robust_sd": 0.20818352912555974,
+   "residual_mean": 0.011618487346347232,
+   "residual_sd": 0.20778197703188517,
+   "residuals_beyond_one": []
+  },
+  {
+   "scenario": "strm_3_statm_2_covm_3_clint_pooled_covs_unchanged",
+   "subjects": 637,
+   "observations": 3085,
+   "max_relative_difference": 1.4064390539311813e-07,
+   "median_relative_difference": 1.0119140752219463e-08,
+   "residual_median": -0.003857605608791115,
+   "residual_robust_sd": 0.2032712835123266,
+   "residual_mean": -0.003156504014943503,
+   "residual_sd": 0.19995876459271142,
+   "residuals_beyond_one": [],
+   "at_generic_ode_rtol_1e-11": {
+    "max_relative_difference": 1.690431476860662e-08,
+    "median_relative_difference": 6.502921827074663e-11
+   }
+  },
+  {
+   "scenario": "strm_4_statm_2_covm_3_clint_pooled_covs_unchanged",
+   "subjects": 637,
+   "observations": 3085,
+   "max_relative_difference": 1.0984828812172587e-07,
+   "median_relative_difference": 6.063695965045828e-09,
+   "residual_median": 0.0031159210414666294,
+   "residual_robust_sd": 0.20420362481160362,
+   "residual_mean": 0.0030717799376763504,
+   "residual_sd": 0.1997764617901085,
+   "residuals_beyond_one": [],
+   "at_generic_ode_rtol_1e-11": {
+    "max_relative_difference": 1.0706457291571762e-09,
+    "median_relative_difference": 4.801573048967612e-11
+   }
+  }
+ ],
+ "head": "f587ef412af2d3c85798568f3e5b93c0ace6c497",
+ "working_tree_dirty": false
+}
