@@ -1908,6 +1908,12 @@
    "recipe": "posterior-sampling",
    "working_tree_dirty": false
   },
+  "validation/postre/reports/study.json": {
+   "finished": "2026-11-28T16:51:52Z",
+   "head": "6d7fb81fe063d9f208f4328190da89984b83a4df",
+   "recipe": "postre-study",
+   "working_tree_dirty": false
+  },
   "validation/random_effect_transforms/kappa/reports/diagnostics_declared_shash.json": {
    "finished": "2026-10-29T18:03:30Z",
    "head": "11fd0adf779140d30d1bfa648532a866337c7e0d",

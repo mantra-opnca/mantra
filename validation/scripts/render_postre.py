@@ -90,6 +90,27 @@ def main():
                         "cold start (nats)", "arm G qualified", "arm H qualified", "selection reversed by refit",
                         "failed stages"], bank_rows),
     }
+    if args.mode == "full":
+        import statistics
+        stages = [("base_fit", "base fit"), ("bank", "bank"), ("select_G", "select, arm G"),
+                  ("select_H", "select, arm H"), ("refit_G", "refits, arm G"), ("scm", "stepwise, direct fits")]
+        cost_rows = []
+        for key, label in stages:
+            values = [row["seconds"][key] for row in rows if key in row.get("seconds", {})]
+            if values:
+                cost_rows.append([label, str(len(values)), fmt(statistics.median(values), ".2f"),
+                                  fmt(max(values), ".2f")])
+        fits = [row["scm_fits"] for row in rows if "scm_fits" in row]
+        cost_rows.append(["stepwise fits per replicate", str(len(fits)),
+                          fmt(statistics.median(fits), ".0f") if fits else "", fmt(max(fits), ".0f") if fits else ""])
+        blocks["cost"] = table(["stage", "replicates", "median (s)", "max (s)"], cost_rows, left=1)
+        failure_rows = []
+        for row in rows:
+            for stage, message in sorted(row["failures"].items()):
+                failure_rows.append([f"`{row['scenario']}`", str(row["replicate"]), stage,
+                                     message.splitlines()[0].split("Error: ")[-1][:120].replace("|", "/")])
+        blocks["failures"] = table(["scenario", "replicate", "stage", "named failure"], failure_rows or [["", "", "", "none"]])
+        blocks.pop("banks")
     if args.check:
         check_readme_blocks(layer, args.mode, blocks, TITLE, FULL_RECIPE, "render_postre.py")
     else:
