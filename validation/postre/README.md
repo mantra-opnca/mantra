@@ -1,8 +1,8 @@
 # Likelihood-surface covariate identification (issue #318)
 
-**Maturity: research.** `docs/postre.md` is the decision record; `protocol.json` is the draft
-preregistration (frozen at Gate 1). This page is the Layer B simulation: populations simulated by
-NumPy alone (`score_study_common.simulate_population`, a closed-form one-compartment IV bolus with
+**Maturity: research.** `docs/postre.md` is the decision record; `protocol.json` is the
+preregistration, frozen at Gate 1 with its limits unchanged. This page is the Layer B simulation:
+populations simulated by NumPy alone (`score_study_common.simulate_population`, a closed-form one-compartment IV bolus with
 log-normal clearance and volume and a combined error), the null model fitted by `mantra fit`, and
 five methods run on one dictionary of five covariate–parameter pairs (CL by WT, AGE, BSA and SEX;
 V by WT; each linear on its chart or by treatment contrasts):

@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.postre-protocol/v1",
-  "status": "draft_until_gate_1",
-  "note": "Issue #318 (docs/postre.md section 10). Draft preregistration written at Stage 0, before any surface, reference or selection rule is tuned. Gate 1 freezes it (status 'frozen'); after that a changed limit is an amendment with its date and reason, never an edit. Rates are over planned replicates and scenarios; a replicate, bank point or scenario that failed counts in its denominator as failed.",
+  "status": "frozen",
+  "note": "Issue #318 (docs/postre.md section 10). Preregistered at Stage 0, before any surface, reference or selection rule was tuned, and frozen at Gate 1 with its limits unchanged (owner, 2026-11-28, after the fourth Layer B run at 5a546309). From then on a changed limit is an amendment with its date and reason, never an edit. `frozen_digest` is the SHA-256 of this document without that field (sorted keys), which render_postre.py checks. Rates are over planned replicates and scenarios; a replicate, bank point or scenario that failed counts in its denominator as failed.",
   "estimand": {
     "subject_term": "D_i^A(z) = 2 NLL_i^A(z; Omega_0, Sigma_0), A = LaplaceContinuous",
     "recycled_objective": "SurfaceRecycledLaplaceContinuous",
@@ -57,13 +57,16 @@
     "reference_default": "arm H, recycled_posterior(grouped_regularized_horseshoe); arm G kept and reworked (a chi-square-scaled projection tolerance, `postre_Gs`)",
     "chain_rule": "kept as declared (rank-normalized R-hat at most 1.01, bulk and tail ESS at least 100 for every coefficient); the reference samples more (four chains of 1000 retained draws after 1000 warm-up), the projection reading 400 of them",
     "comparators": "the Ooka et al. posterior-summary method is built (validation/scripts/ooka_comparator.py, as published); SAMBA, COSSAC and covSAMBA are named unavailable (Monolix only)",
-    "next": "freeze these tolerances, then start the PMX-CovEval port",
+    "next": "start the PMX-CovEval port under these frozen limits",
     "after_draw_certification": {
       "date": "2026-11-28",
       "by": "owner",
       "after_run": "5a546309 (validation/postre/reports/study.json)",
       "result": "arm H qualified in 112 of 140 replicates (8 before draw certification); arms H and Gs select alike; arm H's selection costs about 14 times arm Gs's",
       "reference_default": "arm Gs (recycled_map(gaussian_group), chi-square-scaled tolerance) is the likely default; the call is made after the PMX-CovEval port and the many-covariate stage, where arm H's effect-size accuracy and its cost against direct fitting are measured"
-    }
-  }
+    },
+    "tolerances": "frozen as preregistered at Stage 0 (owner, 2026-11-28); no limit was changed after a result was seen"
+  },
+  "frozen": "2026-11-28",
+  "frozen_digest": "5addce53c9ef48ddc56c29107af5b89ee2758451c0036cf45c2a1a32369c8e5a"
 }

@@ -13,6 +13,7 @@ page no longer holds:
 """
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -61,7 +62,12 @@ def main():
         if checks is not None and not checks["passed"]:
             fail(f"{row['scenario']} replicate {row['replicate']}: bank checks failed: {checks['problems']}")
     # The preregistered fidelity limits (protocol.json), the p95 one applied to the maximum.
-    limits = json.loads((layer / "protocol.json").read_text())["fidelity_limits"]
+    protocol = json.loads((layer / "protocol.json").read_text())
+    if protocol.get("status") == "frozen":
+        body = {k: v for k, v in protocol.items() if k != "frozen_digest"}
+        if protocol.get("frozen_digest") != hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest():
+            fail("protocol.json was edited after it was frozen: record the change as an amendment and its new digest")
+    limits = protocol["fidelity_limits"]
     fidelity = study["fidelity_abs_nats"]
     if fidelity["median"] is not None and fidelity["median"] > limits["candidate_delta_abs_error_nats_median"]:
         fail(f"the recycled objective's median distance from the exact frozen-nuisance one is {fidelity['median']} nats")

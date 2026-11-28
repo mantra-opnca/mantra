@@ -416,7 +416,9 @@ a NUTS divergence and a failed start.
 ## 10. Assessment, gates and promotion
 
 The staged protocol is preregistered in `validation/postre/protocol.json` before anything is tuned
-against PMX-CovEval results.
+against PMX-CovEval results. It was frozen at Gate 1 (owner, 2026-11-28, after the fourth Layer B run)
+with every limit as preregistered; a later change is a dated amendment, and `render_postre.py`
+refuses a protocol whose content no longer matches its `frozen_digest`.
 
 1. **Component oracles.** Independent linear-Gaussian subject surfaces with closed-form gradients
    and projection, and non-quadratic and boundary cases where a quadratic or an EBE reduction
