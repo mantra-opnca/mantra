@@ -119,7 +119,7 @@ def main():
         for row in rows:
             for stage, message in sorted(row["failures"].items()):
                 failure_rows.append([f"`{row['scenario']}`", str(row["replicate"]), stage,
-                                     message.splitlines()[0].split("Error: ")[-1][:120].replace("|", "/")])
+                                     message.replace(f"{Path(args.root).resolve()}/", "").splitlines()[0].split("Error: ")[-1][:120].replace("|", "/")])
         blocks["failures"] = table(["scenario", "replicate", "stage", "named failure"], failure_rows or [["", "", "", "none"]])
         blocks.pop("banks")
     if args.check:

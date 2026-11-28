@@ -264,7 +264,7 @@ def replicate(scenario, k):
     try:
         out["seconds"]["base_fit"] = mantra(["fit", str(model_path), str(events_path), "--output", str(fit_path)], ROOT)
     except RuntimeError as error:
-        out["failures"]["base_fit"] = str(error)
+        out["failures"]["base_fit"] = str(error).replace(f"{ROOT}/", "")
         return out
     fit = read(fit_path)
     dictionary = None
@@ -322,7 +322,7 @@ def replicate(scenario, k):
                 out["bank_checks"] = read(bank_path)["checks"]
                 out["bank_points"] = {"initial": len(read(bank_path)["points"]), "arm_G": len(read(arm_bank)["points"])}
         except RuntimeError as error:
-            out["failures"][f"postre_{arm}"] = str(error)
+            out["failures"][f"postre_{arm}"] = str(error).replace(f"{ROOT}/", "")
     out["methods"]["ebe_regression"] = ebe_regression(fit, events)
     started = time.perf_counter()
     try:
@@ -331,7 +331,7 @@ def replicate(scenario, k):
         out["ooka_fits"] = fits
         out["ooka_mean_posterior_trace"] = trace
     except Exception as error:  # noqa: BLE001 - a failed comparator stays in its denominator
-        out["failures"]["ooka"] = str(error)
+        out["failures"]["ooka"] = str(error).replace(f"{ROOT}/", "")
     out["seconds"]["ooka"] = time.perf_counter() - started
     if dictionary is not None:
         try:
@@ -341,11 +341,11 @@ def replicate(scenario, k):
             out["scm_fits"] = fits
             out["seconds"]["scm"] = time.perf_counter() - started
         except RuntimeError as error:
-            out["failures"]["scm"] = str(error)
+            out["failures"]["scm"] = str(error).replace(f"{ROOT}/", "")
     try:
         out["methods"]["score_screen"] = score_screen(work, model_path, events_path, fit_path)
     except RuntimeError as error:
-        out["failures"]["score_screen"] = str(error)
+        out["failures"]["score_screen"] = str(error).replace(f"{ROOT}/", "")
     return out
 
 
