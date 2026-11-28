@@ -1159,7 +1159,10 @@ crates/
                        (`request.rs`) and the subject-surface bank (`bank.rs`: each subject's Laplace NLL at design
                        points of a qualified fit's mu-referenced population locations, Omega/Sigma held, seeded
                        from the fit's modes, every row a value or a named failure, append-only augmentation,
-                       `check_bank` from the file alone); `mantra postre bank|check`; never `LaplaceContinuous`
+                       `check_bank` from the file alone), the subject surfaces (`surface.rs`: shared radial with
+                       full quadratic trend and a local-quadratic comparator, leave-one-scramble-out tuning,
+                       analytic jets, the support certificate; `mantra-reference`'s `postre.rs` is the
+                       saddle-point oracle); `mantra postre bank|check|surface`; never `LaplaceContinuous`
                        (`SurfaceRecycledLaplaceContinuous`, `FrozenNuisanceLaplaceContinuous`)
   mantra-evidence      evidence analyses on fitted models (#237, docs/mie-bioequivalence.md): `mie_be`, model-
                        integrated-evidence bioequivalence of a 2x2 crossover, `mantra mie-be`: request/report,

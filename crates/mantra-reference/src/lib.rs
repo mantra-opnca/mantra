@@ -24,6 +24,7 @@ pub mod ode;
 pub mod optimizers;
 pub mod parameter_domains;
 pub mod population_prior;
+pub mod postre;
 pub mod prior_moment;
 pub mod saem;
 pub mod score_test;

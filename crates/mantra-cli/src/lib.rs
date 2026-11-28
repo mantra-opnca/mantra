@@ -2909,6 +2909,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "postre-surface-report.schema.json",
+            contract_schema::<mantra_api::postre::surface::SurfaceReport>(
+                mantra_api::postre::surface::POSTRE_SURFACE_REPORT_SCHEMA,
+                "MANTRA PostRe subject-surface report (research)",
+            )?,
+        ),
+        (
             "postre-bank-check.schema.json",
             contract_schema::<mantra_api::postre::BankCheckReport>(
                 mantra_api::postre::POSTRE_BANK_CHECK_SCHEMA,

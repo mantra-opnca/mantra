@@ -19,9 +19,10 @@ mantra fit model.json events.json --output base-fit.json
 mantra postre bank model.json events.json --fit-result base-fit.json \
     --request postre.json --output bank.json [--parent parent-bank.json]
 mantra postre check bank.json [--parent parent-bank.json]
+mantra postre surface bank.json --request postre.json --output surface-report.json
 ```
 
-In R, `mantra_postre_bank()` and `mantra_postre_check()`. `fixtures/postre/simple.request.json`
+In R, `mantra_postre_bank()`, `mantra_postre_check()` and `mantra_postre_surface()`. `fixtures/postre/simple.request.json`
 is a request. The stages after the bank (surfaces, references, projection, refits) are added to
 this page as they land.
 
@@ -38,6 +39,20 @@ The bank's checks (anchor reproduction, reconciliation of every point's canonica
 cold-start control) are recomputed from the file by `mantra postre check`. That command also
 checks the digest, one entry per design point and subject, and an augmented bank's parent prefix.
 The digest leaves out only `cost`, which holds machine fields.
+
+**The surface report** (`mantra.postre-surface-report/v1alpha1`) covers the primary surface and
+each comparator:
+
+- the tuning table: one row per width and ridge, or per bandwidth, with its
+  leave-one-scramble-out error over the subjects whose training rows are all usable;
+- the chosen row: the lowest error, the first in grid order on a tie;
+- the errors at the diagnostic points: absolute and relative, pooled, and each subject's mean;
+- anchor reproduction;
+- the certificate's verdicts at the diagnostic points.
+
+A subject with an unusable training row (a failure, or a search that stopped short) is fitted on
+its usable rows alone. The surfaces are recomputed from the bank wherever they are read, so the
+report carries no coefficients.
 
 ## 1. The question
 

@@ -1,7 +1,10 @@
 {
   "schema_version": "mantra.postre-request/v1alpha1",
   "bank": {
-    "axes": ["CL", "V"],
+    "axes": [
+      "CL",
+      "V"
+    ],
     "design": {
       "kind": "sobol_covariance",
       "points_per_scramble": 8,
@@ -11,5 +14,17 @@
     },
     "seed": 318,
     "cold_start_control_points": 3
+  },
+  "surface": {
+    "primary": "shared_radial",
+    "comparators": [
+      "local_quadratic"
+    ],
+    "support": {
+      "region_quantile": 1.0,
+      "nearest_distance_multiple": 2.0,
+      "local_error_max": 0.25,
+      "local_points": 3
+    }
   }
 }

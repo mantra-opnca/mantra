@@ -1,0 +1,339 @@
+{
+  "$defs": {
+    "ErrorSummary": {
+      "additionalProperties": false,
+      "description": "Error summary over a set of absolute errors.",
+      "properties": {
+        "count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max": {
+          "format": "double",
+          "type": "number"
+        },
+        "mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "median": {
+          "format": "double",
+          "type": "number"
+        },
+        "p95": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "count",
+        "mean",
+        "median",
+        "p95",
+        "max"
+      ],
+      "type": "object"
+    },
+    "SupportRule": {
+      "additionalProperties": false,
+      "description": "When a query point is qualified.",
+      "properties": {
+        "local_error_max": {
+          "default": 0.25,
+          "description": "A query whose nearest diagnostic points have a mean absolute surface error above this (in\nnats of the subject's negative log-likelihood) is `augmentation_required`.",
+          "format": "double",
+          "type": "number"
+        },
+        "local_points": {
+          "default": 3,
+          "description": "How many of the subject's nearest diagnostic points the local error reads.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "nearest_distance_multiple": {
+          "default": 2.0,
+          "description": "A query farther than this multiple of the design's median nearest-neighbour distance from\nthe subject's nearest usable training point is `augmentation_required`.",
+          "format": "double",
+          "type": "number"
+        },
+        "region_quantile": {
+          "default": 1.0,
+          "description": "The region the design covers: whitened radius up to this quantile of the training points'\nradii (covariance designs) or the box (box designs). A query outside is `refit_required`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "SurfaceFit": {
+      "additionalProperties": false,
+      "description": "One surface kind's fidelity block.",
+      "properties": {
+        "anchor_reproduction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`|surface - bank|` at the anchor, over subjects."
+        },
+        "chosen": {
+          "description": "The chosen row of `tuning` (lowest error; the first in grid order on a tie).",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "diagnostic_absolute": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Absolute and relative errors at the diagnostic points, every subject's usable rows pooled."
+        },
+        "diagnostic_relative": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "diagnostic_support": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "The diagnostic points' certificate verdicts, over every subject.",
+          "type": "object"
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/SurfaceKind"
+        },
+        "subject_mean_absolute": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Each subject's mean absolute diagnostic error, summarized over subjects."
+        },
+        "subjects_fitted_alone": {
+          "description": "Subjects with an unusable training row, each fitted on its own usable rows.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects_with_surface": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tuning": {
+          "items": {
+            "$ref": "#/$defs/TuningRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "tuning",
+        "subjects_with_surface",
+        "subjects_fitted_alone",
+        "diagnostic_support"
+      ],
+      "type": "object"
+    },
+    "SurfaceKind": {
+      "description": "Which surface.",
+      "enum": [
+        "shared_radial",
+        "local_quadratic"
+      ],
+      "type": "string"
+    },
+    "SurfaceRequest": {
+      "additionalProperties": false,
+      "description": "The surface section of a PostRe request.",
+      "properties": {
+        "bandwidth_multiples": {
+          "default": [
+            1.0,
+            2.0,
+            4.0,
+            1000000.0
+          ],
+          "description": "Local-quadratic bandwidths, as multiples of the training points' median whitened radius.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "comparators": {
+          "default": [
+            "local_quadratic"
+          ],
+          "items": {
+            "$ref": "#/$defs/SurfaceKind"
+          },
+          "type": "array"
+        },
+        "primary": {
+          "$ref": "#/$defs/SurfaceKind",
+          "default": "shared_radial",
+          "description": "The surface the later stages read; the others are fitted beside it as comparators."
+        },
+        "ridges": {
+          "default": [
+            1e-8,
+            1e-6,
+            0.0001,
+            0.01
+          ],
+          "description": "Ridges added to the kernel matrix's unit diagonal.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "support": {
+          "$ref": "#/$defs/SupportRule",
+          "default": {
+            "local_error_max": 0.25,
+            "local_points": 3,
+            "nearest_distance_multiple": 2.0,
+            "region_quantile": 1.0
+          }
+        },
+        "width_multiples": {
+          "default": [
+            0.5,
+            1.0,
+            2.0,
+            4.0
+          ],
+          "description": "Kernel widths, as multiples of the training points' median whitened pairwise distance.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "TuningRow": {
+      "additionalProperties": false,
+      "description": "One tuning candidate's leave-one-scramble-out error.",
+      "properties": {
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "multiple": {
+          "format": "double",
+          "type": "number"
+        },
+        "ridge": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rmse": {
+          "description": "Pooled root-mean-square error over the left-out scrambles' points and the complete\nsubjects, in nats; `null` where a fold could not be fitted.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "scale": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "multiple",
+        "scale"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.postre-surface-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra postre surface`'s report.",
+  "properties": {
+    "bank_digest": {
+      "type": "string"
+    },
+    "comparators": {
+      "items": {
+        "$ref": "#/$defs/SurfaceFit"
+      },
+      "type": "array"
+    },
+    "maturity": {
+      "type": "string"
+    },
+    "median_pairwise_distance": {
+      "format": "double",
+      "type": "number"
+    },
+    "median_radius": {
+      "format": "double",
+      "type": "number"
+    },
+    "primary": {
+      "$ref": "#/$defs/SurfaceFit"
+    },
+    "request": {
+      "$ref": "#/$defs/SurfaceRequest"
+    },
+    "schema_version": {
+      "const": "mantra.postre-surface-report/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "maturity",
+    "bank_digest",
+    "request",
+    "median_pairwise_distance",
+    "median_radius",
+    "primary",
+    "comparators"
+  ],
+  "title": "MANTRA PostRe subject-surface report (research)",
+  "type": "object"
+}

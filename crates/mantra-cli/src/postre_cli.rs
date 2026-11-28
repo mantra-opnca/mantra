@@ -39,6 +39,22 @@ pub enum PostreCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Fit each subject's surface to a bank (`mantra.postre-surface-report/v1alpha1`): the
+    /// request's primary surface and its comparators, each tuned by leaving out one training
+    /// scramble at a time, with their errors at the diagnostic points (never read by the tuning),
+    /// anchor reproduction and the support certificate's verdicts there. The request's `surface`
+    /// section declares them; without one, the defaults (a shared radial surface, a local-quadratic
+    /// comparator).
+    Surface {
+        bank: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        /// Worker threads; never changes a result.
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Check a bank from its file alone (`mantra.postre-bank-check/v1alpha1`): its digest, one
     /// entry per design point and subject, contiguous design ids from the anchor, its totals, its
     /// anchor and reconciliation checks, and with `--parent` that the parent's points are its first
@@ -59,6 +75,7 @@ impl PostreCommand {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Bank { .. } => "postre-bank",
+            Self::Surface { .. } => "postre-surface",
             Self::Check { .. } => "postre-check",
         }
     }
@@ -110,6 +127,27 @@ pub(crate) fn run(
                 .map_err(anyhow::Error::msg)?
             };
             ctx.write_json(&bank, output.as_deref())?;
+            Ok(super::Exit::Success)
+        }
+        PostreCommand::Surface {
+            bank,
+            request,
+            threads,
+            output,
+        } => {
+            let request: PostreRequest = read_json(&request)?;
+            request.validate().map_err(anyhow::Error::msg)?;
+            let surface_request = match request.surface {
+                Some(surface) => surface,
+                None => serde_json::from_value(serde_json::json!({}))?,
+            };
+            let bank: SurfaceBank = read_json(&bank)?;
+            let (report, _) = {
+                let _phase = ctx.progress.phase("subject surfaces");
+                postre::surface::fit_surfaces(&bank, &surface_request, threads)
+                    .map_err(anyhow::Error::msg)?
+            };
+            ctx.write_json(&report, output.as_deref())?;
             Ok(super::Exit::Success)
         }
         PostreCommand::Check {

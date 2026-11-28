@@ -16,6 +16,9 @@ pub const MAX_AXES: usize = 6;
 pub struct PostreRequest {
     pub schema_version: String,
     pub bank: BankRequest,
+    /// How the bank's subject surfaces are fitted (`mantra postre surface`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<crate::surface::SurfaceRequest>,
 }
 
 /// What a bank holds.
@@ -199,6 +202,9 @@ impl PostreRequest {
         }
         if !(bank.tolerances.anchor_abs >= 0.0 && bank.tolerances.reconciliation_rel >= 0.0) {
             return refuse("bank tolerances are nonnegative".into());
+        }
+        if let Some(surface) = &self.surface {
+            surface.validate()?;
         }
         if !(bank.conditional_hessian_flag_below.is_finite()
             && bank.conditional_hessian_flag_below >= 0.0)

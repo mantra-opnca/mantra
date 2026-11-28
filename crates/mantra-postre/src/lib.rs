@@ -11,6 +11,7 @@
 
 pub mod bank;
 pub mod request;
+pub mod surface;
 
 pub use bank::*;
 pub use request::*;

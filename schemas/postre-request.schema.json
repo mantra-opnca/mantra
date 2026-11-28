@@ -193,6 +193,118 @@
         "reconciliation_rel"
       ],
       "type": "object"
+    },
+    "SupportRule": {
+      "additionalProperties": false,
+      "description": "When a query point is qualified.",
+      "properties": {
+        "local_error_max": {
+          "default": 0.25,
+          "description": "A query whose nearest diagnostic points have a mean absolute surface error above this (in\nnats of the subject's negative log-likelihood) is `augmentation_required`.",
+          "format": "double",
+          "type": "number"
+        },
+        "local_points": {
+          "default": 3,
+          "description": "How many of the subject's nearest diagnostic points the local error reads.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "nearest_distance_multiple": {
+          "default": 2.0,
+          "description": "A query farther than this multiple of the design's median nearest-neighbour distance from\nthe subject's nearest usable training point is `augmentation_required`.",
+          "format": "double",
+          "type": "number"
+        },
+        "region_quantile": {
+          "default": 1.0,
+          "description": "The region the design covers: whitened radius up to this quantile of the training points'\nradii (covariance designs) or the box (box designs). A query outside is `refit_required`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "SurfaceKind": {
+      "description": "Which surface.",
+      "enum": [
+        "shared_radial",
+        "local_quadratic"
+      ],
+      "type": "string"
+    },
+    "SurfaceRequest": {
+      "additionalProperties": false,
+      "description": "The surface section of a PostRe request.",
+      "properties": {
+        "bandwidth_multiples": {
+          "default": [
+            1.0,
+            2.0,
+            4.0,
+            1000000.0
+          ],
+          "description": "Local-quadratic bandwidths, as multiples of the training points' median whitened radius.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "comparators": {
+          "default": [
+            "local_quadratic"
+          ],
+          "items": {
+            "$ref": "#/$defs/SurfaceKind"
+          },
+          "type": "array"
+        },
+        "primary": {
+          "$ref": "#/$defs/SurfaceKind",
+          "default": "shared_radial",
+          "description": "The surface the later stages read; the others are fitted beside it as comparators."
+        },
+        "ridges": {
+          "default": [
+            1e-8,
+            1e-6,
+            0.0001,
+            0.01
+          ],
+          "description": "Ridges added to the kernel matrix's unit diagonal.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "support": {
+          "$ref": "#/$defs/SupportRule",
+          "default": {
+            "local_error_max": 0.25,
+            "local_points": 3,
+            "nearest_distance_multiple": 2.0,
+            "region_quantile": 1.0
+          }
+        },
+        "width_multiples": {
+          "default": [
+            0.5,
+            1.0,
+            2.0,
+            4.0
+          ],
+          "description": "Kernel widths, as multiples of the training points' median whitened pairwise distance.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
     }
   },
   "$id": "mantra.postre-request/v1alpha1",
@@ -204,6 +316,17 @@
     },
     "schema_version": {
       "const": "mantra.postre-request/v1alpha1"
+    },
+    "surface": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SurfaceRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "How the bank's subject surfaces are fitted (`mantra postre surface`)."
     }
   },
   "required": [
