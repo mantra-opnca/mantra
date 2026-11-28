@@ -1646,11 +1646,11 @@
    "seconds": 1190.0
   },
   "postre-study": {
-   "head": "6d7fb81fe063d9f208f4328190da89984b83a4df",
+   "head": "6d47bfcd8be3e21ddb6ca2c805ae7ade17a17947",
    "reports": [
     "validation/postre/reports/study.json"
    ],
-   "seconds": 780.0
+   "seconds": 1340.2
   },
   "prior-moment-pilot": {
    "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
