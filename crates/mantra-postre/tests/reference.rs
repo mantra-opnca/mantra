@@ -163,12 +163,24 @@ fn both_arms_recover_a_declared_covariate_map() {
             warmup: 300,
             samples_per_chain: 200,
             nuts: Default::default(),
+            support: Default::default(),
         },
         seed: 11,
         draws: 400,
     };
     let posterior = fit_reference(&recycled, labels.clone(), &horseshoe, Some(1)).unwrap();
-    assert_eq!(posterior.draws.len(), 400);
+    // Draw certification: every draw kept is inside support, the rest are counted and kept apart.
+    assert_eq!(posterior.draws.len() + posterior.draws_out_of_support, 400);
+    assert_eq!(posterior.support_exits, posterior.draws_out_of_support);
+    assert!(posterior
+        .draws
+        .iter()
+        .all(|beta| recycled.support_at(beta).is_none()));
+    assert!(posterior
+        .draws_outside
+        .iter()
+        .all(|beta| recycled.support_at(beta).is_some()));
+    assert!(posterior.trajectory_exits.is_some());
     assert!(
         (posterior.point[0] - BETA_WT).abs() < 0.1,
         "CL~WT {}",
@@ -221,7 +233,12 @@ fn the_horseshoe_potential_gradient_is_its_derivative() {
         &structure,
         mantra_types::ReductionOrder::OrderedLeftFold,
     );
-    let potential = mantra_postre::reference::horseshoe_potential(&recycled, 0.5, 2.0);
+    let potential = mantra_postre::reference::horseshoe_potential(
+        &recycled,
+        0.5,
+        2.0,
+        mantra_postre::reference::SupportCertification::Trajectory,
+    );
     let q = vec![0.4, -0.2, 0.1, -1.1, 0.3, -0.4, 0.2];
     assert_eq!(potential.dimension(), q.len());
     let (_, gradient) = potential.potential_with_gradient(&q).unwrap();
@@ -239,4 +256,75 @@ fn the_horseshoe_potential_gradient_is_its_derivative() {
             gradient[k]
         );
     }
+}
+
+#[test]
+#[allow(clippy::needless_range_loop)]
+fn the_continuation_outside_support_is_the_surfaces_quadratic_trend() {
+    use mantra_fit::posterior_sampling::nuts::Potential;
+    use mantra_postre::reference::{horseshoe_potential, SupportCertification};
+    let bank = signal(&bank());
+    let dictionary = dictionary_of(&bank);
+    let (surfaces, support) = fitted(&bank);
+    let anchor: Vec<f64> = bank.axes.iter().map(|axis| axis.base).collect();
+    let structure = dictionary.full();
+    let recycled = Recycled::new(
+        &dictionary,
+        &surfaces,
+        &support,
+        &anchor,
+        &structure,
+        mantra_types::ReductionOrder::OrderedLeftFold,
+    );
+    // Far outside the design every kernel term has decayed: the objective's Hessian there is the
+    // continuation's, which is positive definite on this bank.
+    let far = vec![40.0, -30.0, 25.0];
+    assert!(recycled.support_at(&far).is_some());
+    let expected = recycled.continuation_hessian();
+    let at = recycled.evaluate_unchecked(&far);
+    for a in 0..far.len() {
+        for b in 0..far.len() {
+            assert!(
+                (at.hessian[a][b] - expected[a][b]).abs() <= 1e-6 * expected[a][a].abs().max(1.0),
+                "({a}, {b}): {} vs {}",
+                at.hessian[a][b],
+                expected[a][b]
+            );
+        }
+    }
+    assert!(mantra_model::cholesky(&expected).is_ok());
+    // A wrong continuation, a trend Hessian left in whitened coordinates or one subject's alone,
+    // misses it: the subjects sum to many times one subject's curvature.
+    let one = Recycled::new(
+        &dictionary,
+        &surfaces,
+        &support,
+        &anchor,
+        &structure,
+        mantra_types::ReductionOrder::OrderedLeftFold,
+    )
+    .over(vec![0]);
+    assert!(expected[0][0] > 2.0 * one.continuation_hessian()[0][0]);
+    // Under draw certification the potential is finite outside support with its exact gradient;
+    // under trajectory certification it is infinite there.
+    let q = vec![300.0, -200.0, 150.0, -1.0, 0.3, -0.4, 0.2];
+    let draws = horseshoe_potential(&recycled, 0.5, 2.0, SupportCertification::Draws);
+    let (value, gradient) = draws.potential_with_gradient(&q).unwrap();
+    assert!(value.is_finite());
+    for k in 0..q.len() {
+        let h = 1e-6 * q[k].abs().max(1.0);
+        let (mut up, mut down) = (q.clone(), q.clone());
+        up[k] += h;
+        down[k] -= h;
+        let fd = (draws.potential_with_gradient(&up).unwrap().0
+            - draws.potential_with_gradient(&down).unwrap().0)
+            / (2.0 * h);
+        assert!(
+            (fd - gradient[k]).abs() < 1e-4 * fd.abs().max(1.0),
+            "coordinate {k}: {fd} vs {}",
+            gradient[k]
+        );
+    }
+    let wall = horseshoe_potential(&recycled, 0.5, 2.0, SupportCertification::Trajectory);
+    assert!(wall.potential_with_gradient(&q).unwrap().0.is_infinite());
 }

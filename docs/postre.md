@@ -66,8 +66,9 @@ report carries no coefficients.
   missing value and a value outside a form's domain are each refused by name, in the selection's
   `dictionary.refused`.
 - `reference` declares `gaussian_map {scale, starts}` or
-  `horseshoe {global_scale, slab_scale, chains, warmup, samples_per_chain, nuts}`, with a seed and
-  the number of draws the projection reads.
+  `horseshoe {global_scale, slab_scale, chains, warmup, samples_per_chain, nuts, support}`, with a
+  seed and the number of draws the projection reads. The horseshoe's `nuts` defaults to a target
+  acceptance of 0.99 and its `support` to `draws` (§7).
 - `selection` declares the curvature floor, the exhaustive limit and beam width, the loss
   tolerance (in nats), its rule (`absolute`, or `chi_square_scaled {quantile}`, which adds half the
   chi-square quantile of the coefficients a structure drops), the probability, the folds and their seed, the held-out tolerance, the fold fits'
@@ -291,16 +292,33 @@ covariance parameter need a different bank and are refused by name.
 ### Reference fits
 
 The objective is `SurfaceRecycledLaplaceContinuous`, with exact gradient and Hessian through the
-surface. A trial at which any subject's query leaves support is a refused trial. The reference is
-built two ways, and the default is chosen at Gate 1 from the evidence (§10):
+surface. A coefficient vector at which any subject's query leaves support has no density: each
+reference is the posterior (or MAP) truncated to support. The reference is built two ways, and the
+default is chosen at Gate 1 from the evidence (§10):
 
 - **Arm H, `recycled_posterior(grouped_regularized_horseshoe)`.**
   - Per-group local scales and a global scale on the log scale, with a regularizing slab.
   - Non-centred coefficients.
   - A nonlinear deviation is shrunk through its parent's scale.
   - Sampled by MANTRA's NUTS on keyed chains, with R-hat, bulk and tail ESS, divergences and a
-    declared qualification rule.
-  - Its point summary is named a posterior summary, never a MAP.
+    declared qualification rule. The target acceptance defaults to 0.99.
+  - Support is certified on the retained draws (`support: draws`, the default):
+    - The chains move on the surfaces' own continuation outside support: each subject's quadratic
+      trend plus kernel terms that decay. The potential is smooth, with no wall.
+    - Each retained draw outside support is dropped, counted (`draws_out_of_support`) and kept
+      (`draws_outside`).
+    - The truncated target is the continued one times the support's indicator, so the draws
+      kept are exact rejection sampling of it. The continuation only moves the chains.
+    - The continuation must be a proper potential. Its curvature in the coefficients (the
+      subjects' trend Hessians through the design, `Recycled::continuation_hessian`) must be
+      positive definite, since the kernel terms are bounded. Otherwise the arm is refused by
+      name.
+    - The chains' R-hat and ESS are read on every retained draw. The ESS rule is applied to the
+      draws kept: the chain's ESS times the fraction kept must be at least 100.
+    - Leapfrog evaluations outside support are counted as `trajectory_exits`, a diagnostic.
+  - Under `support: trajectory` every leapfrog point outside support is an infinite potential, a
+    NUTS divergence.
+  - Its point summary is the mean of the draws kept, named a posterior summary, never a MAP.
 - **Arm G, `recycled_map(gaussian_group)`.**
   - A declared Gaussian prior on each group's coefficients, with a fixed declared scale.
   - Minimized by the shared trust-region core from keyed multistarts. Every materially distinct
@@ -445,9 +463,9 @@ divergences were mostly trajectories leaving support along a collinear ridge. A 
 declare `augmentation_loop {max_rounds, points_per_round, margin}`. While the reference leaves
 support (its out-of-support evaluations, refused trust-region trials and out-of-support draws are
 counted as `support_exits` and kept, sorted, as `exit_coefficients`), each round:
-1. appends keyed Sobol' points over the widened box of every subject's location under its draws
-   (under its exits only where no draw stayed inside support, since a divergent trajectory's exit
-   lies far past the mass);
+1. appends keyed Sobol' points over the widened box of every subject's location under its draws,
+   kept or dropped for leaving support (under its exits only where there is no draw, since a
+   divergent trajectory's exit lies far past the mass);
 2. refits the surfaces;
 3. refits the reference.
 
@@ -455,6 +473,21 @@ The selection reads the last round's reference, and `mantra postre select --bank
 the extended bank. The certificate's nearest-point rule reads the design's local spacing (the
 nearest point's own nearest-neighbour distance, never below the median), so a sparser augmented
 region certifies itself.
+
+**Draw certification (owner, 2026-11-28, after the third Layer B run).** With the loop, arm H
+qualified in 8 of 140 replicates. Its support exits fell from 200–7,000 per replicate to about
+100–200 in the first round, then held there. They were leapfrog points in the horseshoe's tails,
+which a box built from draws never covers. The owner chose to fix arm H, then decide the default
+between arms H and G on the rerun.
+
+Two changes made the fix:
+- Draw certification (§7) removes the wall. On four replicates divergences remained (11 to 31),
+  with no retained draw outside support, so the wall had not been their only cause.
+- A target acceptance of 0.99 then left none on the two of them tried, and none on 6 of 8
+  others (1 and 3 on the remaining two). At 0.99 with the wall, almost nothing had changed.
+
+The augmentation box takes every draw's location, kept or dropped, and an exit that is not a draw
+only when there is no draw.
 
 **Gate 1** follows step 3 and fixes:
 

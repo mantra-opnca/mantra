@@ -12,7 +12,13 @@
 //!   MANTRA's NUTS on keyed chains. Its point summary is the posterior mean, never a MAP.
 //!
 //! Each reports its surrogate part and its prior part apart. A draw or trial whose subject
-//! locations leave support has no density (an infinite potential, an infeasible trial).
+//! locations leave support has no density: the reference is the posterior truncated to support.
+//! Arm G refuses such a trial and drops such a draw. Arm H, under `support: draws` (the default),
+//! moves on the surfaces' own continuation (their quadratic trend plus decaying kernel terms, a
+//! smooth potential with no wall) and rejects each retained draw outside support, which is exact
+//! rejection sampling of the truncated posterior; the continuation is refused by name unless its
+//! curvature in the coefficients is positive definite. Under `support: trajectory` every leapfrog
+//! point outside support is an infinite potential (a NUTS divergence).
 
 use mantra_engine::chain_diagnostics::{ess_bulk, ess_tail, rank_normalized_r_hat};
 use mantra_engine::KeyedRng;
@@ -71,9 +77,34 @@ pub enum ReferenceArm {
         /// projection reads `draws` of them, thinned evenly.
         #[serde(default = "default_samples_per_chain")]
         samples_per_chain: usize,
-        #[serde(default)]
+        /// The sampler's settings. Undeclared, the sampler's defaults with a target acceptance of
+        /// 0.99, the usual setting for a horseshoe; a declared block is read as written, its
+        /// omitted fields from the sampler's defaults.
+        #[serde(default = "horseshoe_nuts")]
         nuts: NutsSettings,
+        /// Where support is certified.
+        #[serde(default)]
+        support: SupportCertification,
     },
+}
+
+/// Where arm H certifies support.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SupportCertification {
+    /// On the retained draws: the chains move on the surfaces' continuation and a retained draw
+    /// outside support is rejected (exact rejection sampling of the posterior truncated to support).
+    #[default]
+    Draws,
+    /// On every leapfrog point: outside support the potential is infinite (a divergence).
+    Trajectory,
+}
+
+fn horseshoe_nuts() -> NutsSettings {
+    NutsSettings {
+        target_acceptance: 0.99,
+        ..NutsSettings::default()
+    }
 }
 
 fn default_starts() -> usize {
@@ -127,10 +158,20 @@ pub struct Reference {
     pub prior_part: Option<f64>,
     /// Reference draws the projection reads, in order.
     pub draws: Vec<Vec<f64>>,
-    /// Draws that left support and were dropped (arm G's Laplace draws).
+    /// Draws that left support and were dropped (arm G's Laplace draws; arm H's retained draws
+    /// under draw certification).
     pub draws_out_of_support: usize,
-    /// Evaluations that left support (arm H: each is an infinite potential, which NUTS counts
-    /// as a divergence; arm G: its out-of-support draws).
+    /// Up to 500 of the dropped draws' coefficients, sorted: where the reference's mass leaves the
+    /// bank, which the augmentation loop covers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub draws_outside: Vec<Vec<f64>>,
+    /// Arm H under draw certification: leapfrog evaluations outside support, taken on the
+    /// surfaces' continuation (a diagnostic; they enter no draw).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trajectory_exits: Option<usize>,
+    /// What left support: arm G's refused trials and dropped draws; arm H's dropped draws under
+    /// draw certification, its infinite-potential evaluations (each a NUTS divergence) under
+    /// trajectory certification.
     #[serde(default)]
     pub support_exits: usize,
     /// Up to 500 of the exits' coefficients, sorted: where an augmentation should cover.
@@ -335,6 +376,8 @@ fn gaussian_map(
             prior_part: None,
             draws: Vec::new(),
             draws_out_of_support: 0,
+            draws_outside: Vec::new(),
+            trajectory_exits: None,
             support_exits: exits.len(),
             exit_coefficients: canonical_exits(exits).1,
             starts: results,
@@ -368,6 +411,7 @@ fn gaussian_map(
     })?;
     let mut sampled = Vec::with_capacity(draws);
     let mut out_of_support = 0;
+    let mut outside = Vec::new();
     for d in 0..draws {
         let mut rng = KeyedRng::new(seed, Some("postre-reference"), d, "map", "laplace_draw");
         let normal: Vec<f64> = (0..p).map(|_| rng.sample_standard_normal()).collect();
@@ -375,6 +419,7 @@ fn gaussian_map(
         let draw: Vec<f64> = point.iter().zip(&shift).map(|(a, b)| a + b).collect();
         if recycled.support_at(&draw).is_some() {
             out_of_support += 1;
+            outside.push(draw.clone());
             exits.push(draw);
         } else {
             sampled.push(draw);
@@ -389,6 +434,8 @@ fn gaussian_map(
         prior_part: Some(prior_part),
         draws: sampled,
         draws_out_of_support: out_of_support,
+        draws_outside: canonical_exits(outside).1,
+        trajectory_exits: None,
         support_exits: exits.len(),
         exit_coefficients: canonical_exits(exits).1,
         starts: results,
@@ -409,9 +456,12 @@ pub struct Horseshoe<'a, 'b> {
     groups: usize,
     global_scale: f64,
     slab_scale: f64,
-    /// The coefficients of every evaluation that left support, in arrival order (sorted before
-    /// they are read, so the set is the same at every thread count).
+    certification: SupportCertification,
+    /// Under trajectory certification, the coefficients of every evaluation that left support, in
+    /// arrival order (sorted before they are read, so the set is the same at every thread count).
     exits: std::sync::Mutex<Vec<Vec<f64>>>,
+    /// Under draw certification, how many evaluations were taken outside support.
+    continued: std::sync::atomic::AtomicUsize,
 }
 
 /// `ln p(u)` of `u = ln x` for `x ~ C+(0, s)`, and its derivative, up to a constant.
@@ -447,10 +497,22 @@ impl Potential for Horseshoe<'_, '_> {
     fn potential_with_gradient(&self, q: &[f64]) -> Result<(f64, Vec<f64>)> {
         let p = self.group_of.len();
         let (beta, r, w) = self.coefficients(q);
-        let Ok(e) = self.recycled.evaluate(&beta) else {
-            // Outside support: no density.
-            self.exits.lock().expect("exits").push(beta);
-            return Ok((f64::INFINITY, vec![0.0; q.len()]));
+        let e = match self.certification {
+            SupportCertification::Trajectory => match self.recycled.evaluate(&beta) {
+                Ok(e) => e,
+                Err(_) => {
+                    // Outside support: no density.
+                    self.exits.lock().expect("exits").push(beta);
+                    return Ok((f64::INFINITY, vec![0.0; q.len()]));
+                }
+            },
+            SupportCertification::Draws => {
+                if self.recycled.support_at(&beta).is_some() {
+                    self.continued
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+                self.recycled.evaluate_unchecked(&beta)
+            }
         };
         let mut gradient = vec![0.0; q.len()];
         let mut potential = e.value;
@@ -481,6 +543,7 @@ pub fn horseshoe_potential<'a, 'b>(
     recycled: &'a Recycled<'b>,
     global_scale: f64,
     slab_scale: f64,
+    certification: SupportCertification,
 ) -> Horseshoe<'a, 'b> {
     let mut order: Vec<usize> = Vec::new();
     let group_of: Vec<usize> = recycled
@@ -500,7 +563,9 @@ pub fn horseshoe_potential<'a, 'b>(
         groups: order.len(),
         global_scale,
         slab_scale,
+        certification,
         exits: std::sync::Mutex::new(Vec::new()),
+        continued: std::sync::atomic::AtomicUsize::new(0),
     }
 }
 
@@ -537,11 +602,23 @@ fn horseshoe(
     warmup: usize,
     samples_per_chain: usize,
     nuts: &NutsSettings,
+    certification: SupportCertification,
     seed: u64,
     draws: usize,
     threads: Option<usize>,
 ) -> Result<Reference> {
-    let potential = horseshoe_potential(recycled, global_scale, slab_scale);
+    if certification == SupportCertification::Draws {
+        // The continuation must be a proper potential: bounded below, which its quadratic part's
+        // curvature in the coefficients decides (the kernel terms are bounded).
+        mantra_model::cholesky(&recycled.continuation_hessian()).map_err(|error| {
+            MantraError::Validation(format!(
+                "the surfaces' continuation outside support is not convex in the coefficients \
+                 ({error}), so arm H cannot certify support on its draws alone; declare \
+                 `support: trajectory`"
+            ))
+        })?;
+    }
+    let potential = horseshoe_potential(recycled, global_scale, slab_scale, certification);
     let groups = potential.groups;
     let p = recycled.dimension();
     let schedule = ChainSchedule {
@@ -576,6 +653,16 @@ fn horseshoe(
         }
         sampled.extend(betas);
     }
+    // The chains' own diagnostics are read on every retained draw (the chains ran on the
+    // continuation under draw certification); the reference is the draws inside support.
+    let total_retained = sampled.len();
+    let (sampled, outside): (Vec<Vec<f64>>, Vec<Vec<f64>>) = match certification {
+        SupportCertification::Trajectory => (sampled, Vec::new()),
+        SupportCertification::Draws => sampled
+            .into_iter()
+            .partition(|beta| recycled.support_at(beta).is_none()),
+    };
+    let inside_fraction = sampled.len() as f64 / total_retained.max(1) as f64;
     let n = sampled.len().max(1) as f64;
     let point: Vec<f64> = (0..p)
         .map(|k| sampled.iter().map(|b| b[k]).sum::<f64>() / n)
@@ -601,17 +688,38 @@ fn horseshoe(
             "{divergences} divergent transition(s) after warm-up"
         ));
     }
+    if sampled.is_empty() {
+        unqualified.push("no retained draw is inside support".into());
+    }
     for d in &diagnostics {
         if d.r_hat.is_none_or(|r| r > 1.01) {
             unqualified.push(format!("{}: R-hat {:?} above 1.01", d.label, d.r_hat));
         }
-        if d.ess_bulk.is_none_or(|e| e < 100.0) || d.ess_tail.is_none_or(|e| e < 100.0) {
-            unqualified.push(format!("{}: bulk or tail ESS below 100", d.label));
+        // The draws inside support are a thinning of the chain by rejection: their effective
+        // size is the chain's times the fraction kept.
+        let short = |e: Option<f64>| e.is_none_or(|e| e * inside_fraction < 100.0);
+        if short(d.ess_bulk) || short(d.ess_tail) {
+            unqualified.push(format!(
+                "{}: bulk or tail ESS of the draws inside support below 100",
+                d.label
+            ));
         }
     }
     let surrogate_part = recycled.evaluate(&point).ok().map(|e| e.value);
-    let (support_exits, exit_coefficients) =
+    let (trajectory_support_exits, exit_coefficients) =
         canonical_exits(std::mem::take(&mut *potential.exits.lock().expect("exits")));
+    let draws_out_of_support = outside.len();
+    let (support_exits, trajectory_exits) = match certification {
+        SupportCertification::Trajectory => (trajectory_support_exits, None),
+        SupportCertification::Draws => (
+            draws_out_of_support,
+            Some(
+                potential
+                    .continued
+                    .load(std::sync::atomic::Ordering::Relaxed),
+            ),
+        ),
+    };
     // The projection reads `draws` of the retained draws, evenly spaced.
     let total = sampled.len();
     let sampled: Vec<Vec<f64>> = if draws == 0 || total <= draws {
@@ -629,7 +737,9 @@ fn horseshoe(
         surrogate_part,
         prior_part: None,
         draws: sampled,
-        draws_out_of_support: 0,
+        draws_out_of_support,
+        draws_outside: canonical_exits(outside).1,
+        trajectory_exits,
         support_exits,
         exit_coefficients,
         starts: Vec::new(),
@@ -676,6 +786,7 @@ pub fn fit_reference(
             warmup,
             samples_per_chain,
             nuts,
+            support,
         } => horseshoe(
             recycled,
             labels,
@@ -685,6 +796,7 @@ pub fn fit_reference(
             *warmup,
             *samples_per_chain,
             nuts,
+            *support,
             request.seed,
             request.draws,
             threads,

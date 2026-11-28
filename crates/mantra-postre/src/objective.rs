@@ -125,7 +125,40 @@ impl<'a> Recycled<'a> {
         Ok(self.evaluate_unchecked(beta))
     }
 
-    /// The same, without the support check (for diagnostics only).
+    /// The Hessian in the coefficients of the surfaces' quadratic continuation: what the objective's
+    /// curvature tends to far from every design point, where each kernel term has decayed. The
+    /// objective is the continuation plus bounded kernel terms, so where this is positive definite
+    /// the objective is bounded below over every coefficient vector, inside support or not.
+    pub fn continuation_hessian(&self) -> Vec<Vec<f64>> {
+        let p = self.columns.len();
+        let mut hessian = vec![vec![Accumulator::scalar(self.order); p]; p];
+        for i in self.subject_list() {
+            let Some(trend) = self.surfaces.trend_hessian(i) else {
+                continue;
+            };
+            let design: Vec<f64> = self
+                .columns
+                .iter()
+                .map(|c| self.dictionary.groups[c.group].forms[c.form].columns[i][c.function])
+                .collect();
+            for a in 0..p {
+                for b in 0..p {
+                    hessian[a][b].add(
+                        &(design[a]
+                            * trend[self.columns[a].axis][self.columns[b].axis]
+                            * design[b]),
+                    );
+                }
+            }
+        }
+        hessian
+            .into_iter()
+            .map(|row| row.into_iter().map(Accumulator::finish).collect())
+            .collect()
+    }
+
+    /// The same, without the support check: the surfaces' own continuation outside support (arm
+    /// H's dynamics under draw certification, and diagnostics).
     pub fn evaluate_unchecked(&self, beta: &[f64]) -> RecycledEvaluation {
         let p = self.columns.len();
         let mut value = Accumulator::scalar(self.order);

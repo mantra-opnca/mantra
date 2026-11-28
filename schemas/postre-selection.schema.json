@@ -467,10 +467,21 @@
           "type": "array"
         },
         "draws_out_of_support": {
-          "description": "Draws that left support and were dropped (arm G's Laplace draws).",
+          "description": "Draws that left support and were dropped (arm G's Laplace draws; arm H's retained draws\nunder draw certification).",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "draws_outside": {
+          "description": "Up to 500 of the dropped draws' coefficients, sorted: where the reference's mass leaves the\nbank, which the augmentation loop covers.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
         },
         "exit_coefficients": {
           "description": "Up to 500 of the exits' coefficients, sorted: where an augmentation should cover.",
@@ -537,7 +548,7 @@
         },
         "support_exits": {
           "default": 0,
-          "description": "Evaluations that left support (arm H: each is an infinite potential, which NUTS counts\nas a divergence; arm G: its out-of-support draws).",
+          "description": "What left support: arm G's refused trials and dropped draws; arm H's dropped draws under\ndraw certification, its infinite-potential evaluations (each a NUTS divergence) under\ntrajectory certification.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
@@ -547,6 +558,15 @@
           "format": "double",
           "type": [
             "number",
+            "null"
+          ]
+        },
+        "trajectory_exits": {
+          "description": "Arm H under draw certification: leapfrog evaluations outside support, taken on the\nsurfaces' continuation (a diagnostic; they enter no draw).",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
             "null"
           ]
         },

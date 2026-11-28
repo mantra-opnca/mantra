@@ -636,9 +636,10 @@
                 "max_depth": 10,
                 "max_energy_error": 1000.0,
                 "t0": 10.0,
-                "target_acceptance": 0.8,
+                "target_acceptance": 0.99,
                 "term_buffer": 50
-              }
+              },
+              "description": "The sampler's settings. Undeclared, the sampler's defaults with a target acceptance of\n0.99, the usual setting for a horseshoe; a declared block is read as written, its\nomitted fields from the sampler's defaults."
             },
             "samples_per_chain": {
               "default": 1000,
@@ -651,6 +652,11 @@
               "description": "The slab scale `c`.",
               "format": "double",
               "type": "number"
+            },
+            "support": {
+              "$ref": "#/$defs/SupportCertification",
+              "default": "draws",
+              "description": "Where support is certified."
             },
             "warmup": {
               "default": 1000,
@@ -778,6 +784,21 @@
         "fold_prior_scale"
       ],
       "type": "object"
+    },
+    "SupportCertification": {
+      "description": "Where arm H certifies support.",
+      "oneOf": [
+        {
+          "const": "draws",
+          "description": "On the retained draws: the chains move on the surfaces' continuation and a retained draw\noutside support is rejected (exact rejection sampling of the posterior truncated to support).",
+          "type": "string"
+        },
+        {
+          "const": "trajectory",
+          "description": "On every leapfrog point: outside support the potential is infinite (a divergence).",
+          "type": "string"
+        }
+      ]
     },
     "SupportRule": {
       "additionalProperties": false,

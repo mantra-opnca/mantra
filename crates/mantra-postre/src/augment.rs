@@ -69,13 +69,19 @@ pub fn augmentation_points(
     let columns = dictionary.columns(&dictionary.full());
     let mut lower = vec![f64::INFINITY; d];
     let mut upper = vec![f64::NEG_INFINITY; d];
-    // The box holds the draws' locations: where the reference's mass is, its edge at the support
-    // it was truncated to. An exit marks where a trajectory went, often a divergent one far past the
-    // mass, so exits set the box only when no draw stayed inside support.
-    let sources = if reference.draws.is_empty() {
-        &reference.exit_coefficients
+    // The box holds the draws' locations, those kept and those dropped for leaving support: where
+    // the reference's mass is. An exit that is not a draw marks where a trajectory or a trial
+    // went, often a divergent one far past the mass, so exits set the box only when there is no
+    // draw at all.
+    let draws: Vec<&Vec<f64>> = reference
+        .draws
+        .iter()
+        .chain(&reference.draws_outside)
+        .collect();
+    let sources: Vec<&Vec<f64>> = if draws.is_empty() {
+        reference.exit_coefficients.iter().collect()
     } else {
-        &reference.draws
+        draws
     };
     for beta in sources {
         if beta.len() != columns.len() {

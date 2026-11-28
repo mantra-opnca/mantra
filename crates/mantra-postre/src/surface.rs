@@ -411,7 +411,18 @@ impl Surfaces {
         let gradient = (0..d)
             .map(|b| (0..d).map(|a| m[a][b] * gx[a]).sum())
             .collect();
-        let hessian = (0..d)
+        Some(SurfaceJet {
+            value,
+            gradient,
+            hessian: self.to_chart(&hx),
+        })
+    }
+
+    /// A whitened Hessian in chart coordinates, `L^-T H L^-1`.
+    fn to_chart(&self, hx: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        let d = hx.len();
+        let m = &self.whitening;
+        (0..d)
             .map(|b| {
                 (0..d)
                     .map(|c| {
@@ -422,12 +433,25 @@ impl Surfaces {
                     })
                     .collect()
             })
-            .collect();
-        Some(SurfaceJet {
-            value,
-            gradient,
-            hessian,
-        })
+            .collect()
+    }
+
+    /// Subject `i`'s quadratic trend's Hessian in chart coordinates: the surface's curvature far
+    /// from every design point, where each kernel term has decayed (a constant, the trend being
+    /// quadratic).
+    pub fn trend_hessian(&self, i: usize) -> Option<Vec<Vec<f64>>> {
+        let surface = self.subjects[i].as_ref()?;
+        let d = self.anchor.len();
+        let (_, th) = trend_derivatives(&vec![0.0; d]);
+        let mut hx = vec![vec![0.0; d]; d];
+        for (ck, hk) in surface.coefficients.trend.iter().zip(&th) {
+            for a in 0..d {
+                for b in 0..d {
+                    hx[a][b] += ck * hk[a][b];
+                }
+            }
+        }
+        Some(self.to_chart(&hx))
     }
 
     pub fn value(&self, i: usize, z: &[f64]) -> Option<f64> {
