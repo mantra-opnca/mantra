@@ -651,6 +651,14 @@
         "label": {
           "type": "string"
         },
+        "mean_loss": {
+          "description": "Mean projection loss `L(S)` over the draws, in nats.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "mean_relative_loss": {
           "description": "Mean relative projection loss `L(S) / L(base)` over the draws it could be projected for.",
           "format": "double",
@@ -675,7 +683,7 @@
           ]
         },
         "probability_within_tolerance": {
-          "description": "The fraction of every draw whose relative loss is within the tolerance (a draw it could\nnot be projected for counts against it).",
+          "description": "The fraction of every draw whose loss is within the tolerance (a draw it could not be\nprojected for counts against it).",
           "format": "double",
           "type": "number"
         },

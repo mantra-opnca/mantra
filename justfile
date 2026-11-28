@@ -1524,6 +1524,19 @@ covariate-score-screening-smoke:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/covariate_score_evidence.py . --mode smoke
     python3 validation/scripts/render_covariate_score.py . --mode smoke
 
+# Likelihood-surface covariate identification (issue #318), the every-commit slice: two scenarios, one
+# replicate, every method on one dictionary; writes validation/postre/README.smoke.md. The full study is
+# `just postre-study` (on demand). About 15 s.
+postre-smoke:
+    python3 validation/scripts/postre_evidence.py . --mode smoke
+    python3 validation/scripts/render_postre.py . --mode smoke
+
+# Issue #318, the full tier (on demand): seven scenarios, twenty replicates; writes
+# validation/postre/reports/study.json and the tables of validation/postre/README.md.
+postre-study:
+    python3 validation/scripts/postre_evidence.py . --mode full
+    python3 validation/scripts/render_postre.py . --mode full
+
 # Issue #195: hypothesis-specific critical values from score and likelihood geometry, the full tier
 # (on demand, about fifteen minutes): the weighted chi-square law against Imhof's integral, an exact
 # linear-Gaussian fixture, the size study over subjects x sampling x variance (500 replicates per cell,
@@ -1948,6 +1961,7 @@ validation-serial:
     just design-worlds
     just design-simest-smoke
     just covariate-score-screening-smoke
+    just postre-smoke
     just critical-values-smoke
     just causal-er-smoke
     just mie-be-smoke

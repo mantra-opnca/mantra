@@ -344,6 +344,14 @@ Adequacy is checked separately from the projection loss:
 Preprocessing, priors, knots, surface tuning and the reference are all refitted inside each
 training fold.
 
+A structure is adequate where its projection loss, in nats of the negative log-likelihood, is
+within the declared tolerance in at least the declared share of the draws. The tolerance is
+absolute, never relative to the base structure's loss, since a relative loss cannot tell a reference
+made of noise from one made of signal; the smoke tier found the relative rule keeping four of five
+noise pairs. Dropping a coefficient that is truly zero still costs about `1/2 chi-square_1` nats
+per draw of an unshrunk reference, so the tolerance's calibration against the number of groups
+dropped is a Gate 1 question.
+
 The selection rule is declared, with its tolerances. The selected, the best-predictive, the
 full-reference and the near-equivalent structures are reported separately.
 

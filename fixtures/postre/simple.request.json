@@ -83,7 +83,7 @@
     "draws": 200
   },
   "selection": {
-    "loss_tolerance": 0.2,
+    "loss_tolerance": 2.0,
     "probability": 0.8,
     "folds": 4,
     "fold_seed": 9,

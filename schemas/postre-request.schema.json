@@ -720,7 +720,7 @@
           "type": "integer"
         },
         "loss_tolerance": {
-          "description": "A structure is adequate where its relative projection loss `L(S) / L(base)` is at most\n`loss_tolerance` in at least `probability` of the draws.",
+          "description": "A structure is adequate where its projection loss `L(S)`, in nats of the negative\nlog-likelihood (the curvature is the surfaces'), is at most `loss_tolerance` in at least\n`probability` of the draws. An absolute loss, never one relative to the base structure's:\na relative loss is scale free and cannot tell a reference of noise from one of signal.",
           "format": "double",
           "type": "number"
         },

@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""Likelihood-surface covariate identification (issue #318): Layer B simulation evidence.
+
+`python3 validation/scripts/postre_evidence.py . --mode smoke|full` simulates populations with numpy
+(`score_study_common.simulate_population`: a closed-form one-compartment IV bolus; nothing of the
+engine generates data), fits the null model with `mantra fit`, and runs on the same candidate
+dictionary (CL by WT, AGE, BSA and SEX; V by WT, each linear on its chart or by treatment contrasts):
+
+- PostRe under both reference arms (`mantra postre bank|select|refit`, arm G `gaussian_map` and arm H
+  `horseshoe`), the selection's structure, with the refits of the structures it names;
+- a stepwise covariate model by direct fitting (forward at chi-square 3.84, backward at 6.63, every
+  model fitted by `mantra fit` from the dictionary's own `add_covariate_term` operations);
+- empirical-Bayes regression (each subject's conditional mode regressed on the same columns by
+  forward OLS at p < 0.05, numpy only);
+- the covariate score screen (`mantra screen-covariates`, issue #85, Laplace expected information,
+  alpha 0.05).
+
+Per scenario and method it reports the pair-level true-positive and false-positive rates, the share
+of replicates whose selected set is exactly the truth, failures by stage (kept in the denominators),
+and wall cost; for PostRe, the surface's fidelity (the recycled objective against the exact
+frozen-nuisance one at each refitted structure's start) and the refit decomposition. The full tier
+(on demand) runs every scenario with more replicates; the smoke tier (`just validation`) runs two
+scenarios once and writes only smoke-marked files.
+"""
+import argparse
+import concurrent.futures
+import json
+import math
+import os
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+from scipy import stats
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import evidence_provenance  # noqa: E402
+import evidence_tier  # noqa: E402
+from score_study_common import RICH, SPARSE, null_model, run, simulate_population, write_json  # noqa: E402
+
+parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+parser.add_argument("root", nargs="?", default=".")
+evidence_tier.add_mode_argument(parser)
+parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) // 4))
+args = parser.parse_args()
+ROOT = Path(args.root).resolve()
+MODE = args.mode
+SMOKE = MODE == "smoke"
+DIR = ROOT / "validation/postre"
+REP = DIR / "reports"
+WORK = ROOT / "target/postre_evidence" / MODE
+for d in (REP, WORK):
+    d.mkdir(parents=True, exist_ok=True)
+MANTRA = ROOT / "target/release/mantra"
+
+SCENARIOS = {
+    "null": {"n": 60, "times": RICH, "effect": None, "truth": []},
+    "null_sparse": {"n": 40, "times": SPARSE, "effect": None, "truth": []},
+    "wt_power_025": {"n": 60, "times": RICH, "effect": ("wt_power", 0.25), "truth": ["CL_i~WT"]},
+    "wt_power_075": {"n": 60, "times": RICH, "effect": ("wt_power", 0.75), "truth": ["CL_i~WT"]},
+    "wt_power_075_sparse": {"n": 40, "times": SPARSE, "effect": ("wt_power", 0.75), "truth": ["CL_i~WT"]},
+    "wt_step": {"n": 60, "times": RICH, "effect": ("wt_step", 0.4), "truth": ["CL_i~WT"]},
+    "sex": {"n": 60, "times": RICH, "effect": ("sex", 0.3), "truth": ["CL_i~SEX"]},
+}
+SMOKE_SCENARIOS = ["null", "wt_power_075"]
+REPLICATES = 1 if SMOKE else 20
+SEED = {name: 318_000 + 1_000 * k for k, name in enumerate(SCENARIOS)}
+GROUPS = [
+    ("CL_i", "WT", {"kind": "linear", "reference": 70.0}, {"kind": "log"}),
+    ("CL_i", "AGE", {"kind": "linear", "reference": 50.0}, {"kind": "log"}),
+    ("CL_i", "BSA", {"kind": "linear", "reference": 1.8}, {"kind": "log"}),
+    ("CL_i", "SEX", {"kind": "treatment_contrasts", "reference_level": "F"}, None),
+    ("V_i", "WT", {"kind": "linear", "reference": 70.0}, {"kind": "log"}),
+]
+PAIRS = [f"{p}~{c}" for p, c, _, _ in GROUPS]
+
+
+def group_specs():
+    specs = []
+    for parameter, covariate, form, chart in GROUPS:
+        spec = {"individual_parameter": parameter, "covariate": covariate,
+                "entry": "multiplicative", "forms": [form]}
+        if chart is not None:
+            spec["chart"] = chart
+        specs.append(spec)
+    return specs
+
+
+def postre_request(arm):
+    points = 32 if SMOKE else 64
+    reference = {"kind": "gaussian_map", "scale": 0.5, "starts": 2} if arm == "G" else {
+        "kind": "horseshoe", "global_scale": 0.05, "slab_scale": 1.0, "chains": 2 if SMOKE else 4,
+        "warmup": 500 if SMOKE else 1000}
+    return {
+        "schema_version": "mantra.postre-request/v1alpha1",
+        "bank": {"axes": ["CL", "V"], "seed": 318, "cold_start_control_points": 2,
+                 "design": {"kind": "sobol_covariance", "points_per_scramble": points, "scrambles": 3,
+                            "diagnostic_scrambles": 1, "inflation": 4.0}},
+        "surface": {"support": {"local_error_max": 1.0, "nearest_distance_multiple": 4.0}},
+        "candidates": {"groups": group_specs()},
+        "reference": {"arm": reference, "seed": 5, "draws": 200 if SMOKE else 400},
+        "selection": {"loss_tolerance": 2.0, "probability": 0.8, "folds": 5, "fold_seed": 9,
+                      "cv_tolerance": 2.0, "fold_prior_scale": 0.5},
+    }
+
+
+def mantra(argv, cwd):
+    result, seconds = run(MANTRA, argv, cwd)
+    if result.returncode != 0:
+        raise RuntimeError(f"mantra {' '.join(argv[:2])}: {result.stderr.strip()[-400:]}")
+    return seconds
+
+
+def read(path):
+    return json.loads(Path(path).read_text())
+
+
+def selected_pairs(selection):
+    report = selection["selection"]
+    if report.get("selected") is None:
+        return None
+    structure = report["structures"][report["selected"]]["structure"]
+    return sorted(g["id"] for g, level in zip(selection["dictionary"]["groups"], structure) if level > 0)
+
+
+def ebe_regression(fit, events):
+    """Forward OLS of each axis's conditional mode on its candidate columns, p < 0.05 (numpy)."""
+    subjects = sorted({r["subject"] for r in events["records"]})
+    values = {s: {} for s in subjects}
+    for r in events["records"]:
+        if r["kind"] == "covariate_value":
+            values[r["subject"]][r["covariate"]] = r["value"]
+    etas = {s["subject"]: s["eta"] for s in fit["population_evaluation"]["subjects"]}
+    column = {
+        "WT": lambda v: math.log(v["WT"] / 70.0), "AGE": lambda v: math.log(v["AGE"] / 50.0),
+        "BSA": lambda v: math.log(v["BSA"] / 1.8), "SEX": lambda v: float(v["SEX"] == "M"),
+    }
+    chosen = []
+    for axis, effect in (("CL_i", 0), ("V_i", 1)):
+        y = np.array([etas[s][effect] for s in subjects])
+        candidates = [c for p, c, _, _ in GROUPS if p == axis]
+        kept = []
+        while True:
+            best = None
+            for c in candidates:
+                if c in kept:
+                    continue
+                cols = [np.ones(len(y))] + [np.array([column[k](values[s]) for s in subjects]) for k in kept + [c]]
+                x = np.column_stack(cols)
+                beta, *_ = np.linalg.lstsq(x, y, rcond=None)
+                resid = y - x @ beta
+                dof = len(y) - x.shape[1]
+                sigma2 = resid @ resid / dof
+                cov = sigma2 * np.linalg.inv(x.T @ x)
+                t = beta[-1] / math.sqrt(cov[-1, -1])
+                p = 2.0 * stats.t.sf(abs(t), dof)
+                if p < 0.05 and (best is None or p < best[1]):
+                    best = (c, p)
+            if best is None:
+                break
+            kept.append(best[0])
+        chosen.extend(f"{axis}~{c}" for c in kept)
+    return sorted(chosen)
+
+
+def scm(work, model_path, events_path, dictionary):
+    """Forward (3.84) then backward (6.63) selection by likelihood ratio, every model fitted."""
+    operations = {g["id"]: g["forms"][0]["operation"] for g in dictionary["groups"]}
+    cache = {}
+    fits = 0
+
+    def objective(pairs):
+        nonlocal fits
+        key = tuple(sorted(pairs))
+        if key in cache:
+            return cache[key]
+        name = "_".join(p.replace("~", "-") for p in key) or "base"
+        model = work / f"scm_{name}.model.json"
+        if key:
+            ops = work / f"scm_{name}.ops.json"
+            ops.write_bytes((json.dumps([operations[p] for p in key])).encode())
+            mantra(["model", "apply", str(model_path), "--op", f"@{ops}", "--output", str(model)], ROOT)
+        else:
+            model.write_bytes((Path(model_path).read_text()).encode())
+        out = work / f"scm_{name}.fit.json"
+        mantra(["fit", str(model), str(events_path), "--output", str(out)], ROOT)
+        fits += 1
+        cache[key] = read(out)["objective"]
+        return cache[key]
+
+    current = []
+    while True:
+        base = objective(current)
+        best = None
+        for pair in operations:
+            if pair in current:
+                continue
+            gain = 2.0 * (base - objective(current + [pair]))
+            if gain > 3.84 and (best is None or gain > best[1]):
+                best = (pair, gain)
+        if best is None:
+            break
+        current.append(best[0])
+    while current:
+        full = objective(current)
+        worst = None
+        for pair in current:
+            loss = 2.0 * (objective([p for p in current if p != pair]) - full)
+            if loss < 6.63 and (worst is None or loss < worst[1]):
+                worst = (pair, loss)
+        if worst is None:
+            break
+        current.remove(worst[0])
+    return sorted(current), fits
+
+
+def score_screen(work, model_path, events_path, fit_path):
+    request = {
+        "schema_version": "mantra.covariate-screening-request/v1alpha1",
+        "gate": {"statistic": "information", "alpha": 0.05, "multiplicity": "none"},
+        "candidates": group_specs(),
+    }
+    path = work / "screen.request.json"
+    path.write_bytes((json.dumps(request)).encode())
+    out = work / "screen.json"
+    mantra(["screen-covariates", str(model_path), str(events_path), "--fit-result", str(fit_path),
+            "--request", str(path), "--output", str(out)], ROOT)
+    report = read(out)
+    passed = set()
+    for candidate in report.get("candidates", []):
+        if (candidate.get("gate") or {}).get("decision") == "passed":
+            passed.add(candidate["id"].split(":")[0])
+    return sorted(passed)
+
+
+def replicate(scenario, k):
+    spec = SCENARIOS[scenario]
+    work = WORK / scenario / f"r{k:02d}"
+    work.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(SEED[scenario] + k)
+    events = simulate_population(spec, rng)
+    events_path, model_path, fit_path = work / "events.json", work / "null.model.json", work / "fit.json"
+    write_json(events_path, events)
+    write_json(model_path, null_model())
+    out = {"scenario": scenario, "replicate": k, "methods": {}, "failures": {}, "seconds": {}}
+    try:
+        out["seconds"]["base_fit"] = mantra(["fit", str(model_path), str(events_path), "--output", str(fit_path)], ROOT)
+    except RuntimeError as error:
+        out["failures"]["base_fit"] = str(error)
+        return out
+    fit = read(fit_path)
+    dictionary = None
+    for arm in ("G", "H"):
+        request_path = work / f"postre_{arm}.request.json"
+        write_json(request_path, postre_request(arm))
+        bank_path = work / "bank.json"
+        try:
+            if arm == "G":
+                out["seconds"]["bank"] = mantra(["postre", "bank", str(model_path), str(events_path),
+                                                 "--fit-result", str(fit_path), "--request", str(request_path),
+                                                 "--output", str(bank_path)], ROOT)
+            selection_path = work / f"selection_{arm}.json"
+            out["seconds"][f"select_{arm}"] = mantra(["postre", "select", str(model_path), str(events_path),
+                                                      "--fit-result", str(fit_path), "--bank", str(bank_path),
+                                                      "--request", str(request_path), "--output", str(selection_path)], ROOT)
+            selection = read(selection_path)
+            dictionary = selection["dictionary"]
+            out["methods"][f"postre_{arm}"] = selected_pairs(selection)
+            out[f"reference_{arm}_qualified"] = selection["reference"]["qualified"]
+            if arm == "G":
+                refit_path = work / "refit_G.json"
+                out["seconds"]["refit_G"] = mantra(["postre", "refit", str(model_path), str(events_path),
+                                                    "--fit-result", str(fit_path), "--bank", str(bank_path),
+                                                    "--request", str(request_path), "--selection", str(selection_path),
+                                                    "--output", str(refit_path)], ROOT)
+                refits = read(refit_path)
+                out["fidelity"] = [
+                    {"label": s["label"], "recycled": s.get("recycled_objective"),
+                     "frozen": s.get("frozen_objective_at_start"),
+                     "frozen_fit": s["frozen_fit"].get("objective"), "refit": s["refit"].get("objective")}
+                    for s in refits["structures"]]
+                out["selection_reversed"] = refits["selection_reversed"]
+                out["bank_checks"] = read(bank_path)["checks"]
+        except RuntimeError as error:
+            out["failures"][f"postre_{arm}"] = str(error)
+    out["methods"]["ebe_regression"] = ebe_regression(fit, events)
+    if dictionary is not None:
+        try:
+            started = time.perf_counter()
+            pairs, fits = scm(work, model_path, events_path, dictionary)
+            out["methods"]["scm"] = pairs
+            out["scm_fits"] = fits
+            out["seconds"]["scm"] = time.perf_counter() - started
+        except RuntimeError as error:
+            out["failures"]["scm"] = str(error)
+    try:
+        out["methods"]["score_screen"] = score_screen(work, model_path, events_path, fit_path)
+    except RuntimeError as error:
+        out["failures"]["score_screen"] = str(error)
+    return out
+
+
+def summarize(rows):
+    methods = ["postre_G", "postre_H", "scm", "ebe_regression", "score_screen"]
+    table = []
+    for scenario in sorted({r["scenario"] for r in rows}):
+        truth = set(SCENARIOS[scenario]["truth"])
+        for method in methods:
+            selected = [r["methods"].get(method) for r in rows if r["scenario"] == scenario]
+            planned = len(selected)
+            ran = [s for s in selected if s is not None]
+            tp = sum(len(truth & set(s)) for s in ran)
+            fp = sum(len(set(s) - truth) for s in ran)
+            negatives = len(PAIRS) - len(truth)
+            table.append({
+                "scenario": scenario, "method": method, "planned": planned,
+                "failed_or_none": planned - len(ran),
+                "tpr_pair": (tp / (len(truth) * planned)) if truth else None,
+                "fpr_pair": fp / (negatives * planned),
+                "correct_model": sum(1 for s in ran if set(s) == truth) / planned,
+            })
+    return table
+
+
+def main():
+    if not MANTRA.exists():
+        sys.exit(f"{MANTRA} is missing: build it with `cargo build --release -p mantra-cli`")
+    scenarios = SMOKE_SCENARIOS if SMOKE else list(SCENARIOS)
+    plan = [(s, k) for s in scenarios for k in range(REPLICATES)]
+    # Replicates are independent (each its own seed and work directory); results keep plan order.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
+        rows = list(pool.map(lambda item: replicate(*item), plan))
+    fidelity = [abs(f["recycled"] - f["frozen"]) for r in rows for f in r.get("fidelity", [])
+                if f["recycled"] is not None and f["frozen"] is not None]
+    report = evidence_provenance.stamp({
+        "schema_version": "mantra.postre-study/v1alpha1",
+        "issue": 318,
+        "mode": MODE,
+        "replicates": REPLICATES,
+        "pairs": PAIRS,
+        "summary": summarize(rows),
+        "fidelity_abs_nats": {"count": len(fidelity), "max": max(fidelity) if fidelity else None,
+                              "median": float(np.median(fidelity)) if fidelity else None},
+        "rows": rows,
+    }, ROOT)
+    path = evidence_tier.report_path(REP, "study", MODE)
+    write_json(path, report)
+    print(f"wrote {path.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

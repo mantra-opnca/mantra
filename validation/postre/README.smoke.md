@@ -1,0 +1,33 @@
+# Likelihood-surface covariate identification (issue #318)
+
+> **Smoke slice.** This page is the reduced run of this study at the current tree, rewritten by `just validation`. The full study is [`README.md`](README.md), regenerated on demand by `just postre-study`; a smoke run never writes it.
+
+<!-- selection:start -->
+| scenario | method | planned | failed or no selection | TPR (pair) | FPR (pair) | exactly the truth |
+|---|---|---:|---:|---:|---:|---:|
+| `null` | PostRe, arm G (Gaussian MAP) | 1 | 0 |  | 0.400 | 0.000 |
+| `null` | PostRe, arm H (horseshoe) | 1 | 0 |  | 0.000 | 1.000 |
+| `null` | stepwise, direct fits | 1 | 0 |  | 0.000 | 1.000 |
+| `null` | EBE regression | 1 | 0 |  | 0.000 | 1.000 |
+| `null` | score screen (#85) | 1 | 0 |  | 0.000 | 1.000 |
+| `wt_power_075` | PostRe, arm G (Gaussian MAP) | 1 | 0 | 1.000 | 0.250 | 0.000 |
+| `wt_power_075` | PostRe, arm H (horseshoe) | 1 | 0 | 1.000 | 0.000 | 1.000 |
+| `wt_power_075` | stepwise, direct fits | 1 | 0 | 0.000 | 0.250 | 0.000 |
+| `wt_power_075` | EBE regression | 1 | 0 | 0.000 | 0.250 | 0.000 |
+| `wt_power_075` | score screen (#85) | 1 | 0 | 1.000 | 0.250 | 0.000 |
+<!-- selection:end -->
+
+<!-- fidelity:start -->
+| refitted structures | median abs. error (nats) | max abs. error (nats) |
+|---:|---:|---:|
+| 64 | 3.23e-05 | 4.63e-05 |
+<!-- fidelity:end -->
+
+<!-- banks:start -->
+| scenario | replicate | anchor - fit (nats) | reconciliation (rel.) | cold start (nats) | arm G qualified | arm H qualified | selection reversed by refit | failed stages |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `null` | 0 | 0.00e+00 | 0.0e+00 | 1.1e-07 | True | False | True | none |
+| `wt_power_075` | 0 | 0.00e+00 | 0.0e+00 | 4.2e-08 | True | False | True | none |
+<!-- banks:end -->
+
+<!-- evidence-tier: smoke -->

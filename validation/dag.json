@@ -1025,6 +1025,11 @@
    "after": []
   },
   {
+   "command": "just postre-smoke",
+   "seconds": 15.0,
+   "after": []
+  },
+  {
    "command": "just critical-values-smoke",
    "seconds": 25.0,
    "after": []

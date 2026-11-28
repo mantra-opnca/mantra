@@ -27,7 +27,7 @@ fn request(arm: serde_json::Value, exhaustive_limit: usize) -> PostreRequest {
              "chart": {"kind": "log"}, "forms": [{"kind": "linear", "reference": 70.0}]}
         ]},
         "reference": {"arm": arm, "seed": 5, "draws": 200},
-        "selection": {"loss_tolerance": 0.1, "probability": 0.8, "folds": 4, "fold_seed": 9,
+        "selection": {"loss_tolerance": 2.0, "probability": 0.8, "folds": 4, "fold_seed": 9,
                       "cv_tolerance": 1.0, "fold_prior_scale": 2.0,
                       "exhaustive_limit": exhaustive_limit, "beam_width": 3}
     }))

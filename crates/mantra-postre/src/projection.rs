@@ -37,8 +37,10 @@ pub struct SelectionRequest {
     pub exhaustive_limit: usize,
     #[serde(default = "default_beam")]
     pub beam_width: usize,
-    /// A structure is adequate where its relative projection loss `L(S) / L(base)` is at most
-    /// `loss_tolerance` in at least `probability` of the draws.
+    /// A structure is adequate where its projection loss `L(S)`, in nats of the negative
+    /// log-likelihood (the curvature is the surfaces'), is at most `loss_tolerance` in at least
+    /// `probability` of the draws. An absolute loss, never one relative to the base structure's:
+    /// a relative loss is scale free and cannot tell a reference of noise from one of signal.
     pub loss_tolerance: f64,
     pub probability: f64,
     /// Subject folds for the held-out recycled score.
@@ -82,8 +84,8 @@ impl SelectionRequest {
         if !(self.curvature_floor > 0.0 && self.curvature_floor < 1.0) {
             return bad("the curvature floor is a fraction in (0, 1)");
         }
-        if !(self.loss_tolerance > 0.0 && self.loss_tolerance <= 1.0) {
-            return bad("the loss tolerance is a relative loss in (0, 1]");
+        if !(self.loss_tolerance.is_finite() && self.loss_tolerance > 0.0) {
+            return bad("the loss tolerance is a positive number of nats");
         }
         if !(self.probability > 0.0 && self.probability <= 1.0) {
             return bad("the probability is in (0, 1]");
@@ -247,8 +249,11 @@ pub struct StructureRecord {
     /// Mean relative projection loss `L(S) / L(base)` over the draws it could be projected for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mean_relative_loss: Option<f64>,
-    /// The fraction of every draw whose relative loss is within the tolerance (a draw it could
-    /// not be projected for counts against it).
+    /// Mean projection loss `L(S)` over the draws, in nats.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mean_loss: Option<f64>,
+    /// The fraction of every draw whose loss is within the tolerance (a draw it could not be
+    /// projected for counts against it).
     pub probability_within_tolerance: f64,
     pub failed_draws: usize,
     /// The point summary's projection (`point_projection`) coefficients and relative loss.
@@ -435,18 +440,20 @@ fn record(
 ) -> StructureRecord {
     let dictionary = inputs.dictionary;
     let mut losses = Vec::new();
+    let mut absolute = Vec::new();
     let mut within = 0usize;
     let mut failed = 0usize;
     for geometry in geometries {
         let projected = geometry.as_ref().and_then(|g| {
             project(dictionary, g, structure)
-                .map(|(_, loss)| loss / g.base_loss.max(f64::MIN_POSITIVE))
+                .map(|(_, loss)| (loss, loss / g.base_loss.max(f64::MIN_POSITIVE)))
         });
         match projected {
-            Some(relative) => {
-                if relative <= request.loss_tolerance {
+            Some((loss, relative)) => {
+                if loss <= request.loss_tolerance {
                     within += 1;
                 }
+                absolute.push(loss);
                 losses.push(relative);
             }
             None => failed += 1,
@@ -479,6 +486,8 @@ fn record(
         label: dictionary.label(structure),
         coefficients: columns.len(),
         visited_by: visited_by.into(),
+        mean_loss: (!absolute.is_empty())
+            .then(|| absolute.iter().sum::<f64>() / absolute.len() as f64),
         mean_relative_loss: (!losses.is_empty())
             .then(|| losses.iter().sum::<f64>() / losses.len() as f64),
         probability_within_tolerance: within as f64 / total as f64,
@@ -580,9 +589,9 @@ pub fn select(inputs: &SelectionInputs<'_>, request: &SelectionRequest) -> Resul
             records.extend(evaluate(&proposals)?);
             let mut ranked: Vec<&StructureRecord> = records.iter().collect();
             ranked.sort_by(|a, b| {
-                a.mean_relative_loss
+                a.mean_loss
                     .unwrap_or(f64::INFINITY)
-                    .total_cmp(&b.mean_relative_loss.unwrap_or(f64::INFINITY))
+                    .total_cmp(&b.mean_loss.unwrap_or(f64::INFINITY))
                     .then(a.structure.cmp(&b.structure))
             });
             let next: Vec<Structure> = ranked
@@ -624,7 +633,7 @@ pub fn select(inputs: &SelectionInputs<'_>, request: &SelectionRequest) -> Resul
         let mut because = Vec::new();
         if record.probability_within_tolerance < request.probability {
             because.push(format!(
-                "relative projection loss within {} in {:.3} of the draws, below {}",
+                "projection loss within {} nats in {:.3} of the draws, below {}",
                 request.loss_tolerance, record.probability_within_tolerance, request.probability
             ));
         }
@@ -664,9 +673,9 @@ pub fn select(inputs: &SelectionInputs<'_>, request: &SelectionRequest) -> Resul
         .filter(|(_, r)| r.adequate)
         .min_by(|a, b| {
             a.1.coefficients.cmp(&b.1.coefficients).then(
-                a.1.mean_relative_loss
+                a.1.mean_loss
                     .unwrap_or(f64::INFINITY)
-                    .total_cmp(&b.1.mean_relative_loss.unwrap_or(f64::INFINITY)),
+                    .total_cmp(&b.1.mean_loss.unwrap_or(f64::INFINITY)),
             )
         })
         .map(|(k, _)| k);

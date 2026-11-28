@@ -32,7 +32,7 @@ fn every_named_structure_is_refitted_and_the_fits_are_ordered() {
         ]},
         "reference": {"arm": {"kind": "gaussian_map", "scale": 0.5, "starts": 1}, "seed": 5,
                       "draws": 100},
-        "selection": {"loss_tolerance": 0.2, "probability": 0.8, "folds": 4, "fold_seed": 9,
+        "selection": {"loss_tolerance": 2.0, "probability": 0.8, "folds": 4, "fold_seed": 9,
                       "cv_tolerance": 1.0, "fold_prior_scale": 0.5}
     }))
     .unwrap();

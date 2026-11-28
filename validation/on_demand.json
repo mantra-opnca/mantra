@@ -898,6 +898,13 @@
   "posterior-sampling-smoke": {
    "class": "core"
   },
+  "postre-smoke": {
+   "class": "core"
+  },
+  "postre-study": {
+   "class": "record",
+   "note": "issue #318 Layer B: the evidence Gate 1 reads (reference arm, tolerances, comparators)"
+  },
   "prior-moment-pilot": {
    "class": "record"
   },

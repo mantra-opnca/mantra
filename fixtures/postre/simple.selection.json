@@ -1317,7 +1317,8 @@
         "coefficients": 0,
         "visited_by": "exhaustive",
         "mean_relative_loss": 1.0,
-        "probability_within_tolerance": 0.0,
+        "mean_loss": 3.9553331673128995,
+        "probability_within_tolerance": 0.235,
         "failed_draws": 0,
         "point_relative_loss": 1.0,
         "held_out_score": -32.98433121348758,
@@ -1328,7 +1329,7 @@
         ],
         "adequate": false,
         "inadequate_because": [
-          "relative projection loss within 0.2 in 0.000 of the draws, below 0.8"
+          "projection loss within 2 nats in 0.235 of the draws, below 0.8"
         ]
       },
       {
@@ -1341,7 +1342,8 @@
         "coefficients": 1,
         "visited_by": "exhaustive",
         "mean_relative_loss": 0.812540585848581,
-        "probability_within_tolerance": 0.02,
+        "mean_loss": 3.2210612370175493,
+        "probability_within_tolerance": 0.36,
         "failed_draws": 0,
         "point_coefficients": [
           0.10438375100710232
@@ -1355,7 +1357,7 @@
         ],
         "adequate": false,
         "inadequate_because": [
-          "relative projection loss within 0.2 in 0.020 of the draws, below 0.8"
+          "projection loss within 2 nats in 0.360 of the draws, below 0.8"
         ]
       },
       {
@@ -1368,7 +1370,8 @@
         "coefficients": 1,
         "visited_by": "exhaustive",
         "mean_relative_loss": 0.6211321745531152,
-        "probability_within_tolerance": 0.105,
+        "mean_loss": 2.4142168587308395,
+        "probability_within_tolerance": 0.515,
         "failed_draws": 0,
         "point_coefficients": [
           0.15755735336827728
@@ -1382,7 +1385,7 @@
         ],
         "adequate": false,
         "inadequate_because": [
-          "relative projection loss within 0.2 in 0.105 of the draws, below 0.8"
+          "projection loss within 2 nats in 0.515 of the draws, below 0.8"
         ]
       },
       {
@@ -1395,7 +1398,8 @@
         "coefficients": 2,
         "visited_by": "exhaustive",
         "mean_relative_loss": 0.46089517587084283,
-        "probability_within_tolerance": 0.25,
+        "mean_loss": 1.8124037103097754,
+        "probability_within_tolerance": 0.665,
         "failed_draws": 0,
         "point_coefficients": [
           0.07823813723672245,
@@ -1410,7 +1414,7 @@
         ],
         "adequate": false,
         "inadequate_because": [
-          "relative projection loss within 0.2 in 0.250 of the draws, below 0.8"
+          "projection loss within 2 nats in 0.665 of the draws, below 0.8"
         ]
       },
       {
@@ -1423,7 +1427,8 @@
         "coefficients": 1,
         "visited_by": "exhaustive",
         "mean_relative_loss": 0.48797203246505055,
-        "probability_within_tolerance": 0.235,
+        "mean_loss": 1.8675522910259743,
+        "probability_within_tolerance": 0.605,
         "failed_draws": 0,
         "point_coefficients": [
           -0.3090875042050755
@@ -1437,7 +1442,7 @@
         ],
         "adequate": false,
         "inadequate_because": [
-          "relative projection loss within 0.2 in 0.235 of the draws, below 0.8"
+          "projection loss within 2 nats in 0.605 of the draws, below 0.8"
         ]
       },
       {
@@ -1450,7 +1455,8 @@
         "coefficients": 2,
         "visited_by": "exhaustive",
         "mean_relative_loss": 0.35639881627060144,
-        "probability_within_tolerance": 0.38,
+        "mean_loss": 1.4283391768682785,
+        "probability_within_tolerance": 0.72,
         "failed_draws": 0,
         "point_coefficients": [
           -0.00965666845568981,
@@ -1465,7 +1471,7 @@
         ],
         "adequate": false,
         "inadequate_because": [
-          "relative projection loss within 0.2 in 0.380 of the draws, below 0.8"
+          "projection loss within 2 nats in 0.720 of the draws, below 0.8"
         ]
       },
       {
@@ -1478,7 +1484,8 @@
         "coefficients": 2,
         "visited_by": "exhaustive",
         "mean_relative_loss": 0.14425375962730533,
-        "probability_within_tolerance": 0.715,
+        "mean_loss": 0.4757750626487548,
+        "probability_within_tolerance": 0.96,
         "failed_draws": 0,
         "point_coefficients": [
           0.1454239744505767,
@@ -1491,10 +1498,7 @@
           0.01949499339989802,
           0.011892591579484968
         ],
-        "adequate": false,
-        "inadequate_because": [
-          "relative projection loss within 0.2 in 0.715 of the draws, below 0.8"
-        ]
+        "adequate": true
       },
       {
         "structure": [
@@ -1506,6 +1510,7 @@
         "coefficients": 3,
         "visited_by": "exhaustive",
         "mean_relative_loss": 2.9189533680556693e-30,
+        "mean_loss": 4.913445486986251e-30,
         "probability_within_tolerance": 1.0,
         "failed_draws": 0,
         "point_coefficients": [
@@ -1523,7 +1528,7 @@
         "adequate": true
       }
     ],
-    "selected": 7,
+    "selected": 6,
     "best_predictive": 6,
     "full_reference": 7,
     "near_equivalent": [

@@ -213,6 +213,14 @@
   "write": true
  },
  {
+  "script": "render_postre.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
+ },
+ {
   "script": "render_critical_values.py",
   "args": [
    "--mode",
