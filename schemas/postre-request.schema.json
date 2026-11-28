@@ -194,6 +194,550 @@
       ],
       "type": "object"
     },
+    "CandidateSpec": {
+      "additionalProperties": false,
+      "description": "Terms of one covariate on one individual parameter.",
+      "properties": {
+        "chart": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CovariateChart"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The chart of a numeric covariate's linear and spline terms; from its declaration when\nabsent (the log chart for a declared positive lower bound, else the identity)."
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "entry": {
+          "$ref": "#/$defs/EffectEntry"
+        },
+        "forms": {
+          "items": {
+            "$ref": "#/$defs/FormSpec"
+          },
+          "type": "array"
+        },
+        "individual_parameter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "individual_parameter",
+        "covariate",
+        "entry",
+        "forms"
+      ],
+      "type": "object"
+    },
+    "CandidatesRequest": {
+      "additionalProperties": false,
+      "description": "The candidate section of a PostRe request.",
+      "properties": {
+        "forced": {
+          "description": "Groups every structure keeps (`PARAMETER~COVARIATE`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "groups": {
+          "description": "One group per spec, forms from the simplest to the richest.",
+          "items": {
+            "$ref": "#/$defs/CandidateSpec"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "groups"
+      ],
+      "type": "object"
+    },
+    "CovariateChart": {
+      "description": "The chart a numeric covariate's effect is written on: the coordinate `z(c)` its terms are\nfunctions of (issue #85).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`z = c`.",
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln c`, for a covariate that is positive.",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln((c - lower) / (upper - c))`, for a covariate inside `(lower, upper)`.",
+          "properties": {
+            "kind": {
+              "const": "logit",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": "number"
+            },
+            "upper": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower",
+            "upper"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "EffectEntry": {
+      "description": "How a term's linear predictor `sum_k theta_k f_k(c)` enters an individual parameter: declared,\nnever inferred from the expression.",
+      "oneOf": [
+        {
+          "const": "multiplicative",
+          "description": "The parameter is multiplied by `exp` of the linear predictor (additive on its log chart).",
+          "type": "string"
+        },
+        {
+          "const": "additive",
+          "description": "The linear predictor is added to the parameter.",
+          "type": "string"
+        },
+        {
+          "const": "chart",
+          "description": "The linear predictor is added on the chart of a parameter whose variability a\n`bounded_variability` declaration owns (issue #299), beside its random effects:\n`chart^-1(chart(P) + sum theta_k f_k + sum eta)`. Refused for any other parameter, and the\nonly entry such a parameter accepts.",
+          "type": "string"
+        }
+      ]
+    },
+    "FormSpec": {
+      "description": "One form of a candidate. A reference left out is the median of the subjects' values, and a\nreference level the most frequent level: data-derived defaults the report records.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "linear",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "fractional_polynomial",
+              "type": "string"
+            },
+            "powers": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "reference": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "powers"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "restricted_cubic_spline",
+              "type": "string"
+            },
+            "knots": {
+              "$ref": "#/$defs/KnotSpec"
+            },
+            "reference": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "knots"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "treatment_contrasts",
+              "type": "string"
+            },
+            "reference_level": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "KnotSpec": {
+      "description": "Where a spline's knots are.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Quantiles of the subjects' chart coordinates (linear interpolation between order\nstatistics), at least three, increasing, inside `(0, 1)`.",
+          "properties": {
+            "kind": {
+              "const": "quantiles",
+              "type": "string"
+            },
+            "quantiles": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "quantiles"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Knots in the covariate's own units.",
+          "properties": {
+            "kind": {
+              "const": "values",
+              "type": "string"
+            },
+            "values": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "values"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "NutsSettings": {
+      "additionalProperties": false,
+      "description": "NUTS's declared settings (Stan's defaults).",
+      "properties": {
+        "base_window": {
+          "default": 25,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gamma": {
+          "default": 0.05,
+          "description": "Dual averaging's `gamma`, `t0` and `kappa`.",
+          "format": "double",
+          "type": "number"
+        },
+        "init_buffer": {
+          "default": 75,
+          "description": "Windowed adaptation: the warm-up's fast initial buffer, first slow window and fast\nterminal buffer.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "initial_step_size": {
+          "default": 1.0,
+          "description": "The step size the heuristic starts from.",
+          "format": "double",
+          "type": "number"
+        },
+        "kappa": {
+          "default": 0.75,
+          "format": "double",
+          "type": "number"
+        },
+        "max_depth": {
+          "default": 10,
+          "description": "The largest tree depth: at most `2^max_depth - 1` leapfrog steps per transition.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_energy_error": {
+          "default": 1000.0,
+          "description": "An energy error above this ends the trajectory as a divergence.",
+          "format": "double",
+          "type": "number"
+        },
+        "t0": {
+          "default": 10.0,
+          "format": "double",
+          "type": "number"
+        },
+        "target_acceptance": {
+          "default": 0.8,
+          "description": "The dual-averaging target of the mean acceptance statistic.",
+          "format": "double",
+          "type": "number"
+        },
+        "term_buffer": {
+          "default": 50,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "ReferenceArm": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "gaussian_map",
+              "type": "string"
+            },
+            "max_iterations": {
+              "default": 200,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "scale": {
+              "description": "Each coefficient's prior standard deviation, in its axis's chart units per unit of its\nfunction.",
+              "format": "double",
+              "type": "number"
+            },
+            "starts": {
+              "default": 4,
+              "description": "Keyed random starts beside the zero start.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "chains": {
+              "default": 4,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "global_scale": {
+              "description": "The global scale's half-Cauchy scale `tau_0`.",
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "horseshoe",
+              "type": "string"
+            },
+            "nuts": {
+              "$ref": "#/$defs/NutsSettings",
+              "default": {
+                "base_window": 25,
+                "gamma": 0.05,
+                "init_buffer": 75,
+                "initial_step_size": 1.0,
+                "kappa": 0.75,
+                "max_depth": 10,
+                "max_energy_error": 1000.0,
+                "t0": 10.0,
+                "target_acceptance": 0.8,
+                "term_buffer": 50
+              }
+            },
+            "slab_scale": {
+              "description": "The slab scale `c`.",
+              "format": "double",
+              "type": "number"
+            },
+            "warmup": {
+              "default": 500,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "global_scale",
+            "slab_scale"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ReferenceRequest": {
+      "additionalProperties": false,
+      "description": "The reference section of a PostRe request.",
+      "properties": {
+        "arm": {
+          "$ref": "#/$defs/ReferenceArm"
+        },
+        "draws": {
+          "default": 400,
+          "description": "How many reference draws the projection reads.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "arm",
+        "seed"
+      ],
+      "type": "object"
+    },
+    "SelectionRequest": {
+      "additionalProperties": false,
+      "description": "The projection and selection section of a PostRe request.",
+      "properties": {
+        "beam_width": {
+          "default": 8,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "curvature_floor": {
+          "default": 1e-6,
+          "description": "Eigenvalues of `W_i` below this fraction of the subject's largest are floored to it.",
+          "format": "double",
+          "type": "number"
+        },
+        "cv_tolerance": {
+          "description": "The held-out score's margin: a structure within `max(se_best, cv_tolerance)` nats of the\nbest held-out score is predictively equivalent to it.",
+          "format": "double",
+          "type": "number"
+        },
+        "effect_tolerance": {
+          "description": "The largest change of any subject's location from the reference's, per axis (chart\nunits); none where empty.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "equivalence_correlation": {
+          "default": 0.9,
+          "description": "Covariates whose design columns correlate at least this much (absolute) are reported as a\nnear-equivalence set.",
+          "format": "double",
+          "type": "number"
+        },
+        "exhaustive_limit": {
+          "default": 256,
+          "description": "Search exhaustively up to this many structures; a grouped beam beyond.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fold_prior_scale": {
+          "description": "The prior scale of the coefficients a fold fit gives each structure.",
+          "format": "double",
+          "type": "number"
+        },
+        "fold_seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "folds": {
+          "default": 5,
+          "description": "Subject folds for the held-out recycled score.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "loss_tolerance": {
+          "description": "A structure is adequate where its relative projection loss `L(S) / L(base)` is at most\n`loss_tolerance` in at least `probability` of the draws.",
+          "format": "double",
+          "type": "number"
+        },
+        "probability": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "loss_tolerance",
+        "probability",
+        "fold_seed",
+        "cv_tolerance",
+        "fold_prior_scale"
+      ],
+      "type": "object"
+    },
     "SupportRule": {
       "additionalProperties": false,
       "description": "When a query point is qualified.",
@@ -314,8 +858,41 @@
     "bank": {
       "$ref": "#/$defs/BankRequest"
     },
+    "candidates": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CandidatesRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The covariate–parameter groups (`mantra postre select`)."
+    },
+    "reference": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReferenceRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The reference fit (`mantra postre select`)."
+    },
     "schema_version": {
       "const": "mantra.postre-request/v1alpha1"
+    },
+    "selection": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SelectionRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Projection, search and selection (`mantra postre select`)."
     },
     "surface": {
       "anyOf": [

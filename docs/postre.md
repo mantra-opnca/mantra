@@ -20,11 +20,15 @@ mantra postre bank model.json events.json --fit-result base-fit.json \
     --request postre.json --output bank.json [--parent parent-bank.json]
 mantra postre check bank.json [--parent parent-bank.json]
 mantra postre surface bank.json --request postre.json --output surface-report.json
+mantra postre select model.json events.json --fit-result base-fit.json --bank bank.json \
+    --request postre.json --output selection.json
+mantra postre refit model.json events.json --fit-result base-fit.json --bank bank.json \
+    --request postre.json --selection selection.json --output refits.json
 ```
 
-In R, `mantra_postre_bank()`, `mantra_postre_check()` and `mantra_postre_surface()`. `fixtures/postre/simple.request.json`
-is a request. The stages after the bank (surfaces, references, projection, refits) are added to
-this page as they land.
+In R, `mantra_postre_bank()`, `mantra_postre_check()`, `mantra_postre_surface()`,
+`mantra_postre_select()` and `mantra_postre_refit()`. `fixtures/postre/simple.request.json`
+is a complete request over `fixtures/postre/simple_covariates.events.json`.
 
 **The bank** (`mantra.postre-bank/v1alpha1`) records, per design point:
 
@@ -53,6 +57,42 @@ each comparator:
 A subject with an unusable training row (a failure, or a search that stopped short) is fitted on
 its usable rows alone. The surfaces are recomputed from the bank wherever they are read, so the
 report carries no coefficients.
+
+**The request's sections:**
+
+- `candidates` takes the covariate score screen's vocabulary (`CandidateSpec`). Each spec is a
+  group, its forms ordered from the simplest to the richest. A spec on a parameter that is not a
+  bank axis, an entry that does not move the axis's chart additively, a series covariate, a
+  missing value and a value outside a form's domain are each refused by name, in the selection's
+  `dictionary.refused`.
+- `reference` declares `gaussian_map {scale, starts}` or
+  `horseshoe {global_scale, slab_scale, chains, warmup, nuts}`, with a seed and a draw count.
+- `selection` declares the curvature floor, the exhaustive limit and beam width, the loss
+  tolerance and probability, the folds and their seed, the held-out tolerance, the fold fits'
+  prior scale, optional per-axis effect tolerances and the equivalence correlation.
+
+**The selection report** (`mantra.postre-selection/v1alpha1`) holds:
+
+- the dictionary with its design columns;
+- the reference (its surrogate and prior parts, starts and modes or chain diagnostics, draws);
+- the subject folds;
+- every structure searched, with its mean relative projection loss, the fraction of draws within
+  tolerance, failed draws, the point projection, the held-out score and its standard error, the
+  largest location change and why it is not adequate;
+- the selected, best-predictive, full-reference and near-equivalent structures;
+- the near-equivalence sets;
+- the floored eigenvalues;
+- every data-derived term choice made outside the folds.
+
+**The refit report** (`mantra.postre-refit/v1alpha1`) holds, per named structure:
+
+- its package with the start written in;
+- the recycled and frozen-nuisance objectives at the start;
+- the frozen-nuisance fit and the `LaplaceContinuous` refit, each with its coefficients, Omega
+  diagonal and residual parameters;
+- whether the refit is authoritative (converged with a qualified uncertainty report);
+- the refit ranking, and whether a structure with no more coefficients refitted lower than the
+  selected one.
 
 ## 1. The question
 

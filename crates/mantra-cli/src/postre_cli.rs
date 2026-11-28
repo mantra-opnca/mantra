@@ -55,6 +55,48 @@ pub enum PostreCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Select covariate–parameter structures on the recycled objective
+    /// (`mantra.postre-selection/v1alpha1`): the request's candidate groups as a dictionary over the
+    /// bank's axes, the reference fit (`gaussian_map` or `horseshoe`), every draw projected onto
+    /// the admissible structures by the local surface-curvature loss (exhaustive search, or a
+    /// bounded grouped beam), subject-fold held-out recycled scores with surfaces tuned in each
+    /// fold, and the declared selection rule. No post-selection p-value; not `LaplaceContinuous`.
+    Select {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        fit_result: PathBuf,
+        #[arg(long)]
+        bank: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        /// Worker threads; never changes a result.
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Refit the structures a selection names (`mantra.postre-refit/v1alpha1`): each written as a
+    /// package by `add_covariate_term` from its point projection and fitted under
+    /// `LaplaceContinuous` with the population parameters, Omega and Sigma free (the fit's own
+    /// convergence and uncertainty rules), and with Omega, Sigma and the non-axis parameters held
+    /// (`FrozenNuisanceLaplaceContinuous`), every objective under its own name.
+    Refit {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        fit_result: PathBuf,
+        #[arg(long)]
+        bank: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        #[arg(long)]
+        selection: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Check a bank from its file alone (`mantra.postre-bank-check/v1alpha1`): its digest, one
     /// entry per design point and subject, contiguous design ids from the anchor, its totals, its
     /// anchor and reconciliation checks, and with `--parent` that the parent's points are its first
@@ -76,6 +118,8 @@ impl PostreCommand {
         match self {
             Self::Bank { .. } => "postre-bank",
             Self::Surface { .. } => "postre-surface",
+            Self::Select { .. } => "postre-select",
+            Self::Refit { .. } => "postre-refit",
             Self::Check { .. } => "postre-check",
         }
     }
@@ -146,6 +190,84 @@ pub(crate) fn run(
                 let _phase = ctx.progress.phase("subject surfaces");
                 postre::surface::fit_surfaces(&bank, &surface_request, threads)
                     .map_err(anyhow::Error::msg)?
+            };
+            ctx.write_json(&report, output.as_deref())?;
+            Ok(super::Exit::Success)
+        }
+        PostreCommand::Select {
+            model: source,
+            events,
+            fit_result,
+            bank,
+            request,
+            threads,
+            output,
+        } => {
+            let request: PostreRequest = read_json(&request)?;
+            let (package, population) = ctx.load(&source, &events)?;
+            let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let Some(fit) = fitted.fit.single_level() else {
+                bail!("mantra postre select reads a single-level fit");
+            };
+            let bank: SurfaceBank = read_json(&bank)?;
+            let report = {
+                let _phase = ctx.progress.phase("recycled selection");
+                postre::select::run_selection(
+                    &bank,
+                    &fit.model,
+                    &population,
+                    &request,
+                    mantra_api::types::ReductionOrder::OrderedLeftFold,
+                    threads,
+                )
+                .map_err(anyhow::Error::msg)?
+            };
+            ctx.write_json(&report, output.as_deref())?;
+            Ok(super::Exit::Success)
+        }
+        PostreCommand::Refit {
+            runtime,
+            model: source,
+            events,
+            fit_result,
+            bank,
+            request,
+            selection,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let request: PostreRequest = read_json(&request)?;
+            request.validate().map_err(anyhow::Error::msg)?;
+            let surface = match request.surface {
+                Some(surface) => surface,
+                None => serde_json::from_value(serde_json::json!({}))?,
+            };
+            let (package, population) = ctx.load(&source, &events)?;
+            let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let Some(fit) = fitted.fit.single_level() else {
+                bail!("mantra postre refit reads a single-level fit");
+            };
+            let bank: SurfaceBank = read_json(&bank)?;
+            let selection: postre::select::SelectionReport = read_json(&selection)?;
+            if selection.bank_digest != bank.digest.clone().unwrap_or_default() {
+                bail!("the selection was made on another bank");
+            }
+            let report = {
+                let _phase = ctx.progress.phase("exact refits");
+                postre::refit::refit(&postre::refit::RefitInputs {
+                    package: &package,
+                    fit,
+                    population: &population,
+                    policy: &policy,
+                    bank: &bank,
+                    selection: &selection,
+                    surface: &surface,
+                    threads: policy.num_threads,
+                })
+                .map_err(anyhow::Error::msg)?
             };
             ctx.write_json(&report, output.as_deref())?;
             Ok(super::Exit::Success)

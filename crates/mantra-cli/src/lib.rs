@@ -2916,6 +2916,20 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "postre-selection.schema.json",
+            contract_schema::<mantra_api::postre::select::SelectionReport>(
+                mantra_api::postre::select::POSTRE_SELECTION_SCHEMA,
+                "MANTRA PostRe recycled selection (research)",
+            )?,
+        ),
+        (
+            "postre-refit.schema.json",
+            contract_schema::<mantra_api::postre::refit::RefitReport>(
+                mantra_api::postre::refit::POSTRE_REFIT_SCHEMA,
+                "MANTRA PostRe exact refits (research)",
+            )?,
+        ),
+        (
             "postre-bank-check.schema.json",
             contract_schema::<mantra_api::postre::BankCheckReport>(
                 mantra_api::postre::POSTRE_BANK_CHECK_SCHEMA,

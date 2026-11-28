@@ -1162,7 +1162,12 @@ crates/
                        `check_bank` from the file alone), the subject surfaces (`surface.rs`: shared radial with
                        full quadratic trend and a local-quadratic comparator, leave-one-scramble-out tuning,
                        analytic jets, the support certificate; `mantra-reference`'s `postre.rs` is the
-                       saddle-point oracle); `mantra postre bank|check|surface`; never `LaplaceContinuous`
+                       saddle-point oracle), the dictionary in the score screen's vocabulary (`candidates.rs`),
+                       the recycled and exact frozen-nuisance objectives (`objective.rs`), the reference arms
+                       (`reference.rs`: Gaussian MAP by `rtr_core`, grouped regularized horseshoe by the NUTS
+                       `Potential`), drawwise projection and selection (`projection.rs`, `select.rs`) and the
+                       exact refits (`refit.rs`); `mantra postre bank|check|surface|select|refit`; never
+                       `LaplaceContinuous`
                        (`SurfaceRecycledLaplaceContinuous`, `FrozenNuisanceLaplaceContinuous`)
   mantra-evidence      evidence analyses on fitted models (#237, docs/mie-bioequivalence.md): `mie_be`, model-
                        integrated-evidence bioequivalence of a 2x2 crossover, `mantra mie-be`: request/report,

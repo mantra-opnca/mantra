@@ -10,7 +10,13 @@
 //! binding and the runtime policy.
 
 pub mod bank;
+pub mod candidates;
+pub mod objective;
+pub mod projection;
+pub mod reference;
+pub mod refit;
 pub mod request;
+pub mod select;
 pub mod surface;
 
 pub use bank::*;

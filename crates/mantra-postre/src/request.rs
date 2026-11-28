@@ -19,6 +19,15 @@ pub struct PostreRequest {
     /// How the bank's subject surfaces are fitted (`mantra postre surface`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<crate::surface::SurfaceRequest>,
+    /// The covariate–parameter groups (`mantra postre select`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub candidates: Option<crate::candidates::CandidatesRequest>,
+    /// The reference fit (`mantra postre select`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<crate::reference::ReferenceRequest>,
+    /// Projection, search and selection (`mantra postre select`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection: Option<crate::projection::SelectionRequest>,
 }
 
 /// What a bank holds.
@@ -205,6 +214,9 @@ impl PostreRequest {
         }
         if let Some(surface) = &self.surface {
             surface.validate()?;
+        }
+        if let Some(selection) = &self.selection {
+            selection.validate()?;
         }
         if !(bank.conditional_hessian_flag_below.is_finite()
             && bank.conditional_hessian_flag_below >= 0.0)

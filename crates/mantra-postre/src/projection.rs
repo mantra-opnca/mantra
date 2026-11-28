@@ -1,0 +1,730 @@
+//! Projection, search and selection (`docs/postre.md` section 7).
+//!
+//! Each reference draw's subject locations `z_R,i` are projected onto a reduced structure `S` by
+//! the local surface-curvature loss `L(S) = 1/2 sum_i (z_S,i - z_R,i)' W_i (z_S,i - z_R,i)`, `W_i`
+//! the full surface Hessian at `z_R,i` with every eigenvalue floored at a declared fraction of the
+//! subject's largest (each floored eigenvalue counted), minimized over whole groups by weighted
+//! least squares. The bank holds likelihoods of observed outcomes, so this is not an exact
+//! predictive KL projection, and it is not called one; projecting the point summary alone is
+//! `point_projection` and cannot satisfy a rule stated over draws.
+//!
+//! Adequacy is checked apart: a subject-fold held-out recycled score (each held-out subject's
+//! surface at its own mapped location under the structure fitted on the training subjects, with
+//! the surfaces' width and ridge tuned on the training subjects only), and the largest change of
+//! any subject's location from the reference's, against declared tolerances.
+
+use std::collections::BTreeSet;
+
+use mantra_model::{cholesky, eigen::symmetric_eigen};
+use mantra_types::{MantraError, Result};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::candidates::{Dictionary, Structure};
+use crate::objective::Recycled;
+use crate::reference::Reference;
+use crate::surface::Surfaces;
+
+/// The projection and selection section of a PostRe request.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SelectionRequest {
+    /// Eigenvalues of `W_i` below this fraction of the subject's largest are floored to it.
+    #[serde(default = "default_floor")]
+    pub curvature_floor: f64,
+    /// Search exhaustively up to this many structures; a grouped beam beyond.
+    #[serde(default = "default_exhaustive")]
+    pub exhaustive_limit: usize,
+    #[serde(default = "default_beam")]
+    pub beam_width: usize,
+    /// A structure is adequate where its relative projection loss `L(S) / L(base)` is at most
+    /// `loss_tolerance` in at least `probability` of the draws.
+    pub loss_tolerance: f64,
+    pub probability: f64,
+    /// Subject folds for the held-out recycled score.
+    #[serde(default = "default_folds")]
+    pub folds: usize,
+    pub fold_seed: u64,
+    /// The held-out score's margin: a structure within `max(se_best, cv_tolerance)` nats of the
+    /// best held-out score is predictively equivalent to it.
+    pub cv_tolerance: f64,
+    /// The prior scale of the coefficients a fold fit gives each structure.
+    pub fold_prior_scale: f64,
+    /// The largest change of any subject's location from the reference's, per axis (chart
+    /// units); none where empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effect_tolerance: Vec<f64>,
+    /// Covariates whose design columns correlate at least this much (absolute) are reported as a
+    /// near-equivalence set.
+    #[serde(default = "default_correlation")]
+    pub equivalence_correlation: f64,
+}
+
+fn default_floor() -> f64 {
+    1e-6
+}
+fn default_exhaustive() -> usize {
+    256
+}
+fn default_beam() -> usize {
+    8
+}
+fn default_folds() -> usize {
+    5
+}
+fn default_correlation() -> f64 {
+    0.9
+}
+
+impl SelectionRequest {
+    pub fn validate(&self) -> Result<()> {
+        let bad = |m: &str| Err(MantraError::Validation(m.into()));
+        if !(self.curvature_floor > 0.0 && self.curvature_floor < 1.0) {
+            return bad("the curvature floor is a fraction in (0, 1)");
+        }
+        if !(self.loss_tolerance > 0.0 && self.loss_tolerance <= 1.0) {
+            return bad("the loss tolerance is a relative loss in (0, 1]");
+        }
+        if !(self.probability > 0.0 && self.probability <= 1.0) {
+            return bad("the probability is in (0, 1]");
+        }
+        if self.folds < 2 || self.beam_width == 0 || self.exhaustive_limit == 0 {
+            return bad("at least two folds, a beam of one and an exhaustive limit of one");
+        }
+        if !(self.cv_tolerance >= 0.0 && self.fold_prior_scale > 0.0) {
+            return bad("the held-out tolerance is nonnegative and the fold prior scale positive");
+        }
+        Ok(())
+    }
+}
+
+/// `W_i` at `z`, made positive semidefinite: `(matrix, eigenvalues floored)`.
+fn curvature(
+    surfaces: &Surfaces,
+    i: usize,
+    z: &[f64],
+    floor: f64,
+) -> Option<(Vec<Vec<f64>>, usize)> {
+    let jet = surfaces.jet(i, z)?;
+    let system = symmetric_eigen(&jet.hessian).ok()?;
+    let largest = system.values.iter().copied().fold(0.0_f64, f64::max);
+    let level = if largest > 0.0 {
+        floor * largest
+    } else {
+        floor
+    };
+    let mut floored = 0;
+    let values: Vec<f64> = system
+        .values
+        .iter()
+        .map(|v| {
+            if *v < level {
+                floored += 1;
+                level
+            } else {
+                *v
+            }
+        })
+        .collect();
+    let d = values.len();
+    let matrix = (0..d)
+        .map(|a| {
+            (0..d)
+                .map(|b| {
+                    (0..d)
+                        .map(|k| system.vectors[k][a] * values[k] * system.vectors[k][b])
+                        .sum()
+                })
+                .collect()
+        })
+        .collect();
+    Some((matrix, floored))
+}
+
+/// One draw's subject displacements `d_i = z_R,i - z_0` and curvatures.
+struct DrawGeometry {
+    displacement: Vec<Vec<f64>>,
+    curvature: Vec<Vec<Vec<f64>>>,
+    floored: usize,
+    base_loss: f64,
+}
+
+fn draw_geometry(
+    dictionary: &Dictionary,
+    surfaces: &Surfaces,
+    anchor: &[f64],
+    full: &Structure,
+    beta: &[f64],
+    floor: f64,
+) -> Option<DrawGeometry> {
+    let columns = dictionary.columns(full);
+    let mut displacement = Vec::new();
+    let mut curvatures = Vec::new();
+    let mut floored = 0;
+    let mut base_loss = 0.0;
+    for i in 0..surfaces.len() {
+        let z = dictionary.location(anchor, &columns, beta, i);
+        let (w, count) = curvature(surfaces, i, &z, floor)?;
+        floored += count;
+        let d: Vec<f64> = z.iter().zip(anchor).map(|(a, b)| a - b).collect();
+        base_loss += 0.5 * quadratic(&w, &d);
+        displacement.push(d);
+        curvatures.push(w);
+    }
+    Some(DrawGeometry {
+        displacement,
+        curvature: curvatures,
+        floored,
+        base_loss,
+    })
+}
+
+fn quadratic(w: &[Vec<f64>], d: &[f64]) -> f64 {
+    (0..d.len())
+        .map(|a| (0..d.len()).map(|b| d[a] * w[a][b] * d[b]).sum::<f64>())
+        .sum()
+}
+
+/// The projection of one draw onto `structure`: `(coefficients, loss)`, `None` where the normal
+/// equations are singular.
+fn project(
+    dictionary: &Dictionary,
+    geometry: &DrawGeometry,
+    structure: &Structure,
+) -> Option<(Vec<f64>, f64)> {
+    let columns = dictionary.columns(structure);
+    let p = columns.len();
+    if p == 0 {
+        return Some((Vec::new(), geometry.base_loss));
+    }
+    let mut normal = vec![vec![0.0; p]; p];
+    let mut rhs = vec![0.0; p];
+    for (i, (d, w)) in geometry
+        .displacement
+        .iter()
+        .zip(&geometry.curvature)
+        .enumerate()
+    {
+        let design: Vec<f64> = columns
+            .iter()
+            .map(|c| dictionary.groups[c.group].forms[c.form].columns[i][c.function])
+            .collect();
+        for a in 0..p {
+            let (axis_a, xa) = (columns[a].axis, design[a]);
+            rhs[a] += xa * (0..d.len()).map(|e| w[axis_a][e] * d[e]).sum::<f64>();
+            for b in 0..p {
+                normal[a][b] += xa * w[axis_a][columns[b].axis] * design[b];
+            }
+        }
+    }
+    let lower = cholesky(&normal).ok()?;
+    let beta = mantra_engine::solve_cholesky(&lower, &rhs).ok()?;
+    let mut loss = 0.0;
+    for (i, (d, w)) in geometry
+        .displacement
+        .iter()
+        .zip(&geometry.curvature)
+        .enumerate()
+    {
+        let mut residual = d.iter().map(|v| -v).collect::<Vec<f64>>();
+        for (c, b) in columns.iter().zip(&beta) {
+            residual[c.axis] += b * dictionary.groups[c.group].forms[c.form].columns[i][c.function];
+        }
+        loss += 0.5 * quadratic(w, &residual);
+    }
+    Some((beta, loss))
+}
+
+/// One structure's projection over the draws and its adequacy.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StructureRecord {
+    pub structure: Vec<usize>,
+    pub label: String,
+    pub coefficients: usize,
+    /// How the search reached it: `exhaustive`, `beam`, `base`, `full`.
+    pub visited_by: String,
+    /// Mean relative projection loss `L(S) / L(base)` over the draws it could be projected for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mean_relative_loss: Option<f64>,
+    /// The fraction of every draw whose relative loss is within the tolerance (a draw it could
+    /// not be projected for counts against it).
+    pub probability_within_tolerance: f64,
+    pub failed_draws: usize,
+    /// The point summary's projection (`point_projection`) coefficients and relative loss.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub point_coefficients: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub point_relative_loss: Option<f64>,
+    /// The held-out recycled score: the held-out subjects' summed surface values, in nats.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_out_score: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_out_se: Option<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held_out_failures: Vec<String>,
+    /// The largest change of a subject's location from the reference's point, per axis.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effect_change: Vec<f64>,
+    pub adequate: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inadequate_because: Vec<String>,
+}
+
+/// What a selection reports.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Selection {
+    pub method: String,
+    pub search: String,
+    pub structures: Vec<StructureRecord>,
+    /// The smallest adequate structure (fewest coefficients, then lowest mean loss); none when no
+    /// structure is adequate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selected: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best_predictive: Option<usize>,
+    pub full_reference: usize,
+    /// Structures within the held-out margin of the best.
+    pub near_equivalent: Vec<usize>,
+    /// Groups whose design columns correlate at or above the declared threshold.
+    pub near_equivalence_sets: Vec<Vec<String>>,
+    pub floored_eigenvalues: usize,
+    /// Data-derived term choices (a reference from the median, quantile knots) are made on every
+    /// subject, outside the folds; named here.
+    pub fold_leakage: Vec<String>,
+    pub note: String,
+}
+
+fn levels(dictionary: &Dictionary) -> Vec<usize> {
+    dictionary
+        .groups
+        .iter()
+        .map(|g| g.forms.len() + 1)
+        .collect()
+}
+
+fn count(dictionary: &Dictionary) -> usize {
+    levels(dictionary).iter().product()
+}
+
+fn all_structures(dictionary: &Dictionary) -> Vec<Structure> {
+    let levels = levels(dictionary);
+    let mut out = Vec::new();
+    let mut current = vec![0; levels.len()];
+    loop {
+        if dictionary.admissible(&current) {
+            out.push(current.clone());
+        }
+        let mut k = 0;
+        loop {
+            if k == levels.len() {
+                return out;
+            }
+            current[k] += 1;
+            if current[k] < levels[k] {
+                break;
+            }
+            current[k] = 0;
+            k += 1;
+        }
+    }
+}
+
+/// Inputs every projection reads.
+pub struct SelectionInputs<'a> {
+    pub dictionary: &'a Dictionary,
+    pub surfaces: &'a Surfaces,
+    pub anchor: &'a [f64],
+    pub reference: &'a Reference,
+    /// Per fold, the surfaces tuned on that fold's training subjects.
+    pub fold_surfaces: &'a [Surfaces],
+    pub folds: &'a [Vec<usize>],
+    pub support: &'a crate::surface::Support,
+    pub fold_supports: &'a [crate::surface::Support],
+    pub order: mantra_types::ReductionOrder,
+    pub threads: Option<usize>,
+    pub fold_leakage: Vec<String>,
+}
+
+fn held_out(
+    inputs: &SelectionInputs<'_>,
+    structure: &Structure,
+    request: &SelectionRequest,
+) -> (Option<f64>, Option<f64>, Vec<String>) {
+    use crate::reference::{fit_reference, ReferenceArm, ReferenceRequest};
+    let mut per_subject = Vec::new();
+    let mut failures = Vec::new();
+    let n = inputs.surfaces.len();
+    for (fold, held) in inputs.folds.iter().enumerate() {
+        let surfaces = &inputs.fold_surfaces[fold];
+        let support = &inputs.fold_supports[fold];
+        let training: Vec<usize> = (0..n).filter(|i| !held.contains(i)).collect();
+        let columns = inputs.dictionary.columns(structure);
+        let beta = if columns.is_empty() {
+            Vec::new()
+        } else {
+            let recycled = Recycled::new(
+                inputs.dictionary,
+                surfaces,
+                support,
+                inputs.anchor,
+                structure,
+                inputs.order,
+            )
+            .over(training);
+            let fit = fit_reference(
+                &recycled,
+                vec![String::new(); columns.len()],
+                &ReferenceRequest {
+                    arm: ReferenceArm::GaussianMap {
+                        scale: request.fold_prior_scale,
+                        starts: 0,
+                        max_iterations: 200,
+                    },
+                    seed: request.fold_seed,
+                    draws: 0,
+                },
+                Some(1),
+            );
+            match fit {
+                Ok(fit) if fit.point_kind == "best_mode" => fit.point,
+                Ok(_) => {
+                    failures.push(format!("fold {fold}: the structure's fit did not converge"));
+                    continue;
+                }
+                Err(error) => {
+                    failures.push(format!("fold {fold}: {error}"));
+                    continue;
+                }
+            }
+        };
+        for &i in held {
+            let z = inputs
+                .dictionary
+                .location(inputs.anchor, &columns, &beta, i);
+            match surfaces.value(i, &z) {
+                Some(value)
+                    if support.certify(surfaces, i, &z).verdict
+                        == crate::surface::SupportVerdict::Qualified =>
+                {
+                    per_subject.push(value)
+                }
+                _ => failures.push(format!("fold {fold}: subject {i} outside support")),
+            }
+        }
+    }
+    if !failures.is_empty() || per_subject.is_empty() {
+        return (None, None, failures);
+    }
+    let total: f64 = per_subject.iter().sum();
+    let mean = total / per_subject.len() as f64;
+    let variance = per_subject.iter().map(|v| (v - mean).powi(2)).sum::<f64>()
+        / (per_subject.len() as f64 - 1.0).max(1.0);
+    let se = (per_subject.len() as f64 * variance).sqrt();
+    (Some(total), Some(se), failures)
+}
+
+fn record(
+    inputs: &SelectionInputs<'_>,
+    geometries: &[Option<DrawGeometry>],
+    point: &Option<DrawGeometry>,
+    structure: &Structure,
+    visited_by: &str,
+    request: &SelectionRequest,
+) -> StructureRecord {
+    let dictionary = inputs.dictionary;
+    let mut losses = Vec::new();
+    let mut within = 0usize;
+    let mut failed = 0usize;
+    for geometry in geometries {
+        let projected = geometry.as_ref().and_then(|g| {
+            project(dictionary, g, structure)
+                .map(|(_, loss)| loss / g.base_loss.max(f64::MIN_POSITIVE))
+        });
+        match projected {
+            Some(relative) => {
+                if relative <= request.loss_tolerance {
+                    within += 1;
+                }
+                losses.push(relative);
+            }
+            None => failed += 1,
+        }
+    }
+    let total = geometries.len().max(1);
+    let (point_coefficients, point_relative_loss) = match point.as_ref().and_then(|g| {
+        project(dictionary, g, structure).map(|(b, l)| (b, l / g.base_loss.max(f64::MIN_POSITIVE)))
+    }) {
+        Some((b, l)) => (b, Some(l)),
+        None => (Vec::new(), None),
+    };
+    // The largest change of any subject's location from the reference point's.
+    let full = dictionary.full();
+    let full_columns = dictionary.columns(&full);
+    let columns = dictionary.columns(structure);
+    let mut effect_change = vec![0.0; inputs.anchor.len()];
+    if point_relative_loss.is_some() {
+        for i in 0..inputs.surfaces.len() {
+            let zr = dictionary.location(inputs.anchor, &full_columns, &inputs.reference.point, i);
+            let zs = dictionary.location(inputs.anchor, &columns, &point_coefficients, i);
+            for a in 0..zr.len() {
+                effect_change[a] = f64::max(effect_change[a], (zr[a] - zs[a]).abs());
+            }
+        }
+    }
+    let (held_out_score, held_out_se, held_out_failures) = held_out(inputs, structure, request);
+    StructureRecord {
+        structure: structure.clone(),
+        label: dictionary.label(structure),
+        coefficients: columns.len(),
+        visited_by: visited_by.into(),
+        mean_relative_loss: (!losses.is_empty())
+            .then(|| losses.iter().sum::<f64>() / losses.len() as f64),
+        probability_within_tolerance: within as f64 / total as f64,
+        failed_draws: failed,
+        point_coefficients,
+        point_relative_loss,
+        held_out_score,
+        held_out_se,
+        held_out_failures,
+        effect_change,
+        adequate: false,
+        inadequate_because: Vec::new(),
+    }
+}
+
+/// Projects the reference's draws onto the dictionary's structures, searches and selects.
+pub fn select(inputs: &SelectionInputs<'_>, request: &SelectionRequest) -> Result<Selection> {
+    request.validate()?;
+    let dictionary = inputs.dictionary;
+    if inputs.reference.draws.is_empty() {
+        return Err(MantraError::Validation(
+            "the reference has no draws; a projection is stated over draws".into(),
+        ));
+    }
+    let full = dictionary.full();
+    let geometries: Vec<Option<DrawGeometry>> = mantra_exec::map_outer(
+        mantra_exec::Axis::Draw,
+        inputs.threads,
+        inputs.reference.draws.len(),
+        |d| {
+            draw_geometry(
+                dictionary,
+                inputs.surfaces,
+                inputs.anchor,
+                &full,
+                &inputs.reference.draws[d],
+                request.curvature_floor,
+            )
+        },
+    )?;
+    let point = draw_geometry(
+        dictionary,
+        inputs.surfaces,
+        inputs.anchor,
+        &full,
+        &inputs.reference.point,
+        request.curvature_floor,
+    );
+    let floored = geometries.iter().flatten().map(|g| g.floored).sum();
+    let evaluate = |structures: &[(Structure, &str)]| -> Result<Vec<StructureRecord>> {
+        mantra_exec::map_outer(
+            mantra_exec::Axis::Candidate,
+            inputs.threads,
+            structures.len(),
+            |k| {
+                record(
+                    inputs,
+                    &geometries,
+                    &point,
+                    &structures[k].0,
+                    structures[k].1,
+                    request,
+                )
+            },
+        )
+    };
+    let (search, mut records) = if count(dictionary) <= request.exhaustive_limit {
+        let structures: Vec<(Structure, &str)> = all_structures(dictionary)
+            .into_iter()
+            .map(|s| (s, "exhaustive"))
+            .collect();
+        ("exhaustive".to_string(), evaluate(&structures)?)
+    } else {
+        // Deterministic grouped beam: from the forced-only structure, each round tries every
+        // single-group level change of every kept structure, keeps the `beam_width` lowest mean
+        // losses (ties in structure order), and stops when no kept structure changes.
+        let mut seen: BTreeSet<Structure> = BTreeSet::new();
+        let mut records: Vec<StructureRecord> = Vec::new();
+        let mut frontier = vec![dictionary.forced_only()];
+        let levels = levels(dictionary);
+        let mut rounds = 0;
+        loop {
+            rounds += 1;
+            let mut proposals: Vec<(Structure, &str)> = Vec::new();
+            for base in &frontier {
+                for g in 0..levels.len() {
+                    for level in 0..levels[g] {
+                        let mut candidate = base.clone();
+                        candidate[g] = level;
+                        if dictionary.admissible(&candidate) && seen.insert(candidate.clone()) {
+                            proposals.push((candidate, "beam"));
+                        }
+                    }
+                }
+            }
+            if proposals.is_empty() {
+                break;
+            }
+            records.extend(evaluate(&proposals)?);
+            let mut ranked: Vec<&StructureRecord> = records.iter().collect();
+            ranked.sort_by(|a, b| {
+                a.mean_relative_loss
+                    .unwrap_or(f64::INFINITY)
+                    .total_cmp(&b.mean_relative_loss.unwrap_or(f64::INFINITY))
+                    .then(a.structure.cmp(&b.structure))
+            });
+            let next: Vec<Structure> = ranked
+                .iter()
+                .take(request.beam_width)
+                .map(|r| r.structure.clone())
+                .collect();
+            if next == frontier || rounds > levels.len() * 4 {
+                break;
+            }
+            frontier = next;
+        }
+        for (structure, label) in [
+            (dictionary.full(), "full"),
+            (dictionary.forced_only(), "base"),
+        ] {
+            if seen.insert(structure.clone()) {
+                records.extend(evaluate(&[(structure, label)])?);
+            }
+        }
+        records.sort_by(|a, b| a.structure.cmp(&b.structure));
+        (
+            format!("grouped_beam(width {})", request.beam_width),
+            records,
+        )
+    };
+    // Adequacy.
+    let best_predictive = records
+        .iter()
+        .enumerate()
+        .filter_map(|(k, r)| r.held_out_score.map(|s| (k, s)))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(k, _)| k);
+    let margin = best_predictive
+        .map(|k| f64::max(records[k].held_out_se.unwrap_or(0.0), request.cv_tolerance));
+    let best_score = best_predictive.and_then(|k| records[k].held_out_score);
+    let mut near_equivalent = Vec::new();
+    for (k, record) in records.iter_mut().enumerate() {
+        let mut because = Vec::new();
+        if record.probability_within_tolerance < request.probability {
+            because.push(format!(
+                "relative projection loss within {} in {:.3} of the draws, below {}",
+                request.loss_tolerance, record.probability_within_tolerance, request.probability
+            ));
+        }
+        match (record.held_out_score, best_score, margin) {
+            (Some(score), Some(best), Some(margin)) => {
+                if score <= best + margin {
+                    near_equivalent.push(k);
+                } else {
+                    because.push(format!(
+                        "held-out score {score:.3} is more than {margin:.3} above the best {best:.3}"
+                    ));
+                }
+            }
+            _ => because.push("no held-out score".into()),
+        }
+        if !request.effect_tolerance.is_empty() {
+            for (a, (change, tolerance)) in record
+                .effect_change
+                .iter()
+                .zip(&request.effect_tolerance)
+                .enumerate()
+            {
+                if change > tolerance {
+                    because.push(format!(
+                        "axis {a}: a subject's location moves {change:.3} from the reference's, \
+                         beyond {tolerance}"
+                    ));
+                }
+            }
+        }
+        record.adequate = because.is_empty();
+        record.inadequate_because = because;
+    }
+    let selected = records
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.adequate)
+        .min_by(|a, b| {
+            a.1.coefficients.cmp(&b.1.coefficients).then(
+                a.1.mean_relative_loss
+                    .unwrap_or(f64::INFINITY)
+                    .total_cmp(&b.1.mean_relative_loss.unwrap_or(f64::INFINITY)),
+            )
+        })
+        .map(|(k, _)| k);
+    let full_reference = records
+        .iter()
+        .position(|r| r.structure == full)
+        .expect("the full structure is evaluated");
+    // Near-equivalence sets by design-column correlation (each group's first column).
+    let mut sets: Vec<Vec<String>> = Vec::new();
+    let groups = &dictionary.groups;
+    for a in 0..groups.len() {
+        for b in a + 1..groups.len() {
+            if groups[a].axis != groups[b].axis {
+                continue;
+            }
+            let x: Vec<f64> = groups[a].forms[0].columns.iter().map(|c| c[0]).collect();
+            let y: Vec<f64> = groups[b].forms[0].columns.iter().map(|c| c[0]).collect();
+            if correlation(&x, &y).is_some_and(|r| r.abs() >= request.equivalence_correlation) {
+                match sets
+                    .iter_mut()
+                    .find(|s| s.contains(&groups[a].id) || s.contains(&groups[b].id))
+                {
+                    Some(set) => {
+                        for id in [&groups[a].id, &groups[b].id] {
+                            if !set.contains(id) {
+                                set.push(id.clone());
+                            }
+                        }
+                    }
+                    None => sets.push(vec![groups[a].id.clone(), groups[b].id.clone()]),
+                }
+            }
+        }
+    }
+    Ok(Selection {
+        method: "drawwise_projection(local_surface_curvature_loss)".into(),
+        search,
+        structures: records,
+        selected,
+        best_predictive,
+        full_reference,
+        near_equivalent,
+        near_equivalence_sets: sets,
+        floored_eigenvalues: floored,
+        fold_leakage: inputs.fold_leakage.clone(),
+        note: "The projection loss reads likelihood surfaces of observed outcomes: it is not an \
+               exact predictive KL projection. No structure carries a post-selection p-value; \
+               the recycled objective holds Omega and Sigma at the base fit."
+            .into(),
+    })
+}
+
+fn correlation(x: &[f64], y: &[f64]) -> Option<f64> {
+    let n = x.len() as f64;
+    let mx = x.iter().sum::<f64>() / n;
+    let my = y.iter().sum::<f64>() / n;
+    let sxy: f64 = x.iter().zip(y).map(|(a, b)| (a - mx) * (b - my)).sum();
+    let sxx: f64 = x.iter().map(|a| (a - mx).powi(2)).sum();
+    let syy: f64 = y.iter().map(|b| (b - my).powi(2)).sum();
+    (sxx > 0.0 && syy > 0.0).then(|| sxy / (sxx * syy).sqrt())
+}

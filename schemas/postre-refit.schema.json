@@ -1,0 +1,197 @@
+{
+  "$defs": {
+    "FitSummary": {
+      "additionalProperties": false,
+      "description": "One fit of one structure.",
+      "properties": {
+        "coefficients": {
+          "description": "The fitted values of the structure's coefficients, in its column order.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nuisance": {
+          "description": "The fitted Omega diagonal and residual parameters, by id.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "objective": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "objective_name": {
+          "type": "string"
+        },
+        "uncertainty_qualified": {
+          "description": "The fit's own uncertainty qualification (refit only).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "objective_name",
+        "converged",
+        "coefficients",
+        "nuisance"
+      ],
+      "type": "object"
+    },
+    "StructureRefit": {
+      "additionalProperties": false,
+      "description": "One structure's comparison.",
+      "properties": {
+        "authoritative": {
+          "description": "The refit is converged with a qualified uncertainty report.",
+          "type": "boolean"
+        },
+        "coefficient_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "frozen_fit": {
+          "$ref": "#/$defs/FitSummary"
+        },
+        "frozen_objective_at_start": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "package": {
+          "description": "The package the refit was fitted from, with its start written in."
+        },
+        "recycled_coefficients": {
+          "description": "The point projection it started from.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "recycled_objective": {
+          "description": "`SurfaceRecycledLaplaceContinuous` and `FrozenNuisanceLaplaceContinuous` there.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "refit": {
+          "$ref": "#/$defs/FitSummary"
+        },
+        "roles": {
+          "description": "Which selection roles it holds (`selected`, `best_predictive`, `full_reference`,\n`near_equivalent`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "structure": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "label",
+        "structure",
+        "roles",
+        "coefficient_ids",
+        "recycled_coefficients",
+        "frozen_fit",
+        "refit",
+        "authoritative",
+        "package"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.postre-refit/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bank_digest": {
+      "type": "string"
+    },
+    "base_objective": {
+      "format": "double",
+      "type": "number"
+    },
+    "maturity": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "refit_ranking": {
+      "description": "The structures in the order of their refitted `LaplaceContinuous` objective, converged\nrefits only.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.postre-refit/v1alpha1"
+    },
+    "selection_reversed": {
+      "description": "The selected structure's refitted objective is not the lowest among the refitted\nstructures with no more coefficients.",
+      "type": "boolean"
+    },
+    "structures": {
+      "items": {
+        "$ref": "#/$defs/StructureRefit"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "maturity",
+    "bank_digest",
+    "base_objective",
+    "structures",
+    "refit_ranking",
+    "selection_reversed",
+    "note"
+  ],
+  "title": "MANTRA PostRe exact refits (research)",
+  "type": "object"
+}

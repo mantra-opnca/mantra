@@ -1,0 +1,105 @@
+//! The exact refit (issue #318, `docs/postre.md` section 8), on the real bank of the simple
+//! population (whose declared covariates the data do not depend on). Every structure the selection
+//! names is written as a package and fitted twice under `LaplaceContinuous`, and the fits obey the
+//! decomposition's ordering: the frozen-nuisance fit (Omega, Sigma and the non-axis parameters
+//! held) ends no higher than where it started, and the refit, with those free, ends no higher than
+//! the frozen fit, since the frozen fit is a constrained version of it.
+
+mod support;
+
+use mantra_model::RuntimePolicy;
+use mantra_postre::refit::{frozen_held_ids, refit, RefitInputs};
+use mantra_postre::request::PostreRequest;
+use mantra_postre::select::run_selection;
+use serde_json::json;
+use support::{base, two_axis_bank};
+
+#[test]
+fn every_named_structure_is_refitted_and_the_fits_are_ordered() {
+    let bank = two_axis_bank();
+    let base = base();
+    let request: PostreRequest = serde_json::from_value(json!({
+        "schema_version": "mantra.postre-request/v1alpha1",
+        "bank": {"axes": ["CL", "V"], "design": {"kind": "sobol_box", "points_per_scramble": 1,
+                 "scrambles": 1, "diagnostic_scrambles": 0, "lower": [0, 0], "upper": [1, 1]},
+                 "seed": 1},
+        "surface": {"support": {"local_error_max": 1.0, "nearest_distance_multiple": 4.0}},
+        "candidates": {"groups": [
+            {"individual_parameter": "CL_i", "covariate": "WT", "entry": "multiplicative",
+             "chart": {"kind": "log"}, "forms": [{"kind": "linear", "reference": 70.0}]},
+            {"individual_parameter": "V_i", "covariate": "AGE", "entry": "multiplicative",
+             "chart": {"kind": "log"}, "forms": [{"kind": "linear", "reference": 40.0}]}
+        ]},
+        "reference": {"arm": {"kind": "gaussian_map", "scale": 0.5, "starts": 1}, "seed": 5,
+                      "draws": 100},
+        "selection": {"loss_tolerance": 0.2, "probability": 0.8, "folds": 4, "fold_seed": 9,
+                      "cv_tolerance": 1.0, "fold_prior_scale": 0.5}
+    }))
+    .unwrap();
+    let order = mantra_types::ReductionOrder::OrderedLeftFold;
+    let selection = run_selection(
+        &bank,
+        &base.fit.model,
+        &base.population,
+        &request,
+        order,
+        Some(1),
+    )
+    .unwrap();
+    let policy = RuntimePolicy::default();
+    let report = refit(&RefitInputs {
+        package: &base.package,
+        fit: &base.fit,
+        population: &base.population,
+        policy: &policy,
+        bank: &bank,
+        selection: &selection,
+        surface: request.surface.as_ref().unwrap(),
+        threads: Some(1),
+    })
+    .unwrap();
+    assert!(report
+        .structures
+        .iter()
+        .any(|s| s.roles.iter().any(|r| r == "full_reference")));
+    for structure in &report.structures {
+        let frozen = &structure.frozen_fit;
+        let full = &structure.refit;
+        assert!(frozen.failure.is_none(), "{:?}", frozen.failure);
+        assert!(full.failure.is_none(), "{:?}", full.failure);
+        assert_eq!(frozen.objective_name, "FrozenNuisanceLaplaceContinuous");
+        assert_eq!(full.objective_name, "LaplaceContinuous");
+        let (start, frozen_end, refit_end) = (
+            structure.frozen_objective_at_start.unwrap(),
+            frozen.objective.unwrap(),
+            full.objective.unwrap(),
+        );
+        assert!(
+            frozen_end <= start + 1e-6,
+            "{}: {frozen_end} > {start}",
+            structure.label
+        );
+        assert!(
+            refit_end <= frozen_end + 1e-6,
+            "{}: {refit_end} > {frozen_end}",
+            structure.label
+        );
+        // The frozen fit held Omega and Sigma: its nuisance values are the base fit's.
+        let base_sigma = base
+            .fit
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "SIGMA_ADD")
+            .unwrap();
+        let held_sigma = frozen
+            .nuisance
+            .iter()
+            .find(|(id, _)| id == "SIGMA_ADD")
+            .unwrap();
+        assert_eq!(held_sigma.1, base_sigma.value);
+    }
+    let held = frozen_held_ids(&base.fit, &bank, &["SCR1_1".into()]);
+    assert!(held.iter().any(|id| id.0 == "Ka"));
+    assert!(!held.iter().any(|id| id.0 == "CL" || id.0 == "SCR1_1"));
+}

@@ -1,0 +1,776 @@
+{
+  "$defs": {
+    "CoefficientDiagnostics": {
+      "additionalProperties": false,
+      "properties": {
+        "ess_bulk": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ess_tail": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "r_hat": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sd": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "mean",
+        "sd"
+      ],
+      "type": "object"
+    },
+    "CovariateChart": {
+      "description": "The chart a numeric covariate's effect is written on: the coordinate `z(c)` its terms are\nfunctions of (issue #85).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`z = c`.",
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln c`, for a covariate that is positive.",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln((c - lower) / (upper - c))`, for a covariate inside `(lower, upper)`.",
+          "properties": {
+            "kind": {
+              "const": "logit",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": "number"
+            },
+            "upper": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower",
+            "upper"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CovariateTerm": {
+      "description": "The functions of a covariate a term adds, one coefficient each (issue #85). Every function is\nzero at the reference value, so a term whose coefficients are all zero is no effect.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`z(c) - z(reference)`: one coefficient. On the log chart under a multiplicative entry this\nis the power effect `(c / reference)^theta`; on the identity chart, the exponential effect.",
+          "properties": {
+            "chart": {
+              "$ref": "#/$defs/CovariateChart"
+            },
+            "kind": {
+              "const": "linear",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "chart",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Fractional polynomial terms of `x = c / reference` (a positive covariate): `x^p - 1` for\n`p != 0` and `ln x` for `p = 0`, a repeated power multiplied by `ln x` once more each time\nit repeats. One coefficient per power.",
+          "properties": {
+            "kind": {
+              "const": "fractional_polynomial",
+              "type": "string"
+            },
+            "powers": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "powers",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A restricted (natural) cubic spline in `z(c)` with `knots` (at least three, increasing, in\nchart coordinates): the linear function and one truncated-cubic function per interior\nknot, linear beyond the boundary knots, each minus its value at the reference. `knots.len()\n- 1` coefficients.",
+          "properties": {
+            "chart": {
+              "$ref": "#/$defs/CovariateChart"
+            },
+            "kind": {
+              "const": "restricted_cubic_spline",
+              "type": "string"
+            },
+            "knots": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "chart",
+            "knots",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Treatment contrasts of a categorical covariate: the indicator of each level but\n`reference_level`. One coefficient per other level, in the order given.",
+          "properties": {
+            "kind": {
+              "const": "treatment_contrasts",
+              "type": "string"
+            },
+            "levels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "reference_level": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "levels",
+            "reference_level"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Dictionary": {
+      "additionalProperties": false,
+      "description": "The dictionary over a bank.",
+      "properties": {
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/Group"
+          },
+          "type": "array"
+        },
+        "refused": {
+          "items": {
+            "$ref": "#/$defs/GroupRefusal"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "groups",
+        "refused"
+      ],
+      "type": "object"
+    },
+    "Group": {
+      "additionalProperties": false,
+      "description": "One covariate–parameter group.",
+      "properties": {
+        "axis": {
+          "description": "The bank axis the group moves.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "forced": {
+          "type": "boolean"
+        },
+        "forms": {
+          "items": {
+            "$ref": "#/$defs/GroupForm"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "`PARAMETER~COVARIATE`.",
+          "type": "string"
+        },
+        "individual_parameter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "individual_parameter",
+        "covariate",
+        "axis",
+        "forced",
+        "forms"
+      ],
+      "type": "object"
+    },
+    "GroupForm": {
+      "additionalProperties": false,
+      "description": "One form of a group: its term and the design columns it owns.",
+      "properties": {
+        "coefficients": {
+          "description": "The form's coefficient ids, as the materialized package names them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "columns": {
+          "description": "Subject-by-function design values, in bank subject order.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "label": {
+          "type": "string"
+        },
+        "operation": {
+          "description": "The operation that writes the form into the base package."
+        },
+        "term": {
+          "$ref": "#/$defs/CovariateTerm"
+        }
+      },
+      "required": [
+        "label",
+        "term",
+        "coefficients",
+        "operation",
+        "columns"
+      ],
+      "type": "object"
+    },
+    "GroupRefusal": {
+      "additionalProperties": false,
+      "description": "A group that could not join the dictionary, by name.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "group",
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "MapStart": {
+      "additionalProperties": false,
+      "description": "One start of arm G.",
+      "properties": {
+        "coefficients": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mode": {
+          "description": "The index of the distinct mode it reached, among `modes`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "objective": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "start": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "coefficients",
+        "converged",
+        "reason",
+        "iterations"
+      ],
+      "type": "object"
+    },
+    "Reference": {
+      "additionalProperties": false,
+      "description": "What a reference fit reports.",
+      "properties": {
+        "diagnostics": {
+          "description": "Arm H's chain diagnostics per coefficient.",
+          "items": {
+            "$ref": "#/$defs/CoefficientDiagnostics"
+          },
+          "type": "array"
+        },
+        "divergences": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "draws": {
+          "description": "Reference draws the projection reads, in order.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "draws_out_of_support": {
+          "description": "Draws that left support and were dropped (arm G's Laplace draws).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "modes": {
+          "description": "Arm G's distinct modes.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "note": {
+          "description": "Local to its own objective: never NLME uncertainty.",
+          "type": "string"
+        },
+        "objective": {
+          "type": "string"
+        },
+        "point": {
+          "description": "The point summary: the best mode (arm G) or the posterior mean (arm H).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "point_kind": {
+          "type": "string"
+        },
+        "prior_part": {
+          "description": "The prior's negative log-density at the point (arm G), up to its constant.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "qualified": {
+          "type": "boolean"
+        },
+        "starts": {
+          "items": {
+            "$ref": "#/$defs/MapStart"
+          },
+          "type": "array"
+        },
+        "surrogate_part": {
+          "description": "`SurfaceRecycledLaplaceContinuous` at the point.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unqualified_because": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "objective",
+        "labels",
+        "point",
+        "point_kind",
+        "draws",
+        "draws_out_of_support",
+        "qualified",
+        "note"
+      ],
+      "type": "object"
+    },
+    "Selection": {
+      "additionalProperties": false,
+      "description": "What a selection reports.",
+      "properties": {
+        "best_predictive": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "floored_eigenvalues": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fold_leakage": {
+          "description": "Data-derived term choices (a reference from the median, quantile knots) are made on every\nsubject, outside the folds; named here.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "full_reference": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "method": {
+          "type": "string"
+        },
+        "near_equivalence_sets": {
+          "description": "Groups whose design columns correlate at or above the declared threshold.",
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "near_equivalent": {
+          "description": "Structures within the held-out margin of the best.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "note": {
+          "type": "string"
+        },
+        "search": {
+          "type": "string"
+        },
+        "selected": {
+          "description": "The smallest adequate structure (fewest coefficients, then lowest mean loss); none when no\nstructure is adequate.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "structures": {
+          "items": {
+            "$ref": "#/$defs/StructureRecord"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "method",
+        "search",
+        "structures",
+        "full_reference",
+        "near_equivalent",
+        "near_equivalence_sets",
+        "floored_eigenvalues",
+        "fold_leakage",
+        "note"
+      ],
+      "type": "object"
+    },
+    "StructureRecord": {
+      "additionalProperties": false,
+      "description": "One structure's projection over the draws and its adequacy.",
+      "properties": {
+        "adequate": {
+          "type": "boolean"
+        },
+        "coefficients": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "effect_change": {
+          "description": "The largest change of a subject's location from the reference's point, per axis.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "failed_draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "held_out_failures": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "held_out_score": {
+          "description": "The held-out recycled score: the held-out subjects' summed surface values, in nats.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "held_out_se": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "inadequate_because": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "label": {
+          "type": "string"
+        },
+        "mean_relative_loss": {
+          "description": "Mean relative projection loss `L(S) / L(base)` over the draws it could be projected for.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "point_coefficients": {
+          "description": "The point summary's projection (`point_projection`) coefficients and relative loss.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "point_relative_loss": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "probability_within_tolerance": {
+          "description": "The fraction of every draw whose relative loss is within the tolerance (a draw it could\nnot be projected for counts against it).",
+          "format": "double",
+          "type": "number"
+        },
+        "structure": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "visited_by": {
+          "description": "How the search reached it: `exhaustive`, `beam`, `base`, `full`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "structure",
+        "label",
+        "coefficients",
+        "visited_by",
+        "probability_within_tolerance",
+        "failed_draws",
+        "adequate"
+      ],
+      "type": "object"
+    },
+    "SurfaceKind": {
+      "description": "Which surface.",
+      "enum": [
+        "shared_radial",
+        "local_quadratic"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.postre-selection/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bank_digest": {
+      "type": "string"
+    },
+    "dictionary": {
+      "$ref": "#/$defs/Dictionary"
+    },
+    "folds": {
+      "description": "Subject folds (bank subject indices).",
+      "items": {
+        "items": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "maturity": {
+      "type": "string"
+    },
+    "objective": {
+      "type": "string"
+    },
+    "reference": {
+      "$ref": "#/$defs/Reference"
+    },
+    "schema_version": {
+      "const": "mantra.postre-selection/v1alpha1"
+    },
+    "selection": {
+      "$ref": "#/$defs/Selection"
+    },
+    "surface": {
+      "$ref": "#/$defs/SurfaceKind"
+    }
+  },
+  "required": [
+    "schema_version",
+    "maturity",
+    "bank_digest",
+    "objective",
+    "surface",
+    "dictionary",
+    "reference",
+    "folds",
+    "selection",
+    "limitations"
+  ],
+  "title": "MANTRA PostRe recycled selection (research)",
+  "type": "object"
+}

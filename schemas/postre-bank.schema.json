@@ -9,8 +9,12 @@
           "format": "double",
           "type": "number"
         },
+        "chart": {
+          "description": "The chart the effect enters on, from the mu-reference (`identity`, `log`, `shifted_log`,\n`logit`, `reflected_log`).",
+          "type": "string"
+        },
         "coordinate": {
-          "description": "The chart coordinate's label (`ln(CL)`, ...).",
+          "description": "The chart coordinate's label (`log_CL`, ...).",
           "type": "string"
         },
         "effect": {
@@ -30,6 +34,7 @@
         "individual_parameter",
         "effect",
         "coordinate",
+        "chart",
         "base"
       ],
       "type": "object"

@@ -592,6 +592,7 @@ fn tune(
     geometry: &Geometry,
     kind: SurfaceKind,
     request: &SurfaceRequest,
+    subjects: Option<&[usize]>,
     threads: Option<usize>,
 ) -> Result<Vec<TuningRow>> {
     let (distance, radius) = scales(geometry);
@@ -612,7 +613,11 @@ fn tune(
             .map(|m| (*m, m * radius, None))
             .collect(),
     };
-    let complete = complete_subjects(bank, &geometry.training);
+    // Tuning reads only the declared subjects (a fold's training subjects), complete ones.
+    let complete: Vec<usize> = complete_subjects(bank, &geometry.training)
+        .into_iter()
+        .filter(|i| subjects.is_none_or(|s| s.contains(i)))
+        .collect();
     mantra_exec::map_outer(
         mantra_exec::Axis::Candidate,
         threads,
@@ -995,15 +1000,8 @@ pub struct SurfaceReport {
     pub comparators: Vec<SurfaceFit>,
 }
 
-fn fit_kind(
-    bank: &SurfaceBank,
-    kind: SurfaceKind,
-    request: &SurfaceRequest,
-    threads: Option<usize>,
-) -> Result<(SurfaceFit, Option<Surfaces>)> {
-    let geometry = Geometry::of(bank)?;
-    let tuning = tune(bank, &geometry, kind, request, threads)?;
-    let chosen = tuning
+fn chosen_row(tuning: &[TuningRow]) -> Option<usize> {
+    tuning
         .iter()
         .enumerate()
         .filter_map(|(k, row)| row.rmse.map(|rmse| (k, rmse)))
@@ -1011,7 +1009,35 @@ fn fit_kind(
             Some((_, b)) if b <= rmse => best,
             _ => Some((k, rmse)),
         })
-        .map(|(k, _)| k);
+        .map(|(k, _)| k)
+}
+
+/// Surfaces of `kind` whose width and ridge are tuned on `subjects` only (a fold's training
+/// subjects): every subject's surface still reads only its own bank rows.
+pub fn tuned_surfaces(
+    bank: &SurfaceBank,
+    kind: SurfaceKind,
+    request: &SurfaceRequest,
+    subjects: Option<&[usize]>,
+    threads: Option<usize>,
+) -> Result<Surfaces> {
+    let geometry = Geometry::of(bank)?;
+    let tuning = tune(bank, &geometry, kind, request, subjects, threads)?;
+    let k = chosen_row(&tuning).ok_or_else(|| {
+        MantraError::Numerical("no tuning candidate of the surface could be scored".into())
+    })?;
+    realize(bank, kind, tuning[k].scale, tuning[k].ridge, threads)
+}
+
+fn fit_kind(
+    bank: &SurfaceBank,
+    kind: SurfaceKind,
+    request: &SurfaceRequest,
+    threads: Option<usize>,
+) -> Result<(SurfaceFit, Option<Surfaces>)> {
+    let geometry = Geometry::of(bank)?;
+    let tuning = tune(bank, &geometry, kind, request, None, threads)?;
+    let chosen = chosen_row(&tuning);
     let mut fit = SurfaceFit {
         kind,
         tuning: tuning.clone(),

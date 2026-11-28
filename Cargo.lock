@@ -2110,12 +2110,15 @@ dependencies = [
 name = "mantra-postre"
 version = "0.1.0"
 dependencies = [
+ "mantra-authoring",
  "mantra-data",
  "mantra-engine",
  "mantra-exec",
  "mantra-fit",
+ "mantra-manifolds",
  "mantra-model",
  "mantra-reference",
+ "mantra-screening",
  "mantra-types",
  "schemars",
  "serde",

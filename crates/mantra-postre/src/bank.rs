@@ -54,8 +54,11 @@ pub struct BankAxis {
     pub individual_parameter: String,
     /// Its random effect.
     pub effect: String,
-    /// The chart coordinate's label (`ln(CL)`, ...).
+    /// The chart coordinate's label (`log_CL`, ...).
     pub coordinate: String,
+    /// The chart the effect enters on, from the mu-reference (`identity`, `log`, `shifted_log`,
+    /// `logit`, `reflected_log`).
+    pub chart: String,
     /// The base fit's value of the coordinate.
     pub base: f64,
 }
@@ -359,6 +362,15 @@ fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
             individual_parameter: reference.parameter.0.clone(),
             effect: reference.effect.0.clone(),
             coordinate: free_labels[position].clone(),
+            chart: serde_json::to_value(reference.chart)
+                .ok()
+                .and_then(|value| {
+                    value
+                        .get("kind")
+                        .and_then(|k| k.as_str())
+                        .map(str::to_owned)
+                })
+                .unwrap_or_default(),
             base: free_coordinates[position],
         });
     }

@@ -1,0 +1,135 @@
+//! Projection, search and selection (issue #318, `docs/postre.md` section 7), on the bank whose
+//! subject terms carry one declared covariate map (`CL` by weight): the selection keeps that
+//! group alone under both reference arms, the bounded beam finds what exhaustive search finds,
+//! every structure keeps its draws and held-out failures in its record, and the report is the
+//! same at 1 and 8 threads.
+
+mod support;
+
+use mantra_postre::request::PostreRequest;
+use mantra_postre::select::{run_selection, subject_folds};
+use serde_json::json;
+use support::{base, signal, two_axis_bank};
+
+fn request(arm: serde_json::Value, exhaustive_limit: usize) -> PostreRequest {
+    serde_json::from_value(json!({
+        "schema_version": "mantra.postre-request/v1alpha1",
+        "bank": {"axes": ["CL", "V"], "design": {"kind": "sobol_box", "points_per_scramble": 1,
+                 "scrambles": 1, "diagnostic_scrambles": 0, "lower": [0, 0], "upper": [1, 1]},
+                 "seed": 1},
+        "surface": {"support": {"local_error_max": 1.0, "nearest_distance_multiple": 4.0}},
+        "candidates": {"groups": [
+            {"individual_parameter": "CL_i", "covariate": "WT", "entry": "multiplicative",
+             "chart": {"kind": "log"}, "forms": [{"kind": "linear", "reference": 70.0}]},
+            {"individual_parameter": "CL_i", "covariate": "AGE", "entry": "multiplicative",
+             "chart": {"kind": "log"}, "forms": [{"kind": "linear", "reference": 40.0}]},
+            {"individual_parameter": "V_i", "covariate": "WT", "entry": "multiplicative",
+             "chart": {"kind": "log"}, "forms": [{"kind": "linear", "reference": 70.0}]}
+        ]},
+        "reference": {"arm": arm, "seed": 5, "draws": 200},
+        "selection": {"loss_tolerance": 0.1, "probability": 0.8, "folds": 4, "fold_seed": 9,
+                      "cv_tolerance": 1.0, "fold_prior_scale": 2.0,
+                      "exhaustive_limit": exhaustive_limit, "beam_width": 3}
+    }))
+    .unwrap()
+}
+
+fn gaussian() -> serde_json::Value {
+    json!({"kind": "gaussian_map", "scale": 2.0, "starts": 2})
+}
+
+#[test]
+fn the_selection_keeps_the_declared_group_alone() {
+    let bank = signal(&two_axis_bank());
+    let base = base();
+    let order = mantra_types::ReductionOrder::OrderedLeftFold;
+    for arm in [
+        gaussian(),
+        json!({"kind": "horseshoe", "global_scale": 0.5, "slab_scale": 2.0, "chains": 2,
+               "warmup": 300}),
+    ] {
+        let report = run_selection(
+            &bank,
+            &base.fit.model,
+            &base.population,
+            &request(arm, 256),
+            order,
+            Some(1),
+        )
+        .unwrap();
+        let selection = &report.selection;
+        assert_eq!(selection.search, "exhaustive");
+        assert_eq!(selection.structures.len(), 8);
+        let selected = &selection.structures[selection.selected.expect("a structure is adequate")];
+        assert_eq!(selected.label, "CL_i~WT:linear", "{selected:?}");
+        // The base structure explains nothing; the full reference everything.
+        let base_record = selection
+            .structures
+            .iter()
+            .find(|r| r.label == "base")
+            .unwrap();
+        assert!(!base_record.adequate);
+        assert!((base_record.mean_relative_loss.unwrap() - 1.0).abs() < 1e-12);
+        let full = &selection.structures[selection.full_reference];
+        assert!(full.mean_relative_loss.unwrap() < 1e-12);
+        assert!(selection
+            .note
+            .contains("not an exact predictive KL projection"));
+    }
+}
+
+#[test]
+fn the_beam_finds_what_exhaustive_search_finds_and_threads_change_nothing() {
+    let bank = signal(&two_axis_bank());
+    let base = base();
+    let order = mantra_types::ReductionOrder::OrderedLeftFold;
+    let exhaustive = run_selection(
+        &bank,
+        &base.fit.model,
+        &base.population,
+        &request(gaussian(), 256),
+        order,
+        Some(1),
+    )
+    .unwrap();
+    let beam = run_selection(
+        &bank,
+        &base.fit.model,
+        &base.population,
+        &request(gaussian(), 1),
+        order,
+        Some(1),
+    )
+    .unwrap();
+    assert!(beam.selection.search.starts_with("grouped_beam"));
+    let label = |r: &mantra_postre::select::SelectionReport| {
+        r.selection.structures[r.selection.selected.unwrap()]
+            .label
+            .clone()
+    };
+    assert_eq!(label(&exhaustive), label(&beam));
+    let eight = run_selection(
+        &bank,
+        &base.fit.model,
+        &base.population,
+        &request(gaussian(), 256),
+        order,
+        Some(8),
+    )
+    .unwrap();
+    assert_eq!(
+        serde_json::to_string(&exhaustive).unwrap(),
+        serde_json::to_string(&eight).unwrap()
+    );
+}
+
+#[test]
+fn subject_folds_partition_the_subjects() {
+    let folds = subject_folds(23, 4, 3);
+    let mut all: Vec<usize> = folds.iter().flatten().copied().collect();
+    all.sort_unstable();
+    assert_eq!(all, (0..23).collect::<Vec<_>>());
+    assert!(folds.iter().all(|f| f.len() == 5 || f.len() == 6));
+    assert_eq!(folds, subject_folds(23, 4, 3));
+    assert_ne!(folds, subject_folds(23, 4, 4));
+}

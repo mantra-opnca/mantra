@@ -3,7 +3,7 @@
 
 use std::sync::OnceLock;
 
-use mantra_data::{compile_events, load_event_document, SegmentedPopulation};
+use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_fit::uncertainty::{record_parameter_uncertainty, ParameterUncertaintyRequest};
 use mantra_fit::{fit_with_optimizer, FitConfig, FitResult, OptimizerKind};
 use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
@@ -24,8 +24,7 @@ pub fn base() -> &'static Base {
     static BASE: OnceLock<Base> = OnceLock::new();
     BASE.get_or_init(|| {
         let package = load_model_package(MODEL).unwrap().package;
-        let document = load_event_document(EVENTS).unwrap().document;
-        let population = compile_events(&document.records).unwrap();
+        let population = population_with_covariates();
         let plan = package.compile().unwrap();
         let policy = RuntimePolicy::default();
         let mut fit = fit_with_optimizer(
@@ -83,4 +82,89 @@ pub fn build(
         request,
     )
     .unwrap()
+}
+
+/// Each subject's declared weight and age.
+pub fn covariates(i: usize) -> (f64, f64) {
+    let weights = [52.0, 61.0, 70.0, 78.0, 85.0, 93.0, 104.0, 118.0];
+    let ages = [44.0, 23.0, 67.0, 35.0, 51.0, 29.0, 60.0, 38.0];
+    (weights[i % 8], ages[i % 8])
+}
+
+/// The simple population with two declared time-invariant covariates the model does not read.
+pub fn population_with_covariates() -> SegmentedPopulation {
+    let mut document: serde_json::Value = serde_json::from_slice(EVENTS).unwrap();
+    let mut subjects: Vec<String> = document["records"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["subject"].as_str().unwrap().to_owned())
+        .collect();
+    subjects.sort();
+    subjects.dedup();
+    let records = document["records"].as_array_mut().unwrap();
+    for (i, subject) in subjects.iter().enumerate() {
+        let (weight, age) = covariates(i);
+        for (k, (id, value)) in [("WT", weight), ("AGE", age)].into_iter().enumerate() {
+            records.push(serde_json::json!({
+                "subject": subject, "time": 0.0, "order": null,
+                "source_row": 10_000 + 2 * i + k, "kind": "covariate_value",
+                "covariate": id, "value": value
+            }));
+        }
+    }
+    document["covariates"] = serde_json::json!([
+        {"id": "WT", "value": {"type": "numeric", "unit": "kg", "lower": 30.0, "upper": 150.0},
+         "missingness": {"policy": "forbidden"}},
+        {"id": "AGE", "value": {"type": "numeric", "unit": "a", "lower": 18.0, "upper": 90.0},
+         "missingness": {"policy": "forbidden"}}
+    ]);
+    let bytes = serde_json::to_vec(&document).unwrap();
+    let document = load_event_document(&bytes).unwrap().document;
+    compile_event_document(&document).unwrap()
+}
+
+/// The covariate effect the synthetic subject terms carry: `CL` moved by `0.75 ln(WT / 70)`.
+#[allow(dead_code)]
+pub const BETA_WT: f64 = 0.75;
+
+/// The bank with subject `i`'s term `1/2 sum_a h_a (z_a - m_ia)^2 + i`, `m_i,CL` moved by
+/// `BETA_WT ln(WT_i / 70)`.
+#[allow(dead_code)]
+pub fn signal(bank: &SurfaceBank) -> SurfaceBank {
+    let anchor: Vec<f64> = bank.axes.iter().map(|axis| axis.base).collect();
+    let mut bank = bank.clone();
+    for point in &mut bank.points {
+        point.failures.clear();
+        point.stopped_short.clear();
+        let z = point.coordinates.clone();
+        for (i, value) in point.nll.iter_mut().enumerate() {
+            let (weight, _) = covariates(i);
+            let m = [
+                anchor[0] + BETA_WT * mantra_types::math::ln(weight / 70.0),
+                anchor[1],
+            ];
+            let h = [400.0, 40.0];
+            *value = Some(
+                0.5 * (h[0] * (z[0] - m[0]).powi(2) + h[1] * (z[1] - m[1]).powi(2)) + i as f64,
+            );
+        }
+    }
+    bank.digest = Some(mantra_postre::bank_digest(&bank).unwrap());
+    bank
+}
+
+/// A two-axis covariance bank of the simple population.
+#[allow(dead_code)]
+pub fn two_axis_bank() -> SurfaceBank {
+    build(
+        &request(serde_json::json!({
+            "axes": ["CL", "V"],
+            "design": {"kind": "sobol_covariance", "points_per_scramble": 32, "scrambles": 3,
+                       "diagnostic_scrambles": 1, "inflation": 4.0},
+            "seed": 318
+        })),
+        None,
+        None,
+    )
 }
