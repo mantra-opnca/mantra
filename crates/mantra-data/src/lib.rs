@@ -3139,10 +3139,10 @@ pub fn semantic_fingerprint(document: &CanonicalEventDocument) -> Result<String>
             Ok(value)
         })
         .collect::<Result<_>>()?;
-    records.sort_by(|left, right| {
-        let left = serde_json_canonicalizer::to_string(left).unwrap_or_default();
-        let right = serde_json_canonicalizer::to_string(right).unwrap_or_default();
-        left.cmp(&right)
+    // Each record's canonical form is computed once: computed inside the comparator, it cost a
+    // 300-subject fit about two serial seconds.
+    records.sort_by_cached_key(|record| {
+        serde_json_canonicalizer::to_string(record).unwrap_or_default()
     });
     // Each declaration group enters the fingerprint only when it is non-empty, so adding a
     // group leaves every document that does not use it hashing exactly as before.
