@@ -1196,14 +1196,14 @@ above has rows of fits this step does not change a few percent either side of 1x
 seven runs each. This measurement resolves them.
 
 <!-- generated:added-code:begin -->
-Baseline `0402cef68c` against a dirty working tree on `d102ec926f`. The release binary is 158.71 MB before and 164.96 MB after (+3.9%). Each time is the median wall time of 41 runs, the three binaries in rotation (raw samples in the report); the last column is the same binary against a byte copy of itself.
+Baseline `3c78606527` against a dirty working tree on `3c78606527`. The release binary is 40.89 MB before and 42.12 MB after (+3.0%). Each time is the median wall time of 41 runs, the three binaries in rotation (raw samples in the report); the last column is the same binary against a byte copy of itself.
 
 | Fit | Threads | Before (ms) | After (ms) | Byte copy of after (ms) | After against before | Copy against after (the control) |
 |---|---:|---:|---:|---:|---:|---:|
-| fit, no covariate, 48 subjects | 1 | 165.41 | 160.71 | 160.64 | -2.8% | -0.0% |
-| fit, no covariate, 48 subjects | 8 | 66.40 | 65.44 | 65.88 | -1.5% | +0.7% |
-| fit, numeric covariate, 60 subjects | 8 | 66.96 | 66.83 | 66.94 | -0.2% | +0.2% |
-| fit, no covariate, 8 subjects | 8 | 37.92 | 37.45 | 37.24 | -1.2% | -0.6% |
+| fit, no covariate, 48 subjects | 1 | 149.24 | 148.67 | 148.40 | -0.4% | -0.2% |
+| fit, no covariate, 48 subjects | 8 | 46.59 | 47.92 | 47.84 | +2.9% | -0.2% |
+| fit, numeric covariate, 60 subjects | 8 | 48.80 | 49.45 | 49.77 | +1.3% | +0.6% |
+| fit, no covariate, 8 subjects | 8 | 28.27 | 28.35 | 28.16 | +0.3% | -0.7% |
 <!-- generated:added-code:end -->
 
 ![Fits the step does not change, before and after it](assets/execution_added_code.svg)

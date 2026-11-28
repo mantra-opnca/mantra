@@ -1,6 +1,9 @@
 {
  "schema": "mantra.first-order-cost/v1alpha1",
- "issue": 341,
+ "issues": [
+  341,
+  362
+ ],
  "threads": 1,
  "stan": {
   "report": "validation/posterior_stan/reports/stan.json",
@@ -20,8 +23,8 @@
      "bits": "a17d4cafb39598da",
      "bytes_per_subject": 101016.6,
      "events": "validation/large_scale/fixtures/sparse_multidose_study.events.json",
-     "microseconds_per_record": 0.14856488360135459,
-     "microseconds_per_subject": 27.930693333333334,
+     "microseconds_per_record": 0.149338380525168,
+     "microseconds_per_subject": 28.076113333333335,
      "model": "validation/large_scale/fixtures/sparse_multidose_study.model.json",
      "records": 56401,
      "subjects": 300,
@@ -33,8 +36,8 @@
      "bytes_per_gradient": 156815.02,
      "dimension": 22,
      "events": "validation/first_order_cost/fixtures/sbc.events.json",
-     "microseconds_per_gradient": 33.033855,
-     "microseconds_per_subject": 4.129231875,
+     "microseconds_per_gradient": 33.3872925,
+     "microseconds_per_subject": 4.1734115625,
      "model": "validation/posterior_sbc/fixtures/iv_bolus.model.json",
      "subjects": 8,
      "what": "PosteriorTarget::potential_with_gradient (one NUTS leapfrog step's evaluation)"
@@ -52,8 +55,8 @@
      "bits": "a17d4cafb39598da",
      "bytes_per_subject": 101016.6,
      "events": "validation/large_scale/fixtures/sparse_multidose_study.events.json",
-     "microseconds_per_record": 0.1504420843602064,
-     "microseconds_per_subject": 28.283613333333335,
+     "microseconds_per_record": 0.15554467119377316,
+     "microseconds_per_subject": 29.242916666666666,
      "model": "validation/large_scale/fixtures/sparse_multidose_study.model.json",
      "records": 56401,
      "subjects": 300,
@@ -65,8 +68,8 @@
      "bytes_per_gradient": 156815.02,
      "dimension": 22,
      "events": "validation/first_order_cost/fixtures/sbc.events.json",
-     "microseconds_per_gradient": 33.5925,
-     "microseconds_per_subject": 4.1990625,
+     "microseconds_per_gradient": 33.1552075,
+     "microseconds_per_subject": 4.1444009375,
      "model": "validation/posterior_sbc/fixtures/iv_bolus.model.json",
      "subjects": 8,
      "what": "PosteriorTarget::potential_with_gradient (one NUTS leapfrog step's evaluation)"
@@ -84,8 +87,8 @@
      "bits": "a17d4cafb39598da",
      "bytes_per_subject": 95748.01333333334,
      "events": "validation/large_scale/fixtures/sparse_multidose_study.events.json",
-     "microseconds_per_record": 0.14045110902288965,
-     "microseconds_per_subject": 26.405276666666666,
+     "microseconds_per_record": 0.14834104005248136,
+     "microseconds_per_subject": 27.888610000000003,
      "model": "validation/large_scale/fixtures/sparse_multidose_study.model.json",
      "records": 56401,
      "subjects": 300,
@@ -97,8 +100,8 @@
      "bytes_per_gradient": 128255.02,
      "dimension": 22,
      "events": "validation/first_order_cost/fixtures/sbc.events.json",
-     "microseconds_per_gradient": 25.493645,
-     "microseconds_per_subject": 3.186705625,
+     "microseconds_per_gradient": 25.682915,
+     "microseconds_per_subject": 3.210364375,
      "model": "validation/posterior_sbc/fixtures/iv_bolus.model.json",
      "subjects": 8,
      "what": "PosteriorTarget::potential_with_gradient (one NUTS leapfrog step's evaluation)"
@@ -116,8 +119,8 @@
      "bits": "a17d4cafb39598da",
      "bytes_per_subject": 93829.01333333334,
      "events": "validation/large_scale/fixtures/sparse_multidose_study.events.json",
-     "microseconds_per_record": 0.14340392900835092,
-     "microseconds_per_subject": 26.960416666666667,
+     "microseconds_per_record": 0.14104950266839242,
+     "microseconds_per_subject": 26.51777666666667,
      "model": "validation/large_scale/fixtures/sparse_multidose_study.model.json",
      "records": 56401,
      "subjects": 300,
@@ -129,8 +132,8 @@
      "bytes_per_gradient": 94839.02,
      "dimension": 22,
      "events": "validation/first_order_cost/fixtures/sbc.events.json",
-     "microseconds_per_gradient": 21.5122925,
-     "microseconds_per_subject": 2.6890365625,
+     "microseconds_per_gradient": 21.555207499999998,
+     "microseconds_per_subject": 2.6944009374999998,
      "model": "validation/posterior_sbc/fixtures/iv_bolus.model.json",
      "subjects": 8,
      "what": "PosteriorTarget::potential_with_gradient (one NUTS leapfrog step's evaluation)"
@@ -150,8 +153,8 @@
      "bits": "a17d4cafb39598da",
      "bytes_per_subject": 97268.01333333334,
      "events": "validation/large_scale/fixtures/sparse_multidose_study.events.json",
-     "microseconds_per_record": 0.1682793744791759,
-     "microseconds_per_subject": 31.637083333333333,
+     "microseconds_per_record": 0.17444651690572863,
+     "microseconds_per_subject": 32.796526666666665,
      "model": "validation/large_scale/fixtures/sparse_multidose_study.model.json",
      "records": 56401,
      "subjects": 300,
@@ -163,8 +166,8 @@
      "bytes_per_gradient": 131343.02,
      "dimension": 22,
      "events": "validation/first_order_cost/fixtures/sbc.events.json",
-     "microseconds_per_gradient": 27.0179175,
-     "microseconds_per_subject": 3.3772396875,
+     "microseconds_per_gradient": 27.326355,
+     "microseconds_per_subject": 3.415794375,
      "model": "validation/posterior_sbc/fixtures/iv_bolus.model.json",
      "subjects": 8,
      "what": "PosteriorTarget::potential_with_gradient (one NUTS leapfrog step's evaluation)"
@@ -184,8 +187,8 @@
      "bits": "a17d4cafb39598da",
      "bytes_per_subject": 14962.2,
      "events": "validation/large_scale/fixtures/sparse_multidose_study.events.json",
-     "microseconds_per_record": 0.14830779596106453,
-     "microseconds_per_subject": 27.882360000000002,
+     "microseconds_per_record": 0.15093556851828868,
+     "microseconds_per_subject": 28.376389999999997,
      "model": "validation/large_scale/fixtures/sparse_multidose_study.model.json",
      "records": 56401,
      "subjects": 300,
@@ -197,8 +200,8 @@
      "bytes_per_gradient": 140783.02,
      "dimension": 22,
      "events": "validation/first_order_cost/fixtures/sbc.events.json",
-     "microseconds_per_gradient": 27.858335,
-     "microseconds_per_subject": 3.482291875,
+     "microseconds_per_gradient": 28.553437499999998,
+     "microseconds_per_subject": 3.5691796874999997,
      "model": "validation/posterior_sbc/fixtures/iv_bolus.model.json",
      "subjects": 8,
      "what": "PosteriorTarget::potential_with_gradient (one NUTS leapfrog step's evaluation)"
@@ -218,8 +221,8 @@
      "bits": "a17d4cafb39598da",
      "bytes_per_subject": 15924.866666666667,
      "events": "validation/large_scale/fixtures/sparse_multidose_study.events.json",
-     "microseconds_per_record": 0.16539821988971826,
-     "microseconds_per_subject": 31.095416666666665,
+     "microseconds_per_record": 0.16445039981560614,
+     "microseconds_per_subject": 30.917223333333336,
      "model": "validation/large_scale/fixtures/sparse_multidose_study.model.json",
      "records": 56401,
      "subjects": 300,
@@ -231,8 +234,8 @@
      "bytes_per_gradient": 147791.02,
      "dimension": 22,
      "events": "validation/first_order_cost/fixtures/sbc.events.json",
-     "microseconds_per_gradient": 27.071875,
-     "microseconds_per_subject": 3.383984375,
+     "microseconds_per_gradient": 27.2996875,
+     "microseconds_per_subject": 3.4124609375,
      "model": "validation/posterior_sbc/fixtures/iv_bolus.model.json",
      "subjects": 8,
      "what": "PosteriorTarget::potential_with_gradient (one NUTS leapfrog step's evaluation)"
@@ -252,8 +255,8 @@
      "bits": "a17d4cafb39598da",
      "bytes_per_subject": 20282.2,
      "events": "validation/large_scale/fixtures/sparse_multidose_study.events.json",
-     "microseconds_per_record": 0.20357720607790644,
-     "microseconds_per_subject": 38.27319333333333,
+     "microseconds_per_record": 0.20464913742664137,
+     "microseconds_per_subject": 38.47472,
      "model": "validation/large_scale/fixtures/sparse_multidose_study.model.json",
      "records": 56401,
      "subjects": 300,
@@ -265,8 +268,8 @@
      "bytes_per_gradient": 180687.02,
      "dimension": 22,
      "events": "validation/first_order_cost/fixtures/sbc.events.json",
-     "microseconds_per_gradient": 29.380729999999996,
-     "microseconds_per_subject": 3.6725912499999995,
+     "microseconds_per_gradient": 29.5495825,
+     "microseconds_per_subject": 3.6936978125,
      "model": "validation/posterior_sbc/fixtures/iv_bolus.model.json",
      "subjects": 8,
      "what": "PosteriorTarget::potential_with_gradient (one NUTS leapfrog step's evaluation)"
@@ -286,8 +289,8 @@
      "bits": "a17d4cafb39598da",
      "bytes_per_subject": 11931.2,
      "events": "validation/large_scale/fixtures/sparse_multidose_study.events.json",
-     "microseconds_per_record": 0.1491625503093917,
-     "microseconds_per_subject": 28.043056666666672,
+     "microseconds_per_record": 0.14934428467580366,
+     "microseconds_per_subject": 28.077223333333336,
      "model": "validation/large_scale/fixtures/sparse_multidose_study.model.json",
      "records": 56401,
      "subjects": 300,
@@ -299,8 +302,8 @@
      "bytes_per_gradient": 98279.02,
      "dimension": 22,
      "events": "validation/first_order_cost/fixtures/sbc.events.json",
-     "microseconds_per_gradient": 23.3605225,
-     "microseconds_per_subject": 2.9200653125,
+     "microseconds_per_gradient": 23.3729175,
+     "microseconds_per_subject": 2.9216146875,
      "model": "validation/posterior_sbc/fixtures/iv_bolus.model.json",
      "subjects": 8,
      "what": "PosteriorTarget::potential_with_gradient (one NUTS leapfrog step's evaluation)"
@@ -320,8 +323,8 @@
      "bits": "a17d4cafb39598da",
      "bytes_per_subject": 12525.866666666667,
      "events": "validation/large_scale/fixtures/sparse_multidose_study.events.json",
-     "microseconds_per_record": 0.16181893938050743,
-     "microseconds_per_subject": 30.4225,
+     "microseconds_per_record": 0.1654661796776653,
+     "microseconds_per_subject": 31.108193333333336,
      "model": "validation/large_scale/fixtures/sparse_multidose_study.model.json",
      "records": 56401,
      "subjects": 300,
@@ -333,15 +336,149 @@
      "bytes_per_gradient": 101959.02,
      "dimension": 22,
      "events": "validation/first_order_cost/fixtures/sbc.events.json",
-     "microseconds_per_gradient": 23.1276025,
-     "microseconds_per_subject": 2.8909503125,
+     "microseconds_per_gradient": 23.9586475,
+     "microseconds_per_subject": 2.9948309375,
      "model": "validation/posterior_sbc/fixtures/iv_bolus.model.json",
      "subjects": 8,
      "what": "PosteriorTarget::potential_with_gradient (one NUTS leapfrog step's evaluation)"
     }
    }
+  },
+  {
+   "label": "decay reuse",
+   "revision": "f82ac20eb7e2c7aba1ffcc8db133743f02745c8f",
+   "change": "issue #362's quick item: the one-compartment step reads its decay factors from the previous step where the interval recurs",
+   "result": {
+    "large_scale": {
+     "allocations_per_record": 5.868215102569104,
+     "allocations_per_subject": 1103.2440000000001,
+     "bits": "a17d4cafb39598da",
+     "bytes_per_subject": 60875.41333333333,
+     "events": "validation/large_scale/fixtures/sparse_multidose_study.events.json",
+     "microseconds_per_record": 0.0948638499317388,
+     "microseconds_per_subject": 17.83472,
+     "model": "validation/large_scale/fixtures/sparse_multidose_study.model.json",
+     "records": 56401,
+     "subjects": 300,
+     "what": "mantra_engine::observation_nll_joint_gradient, once per subject"
+    },
+    "sbc": {
+     "allocations_per_gradient": 1096.0002777777777,
+     "bits": "3af48e62bd432b66",
+     "bytes_per_gradient": 94583.02,
+     "dimension": 22,
+     "events": "validation/first_order_cost/fixtures/sbc.events.json",
+     "microseconds_per_gradient": 21.772915,
+     "microseconds_per_subject": 2.721614375,
+     "model": "validation/posterior_sbc/fixtures/iv_bolus.model.json",
+     "subjects": 8,
+     "what": "PosteriorTarget::potential_with_gradient (one NUTS leapfrog step's evaluation)"
+    }
+   }
+  },
+  {
+   "label": "first-order lanes",
+   "revision": "37b37addd5ed0f00a04a7f07a8138b466e62e6a5",
+   "lanes": [
+    2,
+    4,
+    8
+   ],
+   "change": "issue #362: the first-order engine pass in lanes of the fixed-width carrier, timed per subject and at 2, 4 and 8 lanes",
+   "result": {
+    "large_scale": {
+     "allocations_per_record": 5.868215102569104,
+     "allocations_per_subject": 1103.2440000000001,
+     "bits": "a17d4cafb39598da",
+     "bytes_per_subject": 60875.41333333333,
+     "events": "validation/large_scale/fixtures/sparse_multidose_study.events.json",
+     "microseconds_per_record": 0.09728478218471304,
+     "microseconds_per_subject": 18.289863333333333,
+     "model": "validation/large_scale/fixtures/sparse_multidose_study.model.json",
+     "records": 56401,
+     "subjects": 300,
+     "what": "mantra_engine::observation_nll_joint_gradient, once per subject"
+    },
+    "sbc": {
+     "allocations_per_gradient": 1096.0002777777777,
+     "bits": "3af48e62bd432b66",
+     "bytes_per_gradient": 94583.02,
+     "dimension": 22,
+     "events": "validation/first_order_cost/fixtures/sbc.events.json",
+     "microseconds_per_gradient": 21.508855,
+     "microseconds_per_subject": 2.688606875,
+     "model": "validation/posterior_sbc/fixtures/iv_bolus.model.json",
+     "subjects": 8,
+     "what": "PosteriorTarget::potential_with_gradient (one NUTS leapfrog step's evaluation)"
+    },
+    "lanes": {
+     "large_scale": {
+      "lanes": [
+       {
+        "allocations_per_subject": 87.894,
+        "bits": "a17d4cafb39598da",
+        "bytes_per_subject": 11103.193333333333,
+        "lanes": 2,
+        "microseconds_per_subject": 6.801666666666668,
+        "passes_in_lanes": 300
+       },
+       {
+        "allocations_per_subject": 81.48066666666666,
+        "bits": "a17d4cafb39598da",
+        "bytes_per_subject": 10546.76,
+        "lanes": 4,
+        "microseconds_per_subject": 6.873056666666667,
+        "passes_in_lanes": 300
+       },
+       {
+        "allocations_per_subject": 78.39733333333334,
+        "bits": "a17d4cafb39598da",
+        "bytes_per_subject": 10443.173333333334,
+        "lanes": 8,
+        "microseconds_per_subject": 8.642363333333332,
+        "passes_in_lanes": 300
+       }
+      ],
+      "subjects": 300,
+      "what": "mantra_engine::lane_passes::observation_nll_joint_gradients over the cohort"
+     },
+     "sbc": {
+      "lanes": [
+       {
+        "allocations_per_gradient": 1120.0002777777777,
+        "bits": "3af48e62bd432b66",
+        "bytes_per_gradient": 101079.02,
+        "lanes": 2,
+        "microseconds_per_gradient": 21.9438525,
+        "microseconds_per_subject": 2.7429815625,
+        "passes_in_lanes_per_gradient": 8
+       },
+       {
+        "allocations_per_gradient": 1076.0002777777777,
+        "bits": "3af48e62bd432b66",
+        "bytes_per_gradient": 97375.02,
+        "lanes": 4,
+        "microseconds_per_gradient": 20.561147499999997,
+        "microseconds_per_subject": 2.5701434374999996,
+        "passes_in_lanes_per_gradient": 8
+       },
+       {
+        "allocations_per_gradient": 1051.0002777777777,
+        "bits": "3af48e62bd432b66",
+        "bytes_per_gradient": 96831.02,
+        "lanes": 8,
+        "microseconds_per_gradient": 19.774375,
+        "microseconds_per_subject": 2.471796875,
+        "passes_in_lanes_per_gradient": 8
+       }
+      ],
+      "subjects": 8,
+      "what": "PosteriorTarget::potential_with_gradient with lanes asked for"
+     }
+    }
+   }
   }
  ],
- "head": "a7a5014eb6dee91e49582917ff514764449dc068",
+ "head": "55b4c22c948f809b5b9e688af28308838789cc30",
  "working_tree_dirty": false
 }
