@@ -1,5 +1,46 @@
 {
   "$defs": {
+    "AugmentationRound": {
+      "additionalProperties": false,
+      "description": "One round of the loop.",
+      "properties": {
+        "bank_digest": {
+          "description": "The bank the round's selection ran on.",
+          "type": "string"
+        },
+        "divergences": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "points_added": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "round": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "support_exits": {
+          "description": "The reference's support exits that triggered the round.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "round",
+        "support_exits",
+        "points_added",
+        "bank_digest"
+      ],
+      "type": "object"
+    },
     "CoefficientDiagnostics": {
       "additionalProperties": false,
       "properties": {
@@ -431,6 +472,17 @@
           "minimum": 0,
           "type": "integer"
         },
+        "exit_coefficients": {
+          "description": "Up to 500 of the exits' coefficients, sorted: where an augmentation should cover.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
         "labels": {
           "items": {
             "type": "string"
@@ -482,6 +534,13 @@
             "$ref": "#/$defs/MapStart"
           },
           "type": "array"
+        },
+        "support_exits": {
+          "default": 0,
+          "description": "Evaluations that left support (arm H: each is an infinite potential, which NUTS counts\nas a divergence; arm G: its out-of-support draws).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
         },
         "surrogate_part": {
           "description": "`SurfaceRecycledLaplaceContinuous` at the point.",
@@ -730,6 +789,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "augmentation": {
+      "description": "The augmentation loop's rounds, when the request declares one.",
+      "items": {
+        "$ref": "#/$defs/AugmentationRound"
+      },
+      "type": "array"
+    },
     "bank_digest": {
       "type": "string"
     },

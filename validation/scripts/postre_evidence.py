@@ -115,6 +115,7 @@ def postre_request(arm):
         "surface": {"support": {"local_error_max": 1.0, "nearest_distance_multiple": 4.0}},
         "candidates": {"groups": group_specs()},
         "reference": {"arm": reference, "seed": 5, "draws": 200 if SMOKE else 400},
+        "augmentation_loop": {"max_rounds": 3, "points_per_round": 64, "margin": 0.5},
         "selection": {"loss_tolerance": 2.0, "probability": 0.8, "tolerance_rule": tolerance_rule,
                       "folds": 5, "fold_seed": 9,
                       "cv_tolerance": 2.0, "fold_prior_scale": 0.5},
@@ -277,17 +278,24 @@ def replicate(scenario, k):
                                                  "--fit-result", str(fit_path), "--request", str(request_path),
                                                  "--output", str(bank_path)], ROOT)
             selection_path = work / f"selection_{arm}.json"
+            arm_bank = work / f"bank_{arm}.json"
             out["seconds"][f"select_{arm}"] = mantra(["postre", "select", str(model_path), str(events_path),
                                                       "--fit-result", str(fit_path), "--bank", str(bank_path),
-                                                      "--request", str(request_path), "--output", str(selection_path)], ROOT)
+                                                      "--request", str(request_path), "--bank-output", str(arm_bank),
+                                                      "--output", str(selection_path)], ROOT)
             selection = read(selection_path)
+            out[f"augmentation_{arm}"] = [
+                {"round": r["round"], "support_exits": r["support_exits"], "points_added": r["points_added"]}
+                for r in selection.get("augmentation", [])]
+            out[f"reference_{arm}_exits"] = selection["reference"].get("support_exits", 0)
+            out[f"reference_{arm}_divergences"] = selection["reference"].get("divergences")
             dictionary = selection["dictionary"]
             out["methods"][f"postre_{arm}"] = selected_pairs(selection)
             out[f"reference_{arm}_qualified"] = selection["reference"]["qualified"]
             if arm == "G":
                 refit_path = work / "refit_G.json"
                 out["seconds"]["refit_G"] = mantra(["postre", "refit", str(model_path), str(events_path),
-                                                    "--fit-result", str(fit_path), "--bank", str(bank_path),
+                                                    "--fit-result", str(fit_path), "--bank", str(arm_bank),
                                                     "--request", str(request_path), "--selection", str(selection_path),
                                                     "--output", str(refit_path)], ROOT)
                 refits = read(refit_path)
@@ -312,6 +320,7 @@ def replicate(scenario, k):
                             "refit": pick(s["refit"]["coefficients"]),
                         })
                 out["bank_checks"] = read(bank_path)["checks"]
+                out["bank_points"] = {"initial": len(read(bank_path)["points"]), "arm_G": len(read(arm_bank)["points"])}
         except RuntimeError as error:
             out["failures"][f"postre_{arm}"] = str(error)
     out["methods"]["ebe_regression"] = ebe_regression(fit, events)

@@ -21,7 +21,7 @@ mantra postre bank model.json events.json --fit-result base-fit.json \
 mantra postre check bank.json [--parent parent-bank.json]
 mantra postre surface bank.json --request postre.json --output surface-report.json
 mantra postre select model.json events.json --fit-result base-fit.json --bank bank.json \
-    --request postre.json --output selection.json
+    --request postre.json [--bank-output extended-bank.json] --output selection.json
 mantra postre refit model.json events.json --fit-result base-fit.json --bank bank.json \
     --request postre.json --selection selection.json --output refits.json
 ```
@@ -439,6 +439,22 @@ reference; arm G is kept and reworked with a chi-square-scaled projection tolera
 horseshoe samples more (`samples_per_chain`, every retained draw read by the diagnostics, the
 projection reading `draws` of them, thinned evenly); the posterior-summary method of Ooka et al. is
 built as a comparator, and SAMBA, COSSAC and covSAMBA are named unavailable.
+
+**The augmentation loop (owner, 2026-11-28, after the second Layer B run).** The horseshoe's
+divergences were mostly trajectories leaving support along a collinear ridge. A request may now
+declare `augmentation_loop {max_rounds, points_per_round, margin}`. While the reference leaves
+support (its out-of-support evaluations, refused trust-region trials and out-of-support draws are
+counted as `support_exits` and kept, sorted, as `exit_coefficients`), each round:
+1. appends keyed Sobol' points over the widened box of every subject's location under its draws
+   (under its exits only where no draw stayed inside support, since a divergent trajectory's exit
+   lies far past the mass);
+2. refits the surfaces;
+3. refits the reference.
+
+The selection reads the last round's reference, and `mantra postre select --bank-output` writes
+the extended bank. The certificate's nearest-point rule reads the design's local spacing (the
+nearest point's own nearest-neighbour distance, never below the median), so a sparser augmented
+region certifies itself.
 
 **Gate 1** follows step 3 and fixes:
 

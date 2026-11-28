@@ -1234,6 +1234,7 @@
       ]
     ],
     "draws_out_of_support": 0,
+    "support_exits": 0,
     "starts": [
       {
         "start": 0,
@@ -1320,6 +1321,7 @@
         "mean_loss": 3.9553331673128995,
         "probability_within_tolerance": 0.235,
         "failed_draws": 0,
+        "loss_tolerance": 2.0,
         "point_relative_loss": 1.0,
         "held_out_score": -32.98433121348758,
         "held_out_se": 5.747552878426878,
@@ -1345,6 +1347,7 @@
         "mean_loss": 3.2210612370175493,
         "probability_within_tolerance": 0.36,
         "failed_draws": 0,
+        "loss_tolerance": 2.0,
         "point_coefficients": [
           0.10438375100710232
         ],
@@ -1373,6 +1376,7 @@
         "mean_loss": 2.4142168587308395,
         "probability_within_tolerance": 0.515,
         "failed_draws": 0,
+        "loss_tolerance": 2.0,
         "point_coefficients": [
           0.15755735336827728
         ],
@@ -1401,6 +1405,7 @@
         "mean_loss": 1.8124037103097754,
         "probability_within_tolerance": 0.665,
         "failed_draws": 0,
+        "loss_tolerance": 2.0,
         "point_coefficients": [
           0.07823813723672245,
           0.14754363249102884
@@ -1430,6 +1435,7 @@
         "mean_loss": 1.8675522910259743,
         "probability_within_tolerance": 0.605,
         "failed_draws": 0,
+        "loss_tolerance": 2.0,
         "point_coefficients": [
           -0.3090875042050755
         ],
@@ -1458,6 +1464,7 @@
         "mean_loss": 1.4283391768682785,
         "probability_within_tolerance": 0.72,
         "failed_draws": 0,
+        "loss_tolerance": 2.0,
         "point_coefficients": [
           -0.00965666845568981,
           -0.31513553111094483
@@ -1487,6 +1494,7 @@
         "mean_loss": 0.4757750626487548,
         "probability_within_tolerance": 0.96,
         "failed_draws": 0,
+        "loss_tolerance": 2.0,
         "point_coefficients": [
           0.1454239744505767,
           -0.2947424764874233
@@ -1513,6 +1521,7 @@
         "mean_loss": 4.913445486986251e-30,
         "probability_within_tolerance": 1.0,
         "failed_draws": 0,
+        "loss_tolerance": 2.0,
         "point_coefficients": [
           -0.036960603488949785,
           0.1492170373176152,

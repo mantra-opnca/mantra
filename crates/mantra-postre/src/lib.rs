@@ -9,6 +9,7 @@
 //! request, the bank and every report are separate artifacts from the model package, the data
 //! binding and the runtime policy.
 
+pub mod augment;
 pub mod bank;
 pub mod candidates;
 pub mod objective;

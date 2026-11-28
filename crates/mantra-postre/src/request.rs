@@ -28,6 +28,9 @@ pub struct PostreRequest {
     /// Projection, search and selection (`mantra postre select`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub selection: Option<crate::projection::SelectionRequest>,
+    /// Extend the bank where the reference leaves support, then select again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub augmentation_loop: Option<crate::augment::AugmentationLoop>,
 }
 
 /// What a bank holds.
@@ -217,6 +220,9 @@ impl PostreRequest {
         }
         if let Some(selection) = &self.selection {
             selection.validate()?;
+        }
+        if let Some(rule) = &self.augmentation_loop {
+            rule.validate()?;
         }
         if !(bank.conditional_hessian_flag_below.is_finite()
             && bank.conditional_hessian_flag_below >= 0.0)

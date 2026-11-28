@@ -24,14 +24,14 @@
 <!-- fidelity:start -->
 | refitted structures | median abs. error (nats) | max abs. error (nats) |
 |---:|---:|---:|
-| 64 | 3.23e-05 | 4.63e-05 |
+| 64 | 1.04e-05 | 2.13e-05 |
 <!-- fidelity:end -->
 
 <!-- banks:start -->
 | scenario | replicate | anchor - fit (nats) | reconciliation (rel.) | cold start (nats) | arm G qualified | arm H qualified | selection reversed by refit | failed stages |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | `null` | 0 | 0.00e+00 | 0.0e+00 | 1.1e-07 | True | False | True | none |
-| `wt_power_075` | 0 | 0.00e+00 | 0.0e+00 | 4.2e-08 | True | False | True | none |
+| `wt_power_075` | 0 | 0.00e+00 | 0.0e+00 | 4.2e-08 | True | True | True | none |
 <!-- banks:end -->
 
 <!-- figures:start -->

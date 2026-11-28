@@ -60,8 +60,12 @@ pub enum PostreCommand {
     /// bank's axes, the reference fit (`gaussian_map` or `horseshoe`), every draw projected onto
     /// the admissible structures by the local surface-curvature loss (exhaustive search, or a
     /// bounded grouped beam), subject-fold held-out recycled scores with surfaces tuned in each
-    /// fold, and the declared selection rule. No post-selection p-value; not `LaplaceContinuous`.
+    /// fold, and the declared selection rule. With an `augmentation_loop`, the bank is extended where
+    /// the reference leaves support and the selection rerun, the extended bank written at
+    /// `--bank-output`. No post-selection p-value; not `LaplaceContinuous`.
     Select {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
         model: PathBuf,
         events: PathBuf,
         #[arg(long)]
@@ -70,9 +74,10 @@ pub enum PostreCommand {
         bank: PathBuf,
         #[arg(long)]
         request: PathBuf,
-        /// Worker threads; never changes a result.
+        /// Where the bank the selection ran on is written, when the request's
+        /// `augmentation_loop` extends it (required then).
         #[arg(long)]
-        threads: Option<usize>,
+        bank_output: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -195,33 +200,49 @@ pub(crate) fn run(
             Ok(super::Exit::Success)
         }
         PostreCommand::Select {
+            runtime,
             model: source,
             events,
             fit_result,
             bank,
             request,
-            threads,
+            bank_output,
             output,
         } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
             let request: PostreRequest = read_json(&request)?;
+            if request.augmentation_loop.is_some() && bank_output.is_none() {
+                bail!("the request's augmentation loop extends the bank; name where with --bank-output");
+            }
             let (package, population) = ctx.load(&source, &events)?;
             let fitted = fitted::read_fitted_for(&package, &fit_result)?;
             let Some(fit) = fitted.fit.single_level() else {
                 bail!("mantra postre select reads a single-level fit");
             };
             let bank: SurfaceBank = read_json(&bank)?;
-            let report = {
+            let (report, bank) = {
                 let _phase = ctx.progress.phase("recycled selection");
-                postre::select::run_selection(
-                    &bank,
-                    &fit.model,
-                    &population,
+                postre::augment::select_with_augmentation(
+                    &BankInputs {
+                        package: &package,
+                        fit,
+                        population: &population,
+                        policy: &policy,
+                        parent: None,
+                    },
+                    bank,
                     &request,
-                    mantra_api::types::ReductionOrder::OrderedLeftFold,
-                    threads,
+                    policy.execution.reduction(),
+                    policy.num_threads,
                 )
                 .map_err(anyhow::Error::msg)?
             };
+            if let Some(path) = &bank_output {
+                ctx.write_json(&bank, Some(path))?;
+            }
             ctx.write_json(&report, output.as_deref())?;
             Ok(super::Exit::Success)
         }

@@ -763,6 +763,9 @@ pub struct Support {
     region_radius: Option<f64>,
     box_limits: Option<(Vec<f64>, Vec<f64>)>,
     spacing: f64,
+    /// Each training point's distance to its nearest other training point: the design's local
+    /// spacing, which an augmented region's sparser points set.
+    local_spacing: Vec<f64>,
     /// Whitened training and diagnostic points, by design id.
     points: Vec<Vec<f64>>,
     training: Vec<usize>,
@@ -795,6 +798,7 @@ impl Support {
                 (None, Some((lower.clone(), upper.clone())))
             }
         };
+        let mut local_spacing = vec![f64::INFINITY; geometry.points.len()];
         let nearest: Vec<f64> = geometry
             .training
             .iter()
@@ -806,9 +810,11 @@ impl Support {
                     .map(|&b| (squared_distance(&geometry.points[a], &geometry.points[b])).sqrt())
                     .fold(f64::INFINITY, f64::min)
             })
-            .filter(|d| d.is_finite())
             .collect();
-        let spacing = median(nearest);
+        for (&a, d) in geometry.training.iter().zip(&nearest) {
+            local_spacing[a] = *d;
+        }
+        let spacing = median(nearest.into_iter().filter(|d| d.is_finite()).collect());
         let errors = (0..bank.subjects.len())
             .map(|i| {
                 geometry
@@ -836,6 +842,7 @@ impl Support {
             region_radius,
             box_limits,
             spacing,
+            local_spacing,
             points: geometry.points,
             training: geometry.training,
             diagnostic: geometry.diagnostic,
@@ -868,21 +875,31 @@ impl Support {
             reasons.push("the subject has no surface".into());
         }
         let mut nearest_usable = f64::INFINITY;
+        let mut nearest_id = None;
         let mut nearest_unusable = f64::INFINITY;
         for &id in &self.training {
             let d = (squared_distance(&x, &self.points[id])).sqrt();
             if self.usable[i][id] {
-                nearest_usable = nearest_usable.min(d);
+                if d < nearest_usable {
+                    nearest_usable = d;
+                    nearest_id = Some(id);
+                }
             } else {
                 nearest_unusable = nearest_unusable.min(d);
             }
         }
-        if nearest_usable > self.rule.nearest_distance_multiple * self.spacing {
+        // The spacing the nearest point sits in: the design's median, or the local spacing where
+        // the design is sparser there (an augmented region).
+        let spacing = nearest_id
+            .map(|id| self.local_spacing[id])
+            .filter(|d| d.is_finite())
+            .map_or(self.spacing, |local| local.max(self.spacing));
+        if nearest_usable > self.rule.nearest_distance_multiple * spacing {
             verdict = verdict.max(SupportVerdict::AugmentationRequired);
             reasons.push(format!(
                 "the nearest usable training point is {nearest_usable:.3} whitened units away, \
-                 beyond {} times the design spacing {:.3}",
-                self.rule.nearest_distance_multiple, self.spacing
+                 beyond {} times the design spacing {spacing:.3} there",
+                self.rule.nearest_distance_multiple
             ));
         }
         if nearest_unusable < nearest_usable {

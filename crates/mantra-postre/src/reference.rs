@@ -129,6 +129,13 @@ pub struct Reference {
     pub draws: Vec<Vec<f64>>,
     /// Draws that left support and were dropped (arm G's Laplace draws).
     pub draws_out_of_support: usize,
+    /// Evaluations that left support (arm H: each is an infinite potential, which NUTS counts
+    /// as a divergence; arm G: its out-of-support draws).
+    #[serde(default)]
+    pub support_exits: usize,
+    /// Up to 500 of the exits' coefficients, sorted: where an augmentation should cover.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exit_coefficients: Vec<Vec<f64>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub starts: Vec<MapStart>,
     /// Arm G's distinct modes.
@@ -167,6 +174,8 @@ the base fit: its curvature and draws are not uncertainty for the final NLME fit
 struct GaussianObjective<'a, 'b> {
     recycled: &'a Recycled<'b>,
     precision: f64,
+    /// The trials refused for leaving support, in the order tried.
+    exits: Vec<Vec<f64>>,
 }
 
 impl ManifoldObjective for GaussianObjective<'_, '_> {
@@ -193,7 +202,10 @@ impl ManifoldObjective for GaussianObjective<'_, '_> {
                 })
             }
             Err(exit) => Ok(ObjectiveEvaluation {
-                value: None,
+                value: {
+                    self.exits.push(beta.to_vec());
+                    None
+                },
                 feasible: false,
                 gradient: Vec::new(),
                 hessian: None,
@@ -240,7 +252,7 @@ fn gaussian_map(
                 .collect()
         })
         .collect();
-    let mut results = mantra_exec::map_outer(
+    let results = mantra_exec::map_outer(
         mantra_exec::Axis::Candidate,
         threads,
         start_points.len(),
@@ -248,6 +260,7 @@ fn gaussian_map(
             let mut objective = GaussianObjective {
                 recycled,
                 precision,
+                exits: Vec::new(),
             };
             let mut record = MapStart {
                 start: s,
@@ -274,9 +287,18 @@ fn gaussian_map(
                 }
                 Err(error) => record.failure = Some(error.to_string()),
             }
-            record
+            (record, objective.exits)
         },
     )?;
+    // Every start's refused trials, in start order.
+    let mut exits: Vec<Vec<f64>> = Vec::new();
+    let mut results: Vec<MapStart> = results
+        .into_iter()
+        .map(|(record, refused)| {
+            exits.extend(refused);
+            record
+        })
+        .collect();
     // Distinct modes among the converged starts, in start order.
     let mut modes: Vec<(Vec<f64>, f64)> = Vec::new();
     for record in results.iter_mut() {
@@ -313,6 +335,8 @@ fn gaussian_map(
             prior_part: None,
             draws: Vec::new(),
             draws_out_of_support: 0,
+            support_exits: exits.len(),
+            exit_coefficients: canonical_exits(exits).1,
             starts: results,
             modes: Vec::new(),
             diagnostics: Vec::new(),
@@ -351,6 +375,7 @@ fn gaussian_map(
         let draw: Vec<f64> = point.iter().zip(&shift).map(|(a, b)| a + b).collect();
         if recycled.support_at(&draw).is_some() {
             out_of_support += 1;
+            exits.push(draw);
         } else {
             sampled.push(draw);
         }
@@ -364,6 +389,8 @@ fn gaussian_map(
         prior_part: Some(prior_part),
         draws: sampled,
         draws_out_of_support: out_of_support,
+        support_exits: exits.len(),
+        exit_coefficients: canonical_exits(exits).1,
         starts: results,
         modes: modes.into_iter().map(|(mode, _)| mode).collect(),
         diagnostics: Vec::new(),
@@ -382,6 +409,9 @@ pub struct Horseshoe<'a, 'b> {
     groups: usize,
     global_scale: f64,
     slab_scale: f64,
+    /// The coefficients of every evaluation that left support, in arrival order (sorted before
+    /// they are read, so the set is the same at every thread count).
+    exits: std::sync::Mutex<Vec<Vec<f64>>>,
 }
 
 /// `ln p(u)` of `u = ln x` for `x ~ C+(0, s)`, and its derivative, up to a constant.
@@ -419,6 +449,7 @@ impl Potential for Horseshoe<'_, '_> {
         let (beta, r, w) = self.coefficients(q);
         let Ok(e) = self.recycled.evaluate(&beta) else {
             // Outside support: no density.
+            self.exits.lock().expect("exits").push(beta);
             return Ok((f64::INFINITY, vec![0.0; q.len()]));
         };
         let mut gradient = vec![0.0; q.len()];
@@ -469,7 +500,31 @@ pub fn horseshoe_potential<'a, 'b>(
         groups: order.len(),
         global_scale,
         slab_scale,
+        exits: std::sync::Mutex::new(Vec::new()),
     }
+}
+
+/// The most exit coefficients a reference keeps (evenly thinned after sorting).
+const KEPT_EXITS: usize = 500;
+
+/// Sorted, deduplicated and evenly thinned exit coefficients.
+fn canonical_exits(mut exits: Vec<Vec<f64>>) -> (usize, Vec<Vec<f64>>) {
+    let count = exits.len();
+    exits.sort_by(|a, b| {
+        a.iter()
+            .zip(b)
+            .map(|(x, y)| x.total_cmp(y))
+            .find(|o| o.is_ne())
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    exits.dedup();
+    let total = exits.len();
+    if total > KEPT_EXITS {
+        exits = (0..KEPT_EXITS)
+            .map(|k| exits[k * total / KEPT_EXITS].clone())
+            .collect();
+    }
+    (count, exits)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -555,6 +610,8 @@ fn horseshoe(
         }
     }
     let surrogate_part = recycled.evaluate(&point).ok().map(|e| e.value);
+    let (support_exits, exit_coefficients) =
+        canonical_exits(std::mem::take(&mut *potential.exits.lock().expect("exits")));
     // The projection reads `draws` of the retained draws, evenly spaced.
     let total = sampled.len();
     let sampled: Vec<Vec<f64>> = if draws == 0 || total <= draws {
@@ -573,6 +630,8 @@ fn horseshoe(
         prior_part: None,
         draws: sampled,
         draws_out_of_support: 0,
+        support_exits,
+        exit_coefficients,
         starts: Vec::new(),
         modes: Vec::new(),
         diagnostics,

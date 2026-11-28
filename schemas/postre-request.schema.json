@@ -24,6 +24,33 @@
       },
       "type": "object"
     },
+    "AugmentationLoop": {
+      "additionalProperties": false,
+      "description": "The augmentation loop of a PostRe request.",
+      "properties": {
+        "margin": {
+          "description": "The box is widened on each side by this fraction of its width.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_rounds": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "points_per_round": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_rounds",
+        "points_per_round",
+        "margin"
+      ],
+      "type": "object"
+    },
     "BankDesign": {
       "description": "How the points other than the anchor are placed, in chart coordinates.",
       "oneOf": [
@@ -907,6 +934,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "augmentation_loop": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AugmentationLoop"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Extend the bank where the reference leaves support, then select again."
+    },
     "bank": {
       "$ref": "#/$defs/BankRequest"
     },

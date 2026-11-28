@@ -32,6 +32,9 @@ pub struct SelectionReport {
     pub folds: Vec<Vec<usize>>,
     pub selection: Selection,
     pub limitations: Vec<String>,
+    /// The augmentation loop's rounds, when the request declares one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub augmentation: Vec<crate::augment::AugmentationRound>,
 }
 
 /// Keyed subject folds: a seeded permutation dealt round robin.
@@ -60,6 +63,92 @@ pub fn run_selection(
     request: &PostreRequest,
     order: mantra_types::ReductionOrder,
     threads: Option<usize>,
+) -> Result<SelectionReport> {
+    run_selection_with(bank, model, population, request, order, threads, None)
+}
+
+/// The dictionary and the reference fit on a bank: the selection's first half.
+pub fn reference_on(
+    bank: &SurfaceBank,
+    model: &ScientificModel,
+    population: &SegmentedPopulation,
+    request: &PostreRequest,
+    order: mantra_types::ReductionOrder,
+    threads: Option<usize>,
+) -> Result<(Dictionary, Reference)> {
+    request.validate()?;
+    let missing = |section: &str| {
+        MantraError::Validation(format!(
+            "`mantra postre select` needs the request's `{section}` section"
+        ))
+    };
+    let candidates = request
+        .candidates
+        .as_ref()
+        .ok_or_else(|| missing("candidates"))?;
+    let reference_request = request
+        .reference
+        .as_ref()
+        .ok_or_else(|| missing("reference"))?;
+    let surface_request = surface_request_of(request)?;
+    let dictionary = dictionary(bank, model, population, candidates)?;
+    if dictionary.groups.is_empty() {
+        return Err(MantraError::Validation(format!(
+            "no candidate group joined the dictionary: {:?}",
+            dictionary.refused
+        )));
+    }
+    let surfaces = tuned_surfaces(
+        bank,
+        surface_request.primary,
+        &surface_request,
+        None,
+        threads,
+    )?;
+    let support = Support::of(bank, &surfaces, &surface_request.support)?;
+    let anchor: Vec<f64> = bank.axes.iter().map(|axis| axis.base).collect();
+    let full = dictionary.full();
+    let recycled = Recycled::new(&dictionary, &surfaces, &support, &anchor, &full, order);
+    let reference = fit_reference(
+        &recycled,
+        reference_labels(&dictionary),
+        reference_request,
+        threads,
+    )?;
+    Ok((dictionary, reference))
+}
+
+fn surface_request_of(request: &PostreRequest) -> Result<SurfaceRequest> {
+    match &request.surface {
+        Some(surface) => Ok(surface.clone()),
+        None => serde_json::from_value(serde_json::json!({}))
+            .map_err(|e| MantraError::Serialization(e.to_string())),
+    }
+}
+
+fn reference_labels(dictionary: &Dictionary) -> Vec<String> {
+    dictionary
+        .columns(&dictionary.full())
+        .iter()
+        .map(|c| {
+            let group = &dictionary.groups[c.group];
+            format!(
+                "{}:{}",
+                group.id, group.forms[c.form].coefficients[c.function]
+            )
+        })
+        .collect()
+}
+
+/// [`run_selection`], reading `reference` where one was already fitted on this bank.
+pub fn run_selection_with(
+    bank: &SurfaceBank,
+    model: &ScientificModel,
+    population: &SegmentedPopulation,
+    request: &PostreRequest,
+    order: mantra_types::ReductionOrder,
+    threads: Option<usize>,
+    reference: Option<Reference>,
 ) -> Result<SelectionReport> {
     request.validate()?;
     let missing = |section: &str| {
@@ -106,18 +195,15 @@ pub fn run_selection(
     let anchor: Vec<f64> = bank.axes.iter().map(|axis| axis.base).collect();
     let full = dictionary.full();
     let recycled = Recycled::new(&dictionary, &surfaces, &support, &anchor, &full, order);
-    let labels: Vec<String> = dictionary
-        .columns(&full)
-        .iter()
-        .map(|c| {
-            let group = &dictionary.groups[c.group];
-            format!(
-                "{}:{}",
-                group.id, group.forms[c.form].coefficients[c.function]
-            )
-        })
-        .collect();
-    let reference = fit_reference(&recycled, labels, reference_request, threads)?;
+    let reference = match reference {
+        Some(reference) => reference,
+        None => fit_reference(
+            &recycled,
+            reference_labels(&dictionary),
+            reference_request,
+            threads,
+        )?,
+    };
     let folds = subject_folds(
         bank.subjects.len(),
         selection_request.folds,
@@ -180,5 +266,6 @@ pub fn run_selection(
         folds,
         selection,
         limitations: bank.limitations.clone(),
+        augmentation: Vec::new(),
     })
 }
