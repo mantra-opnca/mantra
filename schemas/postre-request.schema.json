@@ -1,0 +1,215 @@
+{
+  "$defs": {
+    "Augmentation": {
+      "additionalProperties": false,
+      "description": "Points appended to a parent bank: further training scrambles, keyed after the parent's, and\ndeclared target points (say, where a surface asked for augmentation).",
+      "properties": {
+        "points": {
+          "default": [],
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "scrambles": {
+          "default": 0,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "BankDesign": {
+      "description": "How the points other than the anchor are placed, in chart coordinates.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Scrambled Sobol' points through the normal quantile, scaled by the Cholesky factor of the\nbase fit's own coordinate covariance restricted to the axes, times `inflation`.",
+          "properties": {
+            "diagnostic_scrambles": {
+              "description": "Further scrambles held out of every surface's tuning, as diagnostics.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "inflation": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "sobol_covariance",
+              "type": "string"
+            },
+            "points_per_scramble": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "scrambles": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "points_per_scramble",
+            "scrambles",
+            "diagnostic_scrambles",
+            "inflation"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Scrambled Sobol' points mapped linearly onto a box of chart coordinates.",
+          "properties": {
+            "diagnostic_scrambles": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "sobol_box",
+              "type": "string"
+            },
+            "lower": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "points_per_scramble": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "scrambles": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "upper": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "points_per_scramble",
+            "scrambles",
+            "diagnostic_scrambles",
+            "lower",
+            "upper"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "BankRequest": {
+      "additionalProperties": false,
+      "description": "What a bank holds.",
+      "properties": {
+        "augmentation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Augmentation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Points appended to a parent bank (`mantra postre bank --parent`); requires a parent."
+        },
+        "axes": {
+          "description": "The population parameters whose chart coordinates are the bank's axes, each proved\nmu-referenced by the plan. Named, never inferred.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "cold_start_control_points": {
+          "default": 0,
+          "description": "How many of the first design points are evaluated a second time with no warm start, to\nshow that the base fit's modes only start the searches.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "conditional_hessian_flag_below": {
+          "default": 0.3,
+          "description": "A subject's conditional Hessian is flagged where a prior-whitened eigenvalue is below this\n(the conditional-Hessian audit's threshold, issue #271).",
+          "format": "double",
+          "type": "number"
+        },
+        "design": {
+          "$ref": "#/$defs/BankDesign"
+        },
+        "seed": {
+          "description": "The seed every scramble's key is derived from.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tolerances": {
+          "$ref": "#/$defs/BankTolerances",
+          "default": {
+            "anchor_abs": 1e-6,
+            "reconciliation_rel": 1e-12
+          }
+        }
+      },
+      "required": [
+        "axes",
+        "design",
+        "seed"
+      ],
+      "type": "object"
+    },
+    "BankTolerances": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_abs": {
+          "description": "The anchor's population objective against the base fit's, in nats.",
+          "format": "double",
+          "type": "number"
+        },
+        "reconciliation_rel": {
+          "description": "The canonical sum of a point's subject terms against its population objective, relative.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "anchor_abs",
+        "reconciliation_rel"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.postre-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bank": {
+      "$ref": "#/$defs/BankRequest"
+    },
+    "schema_version": {
+      "const": "mantra.postre-request/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "bank"
+  ],
+  "title": "MANTRA PostRe likelihood-surface request (research)",
+  "type": "object"
+}

@@ -24,6 +24,7 @@ pub mod model_cli;
 mod nca_cli;
 pub mod plot_cli;
 mod posterior_cli;
+pub mod postre_cli;
 pub mod preview;
 pub mod prior_cli;
 pub mod progress;
@@ -203,6 +204,7 @@ impl Command {
             Command::Project { action } => (action.name(), true),
             Command::Model { action } => (action.name(), true),
             Command::Frem { action } => (action.name(), true),
+            Command::Postre { action } => (action.name(), true),
             Command::Prior { action } => (action.name(), true),
             Command::Plot { action } => (action.name(), true),
             Command::Job { action } => (action.name(), true),
@@ -500,7 +502,7 @@ impl MarginalApproximationArgs {
 /// result is computed, never what is estimated. One struct, one `policy`, so `fit`,
 /// `screen-models` and `runtime_policy_of` resolve the same policy from the same flags.
 #[derive(Debug, Clone, clap::Args)]
-struct RuntimePolicyArgs {
+pub struct RuntimePolicyArgs {
     #[arg(long, default_value = "damped-newton", value_parser = clap::builder::PossibleValuesParser::new(model::EtaOptimizerMode::NAMES))]
     eta_optimizer: String,
     /// `auto` (issue #253) picks `implicit-adjoint` for a `generic_ode` model or a model with
@@ -2038,6 +2040,13 @@ enum Command {
         #[command(subcommand)]
         action: frem_cli::FremCommand,
     },
+    /// Likelihood-surface covariate identification (issue #318, `docs/postre.md`; research):
+    /// bank every subject's Laplace term at design points of a qualified base fit's population
+    /// locations, with Omega and Sigma held, and check a bank from its file.
+    Postre {
+        #[command(subcommand)]
+        action: postre_cli::PostreCommand,
+    },
     /// Population priors (issue #202, `docs/population-priors.md`): check a prior against a
     /// model, simulate what it implies for the data, and make one from an earlier fit. A fit reads
     /// one with `mantra fit --population-prior`.
@@ -2883,6 +2892,27 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             contract_schema::<mantra_api::causal_er::CausalErReport>(
                 mantra_api::causal_er::CAUSAL_ER_REPORT_SCHEMA,
                 "MANTRA causal exposure-response report",
+            )?,
+        ),
+        (
+            "postre-request.schema.json",
+            contract_schema::<mantra_api::postre::PostreRequest>(
+                mantra_api::postre::POSTRE_REQUEST_SCHEMA,
+                "MANTRA PostRe likelihood-surface request (research)",
+            )?,
+        ),
+        (
+            "postre-bank.schema.json",
+            contract_schema::<mantra_api::postre::SurfaceBank>(
+                mantra_api::postre::POSTRE_BANK_SCHEMA,
+                "MANTRA PostRe subject-surface bank (research)",
+            )?,
+        ),
+        (
+            "postre-bank-check.schema.json",
+            contract_schema::<mantra_api::postre::BankCheckReport>(
+                mantra_api::postre::POSTRE_BANK_CHECK_SCHEMA,
+                "MANTRA PostRe bank check (research)",
             )?,
         ),
         (
@@ -3841,7 +3871,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 101] = [
+        let cases: [(&str, &[&str]); 102] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4117,6 +4147,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "causal-er-report.schema.json",
                 &["validation/causal_er/fixtures/dose.report.json"],
+            ),
+            (
+                "postre-request.schema.json",
+                &["fixtures/postre/simple.request.json"],
             ),
             (
                 "mie-bioequivalence-request.schema.json",
@@ -7740,6 +7774,9 @@ fn run(
                 uncertainty,
                 output.as_deref(),
             )?;
+        }
+        Command::Postre { action } => {
+            return postre_cli::run(ctx, action, generic_ode_solver);
         }
         Command::CausalEr {
             runtime,

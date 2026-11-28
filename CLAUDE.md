@@ -1155,6 +1155,12 @@ crates/
                        `rtr_core` fits), Monte Carlo with common random numbers (`gcomp.rs`), positivity
                        (`positivity.rs`) and the bootstrap (`run.rs`); `mantra-reference`'s `causal_er.rs` is the
                        exact nested Gauss-Hermite oracle
+  mantra-postre        likelihood-surface covariate identification (#318, docs/postre.md, research): the request
+                       (`request.rs`) and the subject-surface bank (`bank.rs`: each subject's Laplace NLL at design
+                       points of a qualified fit's mu-referenced population locations, Omega/Sigma held, seeded
+                       from the fit's modes, every row a value or a named failure, append-only augmentation,
+                       `check_bank` from the file alone); `mantra postre bank|check`; never `LaplaceContinuous`
+                       (`SurfaceRecycledLaplaceContinuous`, `FrozenNuisanceLaplaceContinuous`)
   mantra-evidence      evidence analyses on fitted models (#237, docs/mie-bioequivalence.md): `mie_be`, model-
                        integrated-evidence bioequivalence of a 2x2 crossover, `mantra mie-be`: request/report,
                        role and effect-reach validation (`roles.rs`), paired counterfactual scenarios

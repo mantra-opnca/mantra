@@ -931,9 +931,9 @@
   },
   {
     "dir": "postre",
-    "evidence": "Issue #318 (research): the draft preregistered protocol for likelihood-surface covariate identification (`protocol.json`, frozen at Gate 1); docs/postre.md is the decision record. Bank, surface, reference and selection evidence arrive with their stages.",
-    "tier": "fixed record",
-    "runs": "Nothing yet: the protocol is a written record"
+    "evidence": "Issue #318 (research): the draft preregistered protocol for likelihood-surface covariate identification (`protocol.json`, frozen at Gate 1; docs/postre.md is the decision record) and the subject-surface bank: the same bit for bit at 1, 2 and 8 threads, every subject at every point a value or a named failure, the anchor reproducing the base fit, every point's canonical sum reconciling, a cold-start control, append-only augmentation and a check that fails on a tampered file.",
+    "tier": "tests",
+    "runs": "Tests every commit (`cargo test -p mantra-postre --test bank`)"
   },
   {
     "dir": "prior_moment_gaussian",

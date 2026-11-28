@@ -1,0 +1,647 @@
+{
+  "$defs": {
+    "BankAxis": {
+      "additionalProperties": false,
+      "description": "One bank axis: a population parameter's chart coordinate.",
+      "properties": {
+        "base": {
+          "description": "The base fit's value of the coordinate.",
+          "format": "double",
+          "type": "number"
+        },
+        "coordinate": {
+          "description": "The chart coordinate's label (`ln(CL)`, ...).",
+          "type": "string"
+        },
+        "effect": {
+          "description": "Its random effect.",
+          "type": "string"
+        },
+        "individual_parameter": {
+          "description": "The individual parameter whose population location it is.",
+          "type": "string"
+        },
+        "population": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "population",
+        "individual_parameter",
+        "effect",
+        "coordinate",
+        "base"
+      ],
+      "type": "object"
+    },
+    "BankChecks": {
+      "additionalProperties": false,
+      "description": "The checks every bank carries.",
+      "properties": {
+        "anchor_difference": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "anchor_objective": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "anchor_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "cold_start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColdStartControl"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fit_objective": {
+          "format": "double",
+          "type": "number"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "reconciliation_max_relative": {
+          "description": "The largest relative difference between a point's canonical sum of subject terms and its\npopulation objective.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reconciliation_tolerance": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "fit_objective",
+        "anchor_tolerance",
+        "reconciliation_tolerance",
+        "passed"
+      ],
+      "type": "object"
+    },
+    "BankCost": {
+      "additionalProperties": false,
+      "description": "What building the bank cost. Machine fields, outside the digest.",
+      "properties": {
+        "wall_seconds": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "wall_seconds"
+      ],
+      "type": "object"
+    },
+    "BankDesign": {
+      "description": "How the points other than the anchor are placed, in chart coordinates.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Scrambled Sobol' points through the normal quantile, scaled by the Cholesky factor of the\nbase fit's own coordinate covariance restricted to the axes, times `inflation`.",
+          "properties": {
+            "diagnostic_scrambles": {
+              "description": "Further scrambles held out of every surface's tuning, as diagnostics.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "inflation": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "sobol_covariance",
+              "type": "string"
+            },
+            "points_per_scramble": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "scrambles": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "points_per_scramble",
+            "scrambles",
+            "diagnostic_scrambles",
+            "inflation"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Scrambled Sobol' points mapped linearly onto a box of chart coordinates.",
+          "properties": {
+            "diagnostic_scrambles": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "sobol_box",
+              "type": "string"
+            },
+            "lower": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "points_per_scramble": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "scrambles": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "upper": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "points_per_scramble",
+            "scrambles",
+            "diagnostic_scrambles",
+            "lower",
+            "upper"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "BankPins": {
+      "additionalProperties": false,
+      "description": "What a bank is a bank of.",
+      "properties": {
+        "approximation": {
+          "type": "string"
+        },
+        "design_digest": {
+          "description": "The canonical SHA-256 of the request's bank section, augmentation removed.",
+          "type": "string"
+        },
+        "fit_digest": {
+          "description": "The canonical SHA-256 of the base fit result.",
+          "type": "string"
+        },
+        "fitted_package_semantic_hash": {
+          "description": "The semantic hash of the package with the base fit's estimates written in.",
+          "type": "string"
+        },
+        "population_fingerprint": {
+          "description": "The fingerprint of the compiled population (`mantra_data::scenario_fingerprint`).",
+          "type": "string"
+        },
+        "runtime_policy_digest": {
+          "description": "The canonical SHA-256 of the runtime policy with its thread and lane counts removed,\nwhich never change a value.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fitted_package_semantic_hash",
+        "population_fingerprint",
+        "fit_digest",
+        "runtime_policy_digest",
+        "design_digest",
+        "approximation"
+      ],
+      "type": "object"
+    },
+    "BankPoint": {
+      "additionalProperties": false,
+      "description": "One design point and every subject's term at it.",
+      "properties": {
+        "coordinates": {
+          "description": "Chart coordinates, one per axis.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "design_id": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failure": {
+          "description": "Why no subject could be evaluated here (the plan would not compile at this point, say);\nevery subject then counts as failed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "failures": {
+          "items": {
+            "$ref": "#/$defs/RowFailure"
+          },
+          "type": "array"
+        },
+        "flags": {
+          "items": {
+            "$ref": "#/$defs/RowFlag"
+          },
+          "type": "array"
+        },
+        "iterations": {
+          "description": "Mode-search iterations over every subject here.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "nll": {
+          "description": "Each subject's Laplace negative log-likelihood, in bank subject order; `null` for a failed\nsubject. The subject term is `D_i = 2 nll_i`.",
+          "items": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "population_objective": {
+          "description": "The population evaluator's own objective here, when every subject was evaluated.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "role": {
+          "$ref": "#/$defs/PointRole"
+        },
+        "scramble": {
+          "description": "The scramble (a Sobol' replicate key) the point is from; none for the anchor and declared\naugmentation points.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sequence_index": {
+          "description": "Its index in its scramble's sequence.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "stopped_short": {
+          "items": {
+            "$ref": "#/$defs/RowSearch"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "design_id",
+        "role",
+        "coordinates",
+        "nll",
+        "iterations"
+      ],
+      "type": "object"
+    },
+    "BankTotals": {
+      "additionalProperties": false,
+      "properties": {
+        "failed_points": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_rows": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "flagged_rows": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "points": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "stopped_short_rows": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject_evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "points",
+        "failed_points",
+        "subject_evaluations",
+        "failed_rows",
+        "stopped_short_rows",
+        "flagged_rows",
+        "iterations"
+      ],
+      "type": "object"
+    },
+    "ColdStartControl": {
+      "additionalProperties": false,
+      "description": "The first points evaluated again with no warm start.",
+      "properties": {
+        "max_nll_difference": {
+          "description": "The largest `|nll_seeded - nll_cold|` over the subjects both evaluated.",
+          "format": "double",
+          "type": "number"
+        },
+        "points": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status_disagreements": {
+          "description": "Subjects evaluated one way and failed the other.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "points",
+        "max_nll_difference",
+        "status_disagreements"
+      ],
+      "type": "object"
+    },
+    "PointRole": {
+      "oneOf": [
+        {
+          "const": "anchor",
+          "description": "The base fit's estimate: always design id 0.",
+          "type": "string"
+        },
+        {
+          "const": "core",
+          "description": "A training scramble's point.",
+          "type": "string"
+        },
+        {
+          "const": "diagnostic",
+          "description": "A diagnostic scramble's point, held out of every surface's tuning.",
+          "type": "string"
+        },
+        {
+          "const": "augmentation",
+          "description": "An appended point (`augmentation`).",
+          "type": "string"
+        }
+      ]
+    },
+    "RowFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "subject": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "subject",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "RowFlag": {
+      "additionalProperties": false,
+      "description": "A subject whose conditional Hessian the audit names at a point.",
+      "properties": {
+        "smallest_eigenvalue": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "subject": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "verdict": {
+          "description": "`nearly_singular`, `not_positive_definite` or `not_audited`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "verdict"
+      ],
+      "type": "object"
+    },
+    "RowSearch": {
+      "additionalProperties": false,
+      "description": "A subject whose search at a point did not end on its gradient criterion.",
+      "properties": {
+        "iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "description": "`unconverged` or `noise_floor`.",
+          "type": "string"
+        },
+        "subject": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "subject",
+        "iterations",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.postre-bank/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "axes": {
+      "items": {
+        "$ref": "#/$defs/BankAxis"
+      },
+      "type": "array"
+    },
+    "checks": {
+      "$ref": "#/$defs/BankChecks"
+    },
+    "cost": {
+      "$ref": "#/$defs/BankCost",
+      "default": {
+        "wall_seconds": 0.0
+      }
+    },
+    "design": {
+      "$ref": "#/$defs/BankDesign"
+    },
+    "digest": {
+      "description": "The canonical SHA-256 of this document with `digest` and `cost` removed.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "held_fixed_coordinates": {
+      "description": "Every free fixed-effect coordinate of the base fit, axes included, by label: what each\npoint holds where it does not move an axis.",
+      "items": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "type": "string"
+          },
+          {
+            "format": "double",
+            "type": "number"
+          }
+        ],
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "limitations": {
+      "description": "What is held at the base fit at every point, stated with every bank.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "maturity": {
+      "type": "string"
+    },
+    "parent": {
+      "description": "The parent bank's digest, for an augmented bank: its points are this bank's first points,\nunchanged.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "pins": {
+      "$ref": "#/$defs/BankPins"
+    },
+    "points": {
+      "items": {
+        "$ref": "#/$defs/BankPoint"
+      },
+      "type": "array"
+    },
+    "record_states": {
+      "additionalProperties": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "description": "Records by state over the population.",
+      "type": "object"
+    },
+    "scaling": {
+      "description": "The lower-triangular scaling of the covariance design (rows by axis), or the box's widths\non the diagonal.",
+      "items": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.postre-bank/v1alpha1"
+    },
+    "seed": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "subjects": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "totals": {
+      "$ref": "#/$defs/BankTotals"
+    }
+  },
+  "required": [
+    "schema_version",
+    "maturity",
+    "pins",
+    "axes",
+    "held_fixed_coordinates",
+    "limitations",
+    "subjects",
+    "record_states",
+    "design",
+    "seed",
+    "scaling",
+    "points",
+    "totals",
+    "checks"
+  ],
+  "title": "MANTRA PostRe subject-surface bank (research)",
+  "type": "object"
+}

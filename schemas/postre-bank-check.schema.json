@@ -1,0 +1,185 @@
+{
+  "$defs": {
+    "BankChecks": {
+      "additionalProperties": false,
+      "description": "The checks every bank carries.",
+      "properties": {
+        "anchor_difference": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "anchor_objective": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "anchor_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "cold_start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColdStartControl"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fit_objective": {
+          "format": "double",
+          "type": "number"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "reconciliation_max_relative": {
+          "description": "The largest relative difference between a point's canonical sum of subject terms and its\npopulation objective.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reconciliation_tolerance": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "fit_objective",
+        "anchor_tolerance",
+        "reconciliation_tolerance",
+        "passed"
+      ],
+      "type": "object"
+    },
+    "BankTotals": {
+      "additionalProperties": false,
+      "properties": {
+        "failed_points": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_rows": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "flagged_rows": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "points": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "stopped_short_rows": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject_evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "points",
+        "failed_points",
+        "subject_evaluations",
+        "failed_rows",
+        "stopped_short_rows",
+        "flagged_rows",
+        "iterations"
+      ],
+      "type": "object"
+    },
+    "ColdStartControl": {
+      "additionalProperties": false,
+      "description": "The first points evaluated again with no warm start.",
+      "properties": {
+        "max_nll_difference": {
+          "description": "The largest `|nll_seeded - nll_cold|` over the subjects both evaluated.",
+          "format": "double",
+          "type": "number"
+        },
+        "points": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status_disagreements": {
+          "description": "Subjects evaluated one way and failed the other.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "points",
+        "max_nll_difference",
+        "status_disagreements"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.postre-bank-check/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What `mantra postre check` finds in a bank file.",
+  "properties": {
+    "checks": {
+      "$ref": "#/$defs/BankChecks"
+    },
+    "digest_matches": {
+      "type": "boolean"
+    },
+    "passed": {
+      "type": "boolean"
+    },
+    "schema_version": {
+      "const": "mantra.postre-bank-check/v1alpha1"
+    },
+    "structure_problems": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "totals": {
+      "$ref": "#/$defs/BankTotals"
+    }
+  },
+  "required": [
+    "schema_version",
+    "digest_matches",
+    "structure_problems",
+    "checks",
+    "totals",
+    "passed"
+  ],
+  "title": "MANTRA PostRe bank check (research)",
+  "type": "object"
+}

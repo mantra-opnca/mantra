@@ -1,0 +1,1034 @@
+//! The subject-surface bank (`mantra.postre-bank/v1alpha1`, `docs/postre.md` section 5).
+//!
+//! Every design point is one plan with the bank's axes moved and everything else held at the base
+//! fit, evaluated through the production population evaluator with each subject's search seeded
+//! from its base-fit mode. A point never reads another point, so the bank is the same bit for bit
+//! at every thread count. Every `(design id, subject)` has exactly one entry: a value, a named
+//! failure, or a value whose search stopped short (kept and marked, never interpolated as if it
+//! had converged).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use mantra_data::{canonical_hash, scenario_fingerprint, SegmentedPopulation};
+use mantra_engine::prior_whitened_curvature::{single_level_block_curvatures, BlockAuditVerdict};
+use mantra_engine::{evaluate_population_with_cache, PopulationEvaluation, SubjectModeCache};
+use mantra_exec::reduce::Accumulator;
+use mantra_fit::FitResult;
+use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use mantra_types::{MantraError, Result, SubjectId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::request::{BankDesign, PostreRequest};
+use crate::MATURITY;
+
+pub const POSTRE_BANK_SCHEMA: &str = "mantra.postre-bank/v1alpha1";
+
+/// The approximation every subject term of this release is.
+pub const BANK_APPROXIMATION: &str = mantra_model::quadrature::LAPLACE_CONTINUOUS_NAME;
+
+/// What a bank is a bank of.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BankPins {
+    /// The semantic hash of the package with the base fit's estimates written in.
+    pub fitted_package_semantic_hash: String,
+    /// The fingerprint of the compiled population (`mantra_data::scenario_fingerprint`).
+    pub population_fingerprint: String,
+    /// The canonical SHA-256 of the base fit result.
+    pub fit_digest: String,
+    /// The canonical SHA-256 of the runtime policy with its thread and lane counts removed,
+    /// which never change a value.
+    pub runtime_policy_digest: String,
+    /// The canonical SHA-256 of the request's bank section, augmentation removed.
+    pub design_digest: String,
+    pub approximation: String,
+}
+
+/// One bank axis: a population parameter's chart coordinate.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BankAxis {
+    pub population: String,
+    /// The individual parameter whose population location it is.
+    pub individual_parameter: String,
+    /// Its random effect.
+    pub effect: String,
+    /// The chart coordinate's label (`ln(CL)`, ...).
+    pub coordinate: String,
+    /// The base fit's value of the coordinate.
+    pub base: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PointRole {
+    /// The base fit's estimate: always design id 0.
+    Anchor,
+    /// A training scramble's point.
+    Core,
+    /// A diagnostic scramble's point, held out of every surface's tuning.
+    Diagnostic,
+    /// An appended point (`augmentation`).
+    Augmentation,
+}
+
+/// A subject whose search at a point did not end on its gradient criterion.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RowSearch {
+    pub subject: usize,
+    pub iterations: usize,
+    /// `unconverged` or `noise_floor`.
+    pub status: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RowFailure {
+    pub subject: usize,
+    pub reason: String,
+}
+
+/// A subject whose conditional Hessian the audit names at a point.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RowFlag {
+    pub subject: usize,
+    /// `nearly_singular`, `not_positive_definite` or `not_audited`.
+    pub verdict: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub smallest_eigenvalue: Option<f64>,
+}
+
+/// One design point and every subject's term at it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BankPoint {
+    pub design_id: usize,
+    pub role: PointRole,
+    /// The scramble (a Sobol' replicate key) the point is from; none for the anchor and declared
+    /// augmentation points.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scramble: Option<usize>,
+    /// Its index in its scramble's sequence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sequence_index: Option<u64>,
+    /// Chart coordinates, one per axis.
+    pub coordinates: Vec<f64>,
+    /// Why no subject could be evaluated here (the plan would not compile at this point, say);
+    /// every subject then counts as failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<String>,
+    /// Each subject's Laplace negative log-likelihood, in bank subject order; `null` for a failed
+    /// subject. The subject term is `D_i = 2 nll_i`.
+    pub nll: Vec<Option<f64>>,
+    /// The population evaluator's own objective here, when every subject was evaluated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_objective: Option<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failures: Vec<RowFailure>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stopped_short: Vec<RowSearch>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub flags: Vec<RowFlag>,
+    /// Mode-search iterations over every subject here.
+    pub iterations: usize,
+}
+
+/// The checks every bank carries.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BankChecks {
+    pub fit_objective: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anchor_objective: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anchor_difference: Option<f64>,
+    pub anchor_tolerance: f64,
+    /// The largest relative difference between a point's canonical sum of subject terms and its
+    /// population objective.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reconciliation_max_relative: Option<f64>,
+    pub reconciliation_tolerance: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cold_start: Option<ColdStartControl>,
+    pub passed: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub problems: Vec<String>,
+}
+
+/// The first points evaluated again with no warm start.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ColdStartControl {
+    pub points: usize,
+    /// The largest `|nll_seeded - nll_cold|` over the subjects both evaluated.
+    pub max_nll_difference: f64,
+    /// Subjects evaluated one way and failed the other.
+    pub status_disagreements: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BankTotals {
+    pub points: usize,
+    pub failed_points: usize,
+    pub subject_evaluations: usize,
+    pub failed_rows: usize,
+    pub stopped_short_rows: usize,
+    pub flagged_rows: usize,
+    pub iterations: usize,
+}
+
+/// What building the bank cost. Machine fields, outside the digest.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BankCost {
+    pub wall_seconds: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SurfaceBank {
+    pub schema_version: String,
+    pub maturity: String,
+    pub pins: BankPins,
+    pub axes: Vec<BankAxis>,
+    /// Every free fixed-effect coordinate of the base fit, axes included, by label: what each
+    /// point holds where it does not move an axis.
+    pub held_fixed_coordinates: Vec<(String, f64)>,
+    /// What is held at the base fit at every point, stated with every bank.
+    pub limitations: Vec<String>,
+    pub subjects: Vec<String>,
+    /// Records by state over the population.
+    pub record_states: BTreeMap<String, usize>,
+    pub design: BankDesign,
+    pub seed: u64,
+    /// The lower-triangular scaling of the covariance design (rows by axis), or the box's widths
+    /// on the diagonal.
+    pub scaling: Vec<Vec<f64>>,
+    /// The parent bank's digest, for an augmented bank: its points are this bank's first points,
+    /// unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    pub points: Vec<BankPoint>,
+    pub totals: BankTotals,
+    pub checks: BankChecks,
+    /// The canonical SHA-256 of this document with `digest` and `cost` removed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub digest: Option<String>,
+    #[serde(default)]
+    pub cost: BankCost,
+}
+
+/// What a bank is built from.
+pub struct BankInputs<'a> {
+    /// The package the base fit was fitted from.
+    pub package: &'a ModelPackage,
+    pub fit: &'a FitResult,
+    pub population: &'a SegmentedPopulation,
+    pub policy: &'a RuntimePolicy,
+    /// The bank an augmentation appends to.
+    pub parent: Option<&'a SurfaceBank>,
+}
+
+/// The base plan, its axes and the base fit's modes.
+struct Base {
+    plan: ExecutableModelPlan,
+    free_ids: Vec<String>,
+    free_labels: Vec<String>,
+    free_coordinates: Vec<f64>,
+    axis_positions: Vec<usize>,
+    axes: Vec<BankAxis>,
+    seeds: SubjectModeCache,
+    fitted_hash: String,
+}
+
+fn refuse<T>(message: impl Into<String>) -> Result<T> {
+    Err(MantraError::Validation(message.into()))
+}
+
+/// The base fit must be a qualified single-level `LaplaceContinuous` fit with no prior.
+fn qualify(fit: &FitResult) -> Result<()> {
+    let mut problems = Vec::new();
+    if !fit.converged {
+        problems.push("it did not converge".to_string());
+    }
+    if fit.marginal_approximation.is_some() {
+        problems.push(format!(
+            "it optimized a declared approximation; a bank's subject terms are {BANK_APPROXIMATION}"
+        ));
+    }
+    if fit.population_prior.is_some() {
+        problems.push("it is a maximum a posteriori fit under a population prior".into());
+    }
+    if fit.conditional_hessian_audit.is_some() {
+        problems.push("its conditional-Hessian audit names a block (issue #271)".into());
+    }
+    if fit.population_evaluation.failed_subjects > 0 {
+        problems.push(format!(
+            "{} subject(s) failed at its estimate",
+            fit.population_evaluation.failed_subjects
+        ));
+    }
+    match &fit.uncertainty {
+        None => problems.push("it has no uncertainty report".into()),
+        Some(report) if !report.qualification.qualified => {
+            problems.push("its uncertainty report is not qualified".into())
+        }
+        Some(_) => {}
+    }
+    if problems.is_empty() {
+        Ok(())
+    } else {
+        refuse(format!(
+            "a bank needs a qualified base fit (docs/postre.md section 5): {}",
+            problems.join("; ")
+        ))
+    }
+}
+
+fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
+    let fit = inputs.fit;
+    qualify(fit)?;
+    mantra_fit::uncertainty::validate_fit_structure(
+        &inputs.package.scientific_model,
+        &fit.model,
+        fit.held.as_ref(),
+    )?;
+    let mut fitted = inputs.package.clone();
+    fitted.scientific_model = fit.model.clone();
+    let fitted_hash = fitted.semantic_hash()?;
+    let plan =
+        mantra_fit::uncertainty::compile_with_held(&fitted, fit.held.as_ref(), inputs.population)?;
+    let structure = mantra_engine::latent_structure(&plan, "mantra postre bank")?;
+    if structure != mantra_engine::LatentStructure::SingleLevel {
+        return refuse(format!(
+            "a bank reads single-level plans; this plan is {structure:?} (docs/postre.md \
+             section 5)"
+        ));
+    }
+    if plan.population_mixture.is_some() {
+        return refuse("a bank does not read a population mixture (docs/postre.md section 5)");
+    }
+    if plan.frem().is_some() {
+        return refuse("a bank does not read a FREM plan (docs/postre.md section 5)");
+    }
+    let free_ids: Vec<String> = plan
+        .free_fixed_parameter_ids()
+        .into_iter()
+        .map(|id| id.0)
+        .collect();
+    let free_labels = plan.free_fixed_coordinate_labels();
+    let free_coordinates = plan.free_fixed_coordinates();
+    let mut axis_positions = Vec::new();
+    let mut axes = Vec::new();
+    for axis in &request.bank.axes {
+        let Some(reference) = plan
+            .mu_reference
+            .referenced
+            .iter()
+            .find(|reference| reference.population.0 == *axis)
+        else {
+            let why = plan
+                .mu_reference
+                .not_referenced
+                .iter()
+                .map(|not| format!("{} ({:?})", not.parameter.0, not.reason))
+                .collect::<Vec<_>>()
+                .join(", ");
+            return refuse(format!(
+                "axis_not_population_location: `{axis}` is not proved the population location \
+                 of an individual parameter (mu-reference); parameters not mu-referenced: [{why}]"
+            ));
+        };
+        if plan.relation_of(&reference.population).is_some() {
+            return refuse(format!(
+                "axis_in_relation: `{axis}` is in a parameter relation (issue #98)"
+            ));
+        }
+        let Some(position) = free_ids.iter().position(|id| id == axis) else {
+            return refuse(format!(
+                "axis_held: `{axis}` is not a free fixed effect of the base fit"
+            ));
+        };
+        axis_positions.push(position);
+        axes.push(BankAxis {
+            population: axis.clone(),
+            individual_parameter: reference.parameter.0.clone(),
+            effect: reference.effect.0.clone(),
+            coordinate: free_labels[position].clone(),
+            base: free_coordinates[position],
+        });
+    }
+    let mut seeds = SubjectModeCache::new();
+    for subject in &fit.population_evaluation.subjects {
+        seeds.record(subject.subject.clone(), subject.eta.clone());
+    }
+    Ok(Base {
+        plan,
+        free_ids,
+        free_labels,
+        free_coordinates,
+        axis_positions,
+        axes,
+        seeds,
+        fitted_hash,
+    })
+}
+
+/// The covariance design's scaling: the Cholesky factor of the base fit's coordinate covariance
+/// restricted to the axes.
+fn covariance_scaling(fit: &FitResult, base: &Base) -> Result<Vec<Vec<f64>>> {
+    let report = fit
+        .uncertainty
+        .as_ref()
+        .expect("qualified fit has a report");
+    let summary = &report.coordinate_matrix_summary;
+    let Some(covariance) = &summary.covariance else {
+        return refuse("the base fit's uncertainty report has no coordinate covariance");
+    };
+    let mut indices = Vec::new();
+    for axis in &base.axes {
+        let Some(index) = summary
+            .parameters
+            .iter()
+            .position(|label| *label == axis.coordinate)
+        else {
+            return refuse(format!(
+                "the base fit's coordinate covariance has no entry `{}` (its entries: {:?})",
+                axis.coordinate, summary.parameters
+            ));
+        };
+        indices.push(index);
+    }
+    let restricted: Vec<Vec<f64>> = indices
+        .iter()
+        .map(|&i| indices.iter().map(|&j| covariance[i][j]).collect())
+        .collect();
+    mantra_model::cholesky(&restricted).map_err(|error| {
+        MantraError::Validation(format!(
+            "the base fit's covariance over the axes is not positive definite: {error}"
+        ))
+    })
+}
+
+/// A planned point before it is evaluated.
+#[derive(Clone)]
+struct Planned {
+    role: PointRole,
+    scramble: Option<usize>,
+    sequence_index: Option<u64>,
+    coordinates: Vec<f64>,
+}
+
+fn sobol_points(
+    design: &BankDesign,
+    seed: u64,
+    scramble_range: std::ops::Range<usize>,
+    training_scrambles: usize,
+    anchor: &[f64],
+    scaling: &[Vec<f64>],
+    role_override: Option<PointRole>,
+) -> Result<Vec<Planned>> {
+    let dims = anchor.len();
+    let per = design.points_per_scramble();
+    let mut points = Vec::new();
+    for scramble in scramble_range {
+        let sobol = mantra_engine::sobol::ScrambledSobol::new(dims, seed, scramble as u64, true)
+            .map_err(MantraError::Validation)?;
+        for index in 0..per as u64 {
+            let u = sobol.point(index);
+            let coordinates = match design {
+                BankDesign::SobolCovariance { inflation, .. } => {
+                    let normal: Vec<f64> = u
+                        .iter()
+                        .map(|p| mantra_engine::diagnostics::refined_standard_normal_quantile(*p))
+                        .collect();
+                    (0..dims)
+                        .map(|a| {
+                            let shift: f64 =
+                                (0..=a).map(|b| scaling[a][b] * normal[b]).sum::<f64>();
+                            anchor[a] + inflation * shift
+                        })
+                        .collect()
+                }
+                BankDesign::SobolBox { lower, upper, .. } => (0..dims)
+                    .map(|a| lower[a] + u[a] * (upper[a] - lower[a]))
+                    .collect(),
+            };
+            let role = role_override.unwrap_or(if scramble < training_scrambles {
+                PointRole::Core
+            } else {
+                PointRole::Diagnostic
+            });
+            points.push(Planned {
+                role,
+                scramble: Some(scramble),
+                sequence_index: Some(index),
+                coordinates,
+            });
+        }
+    }
+    Ok(points)
+}
+
+fn subject_index(subjects: &[SubjectId]) -> BTreeMap<&SubjectId, usize> {
+    subjects.iter().enumerate().map(|(i, s)| (s, i)).collect()
+}
+
+/// One point's evaluation, in bank subject order.
+/// What every point of one bank is evaluated against.
+struct PointContext<'a> {
+    base: &'a Base,
+    subjects: &'a [SubjectId],
+    population: &'a SegmentedPopulation,
+    policy: &'a RuntimePolicy,
+    flag_below: f64,
+}
+
+fn evaluate_point(
+    context: &PointContext<'_>,
+    planned: &Planned,
+    design_id: usize,
+    seeded: bool,
+) -> BankPoint {
+    let PointContext {
+        base,
+        subjects,
+        population,
+        policy,
+        flag_below,
+    } = *context;
+    let mut point = BankPoint {
+        design_id,
+        role: planned.role,
+        scramble: planned.scramble,
+        sequence_index: planned.sequence_index,
+        coordinates: planned.coordinates.clone(),
+        failure: None,
+        nll: vec![None; subjects.len()],
+        population_objective: None,
+        failures: Vec::new(),
+        stopped_short: Vec::new(),
+        flags: Vec::new(),
+        iterations: 0,
+    };
+    let mut coordinates = base.free_coordinates.clone();
+    for (axis, position) in base.axis_positions.iter().enumerate() {
+        coordinates[*position] = planned.coordinates[axis];
+    }
+    let evaluation = base
+        .plan
+        .with_free_fixed_coordinates(&coordinates)
+        .and_then(|plan| {
+            let cache = seeded.then_some(&base.seeds);
+            evaluate_population_with_cache(&plan, population, policy, cache)
+                .map(|evaluation| (plan, evaluation))
+        });
+    let (plan, evaluation) = match evaluation {
+        Ok(pair) => pair,
+        Err(error) => {
+            point.failure = Some(error.to_string());
+            point.failures = (0..subjects.len())
+                .map(|subject| RowFailure {
+                    subject,
+                    reason: "the point could not be evaluated".into(),
+                })
+                .collect();
+            return point;
+        }
+    };
+    fill_point(
+        &mut point,
+        &plan,
+        &evaluation,
+        subjects,
+        population,
+        policy,
+        flag_below,
+    );
+    point
+}
+
+fn fill_point(
+    point: &mut BankPoint,
+    plan: &ExecutableModelPlan,
+    evaluation: &PopulationEvaluation,
+    subjects: &[SubjectId],
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    flag_below: f64,
+) {
+    let index = subject_index(subjects);
+    for subject in &evaluation.subjects {
+        let i = index[&subject.subject];
+        point.nll[i] = Some(subject.laplace_nll);
+        point.iterations += subject.iterations;
+        if !subject.converged || subject.stopped_at_noise_floor {
+            point.stopped_short.push(RowSearch {
+                subject: i,
+                iterations: subject.iterations,
+                status: if subject.converged {
+                    "noise_floor".into()
+                } else {
+                    "unconverged".into()
+                },
+            });
+        }
+    }
+    for failure in &evaluation.failures {
+        point.failures.push(RowFailure {
+            subject: index[&failure.subject],
+            reason: failure.message.clone(),
+        });
+    }
+    // A subject the evaluator neither evaluated nor named is a failure too.
+    let named: BTreeSet<usize> = point
+        .failures
+        .iter()
+        .map(|failure| failure.subject)
+        .collect();
+    for (i, value) in point.nll.iter().enumerate() {
+        if value.is_none() && !named.contains(&i) {
+            point.failures.push(RowFailure {
+                subject: i,
+                reason: "the evaluation did not report this subject".into(),
+            });
+        }
+    }
+    point.failures.sort_by_key(|failure| failure.subject);
+    point.stopped_short.sort_by_key(|row| row.subject);
+    if point.failures.is_empty() {
+        point.population_objective = evaluation.objective;
+    }
+    for block in single_level_block_curvatures(plan, population, policy, evaluation) {
+        let Some(&i) = index.get(&SubjectId(block.block.clone())) else {
+            continue;
+        };
+        let (verdict, smallest) = match block.verdict(flag_below) {
+            BlockAuditVerdict::Clear(_) => continue,
+            BlockAuditVerdict::NearlySingular(curvature) => (
+                "nearly_singular",
+                curvature.curvature.eigenvalues.first().copied(),
+            ),
+            BlockAuditVerdict::NotPositiveDefinite(_) => ("not_positive_definite", None),
+            BlockAuditVerdict::NotAudited { .. } => ("not_audited", None),
+        };
+        point.flags.push(RowFlag {
+            subject: i,
+            verdict: verdict.into(),
+            smallest_eigenvalue: smallest,
+        });
+    }
+    point.flags.sort_by_key(|flag| flag.subject);
+}
+
+fn policy_digest(policy: &RuntimePolicy) -> Result<String> {
+    let mut stripped = policy.clone();
+    stripped.num_threads = None;
+    stripped.lanes = None;
+    canonical_hash(&stripped)
+}
+
+/// The canonical digest of a bank: the document with `digest` and `cost` removed.
+pub fn bank_digest(bank: &SurfaceBank) -> Result<String> {
+    let mut stripped = bank.clone();
+    stripped.digest = None;
+    stripped.cost = BankCost::default();
+    canonical_hash(&stripped)
+}
+
+/// The canonical sum of a point's subject terms, in bank subject order, as the evaluator sums
+/// them.
+fn canonical_sum(point: &BankPoint, policy: &RuntimePolicy) -> Option<f64> {
+    let mut accumulator = Accumulator::scalar(policy.execution.reduction());
+    for value in &point.nll {
+        accumulator.add(&(*value)?);
+    }
+    Some(accumulator.finish())
+}
+
+/// Builds a bank (or appends to `inputs.parent`) under `request`.
+pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<SurfaceBank> {
+    request.validate()?;
+    let started = std::time::Instant::now();
+    let bank_request = &request.bank;
+    let base = base(inputs, request)?;
+    let fit = inputs.fit;
+    // A failed subject stays in the bank as a named failure, never aborts the point.
+    let mut policy = inputs.policy.clone();
+    policy.capture_subject_failures = true;
+    let subjects: Vec<SubjectId> = {
+        let mut ids: Vec<SubjectId> = inputs
+            .population
+            .subjects
+            .iter()
+            .map(|subject| subject.subject.clone())
+            .collect();
+        ids.sort();
+        ids
+    };
+    let anchor: Vec<f64> = base.axes.iter().map(|axis| axis.base).collect();
+    let scaling = match &bank_request.design {
+        BankDesign::SobolCovariance { .. } => covariance_scaling(fit, &base)?,
+        BankDesign::SobolBox { lower, upper, .. } => (0..anchor.len())
+            .map(|a| {
+                (0..anchor.len())
+                    .map(|b| if a == b { upper[a] - lower[a] } else { 0.0 })
+                    .collect()
+            })
+            .collect(),
+    };
+    let mut design_request = bank_request.clone();
+    design_request.augmentation = None;
+    let pins = BankPins {
+        fitted_package_semantic_hash: base.fitted_hash.clone(),
+        population_fingerprint: scenario_fingerprint(inputs.population)?,
+        fit_digest: canonical_hash(fit)?,
+        runtime_policy_digest: policy_digest(inputs.policy)?,
+        design_digest: canonical_hash(&design_request)?,
+        approximation: BANK_APPROXIMATION.into(),
+    };
+    let (training, diagnostic) = bank_request.design.scrambles();
+    let (mut points, planned): (Vec<BankPoint>, Vec<Planned>) = match inputs.parent {
+        None => {
+            if bank_request.augmentation.is_some() {
+                return refuse("an augmentation needs a parent bank (`--parent`)");
+            }
+            let mut planned = vec![Planned {
+                role: PointRole::Anchor,
+                scramble: None,
+                sequence_index: None,
+                coordinates: anchor.clone(),
+            }];
+            planned.extend(sobol_points(
+                &bank_request.design,
+                bank_request.seed,
+                0..training + diagnostic,
+                training,
+                &anchor,
+                &scaling,
+                None,
+            )?);
+            (Vec::new(), planned)
+        }
+        Some(parent) => {
+            if parent.pins != pins {
+                return refuse(
+                    "an augmentation appends to a bank of the same fitted package, population, \
+                     fit, runtime policy and design; the parent's pins differ",
+                );
+            }
+            if parent.digest.as_deref() != Some(bank_digest(parent)?.as_str()) {
+                return refuse("the parent bank's digest does not match its content");
+            }
+            let Some(augmentation) = &bank_request.augmentation else {
+                return refuse("a bank with a parent needs an `augmentation`");
+            };
+            let first_scramble = parent
+                .points
+                .iter()
+                .filter_map(|point| point.scramble)
+                .max()
+                .map_or(0, |max| max + 1);
+            let mut planned = sobol_points(
+                &bank_request.design,
+                bank_request.seed,
+                first_scramble..first_scramble + augmentation.scrambles,
+                usize::MAX,
+                &anchor,
+                &scaling,
+                Some(PointRole::Augmentation),
+            )?;
+            planned.extend(augmentation.points.iter().map(|coordinates| Planned {
+                role: PointRole::Augmentation,
+                scramble: None,
+                sequence_index: None,
+                coordinates: coordinates.clone(),
+            }));
+            (parent.points.clone(), planned)
+        }
+    };
+    let first_id = points.len();
+    let context = PointContext {
+        base: &base,
+        subjects: &subjects,
+        population: inputs.population,
+        policy: &policy,
+        flag_below: bank_request.conditional_hessian_flag_below,
+    };
+    let evaluated = mantra_exec::map_outer(
+        mantra_exec::Axis::Point,
+        policy.num_threads,
+        planned.len(),
+        |k| evaluate_point(&context, &planned[k], first_id + k, true),
+    )?;
+    points.extend(evaluated);
+
+    // Cold-start control: the first points again with no seed.
+    let cold_count = bank_request.cold_start_control_points.min(planned.len());
+    let cold_start = if cold_count > 0 {
+        let cold = mantra_exec::map_outer(
+            mantra_exec::Axis::Point,
+            policy.num_threads,
+            cold_count,
+            |k| evaluate_point(&context, &planned[k], first_id + k, false),
+        )?;
+        let mut max_difference = 0.0_f64;
+        let mut disagreements = 0;
+        for (seeded, cold) in points[first_id..first_id + cold_count].iter().zip(&cold) {
+            for (a, b) in seeded.nll.iter().zip(&cold.nll) {
+                match (a, b) {
+                    (Some(a), Some(b)) => max_difference = max_difference.max((a - b).abs()),
+                    (None, None) => {}
+                    _ => disagreements += 1,
+                }
+            }
+        }
+        Some(ColdStartControl {
+            points: cold_count,
+            max_nll_difference: max_difference,
+            status_disagreements: disagreements,
+        })
+    } else {
+        None
+    };
+
+    let mut record_states = BTreeMap::new();
+    for subject in &fit.population_evaluation.subjects {
+        for prediction in &subject.predictions {
+            let state = serde_json::to_value(prediction.record_state)
+                .ok()
+                .and_then(|value| {
+                    value.as_str().map(str::to_owned).or_else(|| {
+                        value
+                            .get("kind")
+                            .and_then(|k| k.as_str())
+                            .map(str::to_owned)
+                    })
+                })
+                .unwrap_or_else(|| "unknown".into());
+            *record_states.entry(state).or_insert(0) += 1;
+        }
+    }
+    let mut bank = SurfaceBank {
+        schema_version: POSTRE_BANK_SCHEMA.into(),
+        maturity: MATURITY.into(),
+        pins,
+        axes: base.axes.clone(),
+        held_fixed_coordinates: base
+            .free_labels
+            .iter()
+            .cloned()
+            .zip(base.free_coordinates.iter().copied())
+            .collect(),
+        limitations: vec![
+            "Omega, Sigma and every fixed effect that is not an axis are held at the base fit at \
+             every point: a candidate's reduced unexplained variability is not represented \
+             (docs/postre.md section 4)."
+                .into(),
+            format!(
+                "Each subject term is {BANK_APPROXIMATION} at the point; a sum of them is the \
+                 base model's Laplace objective with only the axes moved."
+            ),
+        ],
+        subjects: subjects.iter().map(|subject| subject.0.clone()).collect(),
+        record_states,
+        design: bank_request.design.clone(),
+        seed: bank_request.seed,
+        scaling,
+        parent: inputs.parent.and_then(|parent| parent.digest.clone()),
+        points,
+        totals: BankTotals::default(),
+        checks: BankChecks {
+            fit_objective: fit.objective,
+            anchor_objective: None,
+            anchor_difference: None,
+            anchor_tolerance: bank_request.tolerances.anchor_abs,
+            reconciliation_max_relative: None,
+            reconciliation_tolerance: bank_request.tolerances.reconciliation_rel,
+            cold_start,
+            passed: false,
+            problems: Vec::new(),
+        },
+        digest: None,
+        cost: BankCost::default(),
+    };
+    let _ = &base.free_ids;
+    bank.totals = totals(&bank);
+    bank.checks = checks(&bank, &policy);
+    bank.digest = Some(bank_digest(&bank)?);
+    bank.cost.wall_seconds = started.elapsed().as_secs_f64();
+    Ok(bank)
+}
+
+fn totals(bank: &SurfaceBank) -> BankTotals {
+    let mut totals = BankTotals {
+        points: bank.points.len(),
+        ..BankTotals::default()
+    };
+    for point in &bank.points {
+        totals.failed_points += usize::from(point.failure.is_some());
+        totals.subject_evaluations += bank.subjects.len();
+        totals.failed_rows += point.failures.len();
+        totals.stopped_short_rows += point.stopped_short.len();
+        totals.flagged_rows += point.flags.len();
+        totals.iterations += point.iterations;
+    }
+    totals
+}
+
+/// Rebuilds a bank's checks from its points alone.
+fn checks(bank: &SurfaceBank, policy: &RuntimePolicy) -> BankChecks {
+    let mut checks = bank.checks.clone();
+    checks.problems.clear();
+    let anchor = bank
+        .points
+        .first()
+        .filter(|point| point.role == PointRole::Anchor);
+    checks.anchor_objective = anchor.and_then(|point| point.population_objective);
+    checks.anchor_difference = checks
+        .anchor_objective
+        .map(|objective| objective - checks.fit_objective);
+    match checks.anchor_difference {
+        None => checks
+            .problems
+            .push("the anchor has no population objective".into()),
+        Some(difference) if difference.abs() > checks.anchor_tolerance => {
+            checks.problems.push(format!(
+                "the anchor's objective differs from the base fit's by {difference:e} nats, \
+                 beyond {:e}",
+                checks.anchor_tolerance
+            ))
+        }
+        Some(_) => {}
+    }
+    let mut worst: Option<f64> = None;
+    for point in &bank.points {
+        let (Some(objective), Some(sum)) =
+            (point.population_objective, canonical_sum(point, policy))
+        else {
+            continue;
+        };
+        let relative = (sum - objective).abs() / objective.abs().max(1.0);
+        worst = Some(worst.map_or(relative, |w: f64| w.max(relative)));
+    }
+    checks.reconciliation_max_relative = worst;
+    if worst.is_some_and(|w| w > checks.reconciliation_tolerance) {
+        checks.problems.push(format!(
+            "a point's canonical sum of subject terms differs from its population objective by \
+             {:e} relative, beyond {:e}",
+            worst.unwrap(),
+            checks.reconciliation_tolerance
+        ));
+    }
+    if let Some(cold) = &checks.cold_start {
+        if cold.status_disagreements > 0 {
+            checks.problems.push(format!(
+                "{} subject(s) were evaluated with a warm start and failed without one, or the \
+                 reverse",
+                cold.status_disagreements
+            ));
+        }
+    }
+    checks.passed = checks.problems.is_empty();
+    checks
+}
+
+/// What `mantra postre check` finds in a bank file.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BankCheckReport {
+    pub schema_version: String,
+    pub digest_matches: bool,
+    pub structure_problems: Vec<String>,
+    pub checks: BankChecks,
+    pub totals: BankTotals,
+    pub passed: bool,
+}
+
+pub const POSTRE_BANK_CHECK_SCHEMA: &str = "mantra.postre-bank-check/v1alpha1";
+
+/// Re-derives every check of a bank from its file: the digest, one entry per `(design id,
+/// subject)`, contiguous design ids from an anchor, the totals, the anchor and reconciliation
+/// checks, and, with `parent`, that the parent's points are this bank's first points unchanged.
+pub fn check_bank(
+    bank: &SurfaceBank,
+    parent: Option<&SurfaceBank>,
+    policy: &RuntimePolicy,
+) -> Result<BankCheckReport> {
+    let mut problems = Vec::new();
+    if bank.schema_version != POSTRE_BANK_SCHEMA {
+        problems.push(format!(
+            "schema {} is not {POSTRE_BANK_SCHEMA}",
+            bank.schema_version
+        ));
+    }
+    let digest_matches = bank.digest.as_deref() == Some(bank_digest(bank)?.as_str());
+    if !digest_matches {
+        problems.push("the digest does not match the content".into());
+    }
+    match bank.points.first() {
+        Some(point) if point.role == PointRole::Anchor => {
+            let base: Vec<f64> = bank.axes.iter().map(|axis| axis.base).collect();
+            if point.coordinates != base {
+                problems.push("the anchor is not at the axes' base values".into());
+            }
+        }
+        _ => problems.push("design id 0 is not the anchor".into()),
+    }
+    for (k, point) in bank.points.iter().enumerate() {
+        if point.design_id != k {
+            problems.push(format!("design ids are not contiguous at position {k}"));
+        }
+        if point.coordinates.len() != bank.axes.len() {
+            problems.push(format!("point {k} has the wrong dimension"));
+        }
+        if point.nll.len() != bank.subjects.len() {
+            problems.push(format!("point {k} does not have one entry per subject"));
+            continue;
+        }
+        let failed: BTreeSet<usize> = point.failures.iter().map(|f| f.subject).collect();
+        if failed.len() != point.failures.len() {
+            problems.push(format!("point {k} names a failed subject twice"));
+        }
+        for (i, value) in point.nll.iter().enumerate() {
+            match (value, failed.contains(&i)) {
+                (Some(v), false) if v.is_finite() => {}
+                (None, true) => {}
+                _ => problems.push(format!(
+                    "point {k}, subject {i}: not exactly one of a finite value or a named failure"
+                )),
+            }
+        }
+    }
+    if let Some(parent) = parent {
+        if bank.parent.as_deref() != parent.digest.as_deref() {
+            problems.push("the bank does not name this parent".into());
+        }
+        if bank.points.len() < parent.points.len()
+            || bank.points[..parent.points.len()] != parent.points[..]
+        {
+            problems.push("the parent's points are not this bank's first points unchanged".into());
+        }
+    }
+    let totals = totals(bank);
+    if totals != bank.totals {
+        problems.push("the recorded totals are not the points' totals".into());
+    }
+    let checks = checks(bank, policy);
+    if checks != bank.checks {
+        problems.push("the recorded checks are not what the points give".into());
+    }
+    let passed = problems.is_empty() && checks.passed;
+    Ok(BankCheckReport {
+        schema_version: POSTRE_BANK_CHECK_SCHEMA.into(),
+        digest_matches,
+        structure_problems: problems,
+        checks,
+        totals,
+        passed,
+    })
+}

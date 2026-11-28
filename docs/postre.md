@@ -12,6 +12,33 @@ bank builder, and an assessment project with a PMX-CovEval runner) and their spe
 assessment protocol. Those projects are design inputs. Nothing they computed is evidence for the
 native workflow, and no number from them is reused as a reference.
 
+## Commands
+
+```sh
+mantra fit model.json events.json --output base-fit.json
+mantra postre bank model.json events.json --fit-result base-fit.json \
+    --request postre.json --output bank.json [--parent parent-bank.json]
+mantra postre check bank.json [--parent parent-bank.json]
+```
+
+In R, `mantra_postre_bank()` and `mantra_postre_check()`. `fixtures/postre/simple.request.json`
+is a request. The stages after the bank (surfaces, references, projection, refits) are added to
+this page as they land.
+
+**The bank** (`mantra.postre-bank/v1alpha1`) records, per design point:
+
+- the axes' chart coordinates;
+- each subject's Laplace negative log-likelihood (the term is `D_i = 2 nll_i`), or `null` with a
+  named failure;
+- the subjects whose search stopped short;
+- the subjects the conditional-Hessian audit flags;
+- the population evaluator's own objective where every subject was evaluated.
+
+The bank's checks (anchor reproduction, reconciliation of every point's canonical sum, the
+cold-start control) are recomputed from the file by `mantra postre check`. That command also
+checks the digest, one entry per design point and subject, and an augmented bank's parent prefix.
+The digest leaves out only `cost`, which holds machine fields.
+
 ## 1. The question
 
 Can covariate–parameter relations be identified from **subject-level likelihood surfaces** banked

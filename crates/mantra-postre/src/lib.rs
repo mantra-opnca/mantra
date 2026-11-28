@@ -1,0 +1,26 @@
+//! Likelihood-surface covariate identification (issue #318, `docs/postre.md`; maturity:
+//! research).
+//!
+//! A **bank** records each subject's Laplace term `D_i(z) = 2 NLL_i(z; Omega_0, Sigma_0)` at
+//! design points `z` of the population locations a base fit's plan proves are mu-referenced,
+//! with Omega, Sigma and every other parameter held at the base fit. Surfaces fitted to the bank
+//! give the recycled objective [`SURFACE_RECYCLED_OBJECTIVE`], which is never
+//! `LaplaceContinuous`: interpolation and frozen nuisance parameters change the target. The
+//! request, the bank and every report are separate artifacts from the model package, the data
+//! binding and the runtime policy.
+
+pub mod bank;
+pub mod request;
+
+pub use bank::*;
+pub use request::*;
+
+/// The recycled objective: half the sum of each subject's fitted surface at its mapped location.
+pub const SURFACE_RECYCLED_OBJECTIVE: &str = "SurfaceRecycledLaplaceContinuous";
+
+/// The same sum evaluated exactly, each subject at its own mapped location, through the
+/// production evaluator with Omega and Sigma held at the base fit.
+pub const FROZEN_NUISANCE_OBJECTIVE: &str = "FrozenNuisanceLaplaceContinuous";
+
+/// The maturity every artifact of this crate declares.
+pub const MATURITY: &str = "research";

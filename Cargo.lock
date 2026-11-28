@@ -1739,6 +1739,7 @@ dependencies = [
  "mantra-model",
  "mantra-plot",
  "mantra-plot-render",
+ "mantra-postre",
  "mantra-predictive-check",
  "mantra-project",
  "mantra-screening",
@@ -2103,6 +2104,22 @@ dependencies = [
  "serde_json",
  "serde_json_canonicalizer",
  "sha2",
+]
+
+[[package]]
+name = "mantra-postre"
+version = "0.1.0"
+dependencies = [
+ "mantra-data",
+ "mantra-engine",
+ "mantra-exec",
+ "mantra-fit",
+ "mantra-model",
+ "mantra-reference",
+ "mantra-types",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
