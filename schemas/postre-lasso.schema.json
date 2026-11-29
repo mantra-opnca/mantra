@@ -1,0 +1,289 @@
+{
+  "$defs": {
+    "CoefficientScale": {
+      "description": "The unit a reference arm's prior scales are declared in: per unit of each coefficient's function\n(the default), or per standard deviation of its column over the bank's subjects, so that a prior\nmeans the same for a covariate recorded in mL/min as for one in mg/dL. The columns are covariate\nvalues only, never an outcome.",
+      "enum": [
+        "per_unit",
+        "per_column_sd"
+      ],
+      "type": "string"
+    },
+    "LambdaRule": {
+      "description": "How the LASSO's penalty is chosen from its cross-validated scores.",
+      "oneOf": [
+        {
+          "const": "min",
+          "description": "The penalty with the lowest held-out score.",
+          "type": "string"
+        },
+        {
+          "const": "one_se",
+          "description": "The largest penalty whose held-out score is within the standard error of its paired,\nsubject-by-subject difference from the lowest.",
+          "type": "string"
+        }
+      ]
+    },
+    "LassoPathEntry": {
+      "additionalProperties": false,
+      "description": "One penalty of the path: the solution on every subject, and its cross-validated score.",
+      "properties": {
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "held_out_difference_se": {
+          "description": "The standard error of the paired, subject-by-subject difference from the lowest score.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "held_out_failures": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "held_out_score": {
+          "description": "The held-out subjects' summed surface values under each fold's solution.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lambda": {
+          "format": "double",
+          "type": "number"
+        },
+        "point": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LassoPoint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "lambda"
+      ],
+      "type": "object"
+    },
+    "LassoPoint": {
+      "additionalProperties": false,
+      "description": "The penalized objective's solution at one penalty.",
+      "properties": {
+        "active_groups": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "coefficients": {
+          "description": "The coefficients of the full structure's columns (zero where a group is out).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lambda": {
+          "format": "double",
+          "type": "number"
+        },
+        "penalty": {
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "description": "`SurfaceRecycledLaplaceContinuous` and the penalty there.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lambda",
+        "coefficients",
+        "active_groups",
+        "value",
+        "penalty",
+        "iterations"
+      ],
+      "type": "object"
+    },
+    "LassoRequest": {
+      "additionalProperties": false,
+      "description": "Recycled group LASSO (`mantra postre lasso`).",
+      "properties": {
+        "coefficient_scale": {
+          "$ref": "#/$defs/CoefficientScale",
+          "default": "per_column_sd",
+          "description": "The unit each coefficient is penalized in (default: its column's standard deviation)."
+        },
+        "fold_seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "folds": {
+          "default": 5,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lambdas": {
+          "default": 30,
+          "description": "Penalties on the grid, from the smallest that keeps every penalized group out down to\n`min_ratio` of it, equally spaced in their logarithm.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_iterations": {
+          "default": 100,
+          "description": "Proximal Newton iterations per penalty.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min_ratio": {
+          "default": 0.001,
+          "format": "double",
+          "type": "number"
+        },
+        "rule": {
+          "$ref": "#/$defs/LambdaRule",
+          "default": "one_se"
+        }
+      },
+      "required": [
+        "fold_seed"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.postre-lasso/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bank_digest": {
+      "type": "string"
+    },
+    "coefficient_labels": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "failure": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "folds": {
+      "items": {
+        "items": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "lambda_chosen": {
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "lambda_max": {
+      "format": "double",
+      "type": "number"
+    },
+    "lambda_min": {
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "maturity": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "objective": {
+      "type": "string"
+    },
+    "path": {
+      "items": {
+        "$ref": "#/$defs/LassoPathEntry"
+      },
+      "type": "array"
+    },
+    "request": {
+      "$ref": "#/$defs/LassoRequest"
+    },
+    "schema_version": {
+      "const": "mantra.postre-lasso/v1alpha1"
+    },
+    "selected": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "selected_groups": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "units": {
+      "description": "Each coefficient's unit `u_k`: the penalty reads `u_k beta_k`.",
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": "array"
+    },
+    "unpenalized": {
+      "description": "The groups no penalty reaches (forced).",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "maturity",
+    "bank_digest",
+    "objective",
+    "request",
+    "coefficient_labels",
+    "units",
+    "unpenalized",
+    "lambda_max",
+    "path",
+    "folds",
+    "selected_groups",
+    "note"
+  ],
+  "title": "MANTRA PostRe recycled group LASSO (research)",
+  "type": "object"
+}

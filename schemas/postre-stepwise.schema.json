@@ -1,0 +1,233 @@
+{
+  "$defs": {
+    "RecycledFit": {
+      "additionalProperties": false,
+      "description": "One structure's coefficients fitted on the recycled objective, with no prior.",
+      "properties": {
+        "coefficients": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "stop": {
+          "description": "The trust region's stop, and the Newton decrement where it named another stop than\nconvergence.",
+          "type": "string"
+        },
+        "value": {
+          "description": "`SurfaceRecycledLaplaceContinuous` at the coefficients.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coefficients",
+        "value",
+        "stop"
+      ],
+      "type": "object"
+    },
+    "StepwiseCandidate": {
+      "additionalProperties": false,
+      "description": "One structure a step tried.",
+      "properties": {
+        "change": {
+          "description": "The group added or removed, with its form (`CL_i~WT:linear`).",
+          "type": "string"
+        },
+        "delta_ofv": {
+          "description": "The decrease (forward) or increase (backward) in `2 x` the recycled objective.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "df": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "structure": {
+          "type": "string"
+        },
+        "threshold": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "change",
+        "structure",
+        "df",
+        "threshold"
+      ],
+      "type": "object"
+    },
+    "StepwiseRequest": {
+      "additionalProperties": false,
+      "description": "Recycled stepwise selection (`mantra postre stepwise`).",
+      "properties": {
+        "backward_alpha": {
+          "default": 0.01,
+          "description": "A group is removed where the increase is below the chi-square quantile at `1 - alpha`.",
+          "format": "double",
+          "type": "number"
+        },
+        "forward_alpha": {
+          "default": 0.05,
+          "description": "A group is added where the decrease is above the chi-square quantile at `1 - alpha` on\nthe degrees of freedom it adds.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_iterations": {
+          "default": 200,
+          "description": "The trust region's iteration budget per structure fit.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "StepwiseStep": {
+      "additionalProperties": false,
+      "description": "One step: the structure it started from, everything it tried and what it chose.",
+      "properties": {
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/StepwiseCandidate"
+          },
+          "type": "array"
+        },
+        "chosen": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "from": {
+          "type": "string"
+        },
+        "phase": {
+          "description": "`forward` or `backward`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "phase",
+        "from",
+        "candidates"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.postre-stepwise/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bank_digest": {
+      "type": "string"
+    },
+    "coefficient_labels": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "failed_fits": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "failure": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "fit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecycledFit"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fits": {
+      "description": "Distinct structures fitted, and how many of them have no fit.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "maturity": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "objective": {
+      "type": "string"
+    },
+    "request": {
+      "$ref": "#/$defs/StepwiseRequest"
+    },
+    "schema_version": {
+      "const": "mantra.postre-stepwise/v1alpha1"
+    },
+    "selected": {
+      "description": "The structure the steps ended at; none where the starting structure has no fit.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "selected_groups": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "selected_structure": {
+      "items": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/$defs/StepwiseStep"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "maturity",
+    "bank_digest",
+    "objective",
+    "request",
+    "steps",
+    "selected_groups",
+    "coefficient_labels",
+    "fits",
+    "failed_fits",
+    "note"
+  ],
+  "title": "MANTRA PostRe recycled stepwise selection (research)",
+  "type": "object"
+}

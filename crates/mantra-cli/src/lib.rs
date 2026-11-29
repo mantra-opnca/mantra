@@ -2923,6 +2923,20 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "postre-stepwise.schema.json",
+            contract_schema::<mantra_api::postre::methods::StepwiseReport>(
+                mantra_api::postre::methods::POSTRE_STEPWISE_SCHEMA,
+                "MANTRA PostRe recycled stepwise selection (research)",
+            )?,
+        ),
+        (
+            "postre-lasso.schema.json",
+            contract_schema::<mantra_api::postre::methods::LassoReport>(
+                mantra_api::postre::methods::POSTRE_LASSO_SCHEMA,
+                "MANTRA PostRe recycled group LASSO (research)",
+            )?,
+        ),
+        (
             "postre-refit.schema.json",
             contract_schema::<mantra_api::postre::refit::RefitReport>(
                 mantra_api::postre::refit::POSTRE_REFIT_SCHEMA,
@@ -4171,7 +4185,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             ),
             (
                 "postre-request.schema.json",
-                &["fixtures/postre/simple.request.json"],
+                &[
+                    "fixtures/postre/simple.request.json",
+                    "fixtures/postre/simple.methods.request.json",
+                ],
             ),
             (
                 "postre-bank.schema.json",

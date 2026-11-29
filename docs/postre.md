@@ -22,12 +22,17 @@ mantra postre check bank.json [--parent parent-bank.json]
 mantra postre surface bank.json --request postre.json --output surface-report.json
 mantra postre select model.json events.json --fit-result base-fit.json --bank bank.json \
     --request postre.json [--bank-output extended-bank.json] --output selection.json
+mantra postre stepwise model.json events.json --fit-result base-fit.json --bank bank.json \
+    --request postre.json --output stepwise.json
+mantra postre lasso model.json events.json --fit-result base-fit.json --bank bank.json \
+    --request postre.json --output lasso.json
 mantra postre refit model.json events.json --fit-result base-fit.json --bank bank.json \
     --request postre.json --selection selection.json --output refits.json
 ```
 
 In R, `mantra_postre_bank()`, `mantra_postre_check()`, `mantra_postre_surface()`,
-`mantra_postre_select()` and `mantra_postre_refit()`. `fixtures/postre/simple.request.json`
+`mantra_postre_select()`, `mantra_postre_stepwise()`, `mantra_postre_lasso()` and
+`mantra_postre_refit()`. `fixtures/postre/simple.request.json`
 is a complete request over `fixtures/postre/simple_covariates.events.json`.
 
 **The bank** (`mantra.postre-bank/v1alpha1`) records, per design point:
@@ -205,8 +210,8 @@ limit is declared and measured (§5).
   no failed subject, and a coordinate covariance that factors with full rank without a ridge,
   which is the same rule the covariate score screen applies to its null);
 - a mismatched package or events;
-- a latent structure other than single level;
-- a mixture or FREM plan;
+- a latent structure other than single level, a mixture or a FREM plan. These are refused only
+  for now: issue #367 tracks extending the bank to occasion, group, mixture and FREM plans;
 - a prior-informed fit;
 - an unsupported axis.
 
@@ -413,6 +418,55 @@ reference's held-out score was 6 nats worse than the base model's, and 5,378 str
 The selected structure is the smallest adequate one, the lowest mean loss deciding among equals. Its
 **ties** (`near_equivalent`) are the other adequate structures with as many coefficients. The
 selected, the best-predictive, the full-reference and the tied structures are reported separately.
+
+### Other methods on the bank
+
+PostRe exists so that a selection method needs no model refit: once the bank is built, every
+candidate's objective is the recycled one. Two classical methods run on it beside the projection.
+Each reads only the request's `candidates` and `surface` sections, plus its own section:
+
+- **Recycled stepwise** (`mantra postre stepwise`, request section `stepwise`,
+  `mantra.postre-stepwise/v1alpha1`). Forward addition, then backward elimination, by the change
+  in `2 x SurfaceRecycledLaplaceContinuous`.
+  - Thresholds are the chi-square quantiles at `1 - forward_alpha` and `1 - backward_alpha` (0.05
+    and 0.01 by default) on the degrees of freedom a change adds or removes. For one degree of
+    freedom these are the direct SCM's 3.84 and 6.63.
+  - Each structure's coefficients are fitted on the surfaces by `rtr_core` with no prior, starting
+    from the structure it came from.
+  - A fit counts as stationary when the trust region converged, or when its remaining Newton
+    decrement is at most `1e-6` nats. A fit whose trust region collapsed on the surfaces' rounding
+    therefore still counts. A fit that leaves support or is not stationary is a named failure and
+    is never chosen.
+  - The report gives every step, every structure tried with its change, degrees of freedom and
+    threshold, and the number of fits and failed fits.
+- **Recycled group LASSO** (`mantra postre lasso`, request section `lasso`,
+  `mantra.postre-lasso/v1alpha1`). The path of
+  `SurfaceRecycledLaplaceContinuous(beta) + lambda sum_g sqrt(p_g) |u_g beta_g|` over the full
+  structure.
+  - `u` is each column's standard deviation by default (`coefficient_scale`). A forced group is not
+    penalized.
+  - The grid runs down from the smallest penalty that keeps every penalized group out, over `lambdas`
+    values to `min_ratio` of it, equally spaced in the logarithm.
+  - Each penalty is solved by proximal Newton: block coordinate descent on the quadratic model,
+    with the Hessian's eigenvalues floored at `1e-8` of the largest, and a sufficient-decrease line
+    search at `1e-2`. Each solve starts from the previous penalty's solution.
+  - The penalty is chosen by subject-fold cross-validation. Surfaces are tuned on each fold's
+    training subjects, the path is refitted there, and each held-out subject is scored at its own
+    mapped location.
+  - `rule: one_se` (default) takes the largest penalty whose held-out score is within the standard
+    error of its paired difference from the lowest. `min` takes the lowest.
+  - The coefficients are shrunk, so the selected structure is refitted for its estimates.
+
+Neither change in the recycled objective is a likelihood-ratio test of the exact likelihood, and no
+selected structure carries a post-selection p-value. Omega and Sigma are held at the base fit, as
+in every recycled objective.
+
+The tests:
+- The stepwise fit and its decrease match the closed-form least-squares slope on a bank of exact
+  quadratic subject terms.
+- Every LASSO solution meets the group LASSO's optimality conditions.
+- The proximal Newton direction reproduces the closed-form group soft threshold.
+- Both reports are byte-identical at one and eight threads.
 
 ## 8. Final refit
 

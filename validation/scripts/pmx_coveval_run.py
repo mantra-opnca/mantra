@@ -13,7 +13,10 @@ Each scenario runs from its pinned dataset and committed transforms (`pmx_coveva
    location's uncertainty. The arms: arm Gs (Gaussian MAP at 0.1 per column standard deviation, the
    chi-square-scaled tolerance) and, with `--arms Gs H`, arm H (the horseshoe), both with priors per
    column standard deviation (`coefficient_scale: per_column_sd`). The pilot set the scale and the
-   design; `validation/postre/protocol.json` records them as an amendment;
+   design; `validation/postre/protocol.json` records them as an amendment. On the bank arm Gs's
+   selection ended on, recycled stepwise selection (`mantra postre stepwise`, the direct SCM's
+   thresholds) and the recycled group LASSO (`mantra postre lasso`, its penalty cross-validated on
+   the same folds), neither refitting a model;
 3. the comparators on the same dictionary: empirical-Bayes regression of the base fit's modes, the
    covariate score screen (issue #85) and, when asked (`--scm`), stepwise covariate modelling by
    direct fitting (forward at 3.84, backward at 6.63);
@@ -136,6 +139,10 @@ def postre_request(strm, headers, arm):
         "selection": {"loss_tolerance": 2.0, "probability": 0.8,
                       "tolerance_rule": {"kind": "chi_square_scaled", "quantile": 0.95},
                       "folds": 5, "fold_seed": 9, "cv_tolerance": 2.0, "fold_prior_scale": 0.5},
+        # The classical methods on the same bank, no model refit (owner, 2026-11-29): stepwise at the
+        # direct SCM's thresholds, and the group LASSO with its penalty cross-validated on the same folds.
+        "stepwise": {"forward_alpha": 0.05, "backward_alpha": 0.01},
+        "lasso": {"folds": 5, "fold_seed": 9, "rule": "one_se"},
     }
 
 
@@ -328,6 +335,27 @@ def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None):
                     row["refit_Gs"] = [{"label": s["label"], "recycled": s.get("recycled_objective"),
                                         "frozen": s.get("frozen_objective_at_start"),
                                         "refit": s["refit"].get("objective")} for s in refits["structures"]]
+                    # Recycled stepwise and LASSO on the bank the selection ended on.
+                    for method in ("stepwise", "lasso"):
+                        out = work / f"{method}_Gs.json"
+                        try:
+                            row["seconds"][f"recycled_{method}"] = mantra(root, [
+                                "postre", method, str(model), str(events), "--fit-result", str(fit),
+                                "--bank", str(work / f"bank_{arm}.json"), "--request", str(request),
+                                "--output", str(out)])
+                        except RuntimeError as error:
+                            row["failures"][f"recycled_{method}"] = str(error)
+                            continue
+                        result = read(out)
+                        row["methods"][f"recycled_{method}"] = (
+                            None if result.get("failure") else sorted(result["selected_groups"]))
+                        if method == "stepwise":
+                            row["recycled_stepwise_fits"] = {"fits": result["fits"],
+                                                             "failed": result["failed_fits"]}
+                        else:
+                            row["recycled_lasso"] = {"lambda_chosen": result.get("lambda_chosen"),
+                                                     "lambda_min": result.get("lambda_min"),
+                                                     "failure": result.get("failure")}
             except RuntimeError as error:
                 row["failures"][f"postre_{arm}"] = str(error)
     else:

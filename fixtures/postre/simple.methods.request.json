@@ -1,0 +1,99 @@
+{
+  "schema_version": "mantra.postre-request/v1alpha1",
+  "bank": {
+    "axes": [
+      "CL",
+      "V"
+    ],
+    "design": {
+      "kind": "sobol_covariance",
+      "points_per_scramble": 32,
+      "scrambles": 2,
+      "diagnostic_scrambles": 1,
+      "inflation": 3.0
+    },
+    "seed": 318,
+    "cold_start_control_points": 3
+  },
+  "surface": {
+    "primary": "shared_radial",
+    "comparators": [
+      "local_quadratic"
+    ],
+    "support": {
+      "region_quantile": 1.0,
+      "nearest_distance_multiple": 4.0,
+      "local_error_max": 1.0,
+      "local_points": 3
+    }
+  },
+  "candidates": {
+    "groups": [
+      {
+        "individual_parameter": "CL_i",
+        "covariate": "WT",
+        "entry": "multiplicative",
+        "chart": {
+          "kind": "log"
+        },
+        "forms": [
+          {
+            "kind": "linear",
+            "reference": 70.0
+          }
+        ]
+      },
+      {
+        "individual_parameter": "CL_i",
+        "covariate": "AGE",
+        "entry": "multiplicative",
+        "chart": {
+          "kind": "log"
+        },
+        "forms": [
+          {
+            "kind": "linear",
+            "reference": 40.0
+          }
+        ]
+      },
+      {
+        "individual_parameter": "V_i",
+        "covariate": "WT",
+        "entry": "multiplicative",
+        "chart": {
+          "kind": "log"
+        },
+        "forms": [
+          {
+            "kind": "linear",
+            "reference": 70.0
+          }
+        ]
+      }
+    ]
+  },
+  "reference": {
+    "arm": {
+      "kind": "gaussian_map",
+      "scale": 0.5,
+      "starts": 2
+    },
+    "seed": 5,
+    "draws": 200
+  },
+  "selection": {
+    "loss_tolerance": 2.0,
+    "probability": 0.8,
+    "folds": 4,
+    "fold_seed": 9,
+    "cv_tolerance": 1.0,
+    "fold_prior_scale": 0.5
+  },
+  "stepwise": {},
+  "lasso": {
+    "fold_seed": 3,
+    "lambdas": 12,
+    "folds": 4
+  }
+}

@@ -1166,8 +1166,11 @@ crates/
                        saddle-point oracle), the dictionary in the score screen's vocabulary (`candidates.rs`),
                        the recycled and exact frozen-nuisance objectives (`objective.rs`), the reference arms
                        (`reference.rs`: Gaussian MAP by `rtr_core`, grouped regularized horseshoe by the NUTS
-                       `Potential`), drawwise projection and selection (`projection.rs`, `select.rs`) and the
-                       exact refits (`refit.rs`); `mantra postre bank|check|surface|select|refit`; never
+                       `Potential`), drawwise projection and selection (`projection.rs`, `select.rs`; adequacy
+                       by the paired held-out difference from the fold-refitted reference), the other methods
+                       on the bank with no model refit (`methods.rs`: recycled stepwise, recycled group LASSO
+                       by proximal Newton with cross-validated penalty) and the exact refits (`refit.rs`);
+                       `mantra postre bank|check|surface|select|stepwise|lasso|refit`; never
                        `LaplaceContinuous`
                        (`SurfaceRecycledLaplaceContinuous`, `FrozenNuisanceLaplaceContinuous`)
   mantra-evidence      evidence analyses on fitted models (#237, docs/mie-bioequivalence.md): `mie_be`, model-

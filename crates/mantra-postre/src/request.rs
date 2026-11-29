@@ -35,6 +35,12 @@ pub struct PostreRequest {
     /// `refit::DEFAULT_MAX_NEAR_EQUIVALENT_REFITS` near-equivalent ones).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refit: Option<crate::refit::RefitRequest>,
+    /// Recycled stepwise selection (`mantra postre stepwise`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stepwise: Option<crate::methods::StepwiseRequest>,
+    /// Recycled group LASSO (`mantra postre lasso`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lasso: Option<crate::methods::LassoRequest>,
 }
 
 /// What a bank holds.

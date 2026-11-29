@@ -12,6 +12,7 @@
 pub mod augment;
 pub mod bank;
 pub mod candidates;
+pub mod methods;
 pub mod objective;
 pub mod projection;
 pub mod reference;

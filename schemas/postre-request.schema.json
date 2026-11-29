@@ -551,6 +551,70 @@
         }
       ]
     },
+    "LambdaRule": {
+      "description": "How the LASSO's penalty is chosen from its cross-validated scores.",
+      "oneOf": [
+        {
+          "const": "min",
+          "description": "The penalty with the lowest held-out score.",
+          "type": "string"
+        },
+        {
+          "const": "one_se",
+          "description": "The largest penalty whose held-out score is within the standard error of its paired,\nsubject-by-subject difference from the lowest.",
+          "type": "string"
+        }
+      ]
+    },
+    "LassoRequest": {
+      "additionalProperties": false,
+      "description": "Recycled group LASSO (`mantra postre lasso`).",
+      "properties": {
+        "coefficient_scale": {
+          "$ref": "#/$defs/CoefficientScale",
+          "default": "per_column_sd",
+          "description": "The unit each coefficient is penalized in (default: its column's standard deviation)."
+        },
+        "fold_seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "folds": {
+          "default": 5,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lambdas": {
+          "default": 30,
+          "description": "Penalties on the grid, from the smallest that keeps every penalized group out down to\n`min_ratio` of it, equally spaced in their logarithm.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_iterations": {
+          "default": 100,
+          "description": "Proximal Newton iterations per penalty.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min_ratio": {
+          "default": 0.001,
+          "format": "double",
+          "type": "number"
+        },
+        "rule": {
+          "$ref": "#/$defs/LambdaRule",
+          "default": "one_se"
+        }
+      },
+      "required": [
+        "fold_seed"
+      ],
+      "type": "object"
+    },
     "NutsSettings": {
       "additionalProperties": false,
       "description": "NUTS's declared settings (Stan's defaults).",
@@ -849,6 +913,32 @@
       ],
       "type": "object"
     },
+    "StepwiseRequest": {
+      "additionalProperties": false,
+      "description": "Recycled stepwise selection (`mantra postre stepwise`).",
+      "properties": {
+        "backward_alpha": {
+          "default": 0.01,
+          "description": "A group is removed where the increase is below the chi-square quantile at `1 - alpha`.",
+          "format": "double",
+          "type": "number"
+        },
+        "forward_alpha": {
+          "default": 0.05,
+          "description": "A group is added where the decrease is above the chi-square quantile at `1 - alpha` on\nthe degrees of freedom it adds.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_iterations": {
+          "default": 200,
+          "description": "The trust region's iteration budget per structure fit.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "SupportCertification": {
       "description": "Where arm H certifies support.",
       "oneOf": [
@@ -1044,6 +1134,17 @@
       ],
       "description": "The covariate–parameter groups (`mantra postre select`)."
     },
+    "lasso": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LassoRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Recycled group LASSO (`mantra postre lasso`)."
+    },
     "reference": {
       "anyOf": [
         {
@@ -1079,6 +1180,17 @@
         }
       ],
       "description": "Projection, search and selection (`mantra postre select`)."
+    },
+    "stepwise": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StepwiseRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Recycled stepwise selection (`mantra postre stepwise`)."
     },
     "surface": {
       "anyOf": [

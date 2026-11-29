@@ -81,6 +81,44 @@ pub enum PostreCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Recycled stepwise selection (`mantra.postre-stepwise/v1alpha1`): forward addition then
+    /// backward elimination of the request's candidate groups by the change in twice the recycled
+    /// objective at the request's `stepwise` chi-square thresholds (default 0.05 and 0.01), each
+    /// structure's coefficients fitted on the surfaces with no model refit. Not a likelihood-ratio
+    /// test of the exact likelihood; no post-selection p-value; Omega and Sigma held at the fit.
+    Stepwise {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        fit_result: PathBuf,
+        #[arg(long)]
+        bank: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Recycled group LASSO (`mantra.postre-lasso/v1alpha1`): the path of the recycled objective
+    /// plus a group penalty on every candidate group's standardized coefficients over the
+    /// request's `lasso` grid, the penalty chosen by subject-fold cross-validation of the held-out
+    /// recycled score (its minimum, or the largest within the paired-difference standard error of
+    /// it), with no model refit. No post-selection p-value; Omega and Sigma held at the fit.
+    Lasso {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        fit_result: PathBuf,
+        #[arg(long)]
+        bank: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Refit the structures a selection names (`mantra.postre-refit/v1alpha1`): each written as a
     /// package by `add_covariate_term` from its point projection and fitted under
     /// `LaplaceContinuous` with the population parameters, Omega and Sigma free (the fit's own
@@ -124,6 +162,8 @@ impl PostreCommand {
             Self::Bank { .. } => "postre-bank",
             Self::Surface { .. } => "postre-surface",
             Self::Select { .. } => "postre-select",
+            Self::Stepwise { .. } => "postre-stepwise",
+            Self::Lasso { .. } => "postre-lasso",
             Self::Refit { .. } => "postre-refit",
             Self::Check { .. } => "postre-check",
         }
@@ -135,6 +175,10 @@ pub(crate) fn run(
     action: PostreCommand,
     generic_ode_solver: model::GenericOdeSolverPolicy,
 ) -> Result<super::Exit> {
+    let action_kind = match &action {
+        PostreCommand::Lasso { .. } => "lasso",
+        _ => "stepwise",
+    };
     match action {
         PostreCommand::Bank {
             runtime,
@@ -293,6 +337,70 @@ pub(crate) fn run(
                 .map_err(anyhow::Error::msg)?
             };
             ctx.write_json(&report, output.as_deref())?;
+            Ok(super::Exit::Success)
+        }
+        PostreCommand::Stepwise {
+            runtime,
+            model: source,
+            events,
+            fit_result,
+            bank,
+            request,
+            output,
+        }
+        | PostreCommand::Lasso {
+            runtime,
+            model: source,
+            events,
+            fit_result,
+            bank,
+            request,
+            output,
+        } => {
+            let lasso = matches!(action_kind, "lasso");
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let request: PostreRequest = read_json(&request)?;
+            let (package, population) = ctx.load(&source, &events)?;
+            let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let Some(fit) = fitted.fit.single_level() else {
+                bail!("mantra postre {action_kind} reads a single-level fit");
+            };
+            let bank: SurfaceBank = read_json(&bank)?;
+            let order = policy.execution.reduction();
+            let prepared = postre::methods::prepare(
+                &bank,
+                &fit.model,
+                &population,
+                &request,
+                action_kind,
+                order,
+                policy.num_threads,
+            )
+            .map_err(anyhow::Error::msg)?;
+            if lasso {
+                let Some(lasso_request) = &request.lasso else {
+                    bail!("`mantra postre lasso` needs the request's `lasso` section");
+                };
+                let report = {
+                    let _phase = ctx.progress.phase("recycled group LASSO");
+                    postre::methods::lasso(&bank, &prepared, lasso_request, policy.num_threads)
+                        .map_err(anyhow::Error::msg)?
+                };
+                ctx.write_json(&report, output.as_deref())?;
+            } else {
+                let Some(stepwise_request) = &request.stepwise else {
+                    bail!("`mantra postre stepwise` needs the request's `stepwise` section");
+                };
+                let report = {
+                    let _phase = ctx.progress.phase("recycled stepwise selection");
+                    postre::methods::stepwise(&prepared, stepwise_request, policy.num_threads)
+                        .map_err(anyhow::Error::msg)?
+                };
+                ctx.write_json(&report, output.as_deref())?;
+            }
             Ok(super::Exit::Success)
         }
         PostreCommand::Check {
