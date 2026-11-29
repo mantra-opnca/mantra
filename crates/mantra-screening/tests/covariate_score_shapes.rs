@@ -147,6 +147,7 @@ fn check(model: &str, events: &str, expected: NullShape) {
             run_id: None,
         },
         conditional_hessian_flag_below: 0.3,
+        flagged_draws: Default::default(),
     };
     let inputs = score_inputs(
         &null,

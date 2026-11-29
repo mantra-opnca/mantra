@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use mantra_authoring::EffectEntry;
 use mantra_fit::{ConditionalHessianAudit, MetricSpectrum};
 use mantra_information::score_calibration::WeightedReference;
-use mantra_information::score_test::ScoreTestResult;
+use mantra_information::score_test::{FlaggedInformation, ScoreTestResult};
 use mantra_information::BlockEvaluationReport;
 use mantra_model::held::HeldParameterRequest;
 use schemars::JsonSchema;
@@ -43,6 +43,9 @@ pub struct NullRecord {
     pub conditional_hessian_audit: Option<ConditionalHessianAudit>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_evaluations: Option<BlockEvaluationReport>,
+    /// The flagged virtual subjects the information kept (issue #366); absent where it kept none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flagged_information: Option<FlaggedInformation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub failed_subjects: Vec<String>,
     pub qualified: bool,
@@ -146,6 +149,9 @@ pub struct CandidateReport {
     pub efficient_information_spectrum: Option<MetricSpectrum>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_evaluations: Option<BlockEvaluationReport>,
+    /// The flagged virtual subjects the information kept (issue #366); absent where it kept none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flagged_information: Option<FlaggedInformation>,
     pub qualified: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unqualified_because: Vec<String>,

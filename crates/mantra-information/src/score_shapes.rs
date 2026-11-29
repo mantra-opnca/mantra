@@ -12,15 +12,13 @@ use std::collections::BTreeMap;
 
 use crate::block_evaluations::report as block_report;
 use crate::first_order_marginal::first_order_fisher_rao_information;
-use crate::laplace_expected::{
-    laplace_expected_information, laplace_expected_score_information, LaplaceInformationForm,
-};
+use crate::laplace_expected::{laplace_expected_information_with_rule, LaplaceInformationForm};
 use crate::population_conditional_nll_closure::{
     population_laplace_nll_implicit_function_theorem_closure_subject_level_cached,
     require_single_level_laplace_closure, theta_parameter_names,
 };
 use crate::score_test::{
-    ScoreInformationForm, ScoreInputs, ScoreTestDeclaration, ScoreTestInputs,
+    FlaggedInformation, ScoreInformationForm, ScoreInputs, ScoreTestDeclaration, ScoreTestInputs,
     SCORE_TEST_NUISANCE_TREATMENT, SCORE_TEST_REFERENCE_DISTRIBUTION,
 };
 use crate::{
@@ -696,6 +694,7 @@ fn single_level_laplace(
         .map(|subject| subject.values.iter().map(|g| -g).collect())
         .collect();
     let score_treatment = gradient.gradient.random_effect_treatment.clone();
+    let mut flagged_information = None;
     let (information, declared) = match form {
         ScoreInformationForm::ObservedHessian => {
             let matrix = &hessian.information;
@@ -714,29 +713,49 @@ fn single_level_laplace(
             form,
             draws,
             conditional_hessian_flag_below,
+            flagged_draws,
         } => {
             // The score outer product needs only each virtual subject's score: the adjoint path.
-            let operator = match form {
-                LaplaceInformationForm::ScoreOuterProduct => laplace_expected_score_information,
-                LaplaceInformationForm::ExpectedObservedHessian => laplace_expected_information,
-            };
-            let expected = operator(
+            let expected = laplace_expected_information_with_rule(
                 model,
                 population,
                 draws,
                 *conditional_hessian_flag_below,
+                *flagged_draws,
                 policy,
+                *form,
             )?;
+            if !expected.flagged.is_empty() {
+                flagged_information = Some(FlaggedInformation::of(&expected));
+            }
             if expected.parameters != names {
                 return Err(MantraError::Numerical(format!(
                     "{ENTRY}: the Laplace expected information's coordinates differ from the plan's"
                 )));
             }
             let values = expected.values(*form).cloned().ok_or_else(|| {
+                let named: Vec<String> = expected
+                    .failures
+                    .iter()
+                    .take(3)
+                    .map(|f| {
+                        format!(
+                            "subject {} draw {}: {}{}",
+                            f.subject.0,
+                            f.draw,
+                            f.status,
+                            f.detail
+                                .as_deref()
+                                .map(|d| format!(" ({d})"))
+                                .unwrap_or_default()
+                        )
+                    })
+                    .collect();
                 MantraError::Numerical(format!(
                     "{ENTRY}: the Laplace expected information has no total: {} of its virtual \
-                     subjects failed",
-                    expected.failures.len()
+                     subjects failed: {}",
+                    expected.failures.len(),
+                    named.join("; ")
                 ))
             })?;
             (
@@ -771,7 +790,7 @@ fn single_level_laplace(
             )
         }
     };
-    Ok(ScoreInputs::evaluated(
+    let mut inputs = ScoreInputs::evaluated(
         ScoreTestInputs {
             parameters: names,
             score,
@@ -781,5 +800,7 @@ fn single_level_laplace(
         },
         subjects,
         block_evaluations,
-    ))
+    );
+    inputs.flagged_information = flagged_information;
+    Ok(inputs)
 }

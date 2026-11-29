@@ -31,7 +31,10 @@
 
 use crate::efficient_information::{efficient_information, EfficientInformation};
 use crate::first_order_marginal::FirstOrderInformationVariant;
-use crate::laplace_expected::{LaplaceDraws, LaplaceInformationForm};
+use crate::laplace_expected::{
+    FlaggedDraws, LaplaceDrawFailure, LaplaceDraws, LaplaceExpectedInformation,
+    LaplaceInformationForm,
+};
 use crate::score_calibration::{weighted_reference, WeightedReference, WeightedReferenceRequest};
 use crate::BlockEvaluationReport;
 use mantra_data::SegmentedPopulation;
@@ -86,9 +89,12 @@ pub enum ScoreInformationForm {
     LaplaceExpected {
         form: LaplaceInformationForm,
         draws: LaplaceDraws,
-        /// A virtual subject whose prior-whitened conditional Hessian is below this is a failed
-        /// draw (issue #271's audit).
+        /// A virtual subject whose prior-whitened conditional Hessian is below this is flagged
+        /// (issue #271's audit).
         conditional_hessian_flag_below: f64,
+        /// What a flagged virtual subject is (issue #366): a failed draw unless declared counted.
+        #[serde(default, skip_serializing_if = "FlaggedDraws::is_fail")]
+        flagged_draws: FlaggedDraws,
     },
     /// The first-order Fisher-Rao information of the population's design at the null point.
     FirstOrderFisherRao {
@@ -435,6 +441,41 @@ pub struct ScoreTestEvaluation {
     /// converged and every factor was the Hessian's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_evaluations: Option<BlockEvaluationReport>,
+    /// The flagged virtual subjects a Laplace expected information kept under a counted rule
+    /// (issue #366); absent where it kept none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flagged_information: Option<FlaggedInformation>,
+}
+
+/// What a Laplace expected information read under [`FlaggedDraws::Counted`] kept of the virtual
+/// subjects its conditional-Hessian audit flagged (issue #366): the statistic is unqualified while
+/// `unqualified_because` is not empty.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FlaggedInformation {
+    pub flagged_draws: FlaggedDraws,
+    pub conditional_hessian_flag_below: f64,
+    /// Every virtual subject drawn (`template subjects x R`).
+    pub virtual_subjects: usize,
+    pub flagged: Vec<LaplaceDrawFailure>,
+    /// `lambda_max(T^-1 F)` (see `laplace_expected`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub information_share: Option<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unqualified_because: Vec<String>,
+}
+
+impl FlaggedInformation {
+    pub fn of(information: &LaplaceExpectedInformation) -> Self {
+        Self {
+            flagged_draws: information.flagged_draws,
+            conditional_hessian_flag_below: information.conditional_hessian_flag_below,
+            virtual_subjects: information.subjects.len() * information.draws.virtual_subjects,
+            flagged: information.flagged.clone(),
+            information_share: information.flagged_information_share,
+            unqualified_because: information.unqualified_because.clone(),
+        }
+    }
 }
 
 /// The score and information of every free coordinate of a null at its own parameter values (see
@@ -447,6 +488,8 @@ pub struct ScoreInputs {
     pub subjects: usize,
     pub failed_subjects: Vec<String>,
     pub block_evaluations: Option<BlockEvaluationReport>,
+    /// See [`ScoreTestEvaluation::flagged_information`].
+    pub flagged_information: Option<FlaggedInformation>,
 }
 
 impl ScoreInputs {
@@ -460,6 +503,7 @@ impl ScoreInputs {
             subjects,
             failed_subjects: Vec::new(),
             block_evaluations,
+            flagged_information: None,
         }
     }
 
@@ -473,6 +517,7 @@ impl ScoreInputs {
             subjects,
             failed_subjects,
             block_evaluations,
+            flagged_information: None,
         }
     }
 
@@ -504,6 +549,7 @@ impl ScoreInputs {
             subjects: self.subjects,
             failed_subjects: self.failed_subjects.clone(),
             block_evaluations: self.block_evaluations.clone(),
+            flagged_information: self.flagged_information.clone(),
         })
     }
 }

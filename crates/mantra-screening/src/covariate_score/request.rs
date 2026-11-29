@@ -3,7 +3,7 @@
 
 use mantra_authoring::{CovariateChart, EffectEntry};
 use mantra_fit::OptimizerKind;
-use mantra_information::laplace_expected::{LaplaceDraws, LaplaceInformationForm};
+use mantra_information::laplace_expected::{FlaggedDraws, LaplaceDraws, LaplaceInformationForm};
 use mantra_information::score_calibration::{WeightBootstrap, WeightedReferenceRequest};
 use mantra_information::score_test::ScoreInformationForm;
 use mantra_types::{MantraError, Result};
@@ -20,6 +20,11 @@ pub const DEFAULT_VIRTUAL_SUBJECTS: usize = 20;
 pub const DEFAULT_SEED: u64 = 85;
 /// Issue #271's default flag, the default information's audit of each virtual subject.
 pub const DEFAULT_CONDITIONAL_HESSIAN_FLAG_BELOW: f64 = 0.3;
+/// The largest share of the default information, in any direction, its flagged virtual subjects
+/// may supply while a statistic is qualified (issue #366). A screen does not search over its draws,
+/// so on a large population it meets a flagged one by chance alone; a share this small moves no
+/// statistic by more than its Monte Carlo error, and one draw near a fold carries far more.
+pub const DEFAULT_MAX_FLAGGED_INFORMATION_SHARE: f64 = 0.01;
 
 /// The information a request that names none is read against.
 pub fn default_information() -> ScoreInformationForm {
@@ -31,6 +36,9 @@ pub fn default_information() -> ScoreInformationForm {
             run_id: None,
         },
         conditional_hessian_flag_below: DEFAULT_CONDITIONAL_HESSIAN_FLAG_BELOW,
+        flagged_draws: FlaggedDraws::Counted {
+            max_information_share: DEFAULT_MAX_FLAGGED_INFORMATION_SHARE,
+        },
     }
 }
 

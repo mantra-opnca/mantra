@@ -182,9 +182,10 @@ pub use first_order_marginal::{
     RecordTimeDerivative,
 };
 pub use laplace_expected::{
-    laplace_expected_information, laplace_expected_score_information,
-    laplace_expected_score_information_with_scores, LaplaceDrawFailure, LaplaceDraws,
-    LaplaceExpectedInformation, LaplaceInformationForm, LaplaceSubjectInformation,
+    laplace_expected_information, laplace_expected_information_with_rule,
+    laplace_expected_score_information, laplace_expected_score_information_with_scores,
+    FlaggedDraws, LaplaceDrawFailure, LaplaceDraws, LaplaceExpectedInformation,
+    LaplaceInformationForm, LaplaceSubjectInformation,
 };
 pub mod pathway_overlap;
 pub use monte_carlo::{

@@ -32,6 +32,16 @@
 //! designs that put a draw there (issue #49, `validation/design_simest`), so the draw fails. A template subject with any such draw has no
 //! expected information here (`subjects[i].score` is `None`), and the totals are `None` while any
 //! template subject has none: the caller decides what a candidate with a failed draw is.
+//!
+//! That is the default rule for a flagged draw ([`FlaggedDraws::Fail`]). On a large population a
+//! reader not searching over the draws meets a flagged one by chance alone (issue #366: one of
+//! 12,740 virtual subjects at eigenvalue 0.268 voided a covariate screen), so a reader may declare
+//! [`FlaggedDraws::Counted`] instead: a flagged draw whose conditional Hessian has a factor keeps its
+//! score in the average and is listed in `flagged`, and the totals are qualified only while the
+//! flagged draws supply at most a declared share of the score outer product in every direction,
+//! `lambda_max(T^-1 F)` with `T` the total and `F` the flagged draws' part of it (`F <= T`, so the
+//! share is in `[0, 1]`). The share, never the count, is the test: one draw near a fold can carry
+//! almost all of a total. A draw with no Laplace term, or that could not be audited, still fails.
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_engine::simulate::{simulate_subject_stochastic_record_keyed, SimulationConfig};
@@ -77,14 +87,53 @@ pub struct LaplaceDraws {
     pub run_id: Option<String>,
 }
 
-/// A virtual subject that has no score and Hessian in the average.
+/// What a virtual subject the conditional-Hessian audit flags is (issue #366; see the module doc).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "rule", rename_all = "snake_case", deny_unknown_fields)]
+pub enum FlaggedDraws {
+    /// A failed draw: no total while there is one (issue #49's rule, a design search's).
+    #[default]
+    Fail,
+    /// Kept in the average and listed; the totals are qualified only while the flagged draws'
+    /// share of the score outer product, in every direction, is at most `max_information_share`.
+    Counted { max_information_share: f64 },
+}
+
+impl FlaggedDraws {
+    pub fn is_fail(&self) -> bool {
+        matches!(self, Self::Fail)
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        match self {
+            Self::Fail => Ok(()),
+            Self::Counted {
+                max_information_share,
+            } if max_information_share.is_finite()
+                && (0.0..1.0).contains(max_information_share) =>
+            {
+                Ok(())
+            }
+            Self::Counted {
+                max_information_share,
+            } => Err(MantraError::Validation(format!(
+                "a counted flagged draw's max_information_share must be in [0, 1), not \
+                 {max_information_share}"
+            ))),
+        }
+    }
+}
+
+/// A virtual subject that has no score and Hessian in the average, or (in `flagged`) one the audit
+/// flagged and the declared rule kept in it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LaplaceDrawFailure {
     pub subject: SubjectId,
     /// The virtual subject's index `r`.
     pub draw: usize,
-    /// `simulation_failed`, `evaluation_failed` or `mode_search_stopped_short`.
+    /// `simulation_failed`, `evaluation_failed`, `mode_search_stopped_short` or
+    /// `nearly_singular_conditional_hessian`.
     pub status: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
@@ -129,6 +178,19 @@ pub struct LaplaceExpectedInformation {
     /// The smallest prior-whitened eigenvalue over the audited draws.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub smallest_prior_whitened_eigenvalue: Option<f64>,
+    /// How a flagged draw is read (issue #366); absent, it is a failed draw.
+    #[serde(default, skip_serializing_if = "FlaggedDraws::is_fail")]
+    pub flagged_draws: FlaggedDraws,
+    /// The flagged virtual subjects `Counted` kept in the average, in template and draw order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub flagged: Vec<LaplaceDrawFailure>,
+    /// `lambda_max(T^-1 F)`: the largest share of the score outer product, in any direction, that
+    /// the flagged draws supply (present with a total and a flagged draw).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flagged_information_share: Option<f64>,
+    /// Why the totals, which are present, are not qualified; empty where they are.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unqualified_because: Vec<String>,
     /// What the information is, stated beside its values.
     pub expectation: String,
     pub random_effect_treatment: String,
@@ -250,6 +312,7 @@ pub fn laplace_expected_information(
         template,
         draws,
         conditional_hessian_flag_below,
+        FlaggedDraws::Fail,
         policy,
         true,
     )
@@ -272,8 +335,33 @@ pub fn laplace_expected_score_information(
         template,
         draws,
         conditional_hessian_flag_below,
+        FlaggedDraws::Fail,
         policy,
         false,
+    )
+    .map(|(information, _)| information)
+}
+
+/// The Laplace expected information of `form` under a declared rule for flagged draws (issue #366):
+/// the one computation behind [`laplace_expected_information`] (both forms, read as `form`) and
+/// [`laplace_expected_score_information`], which use [`FlaggedDraws::Fail`].
+pub fn laplace_expected_information_with_rule(
+    model: &ExecutableModelPlan,
+    template: &SegmentedPopulation,
+    draws: &LaplaceDraws,
+    conditional_hessian_flag_below: f64,
+    flagged_draws: FlaggedDraws,
+    policy: &RuntimePolicy,
+    form: LaplaceInformationForm,
+) -> Result<LaplaceExpectedInformation> {
+    expected_information(
+        model,
+        template,
+        draws,
+        conditional_hessian_flag_below,
+        flagged_draws,
+        policy,
+        matches!(form, LaplaceInformationForm::ExpectedObservedHessian),
     )
     .map(|(information, _)| information)
 }
@@ -295,20 +383,58 @@ pub fn laplace_expected_score_information_with_scores(
         template,
         draws,
         conditional_hessian_flag_below,
+        FlaggedDraws::Fail,
         policy,
         false,
     )
 }
 
+/// `lambda_max(T^-1 F)` for `T = L L^T` positive definite: the eigenvalues of `L^-1 F L^-T`.
 #[allow(clippy::needless_range_loop)]
+fn largest_share(total: &[Vec<f64>], part: &[Vec<f64>]) -> Result<f64> {
+    let lower = mantra_model::cholesky(total)?;
+    let d = total.len();
+    // Column j of L^-1 F, by forward substitution.
+    let solve = |columns: &[Vec<f64>]| -> Vec<Vec<f64>> {
+        let mut out = zero_matrix(d);
+        for j in 0..d {
+            for i in 0..d {
+                let mut value = columns[i][j];
+                for k in 0..i {
+                    value -= lower[i][k] * out[k][j];
+                }
+                out[i][j] = value / lower[i][i];
+            }
+        }
+        out
+    };
+    let left = solve(part);
+    let transposed: Vec<Vec<f64>> = (0..d)
+        .map(|i| (0..d).map(|j| left[j][i]).collect())
+        .collect();
+    let mut whitened = solve(&transposed);
+    for i in 0..d {
+        for j in 0..i {
+            let mean = 0.5 * (whitened[i][j] + whitened[j][i]);
+            whitened[i][j] = mean;
+            whitened[j][i] = mean;
+        }
+    }
+    let eigenvalues = mantra_model::eigen::symmetric_eigenvalues(&whitened)?;
+    Ok(eigenvalues.into_iter().fold(0.0_f64, f64::max))
+}
+
+#[allow(clippy::needless_range_loop, clippy::too_many_arguments)]
 fn expected_information(
     model: &ExecutableModelPlan,
     template: &SegmentedPopulation,
     draws: &LaplaceDraws,
     conditional_hessian_flag_below: f64,
+    flagged_draws: FlaggedDraws,
     policy: &RuntimePolicy,
     with_hessian: bool,
 ) -> Result<(LaplaceExpectedInformation, Vec<Vec<Vec<f64>>>)> {
+    flagged_draws.validate()?;
     crate::population_conditional_nll_closure::require_single_level_laplace_closure(
         model,
         "laplace_expected_information",
@@ -375,6 +501,8 @@ fn expected_information(
     // Each draw's mode and the audit of its conditional Hessian there (issue #271); the modes seed
     // the closure's own searches, which start where they end.
     let mut nearly_singular: std::collections::BTreeMap<SubjectId, String> = Default::default();
+    // The flagged draws whose conditional Hessian has a factor: the ones `Counted` may keep.
+    let mut countable = std::collections::BTreeSet::new();
     let mut smallest_prior_whitened_eigenvalue: Option<f64> = None;
     let mut cache = mantra_engine::SubjectModeCache::new();
     if !population.subjects.is_empty() && conditional_hessian_flag_below > 0.0 {
@@ -413,6 +541,7 @@ fn expected_information(
                 }
                 BlockAuditVerdict::NearlySingular(curvature) => {
                     let smallest = curvature.curvature.smallest();
+                    countable.insert(subject.clone());
                     nearly_singular.insert(
                         subject,
                         format!(
@@ -474,6 +603,10 @@ fn expected_information(
             }
         }
     }
+    let counting = !flagged_draws.is_fail();
+    let mut flagged = Vec::new();
+    // Rows of `population` the totals keep although the audit flagged them.
+    let mut kept_flagged = std::collections::BTreeSet::new();
     for (i, subject) in population.subjects.iter().enumerate() {
         let (index, draw) = origin[i];
         let template_id = template.subjects[index].subject.clone();
@@ -490,15 +623,24 @@ fn expected_information(
             (None, None)
         };
         if let Some(status) = status {
-            failures.push(LaplaceDrawFailure {
+            let record = LaplaceDrawFailure {
                 subject: template_id,
                 draw,
                 status: status.into(),
                 detail,
-            });
+            };
+            if counting
+                && status == "nearly_singular_conditional_hessian"
+                && countable.contains(&subject.subject)
+            {
+                kept_flagged.insert(i);
+                flagged.push(record);
+            } else {
+                failures.push(record);
+            }
         }
     }
-    failures.sort_by(|a, b| {
+    let template_order = |a: &LaplaceDrawFailure, b: &LaplaceDrawFailure| {
         let ia = template
             .subjects
             .iter()
@@ -508,7 +650,9 @@ fn expected_information(
             .iter()
             .position(|s| s.subject == b.subject);
         (ia, a.draw).cmp(&(ib, b.draw))
-    });
+    };
+    failures.sort_by(template_order);
+    flagged.sort_by(template_order);
     let failed: std::collections::BTreeSet<(SubjectId, usize)> = failures
         .iter()
         .map(|f| (f.subject.clone(), f.draw))
@@ -520,6 +664,8 @@ fn expected_information(
     let mut hessian_variance = zero_matrix(d);
     let mut mean_score = Some(vec![0.0; d]);
     let mut mean_score_variance = vec![0.0; d];
+    // The flagged draws' part of the score total, `F` (see the module doc).
+    let mut flagged_score = zero_matrix(d);
     let mut grouped_scores = Vec::new();
     for (index, subject) in template.subjects.iter().enumerate() {
         let complete = (0..draws.virtual_subjects)
@@ -545,6 +691,15 @@ fn expected_information(
             .iter()
             .map(|&r| outer(scores[r].as_ref().expect("complete")))
             .collect();
+        for (k, &r) in rows.iter().enumerate() {
+            if kept_flagged.contains(&r) {
+                for a in 0..d {
+                    for b in 0..d {
+                        flagged_score[a][b] += outer_products[k][a][b] / rows.len() as f64;
+                    }
+                }
+            }
+        }
         grouped_scores.push(
             rows.iter()
                 .map(|&r| scores[r].clone().expect("complete"))
@@ -591,6 +746,37 @@ fn expected_information(
             .collect()
     };
     let complete = score_total.is_some();
+    let mut unqualified_because = Vec::new();
+    let mut flagged_information_share = None;
+    if let (
+        Some(total),
+        FlaggedDraws::Counted {
+            max_information_share,
+        },
+    ) = (&score_total, flagged_draws)
+    {
+        if !flagged.is_empty() {
+            match largest_share(total, &flagged_score) {
+                Ok(share) => {
+                    flagged_information_share = Some(share);
+                    if share > max_information_share {
+                        unqualified_because.push(format!(
+                            "{} of {} virtual subjects flagged by the conditional-Hessian audit \
+                             (below {conditional_hessian_flag_below}) supply {share:.3e} of the \
+                             score outer product in one direction, above the declared \
+                             {max_information_share}",
+                            flagged.len(),
+                            template.subjects.len() * draws.virtual_subjects
+                        ));
+                    }
+                }
+                Err(error) => unqualified_because.push(format!(
+                    "the flagged draws' share of the score outer product could not be measured: \
+                     the total has no Cholesky factor ({error})"
+                )),
+            }
+        }
+    }
     Ok((
         LaplaceExpectedInformation {
             parameters,
@@ -606,6 +792,10 @@ fn expected_information(
             failures,
             conditional_hessian_flag_below,
             smallest_prior_whitened_eigenvalue,
+            flagged_draws,
+            flagged,
+            flagged_information_share,
+            unqualified_because,
             expectation: if with_hessian {
                 format!(
                 "Monte Carlo expectation over {} virtual subjects per template subject simulated \

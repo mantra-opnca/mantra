@@ -8,7 +8,8 @@
 use mantra_data::{compile_events, load_event_document, EventKind, SegmentedPopulation};
 use mantra_engine::simulate::{simulate_subject_stochastic_record_keyed, SimulationConfig};
 use mantra_information::{
-    first_order_fisher_rao_information, laplace_expected_information, FirstOrderInformationVariant,
+    first_order_fisher_rao_information, laplace_expected_information,
+    laplace_expected_information_with_rule, FirstOrderInformationVariant, FlaggedDraws,
     LaplaceDraws, LaplaceInformationForm,
 };
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
@@ -227,6 +228,133 @@ fn a_draw_near_a_fold_of_its_conditional_mode_is_a_failed_draw() {
         with_draw > 100.0 * without_draw,
         "{with_draw} vs {without_draw}"
     );
+}
+
+/// Issue #366: under a counted rule a flagged draw keeps its score, so the total is the unaudited
+/// one; it is qualified only while the flagged draws' share of the score outer product
+/// in every direction is within the declared bound. The near-fold draw 138 carries almost all of
+/// it (a count of draws would have passed it), while draw 10 alone (0.299) carries little.
+#[test]
+fn a_counted_flagged_draw_stays_in_the_total_and_unqualifies_it_by_its_share() {
+    let plan = load_model_package(include_bytes!(
+        "../../../validation/design_information/fixtures/oral_combined.model.json"
+    ))
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let times = [
+        0.028699442021010997,
+        1.7578377476477556,
+        2.2925353044553747,
+        15.774660473588447,
+    ];
+    let mut records = vec![serde_json::json!({"subject": "g", "time": 0.0, "order": 0,
+        "source_row": 0, "kind": "dose", "administration": "extravascular", "amount": 100.0})];
+    for (i, t) in times.iter().enumerate() {
+        records.push(serde_json::json!({"subject": "g", "time": t, "order": null,
+            "source_row": i + 1, "kind": "observation", "value": 1.0}));
+    }
+    let document: mantra_data::CanonicalEventDocument = serde_json::from_value(serde_json::json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records}))
+    .unwrap();
+    let population = compile_events(&document.records).unwrap();
+    let policy = RuntimePolicy::default();
+    let draws = |virtual_subjects| LaplaceDraws {
+        virtual_subjects,
+        seed: 49,
+        run_id: Some("design-simest".into()),
+    };
+    let counted = FlaggedDraws::Counted {
+        max_information_share: 0.2,
+    };
+    let form = LaplaceInformationForm::ExpectedObservedHessian;
+    let unaudited =
+        laplace_expected_information(&plan, &population, &draws(139), 0.0, &policy).unwrap();
+    let all = laplace_expected_information_with_rule(
+        &plan,
+        &population,
+        &draws(139),
+        0.3,
+        counted,
+        &policy,
+        form,
+    )
+    .unwrap();
+    assert!(all.failures.is_empty(), "{:?}", all.failures);
+    assert!(all.flagged.iter().any(|f| f.draw == 138) && all.flagged.iter().any(|f| f.draw == 10));
+    // The same draws, the audit's modes seeding the closure's searches (which the unaudited run
+    // starts cold): equal to the searches' tolerance, not bit for bit.
+    let close = |a: &Vec<Vec<f64>>, b: &Vec<Vec<f64>>| {
+        a.iter()
+            .flatten()
+            .zip(b.iter().flatten())
+            .all(|(x, y)| (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1.0))
+    };
+    assert!(close(
+        all.score.as_ref().unwrap(),
+        unaudited.score.as_ref().unwrap()
+    ));
+    assert!(close(
+        all.hessian.as_ref().unwrap(),
+        unaudited.hessian.as_ref().unwrap()
+    ));
+    let share = all.flagged_information_share.unwrap();
+    assert!(share > 0.9 && share <= 1.0, "{share}");
+    assert_eq!(
+        all.unqualified_because.len(),
+        1,
+        "{:?}",
+        all.unqualified_because
+    );
+    assert!(all.unqualified_because[0].contains("of 139 virtual subjects flagged"));
+    // Without draw 138 the flagged draw 10 is kept and the total is qualified.
+    let mild = laplace_expected_information_with_rule(
+        &plan,
+        &population,
+        &draws(138),
+        0.3,
+        counted,
+        &policy,
+        form,
+    )
+    .unwrap();
+    assert!(mild.flagged.iter().all(|f| f.draw != 138) && !mild.flagged.is_empty());
+    let share = mild.flagged_information_share.unwrap();
+    assert!(share < 0.2, "{share}");
+    assert!(mild.unqualified_because.is_empty() && mild.score.is_some());
+    // The default rule still fails the draw, and a share outside [0, 1) is refused by name.
+    let failed = laplace_expected_information_with_rule(
+        &plan,
+        &population,
+        &draws(138),
+        0.3,
+        FlaggedDraws::Fail,
+        &policy,
+        form,
+    )
+    .unwrap();
+    assert!(failed.score.is_none() && failed.flagged.is_empty() && !failed.failures.is_empty());
+    for bad in [1.0, -0.1, f64::NAN] {
+        let error = laplace_expected_information_with_rule(
+            &plan,
+            &population,
+            &draws(4),
+            0.3,
+            FlaggedDraws::Counted {
+                max_information_share: bad,
+            },
+            &policy,
+            form,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("max_information_share must be in [0, 1)"),
+            "{error}"
+        );
+    }
 }
 
 /// A threshold that is not a nonnegative number, or fewer than two virtual subjects per template

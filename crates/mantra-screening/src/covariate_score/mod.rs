@@ -106,6 +106,9 @@ fn null_record(
             evaluation.failed_subjects.len()
         ));
     }
+    if let Some(flagged) = &evaluation.flagged_information {
+        unqualified_because.extend(flagged.unqualified_because.iter().cloned());
+    }
     let (coordinates, stationarity, metric_spectrum) = match &evaluation.inputs {
         Some(inputs) => {
             let spectrum = laplace_closure_chart_units(plan).and_then(|units| {
@@ -149,6 +152,7 @@ fn null_record(
         metric_spectrum,
         conditional_hessian_audit: fit.conditional_hessian_audit.clone(),
         block_evaluations: evaluation.block_evaluations.clone(),
+        flagged_information: evaluation.flagged_information.clone(),
         failed_subjects: evaluation.failed_subjects.clone(),
         qualified: unqualified_because.is_empty(),
         unqualified_because,
@@ -462,6 +466,7 @@ pub fn screen_covariates(
             weighted_reference: None,
             efficient_information_spectrum: None,
             block_evaluations: None,
+            flagged_information: None,
             qualified: false,
             unqualified_because: Vec::new(),
             gate: CandidateGate {
@@ -479,6 +484,7 @@ pub fn screen_covariates(
             }
             Some(Scored::Evaluated(evaluation)) => {
                 report.block_evaluations = evaluation.block_evaluations.clone();
+                report.flagged_information = evaluation.flagged_information.clone();
                 report.failed_subjects = evaluation.failed_subjects.clone();
                 match &evaluation.result {
                     None => {
@@ -510,6 +516,9 @@ pub fn screen_covariates(
                                  #283)"
                                     .into(),
                             );
+                        }
+                        if let Some(flagged) = &evaluation.flagged_information {
+                            because.extend(flagged.unqualified_because.iter().cloned());
                         }
                         let p = match request.gate.statistic {
                             GateStatistic::Information => {

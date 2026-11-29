@@ -267,6 +267,17 @@
           },
           "type": "array"
         },
+        "flagged_information": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FlaggedInformation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The flagged virtual subjects the information kept (issue #366); absent where it kept none."
+        },
         "form": {
           "$ref": "#/$defs/ResolvedForm"
         },
@@ -807,6 +818,10 @@
               "seed": 85,
               "virtual_subjects": 20
             },
+            "flagged_draws": {
+              "max_information_share": 0.01,
+              "rule": "counted"
+            },
             "form": "score_outer_product",
             "kind": "laplace_expected"
           },
@@ -1228,6 +1243,90 @@
         "finding",
         "smallest_prior_whitened_eigenvalue",
         "widest_direction"
+      ],
+      "type": "object"
+    },
+    "FlaggedDraws": {
+      "description": "What a virtual subject the conditional-Hessian audit flags is (issue #366; see the module doc).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A failed draw: no total while there is one (issue #49's rule, a design search's).",
+          "properties": {
+            "rule": {
+              "const": "fail",
+              "type": "string"
+            }
+          },
+          "required": [
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Kept in the average and listed; the totals are qualified only while the flagged draws'\nshare of the score outer product, in every direction, is at most `max_information_share`.",
+          "properties": {
+            "max_information_share": {
+              "format": "double",
+              "type": "number"
+            },
+            "rule": {
+              "const": "counted",
+              "type": "string"
+            }
+          },
+          "required": [
+            "rule",
+            "max_information_share"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FlaggedInformation": {
+      "additionalProperties": false,
+      "description": "What a Laplace expected information read under [`FlaggedDraws::Counted`] kept of the virtual\nsubjects its conditional-Hessian audit flagged (issue #366): the statistic is unqualified while\n`unqualified_because` is not empty.",
+      "properties": {
+        "conditional_hessian_flag_below": {
+          "format": "double",
+          "type": "number"
+        },
+        "flagged": {
+          "items": {
+            "$ref": "#/$defs/LaplaceDrawFailure"
+          },
+          "type": "array"
+        },
+        "flagged_draws": {
+          "$ref": "#/$defs/FlaggedDraws"
+        },
+        "information_share": {
+          "description": "`lambda_max(T^-1 F)` (see `laplace_expected`).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unqualified_because": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "virtual_subjects": {
+          "description": "Every virtual subject drawn (`template subjects x R`).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "flagged_draws",
+        "conditional_hessian_flag_below",
+        "virtual_subjects",
+        "flagged"
       ],
       "type": "object"
     },
@@ -1654,6 +1753,37 @@
         }
       ]
     },
+    "LaplaceDrawFailure": {
+      "additionalProperties": false,
+      "description": "A virtual subject that has no score and Hessian in the average, or (in `flagged`) one the audit\nflagged and the declared rule kept in it.",
+      "properties": {
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "draw": {
+          "description": "The virtual subject's index `r`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "description": "`simulation_failed`, `evaluation_failed`, `mode_search_stopped_short` or\n`nearly_singular_conditional_hessian`.",
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "draw",
+        "status"
+      ],
+      "type": "object"
+    },
     "LaplaceDraws": {
       "additionalProperties": false,
       "description": "The virtual subjects behind a Laplace expected information.",
@@ -1998,6 +2128,17 @@
           "description": "The objective the null fit reports.",
           "format": "double",
           "type": "number"
+        },
+        "flagged_information": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FlaggedInformation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The flagged virtual subjects the information kept (issue #366); absent where it kept none."
         },
         "held": {
           "anyOf": [
@@ -2481,12 +2622,16 @@
           "description": "The Laplace expected information of the population's design, by Monte Carlo over virtual\nsubjects simulated at the null point (`laplace_expected_information`; the score outer\nproduct alone through `laplace_expected_score_information`).",
           "properties": {
             "conditional_hessian_flag_below": {
-              "description": "A virtual subject whose prior-whitened conditional Hessian is below this is a failed\ndraw (issue #271's audit).",
+              "description": "A virtual subject whose prior-whitened conditional Hessian is below this is flagged\n(issue #271's audit).",
               "format": "double",
               "type": "number"
             },
             "draws": {
               "$ref": "#/$defs/LaplaceDraws"
+            },
+            "flagged_draws": {
+              "$ref": "#/$defs/FlaggedDraws",
+              "description": "What a flagged virtual subject is (issue #366): a failed draw unless declared counted."
             },
             "form": {
               "$ref": "#/$defs/LaplaceInformationForm"

@@ -634,6 +634,7 @@ fn the_score_only_expected_information_equals_the_full_closures_score_outer_prod
             form: LaplaceInformationForm::ScoreOuterProduct,
             draws,
             conditional_hessian_flag_below: 0.0,
+            flagged_draws: Default::default(),
         },
         None,
     )
@@ -713,6 +714,7 @@ fn mantra_screening_default_form() -> ScoreInformationForm {
             run_id: None,
         },
         conditional_hessian_flag_below: 0.0,
+        flagged_draws: Default::default(),
     }
 }
 

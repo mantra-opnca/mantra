@@ -88,8 +88,18 @@ the chi-square at a given design is the study's finding, not a claim here.
 The information is declared in the request (`information`). The default is the Laplace expected
 information's score outer product (`laplace_expected` with `form: score_outer_product`): twenty
 virtual subjects per subject simulated at the null, seed 85, issue #271's audit at 0.3. Each virtual
-subject's score comes from one implicit adjoint solve, with no observed Hessian. The report writes
-the default out. The alternatives are the Laplace expected Hessian (`form:
+subject's score comes from one implicit adjoint solve, with no observed Hessian. A virtual subject
+the audit flags is counted, not failed (issue #366, `flagged_draws: {rule: counted,
+max_information_share: 0.01}`): its score stays in the average, it is listed under
+`flagged_information` on the null and each candidate, and a statistic is qualified only while the
+flagged draws supply at most 1% of the information in every direction (`lambda_max(T^-1 F)`, `F` their
+part of the total `T`). The share is the test, never the count of draws: one draw near a fold can
+carry nearly all of a total (`validation/design_simest`'s draw 138). A screen does not search over its
+draws, so on a large population it meets a flagged one by chance alone; under the old rule, one of
+12,740 virtual subjects at eigenvalue 0.268 failed every candidate of a PMX-CovEval scenario
+(`docs/postre.md` section 11). `{rule: fail}` restores it, and a draw with no Laplace term or that
+could not be audited fails under either rule. A design search keeps the failing rule: it would steer
+a sample onto the fold. The report writes the default out. The alternatives are the Laplace expected Hessian (`form:
 expected_observed_hessian`), the exact observed Hessian of `LaplaceContinuous`
 (`observed_hessian`), and the first-order Fisher-Rao information (`first_order_fisher_rao`,
 `full` or `block_diagonal`). Every candidate's report states the objective, the information's kind,

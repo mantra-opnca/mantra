@@ -268,6 +268,44 @@
         }
       ]
     },
+    "FlaggedDraws": {
+      "description": "What a virtual subject the conditional-Hessian audit flags is (issue #366; see the module doc).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A failed draw: no total while there is one (issue #49's rule, a design search's).",
+          "properties": {
+            "rule": {
+              "const": "fail",
+              "type": "string"
+            }
+          },
+          "required": [
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Kept in the average and listed; the totals are qualified only while the flagged draws'\nshare of the score outer product, in every direction, is at most `max_information_share`.",
+          "properties": {
+            "max_information_share": {
+              "format": "double",
+              "type": "number"
+            },
+            "rule": {
+              "const": "counted",
+              "type": "string"
+            }
+          },
+          "required": [
+            "rule",
+            "max_information_share"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "FormSpec": {
       "description": "One form of a candidate. A reference left out is the median of the subjects' values, and a\nreference level the most frequent level: data-derived defaults the report records.",
       "oneOf": [
@@ -852,12 +890,16 @@
           "description": "The Laplace expected information of the population's design, by Monte Carlo over virtual\nsubjects simulated at the null point (`laplace_expected_information`; the score outer\nproduct alone through `laplace_expected_score_information`).",
           "properties": {
             "conditional_hessian_flag_below": {
-              "description": "A virtual subject whose prior-whitened conditional Hessian is below this is a failed\ndraw (issue #271's audit).",
+              "description": "A virtual subject whose prior-whitened conditional Hessian is below this is flagged\n(issue #271's audit).",
               "format": "double",
               "type": "number"
             },
             "draws": {
               "$ref": "#/$defs/LaplaceDraws"
+            },
+            "flagged_draws": {
+              "$ref": "#/$defs/FlaggedDraws",
+              "description": "What a flagged virtual subject is (issue #366): a failed draw unless declared counted."
             },
             "form": {
               "$ref": "#/$defs/LaplaceInformationForm"
@@ -1023,6 +1065,10 @@
         "draws": {
           "seed": 85,
           "virtual_subjects": 20
+        },
+        "flagged_draws": {
+          "max_information_share": 0.01,
+          "rule": "counted"
         },
         "form": "score_outer_product",
         "kind": "laplace_expected"
