@@ -37,7 +37,7 @@ use crate::objective::Recycled;
 use crate::reference::CoefficientScale;
 use crate::request::PostreRequest;
 use crate::select::subject_folds;
-use crate::surface::{tuned_surfaces, Support, SupportVerdict, SurfaceRequest, Surfaces};
+use crate::surface::{tuned_surfaces, Support, SurfaceRequest, Surfaces};
 use crate::{MATURITY, SURFACE_RECYCLED_OBJECTIVE};
 
 pub const POSTRE_STEPWISE_SCHEMA: &str = "mantra.postre-stepwise/v1alpha1";
@@ -1124,16 +1124,17 @@ pub fn lasso(
                     held.iter()
                         .map(|&i| {
                             let beta = &fit.as_ref().map_err(|why| format!("fold {f}: {why}"))?.0;
-                            let z = dictionary.location(&prepared.anchor, &columns, beta, i);
-                            match surfaces.value(i, &z) {
-                                Some(value)
-                                    if support.certify(&surfaces, i, &z).verdict
-                                        == SupportVerdict::Qualified =>
-                                {
-                                    Ok(value)
-                                }
-                                _ => Err(format!("fold {f}: subject {i} outside support")),
-                            }
+                            // The marginal value for a subject averaged over nodes.
+                            crate::projection::held_out_value(
+                                dictionary,
+                                &surfaces,
+                                &support,
+                                &prepared.anchor,
+                                &columns,
+                                beta,
+                                i,
+                            )
+                            .ok_or_else(|| format!("fold {f}: subject {i} outside support"))
                         })
                         .collect()
                 })

@@ -46,6 +46,7 @@ fn candidates() -> CandidatesRequest {
             linear("V_i", "WT", 70.0),
         ],
         forced: Vec::new(),
+        missing: Default::default(),
     }
 }
 

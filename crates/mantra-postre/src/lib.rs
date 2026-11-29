@@ -13,6 +13,7 @@ pub mod augment;
 pub mod bank;
 pub mod candidates;
 pub mod methods;
+pub mod missing;
 pub mod objective;
 pub mod projection;
 pub mod reference;
@@ -33,3 +34,9 @@ pub const FROZEN_NUISANCE_OBJECTIVE: &str = "FrozenNuisanceLaplaceContinuous";
 
 /// The maturity every artifact of this crate declares.
 pub const MATURITY: &str = "research";
+
+/// The objective a FREM refit of a structure reading a marginalized covariate reports: the FREM
+/// package's `LaplaceContinuous`, the joint likelihood of the outcomes and the observed
+/// covariates, never compared with a candidate package's objective.
+pub const FREM_JOINT_OBJECTIVE: &str =
+    "LaplaceContinuous(frem_joint_outcomes_and_observed_covariates)";

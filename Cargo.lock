@@ -2115,6 +2115,7 @@ dependencies = [
  "mantra-engine",
  "mantra-exec",
  "mantra-fit",
+ "mantra-frem",
  "mantra-manifolds",
  "mantra-model",
  "mantra-reference",

@@ -67,9 +67,9 @@ report carries no coefficients.
 
 - `candidates` takes the covariate score screen's vocabulary (`CandidateSpec`). Each spec is a
   group, its forms ordered from the simplest to the richest. A spec on a parameter that is not a
-  bank axis, an entry that does not move the axis's chart additively, a series covariate, a
-  missing value and a value outside a form's domain are each refused by name, in the selection's
-  `dictionary.refused`.
+  bank axis, an entry that does not move the axis's chart additively, a series covariate and a
+  value outside a form's domain are each refused by name, in the selection's
+  `dictionary.refused`. A missing value follows the section's `missing` rule (below).
 - `reference` declares `gaussian_map {scale, starts}` or
   `horseshoe {global_scale, slab_scale, chains, warmup, samples_per_chain, nuts, support}`, with a
   seed and the number of draws the projection reads. The horseshoe's `nuts` defaults to a target
@@ -324,9 +324,76 @@ Every function is zero at its reference. A **group** is one (parameter, covariat
 Hierarchy: a nonlinear deviation needs its linear parent, and an interaction needs its main
 effects. Forced groups are declared.
 
-**Value states.** A series covariate is refused by name (`covariate_time_varying`). A missing
-value or one outside a form's domain is an explicit state and is refused in this release
-(`covariate_missing`, `covariate_out_of_domain`), with the subject count.
+**Value states.** A series covariate is refused by name (`covariate_time_varying`). A value
+outside a form's domain is refused by name (`covariate_out_of_domain`), with the subject count.
+
+**Missing covariate values.** `candidates.missing` declares what a value a subject lacks does
+(`crates/mantra-postre/src/missing.rs`):
+
+- **`{"rule": "refuse"}`** (the default; every output is byte-identical to a request that does not
+  declare it). The group is refused by name. If the covariate's declaration admits missing
+  states, the refusal is the score screen's `covariate_admits_missing`; otherwise it is
+  `covariate_missing`.
+- **`{"rule": "reference", "values": {...}}`**. A subject lacking the covariate takes one value of
+  it: the declared one, or by default the reference every form of the covariate shares, where
+  every column is zero. A covariate whose forms share no reference and that has no declared value
+  is refused by name (`covariate_reference_ambiguous`).
+  - This is an imputation. The dictionary's `missing` record names each imputed covariate, its
+    value and its subject count, and the refit report repeats it.
+  - The refits read the population with the value written in.
+  - Because the bank's anchor is frozen, an imputed subject's column is zero and its term does not
+    depend on the coefficient. On the recycled objective this rule is therefore the complete-case
+    fit for that group: it drops the subjects' covariate information. It does not shrink the
+    estimate toward zero, as imputation would with a free intercept.
+- **`{"rule": "marginalize", "transforms": {...}, "nodes_per_dimension": 5, "max_nodes": 625,
+  "em_tolerance": 1e-10, "em_max_iterations": 1000}`**, FREM-like.
+  - **The covariate model.** One joint model of every covariate the groups name. The continuous
+    covariates are jointly Gaussian on their declared scales (`identity` by default, or `log`).
+    Their mean and covariance are fitted to the observed values by EM for the multivariate normal
+    with missing data. The categorical covariates take their observed level frequencies,
+    independently of the continuous block. That is a simplification of FREM's general location
+    model (`docs/frem.md`), in which a level shifts the continuous means.
+  - **The nodes.** A subject lacking covariates gets the product Gauss–Hermite nodes of the
+    conditional Gaussian of its missing continuous covariates given its observed ones, whitened by
+    that covariance's Cholesky factor. These are multiplied by the levels of its missing
+    categorical covariates, and the weights are normalized. A subject needing more than
+    `max_nodes` nodes is refused by name (`missing_too_many_nodes`), as is a node outside a form's
+    domain (`covariate_node_out_of_domain`).
+  - **The objective.** Under a structure that reads a covariate the subject lacks, its recycled term
+    is `-ln sum_q w_q exp(-nll_i(z_iq))`, with its exact gradient `sum_q pi_q a_q` and Hessian
+    `sum_q pi_q J_q' H_q J_q - (sum_q pi_q a_q a_q' - abar abar')`. Here `pi_q` is the node's
+    posterior weight and `a_q = J_q' grad nll_i(z_iq)`. A structure that reads none of them keeps
+    the subject's ordinary term.
+  - **Support.** A subject is in support where every node is.
+  - **The other readers.** The projection reads each node as a row, weighted by its posterior at
+    the draw (the subject's expected loss over its nodes). The held-out scores, the LASSO's
+    cross-validation and the augmentation box read the nodes too. Column standard deviations and
+    design-column correlations read the subjects that have the covariate.
+  - **Exact paths.** `FrozenNuisanceLaplaceContinuous` at a structure's start is evaluated exactly
+    per node: each lacking subject is evaluated alone at each node with its covariates set to the
+    node's values, then the nodes are combined by log-sum-exp with their weights. That is the same
+    estimand as the recycled objective. Its frozen-nuisance fit needs this marginal inside a fit,
+    which no fitter evaluates, so it is a named failure (`marginalized_frozen_fit_unavailable`).
+    Its full refit is MANTRA's FREM model of the structure's covariates over the base fit, fitted
+    under `LaplaceContinuous`. It is reported as
+    `LaplaceContinuous(frem_joint_outcomes_and_observed_covariates)`, the joint likelihood of the
+    outcomes and the observed covariates, and is never ranked against a candidate's objective.
+  - Values are taken as missing at random.
+
+The evidence (`crates/mantra-postre/tests/missing.rs`, on the simple population with the weight of
+its two most extreme subjects missing given their ages):
+- The marginal value matches an independent recomputation from the nodes' covariate values.
+- The gradient and Hessian match finite differences.
+- At 20 nodes, the marginal matches a 20,000-point trapezoid quadrature of the conditional normal
+  to 1e-8.
+- EM reaches Anderson's closed-form estimate under monotone missingness.
+- The exact per-node frozen-nuisance objective agrees with the recycled marginal to 1.3e-8 nats on
+  the real bank.
+- Under weights missing at random given age, with noisy subject terms:
+  - the complete-data fit of the weight effect is 0.739;
+  - the complete-case fit, and the `reference` fit (identical to it), is 0.827;
+  - the marginalizing fit is 0.718.
+- Selection and stepwise reports are byte-identical at one and eight threads.
 
 **Out of scope here.** Effects on residual error, the structural equations, latent structure or a
 covariance parameter need a different bank and are refused by name.

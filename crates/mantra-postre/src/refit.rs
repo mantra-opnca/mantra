@@ -13,6 +13,18 @@
 //! selection first, each group by mean projection loss; how many there were and how many were
 //! refitted is reported.
 //!
+//! Under a missing-covariate rule (`crate::missing`) the exact paths read what the recycled
+//! objective reads. Under `reference` the population is refitted with the imputed values written
+//! in. Under `marginalize`, a structure that reads a covariate some subjects lack is evaluated
+//! exactly per node: `FrozenNuisanceLaplaceContinuous` at its start sums each complete subject's
+//! term and, for each lacking subject, `-ln sum_q w_q exp(-nll_iq)` over its nodes, each node
+//! evaluated with the subject's covariates set to the node's values. Its full refit is MANTRA's
+//! FREM model of the structure's covariates, fitted under `LaplaceContinuous` (the joint
+//! likelihood of the outcomes and the observed covariates, reported as
+//! [`crate::FREM_JOINT_OBJECTIVE`], never compared with a candidate's objective). The
+//! frozen-nuisance fit of such a structure needs that marginal inside a fit, which no fitter
+//! evaluates, so it is a named failure.
+//!
 //! The recycled fit is never the authoritative final fit; only a converged refit with a
 //! qualified uncertainty report is one, and every objective is reported under its own name.
 
@@ -119,6 +131,10 @@ pub struct StructureRefit {
     pub refit: FitSummary,
     /// The refit is converged with a qualified uncertainty report.
     pub authoritative: bool,
+    /// Subjects whose term this structure averages over quadrature nodes (a marginalizing
+    /// missing rule); its refit is then FREM's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marginalized_subjects: Option<usize>,
     /// The package the refit was fitted from, with its start written in.
     #[schemars(with = "serde_json::Value")]
     pub package: ModelPackage,
@@ -140,7 +156,188 @@ pub struct RefitReport {
     pub selection_reversed: bool,
     #[serde(default)]
     pub near_equivalent: NearEquivalentRefits,
+    /// The dictionary's missing-covariate rule and what it did, where it did anything.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missing: Option<crate::missing::MissingRecord>,
     pub note: String,
+}
+
+/// The population with each imputed covariate written in for the subjects that lack it.
+fn imputed_population(
+    inputs: &RefitInputs<'_>,
+    dictionary: &crate::candidates::Dictionary,
+    record: &crate::missing::MissingRecord,
+) -> Result<SegmentedPopulation> {
+    let mut fills: std::collections::BTreeMap<
+        String,
+        std::collections::BTreeMap<String, mantra_data::SeriesValue>,
+    > = std::collections::BTreeMap::new();
+    for imputed in &record.imputed {
+        for group in dictionary
+            .groups
+            .iter()
+            .filter(|g| g.covariate == imputed.covariate)
+        {
+            for &i in &group.missing {
+                fills
+                    .entry(inputs.bank.subjects[i].clone())
+                    .or_default()
+                    .insert(imputed.covariate.clone(), imputed.value.clone());
+            }
+        }
+    }
+    crate::missing::filled_population(inputs.population, &fills, None)
+}
+
+/// `FrozenNuisanceLaplaceContinuous` of a structure that averages `marginalized` subjects over
+/// their nodes: the complete subjects' terms from one evaluation, and each lacking subject's
+/// `-ln sum_q w_q exp(-nll_iq)`, node `q` evaluated alone with the subject's covariates set to its
+/// values. `None` where any term failed.
+fn frozen_nuisance_marginal(
+    inputs: &RefitInputs<'_>,
+    dictionary: &crate::candidates::Dictionary,
+    structure: &[usize],
+    beta: &[f64],
+    marginalized: &[usize],
+) -> Result<Option<f64>> {
+    use std::collections::{BTreeMap, BTreeSet};
+    let names: BTreeSet<String> = marginalized
+        .iter()
+        .map(|&i| inputs.bank.subjects[i].clone())
+        .collect();
+    let complete: BTreeSet<String> = inputs
+        .population
+        .subjects
+        .iter()
+        .map(|s| s.subject.0.clone())
+        .filter(|id| !names.contains(id))
+        .collect();
+    let covariates: BTreeSet<String> = dictionary
+        .groups
+        .iter()
+        .map(|g| g.covariate.clone())
+        .collect();
+    let forbid = |mut population: SegmentedPopulation| {
+        for declaration in &mut population.declarations.covariates {
+            if covariates.contains(&declaration.id) {
+                declaration.missingness = mantra_data::MissingnessDeclaration::Forbidden;
+            }
+        }
+        population
+    };
+    let mut total = 0.0;
+    if !complete.is_empty() {
+        let population = forbid(crate::missing::filled_population(
+            inputs.population,
+            &BTreeMap::new(),
+            Some(&complete),
+        )?);
+        let (objective, _) = frozen_nuisance(
+            inputs.package,
+            inputs.fit,
+            &population,
+            inputs.policy,
+            dictionary,
+            structure,
+            beta,
+        )?;
+        let Some(objective) = objective else {
+            return Ok(None);
+        };
+        total += objective;
+    }
+    for &i in marginalized {
+        let name = inputs.bank.subjects[i].clone();
+        let keep = BTreeSet::from([name.clone()]);
+        let mut weights = Vec::new();
+        let mut values = Vec::new();
+        for node in &dictionary.nodes[&i] {
+            let fills = BTreeMap::from([(name.clone(), node.values.clone())]);
+            let population = forbid(crate::missing::filled_population(
+                inputs.population,
+                &fills,
+                Some(&keep),
+            )?);
+            let (objective, _) = frozen_nuisance(
+                inputs.package,
+                inputs.fit,
+                &population,
+                inputs.policy,
+                dictionary,
+                structure,
+                beta,
+            )?;
+            let Some(objective) = objective else {
+                return Ok(None);
+            };
+            weights.push(node.weight);
+            values.push(objective);
+        }
+        total += crate::missing::marginal_value(&weights, &values).0;
+    }
+    Ok(Some(total))
+}
+
+/// MANTRA's FREM model of a structure's covariates over the base fit: each continuous covariate
+/// on its covariate model's scale about its forms' reference, each categorical one about its
+/// contrasts' reference level, every response effect a target.
+fn frem_package(
+    inputs: &RefitInputs<'_>,
+    dictionary: &crate::candidates::Dictionary,
+    structure: &[usize],
+) -> Result<(ModelPackage, Option<HeldParameterRequest>)> {
+    use mantra_authoring::CovariateTerm;
+    let model = dictionary
+        .missing
+        .as_ref()
+        .and_then(|record| record.model.as_ref());
+    let mut continuous: Vec<serde_json::Value> = Vec::new();
+    let mut categorical: Vec<serde_json::Value> = Vec::new();
+    let mut seen = BTreeSet::new();
+    for (g, &level) in structure.iter().enumerate() {
+        if level == 0 {
+            continue;
+        }
+        let group = &dictionary.groups[g];
+        if !seen.insert(group.covariate.clone()) {
+            continue;
+        }
+        match &group.forms[level - 1].term {
+            CovariateTerm::TreatmentContrasts {
+                reference_level, ..
+            } => categorical.push(serde_json::json!({
+                "covariate": group.covariate,
+                "reference": reference_level,
+            })),
+            CovariateTerm::Linear { reference, .. }
+            | CovariateTerm::FractionalPolynomial { reference, .. }
+            | CovariateTerm::RestrictedCubicSpline { reference, .. } => {
+                let log = model.is_some_and(|m| {
+                    m.continuous
+                        .iter()
+                        .position(|c| *c == group.covariate)
+                        .is_some_and(|k| m.transforms[k] == crate::missing::CovariateTransform::Log)
+                });
+                continuous.push(serde_json::json!({
+                    "covariate": group.covariate,
+                    "transform": {"kind": if log { "log" } else { "identity" }, "reference": reference},
+                }));
+            }
+        }
+    }
+    let request: mantra_frem::FremConstructionRequest = serde_json::from_value(serde_json::json!({
+        "schema_version": mantra_frem::request::FREM_CONSTRUCTION_REQUEST_SCHEMA,
+        "covariates": continuous,
+        "categorical": categorical,
+    }))
+    .map_err(|e| mantra_types::MantraError::Serialization(e.to_string()))?;
+    let mut fitted = inputs.package.clone();
+    fitted.scientific_model = inputs.fit.model.clone();
+    let bytes = serde_json::to_vec(&fitted)
+        .map_err(|e| mantra_types::MantraError::Serialization(e.to_string()))?;
+    let construction = mantra_frem::construct(&bytes, inputs.population, &request)?;
+    let package = mantra_model::load_model_package(&construction.package)?.package;
+    Ok((package, construction.held_request))
 }
 
 /// Every random-effect block, residual parameter and non-axis fixed effect, held.
@@ -321,6 +518,14 @@ pub fn refit(inputs: &RefitInputs<'_>) -> Result<RefitReport> {
     let support = Support::of(inputs.bank, &surfaces, &inputs.surface.support)?;
     let anchor: Vec<f64> = inputs.bank.axes.iter().map(|a| a.base).collect();
     let order = inputs.policy.execution.reduction();
+    // Under `reference`, the exact paths read the population with the imputed values written in.
+    let imputed_population = match &dictionary.missing {
+        Some(record) if !record.imputed.is_empty() => {
+            Some(imputed_population(inputs, dictionary, record)?)
+        }
+        _ => None,
+    };
+    let population = imputed_population.as_ref().unwrap_or(inputs.population);
     let mut structures = Vec::new();
     for (k, roles) in chosen {
         let record = &selection.structures[k];
@@ -337,36 +542,47 @@ pub fn refit(inputs: &RefitInputs<'_>) -> Result<RefitReport> {
         };
         let recycled = Recycled::new(dictionary, &surfaces, &support, &anchor, &structure, order);
         let recycled_objective = recycled.evaluate(&start).ok().map(|e| e.value);
-        let frozen_at_start = frozen_nuisance(
-            inputs.package,
-            inputs.fit,
-            inputs.population,
-            inputs.policy,
-            dictionary,
-            &structure,
-            &start,
-        )
-        .ok()
-        .and_then(|(objective, _)| objective);
+        let marginalized: Vec<usize> = (0..inputs.bank.subjects.len())
+            .filter(|&i| dictionary.nodes_for(&columns, i).len() > 1)
+            .collect();
+        let frozen_at_start = if marginalized.is_empty() {
+            frozen_nuisance(
+                inputs.package,
+                inputs.fit,
+                population,
+                inputs.policy,
+                dictionary,
+                &structure,
+                &start,
+            )
+            .ok()
+            .and_then(|(objective, _)| objective)
+        } else {
+            frozen_nuisance_marginal(inputs, dictionary, &structure, &start, &marginalized)
+                .ok()
+                .flatten()
+        };
         let package =
             structure_package(inputs.package, inputs.fit, dictionary, &structure, &start)?;
-        let fit_one = |held: Option<&HeldParameterRequest>, with_uncertainty: bool| {
-            let plan =
-                mantra_fit::uncertainty::compile_with_held(&package, held, inputs.population)
-                    .map_err(|e| e.to_string())?;
+        let fit_one = |package: &ModelPackage,
+                       held: Option<&HeldParameterRequest>,
+                       population: &SegmentedPopulation,
+                       with_uncertainty: bool| {
+            let plan = mantra_fit::uncertainty::compile_with_held(package, held, population)
+                .map_err(|e| e.to_string())?;
             let mut fit = fit_with_optimizer(
                 OptimizerKind::Rtr,
                 &plan,
-                inputs.population,
+                population,
                 inputs.policy,
                 &FitConfig::default(),
             )
             .map_err(|e| e.to_string())?;
             if with_uncertainty {
                 let _ = record_parameter_uncertainty(
-                    &package,
+                    package,
                     &mut fit,
-                    inputs.population,
+                    population,
                     inputs.policy,
                     &ParameterUncertaintyRequest::default(),
                 );
@@ -374,18 +590,55 @@ pub fn refit(inputs: &RefitInputs<'_>) -> Result<RefitReport> {
             Ok::<_, String>(fit)
         };
         let frozen_held = frozen_request(inputs.fit, inputs.bank, &coefficient_ids);
-        let frozen_fit = summarize(
-            crate::FROZEN_NUISANCE_OBJECTIVE,
-            fit_one(Some(&frozen_held), false),
-            &coefficient_ids,
-            None,
-        );
-        let refit = summarize(
-            mantra_model::quadrature::LAPLACE_CONTINUOUS_NAME,
-            fit_one(inputs.fit.held.as_ref(), true),
-            &coefficient_ids,
-            Some(true),
-        );
+        let (frozen_fit, refit) = if marginalized.is_empty() {
+            (
+                summarize(
+                    crate::FROZEN_NUISANCE_OBJECTIVE,
+                    fit_one(&package, Some(&frozen_held), population, false),
+                    &coefficient_ids,
+                    None,
+                ),
+                summarize(
+                    mantra_model::quadrature::LAPLACE_CONTINUOUS_NAME,
+                    fit_one(&package, inputs.fit.held.as_ref(), population, true),
+                    &coefficient_ids,
+                    Some(true),
+                ),
+            )
+        } else {
+            let frozen_fit = FitSummary {
+                objective_name: crate::FROZEN_NUISANCE_OBJECTIVE.into(),
+                objective: None,
+                converged: false,
+                uncertainty_qualified: None,
+                coefficients: Vec::new(),
+                nuisance: Vec::new(),
+                failure: Some(format!(
+                    "marginalized_frozen_fit_unavailable: {} subject(s) are averaged over \
+                     quadrature nodes, and no fitter evaluates that marginal inside a fit; \
+                     `frozen_objective_at_start` is the exact marginal at the recycled start",
+                    marginalized.len()
+                )),
+            };
+            let refit = match frem_package(inputs, dictionary, &structure) {
+                Ok((frem, held)) => summarize(
+                    crate::FREM_JOINT_OBJECTIVE,
+                    fit_one(&frem, held.as_ref(), inputs.population, true),
+                    &[],
+                    Some(true),
+                ),
+                Err(error) => FitSummary {
+                    objective_name: crate::FREM_JOINT_OBJECTIVE.into(),
+                    objective: None,
+                    converged: false,
+                    uncertainty_qualified: None,
+                    coefficients: Vec::new(),
+                    nuisance: Vec::new(),
+                    failure: Some(format!("the FREM construction was refused: {error}")),
+                },
+            };
+            (frozen_fit, refit)
+        };
         let authoritative = refit.converged && refit.uncertainty_qualified == Some(true);
         structures.push(StructureRefit {
             label: record.label.clone(),
@@ -399,11 +652,17 @@ pub fn refit(inputs: &RefitInputs<'_>) -> Result<RefitReport> {
             refit,
             authoritative,
             package,
+            marginalized_subjects: (!marginalized.is_empty()).then_some(marginalized.len()),
         });
     }
+    // A FREM refit's objective includes the covariates' own likelihood: it is never ranked against
+    // a candidate's.
+    let laplace = |s: &StructureRefit| {
+        s.refit.objective_name == mantra_model::quadrature::LAPLACE_CONTINUOUS_NAME
+    };
     let mut ranked: Vec<&StructureRefit> = structures
         .iter()
-        .filter(|s| s.refit.converged && s.refit.objective.is_some())
+        .filter(|s| laplace(s) && s.refit.converged && s.refit.objective.is_some())
         .collect();
     ranked.sort_by(|a, b| {
         a.refit
@@ -417,14 +676,16 @@ pub fn refit(inputs: &RefitInputs<'_>) -> Result<RefitReport> {
         .find(|s| s.roles.iter().any(|r| r == "selected"))
         .is_some_and(|selected| {
             let size = selected.coefficient_ids.len();
-            structures.iter().any(|other| {
-                other.coefficient_ids.len() <= size
-                    && other.label != selected.label
-                    && matches!(
-                        (other.refit.objective, selected.refit.objective),
-                        (Some(a), Some(b)) if a < b
-                    )
-            })
+            laplace(selected)
+                && structures.iter().any(|other| {
+                    laplace(other)
+                        && other.coefficient_ids.len() <= size
+                        && other.label != selected.label
+                        && matches!(
+                            (other.refit.objective, selected.refit.objective),
+                            (Some(a), Some(b)) if a < b
+                        )
+                })
         });
     Ok(RefitReport {
         schema_version: POSTRE_REFIT_SCHEMA.into(),
@@ -435,6 +696,7 @@ pub fn refit(inputs: &RefitInputs<'_>) -> Result<RefitReport> {
         refit_ranking,
         selection_reversed,
         near_equivalent,
+        missing: dictionary.missing.clone(),
         note: "Each objective is reported under its own name: LaplaceContinuous for the refit \
                (Omega, Sigma and the population parameters free), FrozenNuisanceLaplaceContinuous \
                for the frozen fit, SurfaceRecycledLaplaceContinuous for the recycled start. The \

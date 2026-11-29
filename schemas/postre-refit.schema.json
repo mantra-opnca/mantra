@@ -1,5 +1,97 @@
 {
   "$defs": {
+    "CovariateModel": {
+      "additionalProperties": false,
+      "description": "The covariate model a marginalizing rule fitted.",
+      "properties": {
+        "categorical": {
+          "items": {
+            "$ref": "#/$defs/LevelFrequencies"
+          },
+          "type": "array"
+        },
+        "continuous": {
+          "description": "The continuous covariates, in name order, and the scale each is Gaussian on.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "covariance": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "em_change": {
+          "description": "The largest change of a mean or covariance entry in the last iteration.",
+          "format": "double",
+          "type": "number"
+        },
+        "em_converged": {
+          "type": "boolean"
+        },
+        "em_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mean": {
+          "description": "Their mean and covariance on those scales (maximum likelihood, divisor `n`).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "nodes": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "note": {
+          "type": "string"
+        },
+        "subjects_marginalized": {
+          "description": "Subjects lacking at least one covariate, and the nodes they carry together.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "transforms": {
+          "items": {
+            "$ref": "#/$defs/CovariateTransform"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "continuous",
+        "transforms",
+        "mean",
+        "covariance",
+        "em_iterations",
+        "em_converged",
+        "em_change",
+        "categorical",
+        "subjects_marginalized",
+        "nodes",
+        "note"
+      ],
+      "type": "object"
+    },
+    "CovariateTransform": {
+      "description": "The scale a continuous covariate is Gaussian on.",
+      "enum": [
+        "identity",
+        "log"
+      ],
+      "type": "string"
+    },
     "FitSummary": {
       "additionalProperties": false,
       "description": "One fit of one structure.",
@@ -65,6 +157,90 @@
       ],
       "type": "object"
     },
+    "ImputedCovariate": {
+      "additionalProperties": false,
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/SeriesValue"
+        }
+      },
+      "required": [
+        "covariate",
+        "value",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "LevelFrequencies": {
+      "additionalProperties": false,
+      "description": "A categorical covariate's observed level frequencies.",
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "levels": {
+          "description": "`(level, frequency)` in the order the levels sort.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "covariate",
+        "levels"
+      ],
+      "type": "object"
+    },
+    "MissingRecord": {
+      "additionalProperties": false,
+      "description": "What the missing rule did, recorded on the dictionary.",
+      "properties": {
+        "imputed": {
+          "description": "Under `reference`: each covariate's imputed value and the subjects that took it.",
+          "items": {
+            "$ref": "#/$defs/ImputedCovariate"
+          },
+          "type": "array"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CovariateModel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rule": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule"
+      ],
+      "type": "object"
+    },
     "NearEquivalentRefits": {
       "additionalProperties": false,
       "description": "The near-equivalent structures the selection found and the ones refitted.",
@@ -107,6 +283,18 @@
       ],
       "type": "object"
     },
+    "SeriesValue": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "A series record's value as written on the wire: a level (string) or a number."
+    },
     "StructureRefit": {
       "additionalProperties": false,
       "description": "One structure's comparison.",
@@ -133,6 +321,15 @@
         },
         "label": {
           "type": "string"
+        },
+        "marginalized_subjects": {
+          "description": "Subjects whose term this structure averages over quadrature nodes (a marginalizing\nmissing rule); its refit is then FREM's.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "package": {
           "description": "The package the refit was fitted from, with its start written in."
@@ -199,6 +396,17 @@
     },
     "maturity": {
       "type": "string"
+    },
+    "missing": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MissingRecord"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The dictionary's missing-covariate rule and what it did, where it did anything."
     },
     "near_equivalent": {
       "$ref": "#/$defs/NearEquivalentRefits",

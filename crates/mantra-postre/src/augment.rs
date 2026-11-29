@@ -89,10 +89,12 @@ pub fn augmentation_points(
             continue;
         }
         for i in 0..bank.subjects.len() {
-            let z = dictionary.location(&anchor, &columns, beta, i);
-            for a in 0..d {
-                lower[a] = lower[a].min(z[a]);
-                upper[a] = upper[a].max(z[a]);
+            // Every node of a subject averaged over nodes.
+            for (_, _, z) in dictionary.locations(&anchor, &columns, beta, i) {
+                for a in 0..d {
+                    lower[a] = lower[a].min(z[a]);
+                    upper[a] = upper[a].max(z[a]);
+                }
             }
         }
     }

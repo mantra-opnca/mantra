@@ -77,10 +77,13 @@ impl CoefficientScale {
                 if self.is_per_unit() {
                     return Ok(1.0);
                 }
+                // Over the subjects that have the covariate (not imputed, not marginalized).
                 let values: Vec<f64> = recycled.dictionary.groups[c.group].forms[c.form]
                     .columns
                     .iter()
-                    .map(|subject| subject[c.function])
+                    .enumerate()
+                    .filter(|(i, _)| recycled.dictionary.observed(c.group, *i))
+                    .map(|(_, subject)| subject[c.function])
                     .collect();
                 let n = values.len() as f64;
                 let mean = values.iter().sum::<f64>() / n;

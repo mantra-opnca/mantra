@@ -22,6 +22,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::bank::SurfaceBank;
+use crate::missing::{
+    marginalize, ImputedCovariate, MissingCovariates, MissingRecord, SubjectNode,
+};
 
 /// The candidate section of a PostRe request.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -32,6 +35,10 @@ pub struct CandidatesRequest {
     /// Groups every structure keeps (`PARAMETER~COVARIATE`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub forced: Vec<String>,
+    /// What a covariate value a subject lacks does (`refuse` by default; `reference`,
+    /// `marginalize`; `crate::missing`).
+    #[serde(default, skip_serializing_if = "MissingCovariates::is_refuse")]
+    pub missing: MissingCovariates,
 }
 
 /// One form of a group: its term and the design columns it owns.
@@ -45,8 +52,14 @@ pub struct GroupForm {
     /// The operation that writes the form into the base package.
     #[schemars(with = "serde_json::Value")]
     pub operation: TransformOperation,
-    /// Subject-by-function design values, in bank subject order.
+    /// Subject-by-function design values, in bank subject order. For a subject that lacks the
+    /// covariate under a marginalizing rule, the node-weighted mean of its node values (never read
+    /// as a value: [`Dictionary::nodes_for`] reads its nodes).
     pub columns: Vec<Vec<f64>>,
+    /// Per subject lacking the covariate under a marginalizing rule (bank index), the functions'
+    /// values at each of its nodes.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub node_columns: BTreeMap<usize, Vec<Vec<f64>>>,
 }
 
 /// One covariate–parameter group.
@@ -61,6 +74,11 @@ pub struct Group {
     pub axis: usize,
     pub forced: bool,
     pub forms: Vec<GroupForm>,
+    /// The subjects (bank indices, ascending) that lack the covariate: imputed under `reference`,
+    /// given nodes under `marginalize`. Column standard deviations and correlations read the
+    /// others only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub missing: Vec<usize>,
 }
 
 impl Group {
@@ -85,6 +103,12 @@ pub struct GroupRefusal {
 pub struct Dictionary {
     pub groups: Vec<Group>,
     pub refused: Vec<GroupRefusal>,
+    /// Under a marginalizing rule, each lacking subject's quadrature nodes (bank index).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub nodes: BTreeMap<usize, Vec<SubjectNode>>,
+    /// What the missing rule did, where it did anything.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missing: Option<MissingRecord>,
 }
 
 /// A structure: each group's level, `0` absent, `k` its `k`-th form (1-based).
@@ -143,12 +167,74 @@ impl Dictionary {
 
     /// Subject `i`'s chart location under `structure` with coefficients `beta` (one per column).
     pub fn location(&self, anchor: &[f64], columns: &[Column], beta: &[f64], i: usize) -> Vec<f64> {
+        self.location_at(anchor, columns, beta, i, None)
+    }
+
+    /// A column's value for subject `i`: at node `node` where the subject lacks the column's
+    /// covariate, its own value otherwise.
+    pub fn value(&self, column: &Column, i: usize, node: Option<usize>) -> f64 {
+        let form = &self.groups[column.group].forms[column.form];
+        match node.and_then(|q| form.node_columns.get(&i).map(|v| v[q][column.function])) {
+            Some(value) => value,
+            None => form.columns[i][column.function],
+        }
+    }
+
+    /// Subject `i`'s location at one of its nodes (or at its own values, `None`).
+    pub fn location_at(
+        &self,
+        anchor: &[f64],
+        columns: &[Column],
+        beta: &[f64],
+        i: usize,
+        node: Option<usize>,
+    ) -> Vec<f64> {
         let mut z = anchor.to_vec();
         for (column, b) in columns.iter().zip(beta) {
-            z[column.axis] +=
-                b * self.groups[column.group].forms[column.form].columns[i][column.function];
+            z[column.axis] += b * self.value(column, i, node);
         }
         z
+    }
+
+    /// The nodes subject `i`'s term is averaged over under `columns`, `(weight, node)`: its
+    /// quadrature nodes where a column reads a covariate it lacks under a marginalizing rule, and
+    /// `[(1, None)]` otherwise (a term reading none of them is the same at every node).
+    pub fn nodes_for(&self, columns: &[Column], i: usize) -> Vec<(f64, Option<usize>)> {
+        match self.nodes.get(&i) {
+            Some(nodes)
+                if columns.iter().any(|c| {
+                    self.groups[c.group].forms[c.form]
+                        .node_columns
+                        .contains_key(&i)
+                }) =>
+            {
+                nodes
+                    .iter()
+                    .enumerate()
+                    .map(|(q, node)| (node.weight, Some(q)))
+                    .collect()
+            }
+            _ => vec![(1.0, None)],
+        }
+    }
+
+    /// Subject `i`'s weighted locations under `columns`: `(weight, node, z)` per node.
+    pub fn locations(
+        &self,
+        anchor: &[f64],
+        columns: &[Column],
+        beta: &[f64],
+        i: usize,
+    ) -> Vec<(f64, Option<usize>, Vec<f64>)> {
+        self.nodes_for(columns, i)
+            .into_iter()
+            .map(|(w, node)| (w, node, self.location_at(anchor, columns, beta, i, node)))
+            .collect()
+    }
+
+    /// Whether subject `i` has the group's covariate (not imputed, not marginalized).
+    pub fn observed(&self, group: usize, i: usize) -> bool {
+        self.groups[group].missing.binary_search(&i).is_err()
     }
 
     /// The structure's label, `PARAMETER~COVARIATE:form` per present group.
@@ -196,19 +282,127 @@ pub fn dictionary(
         .iter()
         .map(|d| d.parameter.0.clone())
         .collect();
-    let expanded = expand(
-        &request.groups,
-        population,
-        &individual_parameters,
-        &bounded,
-        &declared,
-    );
+    request.missing.validate()?;
+    // Every declared time-invariant covariate the groups name, per subject (bank order).
     let subject_index: BTreeMap<&str, usize> = bank
         .subjects
         .iter()
         .enumerate()
         .map(|(i, s)| (s.as_str(), i))
         .collect();
+    let mut covariate_values: BTreeMap<String, Vec<Option<SeriesValue>>> = BTreeMap::new();
+    for spec in &request.groups {
+        if covariate_values.contains_key(&spec.covariate) {
+            continue;
+        }
+        let Some(facts) = CovariateFacts::of(population, &spec.covariate) else {
+            continue;
+        };
+        if !facts.time_invariant {
+            continue;
+        }
+        let mut column = vec![None; bank.subjects.len()];
+        for (subject, carried) in &facts.values {
+            if let (Some(&i), Some(first)) = (subject_index.get(subject.as_str()), carried.first())
+            {
+                column[i] = Some(first.clone());
+            }
+        }
+        covariate_values.insert(spec.covariate.clone(), column);
+    }
+    // Under a rule that handles missing values, the terms are expanded as if every subject had
+    // the covariate: the screen refuses a covariate whose declaration admits missing states,
+    // since its candidates are fitted as packages; here they are imputed or marginalized.
+    let expansion_population = if request.missing.is_refuse() {
+        None
+    } else {
+        let mut copy = population.clone();
+        for declaration in &mut copy.declarations.covariates {
+            if covariate_values.contains_key(&declaration.id) {
+                declaration.missingness = mantra_data::MissingnessDeclaration::Forbidden;
+            }
+        }
+        Some(copy)
+    };
+    let expanded = expand(
+        &request.groups,
+        expansion_population.as_ref().unwrap_or(population),
+        &individual_parameters,
+        &bounded,
+        &declared,
+    );
+    // The rule's resolution: imputed values, or the covariate model and its nodes.
+    let lacks_any = |covariate: &str| {
+        covariate_values
+            .get(covariate)
+            .is_some_and(|column| column.iter().any(Option::is_none))
+    };
+    let mut imputed: BTreeMap<String, Option<SeriesValue>> = BTreeMap::new();
+    let mut record: Option<MissingRecord> = None;
+    let mut nodes: BTreeMap<usize, Vec<SubjectNode>> = BTreeMap::new();
+    match &request.missing {
+        MissingCovariates::Refuse => {}
+        MissingCovariates::Reference { values } => {
+            let ranges = group_ranges(&request.groups);
+            let mut entries = Vec::new();
+            for (covariate, column) in &covariate_values {
+                if !lacks_any(covariate) {
+                    continue;
+                }
+                // The declared value, or the reference every form of the covariate shares.
+                let value = values.get(covariate).cloned().or_else(|| {
+                    let references: Vec<SeriesValue> = request
+                        .groups
+                        .iter()
+                        .zip(&ranges)
+                        .filter(|(spec, _)| &spec.covariate == covariate)
+                        .flat_map(|(_, range)| expanded[range.clone()].iter())
+                        .filter_map(|c| c.form.term.as_ref().map(term_reference))
+                        .collect();
+                    let first = references.first()?.clone();
+                    references.iter().all(|r| *r == first).then_some(first)
+                });
+                if let Some(value) = &value {
+                    entries.push(ImputedCovariate {
+                        covariate: covariate.clone(),
+                        value: value.clone(),
+                        subjects: column.iter().filter(|v| v.is_none()).count(),
+                    });
+                }
+                imputed.insert(covariate.clone(), value);
+            }
+            record = Some(MissingRecord {
+                rule: request.missing.name().into(),
+                imputed: entries,
+                model: None,
+            });
+        }
+        MissingCovariates::Marginalize {
+            transforms,
+            nodes_per_dimension,
+            max_nodes,
+            em_tolerance,
+            em_max_iterations,
+        } => {
+            if covariate_values.keys().any(|c| lacks_any(c)) {
+                let marginal = marginalize(
+                    &covariate_values,
+                    transforms,
+                    *nodes_per_dimension,
+                    *max_nodes,
+                    *em_tolerance,
+                    *em_max_iterations,
+                    &bank.subjects,
+                )?;
+                nodes = marginal.nodes;
+                record = Some(MissingRecord {
+                    rule: request.missing.name().into(),
+                    imputed: Vec::new(),
+                    model: Some(marginal.model),
+                });
+            }
+        }
+    }
     let mut groups = Vec::new();
     let mut refused = Vec::new();
     let mut cursor = 0;
@@ -284,42 +478,91 @@ pub fn dictionary(
             ));
             continue;
         }
-        let mut values: Vec<Option<TermValue>> = vec![None; bank.subjects.len()];
-        for (subject, carried) in &facts.values {
-            if let (Some(&i), Some(first)) = (subject_index.get(subject.as_str()), carried.first())
-            {
-                values[i] = Some(match first {
-                    SeriesValue::Number(x) => TermValue::Numeric(*x),
-                    SeriesValue::Level(level) => TermValue::Level(level.clone()),
-                });
+        let column = covariate_values
+            .get(&spec.covariate)
+            .expect("a declared time-invariant covariate has its values");
+        let missing: Vec<usize> = (0..column.len()).filter(|&i| column[i].is_none()).collect();
+        let imputed_value = match (&request.missing, missing.is_empty()) {
+            (_, true) => None,
+            (MissingCovariates::Refuse, false) => {
+                refused.push(refuse(
+                    "covariate_missing",
+                    format!(
+                        "{} subject(s) carry no value of `{}`",
+                        missing.len(),
+                        spec.covariate
+                    ),
+                ));
+                continue;
             }
-        }
-        let missing = values.iter().filter(|v| v.is_none()).count();
-        if missing > 0 {
-            refused.push(refuse(
-                "covariate_missing",
-                format!(
-                    "{missing} subject(s) carry no value of `{}`",
-                    spec.covariate
-                ),
-            ));
-            continue;
-        }
+            (MissingCovariates::Reference { .. }, false) => {
+                match imputed.get(&spec.covariate).cloned().flatten() {
+                    Some(value) => Some(value),
+                    None => {
+                        refused.push(refuse(
+                            "covariate_reference_ambiguous",
+                            format!(
+                                "{} subject(s) carry no value of `{}` and its forms share no \
+                                 reference to impute; declare `missing.values.{}`",
+                                missing.len(),
+                                spec.covariate,
+                                spec.covariate
+                            ),
+                        ));
+                        continue;
+                    }
+                }
+            }
+            (MissingCovariates::Marginalize { .. }, false) => None,
+        };
         let mut forms = Vec::new();
         let mut out_of_domain = 0;
+        let mut node_out_of_domain = 0;
         for candidate in candidates {
             let term = candidate
                 .form
                 .term
                 .clone()
                 .expect("an accepted candidate has a term");
-            let mut columns = Vec::with_capacity(values.len());
-            for value in values.iter().flatten() {
-                match term_functions(&term, value) {
-                    Some(functions) => columns.push(functions),
+            let width = term.coefficient_count();
+            let mut columns = Vec::with_capacity(column.len());
+            let mut node_columns: BTreeMap<usize, Vec<Vec<f64>>> = BTreeMap::new();
+            for (i, value) in column.iter().enumerate() {
+                let value = match (value, &imputed_value) {
+                    (Some(value), _) => Some(value.clone()),
+                    (None, Some(imputed)) => Some(imputed.clone()),
+                    (None, None) => None,
+                };
+                match value {
+                    Some(value) => match term_functions(&term, &term_value(&value)) {
+                        Some(functions) => columns.push(functions),
+                        None => {
+                            out_of_domain += 1;
+                            columns.push(Vec::new());
+                        }
+                    },
                     None => {
-                        out_of_domain += 1;
-                        columns.push(Vec::new());
+                        // Marginalized: the functions at each node, and their weighted mean.
+                        let subject_nodes = &nodes[&i];
+                        let mut at_nodes = Vec::with_capacity(subject_nodes.len());
+                        let mut mean = vec![0.0; width];
+                        for node in subject_nodes {
+                            let value = &node.values[&spec.covariate];
+                            match term_functions(&term, &term_value(value)) {
+                                Some(functions) => {
+                                    for (m, f) in mean.iter_mut().zip(&functions) {
+                                        *m += node.weight * f;
+                                    }
+                                    at_nodes.push(functions);
+                                }
+                                None => {
+                                    node_out_of_domain += 1;
+                                    at_nodes.push(vec![0.0; width]);
+                                }
+                            }
+                        }
+                        columns.push(mean);
+                        node_columns.insert(i, at_nodes);
                     }
                 }
             }
@@ -329,6 +572,7 @@ pub fn dictionary(
                 coefficients: candidate.coefficients.clone(),
                 operation: candidate.operation.clone().expect("an accepted candidate"),
                 columns,
+                node_columns,
             });
         }
         if out_of_domain > 0 {
@@ -341,6 +585,17 @@ pub fn dictionary(
             ));
             continue;
         }
+        if node_out_of_domain > 0 {
+            refused.push(refuse(
+                "covariate_node_out_of_domain",
+                format!(
+                    "{node_out_of_domain} quadrature node value(s) of `{}` lie outside a form's \
+                     domain; declare a transform that keeps them inside",
+                    spec.covariate
+                ),
+            ));
+            continue;
+        }
         groups.push(Group {
             forced: request.forced.contains(&id),
             id,
@@ -348,6 +603,7 @@ pub fn dictionary(
             covariate: spec.covariate.clone(),
             axis,
             forms,
+            missing,
         });
     }
     for forced in &request.forced {
@@ -357,5 +613,42 @@ pub fn dictionary(
             )));
         }
     }
-    Ok(Dictionary { groups, refused })
+    Ok(Dictionary {
+        groups,
+        refused,
+        nodes,
+        missing: record,
+    })
+}
+
+/// The covariate value at which every column of a term is zero.
+fn term_reference(term: &CovariateTerm) -> SeriesValue {
+    match term {
+        CovariateTerm::Linear { reference, .. }
+        | CovariateTerm::FractionalPolynomial { reference, .. }
+        | CovariateTerm::RestrictedCubicSpline { reference, .. } => SeriesValue::Number(*reference),
+        CovariateTerm::TreatmentContrasts {
+            reference_level, ..
+        } => SeriesValue::Level(reference_level.clone()),
+    }
+}
+
+fn term_value(value: &SeriesValue) -> TermValue {
+    match value {
+        SeriesValue::Number(x) => TermValue::Numeric(*x),
+        SeriesValue::Level(level) => TermValue::Level(level.clone()),
+    }
+}
+
+/// Each spec's range in the expanded candidate list (one candidate per form, in spec order).
+fn group_ranges(specs: &[CandidateSpec]) -> Vec<std::ops::Range<usize>> {
+    let mut cursor = 0;
+    specs
+        .iter()
+        .map(|spec| {
+            let range = cursor..cursor + spec.forms.len();
+            cursor = range.end;
+            range
+        })
+        .collect()
 }

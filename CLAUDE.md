@@ -1165,7 +1165,9 @@ crates/
                        `check_bank` from the file alone), the subject surfaces (`surface.rs`: shared radial with
                        full quadratic trend and a local-quadratic comparator, leave-one-scramble-out tuning,
                        analytic jets, the support certificate; `mantra-reference`'s `postre.rs` is the
-                       saddle-point oracle), the dictionary in the score screen's vocabulary (`candidates.rs`),
+                       saddle-point oracle), the dictionary in the score screen's vocabulary (`candidates.rs`; a missing value
+                       refused, imputed at the reference or marginalized FREM-like over EM-fitted conditional
+                       Gauss-Hermite nodes, `missing.rs`),
                        the recycled and exact frozen-nuisance objectives (`objective.rs`), the reference arms
                        (`reference.rs`: Gaussian MAP by `rtr_core`, grouped regularized horseshoe by the NUTS
                        `Potential`), drawwise projection and selection (`projection.rs`, `select.rs`; adequacy

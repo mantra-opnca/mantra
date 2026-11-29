@@ -149,6 +149,90 @@
         }
       ]
     },
+    "CovariateModel": {
+      "additionalProperties": false,
+      "description": "The covariate model a marginalizing rule fitted.",
+      "properties": {
+        "categorical": {
+          "items": {
+            "$ref": "#/$defs/LevelFrequencies"
+          },
+          "type": "array"
+        },
+        "continuous": {
+          "description": "The continuous covariates, in name order, and the scale each is Gaussian on.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "covariance": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "em_change": {
+          "description": "The largest change of a mean or covariance entry in the last iteration.",
+          "format": "double",
+          "type": "number"
+        },
+        "em_converged": {
+          "type": "boolean"
+        },
+        "em_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mean": {
+          "description": "Their mean and covariance on those scales (maximum likelihood, divisor `n`).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "nodes": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "note": {
+          "type": "string"
+        },
+        "subjects_marginalized": {
+          "description": "Subjects lacking at least one covariate, and the nodes they carry together.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "transforms": {
+          "items": {
+            "$ref": "#/$defs/CovariateTransform"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "continuous",
+        "transforms",
+        "mean",
+        "covariance",
+        "em_iterations",
+        "em_converged",
+        "em_change",
+        "categorical",
+        "subjects_marginalized",
+        "nodes",
+        "note"
+      ],
+      "type": "object"
+    },
     "CovariateTerm": {
       "description": "The functions of a covariate a term adds, one coefficient each (issue #85). Every function is\nzero at the reference value, so a term whose coefficients are all zero is no effect.",
       "oneOf": [
@@ -260,6 +344,14 @@
         }
       ]
     },
+    "CovariateTransform": {
+      "description": "The scale a continuous covariate is Gaussian on.",
+      "enum": [
+        "identity",
+        "log"
+      ],
+      "type": "string"
+    },
     "Dictionary": {
       "additionalProperties": false,
       "description": "The dictionary over a bank.",
@@ -269,6 +361,30 @@
             "$ref": "#/$defs/Group"
           },
           "type": "array"
+        },
+        "missing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MissingRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the missing rule did, where it did anything."
+        },
+        "nodes": {
+          "additionalProperties": false,
+          "description": "Under a marginalizing rule, each lacking subject's quadrature nodes (bank index).",
+          "patternProperties": {
+            "^\\d+$": {
+              "items": {
+                "$ref": "#/$defs/SubjectNode"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
         },
         "refused": {
           "items": {
@@ -311,6 +427,15 @@
         },
         "individual_parameter": {
           "type": "string"
+        },
+        "missing": {
+          "description": "The subjects (bank indices, ascending) that lack the covariate: imputed under `reference`,\ngiven nodes under `marginalize`. Column standard deviations and correlations read the\nothers only.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -335,7 +460,7 @@
           "type": "array"
         },
         "columns": {
-          "description": "Subject-by-function design values, in bank subject order.",
+          "description": "Subject-by-function design values, in bank subject order. For a subject that lacks the\ncovariate under a marginalizing rule, the node-weighted mean of its node values (never read\nas a value: [`Dictionary::nodes_for`] reads its nodes).",
           "items": {
             "items": {
               "format": "double",
@@ -347,6 +472,23 @@
         },
         "label": {
           "type": "string"
+        },
+        "node_columns": {
+          "additionalProperties": false,
+          "description": "Per subject lacking the covariate under a marginalizing rule (bank index), the functions'\nvalues at each of its nodes.",
+          "patternProperties": {
+            "^\\d+$": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
         },
         "operation": {
           "description": "The operation that writes the form into the base package."
@@ -382,6 +524,60 @@
         "group",
         "code",
         "message"
+      ],
+      "type": "object"
+    },
+    "ImputedCovariate": {
+      "additionalProperties": false,
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/SeriesValue"
+        }
+      },
+      "required": [
+        "covariate",
+        "value",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "LevelFrequencies": {
+      "additionalProperties": false,
+      "description": "A categorical covariate's observed level frequencies.",
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "levels": {
+          "description": "`(level, frequency)` in the order the levels sort.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "covariate",
+        "levels"
       ],
       "type": "object"
     },
@@ -441,6 +637,36 @@
         "converged",
         "reason",
         "iterations"
+      ],
+      "type": "object"
+    },
+    "MissingRecord": {
+      "additionalProperties": false,
+      "description": "What the missing rule did, recorded on the dictionary.",
+      "properties": {
+        "imputed": {
+          "description": "Under `reference`: each covariate's imputed value and the subjects that took it.",
+          "items": {
+            "$ref": "#/$defs/ImputedCovariate"
+          },
+          "type": "array"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CovariateModel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rule": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule"
       ],
       "type": "object"
     },
@@ -735,6 +961,18 @@
       ],
       "type": "object"
     },
+    "SeriesValue": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "A series record's value as written on the wire: a level (string) or a number."
+    },
     "StructureRecord": {
       "additionalProperties": false,
       "description": "One structure's projection over the draws and its adequacy.",
@@ -862,6 +1100,27 @@
         "failed_draws",
         "loss_tolerance",
         "adequate"
+      ],
+      "type": "object"
+    },
+    "SubjectNode": {
+      "additionalProperties": false,
+      "description": "One quadrature node of a subject: its weight and the values of the covariates it lacks.",
+      "properties": {
+        "values": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SeriesValue"
+          },
+          "type": "object"
+        },
+        "weight": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "weight",
+        "values"
       ],
       "type": "object"
     },

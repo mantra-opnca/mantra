@@ -184,8 +184,12 @@ fn curvature(
     Some((matrix, floored))
 }
 
-/// One draw's subject displacements `d_i = z_R,i - z_0` and curvatures.
+/// One draw's subject displacements `d_i = z_R,i - z_0` and curvatures, one row per subject or,
+/// for a subject averaged over nodes, one per node with the node's posterior weight at the draw
+/// (the loss is then the subject's expected loss over its nodes).
 struct DrawGeometry {
+    /// `(subject, node, weight)` per row.
+    rows: Vec<(usize, Option<usize>, f64)>,
     displacement: Vec<Vec<f64>>,
     curvature: Vec<Vec<Vec<f64>>>,
     floored: usize,
@@ -201,20 +205,39 @@ fn draw_geometry(
     floor: f64,
 ) -> Option<DrawGeometry> {
     let columns = dictionary.columns(full);
+    let mut rows = Vec::new();
     let mut displacement = Vec::new();
     let mut curvatures = Vec::new();
     let mut floored = 0;
     let mut base_loss = 0.0;
     for i in 0..surfaces.len() {
-        let z = dictionary.location(anchor, &columns, beta, i);
-        let (w, count) = curvature(surfaces, i, &z, floor)?;
-        floored += count;
-        let d: Vec<f64> = z.iter().zip(anchor).map(|(a, b)| a - b).collect();
-        base_loss += 0.5 * quadratic(&w, &d);
-        displacement.push(d);
-        curvatures.push(w);
+        let locations = dictionary.locations(anchor, &columns, beta, i);
+        let posterior: Vec<f64> = if locations.len() == 1 {
+            vec![1.0]
+        } else {
+            let weights: Vec<f64> = locations.iter().map(|l| l.0).collect();
+            let values: Vec<f64> = locations
+                .iter()
+                .map(|(_, _, z)| surfaces.value(i, z))
+                .collect::<Option<Vec<f64>>>()?;
+            crate::missing::marginal_value(&weights, &values).1
+        };
+        for ((_, node, z), pi) in locations.into_iter().zip(posterior) {
+            let (w, count) = curvature(surfaces, i, &z, floor)?;
+            floored += count;
+            let d: Vec<f64> = z.iter().zip(anchor).map(|(a, b)| a - b).collect();
+            if node.is_some() {
+                base_loss += pi * 0.5 * quadratic(&w, &d);
+            } else {
+                base_loss += 0.5 * quadratic(&w, &d);
+            }
+            rows.push((i, node, pi));
+            displacement.push(d);
+            curvatures.push(w);
+        }
     }
     Some(DrawGeometry {
+        rows,
         displacement,
         curvature: curvatures,
         floored,
@@ -242,38 +265,45 @@ fn project(
     }
     let mut normal = vec![vec![0.0; p]; p];
     let mut rhs = vec![0.0; p];
-    for (i, (d, w)) in geometry
-        .displacement
+    for (&(i, node, pi), (d, w)) in geometry
+        .rows
         .iter()
-        .zip(&geometry.curvature)
-        .enumerate()
+        .zip(geometry.displacement.iter().zip(&geometry.curvature))
     {
         let design: Vec<f64> = columns
             .iter()
-            .map(|c| dictionary.groups[c.group].forms[c.form].columns[i][c.function])
+            .map(|c| dictionary.value(c, i, node))
             .collect();
+        // A node row carries its posterior weight; a whole subject's row is unweighted (the
+        // arithmetic of a bank with no missing value is unchanged).
+        let scale = if node.is_some() { pi } else { 1.0 };
         for a in 0..p {
             let (axis_a, xa) = (columns[a].axis, design[a]);
-            rhs[a] += xa * (0..d.len()).map(|e| w[axis_a][e] * d[e]).sum::<f64>();
+            let r = xa * (0..d.len()).map(|e| w[axis_a][e] * d[e]).sum::<f64>();
+            rhs[a] += if node.is_some() { scale * r } else { r };
             for b in 0..p {
-                normal[a][b] += xa * w[axis_a][columns[b].axis] * design[b];
+                let n = xa * w[axis_a][columns[b].axis] * design[b];
+                normal[a][b] += if node.is_some() { scale * n } else { n };
             }
         }
     }
     let lower = cholesky(&normal).ok()?;
     let beta = mantra_engine::solve_cholesky(&lower, &rhs).ok()?;
     let mut loss = 0.0;
-    for (i, (d, w)) in geometry
-        .displacement
+    for (&(i, node, pi), (d, w)) in geometry
+        .rows
         .iter()
-        .zip(&geometry.curvature)
-        .enumerate()
+        .zip(geometry.displacement.iter().zip(&geometry.curvature))
     {
         let mut residual = d.iter().map(|v| -v).collect::<Vec<f64>>();
         for (c, b) in columns.iter().zip(&beta) {
-            residual[c.axis] += b * dictionary.groups[c.group].forms[c.form].columns[i][c.function];
+            residual[c.axis] += b * dictionary.value(c, i, node);
         }
-        loss += 0.5 * quadratic(w, &residual);
+        if node.is_some() {
+            loss += pi * 0.5 * quadratic(w, &residual);
+        } else {
+            loss += 0.5 * quadratic(w, &residual);
+        }
     }
     Some((beta, loss))
 }
@@ -497,18 +527,20 @@ fn held_out(
             }
         };
         for &i in held {
-            let z = inputs
-                .dictionary
-                .location(inputs.anchor, &columns, &beta, i);
-            match surfaces.value(i, &z) {
-                Some(value)
-                    if support.certify(surfaces, i, &z).verdict
-                        == crate::surface::SupportVerdict::Qualified =>
-                {
+            match held_out_value(
+                inputs.dictionary,
+                surfaces,
+                support,
+                inputs.anchor,
+                &columns,
+                &beta,
+                i,
+            ) {
+                Some(value) => {
                     per_subject.push(value);
                     by_subject[i] = value;
                 }
-                _ => failures.push(format!("fold {fold}: subject {i} outside support")),
+                None => failures.push(format!("fold {fold}: subject {i} outside support")),
             }
         }
     }
@@ -521,6 +553,34 @@ fn held_out(
         / (per_subject.len() as f64 - 1.0).max(1.0);
     let se = (per_subject.len() as f64 * variance).sqrt();
     (Some(total), Some(se), by_subject, failures)
+}
+
+/// A held-out subject's recycled score: its surface value at its own mapped location, or, for a
+/// subject averaged over nodes, `-ln sum_q w_q exp(-nll(z_q))`; `None` where a location is not
+/// qualified by the support certificate.
+pub fn held_out_value(
+    dictionary: &Dictionary,
+    surfaces: &Surfaces,
+    support: &crate::surface::Support,
+    anchor: &[f64],
+    columns: &[crate::candidates::Column],
+    beta: &[f64],
+    i: usize,
+) -> Option<f64> {
+    let locations = dictionary.locations(anchor, columns, beta, i);
+    let mut weights = Vec::with_capacity(locations.len());
+    let mut values = Vec::with_capacity(locations.len());
+    for (weight, _, z) in &locations {
+        if support.certify(surfaces, i, z).verdict != crate::surface::SupportVerdict::Qualified {
+            return None;
+        }
+        weights.push(*weight);
+        values.push(surfaces.value(i, z)?);
+    }
+    if values.len() == 1 {
+        return Some(values[0]);
+    }
+    Some(crate::missing::marginal_value(&weights, &values).0)
 }
 
 /// The standard error of the summed paired difference `sum_i (a_i - b_i)`, `sqrt(n) * sd(d_i)`,
@@ -590,10 +650,20 @@ fn record(
     let mut effect_change = vec![0.0; inputs.anchor.len()];
     if point_relative_loss.is_some() {
         for i in 0..inputs.surfaces.len() {
-            let zr = dictionary.location(inputs.anchor, &full_columns, &inputs.reference.point, i);
-            let zs = dictionary.location(inputs.anchor, &columns, &point_coefficients, i);
-            for a in 0..zr.len() {
-                effect_change[a] = f64::max(effect_change[a], (zr[a] - zs[a]).abs());
+            // Over the subject's nodes where it has them.
+            for (_, node) in dictionary.nodes_for(&full_columns, i) {
+                let zr = dictionary.location_at(
+                    inputs.anchor,
+                    &full_columns,
+                    &inputs.reference.point,
+                    i,
+                    node,
+                );
+                let zs =
+                    dictionary.location_at(inputs.anchor, &columns, &point_coefficients, i, node);
+                for a in 0..zr.len() {
+                    effect_change[a] = f64::max(effect_change[a], (zr[a] - zs[a]).abs());
+                }
             }
         }
     }
@@ -863,8 +933,18 @@ pub fn select(inputs: &SelectionInputs<'_>, request: &SelectionRequest) -> Resul
             if groups[a].axis != groups[b].axis {
                 continue;
             }
-            let x: Vec<f64> = groups[a].forms[0].columns.iter().map(|c| c[0]).collect();
-            let y: Vec<f64> = groups[b].forms[0].columns.iter().map(|c| c[0]).collect();
+            // Over the subjects that have both covariates.
+            let both: Vec<usize> = (0..groups[a].forms[0].columns.len())
+                .filter(|&i| dictionary.observed(a, i) && dictionary.observed(b, i))
+                .collect();
+            let x: Vec<f64> = both
+                .iter()
+                .map(|&i| groups[a].forms[0].columns[i][0])
+                .collect();
+            let y: Vec<f64> = both
+                .iter()
+                .map(|&i| groups[b].forms[0].columns[i][0])
+                .collect();
             if correlation(&x, &y).is_some_and(|r| r.abs() >= request.equivalence_correlation) {
                 match sets
                     .iter_mut()

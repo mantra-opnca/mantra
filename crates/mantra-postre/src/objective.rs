@@ -97,10 +97,14 @@ impl<'a> Recycled<'a> {
     pub fn support_at(&self, beta: &[f64]) -> Option<SupportExit> {
         let mut exit: Option<SupportExit> = None;
         for i in self.subject_list() {
-            let z = self
+            // A subject averaged over nodes is in support where every node is.
+            let verdict = self
                 .dictionary
-                .location(self.anchor, &self.columns, beta, i);
-            let verdict = self.support.certify(self.surfaces, i, &z).verdict;
+                .locations(self.anchor, &self.columns, beta, i)
+                .iter()
+                .map(|(_, _, z)| self.support.certify(self.surfaces, i, z).verdict)
+                .find(|v| *v != SupportVerdict::Qualified)
+                .unwrap_or(SupportVerdict::Qualified);
             if verdict == SupportVerdict::Qualified {
                 continue;
             }
@@ -137,18 +141,21 @@ impl<'a> Recycled<'a> {
             let Some(trend) = self.surfaces.trend_hessian(i) else {
                 continue;
             };
-            let design: Vec<f64> = self
-                .columns
-                .iter()
-                .map(|c| self.dictionary.groups[c.group].forms[c.form].columns[i][c.function])
-                .collect();
-            for a in 0..p {
-                for b in 0..p {
-                    hessian[a][b].add(
-                        &(design[a]
+            // A subject averaged over nodes contributes its nodes' curvatures by their weights:
+            // the expected curvature, a diagnostic of the continuation rather than a bound.
+            for (weight, node) in self.dictionary.nodes_for(&self.columns, i) {
+                let design: Vec<f64> = self
+                    .columns
+                    .iter()
+                    .map(|c| self.dictionary.value(c, i, node))
+                    .collect();
+                for a in 0..p {
+                    for b in 0..p {
+                        let term = design[a]
                             * trend[self.columns[a].axis][self.columns[b].axis]
-                            * design[b]),
-                    );
+                            * design[b];
+                        hessian[a][b].add(&if node.is_some() { weight * term } else { term });
+                    }
                 }
             }
         }
@@ -166,6 +173,23 @@ impl<'a> Recycled<'a> {
         let mut gradient = vec![Accumulator::scalar(self.order); p];
         let mut hessian = vec![vec![Accumulator::scalar(self.order); p]; p];
         for i in self.subject_list() {
+            let nodes = self.dictionary.nodes_for(&self.columns, i);
+            if nodes.len() > 1 {
+                if let Some(term) = self.marginal_term(beta, i, &nodes) {
+                    value.add(&term.value);
+                    for ((g, row), (tg, trow)) in gradient
+                        .iter_mut()
+                        .zip(hessian.iter_mut())
+                        .zip(term.gradient.iter().zip(&term.hessian))
+                    {
+                        g.add(tg);
+                        for (h, t) in row.iter_mut().zip(trow) {
+                            h.add(t);
+                        }
+                    }
+                }
+                continue;
+            }
             let z = self
                 .dictionary
                 .location(self.anchor, &self.columns, beta, i);
@@ -197,6 +221,85 @@ impl<'a> Recycled<'a> {
                 .map(|row| row.into_iter().map(Accumulator::finish).collect())
                 .collect(),
         }
+    }
+}
+
+impl Recycled<'_> {
+    /// A subject's term averaged over its nodes: `f = -ln sum_q w_q exp(-l_q)`, with
+    /// `grad f = sum_q pi_q a_q` and
+    /// `hess f = sum_q pi_q J_q' H_q J_q - (sum_q pi_q a_q a_q' - abar abar')`, where
+    /// `l_q`, `a_q = J_q' grad l_q` and `H_q` are the surface's value, coefficient gradient and
+    /// Hessian at node `q`, and `pi_q` the node's posterior weight. `None` where the subject has no
+    /// surface.
+    pub fn marginal_term(
+        &self,
+        beta: &[f64],
+        i: usize,
+        nodes: &[(f64, Option<usize>)],
+    ) -> Option<RecycledEvaluation> {
+        let p = self.columns.len();
+        let mut weights = Vec::with_capacity(nodes.len());
+        let mut values = Vec::with_capacity(nodes.len());
+        let mut scores = Vec::with_capacity(nodes.len());
+        let mut curvatures = Vec::with_capacity(nodes.len());
+        for &(weight, node) in nodes {
+            let z = self
+                .dictionary
+                .location_at(self.anchor, &self.columns, beta, i, node);
+            let jet = self.surfaces.jet(i, &z)?;
+            let design: Vec<f64> = self
+                .columns
+                .iter()
+                .map(|c| self.dictionary.value(c, i, node))
+                .collect();
+            let score: Vec<f64> = (0..p)
+                .map(|a| design[a] * jet.gradient[self.columns[a].axis])
+                .collect();
+            let curvature: Vec<Vec<f64>> = (0..p)
+                .map(|a| {
+                    (0..p)
+                        .map(|b| {
+                            design[a]
+                                * jet.hessian[self.columns[a].axis][self.columns[b].axis]
+                                * design[b]
+                        })
+                        .collect()
+                })
+                .collect();
+            weights.push(weight);
+            values.push(jet.value);
+            scores.push(score);
+            curvatures.push(curvature);
+        }
+        let (value, posterior) = crate::missing::marginal_value(&weights, &values);
+        let mean: Vec<f64> = (0..p)
+            .map(|a| posterior.iter().zip(&scores).map(|(w, s)| w * s[a]).sum())
+            .collect();
+        let hessian = (0..p)
+            .map(|a| {
+                (0..p)
+                    .map(|b| {
+                        let within: f64 = posterior
+                            .iter()
+                            .zip(&curvatures)
+                            .map(|(w, h)| w * h[a][b])
+                            .sum();
+                        let spread: f64 = posterior
+                            .iter()
+                            .zip(&scores)
+                            .map(|(w, s)| w * s[a] * s[b])
+                            .sum::<f64>()
+                            - mean[a] * mean[b];
+                        within - spread
+                    })
+                    .collect()
+            })
+            .collect();
+        Some(RecycledEvaluation {
+            value,
+            gradient: mean,
+            hessian,
+        })
     }
 }
 

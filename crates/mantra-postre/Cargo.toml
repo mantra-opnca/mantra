@@ -13,6 +13,7 @@ mantra-data = { path = "../mantra-data" }
 mantra-engine = { path = "../mantra-engine" }
 mantra-exec = { path = "../mantra-exec" }
 mantra-fit = { path = "../mantra-fit" }
+mantra-frem = { path = "../mantra-frem" }
 mantra-manifolds = { path = "../mantra-manifolds" }
 mantra-model = { path = "../mantra-model" }
 mantra-screening = { path = "../mantra-screening" }

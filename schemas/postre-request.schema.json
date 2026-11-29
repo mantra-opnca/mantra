@@ -331,6 +331,10 @@
             "$ref": "#/$defs/CandidateSpec"
           },
           "type": "array"
+        },
+        "missing": {
+          "$ref": "#/$defs/MissingCovariates",
+          "description": "What a covariate value a subject lacks does (`refuse` by default; `reference`,\n`marginalize`; `crate::missing`)."
         }
       },
       "required": [
@@ -402,6 +406,14 @@
           "type": "object"
         }
       ]
+    },
+    "CovariateTransform": {
+      "description": "The scale a continuous covariate is Gaussian on.",
+      "enum": [
+        "identity",
+        "log"
+      ],
+      "type": "string"
     },
     "EffectEntry": {
       "description": "How a term's linear predictor `sum_k theta_k f_k(c)` enters an individual parameter: declared,\nnever inferred from the expression.",
@@ -631,6 +643,90 @@
         "fold_seed"
       ],
       "type": "object"
+    },
+    "MissingCovariates": {
+      "description": "How a covariate value a subject lacks is treated.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A group whose covariate a subject lacks is refused by name.",
+          "properties": {
+            "rule": {
+              "const": "refuse",
+              "type": "string"
+            }
+          },
+          "required": [
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A subject lacking a covariate takes `values[covariate]`, by default the reference every\nform of the covariate shares (no effect for that subject).",
+          "properties": {
+            "rule": {
+              "const": "reference",
+              "type": "string"
+            },
+            "values": {
+              "additionalProperties": {
+                "$ref": "#/$defs/SeriesValue"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A subject's term is averaged over the covariate model's conditional distribution of what\nit lacks given what it has.",
+          "properties": {
+            "em_max_iterations": {
+              "default": 1000,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "em_tolerance": {
+              "default": 1e-10,
+              "format": "double",
+              "type": "number"
+            },
+            "max_nodes": {
+              "default": 625,
+              "description": "The most nodes a subject may have; a subject needing more is refused by name.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nodes_per_dimension": {
+              "default": 5,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rule": {
+              "const": "marginalize",
+              "type": "string"
+            },
+            "transforms": {
+              "additionalProperties": {
+                "$ref": "#/$defs/CovariateTransform"
+              },
+              "description": "The scale a continuous covariate is Gaussian on (default `identity`).",
+              "type": "object"
+            }
+          },
+          "required": [
+            "rule"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "NutsSettings": {
       "additionalProperties": false,
@@ -945,6 +1041,18 @@
         "fold_prior_scale"
       ],
       "type": "object"
+    },
+    "SeriesValue": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "A series record's value as written on the wire: a level (string) or a number."
     },
     "StepwiseRequest": {
       "additionalProperties": false,
