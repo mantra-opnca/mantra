@@ -430,6 +430,7 @@ fn held_out(
                     },
                     seed: request.fold_seed,
                     draws: 0,
+                    coefficient_scale: inputs.reference.coefficient_scale,
                 },
                 Some(1),
             );

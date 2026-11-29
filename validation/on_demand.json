@@ -24,11 +24,6 @@
   "information-metrics",
   "stochastic-invariance-smoke"
  ],
- "pmx-coveval-commutability": {
-  "class": "core",
-  "note": "issue #318 Stage 8: MANTRA's predictions at PMX-CovEval's true parameters against an independent oracle",
-  "external": "the PMX-CovEval checkout at the pinned commit (fetched from GitHub, or PMX_COVEVAL_SOURCE)"
- },
  "recipes": {
   "adapter-check": {
    "class": "core",
@@ -834,6 +829,11 @@
   "plotting-plotters-spike": {
    "class": "record",
    "external": "plotters from crates.io, built outside the workspace"
+  },
+  "pmx-coveval-commutability": {
+   "class": "core",
+   "note": "issue #318 Stage 8: MANTRA's predictions at PMX-CovEval's true parameters against an independent oracle",
+   "external": "the PMX-CovEval checkout at the pinned commit (fetched from GitHub, or PMX_COVEVAL_SOURCE)"
   },
   "population-prior": {
    "class": "core"

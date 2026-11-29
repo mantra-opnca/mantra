@@ -139,6 +139,7 @@ fn both_arms_recover_a_declared_covariate_map() {
         },
         seed: 7,
         draws: 200,
+        coefficient_scale: Default::default(),
     };
     let reference = fit_reference(&recycled, labels.clone(), &map, Some(1)).unwrap();
     assert!(reference.qualified, "{:?}", reference.unqualified_because);
@@ -167,6 +168,7 @@ fn both_arms_recover_a_declared_covariate_map() {
         },
         seed: 11,
         draws: 400,
+        coefficient_scale: Default::default(),
     };
     let posterior = fit_reference(&recycled, labels.clone(), &horseshoe, Some(1)).unwrap();
     // Draw certification: every draw kept is inside support, the rest are counted and kept apart.
@@ -327,4 +329,92 @@ fn the_continuation_outside_support_is_the_surfaces_quadratic_trend() {
     }
     let wall = horseshoe_potential(&recycled, 0.5, 2.0, SupportCertification::Trajectory);
     assert!(wall.potential_with_gradient(&q).unwrap().0.is_infinite());
+}
+
+/// A prior per column standard deviation means the same whatever unit a covariate is recorded in:
+/// with the WT column ten times larger (WT in another unit), arm G's mode is the same effect (its
+/// coefficient a tenth) at the same prior cost, and arm H's potential is the same at every point. A
+/// prior per unit, the default, is not: the same scale shrinks the rescaled coefficient less.
+#[test]
+fn a_prior_per_column_sd_does_not_depend_on_the_covariates_unit() {
+    use mantra_fit::posterior_sampling::nuts::Potential;
+    use mantra_postre::reference::{horseshoe_potential, CoefficientScale, SupportCertification};
+    let bank = signal(&bank());
+    let dictionary = dictionary_of(&bank);
+    let mut rescaled = dictionary.clone();
+    for subject in rescaled.groups[0].forms[0].columns.iter_mut() {
+        subject[0] *= 10.0;
+    }
+    let (surfaces, support) = fitted(&bank);
+    let anchor: Vec<f64> = bank.axes.iter().map(|axis| axis.base).collect();
+    let structure = dictionary.full();
+    let order = mantra_types::ReductionOrder::OrderedLeftFold;
+    let recycled = Recycled::new(&dictionary, &surfaces, &support, &anchor, &structure, order);
+    let recycled10 = Recycled::new(&rescaled, &surfaces, &support, &anchor, &structure, order);
+    let labels: Vec<String> = dictionary.groups.iter().map(|g| g.id.clone()).collect();
+    let map = |coefficient_scale| ReferenceRequest {
+        arm: ReferenceArm::GaussianMap {
+            scale: 0.05,
+            starts: 0,
+            max_iterations: 200,
+        },
+        seed: 7,
+        draws: 0,
+        coefficient_scale,
+    };
+    let fit =
+        |r: &Recycled<'_>, scale| fit_reference(r, labels.clone(), &map(scale), Some(1)).unwrap();
+    let per_sd = fit(&recycled, CoefficientScale::PerColumnSd);
+    let per_sd10 = fit(&recycled10, CoefficientScale::PerColumnSd);
+    assert_eq!(per_sd.coefficient_scale, CoefficientScale::PerColumnSd);
+    assert!(
+        (per_sd10.point[0] * 10.0 - per_sd.point[0]).abs() < 1e-5 * per_sd.point[0].abs(),
+        "{:?} vs {:?}",
+        per_sd10.point,
+        per_sd.point
+    );
+    for k in 1..per_sd.point.len() {
+        assert!((per_sd10.point[k] - per_sd.point[k]).abs() < 1e-6, "{k}");
+    }
+    let (a, b) = (per_sd.prior_part.unwrap(), per_sd10.prior_part.unwrap());
+    assert!((a - b).abs() < 1e-6 * a.abs().max(1.0), "{a} vs {b}");
+    // Per unit, the same scale shrinks the two readings of one effect differently.
+    let per_unit = fit(&recycled, CoefficientScale::PerUnit);
+    let per_unit10 = fit(&recycled10, CoefficientScale::PerUnit);
+    assert!(
+        (per_unit10.point[0] * 10.0 - per_unit.point[0]).abs() > 1e-2 * per_unit.point[0].abs(),
+        "{:?} vs {:?}",
+        per_unit10.point,
+        per_unit.point
+    );
+    // Arm H: the same potential at the same point when the prior is per column SD.
+    let units = CoefficientScale::PerColumnSd.units(&recycled).unwrap();
+    let units10 = CoefficientScale::PerColumnSd.units(&recycled10).unwrap();
+    assert!((units10[0] - 10.0 * units[0]).abs() < 1e-12 * units10[0]);
+    let draws = SupportCertification::Draws;
+    let h = horseshoe_potential(&recycled, 0.5, 2.0, draws).with_units(units);
+    let h10 = horseshoe_potential(&recycled10, 0.5, 2.0, draws).with_units(units10);
+    let unit10 = horseshoe_potential(&recycled10, 0.5, 2.0, draws);
+    let q = vec![0.4, -0.3, 0.2, -1.0, 0.3, -0.4, 0.2];
+    let (u, g) = h.potential_with_gradient(&q).unwrap();
+    let (u10, g10) = h10.potential_with_gradient(&q).unwrap();
+    assert!((u - u10).abs() < 1e-9 * u.abs().max(1.0), "{u} vs {u10}");
+    for (a, b) in g.iter().zip(&g10) {
+        assert!((a - b).abs() < 1e-8 * a.abs().max(1.0), "{g:?} vs {g10:?}");
+    }
+    let (v10, _) = unit10.potential_with_gradient(&q).unwrap();
+    assert!(
+        (v10 - u).abs() > 1e-3,
+        "a prior per unit should see the unit"
+    );
+    // A column with no spread has no standard deviation to scale by.
+    let mut flat = dictionary.clone();
+    for subject in flat.groups[1].forms[0].columns.iter_mut() {
+        subject[0] = 2.0;
+    }
+    let flat_recycled = Recycled::new(&flat, &surfaces, &support, &anchor, &structure, order);
+    let refused = CoefficientScale::PerColumnSd
+        .units(&flat_recycled)
+        .unwrap_err();
+    assert!(refused.to_string().contains("no spread"), "{refused}");
 }

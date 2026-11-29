@@ -322,7 +322,7 @@ def main():
         text = json.dumps(document, indent=1) + "\n"
         if args.write:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            path.write_bytes((text).encode())
         elif not path.exists() or path.read_text() != text:
             stale.append(relative)
     if stale:

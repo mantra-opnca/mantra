@@ -84,6 +84,14 @@
       ],
       "type": "object"
     },
+    "CoefficientScale": {
+      "description": "The unit a reference arm's prior scales are declared in: per unit of each coefficient's function\n(the default), or per standard deviation of its column over the bank's subjects, so that a prior\nmeans the same for a covariate recorded in mL/min as for one in mg/dL. The columns are covariate\nvalues only, never an outcome.",
+      "enum": [
+        "per_unit",
+        "per_column_sd"
+      ],
+      "type": "string"
+    },
     "CovariateChart": {
       "description": "The chart a numeric covariate's effect is written on: the coordinate `z(c)` its terms are\nfunctions of (issue #85).",
       "oneOf": [
@@ -440,6 +448,10 @@
       "additionalProperties": false,
       "description": "What a reference fit reports.",
       "properties": {
+        "coefficient_scale": {
+          "$ref": "#/$defs/CoefficientScale",
+          "description": "The unit the prior scales were declared in; the folds' refits read the same."
+        },
         "diagnostics": {
           "description": "Arm H's chain diagnostics per coefficient.",
           "items": {

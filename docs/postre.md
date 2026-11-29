@@ -68,7 +68,13 @@ report carries no coefficients.
 - `reference` declares `gaussian_map {scale, starts}` or
   `horseshoe {global_scale, slab_scale, chains, warmup, samples_per_chain, nuts, support}`, with a
   seed and the number of draws the projection reads. The horseshoe's `nuts` defaults to a target
-  acceptance of 0.99 and its `support` to `draws` (§7).
+  acceptance of 0.99 and its `support` to `draws` (§7). `coefficient_scale` says what unit the
+  prior scales are in:
+  - `per_unit` (the default): per unit of each coefficient's function.
+  - `per_column_sd`: per standard deviation of its column over the bank's subjects. The prior then
+    applies to `beta_k sd_k`, so it means the same whatever unit a covariate is recorded in. A
+    column with no spread is refused by name. The columns are covariate values, never an outcome.
+    The folds' refits read the same rule.
 - `selection` declares the curvature floor, the exhaustive limit and beam width, the loss
   tolerance (in nats), its rule (`absolute`, or `chi_square_scaled {quantile}`, which adds half the
   chi-square quantile of the coefficients a structure drops), the probability, the folds and their seed, the held-out tolerance, the fold fits'

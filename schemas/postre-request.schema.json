@@ -284,6 +284,14 @@
       ],
       "type": "object"
     },
+    "CoefficientScale": {
+      "description": "The unit a reference arm's prior scales are declared in: per unit of each coefficient's function\n(the default), or per standard deviation of its column over the bank's subjects, so that a prior\nmeans the same for a covariate recorded in mL/min as for one in mg/dL. The columns are covariate\nvalues only, never an outcome.",
+      "enum": [
+        "per_unit",
+        "per_column_sd"
+      ],
+      "type": "string"
+    },
     "CovariateChart": {
       "description": "The chart a numeric covariate's effect is written on: the coordinate `z(c)` its terms are\nfunctions of (issue #85).",
       "oneOf": [
@@ -680,6 +688,11 @@
       "properties": {
         "arm": {
           "$ref": "#/$defs/ReferenceArm"
+        },
+        "coefficient_scale": {
+          "$ref": "#/$defs/CoefficientScale",
+          "default": "per_unit",
+          "description": "The unit each coefficient's prior scale is declared in."
         },
         "draws": {
           "default": 400,

@@ -149,8 +149,8 @@ def mantra_predictions(root, checkout, name, truth, work, extra=()):
                 if p["id"] == parameter:
                     p["value"] = fixed[parameter]
     paths = {k: work / f"{name}.{k}.json" for k in ("binding", "model", "events", "simulation")}
-    paths["binding"].write_text(json.dumps(binding))
-    paths["model"].write_text(json.dumps(model))
+    paths["binding"].write_bytes((json.dumps(binding)).encode())
+    paths["model"].write_bytes((json.dumps(model)).encode())
     mantra = str(Path(root).resolve() / "target/release/mantra")
     for argv in (["bind-data", str(data), "--binding", str(paths["binding"]), "--output", str(paths["events"])],
                  ["simulate", str(paths["model"]), str(paths["events"]), "--no-random-effects",
@@ -232,7 +232,7 @@ def main():
     report = evidence_provenance.stamp(report, args.root)
     out = Path(args.root) / "validation" / "pmx_coveval" / "reports" / "commutability.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=1) + "\n")
+    out.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print("wrote", out)
 
 

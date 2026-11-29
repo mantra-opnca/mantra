@@ -119,7 +119,7 @@ def write_pin(root, source):
     }
     out = Path(root) / "validation" / "pmx_coveval" / "pin.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(pin, indent=1) + "\n")
+    out.write_bytes((json.dumps(pin, indent=1) + "\n").encode())
     print(f"wrote {out} ({len(pin['files'])} files)")
 
 

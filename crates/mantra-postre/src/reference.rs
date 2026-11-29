@@ -45,6 +45,61 @@ pub struct ReferenceRequest {
     /// How many reference draws the projection reads.
     #[serde(default = "default_draws")]
     pub draws: usize,
+    /// The unit each coefficient's prior scale is declared in.
+    #[serde(default)]
+    pub coefficient_scale: CoefficientScale,
+}
+
+/// The unit a reference arm's prior scales are declared in: per unit of each coefficient's function
+/// (the default), or per standard deviation of its column over the bank's subjects, so that a prior
+/// means the same for a covariate recorded in mL/min as for one in mg/dL. The columns are covariate
+/// values only, never an outcome.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CoefficientScale {
+    #[default]
+    PerUnit,
+    PerColumnSd,
+}
+
+impl CoefficientScale {
+    fn is_per_unit(&self) -> bool {
+        *self == CoefficientScale::PerUnit
+    }
+
+    /// Each coefficient's unit `u_k`: its prior applies to `beta_k u_k`. One, or the standard
+    /// deviation of its column over every subject of the dictionary, in bank order.
+    pub fn units(&self, recycled: &Recycled<'_>) -> Result<Vec<f64>> {
+        recycled
+            .columns
+            .iter()
+            .map(|c| {
+                if self.is_per_unit() {
+                    return Ok(1.0);
+                }
+                let values: Vec<f64> = recycled.dictionary.groups[c.group].forms[c.form]
+                    .columns
+                    .iter()
+                    .map(|subject| subject[c.function])
+                    .collect();
+                let n = values.len() as f64;
+                let mean = values.iter().sum::<f64>() / n;
+                let sd = (values.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>()
+                    / (n - 1.0).max(1.0))
+                .sqrt();
+                if sd.is_finite() && sd > 0.0 {
+                    Ok(sd)
+                } else {
+                    let group = &recycled.dictionary.groups[c.group];
+                    Err(MantraError::Validation(format!(
+                        "{}: the column {} has no spread over the subjects, so a prior per its \
+                         standard deviation has no unit",
+                        group.id, group.forms[c.form].coefficients[c.function]
+                    )))
+                }
+            })
+            .collect()
+    }
 }
 
 fn default_draws() -> usize {
@@ -192,6 +247,9 @@ pub struct Reference {
     pub unqualified_because: Vec<String>,
     /// Local to its own objective: never NLME uncertainty.
     pub note: String,
+    /// The unit the prior scales were declared in; the folds' refits read the same.
+    #[serde(default, skip_serializing_if = "CoefficientScale::is_per_unit")]
+    pub coefficient_scale: CoefficientScale,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -214,7 +272,8 @@ the base fit: its curvature and draws are not uncertainty for the final NLME fit
 
 struct GaussianObjective<'a, 'b> {
     recycled: &'a Recycled<'b>,
-    precision: f64,
+    /// Each coefficient's prior precision, `(u_k / scale)^2`.
+    precision: Vec<f64>,
     /// The trials refused for leaving support, in the order tried.
     exits: Vec<Vec<f64>>,
 }
@@ -224,14 +283,13 @@ impl ManifoldObjective for GaussianObjective<'_, '_> {
         match self.recycled.evaluate(beta) {
             Ok(e) => {
                 let p = beta.len();
-                let value =
-                    e.value + 0.5 * self.precision * beta.iter().map(|b| b * b).sum::<f64>();
+                let value = e.value + prior_value(&self.precision, beta);
                 let gradient = (0..p)
-                    .map(|k| e.gradient[k] + self.precision * beta[k])
+                    .map(|k| e.gradient[k] + self.precision[k] * beta[k])
                     .collect();
                 let mut hessian = e.hessian;
                 for (k, row) in hessian.iter_mut().enumerate() {
-                    row[k] += self.precision;
+                    row[k] += self.precision[k];
                 }
                 Ok(ObjectiveEvaluation {
                     value: Some(value),
@@ -260,6 +318,15 @@ impl ManifoldObjective for GaussianObjective<'_, '_> {
     }
 }
 
+/// The Gaussian prior's negative log-density, up to its constant.
+fn prior_value(precision: &[f64], beta: &[f64]) -> f64 {
+    0.5 * precision
+        .iter()
+        .zip(beta)
+        .map(|(w, b)| w * b * b)
+        .sum::<f64>()
+}
+
 #[allow(clippy::too_many_arguments)]
 fn gaussian_map(
     recycled: &Recycled<'_>,
@@ -269,10 +336,12 @@ fn gaussian_map(
     max_iterations: usize,
     seed: u64,
     draws: usize,
+    coefficient_scale: CoefficientScale,
     threads: Option<usize>,
 ) -> Result<Reference> {
     let p = recycled.dimension();
-    let precision = 1.0 / (scale * scale);
+    let units = coefficient_scale.units(recycled)?;
+    let precision: Vec<f64> = units.iter().map(|u| (u / scale) * (u / scale)).collect();
     let manifold = ProductManifold::new(vec![ManifoldFactor::Real { dimension: p }]);
     let defaults = mantra_fit::FitConfig::default();
     let config = RtrCoreConfig {
@@ -288,8 +357,9 @@ fn gaussian_map(
                 return vec![0.0; p];
             }
             let mut rng = KeyedRng::new(seed, Some("postre-reference"), s, "map", "start");
-            (0..p)
-                .map(|_| 0.5 * scale * rng.sample_standard_normal())
+            units
+                .iter()
+                .map(|u| 0.5 * scale / u * rng.sample_standard_normal())
                 .collect()
         })
         .collect();
@@ -300,7 +370,7 @@ fn gaussian_map(
         |s| {
             let mut objective = GaussianObjective {
                 recycled,
-                precision,
+                precision: precision.clone(),
                 exits: Vec::new(),
             };
             let mut record = MapStart {
@@ -387,6 +457,7 @@ fn gaussian_map(
             qualified: false,
             unqualified_because: unqualified,
             note: NOTE.into(),
+            coefficient_scale,
         });
     };
     if modes.len() > 1 {
@@ -399,10 +470,10 @@ fn gaussian_map(
     let at = recycled
         .evaluate(&point)
         .map_err(|_| MantraError::Numerical("the best mode is outside support".into()))?;
-    let prior_part = 0.5 * precision * point.iter().map(|b| b * b).sum::<f64>();
+    let prior_part = prior_value(&precision, &point);
     let mut hessian = at.hessian.clone();
     for (k, row) in hessian.iter_mut().enumerate() {
-        row[k] += precision;
+        row[k] += precision[k];
     }
     let lower = mantra_model::cholesky(&hessian).map_err(|error| {
         MantraError::Numerical(format!(
@@ -445,6 +516,7 @@ fn gaussian_map(
         qualified: unqualified.is_empty(),
         unqualified_because: unqualified,
         note: NOTE.into(),
+        coefficient_scale,
     })
 }
 
@@ -457,6 +529,8 @@ pub struct Horseshoe<'a, 'b> {
     global_scale: f64,
     slab_scale: f64,
     certification: SupportCertification,
+    /// Each coefficient's unit `u_k` (`CoefficientScale::units`): `beta_k = beta~_k r_g / u_k`.
+    units: Vec<f64>,
     /// Under trajectory certification, the coefficients of every evaluation that left support, in
     /// arrival order (sorted before they are read, so the set is the same at every thread count).
     exits: std::sync::Mutex<Vec<Vec<f64>>>,
@@ -484,7 +558,9 @@ impl Horseshoe<'_, '_> {
             r.push(tau * lambda * (c2 / (c2 + t2l2)).sqrt());
             w.push(c2 / (c2 + t2l2));
         }
-        let beta = (0..p).map(|k| q[k] * r[self.group_of[k]]).collect();
+        let beta = (0..p)
+            .map(|k| q[k] * r[self.group_of[k]] / self.units[k])
+            .collect();
         (beta, r, w)
     }
 }
@@ -519,7 +595,7 @@ impl Potential for Horseshoe<'_, '_> {
         for k in 0..p {
             let g = self.group_of[k];
             potential += 0.5 * q[k] * q[k];
-            gradient[k] = e.gradient[k] * r[g] + q[k];
+            gradient[k] = e.gradient[k] * r[g] / self.units[k] + q[k];
             // d beta_k / d ln tau = d beta_k / d ln lambda_g = beta_k w_g.
             let through = e.gradient[k] * beta[k] * w[g];
             gradient[p] += through;
@@ -557,6 +633,7 @@ pub fn horseshoe_potential<'a, 'b>(
             }
         })
         .collect();
+    let units = vec![1.0; group_of.len()];
     Horseshoe {
         recycled,
         group_of,
@@ -564,8 +641,18 @@ pub fn horseshoe_potential<'a, 'b>(
         global_scale,
         slab_scale,
         certification,
+        units,
         exits: std::sync::Mutex::new(Vec::new()),
         continued: std::sync::atomic::AtomicUsize::new(0),
+    }
+}
+
+impl<'a, 'b> Horseshoe<'a, 'b> {
+    /// The same potential with each coefficient's prior in units `u_k` (`CoefficientScale::units`).
+    pub fn with_units(mut self, units: Vec<f64>) -> Self {
+        assert_eq!(units.len(), self.group_of.len());
+        self.units = units;
+        self
     }
 }
 
@@ -605,6 +692,7 @@ fn horseshoe(
     certification: SupportCertification,
     seed: u64,
     draws: usize,
+    coefficient_scale: CoefficientScale,
     threads: Option<usize>,
 ) -> Result<Reference> {
     if certification == SupportCertification::Draws {
@@ -618,7 +706,8 @@ fn horseshoe(
             ))
         })?;
     }
-    let potential = horseshoe_potential(recycled, global_scale, slab_scale, certification);
+    let potential = horseshoe_potential(recycled, global_scale, slab_scale, certification)
+        .with_units(coefficient_scale.units(recycled)?);
     let groups = potential.groups;
     let p = recycled.dimension();
     let schedule = ChainSchedule {
@@ -749,6 +838,7 @@ fn horseshoe(
         qualified: unqualified.is_empty(),
         unqualified_because: unqualified,
         note: NOTE.into(),
+        coefficient_scale,
     })
 }
 
@@ -777,6 +867,7 @@ pub fn fit_reference(
             *max_iterations,
             request.seed,
             request.draws,
+            request.coefficient_scale,
             threads,
         ),
         ReferenceArm::Horseshoe {
@@ -799,6 +890,7 @@ pub fn fit_reference(
             *support,
             request.seed,
             request.draws,
+            request.coefficient_scale,
             threads,
         ),
     }

@@ -1,0 +1,343 @@
+"""PMX-CovEval scenarios through PostRe and its comparators (issue #318, Stages 8-9).
+
+Each scenario runs from its pinned dataset and committed transforms (`pmx_coveval_port.py`):
+
+1. the derived dataset, bound (`mantra bind-data`), and the base model fitted (`mantra fit`, the
+   default optimizer, up to 300 iterations);
+2. PostRe (`mantra postre bank|select|refit`) on the scenario's dictionary: every baseline covariate
+   on each of the three parameters that carry an effect (the elimination parameter, V and KA). A
+   continuous covariate is `linear` on its identity chart about its median (upstream's `exp` form,
+   `exp(theta (x - median))`), a categorical one treatment contrasts against upstream's reference
+   level. The arms: arm Gs (Gaussian MAP, the chi-square-scaled tolerance) and arm H (the
+   horseshoe), each with priors per column standard deviation (`coefficient_scale: per_column_sd`);
+3. the comparators on the same dictionary: empirical-Bayes regression of the base fit's modes, the
+   covariate score screen (issue #85) and, when asked (`--scm`), stepwise covariate modelling by
+   direct fitting (forward at 3.84, backward at 6.63);
+4. the pair metrics against the truth: TPR, TNR and PPV over the dictionary's pairs, and whether
+   the selected set is exactly the truth (`correct_model`, MANTRA's reading of upstream's one-line
+   description).
+
+Every stage is timed; a failed stage is named and stays in its method's denominator. Writes
+`target/pmx_coveval/<scenario>/row.json` and, with `--report NAME`,
+`validation/pmx_coveval/reports/NAME.json` (stamped).
+
+    python3 validation/scripts/pmx_coveval_run.py . --scenarios NAME [NAME ...] [--scm] [--report pilot]
+"""
+import argparse
+import csv
+import json
+import math
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+from scipy import stats
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import evidence_provenance  # noqa: E402
+import fetch_pmx_coveval  # noqa: E402
+import pmx_coveval_port as port  # noqa: E402
+
+
+def mantra(root, argv):
+    started = time.perf_counter()
+    result = subprocess.run([str(Path(root).resolve() / "target/release/mantra"), *argv],
+                            capture_output=True, text=True)
+    seconds = time.perf_counter() - started
+    if result.returncode != 0:
+        raise RuntimeError(f"mantra {' '.join(argv[:2])}: {result.stderr.strip()[-600:]}")
+    return seconds
+
+
+def read(path):
+    return json.loads(Path(path).read_text())
+
+
+def write(path, document):
+    Path(path).write_bytes((json.dumps(document)).encode())
+
+
+def parameters_of(strm):
+    return ["VMAX" if strm == "3" else "CL", "V", "KA"]
+
+
+def groups(strm, headers):
+    """The dictionary: each baseline covariate on each parameter carrying an effect."""
+    out = []
+    for parameter in parameters_of(strm):
+        for covariate in headers:
+            spec = {"individual_parameter": f"{parameter}_i", "covariate": covariate,
+                    "entry": "multiplicative"}
+            if covariate in port.CONTINUOUS:
+                spec["chart"] = {"kind": "identity"}
+                spec["forms"] = [{"kind": "linear"}]
+            elif covariate in port.CATEGORICAL:
+                spec["forms"] = [{"kind": "treatment_contrasts",
+                                  "reference_level": port.CATEGORICAL[covariate][1]}]
+            else:
+                continue
+            out.append(spec)
+    return out
+
+
+def postre_request(strm, headers, arm):
+    reference = ({"kind": "gaussian_map", "scale": 0.5, "starts": 2} if arm == "Gs" else
+                 {"kind": "horseshoe", "global_scale": 0.05, "slab_scale": 1.0, "chains": 4,
+                  "warmup": 1000, "samples_per_chain": 1000})
+    return {
+        "schema_version": "mantra.postre-request/v1alpha1",
+        "bank": {"axes": parameters_of(strm), "seed": 318, "cold_start_control_points": 2,
+                 "design": {"kind": "sobol_covariance", "points_per_scramble": 64, "scrambles": 3,
+                            "diagnostic_scrambles": 1, "inflation": 4.0}},
+        "surface": {"support": {"local_error_max": 1.0, "nearest_distance_multiple": 4.0}},
+        "candidates": {"groups": groups(strm, headers)},
+        "reference": {"arm": reference, "seed": 5, "draws": 400, "coefficient_scale": "per_column_sd"},
+        "augmentation_loop": {"max_rounds": 3, "points_per_round": 64, "margin": 0.5},
+        "selection": {"loss_tolerance": 2.0, "probability": 0.8,
+                      "tolerance_rule": {"kind": "chi_square_scaled", "quantile": 0.95},
+                      "folds": 5, "fold_seed": 9, "cv_tolerance": 2.0, "fold_prior_scale": 0.5},
+    }
+
+
+def selected_pairs(selection):
+    report = selection["selection"]
+    if report.get("selected") is None:
+        return None
+    structure = report["structures"][report["selected"]]["structure"]
+    return sorted(g["id"] for g, level in zip(selection["dictionary"]["groups"], structure) if level > 0)
+
+
+def subject_covariates(events):
+    values = {}
+    for r in events["records"]:
+        if r["kind"] == "covariate_value":
+            values.setdefault(r["subject"], {})[r["covariate"]] = r["value"]
+    return values
+
+
+def column(covariate, values, subjects):
+    """A candidate's design column, as the dictionary builds it."""
+    if covariate in port.CATEGORICAL:
+        reference = port.CATEGORICAL[covariate][1]
+        return np.array([0.0 if str(values[s][covariate]) == reference else 1.0 for s in subjects])
+    x = np.array([float(values[s][covariate]) for s in subjects])
+    return x - np.median(x)
+
+
+def ebe_regression(fit, events, strm, headers):
+    """Forward OLS of each parameter's conditional mode on its candidate columns, p < 0.05."""
+    subjects = sorted({r["subject"] for r in events["records"]})
+    values = subject_covariates(events)
+    effects = fit["model"]["random_effects"][0]["effects"]
+    etas = {s["subject"]: s["eta"] for s in fit["population_evaluation"]["subjects"]}
+    covariates = [c for c in headers if c in port.CONTINUOUS or c in port.CATEGORICAL]
+    chosen = []
+    for parameter in parameters_of(strm):
+        y = np.array([etas[s][effects.index(f"ETA_{parameter}")] for s in subjects])
+        kept = []
+        while True:
+            best = None
+            for c in covariates:
+                if c in kept:
+                    continue
+                x = np.column_stack([np.ones(len(y))] + [column(k, values, subjects) for k in kept + [c]])
+                beta, *_ = np.linalg.lstsq(x, y, rcond=None)
+                resid = y - x @ beta
+                dof = len(y) - x.shape[1]
+                cov = (resid @ resid / dof) * np.linalg.inv(x.T @ x)
+                p = 2.0 * stats.t.sf(abs(beta[-1] / math.sqrt(cov[-1, -1])), dof)
+                if p < 0.05 and (best is None or p < best[1]):
+                    best = (c, p)
+            if best is None:
+                break
+            kept.append(best[0])
+        chosen.extend(f"{parameter}_i~{c}" for c in kept)
+    return sorted(chosen)
+
+
+def score_screen(root, work, model, events, fit, strm, headers):
+    request = {"schema_version": "mantra.covariate-screening-request/v1alpha1",
+               "gate": {"statistic": "information", "alpha": 0.05, "multiplicity": "none"},
+               "candidates": groups(strm, headers)}
+    write(work / "screen.request.json", request)
+    seconds = mantra(root, ["screen-covariates", str(model), str(events), "--fit-result", str(fit),
+                            "--request", str(work / "screen.request.json"), "--output", str(work / "screen.json")])
+    passed = {c["id"].split(":")[0] for c in read(work / "screen.json").get("candidates", [])
+              if (c.get("gate") or {}).get("decision") == "passed"}
+    return sorted(passed), seconds
+
+
+def scm(root, work, model, events, dictionary):
+    """Forward (3.84) then backward (6.63), every model fitted by `mantra fit`."""
+    operations = {g["id"]: g["forms"][0]["operation"] for g in dictionary["groups"]}
+    cache, fits = {}, 0
+
+    def objective(pairs):
+        nonlocal fits
+        key = tuple(sorted(pairs))
+        if key not in cache:
+            name = f"scm_{len(cache):04d}"
+            path = work / f"{name}.model.json"
+            if key:
+                write(work / f"{name}.ops.json", [operations[p] for p in key])
+                mantra(root, ["model", "apply", str(model), "--op", f"@{work / f'{name}.ops.json'}",
+                              "--output", str(path)])
+            else:
+                path.write_bytes((Path(model).read_text()).encode())
+            mantra(root, ["fit", str(path), str(events), "--max-iterations", "300", "--output",
+                          str(work / f"{name}.fit.json")])
+            fits += 1
+            cache[key] = read(work / f"{name}.fit.json")["objective"]
+        return cache[key]
+
+    current = []
+    while True:
+        base = objective(current)
+        best = None
+        for pair in operations:
+            if pair not in current:
+                gain = 2.0 * (base - objective(current + [pair]))
+                if gain > 3.84 and (best is None or gain > best[1]):
+                    best = (pair, gain)
+        if best is None:
+            break
+        current.append(best[0])
+    while current:
+        full = objective(current)
+        worst = None
+        for pair in current:
+            loss = 2.0 * (objective([p for p in current if p != pair]) - full)
+            if loss < 6.63 and (worst is None or loss < worst[1]):
+                worst = (pair, loss)
+        if worst is None:
+            break
+        current.remove(worst[0])
+    return sorted(current), fits
+
+
+def pair_metrics(selected, truth, universe):
+    if selected is None:
+        return None
+    chosen, true = set(selected), set(truth)
+    negatives = set(universe) - true
+    tp, fp = len(chosen & true), len(chosen - true)
+    return {"tpr_pair": tp / len(true) if true else None,
+            "tnr_pair": len(negatives - chosen) / len(negatives) if negatives else None,
+            "ppv_pair": tp / len(chosen) if chosen else None,
+            "correct_model": chosen == true}
+
+
+def scenario(root, checkout, name, with_scm):
+    built = port.transforms_for(checkout, name)
+    strm = built["ledger"]["strm"]
+    work = Path(root).resolve() / "target" / "pmx_coveval" / name
+    work.mkdir(parents=True, exist_ok=True)
+    data, binding, model, events, fit = (work / "data.csv", work / "binding.json", work / "model.json",
+                                         work / "events.json", work / "fit.json")
+    port.derived_dataset(checkout, name, data)
+    write(binding, built["binding"])
+    write(model, built["model"])
+    with open(data, newline="") as f:
+        headers = next(csv.reader(f))
+    row = {"scenario": name, "strm": strm, "truth": built["ledger"]["truth"], "postre_scope": built["ledger"]["postre"],
+           "methods": {}, "failures": {}, "seconds": {}}
+    try:
+        row["seconds"]["bind"] = mantra(root, ["bind-data", str(data), "--binding", str(binding), "--output", str(events)])
+        row["seconds"]["base_fit"] = mantra(root, ["fit", str(model), str(events), "--max-iterations", "300",
+                                                   "--output", str(fit)])
+    except RuntimeError as error:
+        row["failures"]["base_fit"] = str(error)
+        return row
+    base = read(fit)
+    row["base_fit"] = {"objective": base["objective"], "converged": base["converged"],
+                       "iterations": len(base["iterations"])}
+    events_doc = read(events)
+    dictionary = None
+    if built["ledger"]["postre"] == "in_scope":
+        bank = work / "bank.json"
+        for arm in ("Gs", "H"):
+            request = work / f"postre_{arm}.request.json"
+            write(request, postre_request(strm, headers, arm))
+            try:
+                if arm == "Gs":
+                    row["seconds"]["bank"] = mantra(root, ["postre", "bank", str(model), str(events), "--fit-result",
+                                                           str(fit), "--request", str(request), "--output", str(bank)])
+                selection = work / f"selection_{arm}.json"
+                row["seconds"][f"select_{arm}"] = mantra(root, [
+                    "postre", "select", str(model), str(events), "--fit-result", str(fit), "--bank", str(bank),
+                    "--request", str(request), "--bank-output", str(work / f"bank_{arm}.json"),
+                    "--output", str(selection)])
+                report = read(selection)
+                dictionary = report["dictionary"]
+                row["methods"][f"postre_{arm}"] = selected_pairs(report)
+                row[f"reference_{arm}"] = {k: report["reference"].get(k) for k in
+                                           ("qualified", "unqualified_because", "divergences", "support_exits",
+                                            "draws_out_of_support", "trajectory_exits")}
+                row[f"augmentation_{arm}"] = [{k: r[k] for k in ("round", "support_exits", "points_added")}
+                                              for r in report.get("augmentation", [])]
+                if arm == "Gs":
+                    row["seconds"]["refit_Gs"] = mantra(root, [
+                        "postre", "refit", str(model), str(events), "--fit-result", str(fit),
+                        "--bank", str(work / f"bank_{arm}.json"), "--request", str(request),
+                        "--selection", str(selection), "--output", str(work / "refit_Gs.json")])
+                    refits = read(work / "refit_Gs.json")
+                    row["refit_Gs"] = [{"label": s["label"], "recycled": s.get("recycled_objective"),
+                                        "frozen": s.get("frozen_objective_at_start"),
+                                        "refit": s["refit"].get("objective")} for s in refits["structures"]]
+            except RuntimeError as error:
+                row["failures"][f"postre_{arm}"] = str(error)
+    else:
+        row["failures"]["postre"] = built["ledger"]["postre_reason"]
+    universe = sorted(f"{s['individual_parameter']}~{s['covariate']}" for s in groups(strm, headers))
+    row["universe"] = universe
+    started = time.perf_counter()
+    row["methods"]["ebe_regression"] = ebe_regression(base, events_doc, strm, headers)
+    row["seconds"]["ebe_regression"] = time.perf_counter() - started
+    try:
+        row["methods"]["score_screen"], row["seconds"]["score_screen"] = score_screen(
+            root, work, model, events, fit, strm, headers)
+    except RuntimeError as error:
+        row["failures"]["score_screen"] = str(error)
+    if with_scm and dictionary is not None:
+        started = time.perf_counter()
+        try:
+            row["methods"]["scm"], row["scm_fits"] = scm(root, work, model, events, dictionary)
+        except RuntimeError as error:
+            row["failures"]["scm"] = str(error)
+        row["seconds"]["scm"] = time.perf_counter() - started
+    truth = [p for p in built["ledger"]["truth"]]
+    row["metrics"] = {method: pair_metrics(pairs, truth, universe) for method, pairs in row["methods"].items()}
+    write(work / "row.json", row)
+    return row
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("root", nargs="?", default=".")
+    parser.add_argument("--scenarios", nargs="+", required=True)
+    parser.add_argument("--scm", action="store_true")
+    parser.add_argument("--report")
+    args = parser.parse_args()
+    checkout = fetch_pmx_coveval.ensure(args.root)
+    rows = []
+    for name in args.scenarios:
+        started = time.perf_counter()
+        row = scenario(args.root, checkout, name, args.scm)
+        row["seconds"]["total"] = time.perf_counter() - started
+        rows.append(row)
+        print(json.dumps({k: row[k] for k in ("scenario", "methods", "failures", "seconds")}), flush=True)
+    if args.report:
+        report = evidence_provenance.stamp({"schema_version": "mantra.pmx-coveval-run/v1", "issue": 318,
+                                            "commit": fetch_pmx_coveval.COMMIT, "rows": rows}, args.root)
+        out = Path(args.root) / "validation" / "pmx_coveval" / "reports" / f"{args.report}.json"
+        out.write_bytes((json.dumps(report, indent=1) + "\n").encode())
+        print("wrote", out)
+
+
+if __name__ == "__main__":
+    os.environ.setdefault("RAYON_NUM_THREADS", str(os.cpu_count() or 1))
+    main()
