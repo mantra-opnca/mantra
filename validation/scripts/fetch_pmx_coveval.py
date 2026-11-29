@@ -9,6 +9,11 @@ mismatch, an extra file or a missing one. Upstream is never modified.
     python3 validation/scripts/fetch_pmx_coveval.py . --source PATH       # clone from a local mirror
     python3 validation/scripts/fetch_pmx_coveval.py . --write-pin         # record the hashes (once)
 
+Upstream's reference results (`benchmark.csv`: COSSAC and covSAMBA on every scenario) were deleted at
+`b7e52e80` as corrupted and the promised fixed file never landed; the two versions earlier commits held
+are read from the same clone into `.cache/pmx_coveval/historical/<commit>/` and checked against their
+recorded SHA-256 too (`HISTORICAL`). They are a withdrawn file, read as such (docs/postre.md section 11).
+
 `--source` may be any git URL or path holding the pinned commit (default: the upstream URL, or the
 `PMX_COVEVAL_SOURCE` environment variable). `--write-pin` records the hashes of what the pinned commit
 holds and is only for creating the pin; a later change to the file set is a reviewed edit of it.
@@ -24,6 +29,11 @@ from pathlib import Path
 
 UPSTREAM = "https://github.com/sanofi-public/PMX-CovEval.git"
 COMMIT = "4ace651bed2225fa2ba6f18bb4dab51623166261"
+# Files only earlier commits hold, read from the same clone: upstream's withdrawn reference results.
+HISTORICAL = {
+    "580a70e6fd9a6c1b18c5387b3d7fdfc375a4d374": ["benchmark.csv"],
+    "5b624c49a6895c0ec30776177f1883fa55512535": ["benchmark.csv"],
+}
 # What the port reads. BM_Monolix (670 MB of Monolix projects, no results) and the appendix's plots
 # are left out.
 SPARSE = [
@@ -74,6 +84,28 @@ def cache_dir(root):
     return Path(root).resolve() / ".cache" / "pmx_coveval" / COMMIT
 
 
+def historical_dir(root):
+    return Path(root).resolve() / ".cache" / "pmx_coveval" / "historical"
+
+
+def historical(root, checkout, pin):
+    """The withdrawn files earlier commits held, verified against the pin; `{commit: {path: Path}}`."""
+    out = {}
+    for commit, paths in HISTORICAL.items():
+        for name in paths:
+            path = historical_dir(root) / commit / name
+            if not path.exists():
+                blob = subprocess.run(["git", "show", f"{commit}:{name}"], cwd=checkout, check=True,
+                                      capture_output=True).stdout
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(blob)
+            expected = pin.get("historical", {}).get(commit, {}).get(name)
+            if expected is not None and digest(path) != expected:
+                sys.exit(f"pmx_coveval: {path} does not match pin.json's SHA-256")
+            out.setdefault(commit, {})[name] = path
+    return out
+
+
 def ensure(root, source=None):
     """The verified checkout's directory, fetched first if absent."""
     target = cache_dir(root)
@@ -92,6 +124,11 @@ def ensure(root, source=None):
         sys.exit(f"pmx_coveval: the checkout at {target} does not match pin.json: "
                  f"{len(missing)} missing {missing[:3]}, {len(extra)} extra {extra[:3]}, "
                  f"{len(wrong)} with another SHA-256 {wrong[:3]}")
+    missing_historical = [f"{c}:{n}" for c, names in HISTORICAL.items() for n in names
+                          if n not in pin.get("historical", {}).get(c, {})]
+    if missing_historical:
+        sys.exit(f"pmx_coveval: pin.json records no SHA-256 for {missing_historical}")
+    historical(root, target, pin)
     return target
 
 
@@ -110,12 +147,12 @@ def write_pin(root, source):
         "license_text": license_text,
         "sparse_paths": SPARSE,
         "notes": [
-            "Upstream's benchmark.csv (the reference results) was deleted as corrupted and is not at this "
-            "commit; its README still describes it. No NONMEM output (.lst/.ext) and no metric script is "
-            "published; the metrics are the README's one-line descriptions.",
+            "Upstream's benchmark.csv (COSSAC and covSAMBA on every scenario) was deleted as corrupted at b7e52e80 and the promised fixed file never landed (main is still this commit). The versions 580a70e6 and 5b624c49 held are recorded under `historical` and read as a withdrawn file: their selection metrics, iRSE50 and times agree row for row; their concentration rMPE/rRMSE differ in every row, BIC in 9 and the AUC_ss metrics in up to 50, and those columns are not read. No NONMEM output (.lst/.ext) is published.",
             "BM_Monolix (Monolix projects, no results) and the appendix's figures are not fetched.",
         ],
         "files": {name: digest(target / name) for name in listing(target)},
+        "historical": {commit: {name: digest(path) for name, path in names.items()}
+                       for commit, names in historical(root, target, {}).items()},
     }
     out = Path(root) / "validation" / "pmx_coveval" / "pin.json"
     out.parent.mkdir(parents=True, exist_ok=True)

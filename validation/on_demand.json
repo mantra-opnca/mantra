@@ -835,6 +835,11 @@
    "note": "issue #318 Stage 8: MANTRA's predictions at PMX-CovEval's true parameters against an independent oracle",
    "external": "the PMX-CovEval checkout at the pinned commit (fetched from GitHub, or PMX_COVEVAL_SOURCE)"
   },
+  "pmx-coveval-stratified": {
+   "class": "record",
+   "note": "issue #318 Stage 9: the owner's stratified PMX-CovEval run (eleven scenarios) after the pilot",
+   "external": "the PMX-CovEval checkout at the pinned commit and two earlier commits' withdrawn benchmark.csv"
+  },
   "population-prior": {
    "class": "core"
   },

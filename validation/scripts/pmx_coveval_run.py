@@ -8,20 +8,27 @@ Each scenario runs from its pinned dataset and committed transforms (`pmx_coveva
    on each of the three parameters that carry an effect (the elimination parameter, V and KA). A
    continuous covariate is `linear` on its identity chart about its median (upstream's `exp` form,
    `exp(theta (x - median))`), a categorical one treatment contrasts against upstream's reference
-   level. The arms: arm Gs (Gaussian MAP, the chi-square-scaled tolerance) and arm H (the
-   horseshoe), each with priors per column standard deviation (`coefficient_scale: per_column_sd`);
+   level. The bank is the mode box (`sobol_mode_box`, margin 0.5: the range of the base fit's
+   conditional modes on each axis), since the coordinate covariance spans only the population
+   location's uncertainty. The arms: arm Gs (Gaussian MAP at 0.1 per column standard deviation, the
+   chi-square-scaled tolerance) and, with `--arms Gs H`, arm H (the horseshoe), both with priors per
+   column standard deviation (`coefficient_scale: per_column_sd`). The pilot set the scale and the
+   design; `validation/postre/protocol.json` records them as an amendment;
 3. the comparators on the same dictionary: empirical-Bayes regression of the base fit's modes, the
    covariate score screen (issue #85) and, when asked (`--scm`), stepwise covariate modelling by
    direct fitting (forward at 3.84, backward at 6.63);
 4. the pair metrics against the truth: TPR, TNR and PPV over the dictionary's pairs, and whether
-   the selected set is exactly the truth (`correct_model`, MANTRA's reading of upstream's one-line
-   description).
+   the selected set is exactly the truth (`correct_model`; the paper's Supplementary File S4); and,
+   beside them, upstream's withdrawn reference results for COSSAC and covSAMBA on the same scenario,
+   read from the version at `580a70e6` on the columns its two versions agree on (docs/postre.md
+   section 11).
 
 Every stage is timed; a failed stage is named and stays in its method's denominator. Writes
 `target/pmx_coveval/<scenario>/row.json` and, with `--report NAME`,
 `validation/pmx_coveval/reports/NAME.json` (stamped).
 
-    python3 validation/scripts/pmx_coveval_run.py . --scenarios NAME [NAME ...] [--scm] [--report pilot]
+    python3 validation/scripts/pmx_coveval_run.py . --scenarios NAME [NAME ...] [--scm] [--arms Gs H]
+        [--report NAME]
 """
 import argparse
 import csv
@@ -61,6 +68,35 @@ def write(path, document):
     Path(path).write_bytes((json.dumps(document)).encode())
 
 
+# Arm Gs's prior scale per column standard deviation (the pilot: 0.5 never converged on the pooled
+# population, 0.25 kept 10 false pairs; docs/postre.md section 11).
+GS_SCALE = 0.1
+# The columns upstream's two withdrawn versions agree on, row for row.
+WITHDRAWN_COLUMNS = ["TPR_pair", "TNR_pair", "PPV_pair", "correct_model", "iRSE50", "time"]
+
+
+def withdrawn_results(root, checkout):
+    """Upstream's withdrawn COSSAC and covSAMBA results by scenario, on the columns that agree."""
+    pin = json.loads((Path(root) / "validation" / "pmx_coveval" / "pin.json").read_text())
+    files = fetch_pmx_coveval.historical(root, checkout, pin)
+    versions = [list(csv.DictReader(open(files[c]["benchmark.csv"], newline=""))) for c in sorted(files)]
+    keyed = [{(r["scenario"], r["method"]): r for r in rows} for rows in versions]
+    out = {}
+    for key, row in keyed[0].items():
+        if any(k.get(key) is None or any(k[key][c] != row[c] for c in WITHDRAWN_COLUMNS) for k in keyed[1:]):
+            continue
+
+        def value(c):
+            v = row[c]
+            if v in ("", "NA"):
+                return None
+            if v in ("TRUE", "FALSE"):
+                return v == "TRUE"
+            return float(v)
+        out.setdefault(key[0], {})[key[1]] = {c: value(c) for c in WITHDRAWN_COLUMNS}
+    return out
+
+
 def parameters_of(strm):
     return ["VMAX" if strm == "3" else "CL", "V", "KA"]
 
@@ -85,14 +121,14 @@ def groups(strm, headers):
 
 
 def postre_request(strm, headers, arm):
-    reference = ({"kind": "gaussian_map", "scale": 0.5, "starts": 2} if arm == "Gs" else
+    reference = ({"kind": "gaussian_map", "scale": GS_SCALE, "starts": 2} if arm == "Gs" else
                  {"kind": "horseshoe", "global_scale": 0.05, "slab_scale": 1.0, "chains": 4,
                   "warmup": 1000, "samples_per_chain": 1000})
     return {
         "schema_version": "mantra.postre-request/v1alpha1",
         "bank": {"axes": parameters_of(strm), "seed": 318, "cold_start_control_points": 2,
-                 "design": {"kind": "sobol_covariance", "points_per_scramble": 64, "scrambles": 3,
-                            "diagnostic_scrambles": 1, "inflation": 4.0}},
+                 "design": {"kind": "sobol_mode_box", "points_per_scramble": 64, "scrambles": 3,
+                            "diagnostic_scrambles": 1, "margin": 0.5}},
         "surface": {"support": {"local_error_max": 1.0, "nearest_distance_multiple": 4.0}},
         "candidates": {"groups": groups(strm, headers)},
         "reference": {"arm": reference, "seed": 5, "draws": 400, "coefficient_scale": "per_column_sd"},
@@ -160,6 +196,10 @@ def ebe_regression(fit, events, strm, headers):
 
 
 def score_screen(root, work, model, events, fit, strm, headers):
+    # The screen's default information: a virtual subject the conditional-Hessian audit flags is kept
+    # and counted, the statistic qualified while the flagged draws supply at most 1% of the information
+    # in any direction (issue #366; on the pooled population one of 12,740 sat at 0.268, which failed
+    # every candidate under the old rule).
     request = {"schema_version": "mantra.covariate-screening-request/v1alpha1",
                "gate": {"statistic": "information", "alpha": 0.05, "multiplicity": "none"},
                "candidates": groups(strm, headers)}
@@ -231,7 +271,7 @@ def pair_metrics(selected, truth, universe):
             "correct_model": chosen == true}
 
 
-def scenario(root, checkout, name, with_scm):
+def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None):
     built = port.transforms_for(checkout, name)
     strm = built["ledger"]["strm"]
     work = Path(root).resolve() / "target" / "pmx_coveval" / name
@@ -259,7 +299,7 @@ def scenario(root, checkout, name, with_scm):
     dictionary = None
     if built["ledger"]["postre"] == "in_scope":
         bank = work / "bank.json"
-        for arm in ("Gs", "H"):
+        for arm in arms:
             request = work / f"postre_{arm}.request.json"
             write(request, postre_request(strm, headers, arm))
             try:
@@ -302,6 +342,8 @@ def scenario(root, checkout, name, with_scm):
             root, work, model, events, fit, strm, headers)
     except RuntimeError as error:
         row["failures"]["score_screen"] = str(error)
+    if with_scm and dictionary is None:
+        row["failures"]["scm"] = "no PostRe selection gave the dictionary's operations"
     if with_scm and dictionary is not None:
         started = time.perf_counter()
         try:
@@ -311,6 +353,7 @@ def scenario(root, checkout, name, with_scm):
         row["seconds"]["scm"] = time.perf_counter() - started
     truth = [p for p in built["ledger"]["truth"]]
     row["metrics"] = {method: pair_metrics(pairs, truth, universe) for method, pairs in row["methods"].items()}
+    row["withdrawn_upstream"] = (withdrawn or {}).get(name, {})
     write(work / "row.json", row)
     return row
 
@@ -320,19 +363,23 @@ def main():
     parser.add_argument("root", nargs="?", default=".")
     parser.add_argument("--scenarios", nargs="+", required=True)
     parser.add_argument("--scm", action="store_true")
+    parser.add_argument("--arms", nargs="+", default=["Gs"], choices=["Gs", "H"])
     parser.add_argument("--report")
     args = parser.parse_args()
     checkout = fetch_pmx_coveval.ensure(args.root)
+    withdrawn = withdrawn_results(args.root, checkout)
     rows = []
     for name in args.scenarios:
         started = time.perf_counter()
-        row = scenario(args.root, checkout, name, args.scm)
+        row = scenario(args.root, checkout, name, args.scm, tuple(args.arms), withdrawn)
         row["seconds"]["total"] = time.perf_counter() - started
         rows.append(row)
         print(json.dumps({k: row[k] for k in ("scenario", "methods", "failures", "seconds")}), flush=True)
     if args.report:
         report = evidence_provenance.stamp({"schema_version": "mantra.pmx-coveval-run/v1", "issue": 318,
-                                            "commit": fetch_pmx_coveval.COMMIT, "rows": rows}, args.root)
+                                            "commit": fetch_pmx_coveval.COMMIT, "arms": args.arms,
+                                            "gs_scale": GS_SCALE, "scm": args.scm,
+                                            "withdrawn_columns": WITHDRAWN_COLUMNS, "rows": rows}, args.root)
         out = Path(args.root) / "validation" / "pmx_coveval" / "reports" / f"{args.report}.json"
         out.write_bytes((json.dumps(report, indent=1) + "\n").encode())
         print("wrote", out)

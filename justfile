@@ -1549,6 +1549,25 @@ pmx-coveval-commutability:
     python3 validation/scripts/pmx_coveval_commutability.py .
     python3 validation/scripts/render_pmx_coveval.py .
 
+# Issue #318, Stage 9 (on demand, about ten hours): the stratified PMX-CovEval run the owner chose after the
+# pilot (docs/postre.md section 11): eleven scenarios through PostRe's arm Gs, EBE regression, the score
+# screen and stepwise fitting, scored beside upstream's withdrawn COSSAC and covSAMBA results. Writes
+# validation/pmx_coveval/reports/stratified.json; needs a current release binary.
+pmx-coveval-stratified:
+    python3 validation/scripts/fetch_pmx_coveval.py .
+    python3 validation/scripts/pmx_coveval_run.py . --scm --report stratified --scenarios \
+        strm_2_statm_2_covm_2_clint_phase1_covs_unchanged \
+        strm_2_statm_2_covm_3_clint_phase1_covs_unchanged \
+        strm_2_statm_2_covm_4_clint_phase1_covs_unchanged \
+        strm_2_statm_2_covm_1_clint_pooled_covs_unchanged \
+        strm_2_statm_2_covm_3_clint_pooled_covs_unchanged \
+        strm_1_statm_2_covm_3_clint_pooled_covs_unchanged \
+        strm_2_statm_2_covm_6_clint_pooled_covs_unchanged \
+        strm_2_statm_2_covm_12_clint_pooled_covs_unchanged \
+        strm_2_statm_2_covm_15_clint_pooled_covs_unchanged \
+        strm_2_statm_2_covm_24_clint_pooled_covs_unchanged \
+        strm_2_statm_2_covm_28_clint_pooled_covs_unchanged
+
 # Issue #195: hypothesis-specific critical values from score and likelihood geometry, the full tier
 # (on demand, about fifteen minutes): the weighted chi-square law against Imhof's integral, an exact
 # linear-Gaussian fixture, the size study over subjects x sampling x variance (500 replicates per cell,

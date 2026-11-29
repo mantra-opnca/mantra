@@ -18,7 +18,7 @@
   "/appendix/FM_NONMEM_runs_minimization_check.csv"
  ],
  "notes": [
-  "Upstream's benchmark.csv (the reference results) was deleted as corrupted and is not at this commit; its README still describes it. No NONMEM output (.lst/.ext) and no metric script is published; the metrics are the README's one-line descriptions.",
+  "Upstream's benchmark.csv (COSSAC and covSAMBA on every scenario) was deleted as corrupted at b7e52e80 and the promised fixed file never landed (main is still this commit). The versions 580a70e6 and 5b624c49 held are recorded under `historical` and read as a withdrawn file: their selection metrics, iRSE50 and times agree row for row; their concentration rMPE/rRMSE differ in every row, BIC in 9 and the AUC_ss metrics in up to 50, and those columns are not read. No NONMEM output (.lst/.ext) is published.",
   "BM_Monolix (Monolix projects, no results) and the appendix's figures are not fetched."
  ],
  "files": {
@@ -1043,5 +1043,13 @@
   "datasets/strm_3_statm_2_covm_3_clint_pooled_covs_unchanged_table.csv": "32fded58c3c902f5c954393406202c804a8fa4f1ff79496127750295333dc41a",
   "datasets/strm_4_statm_2_covm_3_clint_pooled_covs_unchanged_table.csv": "1f2b2cc9d501194c3c3bd8e1a132346275edb594b48587ae66f1f7457a2b32b9",
   "scenario_table.csv": "20d00f2c457eaffd3e2aeeb27ee328e99208b63fbca015cd008e0b5ba3ce50ed"
+ },
+ "historical": {
+  "580a70e6fd9a6c1b18c5387b3d7fdfc375a4d374": {
+   "benchmark.csv": "0f0a673ba7b749aeae7115a3b933e34076386df05eaf5ee27bace0976acc3b05"
+  },
+  "5b624c49a6895c0ec30776177f1883fa55512535": {
+   "benchmark.csv": "12197615bec9b6f6799fc7fb6371c9bc72c0ea47966caff1d8ed1a1883c8e641"
+  }
  }
 }

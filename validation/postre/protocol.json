@@ -49,7 +49,21 @@
       "whether a separate capability issue is warranted"
     ]
   },
-  "amendments": [],
+  "amendments": [
+    {
+      "date": "2026-11-28",
+      "by": "owner",
+      "scope": "the PMX-CovEval run (Stages 8-9); no limit changes",
+      "after": "the three-scenario pilot and its probes on strm_2_statm_2_covm_3_clint_pooled_covs_unchanged",
+      "changes": [
+        "Bank design `sobol_mode_box` (margin 0.5) in place of `sobol_covariance` (inflation 4): on 637 subjects the coordinate covariance spanned about +/-0.08 in log CL, the true model moved the extreme subjects by about 0.8 and the conditional modes spanned +/-1.2.",
+        "Arm Gs at prior scale 0.1 per column standard deviation: at 0.5 no MAP start converged (the trust region collapsed at the support boundary along weakly informed KA directions); at 0.25 it selected 12 pairs (10 false, 31.6 min); at 0.1, 4 pairs (2 false, whose exact likelihood-ratio gains were 1.3 and 2.4; 33.1 min).",
+        "Arm H not run: about 1 h of sampling per pooled scenario (54 coefficients and 54 local scales).",
+        "A stratified run of 11 scenarios in place of the 118 in scope (owner's choice after the pilot), scored beside upstream's withdrawn COSSAC and covSAMBA results on the columns their two versions agree on."
+      ],
+      "limits_unchanged": true
+    }
+  ],
   "gate_1_decisions": {
     "date": "2026-11-28",
     "by": "owner",
@@ -68,5 +82,5 @@
     "tolerances": "frozen as preregistered at Stage 0 (owner, 2026-11-28); no limit was changed after a result was seen"
   },
   "frozen": "2026-11-28",
-  "frozen_digest": "5addce53c9ef48ddc56c29107af5b89ee2758451c0036cf45c2a1a32369c8e5a"
+  "frozen_digest": "20812776ac2e259a4dae51f2d5011023dc2ac78da9b054b65c152725d7c552cc"
 }
