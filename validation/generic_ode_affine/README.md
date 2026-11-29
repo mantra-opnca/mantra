@@ -57,16 +57,16 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 |:--|--:|
 | affine | 26 |
 | affine, with constant input | 36 |
-| not affine | 79 |
+| not affine | 81 |
 | does not compile | 3 |
-| **total** | 144 |
+| **total** | 146 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
 | reason (a package may have several) | packages |
 |:--|--:|
 | product of state-reading factors | 9 |
-| state in a denominator | 31 |
+| state in a denominator | 33 |
 | nonlinear operation on the state | 4 |
 | coefficient reads a smooth covariate | 10 |
 | transit input | 9 |
@@ -206,6 +206,8 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/model_events/fixtures/threshold_rising.model.json` | 2 | affine | 3 rates, 0 constant terms |
 | `validation/observed_lag_likelihoods/fixtures/seizure_clustering.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/observed_lag_likelihoods/fixtures/seizure_clustering_no_clustering.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
+| `validation/pmx_coveval/transforms/strm_3_statm_2_covm_3_clint_pooled_covs_unchanged.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
+| `validation/pmx_coveval/transforms/strm_4_statm_2_covm_3_clint_pooled_covs_unchanged.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
 | `validation/saddle_reset/fixtures/ode_symmetric.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
 | `validation/saddle_reset/fixtures/ode_tied.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
 | `validation/saddle_reset/fixtures/ode_truth.model.json` | 3 | not affine | state in a denominator in dCentral/dt |

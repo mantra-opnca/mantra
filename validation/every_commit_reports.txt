@@ -660,6 +660,7 @@ validation/posterior_predictive/reports/summaries/sampled_subjects.json
 validation/posterior_sampling/reports/evidence_smoke.json
 validation/posterior_sampling/reports/numpy_gibbs_smoke.json
 validation/posterior_sbc/reports/sbc_smoke.json
+validation/postre/reports/study_smoke.json
 validation/profiling/reports/higher_order_dual_scaling.json
 validation/project_example/inputs/base.model.json
 validation/project_example/inputs/legacy/run5.model.json

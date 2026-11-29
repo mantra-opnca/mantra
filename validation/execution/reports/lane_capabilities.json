@@ -61,7 +61,7 @@
   "issue": 17,
   "kernels": [
     {
-      "checked_in_models": 250,
+      "checked_in_models": 251,
       "doses_in_lanes": [
         "bolus_dose",
         "extravascular_dose",
@@ -75,7 +75,7 @@
       "second_order_in_lanes": true
     },
     {
-      "checked_in_models": 14,
+      "checked_in_models": 138,
       "doses_in_lanes": [
         "bolus_dose",
         "extravascular_dose",
@@ -156,7 +156,7 @@
       "second_order_in_lanes": false
     },
     {
-      "checked_in_models": 92,
+      "checked_in_models": 94,
       "doses_in_lanes": [],
       "first_order_in_lanes": false,
       "kernel": "generic_ode",
@@ -174,7 +174,7 @@
       "second_order_in_lanes": false
     }
   ],
-  "models_found": 453,
+  "models_found": 580,
   "models_not_compiled": 24,
   "passes": [
     {

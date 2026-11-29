@@ -1705,6 +1705,36 @@
       "constant_terms": 1
     },
     {
+      "path": "validation/pmx_coveval/transforms/strm_3_statm_2_covm_3_clint_pooled_covs_unchanged.model.json",
+      "model": "pmx-coveval-strm_3_statm_2_covm_3_clint_pooled_covs_unchanged",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/pmx_coveval/transforms/strm_4_statm_2_covm_3_clint_pooled_covs_unchanged.model.json",
+      "model": "pmx-coveval-strm_4_statm_2_covm_3_clint_pooled_covs_unchanged",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
       "path": "validation/saddle_reset/fixtures/ode_symmetric.model.json",
       "model": "saddle-reset-ode-symmetric",
       "compartments": 3,
