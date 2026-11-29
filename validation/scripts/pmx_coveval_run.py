@@ -335,29 +335,37 @@ def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None):
                     row["refit_Gs"] = [{"label": s["label"], "recycled": s.get("recycled_objective"),
                                         "frozen": s.get("frozen_objective_at_start"),
                                         "refit": s["refit"].get("objective")} for s in refits["structures"]]
-                    # Recycled stepwise and LASSO on the bank the selection ended on.
-                    for method in ("stepwise", "lasso"):
-                        out = work / f"{method}_Gs.json"
-                        try:
-                            row["seconds"][f"recycled_{method}"] = mantra(root, [
-                                "postre", method, str(model), str(events), "--fit-result", str(fit),
-                                "--bank", str(work / f"bank_{arm}.json"), "--request", str(request),
-                                "--output", str(out)])
-                        except RuntimeError as error:
-                            row["failures"][f"recycled_{method}"] = str(error)
-                            continue
-                        result = read(out)
-                        row["methods"][f"recycled_{method}"] = (
-                            None if result.get("failure") else sorted(result["selected_groups"]))
-                        if method == "stepwise":
-                            row["recycled_stepwise_fits"] = {"fits": result["fits"],
-                                                             "failed": result["failed_fits"]}
-                        else:
-                            row["recycled_lasso"] = {"lambda_chosen": result.get("lambda_chosen"),
-                                                     "lambda_min": result.get("lambda_min"),
-                                                     "failure": result.get("failure")}
             except RuntimeError as error:
                 row["failures"][f"postre_{arm}"] = str(error)
+            if arm != "Gs" or not bank.exists():
+                continue
+            # Recycled stepwise and LASSO on the bank the selection ended on, or on the bank as
+            # built where the selection failed: neither depends on the selection.
+            methods_bank = work / f"bank_{arm}.json"
+            if not methods_bank.exists():
+                methods_bank = bank
+            row["recycled_methods_bank"] = methods_bank.name
+            for method in ("stepwise", "lasso"):
+                out = work / f"{method}_Gs.json"
+                try:
+                    row["seconds"][f"recycled_{method}"] = mantra(root, [
+                        "postre", method, str(model), str(events), "--fit-result", str(fit),
+                        "--bank", str(methods_bank), "--request", str(request),
+                        "--output", str(out)])
+                except RuntimeError as error:
+                    row["failures"][f"recycled_{method}"] = str(error)
+                    continue
+                result = read(out)
+                row["methods"][f"recycled_{method}"] = (
+                    None if result.get("failure") else sorted(result["selected_groups"]))
+                if method == "stepwise":
+                    dictionary = dictionary or result["dictionary"]
+                    row["recycled_stepwise_fits"] = {"fits": result["fits"],
+                                                     "failed": result["failed_fits"]}
+                else:
+                    row["recycled_lasso"] = {"lambda_chosen": result.get("lambda_chosen"),
+                                             "lambda_min": result.get("lambda_min"),
+                                             "failure": result.get("failure")}
     else:
         row["failures"]["postre"] = built["ledger"]["postre_reason"]
     universe = sorted(f"{s['individual_parameter']}~{s['covariate']}" for s in groups(strm, headers))
@@ -371,7 +379,7 @@ def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None):
     except RuntimeError as error:
         row["failures"]["score_screen"] = str(error)
     if with_scm and dictionary is None:
-        row["failures"]["scm"] = "no PostRe selection gave the dictionary's operations"
+        row["failures"]["scm"] = "neither the PostRe selection nor recycled stepwise gave the dictionary's operations"
     if with_scm and dictionary is not None:
         started = time.perf_counter()
         try:

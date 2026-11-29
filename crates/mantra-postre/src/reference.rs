@@ -393,10 +393,35 @@ fn gaussian_map(
                     record.converged = result.converged;
                     record.reason = format!("{:?}", result.reason);
                     record.iterations = result.iterations.len();
-                    record.objective = objective
-                        .evaluate(&result.natural)
-                        .ok()
-                        .and_then(|e| e.value);
+                    let at = objective.evaluate(&result.natural).ok();
+                    record.objective = at.as_ref().and_then(|e| e.value);
+                    // A stop the trust region named otherwise (its radius collapsed on the
+                    // surfaces' rounding) is stationary where the predicted decrease left is
+                    // within the methods' tolerance, the rule `methods::fit_structure` applies.
+                    if !result.converged {
+                        let decrement = at.as_ref().and_then(|e| {
+                            crate::methods::newton_decrement(&e.gradient, e.hessian.as_ref()?)
+                        });
+                        match decrement {
+                            Some(d) if d <= crate::methods::NEWTON_DECREMENT_TOLERANCE => {
+                                record.converged = true;
+                                record.reason =
+                                    format!("{:?}, Newton decrement {d:.1e}", result.reason);
+                            }
+                            Some(d) => {
+                                record.reason = format!(
+                                    "{:?}, not stationary: Newton decrement {d:.3e} nats",
+                                    result.reason
+                                )
+                            }
+                            None => {
+                                record.reason = format!(
+                                    "{:?}, not stationary: the Hessian is not positive definite",
+                                    result.reason
+                                )
+                            }
+                        }
+                    }
                     record.coefficients = result.natural;
                 }
                 Err(error) => record.failure = Some(error.to_string()),

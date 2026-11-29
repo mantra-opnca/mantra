@@ -302,7 +302,7 @@ impl ManifoldObjective for Plain<'_, '_> {
 }
 
 /// `g' H^-1 g / 2`, or `None` where `H` is not positive definite.
-fn newton_decrement(gradient: &[f64], hessian: &[Vec<f64>]) -> Option<f64> {
+pub(crate) fn newton_decrement(gradient: &[f64], hessian: &[Vec<f64>]) -> Option<f64> {
     let lower = mantra_model::cholesky(hessian).ok()?;
     let step = mantra_engine::solve_cholesky(&lower, gradient).ok()?;
     Some(0.5 * gradient.iter().zip(&step).map(|(g, s)| g * s).sum::<f64>())
@@ -464,6 +464,8 @@ pub struct StepwiseReport {
     /// Distinct structures fitted, and how many of them have no fit.
     pub fits: usize,
     pub failed_fits: usize,
+    /// The dictionary the steps searched, its groups' operations included.
+    pub dictionary: Dictionary,
     pub note: String,
 }
 
@@ -669,6 +671,7 @@ pub fn stepwise(
         failure,
         fits,
         failed_fits,
+        dictionary: dictionary.clone(),
         note: NOTE.into(),
     })
 }

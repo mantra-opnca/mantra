@@ -432,6 +432,11 @@ default is chosen at Gate 1 from the evidence (§10):
   - A declared Gaussian prior on each group's coefficients, with a fixed declared scale.
   - Minimized by the shared trust-region core from keyed multistarts. Every materially distinct
     qualified mode and every failed start is kept.
+  - A start counts as converged when the trust region converged, or when the Newton decrement left
+    at its stop is at most `1e-6` nats, the rule of "Other methods on the bank" below. With 637
+    subjects the radius collapses on the surfaces' rounding at the mode itself (PMX-CovEval,
+    2026-11-29), and every start used to be failed there. A start that stops elsewhere names its
+    decrement.
   - Its draws are the Gaussian at the MAP under the objective's own Hessian (Laplace draws, named
     as such). The Hessian's spectrum is reported before any ridge.
 
