@@ -252,6 +252,14 @@ pub fn run_selection_with(
             order,
             threads,
             fold_leakage: leakage,
+            reference_fold_scale: match reference_request.arm {
+                crate::reference::ReferenceArm::GaussianMap { scale, .. } => scale,
+                _ => selection_request.fold_prior_scale,
+            },
+            reference_fold_starts: match reference_request.arm {
+                crate::reference::ReferenceArm::GaussianMap { starts, .. } => starts,
+                _ => 0,
+            },
         },
         selection_request,
     )?;

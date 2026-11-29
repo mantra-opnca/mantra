@@ -86,9 +86,11 @@ report carries no coefficients.
 - the reference (its surrogate and prior parts, starts and modes or chain diagnostics, draws);
 - the subject folds;
 - every structure searched, with its mean relative projection loss, the fraction of draws within
-  tolerance, failed draws, the point projection, the held-out score and its standard error, the
+  tolerance, failed draws, the point projection, the held-out score, its standard error and the
+  standard error of its paired difference from the reference, the
   largest location change and why it is not adequate;
-- the selected, best-predictive, full-reference and near-equivalent structures;
+- the reference's held-out score (`reference_held_out`);
+- the selected, best-predictive, full-reference and tied structures;
 - the near-equivalence sets;
 - the floored eigenvalues;
 - every data-derived term choice made outside the folds.
@@ -388,8 +390,29 @@ noise pairs. Dropping a coefficient that is truly zero still costs about `1/2 ch
 per draw of an unshrunk reference, so the tolerance's calibration against the number of groups
 dropped is a Gate 1 question.
 
-The selection rule is declared, with its tolerances. The selected, the best-predictive, the
-full-reference and the near-equivalent structures are reported separately.
+A structure is also **predictively adequate** only where its held-out score is no worse than the
+reference's by more than `max(se_d, cv_tolerance)` nats. This is projpred's rule:
+- The reference's held-out score comes from the reference refitted on each fold's training subjects.
+  That refit is the full structure under the reference's own Gaussian prior scale and starts. A
+  horseshoe reference is refitted at `fold_prior_scale`.
+- `se_d` is the standard error of the summed paired difference, subject by subject.
+- The comparison is never with a score's own standard error. Two structures scored on the same
+  subjects share the subjects' own spread, and that spread is most of a score's standard error.
+- The comparison is never with the best structure's score either. The best of thousands of noisy
+  scores is an optimistic yardstick.
+- Where the reference has no held-out score, no structure is adequate, and the reason is named.
+
+The rule was changed by amendment, after Gate 1. The earlier rule compared each structure with the
+best structure's score, within that score's own standard error. On PMX-CovEval's 83 subjects that
+standard error was about 250 nats, so every scored structure passed: 6,977 of the 20,677 the beam
+visited. All selections up to that point were therefore made on projection loss alone.
+
+When the reference predicts poorly the rule is lenient. On the first phase-1 scenario the
+reference's held-out score was 6 nats worse than the base model's, and 5,378 structures passed it.
+
+The selected structure is the smallest adequate one, the lowest mean loss deciding among equals. Its
+**ties** (`near_equivalent`) are the other adequate structures with as many coefficients. The
+selected, the best-predictive, the full-reference and the tied structures are reported separately.
 
 ## 8. Final refit
 
@@ -397,6 +420,17 @@ Selected and prespecified alternative structures are written as packages by `add
 Each is refitted from the recycled estimate (estimate transfer) under `LaplaceContinuous`, with
 the population parameters, Omega and Sigma free, and with the fit's own convergence and
 uncertainty rules. The frozen-nuisance fit is the decomposition arm.
+
+The selected structure, its ties, the best-predictive structure and the full reference are refitted.
+That is the top model and the alternatives the data do not separate from it, plus the two structures
+the study needs. The best-predictive one shows whether exact refits agree with the recycled ranking.
+The full reference separates surface error from frozen-nuisance error. In ordinary use only the
+selected structure and its ties need a refit.
+
+A declared cap, `refit.max_near_equivalent` (default 8), bounds the ties refitted. Ties that could
+reverse the selection go first, then the closest by mean projection loss. `near_equivalent` in the
+report counts the ties found, the ties refitted and those left out that could have reversed the
+selection. A reversal is judged only against the structures that were refitted.
 
 The report gives:
 

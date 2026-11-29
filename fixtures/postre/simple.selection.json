@@ -1325,6 +1325,7 @@
         "point_relative_loss": 1.0,
         "held_out_score": -32.98433121348758,
         "held_out_se": 5.747552878426878,
+        "held_out_difference_se": 2.4528016011268274,
         "effect_change": [
           0.07748793655795705,
           0.16580398334830493
@@ -1354,6 +1355,7 @@
         "point_relative_loss": 0.8724091871015058,
         "held_out_score": -30.63699338024588,
         "held_out_se": 6.74309688742807,
+        "held_out_difference_se": 2.420318555252538,
         "effect_change": [
           0.0881422876240261,
           0.16580398334830493
@@ -1383,6 +1385,7 @@
         "point_relative_loss": 0.5975310782545776,
         "held_out_score": -32.86524703954451,
         "held_out_se": 7.341252523047369,
+        "held_out_difference_se": 1.758684297801927,
         "effect_change": [
           0.018872632423156732,
           0.16580398334830493
@@ -1413,6 +1416,7 @@
         "point_relative_loss": 0.5274780182122845,
         "held_out_score": -30.70254183413277,
         "held_out_se": 7.8392526929179995,
+        "held_out_difference_se": 1.4362414207459204,
         "effect_change": [
           0.06024139372107462,
           0.16580398334830493
@@ -1442,6 +1446,7 @@
         "point_relative_loss": 0.3536145944326619,
         "held_out_score": -34.7286003017925,
         "held_out_se": 5.982760972468723,
+        "held_out_difference_se": 2.1959349348668926,
         "effect_change": [
           0.07748793655795705,
           0.004401770414859119
@@ -1472,6 +1477,7 @@
         "point_relative_loss": 0.3527701197148705,
         "held_out_score": -31.939573526973927,
         "held_out_se": 6.62785206834474,
+        "held_out_difference_se": 1.845441684272873,
         "effect_change": [
           0.07881690057652135,
           0.0012435549800460244
@@ -1502,6 +1508,7 @@
         "point_relative_loss": 0.012138841261815986,
         "held_out_score": -34.76715461868162,
         "held_out_se": 7.4296384089981355,
+        "held_out_difference_se": 1.775576713178666,
         "effect_change": [
           0.01949499339989802,
           0.011892591579484968
@@ -1530,6 +1537,7 @@
         "point_relative_loss": 1.8668878688891914e-30,
         "held_out_score": -32.03418949262796,
         "held_out_se": 7.774069114636648,
+        "held_out_difference_se": 0.0,
         "effect_change": [
           0.0,
           4.440892098500626e-16
@@ -1540,16 +1548,13 @@
     "selected": 6,
     "best_predictive": 6,
     "full_reference": 7,
-    "near_equivalent": [
-      0,
-      1,
-      2,
-      3,
-      4,
-      5,
-      6,
-      7
-    ],
+    "near_equivalent": [],
+    "reference_held_out": {
+      "prior_scale": 0.5,
+      "starts": 2,
+      "score": -32.03418949262796,
+      "se": 7.774069114636648
+    },
     "near_equivalence_sets": [],
     "floored_eigenvalues": 0,
     "fold_leakage": [],

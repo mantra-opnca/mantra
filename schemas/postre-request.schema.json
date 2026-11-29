@@ -750,6 +750,20 @@
       ],
       "type": "object"
     },
+    "RefitRequest": {
+      "additionalProperties": false,
+      "description": "Which structures `mantra postre refit` fits beyond the selected, best predictive and full\nreference ones.",
+      "properties": {
+        "max_near_equivalent": {
+          "default": 8,
+          "description": "At most this many near-equivalent structures: first those with no more coefficients than\nthe selected one (the ones that can reverse it), then the rest, each by mean projection\nloss (ties by visiting order).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "SelectionRequest": {
       "additionalProperties": false,
       "description": "The projection and selection section of a PostRe request.",
@@ -767,7 +781,7 @@
           "type": "number"
         },
         "cv_tolerance": {
-          "description": "The held-out score's margin: a structure within `max(se_best, cv_tolerance)` nats of the\nbest held-out score is predictively equivalent to it.",
+          "description": "The held-out score's margin: a structure is predictively adequate where its held-out score\nis within `max(se_d, cv_tolerance)` nats of the reference's, `se_d` the standard error of\ntheir paired, subject-by-subject difference.",
           "format": "double",
           "type": "number"
         },
@@ -793,7 +807,7 @@
           "type": "integer"
         },
         "fold_prior_scale": {
-          "description": "The prior scale of the coefficients a fold fit gives each structure.",
+          "description": "The prior scale of the coefficients a fold fit gives each structure. The reference is\nrefitted in each fold under its own prior instead (`SelectionInputs::reference_fold_scale`).",
           "format": "double",
           "type": "number"
         },
@@ -1040,6 +1054,17 @@
         }
       ],
       "description": "The reference fit (`mantra postre select`)."
+    },
+    "refit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RefitRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Which structures `mantra postre refit` fits (default: at most\n`refit::DEFAULT_MAX_NEAR_EQUIVALENT_REFITS` near-equivalent ones)."
     },
     "schema_version": {
       "const": "mantra.postre-request/v1alpha1"

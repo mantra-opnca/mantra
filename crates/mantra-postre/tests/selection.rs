@@ -75,6 +75,33 @@ fn the_selection_keeps_the_declared_group_alone() {
         assert!(selection
             .note
             .contains("not an exact predictive KL projection"));
+        // Predictive adequacy is judged against the reference refitted in the folds, by the
+        // paired difference, never by a score's own standard error or against the best score.
+        let reference = &selection.reference_held_out;
+        let reference_score = reference.score.expect("the reference is scored");
+        assert!(reference.failures.is_empty(), "{:?}", reference.failures);
+        for record in &selection.structures {
+            let (Some(score), Some(se)) = (record.held_out_score, record.held_out_difference_se)
+            else {
+                continue;
+            };
+            assert!(se < record.held_out_se.unwrap(), "{}", record.label);
+            let within = score <= reference_score + f64::max(se, 1.0);
+            let named = record
+                .inadequate_because
+                .iter()
+                .any(|b| b.contains("above the reference's"));
+            assert_eq!(
+                within, !named,
+                "{}: {score} vs {reference_score}",
+                record.label
+            );
+        }
+        // The ties are the other adequate structures of the selected size.
+        for &k in &selection.near_equivalent {
+            let tie = &selection.structures[k];
+            assert!(tie.adequate && tie.coefficients == selected.coefficients);
+        }
     }
 }
 

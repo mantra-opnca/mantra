@@ -31,6 +31,10 @@ pub struct PostreRequest {
     /// Extend the bank where the reference leaves support, then select again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub augmentation_loop: Option<crate::augment::AugmentationLoop>,
+    /// Which structures `mantra postre refit` fits (default: at most
+    /// `refit::DEFAULT_MAX_NEAR_EQUIVALENT_REFITS` near-equivalent ones).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refit: Option<crate::refit::RefitRequest>,
 }
 
 /// What a bank holds.

@@ -62,6 +62,18 @@
         "A stratified run of 11 scenarios in place of the 118 in scope (owner's choice after the pilot), scored beside upstream's withdrawn COSSAC and covSAMBA results on the columns their two versions agree on."
       ],
       "limits_unchanged": true
+    },
+    {
+      "date": "2026-11-29",
+      "by": "owner",
+      "scope": "the selection's predictive adequacy and the refit set, every arm and tier; no limit changes",
+      "after": "the first stratified PMX-CovEval run, stopped on strm_2_statm_2_covm_2_clint_phase1_covs_unchanged: its refit had 6,977 'near-equivalent' structures to fit",
+      "changes": [
+        "Predictive adequacy is judged against the reference refitted in each fold (the full structure under the reference's own Gaussian prior scale and starts; a horseshoe reference at fold_prior_scale), within max(se_d, cv_tolerance) nats, se_d the standard error of the paired, subject-by-subject difference (projpred's rule). The old rule compared with the best structure's score within that score's own standard error, about 250 nats on 83 subjects, under which every scored structure passed: every selection before this amendment was made on projection loss alone. A paired rule against the best structure was tried and refused: the best of 6,977 noisy scores put the true CL~CLCR 5.3 nats behind it (paired SE 4.3) and selected CL~CLCR + V~ALT.",
+        "The ties (`near_equivalent`) are the other adequate structures of the selected size, and the refit fits the selected structure, its ties (at most `refit.max_near_equivalent`, default 8), the best-predictive and the full reference. On that scenario: CL~CLCR selected, 4 ties, 7 refits.",
+        "The smoke tier's selections are unchanged under every method; its refits fell from 64 to 7 structures and both replicates' reversal flags went from true to false (their reversals came from structures that fail projection adequacy). The Gate 1 study (study.json) was run under the old rule and is stale on these two columns."
+      ],
+      "limits_unchanged": true
     }
   ],
   "gate_1_decisions": {
@@ -82,5 +94,5 @@
     "tolerances": "frozen as preregistered at Stage 0 (owner, 2026-11-28); no limit was changed after a result was seen"
   },
   "frozen": "2026-11-28",
-  "frozen_digest": "20812776ac2e259a4dae51f2d5011023dc2ac78da9b054b65c152725d7c552cc"
+  "frozen_digest": "95b8696dbe3bb081fc4fdf512df31a1504c5831360b92645225a5a661c2abcbc"
 }

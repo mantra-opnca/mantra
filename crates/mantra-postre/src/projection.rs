@@ -50,10 +50,12 @@ pub struct SelectionRequest {
     #[serde(default = "default_folds")]
     pub folds: usize,
     pub fold_seed: u64,
-    /// The held-out score's margin: a structure within `max(se_best, cv_tolerance)` nats of the
-    /// best held-out score is predictively equivalent to it.
+    /// The held-out score's margin: a structure is predictively adequate where its held-out score
+    /// is within `max(se_d, cv_tolerance)` nats of the reference's, `se_d` the standard error of
+    /// their paired, subject-by-subject difference.
     pub cv_tolerance: f64,
-    /// The prior scale of the coefficients a fold fit gives each structure.
+    /// The prior scale of the coefficients a fold fit gives each structure. The reference is
+    /// refitted in each fold under its own prior instead (`SelectionInputs::reference_fold_scale`).
     pub fold_prior_scale: f64,
     /// The largest change of any subject's location from the reference's, per axis (chart
     /// units); none where empty.
@@ -305,8 +307,17 @@ pub struct StructureRecord {
     /// The held-out recycled score: the held-out subjects' summed surface values, in nats.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held_out_score: Option<f64>,
+    /// The standard error of the score itself, `sqrt(n) * sd` over the subjects: mostly how much
+    /// subjects differ from each other, so never the yardstick for comparing two structures.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held_out_se: Option<f64>,
+    /// The standard error of the paired difference from the best predictive structure's score,
+    /// subject by subject (`sqrt(n) * sd(d_i)`): the margin a tie is judged by.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_out_difference_se: Option<f64>,
+    /// Each subject's held-out score, in subject order (not serialized).
+    #[serde(skip)]
+    pub held_out_by_subject: Vec<f64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub held_out_failures: Vec<String>,
     /// The largest change of a subject's location from the reference's point, per axis.
@@ -331,8 +342,12 @@ pub struct Selection {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub best_predictive: Option<usize>,
     pub full_reference: usize,
-    /// Structures within the held-out margin of the best.
+    /// The selection's ties: the other adequate structures with as many coefficients as the
+    /// selected one.
     pub near_equivalent: Vec<usize>,
+    /// The reference's held-out score, the yardstick of predictive adequacy.
+    #[serde(default)]
+    pub reference_held_out: ReferenceHeldOut,
     /// Groups whose design columns correlate at or above the declared threshold.
     pub near_equivalence_sets: Vec<Vec<String>>,
     pub floored_eigenvalues: usize,
@@ -340,6 +355,22 @@ pub struct Selection {
     /// subject, outside the folds; named here.
     pub fold_leakage: Vec<String>,
     pub note: String,
+}
+
+/// The reference refitted on each fold's training subjects (the full structure under the
+/// reference's own Gaussian prior scale), scored on the held-out subjects.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReferenceHeldOut {
+    pub prior_scale: f64,
+    #[serde(default)]
+    pub starts: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub score: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub se: Option<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failures: Vec<String>,
 }
 
 fn levels(dictionary: &Dictionary) -> Vec<usize> {
@@ -391,15 +422,23 @@ pub struct SelectionInputs<'a> {
     pub order: mantra_types::ReductionOrder,
     pub threads: Option<usize>,
     pub fold_leakage: Vec<String>,
+    /// The prior scale and keyed extra starts the reference is refitted with in each fold: a
+    /// Gaussian reference's own, the selection's `fold_prior_scale` and no extra start for a
+    /// horseshoe one.
+    pub reference_fold_scale: f64,
+    pub reference_fold_starts: usize,
 }
 
 fn held_out(
     inputs: &SelectionInputs<'_>,
     structure: &Structure,
     request: &SelectionRequest,
-) -> (Option<f64>, Option<f64>, Vec<String>) {
+    scale: f64,
+    starts: usize,
+) -> (Option<f64>, Option<f64>, Vec<f64>, Vec<String>) {
     use crate::reference::{fit_reference, ReferenceArm, ReferenceRequest};
     let mut per_subject = Vec::new();
+    let mut by_subject = vec![f64::NAN; inputs.surfaces.len()];
     let mut failures = Vec::new();
     let n = inputs.surfaces.len();
     for (fold, held) in inputs.folds.iter().enumerate() {
@@ -424,8 +463,8 @@ fn held_out(
                 vec![String::new(); columns.len()],
                 &ReferenceRequest {
                     arm: ReferenceArm::GaussianMap {
-                        scale: request.fold_prior_scale,
-                        starts: 0,
+                        scale,
+                        starts,
                         max_iterations: 200,
                     },
                     seed: request.fold_seed,
@@ -436,8 +475,19 @@ fn held_out(
             );
             match fit {
                 Ok(fit) if fit.point_kind == "best_mode" => fit.point,
-                Ok(_) => {
-                    failures.push(format!("fold {fold}: the structure's fit did not converge"));
+                Ok(fit) => {
+                    let reasons: Vec<String> = fit
+                        .starts
+                        .iter()
+                        .map(|start| match &start.failure {
+                            Some(failure) => failure.clone(),
+                            None => format!("{} after {}", start.reason, start.iterations),
+                        })
+                        .collect();
+                    failures.push(format!(
+                        "fold {fold}: the structure's fit did not converge ({})",
+                        reasons.join("; ")
+                    ));
                     continue;
                 }
                 Err(error) => {
@@ -455,21 +505,40 @@ fn held_out(
                     if support.certify(surfaces, i, &z).verdict
                         == crate::surface::SupportVerdict::Qualified =>
                 {
-                    per_subject.push(value)
+                    per_subject.push(value);
+                    by_subject[i] = value;
                 }
                 _ => failures.push(format!("fold {fold}: subject {i} outside support")),
             }
         }
     }
     if !failures.is_empty() || per_subject.is_empty() {
-        return (None, None, failures);
+        return (None, None, Vec::new(), failures);
     }
     let total: f64 = per_subject.iter().sum();
     let mean = total / per_subject.len() as f64;
     let variance = per_subject.iter().map(|v| (v - mean).powi(2)).sum::<f64>()
         / (per_subject.len() as f64 - 1.0).max(1.0);
     let se = (per_subject.len() as f64 * variance).sqrt();
-    (Some(total), Some(se), failures)
+    (Some(total), Some(se), by_subject, failures)
+}
+
+/// The standard error of the summed paired difference `sum_i (a_i - b_i)`, `sqrt(n) * sd(d_i)`,
+/// over the subjects both scored.
+fn paired_difference_se(a: &[f64], b: &[f64]) -> Option<f64> {
+    let d: Vec<f64> = a
+        .iter()
+        .zip(b)
+        .filter(|(x, y)| x.is_finite() && y.is_finite())
+        .map(|(x, y)| x - y)
+        .collect();
+    if d.is_empty() {
+        return None;
+    }
+    let n = d.len() as f64;
+    let mean = d.iter().sum::<f64>() / n;
+    let variance = d.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.0).max(1.0);
+    Some((n * variance).sqrt())
 }
 
 fn record(
@@ -528,7 +597,8 @@ fn record(
             }
         }
     }
-    let (held_out_score, held_out_se, held_out_failures) = held_out(inputs, structure, request);
+    let (held_out_score, held_out_se, held_out_by_subject, held_out_failures) =
+        held_out(inputs, structure, request, request.fold_prior_scale, 0);
     StructureRecord {
         structure: structure.clone(),
         label: dictionary.label(structure),
@@ -545,6 +615,8 @@ fn record(
         point_relative_loss,
         held_out_score,
         held_out_se,
+        held_out_difference_se: None,
+        held_out_by_subject,
         held_out_failures,
         effect_change,
         adequate: false,
@@ -691,11 +763,32 @@ pub fn select(inputs: &SelectionInputs<'_>, request: &SelectionRequest) -> Resul
         .filter_map(|(k, r)| r.held_out_score.map(|s| (k, s)))
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(k, _)| k);
-    let margin = best_predictive
-        .map(|k| f64::max(records[k].held_out_se.unwrap_or(0.0), request.cv_tolerance));
-    let best_score = best_predictive.and_then(|k| records[k].held_out_score);
-    let mut near_equivalent = Vec::new();
-    for (k, record) in records.iter_mut().enumerate() {
+    // Predictive adequacy is judged against the reference refitted in each fold, by the paired,
+    // subject-by-subject difference of the held-out scores (projpred's rule). Two structures'
+    // scores on the same subjects share the subjects' own spread, which a score's own standard
+    // error is mostly made of: on PMX-CovEval's 83 subjects it was about 250 nats and every
+    // scored structure fell within one of the best (issue #318). The best of thousands of noisy
+    // scores is an optimistic yardstick, so it is never the reference.
+    let (reference_score, reference_se, reference_by_subject, reference_failures) = held_out(
+        inputs,
+        &full,
+        request,
+        inputs.reference_fold_scale,
+        inputs.reference_fold_starts,
+    );
+    let reference_held_out = ReferenceHeldOut {
+        prior_scale: inputs.reference_fold_scale,
+        starts: inputs.reference_fold_starts,
+        score: reference_score,
+        se: reference_se,
+        failures: reference_failures,
+    };
+    for record in records.iter_mut() {
+        record.held_out_difference_se =
+            paired_difference_se(&record.held_out_by_subject, &reference_by_subject);
+        let margin = record
+            .held_out_difference_se
+            .map(|se| f64::max(se, request.cv_tolerance));
         let mut because = Vec::new();
         if record.probability_within_tolerance < request.probability {
             because.push(format!(
@@ -703,17 +796,18 @@ pub fn select(inputs: &SelectionInputs<'_>, request: &SelectionRequest) -> Resul
                 record.loss_tolerance, record.probability_within_tolerance, request.probability
             ));
         }
-        match (record.held_out_score, best_score, margin) {
-            (Some(score), Some(best), Some(margin)) => {
-                if score <= best + margin {
-                    near_equivalent.push(k);
-                } else {
+        match (record.held_out_score, reference_score, margin) {
+            (Some(score), Some(reference), Some(margin)) => {
+                if score > reference + margin {
                     because.push(format!(
-                        "held-out score {score:.3} is more than {margin:.3} above the best {best:.3}"
+                        "held-out score {score:.3} is more than {margin:.3} (the paired \
+                         difference's standard error, or the declared tolerance) above the \
+                         reference's {reference:.3}"
                     ));
                 }
             }
-            _ => because.push("no held-out score".into()),
+            (None, _, _) => because.push("no held-out score".into()),
+            _ => because.push("the reference has no held-out score".into()),
         }
         if !request.effect_tolerance.is_empty() {
             for (a, (change, tolerance)) in record
@@ -749,6 +843,18 @@ pub fn select(inputs: &SelectionInputs<'_>, request: &SelectionRequest) -> Resul
         .iter()
         .position(|r| r.structure == full)
         .expect("the full structure is evaluated");
+    let near_equivalent: Vec<usize> = selected
+        .map(|chosen| {
+            records
+                .iter()
+                .enumerate()
+                .filter(|(k, r)| {
+                    *k != chosen && r.adequate && r.coefficients == records[chosen].coefficients
+                })
+                .map(|(k, _)| k)
+                .collect()
+        })
+        .unwrap_or_default();
     // Near-equivalence sets by design-column correlation (each group's first column).
     let mut sets: Vec<Vec<String>> = Vec::new();
     let groups = &dictionary.groups;
@@ -784,6 +890,7 @@ pub fn select(inputs: &SelectionInputs<'_>, request: &SelectionRequest) -> Resul
         best_predictive,
         full_reference,
         near_equivalent,
+        reference_held_out,
         near_equivalence_sets: sets,
         floored_eigenvalues: floored,
         fold_leakage: inputs.fold_leakage.clone(),
@@ -817,5 +924,32 @@ mod tests {
         );
         assert!((rule.tolerance(0.0, 2).unwrap() - 0.5 * 5.991_464_547_107_979).abs() < 1e-9);
         assert_eq!(ToleranceRule::Absolute.tolerance(2.0, 3).unwrap(), 2.0);
+    }
+}
+
+#[cfg(test)]
+mod paired_difference {
+    use super::paired_difference_se;
+
+    /// Subjects whose scores differ by hundreds of nats, and a structure one nat worse on every
+    /// subject: its own score's standard error is the subjects' spread, the paired difference's
+    /// is zero, so the 83-nat gap in the sum is decisive and never a tie.
+    #[test]
+    fn a_tie_is_judged_by_the_paired_difference_not_the_subjects_spread() {
+        let best: Vec<f64> = (0..83).map(|i| 100.0 * ((i * 37 % 83) as f64)).collect();
+        let worse: Vec<f64> = best.iter().map(|v| v + 1.0).collect();
+        let unpaired = {
+            let n = best.len() as f64;
+            let mean = best.iter().sum::<f64>() / n;
+            (n * best.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt()
+        };
+        let gap: f64 = worse.iter().sum::<f64>() - best.iter().sum::<f64>();
+        assert!(gap < unpaired, "the unpaired rule would call it a tie");
+        assert!(paired_difference_se(&worse, &best).unwrap() < 1e-9);
+        // A subject neither scored is left out, and a single difference has no spread.
+        let mut missing = worse.clone();
+        missing[3] = f64::NAN;
+        assert!(paired_difference_se(&missing, &best).unwrap() < 1e-9);
+        assert_eq!(paired_difference_se(&[], &[]), None);
     }
 }

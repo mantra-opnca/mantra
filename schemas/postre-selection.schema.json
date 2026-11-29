@@ -601,6 +601,46 @@
       ],
       "type": "object"
     },
+    "ReferenceHeldOut": {
+      "additionalProperties": false,
+      "description": "The reference refitted on each fold's training subjects (the full structure under the\nreference's own Gaussian prior scale), scored on the held-out subjects.",
+      "properties": {
+        "failures": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "prior_scale": {
+          "format": "double",
+          "type": "number"
+        },
+        "score": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "se": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "starts": {
+          "default": 0,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "prior_scale"
+      ],
+      "type": "object"
+    },
     "Selection": {
       "additionalProperties": false,
       "description": "What a selection reports.",
@@ -644,7 +684,7 @@
           "type": "array"
         },
         "near_equivalent": {
-          "description": "Structures within the held-out margin of the best.",
+          "description": "The selection's ties: the other adequate structures with as many coefficients as the\nselected one.",
           "items": {
             "format": "uint",
             "minimum": 0,
@@ -654,6 +694,14 @@
         },
         "note": {
           "type": "string"
+        },
+        "reference_held_out": {
+          "$ref": "#/$defs/ReferenceHeldOut",
+          "default": {
+            "prior_scale": 0.0,
+            "starts": 0
+          },
+          "description": "The reference's held-out score, the yardstick of predictive adequacy."
         },
         "search": {
           "type": "string"
@@ -712,6 +760,14 @@
           "minimum": 0,
           "type": "integer"
         },
+        "held_out_difference_se": {
+          "description": "The standard error of the paired difference from the best predictive structure's score,\nsubject by subject (`sqrt(n) * sd(d_i)`): the margin a tie is judged by.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "held_out_failures": {
           "items": {
             "type": "string"
@@ -727,6 +783,7 @@
           ]
         },
         "held_out_se": {
+          "description": "The standard error of the score itself, `sqrt(n) * sd` over the subjects: mostly how much\nsubjects differ from each other, so never the yardstick for comparing two structures.",
           "format": "double",
           "type": [
             "number",

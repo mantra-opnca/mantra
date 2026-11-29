@@ -65,6 +65,48 @@
       ],
       "type": "object"
     },
+    "NearEquivalentRefits": {
+      "additionalProperties": false,
+      "description": "The near-equivalent structures the selection found and the ones refitted.",
+      "properties": {
+        "could_reverse": {
+          "default": 0,
+          "description": "How many of them have no more coefficients than the selected structure, so could reverse\nthe selection, and how many of those were not refitted: `selection_reversed` is judged\nonly against the refitted ones.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "could_reverse_not_refitted": {
+          "default": 0,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "found": {
+          "description": "The selection's near-equivalent structures that hold no other role.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_near_equivalent": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "refitted": {
+          "description": "How many of them were refitted.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "found",
+        "refitted",
+        "max_near_equivalent"
+      ],
+      "type": "object"
+    },
     "StructureRefit": {
       "additionalProperties": false,
       "description": "One structure's comparison.",
@@ -158,6 +200,16 @@
     "maturity": {
       "type": "string"
     },
+    "near_equivalent": {
+      "$ref": "#/$defs/NearEquivalentRefits",
+      "default": {
+        "could_reverse": 0,
+        "could_reverse_not_refitted": 0,
+        "found": 0,
+        "max_near_equivalent": 0,
+        "refitted": 0
+      }
+    },
     "note": {
       "type": "string"
     },
@@ -172,7 +224,7 @@
       "const": "mantra.postre-refit/v1alpha1"
     },
     "selection_reversed": {
-      "description": "The selected structure's refitted objective is not the lowest among the refitted\nstructures with no more coefficients.",
+      "description": "The selected structure's refitted objective is not the lowest among the refitted\nstructures with no more coefficients (only those refitted: see `near_equivalent`).",
       "type": "boolean"
     },
     "structures": {

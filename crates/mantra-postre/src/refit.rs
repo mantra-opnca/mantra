@@ -8,6 +8,11 @@
 //! - **frozen-nuisance fit**: Omega, Sigma and every fixed effect that is not an axis held at the
 //!   base fit, so its optimum is `FrozenNuisanceLaplaceContinuous`'s, the decomposition arm.
 //!
+//! The selection's ties (`near_equivalent`: the other adequate structures of the selected size) are
+//! refitted up to a declared number (`RefitRequest`, default 8), those that could reverse the
+//! selection first, each group by mean projection loss; how many there were and how many were
+//! refitted is reported.
+//!
 //! The recycled fit is never the authoritative final fit; only a converged refit with a
 //! qualified uncertainty report is one, and every objective is reported under its own name.
 
@@ -28,6 +33,51 @@ use crate::select::SelectionReport;
 use crate::surface::{tuned_surfaces, Support, SurfaceRequest};
 
 pub const POSTRE_REFIT_SCHEMA: &str = "mantra.postre-refit/v1alpha1";
+
+/// The most near-equivalent structures a refit fits unless the request says otherwise.
+pub const DEFAULT_MAX_NEAR_EQUIVALENT_REFITS: usize = 8;
+
+/// Which structures `mantra postre refit` fits beyond the selected, best predictive and full
+/// reference ones.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RefitRequest {
+    /// At most this many near-equivalent structures: first those with no more coefficients than
+    /// the selected one (the ones that can reverse it), then the rest, each by mean projection
+    /// loss (ties by visiting order).
+    #[serde(default = "default_max_near_equivalent")]
+    pub max_near_equivalent: usize,
+}
+
+fn default_max_near_equivalent() -> usize {
+    DEFAULT_MAX_NEAR_EQUIVALENT_REFITS
+}
+
+impl Default for RefitRequest {
+    fn default() -> Self {
+        Self {
+            max_near_equivalent: DEFAULT_MAX_NEAR_EQUIVALENT_REFITS,
+        }
+    }
+}
+
+/// The near-equivalent structures the selection found and the ones refitted.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NearEquivalentRefits {
+    /// The selection's near-equivalent structures that hold no other role.
+    pub found: usize,
+    /// How many of them were refitted.
+    pub refitted: usize,
+    /// How many of them have no more coefficients than the selected structure, so could reverse
+    /// the selection, and how many of those were not refitted: `selection_reversed` is judged
+    /// only against the refitted ones.
+    #[serde(default)]
+    pub could_reverse: usize,
+    #[serde(default)]
+    pub could_reverse_not_refitted: usize,
+    pub max_near_equivalent: usize,
+}
 
 /// One fit of one structure.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -86,8 +136,10 @@ pub struct RefitReport {
     /// refits only.
     pub refit_ranking: Vec<String>,
     /// The selected structure's refitted objective is not the lowest among the refitted
-    /// structures with no more coefficients.
+    /// structures with no more coefficients (only those refitted: see `near_equivalent`).
     pub selection_reversed: bool,
+    #[serde(default)]
+    pub near_equivalent: NearEquivalentRefits,
     pub note: String,
 }
 
@@ -189,6 +241,7 @@ pub struct RefitInputs<'a> {
     pub bank: &'a SurfaceBank,
     pub selection: &'a SelectionReport,
     pub surface: &'a SurfaceRequest,
+    pub refit: &'a RefitRequest,
     pub threads: Option<usize>,
 }
 
@@ -209,8 +262,54 @@ pub fn refit(inputs: &RefitInputs<'_>) -> Result<RefitReport> {
         add(k, "best_predictive");
     }
     add(selection.full_reference, "full_reference");
-    for &k in &selection.near_equivalent {
+    let mut near: Vec<usize> = selection
+        .near_equivalent
+        .iter()
+        .copied()
+        .filter(|&k| {
+            Some(k) != selection.selected
+                && Some(k) != selection.best_predictive
+                && k != selection.full_reference
+        })
+        .collect();
+    let found = near.len();
+    // Those that could reverse the selection (no more coefficients than the selected structure)
+    // first, then the rest, each by mean projection loss.
+    let selected_size = selection
+        .selected
+        .map(|k| selection.structures[k].coefficients);
+    let key = |k: usize| {
+        let record = &selection.structures[k];
+        let could_reverse = selected_size.is_some_and(|n| record.coefficients <= n);
+        (!could_reverse, record.mean_loss.unwrap_or(f64::INFINITY))
+    };
+    near.sort_by(|&a, &b| {
+        let (ra, la) = key(a);
+        let (rb, lb) = key(b);
+        ra.cmp(&rb).then(la.total_cmp(&lb)).then(a.cmp(&b))
+    });
+    let could_reverse = near.iter().filter(|&&k| !key(k).0).count();
+    near.truncate(inputs.refit.max_near_equivalent);
+    let refitted_could_reverse = near.iter().filter(|&&k| !key(k).0).count();
+    let near_equivalent = NearEquivalentRefits {
+        found,
+        refitted: near.len(),
+        could_reverse,
+        could_reverse_not_refitted: could_reverse - refitted_could_reverse,
+        max_near_equivalent: inputs.refit.max_near_equivalent,
+    };
+    near.sort_unstable();
+    for k in near {
         add(k, "near_equivalent");
+    }
+    // A selected, best-predictive or full-reference structure that is also near-equivalent keeps
+    // that role too.
+    for &k in &selection.near_equivalent {
+        if let Some((_, roles)) = chosen.iter_mut().find(|(i, _)| *i == k) {
+            if !roles.iter().any(|r| r == "near_equivalent") {
+                roles.push("near_equivalent".into());
+            }
+        }
     }
     let surfaces = tuned_surfaces(
         inputs.bank,
@@ -335,6 +434,7 @@ pub fn refit(inputs: &RefitInputs<'_>) -> Result<RefitReport> {
         structures,
         refit_ranking,
         selection_reversed,
+        near_equivalent,
         note: "Each objective is reported under its own name: LaplaceContinuous for the refit \
                (Omega, Sigma and the population parameters free), FrozenNuisanceLaplaceContinuous \
                for the frozen fit, SurfaceRecycledLaplaceContinuous for the recycled start. The \

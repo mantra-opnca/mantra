@@ -37,7 +37,7 @@ fn every_named_structure_is_refitted_and_the_fits_are_ordered() {
     }))
     .unwrap();
     let order = mantra_types::ReductionOrder::OrderedLeftFold;
-    let selection = run_selection(
+    let mut selection = run_selection(
         &bank,
         &base.fit.model,
         &base.population,
@@ -46,6 +46,16 @@ fn every_named_structure_is_refitted_and_the_fits_are_ordered() {
         Some(1),
     )
     .unwrap();
+    // The cap is tested on ties written in by hand: every structure holding no other role (the
+    // fixture's data depend on no covariate, so its selection has few ties of its own).
+    let roles = [
+        selection.selection.selected,
+        selection.selection.best_predictive,
+        Some(selection.selection.full_reference),
+    ];
+    selection.selection.near_equivalent = (0..selection.selection.structures.len())
+        .filter(|k| !roles.contains(&Some(*k)))
+        .collect();
     let policy = RuntimePolicy::default();
     let report = refit(&RefitInputs {
         package: &base.package,
@@ -55,6 +65,7 @@ fn every_named_structure_is_refitted_and_the_fits_are_ordered() {
         bank: &bank,
         selection: &selection,
         surface: request.surface.as_ref().unwrap(),
+        refit: &Default::default(),
         threads: Some(1),
     })
     .unwrap();
@@ -99,6 +110,52 @@ fn every_named_structure_is_refitted_and_the_fits_are_ordered() {
             .unwrap();
         assert_eq!(held_sigma.1, base_sigma.value);
     }
+    // The near-equivalent structures holding no other role, refitted up to the default cap.
+    let selection_roles = [
+        selection.selection.selected,
+        selection.selection.best_predictive,
+        Some(selection.selection.full_reference),
+    ];
+    let others = selection
+        .selection
+        .near_equivalent
+        .iter()
+        .filter(|k| !selection_roles.contains(&Some(**k)))
+        .count();
+    assert!(others > 0, "a tie to cap");
+    assert_eq!(report.near_equivalent.found, others);
+    assert_eq!(report.near_equivalent.refitted, others.min(8));
+    // With the cap at zero no structure is fitted for being near-equivalent alone, and the count
+    // found is still reported.
+    let capped = refit(&RefitInputs {
+        package: &base.package,
+        fit: &base.fit,
+        population: &base.population,
+        policy: &policy,
+        bank: &bank,
+        selection: &selection,
+        surface: request.surface.as_ref().unwrap(),
+        refit: &serde_json::from_value(json!({"max_near_equivalent": 0})).unwrap(),
+        threads: Some(1),
+    })
+    .unwrap();
+    assert_eq!(capped.near_equivalent.found, others);
+    assert_eq!(capped.near_equivalent.refitted, 0);
+    assert_eq!(
+        capped.near_equivalent.could_reverse_not_refitted,
+        capped.near_equivalent.could_reverse
+    );
+    assert!(
+        report.near_equivalent.could_reverse_not_refitted <= report.near_equivalent.could_reverse
+    );
+    assert!(capped
+        .structures
+        .iter()
+        .all(|s| s.roles.iter().any(|r| r != "near_equivalent")));
+    assert_eq!(
+        capped.structures.len(),
+        report.structures.len() - report.near_equivalent.refitted
+    );
     let held = frozen_held_ids(&base.fit, &bank, &["SCR1_1".into()]);
     assert!(held.iter().any(|id| id.0 == "Ka"));
     assert!(!held.iter().any(|id| id.0 == "CL" || id.0 == "SCR1_1"));

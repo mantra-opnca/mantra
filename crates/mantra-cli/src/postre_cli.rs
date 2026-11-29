@@ -266,6 +266,7 @@ pub(crate) fn run(
                 Some(surface) => surface,
                 None => serde_json::from_value(serde_json::json!({}))?,
             };
+            let refit_request = request.refit.unwrap_or_default();
             let (package, population) = ctx.load(&source, &events)?;
             let fitted = fitted::read_fitted_for(&package, &fit_result)?;
             let Some(fit) = fitted.fit.single_level() else {
@@ -286,6 +287,7 @@ pub(crate) fn run(
                     bank: &bank,
                     selection: &selection,
                     surface: &surface,
+                    refit: &refit_request,
                     threads: policy.num_threads,
                 })
                 .map_err(anyhow::Error::msg)?
