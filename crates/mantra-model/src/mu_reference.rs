@@ -347,6 +347,118 @@ fn prove(expression: &Expression, effect: &SemanticId) -> Option<ProvedForm> {
     None
 }
 
+/// An individual parameter that reads no random effect and is its population parameter on a chart:
+/// `theta` itself, `theta * F` (log chart) or `theta + F` (identity chart) with `F` data-only. A
+/// PostRe bank axis on such a parameter (issue #318) moves every subject's value of it, so a
+/// candidate map `g(theta) + sum beta f(x_i)` is exactly that subject's term under the candidate.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FixedLocation {
+    pub parameter: SemanticId,
+    pub population: SemanticId,
+    pub chart: MuChart,
+}
+
+/// Proves `parameter` a [`FixedLocation`] of `desugared`, or names why it is not one: it reads a
+/// random effect, its expression is not one of the forms, its population parameter is not a
+/// structural one of a `real` (identity) or `positive` (log) domain, or that parameter is read
+/// anywhere else or is a relation's dependent.
+pub fn fixed_location(
+    desugared: &ScientificModel,
+    parameter: &SemanticId,
+    relation_dependents: &BTreeSet<SemanticId>,
+) -> std::result::Result<FixedLocation, String> {
+    let Some(individual) = desugared
+        .individual_parameters
+        .iter()
+        .find(|p| &p.id == parameter)
+    else {
+        return Err(format!("`{}` is not an individual parameter", parameter.0));
+    };
+    let expression = &individual.expression;
+    if !leaf_ids(expression, "random_effect").is_empty()
+        || !leaf_ids(expression, "transformed_random_effect").is_empty()
+    {
+        return Err(format!(
+            "`{}` reads a random effect (a mu-referenced axis, not a fixed location)",
+            parameter.0
+        ));
+    }
+    // `theta`, or one bare `theta` among data-only summands or factors.
+    let (population, additive) = match expression {
+        Expression::Fixed { id } => (id.clone(), None),
+        Expression::Add { args } | Expression::Multiply { args } => {
+            let bare: Vec<&SemanticId> = args
+                .iter()
+                .filter_map(|a| match a {
+                    Expression::Fixed { id } => Some(id),
+                    _ => None,
+                })
+                .collect();
+            let [population] = bare.as_slice() else {
+                return Err(format!(
+                    "`{}` is not theta, theta * F or theta + F with F data-only",
+                    parameter.0
+                ));
+            };
+            let rest_data_only = args
+                .iter()
+                .filter(|a| !matches!(a, Expression::Fixed { id } if id == *population))
+                .all(is_data_only);
+            if !rest_data_only {
+                return Err(format!(
+                    "`{}`: a factor or summand beside `{}` is not data-only",
+                    parameter.0, population.0
+                ));
+            }
+            (
+                (*population).clone(),
+                Some(matches!(expression, Expression::Add { .. })),
+            )
+        }
+        _ => {
+            return Err(format!(
+                "`{}` is not theta, theta * F or theta + F with F data-only",
+                parameter.0
+            ))
+        }
+    };
+    let Some(declared) = desugared.parameters.iter().find(|p| p.id == population) else {
+        return Err(format!("`{}` is not a declared parameter", population.0));
+    };
+    if declared.role != ParameterRole::Structural {
+        return Err(format!("`{}` is not a structural parameter", population.0));
+    }
+    if relation_dependents.contains(&population) {
+        return Err(format!(
+            "`{}` is a parameter relation's dependent",
+            population.0
+        ));
+    }
+    let chart = match (declared.domain, additive) {
+        (ParameterDomain::Real, None | Some(true)) => MuChart::Identity,
+        (ParameterDomain::Positive, None | Some(false)) => MuChart::Log,
+        _ => {
+            return Err(format!(
+                "`{}`'s domain does not match its form (theta + F on a real domain, theta * F on a \
+                 positive one)",
+                population.0
+            ))
+        }
+    };
+    let written = serde_json::to_value(desugared).unwrap_or(Value::Null);
+    if read_elsewhere(&written, &population.0, parameter) > 0 {
+        return Err(format!(
+            "`{}` is read outside `{}`",
+            population.0, parameter.0
+        ));
+    }
+    Ok(FixedLocation {
+        parameter: parameter.clone(),
+        population,
+        chart,
+    })
+}
+
 /// The leaf kinds a data-only expression may not read: parameters, effects, states and every
 /// record-level leaf.
 const NOT_DATA: [&str; 20] = [

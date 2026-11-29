@@ -129,12 +129,17 @@ pub fn augmentation_points(
             }
         }
     }
-    let sobol =
-        mantra_engine::sobol::ScrambledSobol::new(d, bank.seed, 10_000 + round as u64, true)
-            .map_err(MantraError::Validation)?;
-    Ok((0..rule.points_per_round as u64)
-        .map(|k| {
-            let u = sobol.point(k);
+    // The bank's own sequence, on a key no design scramble uses.
+    let units = crate::bank::unit_points(
+        bank.design.sequence(),
+        d,
+        bank.seed,
+        10_000 + round as u64,
+        rule.points_per_round,
+    )?;
+    Ok(units
+        .into_iter()
+        .map(|u| {
             (0..d)
                 .map(|a| lower[a] + u[a] * (upper[a] - lower[a]))
                 .collect()

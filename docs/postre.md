@@ -175,8 +175,20 @@ mu-referenced is refused by name (`axis_not_population_location`). An axis held 
 axis in a parameter relation, and an axis on a `bounded_variability` parameter whose form is not
 additive on its chart are refused too.
 
-The axes are named in the request, never inferred. At most 6 are allowed in this release, and the
-limit is declared and measured (§5).
+**A parameter with no random effect** is an axis too. Covariates may act on parameters that carry
+no random effect, as in a model fitted by gradient descent with few effects. Such a parameter is
+proved a **fixed location** (`mantra_model::mu_reference::fixed_location`): its expression is
+`theta`, `theta * F` or `theta + F`, where `F` is data-only and `theta` is a structural parameter
+read nowhere else. The chart is the log chart for a positive domain and the identity for a real one.
+Every subject's value moves with the coordinate, so a candidate map is exactly that subject's term,
+as for a mu-referenced axis. Its bank axis records no effect.
+
+The axes are named in the request, never inferred. Their number has no declared limit. A design is
+limited only in two ways:
+- by its point sequence: Sobol' covers at most 20 axes, the size of its direction-number table,
+  past which a Latin hypercube is declared;
+- by the surfaces' full quadratic trend, which needs at least `(d + 1)(d + 2) / 2` training
+  points. Fewer are refused by name.
 
 ## 4. What is held, and the covariance treatment
 
@@ -232,6 +244,13 @@ limit is declared and measured (§5).
   `log CL`, the true model moved the extreme subjects by about 0.8 and the modes spanned ±1.2.
   A box design's region is its box joined with the hull of its training points, so an
   augmentation round widens it.
+- **Sequence:** every design takes `sequence: sobol` (the default: scrambled Sobol' points, at most
+  20 axes) or `sequence: latin_hypercube`. In a Latin hypercube each axis's points fall one per
+  stratum, the strata permuted per axis and each point uniform within its stratum, on streams keyed
+  `(seed, scramble, axis)`. An augmentation round draws from the bank's own sequence.
+- **Mode box on an axis with no random effect:** such an axis has no modes to span. Its side is the
+  base value plus and minus the declared `fixed_axis_half_widths` entry (chart units), and a mode
+  box missing that entry is refused by name.
 - **Anchor:** the base estimate is always point 0.
 - **Scrambles:** independent scrambles are replicate keys. One declared scramble is a **diagnostic
   holdout** that no surface is tuned on.

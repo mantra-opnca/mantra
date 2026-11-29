@@ -14,12 +14,12 @@ use mantra_engine::prior_whitened_curvature::{single_level_block_curvatures, Blo
 use mantra_engine::{evaluate_population_with_cache, PopulationEvaluation, SubjectModeCache};
 use mantra_exec::reduce::Accumulator;
 use mantra_fit::FitResult;
-use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy, SemanticId};
 use mantra_types::{MantraError, Result, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::request::{BankDesign, PostreRequest};
+use crate::request::{BankDesign, PointSequence, PostreRequest};
 use crate::MATURITY;
 
 pub const POSTRE_BANK_SCHEMA: &str = "mantra.postre-bank/v1alpha1";
@@ -52,8 +52,10 @@ pub struct BankAxis {
     pub population: String,
     /// The individual parameter whose population location it is.
     pub individual_parameter: String,
-    /// Its random effect.
-    pub effect: String,
+    /// Its random effect; none for a parameter that carries none (a fixed location, proved by
+    /// `mantra_model::mu_reference::fixed_location`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effect: Option<String>,
     /// The chart coordinate's label (`log_CL`, ...).
     pub coordinate: String,
     /// The chart the effect enters on, from the mu-reference (`identity`, `log`, `shifted_log`,
@@ -354,12 +356,36 @@ fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
     let mut axis_positions = Vec::new();
     let mut axes = Vec::new();
     for axis in &request.bank.axes {
-        let Some(reference) = plan
+        // A mu-referenced location (`g(theta) + eta`), or a parameter with no random effect that is
+        // `theta` on its chart (`theta`, `theta * F`, `theta + F`).
+        let located: Option<(String, Option<String>, mantra_model::mu_reference::MuChart)> = plan
             .mu_reference
             .referenced
             .iter()
             .find(|reference| reference.population.0 == *axis)
-        else {
+            .map(|reference| {
+                (
+                    reference.parameter.0.clone(),
+                    Some(reference.effect.0.clone()),
+                    reference.chart,
+                )
+            })
+            .or_else(|| {
+                plan.model
+                    .individual_parameters
+                    .iter()
+                    .find_map(|individual| {
+                        mantra_model::mu_reference::fixed_location(
+                            &plan.model,
+                            &individual.id,
+                            &Default::default(),
+                        )
+                        .ok()
+                        .filter(|location| location.population.0 == *axis)
+                        .map(|location| (location.parameter.0, None, location.chart))
+                    })
+            });
+        let Some((individual_parameter, effect, chart)) = located else {
             let why = plan
                 .mu_reference
                 .not_referenced
@@ -369,10 +395,11 @@ fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
                 .join(", ");
             return refuse(format!(
                 "axis_not_population_location: `{axis}` is not proved the population location \
-                 of an individual parameter (mu-reference); parameters not mu-referenced: [{why}]"
+                 of an individual parameter (mu-referenced, or a parameter with no random effect \
+                 that is `theta`, `theta * F` or `theta + F`); parameters not mu-referenced: [{why}]"
             ));
         };
-        if plan.relation_of(&reference.population).is_some() {
+        if plan.relation_of(&SemanticId(axis.clone())).is_some() {
             return refuse(format!(
                 "axis_in_relation: `{axis}` is in a parameter relation (issue #98)"
             ));
@@ -385,10 +412,10 @@ fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
         axis_positions.push(position);
         axes.push(BankAxis {
             population: axis.clone(),
-            individual_parameter: reference.parameter.0.clone(),
-            effect: reference.effect.0.clone(),
+            individual_parameter,
+            effect,
             coordinate: free_labels[position].clone(),
-            chart: serde_json::to_value(reference.chart)
+            chart: serde_json::to_value(chart)
                 .ok()
                 .and_then(|value| {
                     value
@@ -456,23 +483,42 @@ fn covariance_scaling(fit: &FitResult, base: &Base) -> Result<Vec<Vec<f64>>> {
 /// each side widened by `margin` times its width. A covariate map moves a subject's location by
 /// what its mode absorbed at the base fit, so this is where the subjects' surfaces are read; the
 /// coordinate covariance only measures the population location's uncertainty.
-fn mode_box(fit: &FitResult, base: &Base, margin: f64) -> Result<DesignBox> {
+fn mode_box(
+    fit: &FitResult,
+    base: &Base,
+    margin: f64,
+    fixed_half_widths: &BTreeMap<String, f64>,
+) -> Result<DesignBox> {
     let effects: Vec<&str> = base.plan.eta_ids.iter().map(|id| id.0.as_str()).collect();
     let mut lower = Vec::new();
     let mut upper = Vec::new();
     for axis in &base.axes {
-        let Some(k) = effects.iter().position(|e| *e == axis.effect) else {
+        // A parameter with no random effect has no modes: its declared half-width about the base.
+        let Some(effect) = &axis.effect else {
+            let Some(width) = fixed_half_widths.get(&axis.population) else {
+                return refuse(format!(
+                    "the mode box needs `fixed_axis_half_widths` for `{}`, whose parameter `{}` \
+                     carries no random effect and so no modes to span",
+                    axis.population, axis.individual_parameter
+                ));
+            };
+            lower.push(axis.base - width);
+            upper.push(axis.base + width);
+            continue;
+        };
+        let Some(k) = effects.iter().position(|e| e == effect) else {
             return refuse(format!(
-                "the mode box needs the axis `{}`'s effect `{}` among the plan's effects {effects:?}",
-                axis.population, axis.effect
+                "the mode box needs the axis `{}`'s effect `{effect}` among the plan's effects \
+                 {effects:?}",
+                axis.population
             ));
         };
         let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
         for subject in &fit.population_evaluation.subjects {
             let Some(eta) = subject.eta.get(k) else {
                 return refuse(format!(
-                    "subject {} has no conditional mode for `{}` in the base fit",
-                    subject.subject.0, axis.effect
+                    "subject {} has no conditional mode for `{effect}` in the base fit",
+                    subject.subject.0
                 ));
             };
             lo = lo.min(axis.base + eta);
@@ -481,9 +527,9 @@ fn mode_box(fit: &FitResult, base: &Base, margin: f64) -> Result<DesignBox> {
         let width = hi - lo;
         if !(width.is_finite() && width > 0.0) {
             return refuse(format!(
-                "the base fit's conditional modes do not spread along `{}`'s effect `{}`, so a \
-                 mode box has no width there",
-                axis.population, axis.effect
+                "the base fit's conditional modes do not spread along `{}`'s effect `{effect}`, \
+                 so a mode box has no width there",
+                axis.population
             ));
         }
         lower.push(lo - margin * width);
@@ -501,6 +547,46 @@ struct Planned {
     coordinates: Vec<f64>,
 }
 
+/// `n` points of the unit cube `[0, 1)^dims` from `sequence`, keyed by `(seed, scramble)`.
+pub fn unit_points(
+    sequence: PointSequence,
+    dims: usize,
+    seed: u64,
+    scramble: u64,
+    n: usize,
+) -> Result<Vec<Vec<f64>>> {
+    match sequence {
+        PointSequence::Sobol => {
+            let sobol = mantra_engine::sobol::ScrambledSobol::new(dims, seed, scramble, true)
+                .map_err(MantraError::Validation)?;
+            Ok((0..n as u64).map(|k| sobol.point(k)).collect())
+        }
+        PointSequence::LatinHypercube => {
+            let mut points = vec![vec![0.0; dims]; n];
+            for a in 0..dims {
+                let mut rng = mantra_engine::KeyedRng::new(
+                    seed,
+                    Some("postre-latin-hypercube"),
+                    scramble as usize,
+                    "axis",
+                    &a.to_string(),
+                );
+                let mut strata: Vec<usize> = (0..n).collect();
+                for k in (1..n).rev() {
+                    let j = ((rng.sample_uniform() * (k + 1) as f64) as usize).min(k);
+                    strata.swap(k, j);
+                }
+                for (k, point) in points.iter_mut().enumerate() {
+                    // Strictly inside the stratum, so a normal quantile of it is finite.
+                    let u = rng.sample_uniform().clamp(1e-12, 1.0 - 1e-12);
+                    point[a] = (strata[k] as f64 + u) / n as f64;
+                }
+            }
+            Ok(points)
+        }
+    }
+}
+
 fn sobol_points(
     design: &BankDesign,
     seed: u64,
@@ -514,10 +600,9 @@ fn sobol_points(
     let per = design.points_per_scramble();
     let mut points = Vec::new();
     for scramble in scramble_range {
-        let sobol = mantra_engine::sobol::ScrambledSobol::new(dims, seed, scramble as u64, true)
-            .map_err(MantraError::Validation)?;
-        for index in 0..per as u64 {
-            let u = sobol.point(index);
+        let units = unit_points(design.sequence(), dims, seed, scramble as u64, per)?;
+        for (index, u) in units.into_iter().enumerate() {
+            let index = index as u64;
             let coordinates = match design {
                 BankDesign::SobolCovariance { inflation, .. } => {
                     let normal: Vec<f64> = u
@@ -734,6 +819,7 @@ fn canonical_sum(point: &BankPoint, policy: &RuntimePolicy) -> Option<f64> {
 /// Builds a bank (or appends to `inputs.parent`) under `request`.
 pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<SurfaceBank> {
     request.validate()?;
+    request.bank.check_trend()?;
     let started = std::time::Instant::now();
     let bank_request = &request.bank;
     let base = base(inputs, request)?;
@@ -754,7 +840,11 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
     let anchor: Vec<f64> = base.axes.iter().map(|axis| axis.base).collect();
     // A mode box resolves to a box once, from the base fit, and places its points as one.
     let design_box = match &bank_request.design {
-        BankDesign::SobolModeBox { margin, .. } => Some(mode_box(fit, &base, *margin)?),
+        BankDesign::SobolModeBox {
+            margin,
+            fixed_axis_half_widths,
+            ..
+        } => Some(mode_box(fit, &base, *margin, fixed_axis_half_widths)?),
         _ => None,
     };
     let placement = match (&bank_request.design, &design_box) {
@@ -763,6 +853,7 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
                 points_per_scramble,
                 scrambles,
                 diagnostic_scrambles,
+                sequence,
                 ..
             },
             Some(resolved),
@@ -772,6 +863,7 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
             diagnostic_scrambles: *diagnostic_scrambles,
             lower: resolved.lower.clone(),
             upper: resolved.upper.clone(),
+            sequence: *sequence,
         },
         (design, _) => design.clone(),
     };

@@ -227,9 +227,17 @@ fn what_a_bank_cannot_be_built_from_is_refused_by_name() {
         .unwrap_err()
         .to_string()
         .contains("named twice"));
+    // The number of axes has no declared limit (owner, 2026-11-29); none at all is refused.
     let mut seven = covariance_request();
     seven.bank.axes = (0..7).map(|i| format!("P{i}")).collect();
-    assert!(seven.validate().is_err());
+    seven.validate().unwrap();
+    let mut none = covariance_request();
+    none.bank.axes.clear();
+    assert!(none
+        .validate()
+        .unwrap_err()
+        .to_string()
+        .contains("at least one axis"));
 }
 
 #[test]
@@ -252,7 +260,7 @@ fn a_mode_box_holds_every_subjects_location_at_its_conditional_mode() {
         let k = plan
             .eta_ids
             .iter()
-            .position(|id| id.0 == axis.effect)
+            .position(|id| Some(&id.0) == axis.effect.as_ref())
             .unwrap();
         let locations: Vec<f64> = base
             .fit
@@ -284,6 +292,8 @@ fn a_mode_box_holds_every_subjects_location_at_its_conditional_mode() {
         scrambles: 2,
         diagnostic_scrambles: 1,
         margin: -0.5,
+        fixed_axis_half_widths: Default::default(),
+        sequence: Default::default(),
     };
     let error = bad.validate().unwrap_err().to_string();
     assert!(error.contains("margin"), "{error}");

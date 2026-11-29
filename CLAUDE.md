@@ -1158,7 +1158,9 @@ crates/
                        exact nested Gauss-Hermite oracle
   mantra-postre        likelihood-surface covariate identification (#318, docs/postre.md, research): the request
                        (`request.rs`) and the subject-surface bank (`bank.rs`: each subject's Laplace NLL at design
-                       points of a qualified fit's mu-referenced population locations, Omega/Sigma held, seeded
+                       points of a qualified fit's population locations (mu-referenced, or a parameter with no random
+                       effect proved a fixed location), any number of axes (Sobol' to 20, Latin hypercube
+                       beyond), Omega/Sigma held, seeded
                        from the fit's modes, every row a value or a named failure, append-only augmentation,
                        `check_bank` from the file alone), the subject surfaces (`surface.rs`: shared radial with
                        full quadratic trend and a local-quadratic comparator, leave-one-scramble-out tuning,

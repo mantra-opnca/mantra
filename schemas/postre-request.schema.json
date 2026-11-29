@@ -81,6 +81,9 @@
               "format": "uint",
               "minimum": 0,
               "type": "integer"
+            },
+            "sequence": {
+              "$ref": "#/$defs/PointSequence"
             }
           },
           "required": [
@@ -122,6 +125,9 @@
               "minimum": 0,
               "type": "integer"
             },
+            "sequence": {
+              "$ref": "#/$defs/PointSequence"
+            },
             "upper": {
               "items": {
                 "format": "double",
@@ -149,6 +155,14 @@
               "minimum": 0,
               "type": "integer"
             },
+            "fixed_axis_half_widths": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "description": "An axis whose parameter carries no random effect has no modes to span: its box is the\nbase value plus and minus this half-width (chart units), named per axis.",
+              "type": "object"
+            },
             "kind": {
               "const": "sobol_mode_box",
               "type": "string"
@@ -166,6 +180,9 @@
               "format": "uint",
               "minimum": 0,
               "type": "integer"
+            },
+            "sequence": {
+              "$ref": "#/$defs/PointSequence"
             }
           },
           "required": [
@@ -681,6 +698,22 @@
         }
       },
       "type": "object"
+    },
+    "PointSequence": {
+      "description": "The unit-cube sequence a design's points come from. Scrambled Sobol' (the default) covers at\nmost `mantra_engine::sobol::MAX_DIMENSIONS` axes, the size of its direction-number table; a\nLatin hypercube has no limit on the number of axes.",
+      "oneOf": [
+        {
+          "enum": [
+            "sobol"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "latin_hypercube",
+          "description": "Each axis's `n` points one per stratum `[k/n, (k+1)/n)`, the strata keyed-permuted per axis\nand each point uniform in its stratum, on streams keyed `(seed, scramble, axis)`.",
+          "type": "string"
+        }
+      ]
     },
     "ReferenceArm": {
       "oneOf": [

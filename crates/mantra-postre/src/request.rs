@@ -8,8 +8,30 @@ use serde::{Deserialize, Serialize};
 
 pub const POSTRE_REQUEST_SCHEMA: &str = "mantra.postre-request/v1alpha1";
 
-/// The most bank axes this release accepts (`docs/postre.md` section 3).
-pub const MAX_AXES: usize = 6;
+/// The unit-cube sequence a design's points come from. Scrambled Sobol' (the default) covers at
+/// most `mantra_engine::sobol::MAX_DIMENSIONS` axes, the size of its direction-number table; a
+/// Latin hypercube has no limit on the number of axes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PointSequence {
+    #[default]
+    Sobol,
+    /// Each axis's `n` points one per stratum `[k/n, (k+1)/n)`, the strata keyed-permuted per axis
+    /// and each point uniform in its stratum, on streams keyed `(seed, scramble, axis)`.
+    LatinHypercube,
+}
+
+impl PointSequence {
+    pub fn is_sobol(&self) -> bool {
+        *self == PointSequence::Sobol
+    }
+}
+
+/// The full quadratic trend's size over `d` axes, `(d + 1)(d + 2) / 2`: the fewest training points
+/// a subject surface can be fitted from.
+pub fn trend_terms(d: usize) -> usize {
+    (d + 1) * (d + 2) / 2
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -84,6 +106,8 @@ pub enum BankDesign {
         /// Further scrambles held out of every surface's tuning, as diagnostics.
         diagnostic_scrambles: usize,
         inflation: f64,
+        #[serde(default, skip_serializing_if = "PointSequence::is_sobol")]
+        sequence: PointSequence,
     },
     /// Scrambled Sobol' points mapped linearly onto a box of chart coordinates.
     SobolBox {
@@ -92,6 +116,8 @@ pub enum BankDesign {
         diagnostic_scrambles: usize,
         lower: Vec<f64>,
         upper: Vec<f64>,
+        #[serde(default, skip_serializing_if = "PointSequence::is_sobol")]
+        sequence: PointSequence,
     },
     /// Scrambled Sobol' points on the box that holds every subject's location at the base fit's
     /// conditional mode (`base + eta_i` on each axis), each side widened by `margin` times the
@@ -102,10 +128,24 @@ pub enum BankDesign {
         scrambles: usize,
         diagnostic_scrambles: usize,
         margin: f64,
+        /// An axis whose parameter carries no random effect has no modes to span: its box is the
+        /// base value plus and minus this half-width (chart units), named per axis.
+        #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+        fixed_axis_half_widths: std::collections::BTreeMap<String, f64>,
+        #[serde(default, skip_serializing_if = "PointSequence::is_sobol")]
+        sequence: PointSequence,
     },
 }
 
 impl BankDesign {
+    pub fn sequence(&self) -> PointSequence {
+        match self {
+            Self::SobolCovariance { sequence, .. }
+            | Self::SobolBox { sequence, .. }
+            | Self::SobolModeBox { sequence, .. } => *sequence,
+        }
+    }
+
     pub fn points_per_scramble(&self) -> usize {
         match self {
             Self::SobolCovariance {
@@ -174,6 +214,25 @@ impl Default for BankTolerances {
     }
 }
 
+impl BankRequest {
+    /// Whether the design gives the surfaces' full quadratic trend enough training points: checked
+    /// where a bank is built (a request read for a selection on an existing bank declares no
+    /// design of its own).
+    pub fn check_trend(&self) -> Result<()> {
+        let d = self.axes.len();
+        let training = self.design.points_per_scramble() * self.design.scrambles().0 + 1;
+        if training < trend_terms(d) {
+            return Err(MantraError::Validation(format!(
+                "the full quadratic trend over {d} axes has {} terms, and the design gives \
+                 {training} training points (anchor included): a subject surface needs at least \
+                 as many",
+                trend_terms(d)
+            )));
+        }
+        Ok(())
+    }
+}
+
 impl PostreRequest {
     pub fn validate(&self) -> Result<()> {
         let refuse = |message: String| Err(MantraError::Validation(message));
@@ -184,10 +243,15 @@ impl PostreRequest {
             ));
         }
         let bank = &self.bank;
-        if bank.axes.is_empty() || bank.axes.len() > MAX_AXES {
+        if bank.axes.is_empty() {
+            return refuse("a bank has at least one axis".into());
+        }
+        let d = bank.axes.len();
+        if bank.design.sequence().is_sobol() && d > mantra_engine::sobol::MAX_DIMENSIONS {
             return refuse(format!(
-                "a bank has 1 to {MAX_AXES} axes, not {}",
-                bank.axes.len()
+                "scrambled Sobol' points cover at most {} axes (its direction-number table), not \
+                 {d}; declare the design's `sequence: latin_hypercube`",
+                mantra_engine::sobol::MAX_DIMENSIONS
             ));
         }
         let mut seen = std::collections::BTreeSet::new();
@@ -226,11 +290,27 @@ impl PostreRequest {
                     );
                 }
             }
-            BankDesign::SobolModeBox { margin, .. } => {
+            BankDesign::SobolModeBox {
+                margin,
+                fixed_axis_half_widths,
+                ..
+            } => {
                 if !(margin.is_finite() && *margin >= 0.0) {
                     return refuse(format!(
                         "the mode box's margin must be finite and non-negative, not {margin}"
                     ));
+                }
+                for (axis, width) in fixed_axis_half_widths {
+                    if !bank.axes.contains(axis) {
+                        return refuse(format!(
+                            "the mode box names a half-width for `{axis}`, which is not a bank axis"
+                        ));
+                    }
+                    if !(width.is_finite() && *width > 0.0) {
+                        return refuse(format!(
+                            "the mode box's half-width for `{axis}` must be positive, not {width}"
+                        ));
+                    }
                 }
             }
         }

@@ -9,8 +9,9 @@
 //! `FrozenNuisanceLaplaceContinuous(beta)` is the same sum with each term evaluated exactly: the
 //! structure's package (the base fit with the groups' terms written in at `beta`), compiled and
 //! evaluated by the production population evaluator, each subject seeded from its base-fit mode.
-//! Since every axis is a mu-referenced population location, this is the candidate's
-//! `LaplaceContinuous` with Omega and Sigma held at the base fit.
+//! Since every axis is a mu-referenced population location or a fixed location (a parameter
+//! with no random effect), this is the candidate's `LaplaceContinuous` with Omega and Sigma held
+//! at the base fit.
 
 use mantra_authoring::{apply_operations, Gate, TransformOperation};
 use mantra_data::SegmentedPopulation;
