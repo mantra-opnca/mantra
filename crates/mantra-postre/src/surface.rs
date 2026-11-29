@@ -19,7 +19,7 @@
 
 #![allow(clippy::needless_range_loop)]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use mantra_engine::prior_whitening::inverse_from_cholesky;
 use mantra_model::cholesky;
@@ -809,8 +809,11 @@ impl Support {
             .map(|&id| (squared_distance(&geometry.points[id], &zero)).sqrt())
             .collect();
         radii.sort_by(f64::total_cmp);
-        let (region_radius, box_limits) = match &bank.design {
-            crate::request::BankDesign::SobolCovariance { .. } => (
+        // A box design covers its box and every training point placed past it (an augmentation
+        // round's), so a round widens the region it was placed to cover; the covariance design's
+        // region is a quantile of the training points' whitened radii.
+        let (region_radius, box_limits) = match bank.declared_box() {
+            None => (
                 mantra_types::quantile::quantile_sorted(
                     &radii,
                     rule.region_quantile,
@@ -818,8 +821,14 @@ impl Support {
                 ),
                 None,
             ),
-            crate::request::BankDesign::SobolBox { lower, upper, .. } => {
-                (None, Some((lower.clone(), upper.clone())))
+            Some((mut lower, mut upper)) => {
+                for &id in &geometry.training {
+                    for (a, v) in bank.points[id].coordinates.iter().enumerate() {
+                        lower[a] = lower[a].min(*v);
+                        upper[a] = upper[a].max(*v);
+                    }
+                }
+                (None, Some((lower, upper)))
             }
         };
         let mut local_spacing = vec![f64::INFINITY; geometry.points.len()];
@@ -1065,7 +1074,20 @@ pub fn tuned_surfaces(
     let geometry = Geometry::of(bank)?;
     let tuning = tune(bank, &geometry, kind, request, subjects, threads)?;
     let k = chosen_row(&tuning).ok_or_else(|| {
-        MantraError::Numerical("no tuning candidate of the surface could be scored".into())
+        let complete = complete_subjects(bank, &geometry.training)
+            .into_iter()
+            .filter(|i| subjects.is_none_or(|s| s.contains(i)))
+            .count();
+        let reasons: BTreeSet<String> = tuning.iter().filter_map(|r| r.failure.clone()).collect();
+        MantraError::Numerical(format!(
+            "no tuning candidate of the surface could be scored: {complete} subjects have every \
+             training row usable (tuning reads only those){}",
+            if reasons.is_empty() {
+                String::new()
+            } else {
+                format!("; {reasons:?}")
+            }
+        ))
     })?;
     realize(bank, kind, tuning[k].scale, tuning[k].ridge, threads)
 }

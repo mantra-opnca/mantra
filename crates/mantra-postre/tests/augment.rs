@@ -5,7 +5,7 @@
 mod support;
 
 use mantra_model::RuntimePolicy;
-use mantra_postre::augment::select_with_augmentation;
+use mantra_postre::augment::{augmentation_points, select_with_augmentation};
 use mantra_postre::request::PostreRequest;
 use mantra_postre::{check_bank, BankInputs};
 use serde_json::json;
@@ -91,4 +91,48 @@ fn the_bank_grows_where_the_reference_leaves_support() {
     // Zero rounds declared: the narrow bank is refused by name, untouched.
     let refused = select_with_augmentation(&inputs, start.clone(), &request(0), order, Some(1));
     assert!(refused.unwrap_err().to_string().contains("no draws"));
+}
+
+#[test]
+fn a_round_set_by_refused_trials_alone_grows_the_bank_by_its_margin() {
+    let base = base();
+    let policy = RuntimePolicy::default();
+    let start = build(&request(2), Some(1), None);
+    let inputs = BankInputs {
+        package: &base.package,
+        fit: &base.fit,
+        population: &base.population,
+        policy: &policy,
+        parent: None,
+    };
+    let order = mantra_types::ReductionOrder::OrderedLeftFold;
+    let (report, _) =
+        select_with_augmentation(&inputs, start.clone(), &request(4), order, Some(1)).unwrap();
+    // A reference with no draws whose only exit is a trial far past the bank.
+    let mut reference = report.reference.clone();
+    reference.draws.clear();
+    reference.draws_outside.clear();
+    reference.exit_coefficients = vec![vec![40.0; report.dictionary.groups.len()]];
+    let rule = request(1).augmentation_loop.unwrap();
+    let points = augmentation_points(&start, &report.dictionary, &reference, &rule, 1).unwrap();
+    assert_eq!(points.len(), rule.points_per_round);
+    for a in 0..start.axes.len() {
+        let coordinates = start
+            .points
+            .iter()
+            .filter(|p| p.role != mantra_postre::PointRole::Diagnostic)
+            .map(|p| p.coordinates[a]);
+        let lo = coordinates.clone().fold(f64::INFINITY, f64::min);
+        let hi = coordinates.fold(f64::NEG_INFINITY, f64::max);
+        let width = (hi - lo).max(start.scaling[a][a]);
+        for point in &points {
+            assert!(
+                point[a] >= lo - width - 1e-12 && point[a] <= hi + width + 1e-12,
+                "axis {a}: {} outside [{}, {}]",
+                point[a],
+                lo - width,
+                hi + width
+            );
+        }
+    }
 }

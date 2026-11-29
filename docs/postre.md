@@ -214,7 +214,17 @@ limit is declared and measured (§5).
   normal quantile and scaled by the Cholesky factor of the fit's own coordinate covariance
   restricted to the axes, times a declared inflation. The scaling is covariance-informed, not
   diagonal.
-- **Other declared options:** a box design over declared chart limits, and a hybrid.
+- **Other declared options:** a box design over declared chart limits (`sobol_box`), and the
+  **mode box** (`sobol_mode_box {margin}`, added for the PMX-CovEval port): the box holding every
+  subject's location at the base fit's conditional mode (`base + eta_i` on each axis), each side
+  widened by `margin` times its width, resolved once from the fit and recorded as the bank's
+  `design_box`. The coordinate covariance measures the population location's own uncertainty
+  (about `Omega^1/2 / sqrt(N)`), while a covariate map moves each subject by what its mode
+  absorbed. On PMX-CovEval (637 subjects, CLCR to 7.7 and bilirubin to 8.7 column standard
+  deviations above their medians) the default design with inflation 4 spanned about ±0.08 in
+  `log CL`, the true model moved the extreme subjects by about 0.8 and the modes spanned ±1.2.
+  A box design's region is its box joined with the hull of its training points, so an
+  augmentation round widens it.
 - **Anchor:** the base estimate is always point 0.
 - **Scrambles:** independent scrambles are replicate keys. One declared scramble is a **diagnostic
   holdout** that no surface is tuned on.
@@ -464,7 +474,7 @@ reference; arm G is kept and reworked with a chi-square-scaled projection tolera
 (`selection.tolerance_rule: chi_square_scaled`); the chain qualification rule is kept and the
 horseshoe samples more (`samples_per_chain`, every retained draw read by the diagnostics, the
 projection reading `draws` of them, thinned evenly); the posterior-summary method of Ooka et al. is
-built as a comparator, and SAMBA, COSSAC and covSAMBA are named unavailable.
+built as a comparator, and SAMBA, COSSAC and covSAMBA are named unavailable (native implementations are issue #365, G3).
 
 **The augmentation loop (owner, 2026-11-28, after the second Layer B run).** The horseshoe's
 divergences were mostly trajectories leaving support along a collinear ridge. A request may now
@@ -473,7 +483,10 @@ support (its out-of-support evaluations, refused trust-region trials and out-of-
 counted as `support_exits` and kept, sorted, as `exit_coefficients`), each round:
 1. appends keyed Sobol' points over the widened box of every subject's location under its draws,
    kept or dropped for leaving support (under its exits only where there is no draw, since a
-   divergent trajectory's exit lies far past the mass);
+   divergent trajectory's exit lies far past the mass). A round set by exits alone grows the
+   bank's training hull by at most its own width on each side: on PMX-CovEval (strm_2, pooled)
+   the unbounded box of a Gaussian MAP's refused trials placed points so far out that no tuning
+   candidate of the surface could be scored after the first round; bounded, all three rounds ran;
 2. refits the surfaces;
 3. refits the reference.
 
@@ -547,9 +560,23 @@ The benchmark (Karlsen et al. 2026, CPT:PSP 15:e70278) is ported as a **benchmar
 
 - Present: the datasets, the NONMEM and Monolix base-model assets, the EBE tables, the scenario
   truth table and the true individual parameters.
-- Missing: the reference results file, which upstream deleted as corrupted ("the fixed initial
-  benchmark will be uploaded"). There are also no NONMEM run outputs and no metric scripts; each
-  metric is a one-line description.
+- Withdrawn: the reference results (`benchmark.csv`, COSSAC and covSAMBA on every scenario), which
+  upstream deleted as corrupted at `b7e52e80` (2026-06-19) with "the fixed initial benchmark will be
+  uploaded on Monday, June 22nd"; it never was, and `main` is still the pinned commit. The two
+  versions earlier commits held (`580a70e6`, 2026-04-17; `5b624c49`, 2026-04-23) are fetched from
+  the same clone under their own SHA-256. They agree row for row on `TPR_pair`, `TNR_pair`,
+  `PPV_pair`, `correct_model`, `iRSE50` and the time, and differ in every row's concentration
+  `rMPE`/`rRMSE` (up to `2.5e6`% in the later one), in 9 rows' BIC and in up to 50 rows' AUC metrics.
+  MANTRA reads only the columns that agree, always named as a withdrawn file, never as upstream's
+  benchmark. On them, across the 127 scenarios: COSSAC TPR 0.42, PPV 0.88, the true model in 14,
+  391 h in all; covSAMBA TPR 0.63, PPV 0.83, the true model in 36, 52.5 h (5 cores of a Xeon
+  W9-3475X; their search space also held each continuous covariate's logarithm).
+- Missing: every NONMEM run output. The paper prints no method results; its one number to compare
+  with is the power its SSEs (PsN, 1000 samples, a likelihood ratio test of the true against the
+  base model at 5%) gave for the true covariate set on the phase-1 population: 99.0% (covm 2), 69.6%
+  (covm 3) and 34.4% (covm 4).
+- The metrics are defined in the paper's Supplementary File S4, with an mrgsolve script for the
+  steady-state AUC.
 
 **Handling.** The upstream files are fetched on demand into a git-ignored cache and verified
 against committed hashes, and they are never modified. MANTRA's bindings, packages and results
@@ -582,8 +609,53 @@ live in a separate tree, `validation/pmx_coveval/`.
   median about 0.01). The exceptions are three strm_1 records predicted near 1e-11 mg/L, which are
   listed in the report.
 
-**Metric definitions.** The definitions written there are MANTRA's reading of those descriptions.
-Each metric is reported only where its inputs are comparable.
+**The pilot (2026-11-28) and the amendment it led to.** Three scenarios (strm_1 and strm_2 pooled,
+strm_2 phase 1, covm 3) ran every arm as first declared; on the pooled population (637 subjects, 54
+pairs) PostRe did not complete:
+
+- The covariance design spanned about ±0.08 in `log CL`, a fraction of where the covariate maps put
+  the subjects (section 5); the mode box replaced it.
+- Arm Gs at 0.5 per column standard deviation never converged: the MAP drifted along KA
+  coefficients, which the data barely inform (the modes' spread along `ETA_KA` was 0.13 against
+  `Omega^1/2` 0.48), until one subject's location left support and every trial was refused. At 0.25
+  it converged and selected 12 pairs (both true, 10 false) in 31.6 min; at 0.1, 4 pairs (both true,
+  and `CL~HISP` and `V~BMI`, whose exact `LaplaceContinuous` likelihood-ratio gains over the truth
+  were 1.3 and 2.4) in 33.1 min. The base fit took 8 s and an exact fit of a candidate about 8 s.
+- Arm H sampled for about an hour per pooled scenario.
+- Upstream's withdrawn results put covSAMBA at the true model in 732 s on the same scenario.
+- The covariate score screen (issue #85) failed every candidate on both pooled scenarios: its
+  default Laplace expected information fails when any virtual subject's conditional Hessian is
+  flagged by the audit (issue #271, threshold 0.3), and one of 12,740 (subject 51, draw 7) sat at
+  0.268. Issue #366, resolved here, lets a reader count a flagged draw instead: it stays in the
+  average and the information is qualified only while the flagged draws supply at most a declared
+  share of it in every direction (`lambda_max(T^-1 F)`, never a count of draws, since one draw near a
+  fold can carry nearly all of a total). The screen's default is now counted at 1%
+  (`docs/covariate-screening.md`), and the run uses that default.
+
+The owner chose a stratified run of 11 scenarios with arm Gs at 0.1 on the mode box, beside EBE
+regression, the score screen and stepwise fitting, scored against the withdrawn COSSAC and covSAMBA
+columns; `protocol.json` records it as an amendment that changes no limit. Its cost verdict is the
+preregistered one: a core-hour reduction of at least 5 against direct fitting.
+
+**Metric definitions (Supplementary File S4).** Each metric is reported only where its inputs are
+comparable.
+
+- `TPR_pair`, `TNR_pair` and `PPV_pair` count (covariate, PK parameter) pairs against the truth;
+  `correct_model` is the selected set equal to the true one. The dictionary is every dataset
+  covariate on each parameter with an effect: 18 covariates (the paper's 17 and the datasets' `HISP`)
+  on three parameters, 54 pairs.
+- `rRMSE = 100 sqrt(mean(((y_pred - y_true) / y_true)^2))` and `rMPE = 100 mean(|y_pred - y_true| /
+  y_true)` on population predictions of the concentrations and on the steady-state AUC, `y_true`
+  the true model's. S4's `rMPE` takes the absolute value, though the paper's text calls it a
+  relative bias; it is reported as S4 writes it, and the signed mean is reported apart as
+  `relative_bias`.
+- The steady-state AUC is each subject's AUC over the last dosing interval. S4's script builds its
+  doses from the `EVID == 1` rows alone, so an `ADDL` series is one dose there and its "last dose"
+  is the series' first; MANTRA reads the last dose with every `ADDL` repeat expanded and names the
+  difference as a comparability stratum on the studies that use `ADDL`.
+- `BIC = -2 LL + n_param log(n_patients)`, with MANTRA's `LaplaceContinuous` objective as `-2 LL`.
+- `iRSE50`: whether every estimate's relative standard error is below 50%, from the refit's
+  uncertainty report.
 
 **Strata.** Differences in estimation approximation (FOCEI against `LaplaceContinuous`), residual
 model (NONMEM's `IPREDADJ` floor at a zero prediction) and event semantics are named comparability

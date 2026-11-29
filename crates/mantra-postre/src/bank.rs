@@ -211,6 +211,9 @@ pub struct SurfaceBank {
     /// The lower-triangular scaling of the covariance design (rows by axis), or the box's widths
     /// on the diagonal.
     pub scaling: Vec<Vec<f64>>,
+    /// The box a `sobol_mode_box` design resolved to from the base fit's conditional modes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub design_box: Option<DesignBox>,
     /// The parent bank's digest, for an augmented bank: its points are this bank's first points,
     /// unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -223,6 +226,29 @@ pub struct SurfaceBank {
     pub digest: Option<String>,
     #[serde(default)]
     pub cost: BankCost,
+}
+
+/// A box of chart coordinates, one limit per axis.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DesignBox {
+    pub lower: Vec<f64>,
+    pub upper: Vec<f64>,
+}
+
+impl SurfaceBank {
+    /// The box a box design places its points on (declared, or resolved from the modes); `None`
+    /// for the covariance design.
+    pub fn declared_box(&self) -> Option<(Vec<f64>, Vec<f64>)> {
+        match &self.design {
+            BankDesign::SobolBox { lower, upper, .. } => Some((lower.clone(), upper.clone())),
+            BankDesign::SobolModeBox { .. } => self
+                .design_box
+                .as_ref()
+                .map(|b| (b.lower.clone(), b.upper.clone())),
+            BankDesign::SobolCovariance { .. } => None,
+        }
+    }
 }
 
 /// What a bank is built from.
@@ -426,6 +452,46 @@ fn covariance_scaling(fit: &FitResult, base: &Base) -> Result<Vec<Vec<f64>>> {
     })
 }
 
+/// The mode box: on each axis, the range of `base + eta_i` over the base fit's conditional modes,
+/// each side widened by `margin` times its width. A covariate map moves a subject's location by
+/// what its mode absorbed at the base fit, so this is where the subjects' surfaces are read; the
+/// coordinate covariance only measures the population location's uncertainty.
+fn mode_box(fit: &FitResult, base: &Base, margin: f64) -> Result<DesignBox> {
+    let effects: Vec<&str> = base.plan.eta_ids.iter().map(|id| id.0.as_str()).collect();
+    let mut lower = Vec::new();
+    let mut upper = Vec::new();
+    for axis in &base.axes {
+        let Some(k) = effects.iter().position(|e| *e == axis.effect) else {
+            return refuse(format!(
+                "the mode box needs the axis `{}`'s effect `{}` among the plan's effects {effects:?}",
+                axis.population, axis.effect
+            ));
+        };
+        let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+        for subject in &fit.population_evaluation.subjects {
+            let Some(eta) = subject.eta.get(k) else {
+                return refuse(format!(
+                    "subject {} has no conditional mode for `{}` in the base fit",
+                    subject.subject.0, axis.effect
+                ));
+            };
+            lo = lo.min(axis.base + eta);
+            hi = hi.max(axis.base + eta);
+        }
+        let width = hi - lo;
+        if !(width.is_finite() && width > 0.0) {
+            return refuse(format!(
+                "the base fit's conditional modes do not spread along `{}`'s effect `{}`, so a \
+                 mode box has no width there",
+                axis.population, axis.effect
+            ));
+        }
+        lower.push(lo - margin * width);
+        upper.push(hi + margin * width);
+    }
+    Ok(DesignBox { lower, upper })
+}
+
 /// A planned point before it is evaluated.
 #[derive(Clone)]
 struct Planned {
@@ -469,6 +535,9 @@ fn sobol_points(
                 BankDesign::SobolBox { lower, upper, .. } => (0..dims)
                     .map(|a| lower[a] + u[a] * (upper[a] - lower[a]))
                     .collect(),
+                BankDesign::SobolModeBox { .. } => {
+                    return refuse("a mode box is resolved to a box before its points are placed")
+                }
             };
             let role = role_override.unwrap_or(if scramble < training_scrambles {
                 PointRole::Core
@@ -683,8 +752,32 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
         ids
     };
     let anchor: Vec<f64> = base.axes.iter().map(|axis| axis.base).collect();
-    let scaling = match &bank_request.design {
+    // A mode box resolves to a box once, from the base fit, and places its points as one.
+    let design_box = match &bank_request.design {
+        BankDesign::SobolModeBox { margin, .. } => Some(mode_box(fit, &base, *margin)?),
+        _ => None,
+    };
+    let placement = match (&bank_request.design, &design_box) {
+        (
+            BankDesign::SobolModeBox {
+                points_per_scramble,
+                scrambles,
+                diagnostic_scrambles,
+                ..
+            },
+            Some(resolved),
+        ) => BankDesign::SobolBox {
+            points_per_scramble: *points_per_scramble,
+            scrambles: *scrambles,
+            diagnostic_scrambles: *diagnostic_scrambles,
+            lower: resolved.lower.clone(),
+            upper: resolved.upper.clone(),
+        },
+        (design, _) => design.clone(),
+    };
+    let scaling = match &placement {
         BankDesign::SobolCovariance { .. } => covariance_scaling(fit, &base)?,
+        BankDesign::SobolModeBox { .. } => unreachable!("a mode box is placed as a box"),
         BankDesign::SobolBox { lower, upper, .. } => (0..anchor.len())
             .map(|a| {
                 (0..anchor.len())
@@ -716,7 +809,7 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
                 coordinates: anchor.clone(),
             }];
             planned.extend(sobol_points(
-                &bank_request.design,
+                &placement,
                 bank_request.seed,
                 0..training + diagnostic,
                 training,
@@ -746,7 +839,7 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
                 .max()
                 .map_or(0, |max| max + 1);
             let mut planned = sobol_points(
-                &bank_request.design,
+                &placement,
                 bank_request.seed,
                 first_scramble..first_scramble + augmentation.scrambles,
                 usize::MAX,
@@ -851,6 +944,7 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
         design: bank_request.design.clone(),
         seed: bank_request.seed,
         scaling,
+        design_box,
         parent: inputs.parent.and_then(|parent| parent.digest.clone()),
         points,
         totals: BankTotals::default(),

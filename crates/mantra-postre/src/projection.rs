@@ -557,9 +557,26 @@ pub fn select(inputs: &SelectionInputs<'_>, request: &SelectionRequest) -> Resul
     request.validate()?;
     let dictionary = inputs.dictionary;
     if inputs.reference.draws.is_empty() {
-        return Err(MantraError::Validation(
-            "the reference has no draws; a projection is stated over draws".into(),
-        ));
+        let reference = inputs.reference;
+        let starts: Vec<String> = reference
+            .starts
+            .iter()
+            .map(|s| match &s.failure {
+                Some(failure) => format!("start {}: {failure}", s.start),
+                None => format!(
+                    "start {}: {} after {} iterations",
+                    s.start, s.reason, s.iterations
+                ),
+            })
+            .collect();
+        return Err(MantraError::Validation(format!(
+            "the reference has no draws; a projection is stated over draws (unqualified because \
+             {:?}; {} support exits, {} draws out of support; {})",
+            reference.unqualified_because,
+            reference.support_exits,
+            reference.draws_out_of_support,
+            starts.join(", ")
+        )));
     }
     let full = dictionary.full();
     let geometries: Vec<Option<DrawGeometry>> = mantra_exec::map_outer(

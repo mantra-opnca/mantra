@@ -207,6 +207,43 @@
             "upper"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Scrambled Sobol' points on the box that holds every subject's location at the base fit's\nconditional mode (`base + eta_i` on each axis), each side widened by `margin` times the\nbox's width: where a covariate map can move a subject, which the base fit's coordinate\ncovariance (the population location's own uncertainty) does not reach.",
+          "properties": {
+            "diagnostic_scrambles": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "sobol_mode_box",
+              "type": "string"
+            },
+            "margin": {
+              "format": "double",
+              "type": "number"
+            },
+            "points_per_scramble": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "scrambles": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "points_per_scramble",
+            "scrambles",
+            "diagnostic_scrambles",
+            "margin"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -424,6 +461,31 @@
       ],
       "type": "object"
     },
+    "DesignBox": {
+      "additionalProperties": false,
+      "description": "A box of chart coordinates, one limit per axis.",
+      "properties": {
+        "lower": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "upper": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "lower",
+        "upper"
+      ],
+      "type": "object"
+    },
     "PointRole": {
       "oneOf": [
         {
@@ -541,6 +603,17 @@
     },
     "design": {
       "$ref": "#/$defs/BankDesign"
+    },
+    "design_box": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DesignBox"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The box a `sobol_mode_box` design resolved to from the base fit's conditional modes."
     },
     "digest": {
       "description": "The canonical SHA-256 of this document with `digest` and `cost` removed.",

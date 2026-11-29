@@ -231,3 +231,60 @@ fn what_a_bank_cannot_be_built_from_is_refused_by_name() {
     seven.bank.axes = (0..7).map(|i| format!("P{i}")).collect();
     assert!(seven.validate().is_err());
 }
+
+#[test]
+fn a_mode_box_holds_every_subjects_location_at_its_conditional_mode() {
+    let margin = 0.25;
+    let request = request(json!({
+        "axes": ["CL", "V"],
+        "design": {"kind": "sobol_mode_box", "points_per_scramble": 8, "scrambles": 2,
+                   "diagnostic_scrambles": 1, "margin": margin},
+        "seed": 318
+    }));
+    let bank = build(&request, None, None);
+    let base = base();
+    let plan = base.package.compile().unwrap();
+    let resolved = bank
+        .design_box
+        .as_ref()
+        .expect("a mode box records its box");
+    for (a, axis) in bank.axes.iter().enumerate() {
+        let k = plan
+            .eta_ids
+            .iter()
+            .position(|id| id.0 == axis.effect)
+            .unwrap();
+        let locations: Vec<f64> = base
+            .fit
+            .population_evaluation
+            .subjects
+            .iter()
+            .map(|s| axis.base + s.eta[k])
+            .collect();
+        let lo = locations.iter().copied().fold(f64::INFINITY, f64::min);
+        let hi = locations.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        assert!(hi > lo);
+        // The box is the modes' range widened by the margin, never the coordinate covariance.
+        assert!((resolved.lower[a] - (lo - margin * (hi - lo))).abs() < 1e-12);
+        assert!((resolved.upper[a] - (hi + margin * (hi - lo))).abs() < 1e-12);
+        assert!((bank.scaling[a][a] - (resolved.upper[a] - resolved.lower[a])).abs() < 1e-12);
+        for point in bank.points.iter().filter(|p| p.role != PointRole::Anchor) {
+            let v = point.coordinates[a];
+            assert!(resolved.lower[a] <= v && v <= resolved.upper[a], "{v}");
+        }
+    }
+    assert!(
+        check_bank(&bank, None, &RuntimePolicy::default())
+            .unwrap()
+            .passed
+    );
+    let mut bad = request.clone();
+    bad.bank.design = mantra_postre::BankDesign::SobolModeBox {
+        points_per_scramble: 8,
+        scrambles: 2,
+        diagnostic_scrambles: 1,
+        margin: -0.5,
+    };
+    let error = bad.validate().unwrap_err().to_string();
+    assert!(error.contains("margin"), "{error}");
+}

@@ -13,7 +13,7 @@ use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::bank::{build_bank, BankInputs, SurfaceBank};
+use crate::bank::{build_bank, BankInputs, PointRole, SurfaceBank};
 use crate::candidates::Dictionary;
 use crate::reference::Reference;
 use crate::request::{Augmentation, PostreRequest};
@@ -78,7 +78,8 @@ pub fn augmentation_points(
         .iter()
         .chain(&reference.draws_outside)
         .collect();
-    let sources: Vec<&Vec<f64>> = if draws.is_empty() {
+    let from_exits = draws.is_empty();
+    let sources: Vec<&Vec<f64>> = if from_exits {
         reference.exit_coefficients.iter().collect()
     } else {
         draws
@@ -103,6 +104,30 @@ pub fn augmentation_points(
         let width = (upper[a] - lower[a]).max(bank.scaling[a][a]);
         lower[a] -= rule.margin * width;
         upper[a] += rule.margin * width;
+    }
+    if from_exits {
+        // Exits alone are refused trials, which may lie anywhere past the boundary: the round then
+        // grows the bank's training hull by at most its own width on each side.
+        for a in 0..d {
+            let (lo, hi) = bank
+                .points
+                .iter()
+                .filter(|point| point.role != PointRole::Diagnostic)
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), point| {
+                    (lo.min(point.coordinates[a]), hi.max(point.coordinates[a]))
+                });
+            let width = (hi - lo).max(bank.scaling[a][a]);
+            lower[a] = lower[a].max(lo - width);
+            upper[a] = upper[a].min(hi + width);
+            if lower[a] >= upper[a] {
+                // The exits lie past one side only: the strip beyond that side.
+                (lower[a], upper[a]) = if lower[a] >= hi {
+                    (hi, hi + width)
+                } else {
+                    (lo - width, lo)
+                };
+            }
+        }
     }
     let sobol =
         mantra_engine::sobol::ScrambledSobol::new(d, bank.seed, 10_000 + round as u64, true)

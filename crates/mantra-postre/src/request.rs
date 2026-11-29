@@ -83,6 +83,16 @@ pub enum BankDesign {
         lower: Vec<f64>,
         upper: Vec<f64>,
     },
+    /// Scrambled Sobol' points on the box that holds every subject's location at the base fit's
+    /// conditional mode (`base + eta_i` on each axis), each side widened by `margin` times the
+    /// box's width: where a covariate map can move a subject, which the base fit's coordinate
+    /// covariance (the population location's own uncertainty) does not reach.
+    SobolModeBox {
+        points_per_scramble: usize,
+        scrambles: usize,
+        diagnostic_scrambles: usize,
+        margin: f64,
+    },
 }
 
 impl BankDesign {
@@ -93,6 +103,10 @@ impl BankDesign {
                 ..
             }
             | Self::SobolBox {
+                points_per_scramble,
+                ..
+            }
+            | Self::SobolModeBox {
                 points_per_scramble,
                 ..
             } => *points_per_scramble,
@@ -108,6 +122,11 @@ impl BankDesign {
                 ..
             }
             | Self::SobolBox {
+                scrambles,
+                diagnostic_scrambles,
+                ..
+            }
+            | Self::SobolModeBox {
                 scrambles,
                 diagnostic_scrambles,
                 ..
@@ -195,6 +214,13 @@ impl PostreRequest {
                     return refuse(
                         "a box design's limits must be finite with lower < upper".into(),
                     );
+                }
+            }
+            BankDesign::SobolModeBox { margin, .. } => {
+                if !(margin.is_finite() && *margin >= 0.0) {
+                    return refuse(format!(
+                        "the mode box's margin must be finite and non-negative, not {margin}"
+                    ));
                 }
             }
         }
