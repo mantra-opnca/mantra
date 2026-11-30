@@ -486,7 +486,6 @@ fn search_with_redraws(
         request,
         "search",
         mantra_types::ReductionOrder::OrderedLeftFold,
-        Vec::new(),
         4,
         None,
         |prepared, redraws| {

@@ -1062,7 +1062,7 @@ fn norm(values: impl Iterator<Item = f64>) -> f64 {
 }
 
 /// The Hessian made positive definite: eigenvalues below `1e-8` of the largest raised to it.
-fn floored(hessian: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
+pub(crate) fn floored(hessian: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
     let system = mantra_model::eigen::symmetric_eigen(hessian)?;
     let largest = system.values.iter().copied().fold(0.0_f64, f64::max);
     let level = if largest > 0.0 { 1e-8 * largest } else { 1e-8 };

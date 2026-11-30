@@ -124,8 +124,11 @@ pub fn follow_fit(
 /// Runs a method on a draw bank through its redraw rounds: after each run, the subjects the
 /// method reports (above the Pareto threshold at a fit, or whose support a fit left) are redrawn
 /// at their posteriors there and the method runs again on the redrawn bank, for up to `rounds`
-/// rounds numbered after `before`'s. `run` gets the prepared bank and the rounds so far, and
-/// returns the subjects to redraw with its report.
+/// rounds. With `follow_full`, the full model's fit is followed on each round's bank first (for
+/// up to that many rounds of its own) and starts the method's own full-model fit: a redraw
+/// changes what the draws cover, so a fit followed on an earlier bank is not a fit of this one.
+/// `run` gets the prepared bank and every round so far, and returns the subjects to redraw with
+/// its report.
 #[allow(clippy::too_many_arguments)]
 pub fn with_redraws<R>(
     inputs: &BankInputs<'_>,
@@ -135,25 +138,49 @@ pub fn with_redraws<R>(
     request: &PostreRequest,
     command: &str,
     order: ReductionOrder,
-    before: Vec<RedrawRound>,
     rounds: usize,
-    full_start: Option<Vec<f64>>,
+    follow_full: Option<(usize, usize)>,
     mut run: impl FnMut(
         &crate::methods::Prepared,
         &[RedrawRound],
     ) -> Result<(Vec<crate::individual::TailSubject>, R)>,
 ) -> Result<(R, IndividualBank, Vec<RedrawRound>)> {
     let mut bank = bank;
-    let mut redraws = before;
-    let first = redraws.len();
+    let mut redraws: Vec<RedrawRound> = Vec::new();
     for round in 0..=rounds {
+        let mut full_start = None;
+        if let Some((follow_rounds, max_iterations)) = follow_full {
+            let full = prepare_individual(&bank, model, population, request, command, order)?
+                .dictionary
+                .full();
+            let followed = follow_fit(
+                inputs,
+                &bank,
+                model,
+                population,
+                request,
+                &full,
+                order,
+                max_iterations,
+                redraws.len() + 1,
+                follow_rounds,
+            )?;
+            bank = followed.bank;
+            redraws.extend(followed.rounds);
+            // A full model with no fit is refused by the method that reads it, by name.
+            full_start = followed.fit.ok().map(|fit| {
+                let mut x = fit.coefficients;
+                x.extend(fit.shared.iter().map(|value| value.value));
+                x
+            });
+        }
         let mut prepared = prepare_individual(&bank, model, population, request, command, order)?;
-        prepared.full_start = full_start.clone();
+        prepared.full_start = full_start;
         let (tails, report) = run(&prepared, &redraws)?;
         if tails.is_empty() || round == rounds {
             return Ok((report, bank, redraws));
         }
-        let number = first + round + 1;
+        let number = redraws.len() + 1;
         bank = redraw_subjects(inputs, &bank, &tails, number)?;
         let mut subjects: Vec<String> = Vec::new();
         for tail in &tails {

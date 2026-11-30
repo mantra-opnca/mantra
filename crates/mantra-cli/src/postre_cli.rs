@@ -147,6 +147,26 @@ pub enum PostreCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// FREM on a draw bank (`mantra.postre-frem-bank/v1alpha1`): the joint Gaussian of the
+    /// subjects' individual parameters and the request's `frem.covariates` coordinates fitted on
+    /// the bank's draws, a subject's missing covariates marginalized, with no model refit; the
+    /// conditional coefficients, remaining variance and fraction explained per covariate subset
+    /// in `mantra frem report`'s shape. The joint observed-data likelihood by importance
+    /// sampling, never ranked against a response-only objective.
+    Frem {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        fit_result: PathBuf,
+        #[arg(long)]
+        bank: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// A sample-based covariate search on a draw bank (`mantra.covariate-search/v1alpha1`), by the
     /// request's `search.method`: COSSAC-like (candidates ranked by tests on samples of the
     /// subjects' individual parameters at each model's fit, confirmed in that order by the change
@@ -215,6 +235,7 @@ impl PostreCommand {
             Self::Lasso { .. } => "postre-lasso",
             Self::Search { .. } => "postre-search",
             Self::FullModel { .. } => "postre-full-model",
+            Self::Frem { .. } => "postre-frem",
             Self::Refit { .. } => "postre-refit",
             Self::Check { .. } => "postre-check",
         }
@@ -453,7 +474,7 @@ pub(crate) fn run(
             let individual = document.get("schema_version").and_then(|v| v.as_str())
                 == Some(postre::individual::POSTRE_DRAW_BANK_SCHEMA);
             if individual {
-                let mut draw_bank: postre::individual::IndividualBank =
+                let draw_bank: postre::individual::IndividualBank =
                     serde_json::from_value(document)
                         .map_err(|e| anyhow::anyhow!("read the individual bank: {e}"))?;
                 let inputs = BankInputs {
@@ -467,49 +488,18 @@ pub(crate) fn run(
                 // posterior there, and the method runs again on the redrawn bank, up to the
                 // design's `redraw_rounds`.
                 let rounds = request.bank.redraw_rounds();
-                let mut redraws: Vec<postre::individual::RedrawRound> = Vec::new();
                 // AALASSO reads the full model's fit, which moves subjects furthest from the
-                // base fit: its support is followed first, and the method runs on that bank.
-                let mut full_start: Option<Vec<f64>> = None;
+                // base fit: its support is followed on each round's bank before the method runs.
                 let adjusted = lasso
                     && request.lasso.as_ref().is_some_and(|l| {
                         l.weights == postre::aalasso::LassoWeights::AdaptiveAdjusted
                     });
-                if adjusted && request.bank.follow_rounds() > 0 {
-                    let _phase = ctx.progress.phase("follow the full model's support");
-                    let dictionary = postre::methods::prepare_individual(
-                        &draw_bank,
-                        &fit.model,
-                        &population,
-                        &request,
-                        action_kind,
-                        order,
-                    )
-                    .map_err(anyhow::Error::msg)?
-                    .dictionary;
-                    let followed = postre::follow::follow_fit(
-                        &inputs,
-                        &draw_bank,
-                        &fit.model,
-                        &population,
-                        &request,
-                        &dictionary.full(),
-                        order,
-                        postre::aalasso::FULL_FIT_ITERATIONS,
-                        1,
+                let follow_full = (adjusted && request.bank.follow_rounds() > 0).then(|| {
+                    (
                         request.bank.follow_rounds(),
+                        postre::aalasso::FULL_FIT_ITERATIONS,
                     )
-                    .map_err(anyhow::Error::msg)?;
-                    draw_bank = followed.bank;
-                    redraws = followed.rounds;
-                    // The followed fit starts the method's own full-model fit; one that has no
-                    // fit is refused there, by name.
-                    full_start = followed.fit.ok().map(|fit| {
-                        let mut x = fit.coefficients;
-                        x.extend(fit.shared.iter().map(|value| value.value));
-                        x
-                    });
-                }
+                });
                 let threads = policy.num_threads;
                 let (report, _, _) = postre::follow::with_redraws(
                     &inputs,
@@ -519,9 +509,8 @@ pub(crate) fn run(
                     &request,
                     action_kind,
                     order,
-                    redraws,
                     rounds,
-                    full_start,
+                    follow_full,
                     |prepared, redraws| -> mantra_types::Result<_> {
                         let missing = |section: &str| {
                             mantra_types::MantraError::Validation(format!(
@@ -614,6 +603,59 @@ pub(crate) fn run(
                 };
                 ctx.write_json(&report, output.as_deref())?;
             }
+            Ok(super::Exit::Success)
+        }
+        PostreCommand::Frem {
+            runtime,
+            model: source,
+            events,
+            fit_result,
+            bank,
+            request,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let request: PostreRequest = read_json(&request)?;
+            let Some(settings) = request.frem.clone() else {
+                bail!("`mantra postre frem` needs the request's `frem` section");
+            };
+            let (package, population) = ctx.load(&source, &events)?;
+            let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let Some(fit) = fitted.fit.single_level() else {
+                bail!("mantra postre frem reads a single-level fit");
+            };
+            let document: serde_json::Value = read_json(&bank)?;
+            if document.get("schema_version").and_then(|v| v.as_str())
+                != Some(postre::individual::POSTRE_DRAW_BANK_SCHEMA)
+            {
+                bail!(
+                    "`mantra postre frem` reads a draw bank (`importance_draws`): the joint \
+                     model is of each subject's individual parameters"
+                );
+            }
+            let draw_bank: postre::individual::IndividualBank = serde_json::from_value(document)
+                .map_err(|e| anyhow::anyhow!("read the individual bank: {e}"))?;
+            let inputs = BankInputs {
+                package: &package,
+                fit,
+                population: &population,
+                policy: &policy,
+                parent: None,
+            };
+            let report = {
+                let _phase = ctx.progress.phase("FREM on the bank");
+                postre::frem_bank::run_frem(
+                    &inputs,
+                    &draw_bank,
+                    &settings,
+                    request.bank.follow_rounds(),
+                )
+                .map_err(anyhow::Error::msg)?
+            };
+            ctx.write_json(&report, output.as_deref())?;
             Ok(super::Exit::Success)
         }
         PostreCommand::FullModel {

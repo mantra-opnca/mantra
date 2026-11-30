@@ -771,7 +771,7 @@ fn draw_checks(bank: &IndividualBank, order: mantra_types::ReductionOrder) -> Dr
 const HALF_LN_TWO_PI: f64 = 0.918_938_533_204_672_7;
 
 /// `ln w_k = l_k - ln q_k + ln N(phi_k; mu, L L')`, minus infinity for a zero integrand.
-fn log_weights(subject: &SubjectDraws, mu: &[f64], lower: &[Vec<f64>]) -> Vec<f64> {
+pub(crate) fn log_weights(subject: &SubjectDraws, mu: &[f64], lower: &[Vec<f64>]) -> Vec<f64> {
     let q = mu.len();
     let log_det: f64 = (0..q).map(|a| math::ln(lower[a][a])).sum();
     subject
@@ -792,7 +792,7 @@ fn log_weights(subject: &SubjectDraws, mu: &[f64], lower: &[Vec<f64>]) -> Vec<f6
 }
 
 /// `-ln((1/K) sum_k exp(ln w_k))` and the normalized weights.
-fn normalized(log_weights: &[f64]) -> (f64, Vec<f64>) {
+pub(crate) fn normalized(log_weights: &[f64]) -> (f64, Vec<f64>) {
     let k = log_weights.len() as f64;
     let largest = log_weights
         .iter()
@@ -870,6 +870,139 @@ pub struct IndividualObjective<'a> {
 }
 
 /// One subject's term with its gradient and Hessian in `x`.
+/// A subject's term in `y = (mu, c)`: `-ln p_hat`, the weighted mean `sum_k pi_k g_k` of the
+/// draws' gradients of `ln N(phi_k; mu, L(c) L(c)')` (the term's gradient is its negative), and
+/// the term's Hessian in `y`.
+pub(crate) struct GaussianTerm {
+    pub value: f64,
+    pub mean: Vec<f64>,
+    /// Empty unless asked for.
+    pub hessian: Vec<Vec<f64>>,
+}
+
+/// The term of `subject`'s draws under the Gaussian at `mu` with factor `lower`, whose free
+/// log-Cholesky coordinates are `entries`; no term where the draws do not cover it.
+pub(crate) fn gaussian_term(
+    subject: &SubjectDraws,
+    mu: &[f64],
+    lower: &[Vec<f64>],
+    entries: &[(usize, usize)],
+    rule: &DrawSupportRule,
+    need_hessian: bool,
+) -> std::result::Result<GaussianTerm, NoTerm> {
+    let q = mu.len();
+    let m = entries.len();
+    let d = q + m;
+    let log_weights = log_weights(subject, mu, lower);
+    let (value, weights) = normalized(&log_weights);
+    let ess = 1.0 / weights.iter().map(|w| w * w).sum::<f64>();
+    // A not-a-number effective sample size is no coverage either.
+    if ess.is_nan() || ess < rule.minimum_effective_sample_size {
+        return Err(NoTerm::Coverage);
+    }
+    // dL/dc_e has one entry, (a, b): `L_aa` on the diagonal, one off it. Then
+    // `B_e = L^-1 dL/dc_e = u_e e_b'`, with `u_e = rate_e L^-1 e_a`.
+    let columns_u: Vec<Vec<f64>> = (0..m)
+        .map(|e| {
+            let (a, b) = entries[e];
+            let mut unit = vec![0.0; q];
+            unit[a] = if a == b { lower[a][a] } else { 1.0 };
+            solve_lower(lower, &unit)
+        })
+        .collect();
+    let b_times = |e: usize, v: &[f64]| -> Vec<f64> {
+        let (_, b) = entries[e];
+        columns_u[e].iter().map(|c| c * v[b]).collect()
+    };
+    let mut mean = vec![0.0; d];
+    let mut outer = vec![vec![0.0; d]; d];
+    let mut curvature = vec![vec![0.0; d]; d];
+    for (k, phi) in subject.draws.iter().enumerate() {
+        let w = weights[k];
+        if w == 0.0 {
+            continue;
+        }
+        let e: Vec<f64> = (0..q).map(|a| phi[a] - mu[a]).collect();
+        let r = solve_lower(lower, &e);
+        // d ln N / d mu = L^-T r; d ln N / d c_e = r' B_e r - [e diagonal].
+        let s = solve_upper(lower, &r);
+        let br: Vec<Vec<f64>> = (0..m).map(|e| b_times(e, &r)).collect();
+        let mut g = s;
+        for e in 0..m {
+            let (a, b) = entries[e];
+            let diagonal = if a == b { 1.0 } else { 0.0 };
+            g.push(r.iter().zip(&br[e]).map(|(x, y)| x * y).sum::<f64>() - diagonal);
+        }
+        for a in 0..d {
+            mean[a] += w * g[a];
+        }
+        if !need_hessian {
+            continue;
+        }
+        for a in 0..d {
+            for b in 0..d {
+                outer[a][b] += w * g[a] * g[b];
+            }
+        }
+        // mu-c: d(L^-T r)/dc_l = -L^-T (B_l' + B_l) r.
+        for l in 0..m {
+            let (_, b) = entries[l];
+            let mut sum = br[l].clone();
+            sum[b] += columns_u[l].iter().zip(&r).map(|(x, y)| x * y).sum::<f64>();
+            let column = solve_upper(lower, &sum);
+            for t in 0..q {
+                curvature[t][q + l] -= w * column[t];
+                curvature[q + l][t] -= w * column[t];
+            }
+        }
+        // c-c: -(B_l r).(B_j r) - r'(B_l B_j + B_j B_l) r + [j = l diagonal] r' B_j r.
+        for j in 0..m {
+            for l in 0..m {
+                let first: f64 = br[l].iter().zip(&br[j]).map(|(x, y)| x * y).sum();
+                let blbj = b_times(l, &br[j]);
+                let bjbl = b_times(j, &br[l]);
+                let second: f64 = r
+                    .iter()
+                    .zip(blbj.iter().zip(&bjbl))
+                    .map(|(x, (y, z))| x * (y + z))
+                    .sum();
+                let mut value = -first - second;
+                if j == l && entries[j].0 == entries[j].1 {
+                    value += r.iter().zip(&br[j]).map(|(x, y)| x * y).sum::<f64>();
+                }
+                curvature[q + j][q + l] += w * value;
+            }
+        }
+    }
+    // mu-mu: -Omega^-1 at every draw, the weights summing to one.
+    if need_hessian {
+        for a in 0..q {
+            let mut unit = vec![0.0; q];
+            unit[a] = 1.0;
+            let column = solve_upper(lower, &solve_lower(lower, &unit));
+            for t in 0..q {
+                curvature[t][a] -= column[t];
+            }
+        }
+    }
+    let hessian = if need_hessian {
+        (0..d)
+            .map(|a| {
+                (0..d)
+                    .map(|b| -curvature[a][b] - (outer[a][b] - mean[a] * mean[b]))
+                    .collect()
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    Ok(GaussianTerm {
+        value,
+        mean,
+        hessian,
+    })
+}
+
 struct Term {
     value: f64,
     gradient: Vec<f64>,
@@ -877,7 +1010,7 @@ struct Term {
 }
 
 /// Why a subject has no term at `x`.
-enum NoTerm {
+pub(crate) enum NoTerm {
     /// Its draws no longer cover its integrand.
     Coverage,
     /// A draw's evaluation failed.
@@ -981,99 +1114,15 @@ impl<'a> IndividualObjective<'a> {
         }
         let mu = self.location(x, i, node);
         let lower = self.bank.omega.lower(q, &x[p + q..p + q + m]);
-        let log_weights = log_weights(subject, &mu, &lower);
-        let (value, weights) = normalized(&log_weights);
-        let ess = 1.0 / weights.iter().map(|w| w * w).sum::<f64>();
-        // A not-a-number effective sample size is no coverage either.
-        if ess.is_nan() || ess < self.rule.minimum_effective_sample_size {
-            return Err(NoTerm::Coverage);
-        }
-        // dL/dc_e has one entry, (a, b): `L_aa` on the diagonal, one off it. Then
-        // `B_e = L^-1 dL/dc_e = u_e e_b'`, with `u_e = rate_e L^-1 e_a`.
-        let entries = &self.bank.omega.entries;
-        let columns_u: Vec<Vec<f64>> = (0..m)
-            .map(|e| {
-                let (a, b) = entries[e];
-                let mut unit = vec![0.0; q];
-                unit[a] = if a == b { lower[a][a] } else { 1.0 };
-                solve_lower(&lower, &unit)
-            })
-            .collect();
-        let b_times = |e: usize, v: &[f64]| -> Vec<f64> {
-            let (_, b) = entries[e];
-            columns_u[e].iter().map(|c| c * v[b]).collect()
-        };
-        let mut mean = vec![0.0; d];
-        let mut outer = vec![vec![0.0; d]; d];
-        let mut curvature = vec![vec![0.0; d]; d];
-        for (k, phi) in subject.draws.iter().enumerate() {
-            let w = weights[k];
-            if w == 0.0 {
-                continue;
-            }
-            let e: Vec<f64> = (0..q).map(|a| phi[a] - mu[a]).collect();
-            let r = solve_lower(&lower, &e);
-            // d ln N / d mu = L^-T r; d ln N / d c_e = r' B_e r - [e diagonal].
-            let s = solve_upper(&lower, &r);
-            let br: Vec<Vec<f64>> = (0..m).map(|e| b_times(e, &r)).collect();
-            let mut g = s;
-            for e in 0..m {
-                let (a, b) = entries[e];
-                let diagonal = if a == b { 1.0 } else { 0.0 };
-                g.push(r.iter().zip(&br[e]).map(|(x, y)| x * y).sum::<f64>() - diagonal);
-            }
-            for a in 0..d {
-                mean[a] += w * g[a];
-            }
-            if !need_hessian {
-                continue;
-            }
-            for a in 0..d {
-                for b in 0..d {
-                    outer[a][b] += w * g[a] * g[b];
-                }
-            }
-            // mu-c: d(L^-T r)/dc_l = -L^-T (B_l' + B_l) r.
-            for l in 0..m {
-                let (_, b) = entries[l];
-                let mut sum = br[l].clone();
-                sum[b] += columns_u[l].iter().zip(&r).map(|(x, y)| x * y).sum::<f64>();
-                let column = solve_upper(&lower, &sum);
-                for t in 0..q {
-                    curvature[t][q + l] -= w * column[t];
-                    curvature[q + l][t] -= w * column[t];
-                }
-            }
-            // c-c: -(B_l r).(B_j r) - r'(B_l B_j + B_j B_l) r + [j = l diagonal] r' B_j r.
-            for j in 0..m {
-                for l in 0..m {
-                    let first: f64 = br[l].iter().zip(&br[j]).map(|(x, y)| x * y).sum();
-                    let blbj = b_times(l, &br[j]);
-                    let bjbl = b_times(j, &br[l]);
-                    let second: f64 = r
-                        .iter()
-                        .zip(blbj.iter().zip(&bjbl))
-                        .map(|(x, (y, z))| x * (y + z))
-                        .sum();
-                    let mut value = -first - second;
-                    if j == l && entries[j].0 == entries[j].1 {
-                        value += r.iter().zip(&br[j]).map(|(x, y)| x * y).sum::<f64>();
-                    }
-                    curvature[q + j][q + l] += w * value;
-                }
-            }
-        }
-        // mu-mu: -Omega^-1 at every draw, the weights summing to one.
-        if need_hessian {
-            for a in 0..q {
-                let mut unit = vec![0.0; q];
-                unit[a] = 1.0;
-                let column = solve_upper(&lower, &solve_lower(&lower, &unit));
-                for t in 0..q {
-                    curvature[t][a] -= column[t];
-                }
-            }
-        }
+        let term = gaussian_term(
+            subject,
+            &mu,
+            &lower,
+            &self.bank.omega.entries,
+            &self.rule,
+            need_hessian,
+        )?;
+        let (value, mean) = (term.value, term.mean);
         // M: y = (mu, c) from x; the columns move their axes, theta its own, c is c.
         let mut map = vec![vec![0.0; n]; d];
         for (j, column) in self.columns.iter().enumerate() {
@@ -1089,13 +1138,7 @@ impl<'a> IndividualObjective<'a> {
             .map(|j| -(0..d).map(|a| map[a][j] * mean[a]).sum::<f64>())
             .collect();
         let hessian = if need_hessian {
-            let hy: Vec<Vec<f64>> = (0..d)
-                .map(|a| {
-                    (0..d)
-                        .map(|b| -curvature[a][b] - (outer[a][b] - mean[a] * mean[b]))
-                        .collect()
-                })
-                .collect();
+            let hy = term.hessian;
             let hm: Vec<Vec<f64>> = (0..d)
                 .map(|a| {
                     (0..n)
@@ -1405,7 +1448,13 @@ impl IndividualObjective<'_> {
 
 /// A subject's weighted mean and covariance of its draws (the first proposal's covariance where
 /// the weighted one is not positive definite).
-fn moments(i: usize, subject: &SubjectDraws, k: f64, ess: f64, weights: &[f64]) -> TailSubject {
+pub(crate) fn moments(
+    i: usize,
+    subject: &SubjectDraws,
+    k: f64,
+    ess: f64,
+    weights: &[f64],
+) -> TailSubject {
     let q = subject.location.len();
     let mean: Vec<f64> = (0..q)
         .map(|a| {

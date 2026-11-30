@@ -728,6 +728,56 @@ covariates. Nothing is selected by default.
   coefficients, their covariance `(h X'X)^-1`, the Wald statistic, and the contrasts at the
   type-7 quantiles.
 
+### FREM on the bank
+
+`mantra postre frem` (request section `frem`, `mantra.postre-frem-bank/v1alpha1`,
+`crate::frem_bank`) is the full random-effects reading of the covariates on a draw bank, with no
+model refit. It is the bank counterpart of `mantra frem construct`, `fit` and `report`
+(`docs/frem.md`), and shares their arithmetic and report shape.
+
+- **Model.** Each subject's individual parameters and covariate coordinates are jointly Gaussian,
+  `(phi_i, z_i) ~ N((theta, mu_z), Sigma)`. The covariates are declared as for
+  `mantra frem construct` (an `identity` or `log` transform with its reference).
+- **Objective** (`ImportanceRecycledFremJointContinuous`). For subject `i` with observed
+  covariates `O`:
+  `-ln N(z_O; mu_O, Sigma_OO) - ln (1/K) sum_k a_k N(phi_k; m_i, V_O)`, with
+  `m_i = theta + B_O (z_i,O - mu_O)`, `B_O = Sigma_phi,O Sigma_OO^-1` and
+  `V_O = Sigma_phi,phi - B_O Sigma_O,phi`.
+  - The second term is the draw objective's subject term at the location `m_i` and covariance
+    `V_O`. The banked draws integrate the individual parameters out as they do for a covariate map.
+  - A missing covariate is left out of `O`. It is marginalized exactly, never imputed.
+  - The argument is `[theta; mu_z; c]`, `c` the joint factor's free log-Cholesky coordinates,
+    response rows first as in the native block.
+- **Derivatives.** `B_O` and `V_O` are `mantra_frem::coefficients::conditional_coefficients`, the
+  function the native report reads, evaluated on second-order duals once per missingness pattern.
+  Each subject's term is differentiated in `(m_i, c(V_O))` by the draw objective's closed forms
+  and carried through that map. Value, gradient and Hessian are exact.
+- **Fit.** By the trust region in the objective's Hessian. Where it leaves a subject's support
+  the fit is followed through redraws at the subject's posterior under the joint model there
+  (`follow_rounds`).
+- **Report.** In the native report's shape (`FremSubsetReport`): for no covariate, each alone, and
+  all, each effect's conditional coefficients, marginal and remaining variance and fraction
+  explained, with delta-method standard errors from the objective's Hessian. Also the joint
+  covariance, the covariate means and the missingness patterns.
+- **What it is not.** It is the joint observed-data likelihood by importance sampling, where the
+  native model reads `LaplaceContinuous`. It is never ranked against a response-only objective.
+  Categorical covariates are refused by name (the native general location model is not on the
+  bank yet). The standard errors carry neither the held parameters' uncertainty nor the
+  importance estimate's Monte Carlo error.
+- **Cost.** The duals have one derivative per coordinate, and the coordinates grow with the
+  square of the number of covariates (252 for three parameters and 18 covariates).
+
+The tests (`tests/frem_bank.rs`):
+- The gradient and Hessian are the value's derivatives, on complete data and with three
+  missingness patterns.
+- With no covariate on any subject, the objective is the draw objective of the base structure.
+- On complete data the coefficients given the covariate are the bank's full fixed-effects
+  model's (to `2e-4`), the covariate's mean and variance are its sample moments, and the joint
+  value is the two parts' sum.
+- Against the native model fitted under `LaplaceContinuous` (`frem_bank::native_frem`): the three
+  coefficients are -0.0372, -0.4531 and -0.0582 on the bank against -0.0372, -0.4547 and
+  -0.0592, each within 0.05 standard errors, and the standard errors agree within 5%.
+
 ## 8. Final refit
 
 Selected and prespecified alternative structures are written as packages by `add_covariate_term`.

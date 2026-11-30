@@ -172,6 +172,9 @@ DRAW_ARMS = [
     ("stepwise", "stepwise", None),
     ("lasso", "lasso", None),
     ("aalasso", "lasso", lambda r: r.update(lasso={"folds": 5, "fold_seed": 9, "weights": "adaptive_adjusted"})),
+    # The same weights under the draw LASSO's own rule (one-SE, no coefficient cutoff).
+    ("aalasso_one_se", "lasso", lambda r: r.update(lasso={"folds": 5, "fold_seed": 9, "rule": "one_se",
+                                                         "weights": "adaptive_adjusted", "coefficient_cutoff": 0.0})),
     ("scm_plus", "stepwise", lambda r: r["stepwise"].update(scm_plus={})),
     ("cossac_like", "search", lambda r: r.update(search={"method": "cossac_like", "seed": 318})),
     ("samba_like", "search", lambda r: r.update(search={"method": "samba_like", "seed": 318, "replicates": 10})),

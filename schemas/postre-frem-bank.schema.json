@@ -1,0 +1,524 @@
+{
+  "$defs": {
+    "FremBankCovariate": {
+      "additionalProperties": false,
+      "description": "One covariate as the bank read it.",
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "mean": {
+          "$ref": "#/$defs/FremEstimate",
+          "description": "The coordinate's estimated mean."
+        },
+        "observed": {
+          "description": "Subjects with a value.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reference": {
+          "format": "double",
+          "type": "number"
+        },
+        "transform": {
+          "description": "`identity` or `log`, and its reference.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "covariate",
+        "transform",
+        "reference",
+        "observed",
+        "mean"
+      ],
+      "type": "object"
+    },
+    "FremBankRequest": {
+      "additionalProperties": false,
+      "description": "FREM on the bank (`mantra postre frem`).",
+      "properties": {
+        "covariates": {
+          "description": "The modelled covariates, as `mantra frem construct` declares them.",
+          "items": {
+            "$ref": "#/$defs/FremCovariateRequest"
+          },
+          "type": "array"
+        },
+        "max_iterations": {
+          "default": 500,
+          "description": "The trust region's iteration budget.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "covariates"
+      ],
+      "type": "object"
+    },
+    "FremContrast": {
+      "additionalProperties": false,
+      "properties": {
+        "conditional_mean": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FremEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its conditional mean there: `theta exp(m + V/2)` under a log link."
+        },
+        "conditional_median": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FremEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The parameter's conditional median at `value`, the subset's other covariates at their\nmeans: `theta exp(m)` (log link) or `theta + m` (identity)."
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "ratio": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FremEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`exp(shift)` under a log link: the ratio of the parameter's conditional median, and of its\nconditional mean, between `value` and the reference."
+        },
+        "shift": {
+          "$ref": "#/$defs/FremEstimate",
+          "description": "`B_S,k h(value)`: the shift of the response effect's conditional mean from the covariate's\nreference to `value`, the subset's other covariates held."
+        },
+        "value": {
+          "description": "In the covariate's declared unit.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "covariate",
+        "value",
+        "shift"
+      ],
+      "type": "object"
+    },
+    "FremCovariateRequest": {
+      "additionalProperties": false,
+      "description": "One modelled covariate.",
+      "properties": {
+        "covariate": {
+          "description": "The event document's time-invariant numeric covariate.",
+          "type": "string"
+        },
+        "effect": {
+          "description": "The random-effect id of its coordinate; omitted, `Z_<covariate>`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mean": {
+          "description": "The id of its mean parameter; omitted, `MU_<covariate>`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "transform": {
+          "$ref": "#/$defs/FremTransform",
+          "description": "The fixed transform and its reference, `z = c - reference` or `z = ln(c / reference)`."
+        },
+        "unit": {
+          "description": "The unit `c` and the reference are read in; omitted, the unit the events record it in.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "covariate",
+        "transform"
+      ],
+      "type": "object"
+    },
+    "FremEffectReport": {
+      "additionalProperties": false,
+      "properties": {
+        "coefficients": {
+          "description": "`B_S` row of this effect, one per covariate of the subset, per unit of its coordinate.",
+          "items": {
+            "$ref": "#/$defs/FremEstimate"
+          },
+          "type": "array"
+        },
+        "contrasts": {
+          "items": {
+            "$ref": "#/$defs/FremContrast"
+          },
+          "type": "array"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "fraction_explained": {
+          "$ref": "#/$defs/FremEstimate",
+          "description": "`1 - V_S,rr / Omega_rr`."
+        },
+        "link": {
+          "$ref": "#/$defs/FremParameterLink"
+        },
+        "marginal_variance": {
+          "$ref": "#/$defs/FremEstimate",
+          "description": "`Omega_rr`, the effect's marginal variance."
+        },
+        "remaining_variance": {
+          "$ref": "#/$defs/FremEstimate",
+          "description": "`V_S,rr`, its variance given the subset."
+        }
+      },
+      "required": [
+        "effect",
+        "link",
+        "coefficients",
+        "marginal_variance",
+        "remaining_variance",
+        "fraction_explained",
+        "contrasts"
+      ],
+      "type": "object"
+    },
+    "FremEstimate": {
+      "additionalProperties": false,
+      "description": "One estimated quantity.",
+      "properties": {
+        "draw_quantiles": {
+          "description": "The quantity's quantiles over the uncertainty report's successful draws, at the request's\nprobabilities; absent without draws.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "estimate": {
+          "format": "double",
+          "type": "number"
+        },
+        "standard_error": {
+          "description": "Delta method on the fit's coordinate covariance; absent without one.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "estimate"
+      ],
+      "type": "object"
+    },
+    "FremParameterLink": {
+      "description": "How a response effect enters its individual parameter, as far as the report recognizes it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`parameter = theta * exp(eta)`.",
+          "properties": {
+            "individual": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "log",
+              "type": "string"
+            },
+            "theta": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "individual",
+            "theta"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`parameter = theta + eta`.",
+          "properties": {
+            "individual": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            },
+            "theta": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "individual",
+            "theta"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Not a mapping the report back-transforms through: the random-effect scale only.",
+          "properties": {
+            "kind": {
+              "const": "unrecognized",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FremSubsetReport": {
+      "additionalProperties": false,
+      "properties": {
+        "effects": {
+          "items": {
+            "$ref": "#/$defs/FremEffectReport"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "description": "`none`, `marginal` (one covariate alone), `all`, or `requested`.",
+          "type": "string"
+        },
+        "remaining_covariance": {
+          "description": "`V_S` over every response effect.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "subset": {
+          "description": "The covariates conditioned on, in the model's order: every number of this subset is\nconditional on these together.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "subset",
+        "kind",
+        "effects",
+        "remaining_covariance"
+      ],
+      "type": "object"
+    },
+    "FremTransform": {
+      "description": "The fixed map from a covariate value to its Gaussian coordinate. Never fitted.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`z = c - reference`.",
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln(c / reference)`; requires `c > 0`.",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "reference"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RedrawRound": {
+      "additionalProperties": false,
+      "description": "One redraw round a draw-bank backend ran before a method's report: the subjects redrawn and\nthe bank it made.",
+      "properties": {
+        "bank_digest": {
+          "type": "string"
+        },
+        "round": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "round",
+        "subjects",
+        "bank_digest"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.postre-frem-bank/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bank_digest": {
+      "type": "string"
+    },
+    "covariates": {
+      "items": {
+        "$ref": "#/$defs/FremBankCovariate"
+      },
+      "type": "array"
+    },
+    "joint_covariance": {
+      "items": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "joint_labels": {
+      "description": "The response effects, in the bank's order, then the covariates.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "locations": {
+      "description": "The response locations' estimates.",
+      "items": {
+        "$ref": "#/$defs/FremEstimate"
+      },
+      "type": "array"
+    },
+    "maturity": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "objective": {
+      "type": "string"
+    },
+    "patterns": {
+      "description": "The missingness patterns and how many subjects have each.",
+      "items": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        ],
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "redraws": {
+      "items": {
+        "$ref": "#/$defs/RedrawRound"
+      },
+      "type": "array"
+    },
+    "request": {
+      "$ref": "#/$defs/FremBankRequest"
+    },
+    "schema_version": {
+      "const": "mantra.postre-frem-bank/v1alpha1"
+    },
+    "stop": {
+      "type": "string"
+    },
+    "subsets": {
+      "description": "No covariate, each alone, and all, in the native report's shape.",
+      "items": {
+        "$ref": "#/$defs/FremSubsetReport"
+      },
+      "type": "array"
+    },
+    "value": {
+      "description": "The joint objective at its fit, and the trust region's stop.",
+      "format": "double",
+      "type": "number"
+    }
+  },
+  "required": [
+    "schema_version",
+    "maturity",
+    "bank_digest",
+    "objective",
+    "request",
+    "value",
+    "stop",
+    "covariates",
+    "joint_labels",
+    "joint_covariance",
+    "locations",
+    "subsets",
+    "patterns",
+    "note"
+  ],
+  "title": "MANTRA PostRe FREM on the draw bank (research)",
+  "type": "object"
+}

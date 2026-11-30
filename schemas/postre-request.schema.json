@@ -605,6 +605,113 @@
         }
       ]
     },
+    "FremBankRequest": {
+      "additionalProperties": false,
+      "description": "FREM on the bank (`mantra postre frem`).",
+      "properties": {
+        "covariates": {
+          "description": "The modelled covariates, as `mantra frem construct` declares them.",
+          "items": {
+            "$ref": "#/$defs/FremCovariateRequest"
+          },
+          "type": "array"
+        },
+        "max_iterations": {
+          "default": 500,
+          "description": "The trust region's iteration budget.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "covariates"
+      ],
+      "type": "object"
+    },
+    "FremCovariateRequest": {
+      "additionalProperties": false,
+      "description": "One modelled covariate.",
+      "properties": {
+        "covariate": {
+          "description": "The event document's time-invariant numeric covariate.",
+          "type": "string"
+        },
+        "effect": {
+          "description": "The random-effect id of its coordinate; omitted, `Z_<covariate>`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mean": {
+          "description": "The id of its mean parameter; omitted, `MU_<covariate>`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "transform": {
+          "$ref": "#/$defs/FremTransform",
+          "description": "The fixed transform and its reference, `z = c - reference` or `z = ln(c / reference)`."
+        },
+        "unit": {
+          "description": "The unit `c` and the reference are read in; omitted, the unit the events record it in.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "covariate",
+        "transform"
+      ],
+      "type": "object"
+    },
+    "FremTransform": {
+      "description": "The fixed map from a covariate value to its Gaussian coordinate. Never fitted.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`z = c - reference`.",
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln(c / reference)`; requires `c > 0`.",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "reference"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "FullModelRequest": {
       "additionalProperties": false,
       "description": "The full model's reading (`mantra postre full-model`).",
@@ -1755,6 +1862,17 @@
         }
       ],
       "description": "The covariate–parameter groups (`mantra postre select`)."
+    },
+    "frem": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FremBankRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "FREM on a draw bank (`mantra postre frem`)."
     },
     "full_model": {
       "anyOf": [

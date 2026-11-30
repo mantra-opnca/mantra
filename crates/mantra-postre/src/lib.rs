@@ -14,6 +14,7 @@ pub mod augment;
 pub mod bank;
 pub mod candidates;
 pub mod follow;
+pub mod frem_bank;
 pub mod full_model;
 pub mod individual;
 pub mod methods;

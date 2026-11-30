@@ -2951,6 +2951,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "postre-frem-bank.schema.json",
+            contract_schema::<mantra_api::postre::frem_bank::FremBankReport>(
+                mantra_api::postre::frem_bank::POSTRE_FREM_BANK_SCHEMA,
+                "MANTRA PostRe FREM on the draw bank (research)",
+            )?,
+        ),
+        (
             "covariate-search.schema.json",
             contract_schema::<mantra_api::screening::covariate_search::search::CovariateSearchReport>(
                 mantra_api::screening::covariate_search::search::COVARIATE_SEARCH_SCHEMA,

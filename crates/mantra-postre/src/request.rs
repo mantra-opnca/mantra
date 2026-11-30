@@ -66,6 +66,9 @@ pub struct PostreRequest {
     /// The full model read as an effect-size estimator (`mantra postre full-model`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub full_model: Option<crate::full_model::FullModelRequest>,
+    /// FREM on a draw bank (`mantra postre frem`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frem: Option<crate::frem_bank::FremBankRequest>,
     /// A sample-based search on a draw bank, by `method` (`mantra postre search`): COSSAC-like or
     /// SAMBA-like selection.
     #[serde(default, skip_serializing_if = "Option::is_none")]
