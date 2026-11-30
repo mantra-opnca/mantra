@@ -1,5 +1,60 @@
 {
   "$defs": {
+    "AalassoRecord": {
+      "additionalProperties": false,
+      "description": "What AALASSO (or ALASSO) read before its path.",
+      "properties": {
+        "full_fit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StructureFit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "AALASSO: the full model's unpenalized fit on every subject."
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/GroupWeight"
+          },
+          "type": "array"
+        },
+        "initial_coefficients": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "initial_lambda": {
+          "description": "ALASSO: the penalty its first LASSO chose, and that solution's coefficients.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "method": {
+          "description": "`draw AALASSO` or `draw ALASSO`.",
+          "type": "string"
+        },
+        "standard_errors": {
+          "description": "AALASSO: each full-model coefficient's standard error, from the objective's Hessian there.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "method",
+        "groups"
+      ],
+      "type": "object"
+    },
     "CoefficientScale": {
       "description": "The unit a reference arm's prior scales are declared in: per unit of each coefficient's function\n(the default), or per standard deviation of its column over the bank's subjects, so that a prior\nmeans the same for a covariate recorded in mL/min as for one in mg/dL. The columns are covariate\nvalues only, never an outcome.",
       "enum": [
@@ -7,6 +62,42 @@
         "per_column_sd"
       ],
       "type": "string"
+    },
+    "GroupWeight": {
+      "additionalProperties": false,
+      "description": "One penalized group's weight.",
+      "properties": {
+        "df": {
+          "description": "The group's columns.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "group": {
+          "type": "string"
+        },
+        "wald": {
+          "description": "AALASSO: `b_g' C_gg^-1 b_g` at the full fit.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "weight": {
+          "description": "None where ALASSO's first LASSO left the group out: it stays out.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "group",
+        "df"
+      ],
+      "type": "object"
     },
     "LambdaRule": {
       "description": "How the LASSO's penalty is chosen from its cross-validated scores.",
@@ -182,12 +273,36 @@
         "rule": {
           "$ref": "#/$defs/LambdaRule",
           "default": "one_se"
+        },
+        "weights": {
+          "$ref": "#/$defs/LassoWeights",
+          "description": "The groups' weights: `group_size` (the group LASSO), or `adaptive_adjusted` (AALASSO) and\n`adaptive` (ALASSO), which `crate::aalasso` computes from the full model's fit."
         }
       },
       "required": [
         "fold_seed"
       ],
       "type": "object"
+    },
+    "LassoWeights": {
+      "description": "The weights a LASSO request's groups are penalized with.",
+      "oneOf": [
+        {
+          "const": "group_size",
+          "description": "The group LASSO: `sqrt(p_g)`.",
+          "type": "string"
+        },
+        {
+          "const": "adaptive",
+          "description": "ALASSO: the full model's estimate.",
+          "type": "string"
+        },
+        {
+          "const": "adaptive_adjusted",
+          "description": "AALASSO: the full model's estimate against its standard error.",
+          "type": "string"
+        }
+      ]
     },
     "ParetoCheck": {
       "additionalProperties": false,
@@ -290,6 +405,52 @@
       ],
       "type": "object"
     },
+    "StructureFit": {
+      "additionalProperties": false,
+      "description": "One structure's fit by a backend: its coefficients on the backend's objective, with no prior.",
+      "properties": {
+        "coefficients": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "pareto": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParetoCheck"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "On a draw bank, each subject's Pareto `k` at the fit."
+        },
+        "shared": {
+          "description": "The nuisance coordinates the backend re-estimates with the coefficients (a bank's shared\naxes, locations and Omega; an exact fit's every other parameter).",
+          "items": {
+            "$ref": "#/$defs/SharedValue"
+          },
+          "type": "array"
+        },
+        "stop": {
+          "description": "The optimizer's stop, and the Newton decrement where it named another stop than\nconvergence.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The backend's objective at the coefficients and nuisance coordinates.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coefficients",
+        "value",
+        "stop"
+      ],
+      "type": "object"
+    },
     "TailSubject": {
       "additionalProperties": false,
       "description": "A subject whose Pareto `k` at a fitted point is above the bank's threshold, with its\nimportance-weighted posterior moments there: where a redraw centres its proposal.",
@@ -344,6 +505,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "aalasso": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AalassoRecord"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Under AALASSO or ALASSO weights: the full model's fit and the weights it gave."
+    },
     "bank_digest": {
       "type": "string"
     },

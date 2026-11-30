@@ -163,3 +163,129 @@ fn the_recycled_lasso_meets_its_optimality_conditions_and_keeps_the_declared_gro
         serde_json::to_string(&eight).unwrap()
     );
 }
+
+/// Draw AALASSO's weights and solutions on the quadratic bank, where both are closed forms: the
+/// full model's coefficients on an axis are least squares, their covariance is `(h X'X)^-1`, and
+/// a one-column group's weight is `SE / |b|`. The path then meets the group LASSO's conditions
+/// with those weights in place of one, and the group LASSO's own report does not move.
+#[test]
+fn aalasso_weighs_each_group_by_its_full_model_standard_error_over_its_estimate() {
+    let (bank, prepared) = prepare_on(Some(1));
+    let request = request();
+    let plain = request.lasso.clone().unwrap();
+    let mut adjusted = plain.clone();
+    adjusted.weights = mantra_postre::aalasso::LassoWeights::AdaptiveAdjusted;
+    let report = lasso(&bank, &prepared, &adjusted, Some(1)).unwrap();
+    assert!(report.failure.is_none(), "{:?}", report.failure);
+    let record = report
+        .aalasso
+        .as_ref()
+        .expect("AALASSO records its weights");
+    assert_eq!(record.method, "draw AALASSO");
+    // CL axis: columns WT and AGE, curvature 400; V axis: column WT, curvature 40.
+    let dictionary = &prepared.dictionary;
+    let column = |id: &str| -> Vec<f64> {
+        let g = dictionary.groups.iter().position(|g| g.id == id).unwrap();
+        dictionary.groups[g].forms[0]
+            .columns
+            .iter()
+            .map(|c| c[0])
+            .collect()
+    };
+    let (wt, age) = (column("CL_i~WT"), column("CL_i~AGE"));
+    let r: Vec<f64> = (0..wt.len())
+        .map(|i| support::BETA_WT * mantra_types::math::ln(support::covariates(i).0 / 70.0))
+        .collect();
+    let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
+    let (a, b, c) = (dot(&wt, &wt), dot(&wt, &age), dot(&age, &age));
+    let det = a * c - b * b;
+    let (xr, yr) = (dot(&wt, &r), dot(&age, &r));
+    let estimates = [(c * xr - b * yr) / det, (a * yr - b * xr) / det];
+    let errors = [(c / det / 400.0).sqrt(), (a / det / 400.0).sqrt()];
+    for (k, id) in ["CL_i~WT", "CL_i~AGE"].iter().enumerate() {
+        let group = record.groups.iter().find(|g| &g.group == id).unwrap();
+        // The bank carries no age effect: its estimate is rounding, and so is its weight.
+        if k == 0 {
+            let expected = errors[k] / estimates[k].abs();
+            let weight = group.weight.unwrap();
+            assert!(
+                (weight - expected).abs() < 1e-5 * expected,
+                "{id}: {weight} against {expected}"
+            );
+        }
+        assert!((record.standard_errors[k] - errors[k]).abs() < 1e-6 * errors[k]);
+    }
+    // The true group is penalized least, by orders of magnitude.
+    let weight = |id: &str| {
+        let group = record.groups.iter().find(|g| g.group == id).unwrap();
+        group.weight.unwrap()
+    };
+    assert!(weight("CL_i~WT") * 10.0 < weight("CL_i~AGE"));
+    assert!(weight("CL_i~WT") * 10.0 < weight("V_i~WT"));
+    assert_eq!(report.selected_groups, vec!["CL_i~WT".to_string()]);
+    // The conditions under the weights, in standardized coordinates.
+    let full = dictionary.full();
+    let recycled = Recycled::new(
+        dictionary,
+        prepared.surfaces.as_ref().unwrap(),
+        prepared.support.as_ref().unwrap(),
+        &prepared.anchor,
+        &full,
+        prepared.order,
+    );
+    for entry in &report.path {
+        let point = entry.point.as_ref().expect("every penalty has a fit");
+        let at = recycled.evaluate(&point.coefficients).unwrap();
+        for (k, unit) in report.units.iter().enumerate() {
+            let bound = entry.lambda * record.groups[k].weight.unwrap();
+            let g = at.gradient[k] / unit;
+            let gamma = point.coefficients[k] * unit;
+            if gamma == 0.0 {
+                assert!(g.abs() <= bound * (1.0 + 1e-6), "{k}: {g} > {bound}");
+            } else {
+                let residual = g + bound * gamma.signum();
+                assert!(residual.abs() <= 1e-5 * bound.max(1.0), "{k}: {residual}");
+            }
+        }
+    }
+    // The same report at eight threads; and the group LASSO's report carries nothing of this.
+    let (bank8, prepared8) = prepare_on(Some(8));
+    let eight = lasso(&bank8, &prepared8, &adjusted, Some(8)).unwrap();
+    assert_eq!(
+        serde_json::to_string(&report).unwrap(),
+        serde_json::to_string(&eight).unwrap()
+    );
+    let group_lasso =
+        serde_json::to_value(lasso(&bank, &prepared, &plain, Some(1)).unwrap()).unwrap();
+    assert!(group_lasso.get("aalasso").is_none());
+    assert!(group_lasso["request"].get("weights").is_none());
+    // ALASSO reads its first LASSO's solution: a group that LASSO kept is weighted by one over
+    // its standardized coefficient there, and a group it left out stays out at every penalty.
+    let mut adaptive = plain.clone();
+    adaptive.weights = mantra_postre::aalasso::LassoWeights::Adaptive;
+    let alasso = lasso(&bank, &prepared, &adaptive, Some(1)).unwrap();
+    let first = lasso(&bank, &prepared, &plain, Some(1)).unwrap();
+    let chosen = first
+        .path
+        .iter()
+        .find(|entry| Some(entry.lambda) == first.lambda_chosen)
+        .and_then(|entry| entry.point.as_ref())
+        .unwrap();
+    let alasso_record = alasso.aalasso.as_ref().unwrap();
+    assert_eq!(alasso_record.method, "draw ALASSO");
+    assert_eq!(alasso_record.initial_lambda, first.lambda_chosen);
+    for (k, group) in alasso_record.groups.iter().enumerate() {
+        let gamma = alasso.units[k] * chosen.coefficients[k];
+        match group.weight {
+            Some(weight) => assert!((weight - 1.0 / gamma.abs()).abs() < 1e-9 / gamma.abs()),
+            None => {
+                assert_eq!(gamma, 0.0);
+                for entry in &alasso.path {
+                    assert_eq!(entry.point.as_ref().unwrap().coefficients[k], 0.0);
+                }
+            }
+        }
+    }
+    assert!(alasso_record.groups.iter().any(|g| g.weight.is_none()));
+    assert_eq!(alasso.selected_groups, vec!["CL_i~WT".to_string()]);
+}

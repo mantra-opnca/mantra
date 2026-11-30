@@ -119,6 +119,15 @@ pub(crate) fn is_default_redraw_rounds(rounds: &usize) -> bool {
     *rounds == default_redraw_rounds()
 }
 
+/// The rounds a fit that leaves support may be followed for (`importance_draws.follow_rounds`).
+pub fn default_follow_rounds() -> usize {
+    8
+}
+
+pub(crate) fn is_default_follow_rounds(rounds: &usize) -> bool {
+    *rounds == default_follow_rounds()
+}
+
 pub use mantra_screening::covariate_search::fitter::{ParetoCheck, TailSubject};
 
 /// Omega's free log-Cholesky chart over the effects.
@@ -1300,43 +1309,7 @@ impl<'a> IndividualObjective<'a> {
                 }
             }
             let (k, ess, weights) = worst.expect("a subject has a node");
-            let tail = (k > threshold).then(|| {
-                let mean: Vec<f64> = (0..q)
-                    .map(|a| {
-                        weights
-                            .iter()
-                            .zip(&subject.draws)
-                            .map(|(w, phi)| w * phi[a])
-                            .sum()
-                    })
-                    .collect();
-                let weighted: Vec<Vec<f64>> = (0..q)
-                    .map(|a| {
-                        (0..q)
-                            .map(|b| {
-                                weights
-                                    .iter()
-                                    .zip(&subject.draws)
-                                    .map(|(w, phi)| w * (phi[a] - mean[a]) * (phi[b] - mean[b]))
-                                    .sum()
-                            })
-                            .collect()
-                    })
-                    .collect();
-                let covariance = if mantra_model::cholesky(&weighted).is_ok() {
-                    weighted
-                } else {
-                    subject.covariance.clone()
-                };
-                TailSubject {
-                    index: i,
-                    subject: subject.subject.clone(),
-                    pareto_k: k,
-                    effective_sample_size: ess,
-                    mean,
-                    covariance,
-                }
-            });
+            let tail = (k > threshold).then(|| moments(i, subject, k, ess, &weights));
             (k, ess, tail)
         });
         let largest = per_subject
@@ -1353,6 +1326,73 @@ impl<'a> IndividualObjective<'a> {
             smallest_effective_sample_size: smallest.is_finite().then_some(smallest),
             over: per_subject.into_iter().filter_map(|(_, _, t)| t).collect(),
         }
+    }
+}
+
+impl IndividualObjective<'_> {
+    /// The named subjects' importance-weighted posterior moments of their individual parameters
+    /// at `x` (at the node with the largest Pareto `k` for a subject averaged over nodes): where
+    /// a redraw centres its proposal.
+    pub fn posterior_of(&self, x: &[f64], subjects: &[usize]) -> Vec<TailSubject> {
+        let (p, q, m) = (self.columns.len(), self.q(), self.m());
+        let lower = self.bank.omega.lower(q, &x[p + q..p + q + m]);
+        mantra_exec::map(mantra_exec::Axis::Subject, subjects, |&i| {
+            let subject = &self.bank.subjects[i];
+            let mut worst: Option<(f64, f64, Vec<f64>)> = None;
+            for (_, node) in self.dictionary.nodes_for(&self.columns, i) {
+                let mu = self.location(x, i, node);
+                let log_weights = log_weights(subject, &mu, &lower);
+                let (_, weights) = normalized(&log_weights);
+                let ess = 1.0 / weights.iter().map(|w| w * w).sum::<f64>();
+                let k = pareto_k_hat(&log_weights).unwrap_or(f64::NEG_INFINITY);
+                if worst.as_ref().is_none_or(|(wk, _, _)| k > *wk) {
+                    worst = Some((k, ess, weights));
+                }
+            }
+            let (k, ess, weights) = worst.expect("a subject has a node");
+            moments(i, subject, k, ess, &weights)
+        })
+    }
+}
+
+/// A subject's weighted mean and covariance of its draws (the first proposal's covariance where
+/// the weighted one is not positive definite).
+fn moments(i: usize, subject: &SubjectDraws, k: f64, ess: f64, weights: &[f64]) -> TailSubject {
+    let q = subject.location.len();
+    let mean: Vec<f64> = (0..q)
+        .map(|a| {
+            weights
+                .iter()
+                .zip(&subject.draws)
+                .map(|(w, phi)| w * phi[a])
+                .sum()
+        })
+        .collect();
+    let weighted: Vec<Vec<f64>> = (0..q)
+        .map(|a| {
+            (0..q)
+                .map(|b| {
+                    weights
+                        .iter()
+                        .zip(&subject.draws)
+                        .map(|(w, phi)| w * (phi[a] - mean[a]) * (phi[b] - mean[b]))
+                        .sum()
+                })
+                .collect()
+        })
+        .collect();
+    let covariance = if mantra_model::cholesky(&weighted).is_ok() {
+        weighted
+    } else {
+        subject.covariance.clone()
+    };
+    TailSubject {
+        index: i,
+        subject: subject.subject.clone(),
+        pareto_k: k,
+        effective_sample_size: ess,
+        mean,
+        covariance,
     }
 }
 

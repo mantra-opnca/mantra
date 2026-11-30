@@ -234,6 +234,14 @@ pub enum BankDesign {
             skip_serializing_if = "crate::individual::is_default_redraw_rounds"
         )]
         redraw_rounds: usize,
+        /// How many rounds a fit that leaves support may be followed for: where it stops, the
+        /// subjects that blocked it are redrawn at their posteriors there and the fit continues
+        /// (`crate::follow`; 0: never). Read by the methods that fit the full model.
+        #[serde(
+            default = "crate::individual::default_follow_rounds",
+            skip_serializing_if = "crate::individual::is_default_follow_rounds"
+        )]
+        follow_rounds: usize,
     },
 }
 
@@ -331,6 +339,14 @@ impl BankRequest {
     pub fn redraw_rounds(&self) -> usize {
         match self.design {
             BankDesign::ImportanceDraws { redraw_rounds, .. } => redraw_rounds,
+            _ => 0,
+        }
+    }
+
+    /// The rounds a fit leaving support may be followed for; zero for any other design.
+    pub fn follow_rounds(&self) -> usize {
+        match self.design {
+            BankDesign::ImportanceDraws { follow_rounds, .. } => follow_rounds,
             _ => 0,
         }
     }

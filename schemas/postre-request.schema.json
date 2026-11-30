@@ -203,6 +203,12 @@
               "minimum": 0,
               "type": "integer"
             },
+            "follow_rounds": {
+              "description": "How many rounds a fit that leaves support may be followed for: where it stops, the\nsubjects that blocked it are redrawn at their posteriors there and the fit continues\n(`crate::follow`; 0: never). Read by the methods that fit the full model.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
             "kind": {
               "const": "importance_draws",
               "type": "string"
@@ -724,12 +730,36 @@
         "rule": {
           "$ref": "#/$defs/LambdaRule",
           "default": "one_se"
+        },
+        "weights": {
+          "$ref": "#/$defs/LassoWeights",
+          "description": "The groups' weights: `group_size` (the group LASSO), or `adaptive_adjusted` (AALASSO) and\n`adaptive` (ALASSO), which `crate::aalasso` computes from the full model's fit."
         }
       },
       "required": [
         "fold_seed"
       ],
       "type": "object"
+    },
+    "LassoWeights": {
+      "description": "The weights a LASSO request's groups are penalized with.",
+      "oneOf": [
+        {
+          "const": "group_size",
+          "description": "The group LASSO: `sqrt(p_g)`.",
+          "type": "string"
+        },
+        {
+          "const": "adaptive",
+          "description": "ALASSO: the full model's estimate.",
+          "type": "string"
+        },
+        {
+          "const": "adaptive_adjusted",
+          "description": "AALASSO: the full model's estimate against its standard error.",
+          "type": "string"
+        }
+      ]
     },
     "MissingCovariates": {
       "description": "How a covariate value a subject lacks is treated.",

@@ -291,6 +291,12 @@
               "minimum": 0,
               "type": "integer"
             },
+            "follow_rounds": {
+              "description": "How many rounds a fit that leaves support may be followed for: where it stops, the\nsubjects that blocked it are redrawn at their posteriors there and the fit continues\n(`crate::follow`; 0: never). Read by the methods that fit the full model.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
             "kind": {
               "const": "importance_draws",
               "type": "string"

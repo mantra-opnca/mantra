@@ -334,6 +334,21 @@ points has Omega held. The draw bank (`design: importance_draws`, `mantra.postre
   - The method then runs again on the redrawn bank, for up to `redraw_rounds` rounds (default 1).
     Its report lists the rounds and any subject still above the threshold (`tails`).
   - Within a round every candidate reads the same draws.
+- **Following a fit** (`crate::follow`, `follow_rounds`, default 8). A structure with many
+  coefficients, the full model above all, moves subjects' locations to where the draws made at the
+  base modes no longer cover their posteriors. A trial point at which a subject's effective sample
+  size falls below the rule is refused, and the trust region stops short of a stationary point.
+  - Where the fit stops, the subjects whose support its refused trials left are redrawn at their
+    weighted posteriors at that point, with every subject whose effective sample size there is
+    below four times the rule's minimum. The fit then continues from where it stopped.
+  - The redraws are the tails' redraws: `K` more draws on a new keyed stream, every draw of the
+    subject reweighted against the balance-heuristic mixture.
+  - Each round is recorded with the method's other redraw rounds. A fit still not stationary after
+    `follow_rounds` rounds, or one that stops with no subject near the rule (a Hessian that is not
+    positive definite there), is a named failure.
+  - On PMX-CovEval phase 1 the 54-group full model had no fit on the banks as drawn (each of
+    covm_2, covm_3 and covm_4 stopped with the radius collapsed). Followed, covm_3's fitted after
+    four rounds of 1 to 5 subjects.
 - **The bank's checks** compare the importance estimate at the base fit with the Laplace objective.
   The two are different estimands, and the difference is reported, not failed. A failed draw, or a
   Pareto `k` above the threshold at the base fit, fails the check.
@@ -625,9 +640,32 @@ Each reads only the request's `candidates` and `surface` sections, plus its own 
     error of its paired difference from the lowest. `min` takes the lowest.
   - The coefficients are shrunk, so the selected structure is refitted for its estimates.
 
+- **Draw AALASSO** (`crate::aalasso`; request `lasso.weights: adaptive_adjusted`, the report's
+  `aalasso` section). The adjusted adaptive LASSO of Haem et al. (2017), as PsN's
+  `lasso -adjusted` runs it. It is a method of its own beside the group LASSO: it calls the
+  LASSO's path, cross-validation and rule with other group weights, and changes none of them.
+  - The full model, every group at its richest form, is fitted on every subject with no penalty.
+    On a draw bank that fit is followed (section 5b, "Following a fit").
+  - A group's weight is `sqrt(p_g) / sqrt(b_g' C_gg^-1 b_g)`, with `C` the coefficients' covariance
+    from the objective's Hessian at the full fit. For one column this is the paper's
+    `SE(b) / |b|` (its equation 11). The group form is MANTRA's: one over the root of the group's
+    Wald statistic per column, which does not depend on the columns' units.
+  - As in PsN, the weights are computed once, on every subject, and held in every fold.
+  - A full model with no stationary fit in support, or whose Hessian there is not positive
+    definite, gives no weights. The method is then refused by name; no ridge is added.
+  - The paper's evidence is prediction error in small data sets (20 to 120 subjects, covariates on
+    CL only); it reports no notable difference between LASSO variants in large ones.
+- **Draw ALASSO** (`lasso.weights: adaptive`). The same paper's adaptive LASSO, as PsN's
+  `lasso -adaptive`: the group LASSO runs first with its own cross-validation, a group's weight
+  is `sqrt(p_g) / ||u_g b_g||` at the solution it chose, and a group it left out stays out. It
+  needs no full-model fit.
+- The exact counterparts, a LASSO and an AALASSO on the production objective, are in
+  `mantra-fit` (section "Exact LASSO").
+
 Neither change in the recycled objective is a likelihood-ratio test of the exact likelihood, and no
-selected structure carries a post-selection p-value. Omega and Sigma are held at the base fit, as
-in every recycled objective.
+selected structure carries a post-selection p-value. On a marginal bank Omega and Sigma are held at
+the base fit. On a draw bank every location and Omega are re-estimated in each fit, unpenalized,
+and residual parameters and fixed effects with no random effect are held.
 
 The tests:
 - The stepwise fit and its decrease match the closed-form least-squares slope on a bank of exact
@@ -635,6 +673,12 @@ The tests:
 - Every LASSO solution meets the group LASSO's optimality conditions.
 - The proximal Newton direction reproduces the closed-form group soft threshold.
 - Both reports are byte-identical at one and eight threads.
+- AALASSO's weight for an informed group equals the closed-form `SE / |b|` on the quadratic bank,
+  its path meets the group LASSO's conditions under those weights, and the group LASSO's own
+  report carries nothing of it. ALASSO's weights are its first LASSO's solution, and a group that
+  LASSO left out is at zero on the whole path.
+- A full model whose fit leaves support has no fit on the bank as drawn and has one once followed;
+  the followed bank and fit are the same at one and eight threads.
 
 ## 8. Final refit
 

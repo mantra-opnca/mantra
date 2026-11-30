@@ -88,7 +88,8 @@ pub enum PostreCommand {
     /// backward elimination of the request's candidate groups by the change in twice the recycled
     /// objective at the request's `stepwise` chi-square thresholds (default 0.05 and 0.01), each
     /// structure's coefficients fitted on the surfaces with no model refit. Not a likelihood-ratio
-    /// test of the exact likelihood; no post-selection p-value; Omega and Sigma held at the fit.
+    /// test of the exact likelihood; no post-selection p-value. A marginal bank holds Omega and
+    /// Sigma at the fit; a draw bank re-estimates every location and Omega in each structure's fit.
     Stepwise {
         #[command(flatten)]
         runtime: RuntimePolicyArgs,
@@ -107,7 +108,10 @@ pub enum PostreCommand {
     /// plus a group penalty on every candidate group's standardized coefficients over the
     /// request's `lasso` grid, the penalty chosen by subject-fold cross-validation of the held-out
     /// recycled score (its minimum, or the largest within the paired-difference standard error of
-    /// it), with no model refit. No post-selection p-value; Omega and Sigma held at the fit.
+    /// it), with no model refit. No post-selection p-value. A marginal bank holds Omega and Sigma
+    /// at the fit; a draw bank re-estimates every location and Omega, unpenalized. The request's
+    /// `lasso.weights` runs AALASSO (`adaptive_adjusted`: weights from the full model's fit) or
+    /// ALASSO (`adaptive`: weights from a first LASSO) in place of the group LASSO.
     Lasso {
         #[command(flatten)]
         runtime: RuntimePolicyArgs,
@@ -409,6 +413,41 @@ pub(crate) fn run(
                 // design's `redraw_rounds`.
                 let rounds = request.bank.redraw_rounds();
                 let mut redraws: Vec<postre::individual::RedrawRound> = Vec::new();
+                // AALASSO reads the full model's fit, which moves subjects furthest from the
+                // base fit: its support is followed first, and the method runs on that bank.
+                let adjusted = lasso
+                    && request.lasso.as_ref().is_some_and(|l| {
+                        l.weights == postre::aalasso::LassoWeights::AdaptiveAdjusted
+                    });
+                if adjusted && request.bank.follow_rounds() > 0 {
+                    let _phase = ctx.progress.phase("follow the full model's support");
+                    let dictionary = postre::methods::prepare_individual(
+                        &draw_bank,
+                        &fit.model,
+                        &population,
+                        &request,
+                        action_kind,
+                        order,
+                    )
+                    .map_err(anyhow::Error::msg)?
+                    .dictionary;
+                    let followed = postre::follow::follow_fit(
+                        &inputs,
+                        &draw_bank,
+                        &fit.model,
+                        &population,
+                        &request,
+                        &dictionary.full(),
+                        order,
+                        postre::aalasso::FULL_FIT_ITERATIONS,
+                        1,
+                        request.bank.follow_rounds(),
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    draw_bank = followed.bank;
+                    redraws = followed.rounds;
+                }
+                let followed_rounds = redraws.len();
                 for round in 0..=rounds {
                     let prepared = postre::methods::prepare_individual(
                         &draw_bank,
@@ -455,9 +494,13 @@ pub(crate) fn run(
                         break;
                     }
                     let _phase = ctx.progress.phase("redraw");
-                    draw_bank =
-                        postre::individual::redraw_subjects(&inputs, &draw_bank, &tails, round + 1)
-                            .map_err(anyhow::Error::msg)?;
+                    draw_bank = postre::individual::redraw_subjects(
+                        &inputs,
+                        &draw_bank,
+                        &tails,
+                        followed_rounds + round + 1,
+                    )
+                    .map_err(anyhow::Error::msg)?;
                     let mut subjects: Vec<String> = Vec::new();
                     for tail in &tails {
                         if !subjects.contains(&tail.subject) {
@@ -465,7 +508,7 @@ pub(crate) fn run(
                         }
                     }
                     redraws.push(postre::individual::RedrawRound {
-                        round: round + 1,
+                        round: followed_rounds + round + 1,
                         subjects,
                         bank_digest: draw_bank.digest.clone().unwrap_or_default(),
                     });

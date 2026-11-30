@@ -33,6 +33,7 @@ use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::aalasso::LassoWeights;
 use crate::bank::SurfaceBank;
 use crate::candidates::{dictionary, Column, Dictionary, Structure};
 use crate::objective::{BankObjective, Recycled};
@@ -100,6 +101,10 @@ pub struct LassoRequest {
     /// Proximal Newton iterations per penalty.
     #[serde(default = "default_lasso_iterations")]
     pub max_iterations: usize,
+    /// The groups' weights: `group_size` (the group LASSO), or `adaptive_adjusted` (AALASSO) and
+    /// `adaptive` (ALASSO), which `crate::aalasso` computes from the full model's fit.
+    #[serde(default, skip_serializing_if = "LassoWeights::is_group_size")]
+    pub weights: LassoWeights,
 }
 
 fn default_lambdas() -> usize {
@@ -464,6 +469,17 @@ pub fn prepare_individual(
 
 struct Plain<'a> {
     recycled: &'a dyn BankObjective,
+    /// The first unqualified subject of every trial refused for leaving support.
+    blocked: std::collections::BTreeSet<usize>,
+}
+
+/// A fit that did not reach a stationary point: why, where the trust region stopped (inside
+/// support), and the subjects whose support its refused trials left (bank order).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Stall {
+    pub why: String,
+    pub at: Option<Vec<f64>>,
+    pub blocked: Vec<usize>,
 }
 
 impl ManifoldObjective for Plain<'_> {
@@ -477,17 +493,20 @@ impl ManifoldObjective for Plain<'_> {
                 metric: Some(e.hessian),
                 note: None,
             },
-            Err(exit) => ObjectiveEvaluation {
-                value: None,
-                feasible: false,
-                gradient: Vec::new(),
-                hessian: None,
-                metric: None,
-                note: Some(format!(
-                    "leaves support: {} subject(s) need augmentation, {} a refit",
-                    exit.augmentation_required, exit.refit_required
-                )),
-            },
+            Err(exit) => {
+                self.blocked.insert(exit.first_subject);
+                ObjectiveEvaluation {
+                    value: None,
+                    feasible: false,
+                    gradient: Vec::new(),
+                    hessian: None,
+                    metric: None,
+                    note: Some(format!(
+                        "leaves support: {} subject(s) need augmentation, {} a refit",
+                        exit.augmentation_required, exit.refit_required
+                    )),
+                }
+            }
         })
     }
 }
@@ -507,6 +526,21 @@ pub fn fit_structure(
     max_iterations: usize,
     prepared: Option<&Prepared>,
 ) -> std::result::Result<RecycledFit, String> {
+    fit_structure_traced(recycled, start, max_iterations, prepared).map_err(|stall| stall.why)
+}
+
+/// The same, a failure carrying where the fit stopped and which subjects' support it left.
+pub fn fit_structure_traced(
+    recycled: &dyn BankObjective,
+    start: &[f64],
+    max_iterations: usize,
+    prepared: Option<&Prepared>,
+) -> std::result::Result<RecycledFit, Stall> {
+    let plain = |why: String| Stall {
+        why,
+        at: None,
+        blocked: Vec::new(),
+    };
     let p = recycled.dimension();
     if p == 0 {
         return match recycled.evaluate(&[]) {
@@ -517,10 +551,10 @@ pub fn fit_structure(
                 stop: "no coefficient".into(),
                 pareto: recycled.pareto_check(&[]),
             }),
-            Err(exit) => Err(format!(
+            Err(exit) => Err(plain(format!(
                 "the anchor leaves support ({} subject(s) need augmentation, {} a refit)",
                 exit.augmentation_required, exit.refit_required
-            )),
+            ))),
         };
     }
     let manifold = ProductManifold::new(vec![ManifoldFactor::Real { dimension: p }]);
@@ -532,13 +566,21 @@ pub fn fit_structure(
         metric_frame: MetricFrame::Chart,
         ..RtrCoreConfig::default()
     };
-    let mut objective = Plain { recycled };
+    let mut objective = Plain {
+        recycled,
+        blocked: Default::default(),
+    };
     let result = ProductPoint::from_coordinates(&manifold, start)
         .and_then(|point| minimize_on_manifold(&manifold, &mut objective, &point, &config))
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| plain(error.to_string()))?;
     let at = recycled
         .evaluate(&result.natural)
-        .map_err(|_| "the fit ended outside support".to_string())?;
+        .map_err(|_| plain("the fit ended outside support".to_string()))?;
+    let stalled = |why: String| Stall {
+        why,
+        at: Some(result.natural.clone()),
+        blocked: objective.blocked.iter().copied().collect(),
+    };
     let stop = if result.converged {
         format!("{:?}", result.reason)
     } else {
@@ -547,16 +589,16 @@ pub fn fit_structure(
                 format!("{:?}, Newton decrement {decrement:.1e}", result.reason)
             }
             Some(decrement) => {
-                return Err(format!(
+                return Err(stalled(format!(
                     "not stationary: {:?} with a Newton decrement of {decrement:.3e} nats",
                     result.reason
-                ))
+                )))
             }
             None => {
-                return Err(format!(
+                return Err(stalled(format!(
                     "not stationary: {:?} where the Hessian is not positive definite",
                     result.reason
-                ))
+                )))
             }
         }
     };
@@ -758,18 +800,22 @@ pub struct LassoReport {
     /// The redraw rounds run before this report's bank.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub redraws: Vec<crate::individual::RedrawRound>,
+    /// Under AALASSO or ALASSO weights: the full model's fit and the weights it gave.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aalasso: Option<crate::aalasso::AalassoRecord>,
     pub note: String,
 }
 
 /// The penalty's layout over the full structure's columns, in standardized coordinates
 /// `gamma = u beta`.
-struct Penalty {
+#[derive(Clone)]
+pub(crate) struct Penalty {
     /// Column indices per group (groups with no column are absent).
-    blocks: Vec<Vec<usize>>,
+    pub(crate) blocks: Vec<Vec<usize>>,
     /// The dictionary group of each block.
-    block_group: Vec<usize>,
-    /// `sqrt(p_g)`, zero for a forced group.
-    weights: Vec<f64>,
+    pub(crate) block_group: Vec<usize>,
+    /// `sqrt(p_g)` (or the weights a method hands in), zero for a forced group.
+    pub(crate) weights: Vec<f64>,
 }
 
 impl Penalty {
@@ -814,11 +860,27 @@ impl Penalty {
         self
     }
 
+    /// The same layout under other block weights (AALASSO's).
+    fn with_weights(&self, weights: Vec<f64>) -> Self {
+        Self {
+            weights,
+            ..self.clone()
+        }
+    }
+
     fn value(&self, lambda: f64, gamma: &[f64]) -> f64 {
         self.blocks
             .iter()
             .zip(&self.weights)
-            .map(|(block, w)| lambda * w * norm(block.iter().map(|&k| gamma[k])))
+            .map(|(block, w)| {
+                // A group held out (an infinite weight) is at zero and costs nothing there.
+                let length = norm(block.iter().map(|&k| gamma[k]));
+                if length == 0.0 {
+                    0.0
+                } else {
+                    lambda * w * length
+                }
+            })
             .sum()
     }
 }
@@ -1085,15 +1147,64 @@ pub fn lasso(
         .coefficient_scale
         .units_of(recycled_full.dictionary(), recycled_full.columns())?;
     units.extend(std::iter::repeat_n(1.0, free));
-    let penalty = Penalty::new(dictionary, &columns).with_free(p, free);
+    let layout = Penalty::new(dictionary, &columns).with_free(p, free);
     let zero_start = prepared.start(&full, None, &full);
+    // AALASSO's weights from the full model on every subject; the group LASSO keeps its own.
+    let adaptive = match request.weights {
+        LassoWeights::GroupSize => None,
+        LassoWeights::AdaptiveAdjusted => Some(
+            crate::aalasso::from_full_model(recycled_full, prepared, &layout, &zero_start)
+                .map_err(MantraError::Numerical)?,
+        ),
+        // ALASSO: the group LASSO first, by its own cross-validation.
+        LassoWeights::Adaptive => {
+            let first = lasso(
+                bank,
+                prepared,
+                &LassoRequest {
+                    weights: LassoWeights::GroupSize,
+                    ..request.clone()
+                },
+                threads,
+            )?;
+            let chosen = first
+                .lambda_chosen
+                .and_then(|lambda| first.path.iter().find(|entry| entry.lambda == lambda))
+                .and_then(|entry| entry.point.as_ref())
+                .ok_or_else(|| {
+                    MantraError::Numerical(format!(
+                        "the first LASSO gives no draw ALASSO weights: {}",
+                        first.failure.clone().unwrap_or_default()
+                    ))
+                })?;
+            Some(crate::aalasso::from_lasso(
+                dictionary,
+                &units,
+                &layout,
+                chosen.lambda,
+                &chosen.coefficients,
+            ))
+        }
+    };
+    let penalty = match &adaptive {
+        Some(weights) => layout.with_weights(weights.blocks.clone()),
+        None => layout.clone(),
+    };
     // The smallest penalty that keeps every penalized group out, at the fit of the forced groups
     // alone (a penalty no smaller than the gradient can be).
     let forced_fit = penalized_fit(
         recycled_full,
         &units,
         &penalty,
-        f64::MAX / 4.0,
+        // Large enough to keep every penalized group out, and finite under the largest weight.
+        f64::MAX
+            / 4.0
+            / penalty
+                .weights
+                .iter()
+                .copied()
+                .filter(|w| w.is_finite())
+                .fold(1.0_f64, f64::max),
         &zero_start,
         request.max_iterations,
     )
@@ -1181,7 +1292,7 @@ pub fn lasso(
                 request.max_iterations,
                 &zero_start,
             );
-            Ok(fits
+            let scores = fits
                 .iter()
                 .map(|fit| {
                     held.iter()
@@ -1194,7 +1305,8 @@ pub fn lasso(
                         })
                         .collect()
                 })
-                .collect())
+                .collect();
+            Ok(scores)
         },
     )?
     .into_iter()
@@ -1333,6 +1445,7 @@ pub fn lasso(
         failure,
         tails: path_entries_tails,
         redraws: Vec::new(),
+        aalasso: adaptive.map(|weights| weights.record),
         note: "The penalty is on the recycled objective, the shared axes unpenalized and every \
                other coordinate held at the base fit; \
                the selected groups carry no post-selection p-value, and the LASSO's coefficients \
