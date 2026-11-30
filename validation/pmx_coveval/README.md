@@ -126,4 +126,108 @@ difference above 1e-6, a robust spread more than 0.02 from 0.2, or a median more
 
 Run `just on-demand pmx-coveval-commutability` (about 1.5 minutes after the fetch).
 
+## The stratified run (Stage 9)
+
+Eleven scenarios, chosen by the owner, from the three phase-1 designs (83 subjects) and the pooled
+data (637 subjects). Each is fitted once as its base model, and then every method selects from the
+same dictionary of 54 (covariate, parameter) pairs (`docs/postre.md` section 11):
+- **SCM:** stepwise covariate modelling by direct `LaplaceContinuous` fits, forward at 3.84 and
+  backward at 6.63.
+- **Draw stepwise:** the same thresholds on the draw bank. Each subject's individual likelihood is
+  importance-sampled once at the base fit and reweighted at every candidate's locations, Omega and
+  covariate map. No candidate model is refitted (`docs/postre.md` section 5b).
+- **Draw LASSO:** a group LASSO on the same bank, with its penalty chosen by cross-validation.
+- **EBE regression:** a regression of the base fit's modes.
+- **Score screen:** the covariate score screen (issue #85).
+
+The upstream columns are the withdrawn COSSAC and covSAMBA results at `580a70e6`, on the columns its
+two versions agree on. They are not results of this run, and their "correct model" also requires
+the true functional form.
+
+<!-- stratified_headline:start -->
+- Draw stepwise selected the same pairs as SCM in 10 of 11 scenarios (it differs on strm_2 phase1 covm_4).
+- Exact truth: SCM 9, draw stepwise 9, draw LASSO 2 of 11.
+- Wall time over the 11 scenarios: SCM 12.3 h, draw bank and stepwise 0.94 h.
+- Run at `ca67f223`; SCM reused from `stratified_6e91ea8e.json` (run at `6e91ea8e`).
+<!-- stratified_headline:end -->
+
+![Selections against the truth by method and scenario, and wall time by scenario](assets/stratified.png)
+
+Each cell is a method's selection against the truth: `exact`, or the pairs it added (`+`) and missed
+(`-`). EBE regression and the score screen are given as counts. A score screen that decided no
+candidate is `failed`. On three pooled scenarios one or two flagged virtual subjects supplied more
+than the declared 1% of its information, so every candidate was unqualified.
+
+<!-- stratified_selection:start -->
+| scenario | truth | SCM | draw stepwise | draw LASSO | EBE regression | score screen | covSAMBA (upstream) | COSSAC (upstream) |
+|---|---|---|---|---|---|---|---|---|
+| strm_2 phase1 covm_2 | CL~CLCR | exact | exact | exact | +2 | +9 | exact | exact |
+| strm_2 phase1 covm_3 | CL~BILIRUBIN, CL~CLCR | exact | exact | -CL~CLCR | +2 | +3 | exact | TPR 0.00, selected none |
+| strm_2 phase1 covm_4 | CL~AGE, CL~BILIRUBIN, CL~CLCR | +V~ALT -CL~AGE | -CL~AGE | +V~ALT -CL~AGE -CL~BILIRUBIN -CL~CLCR | +2 -1 | +3 -2 | TPR 0.67, PPV 0.67 | TPR 0.00, PPV 0.00 |
+| strm_2 pooled covm_1 | none | exact | exact | exact | +3 | +4 | exact | TPR 0.00, PPV 0.00 |
+| strm_2 pooled covm_3 | CL~BILIRUBIN, CL~CLCR | exact | exact | +CL~ALBUMIN +CL~WHITE | +2 | +6 | exact | TPR 0.50, PPV 1.00 |
+| strm_1 pooled covm_3 | CL~BILIRUBIN, CL~CLCR | exact | exact | +CL~ALBUMIN +CL~WHITE | +2 | failed | exact | TPR 0.50, PPV 1.00 |
+| strm_2 pooled covm_6 | CL~BILIRUBIN, CL~CLCR | exact | exact | +CL~ALBUMIN +CL~OBESE +CL~WEIGHT +CL~WHITE | +2 | +6 | pairs right, form not | TPR 0.50, PPV 1.00 |
+| strm_2 pooled covm_12 | CL~BILIRUBIN, CL~CLCR | exact | exact | +CL~ALBUMIN +CL~OBESE +CL~WEIGHT +CL~WHITE | +2 | failed | pairs right, form not | TPR 0.50, PPV 1.00 |
+| strm_2 pooled covm_15 | CL~AFRAMER, CL~CLCR | exact | exact | +CL~ALBUMIN +CL~BILIRUBIN +CL~OBESE +CL~WEIGHT +CL~WHITE +V~HISP | +3 | +8 | TPR 0.50, PPV 1.00 | TPR 0.00, selected none |
+| strm_2 pooled covm_24 | CL~BILIRUBIN, CL~CLCR | exact | exact | +CL~ALBUMIN +CL~WHITE | +2 | failed | exact | TPR 0.50, PPV 1.00 |
+| strm_2 pooled covm_28 | CL~AGE, CL~BILIRUBIN, CL~CLCR, V~WEIGHT | +V~BMI -CL~AGE -CL~CLCR -V~WEIGHT | +V~BMI -CL~AGE -CL~CLCR -V~WEIGHT | -CL~AGE -CL~BILIRUBIN -CL~CLCR -V~WEIGHT | +3 -3 | +8 -2 | TPR 0.25, PPV 1.00 | TPR 0.25, PPV 1.00 |
+<!-- stratified_selection:end -->
+
+<!-- stratified_summary:start -->
+| method | exact truth | mean TPR | mean TNR | mean PPV | failed | wall time (h) |
+|---|---:|---:|---:|---:|---:|---:|
+| SCM (direct fits) | 9 | 0.89 | 1.00 | 0.92 | 0 | 12.30 |
+| draw stepwise | 9 | 0.89 | 1.00 | 0.95 | 0 | 0.94 |
+| draw LASSO | 2 | 0.75 | 0.96 | 0.49 | 0 | 0.42 |
+| EBE regression | 0 | 0.89 | 0.96 | 0.41 | 0 | 0.00 |
+| score screen | 0 | 0.83 | 0.89 | 0.21 | 3 | 0.46 |
+| covSAMBA (upstream) | 6 | 0.84 | 1.00 | 0.97 | 0 |  |
+| COSSAC (upstream) | 1 | 0.38 | 1.00 | 0.78 | 0 |  |
+<!-- stratified_summary:end -->
+
+- **Draw stepwise and SCM agree.** Draw stepwise reaches SCM's selection without refitting a model.
+  On pooled covm_3 its gains for the weak pairs it rejects (CL~WHITE, CL~ALBUMIN, V~HISP, at the
+  base and given the truth) were within 0.1–0.4 of SCM's exact refits on the -2 ln L scale.
+- **Both miss the same pairs.** CL~AGE is never selected, and covm_28's four-pair truth is reached
+  only in part.
+- **Draw LASSO over-selects on the pooled data.** It adds the same weak associations (ALBUMIN,
+  WHITE, and OBESE and WEIGHT on some scenarios) that EBE regression and the score screen flag.
+  Cross-validation chooses the penalty for prediction, not for recovering the set. Its one-SE rule
+  falls back to the minimizing penalty because the paired held-out differences are very precise.
+
+<!-- stratified_cost:start -->
+| scenario | base fit (s) | draw bank (s) | draw stepwise (s) | draw LASSO (s) | SCM (s) | SCM fits | SCM / (bank + stepwise) | redrawn subjects | k above 0.7 left |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| strm_2 phase1 covm_2 | 1 | 1 | 43 | 30 | 498 | 212 | 11.3 | 2 | 1 |
+| strm_2 phase1 covm_3 | 1 | 1 | 49 | 24 | 610 | 264 | 12.4 | 3 | 1 |
+| strm_2 phase1 covm_4 | 1 | 1 | 50 | 24 | 530 | 264 | 10.6 | 5 | 3 |
+| strm_2 pooled covm_1 | 10 | 4 | 254 | 146 | 3680 | 266 | 14.3 | 13 | 2 |
+| strm_2 pooled covm_3 | 8 | 4 | 337 | 181 | 5484 | 316 | 16.1 | 17 | 4 |
+| strm_1 pooled covm_3 | 1 | 2 | 538 | 145 | 403 | 212 | 0.7 | 20 | 3 |
+| strm_2 pooled covm_6 | 7 | 4 | 447 | 175 | 5399 | 316 | 12.0 | 14 | 6 |
+| strm_2 pooled covm_12 | 12 | 4 | 442 | 184 | 7802 | 316 | 17.5 | 21 | 7 |
+| strm_2 pooled covm_15 | 9 | 4 | 525 | 179 | 11198 | 368 | 21.2 | 17 | 8 |
+| strm_2 pooled covm_24 | 8 | 4 | 337 | 185 | 5675 | 316 | 16.7 | 14 | 4 |
+| strm_2 pooled covm_28 | 7 | 4 | 349 | 193 | 2985 | 212 | 8.5 | 14 | 4 |
+<!-- stratified_cost:end -->
+
+- **Cost.** Wall times are on one 8-core machine.
+  - The SCM times come from the run at `6e91ea8e`, during which other builds overlapped it.
+  - The draw-bank columns come from the rerun after the support fix.
+  - SCM depends on nothing that fix changed, and each scenario's base fit reproduced the old
+    objective to the bit.
+- **Redrawn subjects.** These are subjects whose Pareto k exceeded 0.7 at a fit. Each was given a
+  second set of draws, and its draws are reweighted by the balance heuristic.
+- **"k above 0.7 left".** This counts subjects still above the threshold at the final fit after
+  that one round.
+- **strm_1 is the exception to the speedup.** Its one-compartment SCM fits are cheap, so the draw
+  bank does not pay for itself there.
+
+The run before the support fix is kept as `reports/stratified_6e91ea8e.json`. On the pooled
+scenarios its draw arms failed: a Pareto-k cut-off on every trial point refused every step.
+
+Run `just on-demand pmx-coveval-stratified` (about 2 hours; it reuses the SCM rows). Its comment in
+the justfile says how to refit SCM as well (about 13 hours).
+
 <!-- evidence-tier: full -->

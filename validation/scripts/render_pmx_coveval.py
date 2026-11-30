@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Render validation/pmx_coveval/README.md's tables from its ledger and reports (issue #318, Stage 8).
+"""Render validation/pmx_coveval/README.md's tables from its ledger and reports (issue #318, Stages 8-9).
+
+The stratified run's tables, headline and figure come from `reports/stratified.json`; its direct SCM
+is the one reused from the run it names (`scm_reused_from`), which the renderer checks row by row.
 
     python3 validation/scripts/render_pmx_coveval.py . [--check]
 """
@@ -12,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evidence_tier import check_readme_blocks, splice_readme_blocks  # noqa: E402
 from readme_blocks import table as aligned_table  # noqa: E402
+import dashboard_style as style  # noqa: E402
 
 TITLE = "PMX-CovEval, ported (issue #318)"
 FULL_RECIPE = "pmx-coveval-commutability"
@@ -25,6 +29,205 @@ def table(headers, rows, left=1):
 
 def fail(message):
     raise SystemExit(f"pmx_coveval: {message}")
+
+
+# The stratified run (Stage 9): methods in the order the tables and the figure list them.
+METHODS = [("scm", "SCM (direct fits)"), ("draw_stepwise", "draw stepwise"), ("draw_lasso", "draw LASSO"),
+           ("ebe_regression", "EBE regression"), ("score_screen", "score screen")]
+UPSTREAM = [("covsamba", "covSAMBA (upstream)"), ("cossac", "COSSAC (upstream)")]
+OUTCOMES = [("exact", "exact truth", style.TEAL), ("extra", "extra pairs only", style.ORANGE),
+            ("missed", "missed pairs only", style.BLUE), ("both", "missed and extra", style.PINK),
+            ("failed", "failed or undecided", style.TEXT_MUTED)]
+
+
+def short(scenario):
+    parts = scenario.split("_")
+    covm, design = parts[parts.index("covm") + 1], parts[parts.index("clint") + 1]
+    return f"strm_{parts[1]} {design} covm_{covm}"
+
+
+def pair(name):
+    return name.replace("_i~", "~")
+
+
+def outcome(row, method):
+    """(category, extra pairs, missed pairs) of a method on a scenario; None for a failure."""
+    selected = row["methods"].get(method)
+    if selected is None:
+        return "failed", [], []
+    truth = set(row["truth"])
+    extra, missed = sorted(set(selected) - truth), sorted(truth - set(selected))
+    category = "both" if extra and missed else "extra" if extra else "missed" if missed else "exact"
+    return category, extra, missed
+
+
+def upstream_outcome(row, method):
+    metrics = row["withdrawn_upstream"].get(method)
+    if not metrics:
+        return "failed"
+    if metrics["correct_model"]:
+        return "exact"
+    missed = metrics["TPR_pair"] is not None and metrics["TPR_pair"] < 1
+    extra = metrics["PPV_pair"] is not None and metrics["PPV_pair"] < 1
+    # Upstream's `correct_model` also asks for the true functional form; a set of pairs that is
+    # right with a form that is not counts here as neither missed nor extra.
+    return "both" if missed and extra else "missed" if missed else "extra" if extra else "form"
+
+
+def cell(row, method, names=True):
+    category, extra, missed = outcome(row, method)
+    if category == "failed":
+        return "failed"
+    if category == "exact":
+        return "exact"
+    if names:
+        return " ".join([f"+{pair(p)}" for p in extra] + [f"-{pair(p)}" for p in missed])
+    return " ".join(([f"+{len(extra)}"] if extra else []) + ([f"-{len(missed)}"] if missed else []))
+
+
+def mean(values):
+    values = [v for v in values if v is not None]
+    return f"{sum(values) / len(values):.2f}" if values else ""
+
+
+def stratified(layer, root, write_figure):
+    report = json.loads((layer / "reports" / "stratified.json").read_text())
+    rows = report["rows"]
+    source = report.get("scm_reused_from")
+    if source:
+        reused = {r["scenario"]: r for r in json.loads((Path(root) / source["report"]).read_text())["rows"]}
+        for row in rows:
+            old = reused[row["scenario"]]
+            if old["methods"].get("scm") != row["methods"].get("scm") or old["base_fit"] != row["base_fit"]:
+                fail(f"{row['scenario']}: the SCM row is not the reused report's")
+    selection_rows = []
+    for row in rows:
+        upstream = [{"exact": "exact", "failed": "", "form": "pairs right, form not"}.get(
+            upstream_outcome(row, m), "TPR {tpr:.2f}, {ppv}".format(
+                tpr=row["withdrawn_upstream"][m]["TPR_pair"] or 0,
+                ppv=("selected none" if row["withdrawn_upstream"][m]["PPV_pair"] is None
+                     else f"PPV {row['withdrawn_upstream'][m]['PPV_pair']:.2f}"))) for m, _ in UPSTREAM]
+        selection_rows.append([short(row["scenario"]), ", ".join(pair(p) for p in sorted(row["truth"])) or "none",
+                               cell(row, "scm"), cell(row, "draw_stepwise"), cell(row, "draw_lasso"),
+                               cell(row, "ebe_regression", names=False), cell(row, "score_screen", names=False)]
+                              + upstream)
+    summary_rows = []
+    for method, label in METHODS:
+        metrics = [row["metrics"].get(method) for row in rows]
+        seconds = sum(row["seconds"].get(method, 0) + (row["seconds"].get("draw_bank", 0)
+                                                       if method.startswith("draw_") else 0) for row in rows)
+        summary_rows.append([label, str(sum(1 for m in metrics if m and m["correct_model"])),
+                             mean([m and m["tpr_pair"] for m in metrics]),
+                             mean([m and m["tnr_pair"] for m in metrics]),
+                             mean([m and m["ppv_pair"] for m in metrics]),
+                             str(sum(1 for m in metrics if m is None)), f"{seconds / 3600:.2f}"])
+    for method, label in UPSTREAM:
+        metrics = [row["withdrawn_upstream"].get(method) for row in rows]
+        summary_rows.append([label, str(sum(1 for m in metrics if m and m["correct_model"])),
+                             mean([m and m["TPR_pair"] for m in metrics]),
+                             mean([m and m["TNR_pair"] for m in metrics]),
+                             mean([m and m["PPV_pair"] for m in metrics]),
+                             str(sum(1 for m in metrics if m is None)), ""])
+    cost_rows = []
+    for row in rows:
+        s = row["seconds"]
+        draw = s.get("draw_bank", 0) + s.get("draw_stepwise", 0)
+        redraws = row.get("draw_stepwise_redraws") or {}
+        cost_rows.append([short(row["scenario"]), f"{s['base_fit']:.0f}", f"{s.get('draw_bank', 0):.0f}",
+                          f"{s.get('draw_stepwise', 0):.0f}", f"{s.get('draw_lasso', 0):.0f}",
+                          f"{s.get('scm', 0):.0f}", str(row.get("scm_fits", "")),
+                          f"{s['scm'] / draw:.1f}" if draw and s.get("scm") else "",
+                          str(sum(r["subjects"] for r in redraws.get("rounds", []))),
+                          str(len(redraws.get("tails_left", [])))])
+    identical = sum(1 for row in rows if row["methods"].get("draw_stepwise") == row["methods"].get("scm"))
+    exact = {m: sum(1 for row in rows if (row["metrics"].get(m) or {}).get("correct_model")) for m, _ in METHODS}
+    hours = {m: sum(row["seconds"].get(m, 0) + (row["seconds"].get("draw_bank", 0) if m.startswith("draw_") else 0)
+                    for row in rows) / 3600 for m in ("scm", "draw_stepwise")}
+    differ = [short(row["scenario"]) for row in rows if row["methods"].get("draw_stepwise") != row["methods"].get("scm")]
+    headline = "\n".join([
+        f"- Draw stepwise selected the same pairs as SCM in {identical} of {len(rows)} scenarios"
+        + (f" (it differs on {', '.join(differ)})." if differ else "."),
+        f"- Exact truth: SCM {exact['scm']}, draw stepwise {exact['draw_stepwise']}, draw LASSO "
+        f"{exact['draw_lasso']} of {len(rows)}.",
+        f"- Wall time over the {len(rows)} scenarios: SCM {hours['scm']:.1f} h, draw bank and stepwise "
+        f"{hours['draw_stepwise']:.2f} h.",
+        f"- Run at `{report['head'][:8]}`" + (f"; SCM reused from `{source['report'].split('/')[-1]}` (run at "
+                                               f"`{source['provenance']['head'][:8]}`)." if source else "."),
+    ])
+    if write_figure:
+        figure(layer, rows)
+    return {
+        "stratified_headline": headline,
+        "stratified_selection": table(
+            ["scenario", "truth", "SCM", "draw stepwise", "draw LASSO", "EBE regression", "score screen",
+             "covSAMBA (upstream)", "COSSAC (upstream)"], selection_rows, left=9),
+        "stratified_summary": table(["method", "exact truth", "mean TPR", "mean TNR", "mean PPV", "failed",
+                                     "wall time (h)"], summary_rows),
+        "stratified_cost": table(["scenario", "base fit (s)", "draw bank (s)", "draw stepwise (s)",
+                                  "draw LASSO (s)", "SCM (s)", "SCM fits", "SCM / (bank + stepwise)",
+                                  "redrawn subjects", "k above 0.7 left"], cost_rows),
+    }
+
+
+def figure(layer, rows):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Patch
+    style.use()
+    colors = {key: color for key, _, color in OUTCOMES}
+    colors["form"] = style.PURPLE
+    labels = [short(row["scenario"]) for row in rows]
+    columns = METHODS + UPSTREAM
+    fig, (grid, cost) = plt.subplots(1, 2, figsize=(15, 5.8), gridspec_kw={"width_ratios": [1.45, 1]})
+    for i, row in enumerate(rows):
+        for j, (method, _) in enumerate(columns):
+            if (method, _) in UPSTREAM:
+                category, text = upstream_outcome(row, method), ""
+            else:
+                category, extra, missed = outcome(row, method)
+                text = " ".join(([f"+{len(extra)}"] if extra else []) + ([f"-{len(missed)}"] if missed else []))
+            grid.add_patch(plt.Rectangle((j, i), 0.94, 0.9, color=colors[category]))
+            if text:
+                grid.text(j + 0.47, i + 0.45, text, ha="center", va="center", fontsize=9, color=style.BG_DARK)
+    grid.set_xlim(0, len(columns))
+    grid.set_ylim(len(rows), 0)
+    grid.set_xticks([j + 0.47 for j in range(len(columns))])
+    grid.set_xticklabels([label for _, label in columns], rotation=30, ha="right", fontsize=9)
+    grid.set_yticks([i + 0.45 for i in range(len(rows))])
+    grid.set_yticklabels(labels, fontsize=9)
+    grid.tick_params(length=0)
+    for spine in grid.spines.values():
+        spine.set_visible(False)
+    grid.set_title("Selected pairs against the truth (+ extra, - missed)", fontsize=11)
+    handles = [Patch(color=color, label=label) for _, label, color in OUTCOMES]
+    handles.insert(4, Patch(color=style.PURPLE, label="pairs right, form not (upstream)"))
+    grid.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.26), ncol=3, fontsize=9,
+                frameon=False)
+    series = [("SCM (direct fits)", lambda s: s.get("scm"), style.ORANGE, "o"),
+              ("draw bank + stepwise", lambda s: s.get("draw_bank", 0) + s.get("draw_stepwise", 0), style.TEAL, "D"),
+              ("draw bank + LASSO", lambda s: s.get("draw_bank", 0) + s.get("draw_lasso", 0), style.PURPLE, "s")]
+    for name, value, color, marker in series:
+        ys = [i + 0.45 for i, row in enumerate(rows) if value(row["seconds"])]
+        xs = [value(row["seconds"]) / 60 for row in rows if value(row["seconds"])]
+        cost.scatter(xs, ys, color=color, marker=marker, s=40, label=name, zorder=3)
+    cost.set_xscale("log")
+    ticks = [0.3, 1, 3, 10, 30, 100, 300]
+    cost.set_xticks(ticks)
+    cost.set_xticklabels([f"{t:g}" for t in ticks])
+    cost.minorticks_off()
+    cost.set_ylim(len(rows), 0)
+    cost.set_yticks([i + 0.45 for i in range(len(rows))])
+    cost.set_yticklabels([])
+    cost.grid(axis="x", which="both")
+    cost.set_xlabel("wall time (minutes, log scale)")
+    cost.set_title("Wall time per scenario", fontsize=11)
+    cost.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=3, fontsize=9, frameon=False)
+    fig.tight_layout()
+    assets = layer / "assets"
+    assets.mkdir(exist_ok=True)
+    fig.savefig(assets / "stratified.png", dpi=110)
+    plt.close(fig)
 
 
 def main():
@@ -63,6 +266,7 @@ def main():
             f"{tight['max_relative_difference']:.1e}" if tight else "",
             f"{row['residual_median']:.3f}", f"{row['residual_robust_sd']:.3f}", str(len(far))])
     blocks = {
+        **stratified(layer, args.root, not args.check),
         "ledger": table(["family", "scenarios", "PostRe in scope", "PostRe unsupported (named)"], ledger_rows),
         "truth": table(["true form", "pairs"], form_rows) + "\n\n" + table(["true pairs", "scenarios"], count_rows),
         "commutability": table(
