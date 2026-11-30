@@ -496,51 +496,6 @@ fn layout(plan: &ExecutableModelPlan, labels: &[String]) -> Result<Layout> {
     })
 }
 
-/// A generic lower Cholesky factor of a small symmetric matrix.
-fn cholesky_generic<T: DualNumber>(matrix: &[Vec<T>]) -> Result<Vec<Vec<T>>> {
-    let n = matrix.len();
-    let dimension = matrix.first().map_or(0, |row| row[0].dimension());
-    let mut lower: Vec<Vec<T>> = (0..n)
-        .map(|_| (0..n).map(|_| T::constant(0.0, dimension)).collect())
-        .collect();
-    for i in 0..n {
-        for j in 0..=i {
-            let mut value = matrix[i][j].clone();
-            for c in 0..j {
-                value = value.subtract(&lower[i][c].multiply(&lower[j][c]));
-            }
-            lower[i][j] = if i == j {
-                value.sqrt()?
-            } else {
-                value.divide(&lower[j][j])
-            };
-        }
-    }
-    Ok(lower)
-}
-
-/// `x` with `L L' x = y`.
-fn solve_generic<T: DualNumber>(lower: &[Vec<T>], y: &[T]) -> Vec<T> {
-    let n = y.len();
-    let mut forward: Vec<T> = Vec::with_capacity(n);
-    for i in 0..n {
-        let mut value = y[i].clone();
-        for (c, f) in forward.iter().enumerate() {
-            value = value.subtract(&lower[i][c].multiply(f));
-        }
-        forward.push(value.divide(&lower[i][i]));
-    }
-    let mut x: Vec<T> = forward.clone();
-    for i in (0..n).rev() {
-        let mut value = forward[i].clone();
-        for c in i + 1..n {
-            value = value.subtract(&lower[c][i].multiply(&x[c]));
-        }
-        x[i] = value.divide(&lower[i][i]);
-    }
-    x
-}
-
 /// Every reported quantity at the coordinates `coordinates`, in the order the report reads them.
 #[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
 fn evaluate<T: DualNumber>(
@@ -606,32 +561,14 @@ fn evaluate<T: DualNumber>(
     out.extend(means.iter().cloned());
     let mut subset_rows: Vec<Vec<Vec<T>>> = Vec::with_capacity(subsets.len());
     for subset in subsets {
-        let s = subset.len();
-        let omega_ss: Vec<Vec<T>> = subset
-            .iter()
-            .map(|&a| subset.iter().map(|&b| omega(q + a, q + b)).collect())
-            .collect();
-        // `B_S` row r = solve(Omega_SS, Omega_Sr)'.
-        let rows: Vec<Vec<T>> = if s == 0 {
-            vec![Vec::new(); q]
-        } else {
-            let lower = cholesky_generic(&omega_ss)?;
-            (0..q)
-                .map(|r| {
-                    let column: Vec<T> = subset.iter().map(|&a| omega(q + a, r)).collect();
-                    solve_generic(&lower, &column)
-                })
-                .collect()
-        };
+        let conditional = crate::coefficients::conditional_coefficients(&omega, q, subset)?;
+        let rows = conditional.coefficients;
         for r in 0..q {
             for coefficient in &rows[r] {
                 out.push(coefficient.clone());
             }
             let marginal = omega(r, r);
-            let mut remaining = marginal.clone();
-            for (position, &a) in subset.iter().enumerate() {
-                remaining = remaining.subtract(&rows[r][position].multiply(&omega(q + a, r)));
-            }
+            let remaining = conditional.remaining[r][r].clone();
             out.push(marginal.clone());
             out.push(remaining.clone());
             out.push(constant(1.0).subtract(&remaining.divide(&marginal)));
@@ -659,14 +596,8 @@ fn evaluate<T: DualNumber>(
                 }
             }
         }
-        for a in 0..q {
-            for b in 0..q {
-                let mut value = omega(a, b);
-                for (position, &c) in subset.iter().enumerate() {
-                    value = value.subtract(&rows[a][position].multiply(&omega(q + c, b)));
-                }
-                out.push(value);
-            }
+        for row in &conditional.remaining {
+            out.extend(row.iter().cloned());
         }
         subset_rows.push(rows);
     }

@@ -105,6 +105,11 @@ pub struct LassoRequest {
     /// `adaptive` (ALASSO), which `crate::aalasso` computes from the full model's fit.
     #[serde(default, skip_serializing_if = "LassoWeights::is_group_size")]
     pub weights: LassoWeights,
+    /// A group whose standardized coefficients at the chosen penalty are all at or below this in
+    /// magnitude is not selected (PsN's cutoff on a final LASSO coefficient). Undeclared: 0.005
+    /// under AALASSO and ALASSO, as PsN; none under the group LASSO.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coefficient_cutoff: Option<f64>,
 }
 
 fn default_lambdas() -> usize {
@@ -958,6 +963,10 @@ pub struct LassoReport {
     /// The redraw rounds run before this report's bank.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub redraws: Vec<crate::individual::RedrawRound>,
+    /// The groups active at the chosen penalty whose standardized coefficients are all at or
+    /// below the request's `coefficient_cutoff`: not selected.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub below_cutoff: Vec<String>,
     /// Under AALASSO or ALASSO weights: the full model's fit and the weights it gave.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aalasso: Option<crate::aalasso::AalassoRecord>,
@@ -1553,17 +1562,45 @@ pub fn lasso(
         )),
         _ => None,
     };
-    let selected_groups = chosen_point
+    // PsN's cutoff on the final coefficients: a group below it everywhere is not selected.
+    let cutoff = request.coefficient_cutoff.unwrap_or(match request.weights {
+        LassoWeights::GroupSize => 0.0,
+        _ => crate::aalasso::PSN_COEFFICIENT_CUTOFF,
+    });
+    let below_cutoff: Vec<String> = match &chosen_point {
+        Some(point) if cutoff > 0.0 => penalty
+            .blocks
+            .iter()
+            .zip(&penalty.block_group)
+            .filter(|(block, &g)| {
+                g != usize::MAX
+                    && block.iter().any(|&k| point.coefficients[k] != 0.0)
+                    && block
+                        .iter()
+                        .all(|&k| (units[k] * point.coefficients[k]).abs() <= cutoff)
+            })
+            .map(|(_, &g)| dictionary.groups[g].id.clone())
+            .collect(),
+        _ => Vec::new(),
+    };
+    let selected_groups: Vec<String> = chosen_point
         .as_ref()
-        .map(|point| point.active_groups.clone())
+        .map(|point| {
+            point
+                .active_groups
+                .iter()
+                .filter(|id| !below_cutoff.contains(id))
+                .cloned()
+                .collect()
+        })
         .unwrap_or_default();
-    let selected = chosen_point.as_ref().map(|point| {
+    let selected = chosen_point.as_ref().map(|_| {
         let structure: Structure = dictionary
             .groups
             .iter()
             .enumerate()
             .map(|(g, group)| {
-                if point.active_groups.contains(&group.id) {
+                if selected_groups.contains(&group.id) {
                     full[g]
                 } else {
                     0
@@ -1603,6 +1640,7 @@ pub fn lasso(
         failure,
         tails: path_entries_tails,
         redraws: Vec::new(),
+        below_cutoff,
         aalasso: adaptive.map(|weights| weights.record),
         note: "The penalty is on the recycled objective, the shared axes unpenalized and every \
                other coordinate held at the base fit; \

@@ -12,6 +12,7 @@
 //! and response predictions on its records up to a cutoff (prospective) or on all of them
 //! (retrospective), with the random effects' Laplace posterior and the parameters' uncertainty.
 
+pub mod coefficients;
 pub mod construct;
 pub mod construct_categorical;
 pub mod predict;

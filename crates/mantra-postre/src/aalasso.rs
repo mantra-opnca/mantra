@@ -16,6 +16,9 @@
 //!
 //! The LASSO's path, cross-validation and rule then run with those weights in place of
 //! `sqrt(p_g)`. As in PsN the weights are computed once, on every subject, and held in every fold.
+//! As in PsN, a group whose standardized coefficients at the chosen penalty are all at or below
+//! 0.005 in magnitude is not selected (`lasso.coefficient_cutoff`; the report lists it under
+//! `below_cutoff`).
 //! A full model with no stationary fit in support, or whose Hessian there is not positive
 //! definite, gives no AALASSO weights: the method is refused by name, never given a ridge.
 
@@ -24,6 +27,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::methods::{fit_structure, Penalty, Prepared, RecycledFit};
 use crate::objective::BankObjective;
+
+/// PsN's cutoff on a final (adaptive) LASSO coefficient of a standardized covariate: at or below
+/// it the coefficient is set to zero (its user guide, "Computing final lasso coefficients").
+pub const PSN_COEFFICIENT_CUTOFF: f64 = 0.005;
 
 /// The trust region's budget for the full model's unpenalized fit.
 pub const FULL_FIT_ITERATIONS: usize = 500;

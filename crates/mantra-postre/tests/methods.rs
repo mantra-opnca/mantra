@@ -287,6 +287,40 @@ fn aalasso_weighs_each_group_by_its_full_model_standard_error_over_its_estimate(
         }
     }
     assert!(alasso_record.groups.iter().any(|g| g.weight.is_none()));
+    // PsN's cutoff: a group active at the chosen penalty with every standardized coefficient at
+    // or below it is listed and not selected; the group LASSO applies none unless told to.
+    let mut cut = plain.clone();
+    cut.rule = mantra_postre::methods::LambdaRule::Min;
+    let uncut = lasso(&bank, &prepared, &cut, Some(1)).unwrap();
+    assert!(uncut.below_cutoff.is_empty());
+    let point = uncut
+        .path
+        .iter()
+        .find(|entry| Some(entry.lambda) == uncut.lambda_chosen)
+        .and_then(|entry| entry.point.as_ref())
+        .unwrap();
+    let largest = point
+        .coefficients
+        .iter()
+        .zip(&uncut.units)
+        .map(|(c, u)| (c * u).abs())
+        .fold(0.0_f64, f64::max);
+    cut.coefficient_cutoff = Some(0.5 * largest);
+    let with_cutoff = lasso(&bank, &prepared, &cut, Some(1)).unwrap();
+    for (k, label) in with_cutoff.coefficient_labels.iter().enumerate() {
+        let group = label.split(':').next().unwrap().to_string();
+        let size = (point.coefficients[k] * uncut.units[k]).abs();
+        assert_eq!(
+            with_cutoff.below_cutoff.contains(&group),
+            size > 0.0 && size <= 0.5 * largest,
+            "{label}: {size}"
+        );
+        assert_eq!(
+            with_cutoff.selected_groups.contains(&group),
+            size > 0.5 * largest
+        );
+    }
+    assert_eq!(with_cutoff.path, uncut.path);
     assert_eq!(alasso.selected_groups, vec!["CL_i~WT".to_string()]);
 }
 
