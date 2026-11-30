@@ -1,0 +1,6614 @@
+{
+ "schema_version": "mantra.pmx-coveval-run/v1",
+ "issue": 318,
+ "commit": "4ace651bed2225fa2ba6f18bb4dab51623166261",
+ "arms": [],
+ "draws": 2000,
+ "gs_scale": 0.1,
+ "scm": false,
+ "scm_reused_from": {
+  "report": "validation/pmx_coveval/reports/stratified_6e91ea8e.json",
+  "provenance": {
+   "head": "6e91ea8ec53a38c84a951c858487157987e05d42",
+   "working_tree_dirty": false
+  }
+ },
+ "withdrawn_columns": [
+  "TPR_pair",
+  "TNR_pair",
+  "PPV_pair",
+  "correct_model",
+  "iRSE50",
+  "time"
+ ],
+ "rows": [
+  {
+   "scenario": "strm_2_statm_2_covm_2_clint_phase1_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": [
+     "CL_i~CLCR"
+    ],
+    "draw_lasso": [
+     "CL_i~CLCR"
+    ],
+    "ebe_regression": [
+     "CL_i~CLCR",
+     "V_i~ALT",
+     "V_i~HISP"
+    ],
+    "score_screen": [
+     "CL_i~ALP",
+     "CL_i~BMI",
+     "CL_i~CLCR",
+     "CL_i~FAT",
+     "CL_i~HISP",
+     "CL_i~OBESE",
+     "CL_i~WEIGHT",
+     "V_i~ALT",
+     "V_i~ASIAN",
+     "V_i~HISP"
+    ],
+    "scm": [
+     "CL_i~CLCR"
+    ]
+   },
+   "failures": {},
+   "seconds": {
+    "bind": 0.061960874940268695,
+    "base_fit": 1.3702630420448259,
+    "draw_bank": 0.5850352079141885,
+    "draw_stepwise": 43.49753662501462,
+    "draw_lasso": 30.359844166901894,
+    "ebe_regression": 0.007946082972921431,
+    "score_screen": 37.33555733296089,
+    "scm": 497.94389583403245,
+    "total": 113.37699062505271
+   },
+   "base_fit": {
+    "objective": -1891.0207011538769,
+    "converged": true,
+    "iterations": 9
+   },
+   "draw_bank": {
+    "base_estimate": -1894.821867500198,
+    "base_laplace": -1891.0207011538769,
+    "smallest_effective_sample_size": 540.5713925072629,
+    "largest_pareto_k": 0.5853847580631435,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 212,
+    "failed": 0
+   },
+   "draw_stepwise_steps": [
+    {
+     "phase": "forward",
+     "chosen": "CL_i~CLCR:linear",
+     "fit": {
+      "coefficients": [
+       0.0053935508473582075
+      ],
+      "pareto": {
+       "largest": 0.47163969768774866,
+       "smallest_effective_sample_size": 1168.90307882751,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.459309451911755,
+        "coordinate": "log_V",
+        "natural": 632.0324300786365,
+        "natural_base": 638.6199065138612,
+        "value": 6.448940706245933
+       },
+       {
+        "base": -0.19630383339809085,
+        "coordinate": "log_KA",
+        "natural": 0.8181012993132304,
+        "natural_base": 0.82176251784573,
+        "value": -0.20076911225542113
+       },
+       {
+        "base": 3.2317324004561034,
+        "coordinate": "log_CL",
+        "natural": 23.80133105325541,
+        "natural_base": 25.323489416941694,
+        "value": 3.169741505720965
+       },
+       {
+        "base": -0.991025158852032,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.13889766682270804,
+        "natural_base": 0.13778644151892525,
+        "value": -0.9870089134478093
+       },
+       {
+        "base": -0.8887696351066818,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2443189543570762,
+        "natural_base": 0.1690536311678931,
+        "value": -0.7046403586649639
+       },
+       {
+        "base": -0.7133795724803845,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18365146267598137,
+        "natural_base": 0.24008574587681009,
+        "value": -0.8473577711361866
+       }
+      ],
+      "stop": "GradientTolerance",
+      "value": -1906.650691418919
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "V_i~ALT:linear",
+     "fit": {
+      "coefficients": [
+       0.005395684007598106,
+       0.01443258102678299
+      ],
+      "pareto": {
+       "largest": 0.4972892906351974,
+       "smallest_effective_sample_size": 510.38470431211596,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.459309451911755,
+        "coordinate": "log_V",
+        "natural": 619.6223348954542,
+        "natural_base": 638.6199065138612,
+        "value": 6.429110155174262
+       },
+       {
+        "base": -0.19630383339809085,
+        "coordinate": "log_KA",
+        "natural": 0.8182168991924808,
+        "natural_base": 0.82176251784573,
+        "value": -0.20062781959052473
+       },
+       {
+        "base": 3.2317324004561034,
+        "coordinate": "log_CL",
+        "natural": 23.78275763900784,
+        "natural_base": 25.323489416941694,
+        "value": 3.1689608491737333
+       },
+       {
+        "base": -0.991025158852032,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.12558866581348987,
+        "natural_base": 0.13778644151892525,
+        "value": -1.0373716346791997
+       },
+       {
+        "base": -0.8887696351066818,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2321708559395913,
+        "natural_base": 0.1690536311678931,
+        "value": -0.7301408651725608
+       },
+       {
+        "base": -0.7133795724803845,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.183303330674693,
+        "natural_base": 0.24008574587681009,
+        "value": -0.8483064768406525
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -1909.5766906956949
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "V_i~ASIAN:contrasts",
+     "fit": {
+      "coefficients": [
+       0.005417840099953195,
+       0.01390384511720048,
+       -0.3016783171941947
+      ],
+      "pareto": {
+       "largest": 0.46710785206509214,
+       "smallest_effective_sample_size": 828.9830010147393,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.459309451911755,
+        "coordinate": "log_V",
+        "natural": 641.7960199188626,
+        "natural_base": 638.6199065138612,
+        "value": 6.464270527221287
+       },
+       {
+        "base": -0.19630383339809085,
+        "coordinate": "log_KA",
+        "natural": 0.8169401675623928,
+        "natural_base": 0.82176251784573,
+        "value": -0.20218942112165444
+       },
+       {
+        "base": 3.2317324004561034,
+        "coordinate": "log_CL",
+        "natural": 23.75451366248717,
+        "natural_base": 25.323489416941694,
+        "value": 3.167772561370465
+       },
+       {
+        "base": -0.991025158852032,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.11446338681539192,
+        "natural_base": 0.13778644151892525,
+        "value": -1.083750136464133
+       },
+       {
+        "base": -0.8887696351066818,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2251301714224163,
+        "natural_base": 0.1690536311678931,
+        "value": -0.7455382522060402
+       },
+       {
+        "base": -0.7133795724803845,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.1832075103260365,
+        "natural_base": 0.24008574587681009,
+        "value": -0.8485679161764659
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -1911.9750041026443
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": null,
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~ASIAN:contrasts",
+     "fit": {
+      "coefficients": [
+       0.005395684007598106,
+       0.01443258102678299
+      ],
+      "pareto": {
+       "largest": 0.4972892906351974,
+       "smallest_effective_sample_size": 510.38470431211596,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.459309451911755,
+        "coordinate": "log_V",
+        "natural": 619.6223348954542,
+        "natural_base": 638.6199065138612,
+        "value": 6.429110155174262
+       },
+       {
+        "base": -0.19630383339809085,
+        "coordinate": "log_KA",
+        "natural": 0.8182168991924808,
+        "natural_base": 0.82176251784573,
+        "value": -0.20062781959052473
+       },
+       {
+        "base": 3.2317324004561034,
+        "coordinate": "log_CL",
+        "natural": 23.78275763900784,
+        "natural_base": 25.323489416941694,
+        "value": 3.1689608491737333
+       },
+       {
+        "base": -0.991025158852032,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.12558866581348987,
+        "natural_base": 0.13778644151892525,
+        "value": -1.0373716346791997
+       },
+       {
+        "base": -0.8887696351066818,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2321708559395913,
+        "natural_base": 0.1690536311678931,
+        "value": -0.7301408651725608
+       },
+       {
+        "base": -0.7133795724803845,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.183303330674693,
+        "natural_base": 0.24008574587681009,
+        "value": -0.8483064768406525
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -1909.5766906956949
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~ALT:linear",
+     "fit": {
+      "coefficients": [
+       0.0053935508473582075
+      ],
+      "pareto": {
+       "largest": 0.47163969768774866,
+       "smallest_effective_sample_size": 1168.90307882751,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.459309451911755,
+        "coordinate": "log_V",
+        "natural": 632.0324300786365,
+        "natural_base": 638.6199065138612,
+        "value": 6.448940706245933
+       },
+       {
+        "base": -0.19630383339809085,
+        "coordinate": "log_KA",
+        "natural": 0.8181012993132304,
+        "natural_base": 0.82176251784573,
+        "value": -0.20076911225542113
+       },
+       {
+        "base": 3.2317324004561034,
+        "coordinate": "log_CL",
+        "natural": 23.80133105325541,
+        "natural_base": 25.323489416941694,
+        "value": 3.169741505720965
+       },
+       {
+        "base": -0.991025158852032,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.13889766682270804,
+        "natural_base": 0.13778644151892525,
+        "value": -0.9870089134478093
+       },
+       {
+        "base": -0.8887696351066818,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2443189543570762,
+        "natural_base": 0.1690536311678931,
+        "value": -0.7046403586649639
+       },
+       {
+        "base": -0.7133795724803845,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18365146267598137,
+        "natural_base": 0.24008574587681009,
+        "value": -0.8473577711361866
+       }
+      ],
+      "stop": "GradientTolerance",
+      "value": -1906.650691418919
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": null,
+     "fit": null
+    }
+   ],
+   "draw_stepwise_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 2
+     }
+    ],
+    "tails_left": [
+     "48"
+    ]
+   },
+   "draw_lasso": {
+    "lambda_chosen": 81.25880752538795,
+    "lambda_min": 31.338437650180317,
+    "failure": null
+   },
+   "draw_lasso_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 2
+     }
+    ],
+    "tails_left": [
+     "1",
+     "4",
+     "69"
+    ]
+   },
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 212,
+   "scm_reused": true,
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9622641509433962,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.8301886792452831,
+     "ppv_pair": 0.1,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 1.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": true,
+     "iRSE50": false,
+     "time": 704.973
+    },
+    "covsamba": {
+     "TPR_pair": 1.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": true,
+     "iRSE50": false,
+     "time": 62.851
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_3_clint_phase1_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ],
+    "draw_lasso": [
+     "CL_i~BILIRUBIN"
+    ],
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "V_i~ALT",
+     "V_i~HISP"
+    ],
+    "score_screen": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "V_i~ALT",
+     "V_i~ASIAN",
+     "V_i~HISP"
+    ],
+    "scm": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ]
+   },
+   "failures": {},
+   "seconds": {
+    "bind": 0.037825666018761694,
+    "base_fit": 1.3409797919448465,
+    "draw_bank": 0.5175614589825273,
+    "draw_stepwise": 48.710442291921936,
+    "draw_lasso": 24.17769945890177,
+    "ebe_regression": 0.007490082993172109,
+    "score_screen": 37.00416204193607,
+    "scm": 609.828520125011,
+    "total": 111.95527170796413
+   },
+   "base_fit": {
+    "objective": -1749.7188167664938,
+    "converged": true,
+    "iterations": 10
+   },
+   "draw_bank": {
+    "base_estimate": -1753.299757469946,
+    "base_laplace": -1749.7188167664938,
+    "smallest_effective_sample_size": 740.0906432509418,
+    "largest_pareto_k": 0.5750031857614983,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 264,
+    "failed": 0
+   },
+   "draw_stepwise_steps": [
+    {
+     "phase": "forward",
+     "chosen": "CL_i~BILIRUBIN:linear",
+     "fit": {
+      "coefficients": [
+       0.3872569453732977
+      ],
+      "pareto": {
+       "largest": 0.5603579080832324,
+       "smallest_effective_sample_size": 802.9969858867534,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.4659190274944365,
+        "coordinate": "log_V",
+        "natural": 635.0228968055384,
+        "natural_base": 642.8548933697963,
+        "value": 6.453661056204097
+       },
+       {
+        "base": -0.18509903450633727,
+        "coordinate": "log_KA",
+        "natural": 0.8219480513175332,
+        "natural_base": 0.8310219799251912,
+        "value": -0.1960780838335728
+       },
+       {
+        "base": 3.1355564177778894,
+        "coordinate": "log_CL",
+        "natural": 22.84099746382014,
+        "natural_base": 23.00143068701624,
+        "value": 3.1285570556302025
+       },
+       {
+        "base": -0.9713975998028052,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14374779100535817,
+        "natural_base": 0.14330282942085873,
+        "value": -0.9698474831709986
+       },
+       {
+        "base": -0.960811727636768,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2356883016973995,
+        "natural_base": 0.14636914537920453,
+        "value": -0.7226225512211633
+       },
+       {
+        "base": -0.7644319256358366,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.2051526148114861,
+        "natural_base": 0.21678182384780187,
+        "value": -0.7920005571617108
+       }
+      ],
+      "stop": "GradientTolerance",
+      "value": -1757.239508043463
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~CLCR:linear",
+     "fit": {
+      "coefficients": [
+       0.5292047584079862,
+       0.003908688547041157
+      ],
+      "pareto": {
+       "largest": 0.49794843394772276,
+       "smallest_effective_sample_size": 561.7138380181002,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.4659190274944365,
+        "coordinate": "log_V",
+        "natural": 631.9062371752444,
+        "natural_base": 642.8548933697963,
+        "value": 6.4487410242406575
+       },
+       {
+        "base": -0.18509903450633727,
+        "coordinate": "log_KA",
+        "natural": 0.8193511515143365,
+        "natural_base": 0.8310219799251912,
+        "value": -0.1992425305910789
+       },
+       {
+        "base": 3.1355564177778894,
+        "coordinate": "log_CL",
+        "natural": 21.781169465046936,
+        "natural_base": 23.00143068701624,
+        "value": 3.0810458105099188
+       },
+       {
+        "base": -0.9713975998028052,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14287983520414302,
+        "natural_base": 0.14330282942085873,
+        "value": -0.9728756576205352
+       },
+       {
+        "base": -0.960811727636768,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.24866290740386485,
+        "natural_base": 0.14636914537920453,
+        "value": -0.6958285426197934
+       },
+       {
+        "base": -0.7644319256358366,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17675900684711157,
+        "natural_base": 0.21678182384780187,
+        "value": -0.8664840086935807
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -1763.3205159807615
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "V_i~ALT:linear",
+     "fit": {
+      "coefficients": [
+       0.5310141800652294,
+       0.0039050697687809835,
+       0.015710197253887122
+      ],
+      "pareto": {
+       "largest": 0.5289088243616645,
+       "smallest_effective_sample_size": 764.134784918118,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.4659190274944365,
+        "coordinate": "log_V",
+        "natural": 620.7618253308956,
+        "natural_base": 642.8548933697963,
+        "value": 6.430947474276734
+       },
+       {
+        "base": -0.18509903450633727,
+        "coordinate": "log_KA",
+        "natural": 0.82104460146834,
+        "natural_base": 0.8310219799251912,
+        "value": -0.19717784522169537
+       },
+       {
+        "base": 3.1355564177778894,
+        "coordinate": "log_CL",
+        "natural": 21.749700439341428,
+        "natural_base": 23.00143068701624,
+        "value": 3.0795999845360034
+       },
+       {
+        "base": -0.9713975998028052,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.12935217487556883,
+        "natural_base": 0.14330282942085873,
+        "value": -1.0226082783049877
+       },
+       {
+        "base": -0.960811727636768,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.23292113056864597,
+        "natural_base": 0.14636914537920453,
+        "value": -0.7285276890662385
+       },
+       {
+        "base": -0.7644319256358366,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.1771478869407625,
+        "natural_base": 0.21678182384780187,
+        "value": -0.8653851879105184
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -1766.4495594044492
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "V_i~ASIAN:contrasts",
+     "fit": {
+      "coefficients": [
+       0.5338270354387928,
+       0.003931339525468671,
+       0.014726431104487831,
+       -0.29975261661612296
+      ],
+      "pareto": {
+       "largest": 0.4757071457814011,
+       "smallest_effective_sample_size": 706.7516623915335,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.4659190274944365,
+        "coordinate": "log_V",
+        "natural": 642.6847623927257,
+        "natural_base": 642.8548933697963,
+        "value": 6.465654343356065
+       },
+       {
+        "base": -0.18509903450633727,
+        "coordinate": "log_KA",
+        "natural": 0.8193596316376639,
+        "natural_base": 0.8310219799251912,
+        "value": -0.19923218084124542
+       },
+       {
+        "base": 3.1355564177778894,
+        "coordinate": "log_CL",
+        "natural": 21.728179052473266,
+        "natural_base": 23.00143068701624,
+        "value": 3.078609991975306
+       },
+       {
+        "base": -0.9713975998028052,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.11774944658082026,
+        "natural_base": 0.14330282942085873,
+        "value": -1.069598123023613
+       },
+       {
+        "base": -0.960811727636768,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2252575480799469,
+        "natural_base": 0.14636914537920453,
+        "value": -0.7452554366331213
+       },
+       {
+        "base": -0.7644319256358366,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17665966110215148,
+        "natural_base": 0.21678182384780187,
+        "value": -0.8667651080145453
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -1768.6673256199338
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": null,
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~ASIAN:contrasts",
+     "fit": {
+      "coefficients": [
+       0.5310141800652294,
+       0.0039050697687809835,
+       0.015710197253887122
+      ],
+      "pareto": {
+       "largest": 0.5289088243616645,
+       "smallest_effective_sample_size": 764.134784918118,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.4659190274944365,
+        "coordinate": "log_V",
+        "natural": 620.7618253308956,
+        "natural_base": 642.8548933697963,
+        "value": 6.430947474276734
+       },
+       {
+        "base": -0.18509903450633727,
+        "coordinate": "log_KA",
+        "natural": 0.82104460146834,
+        "natural_base": 0.8310219799251912,
+        "value": -0.19717784522169537
+       },
+       {
+        "base": 3.1355564177778894,
+        "coordinate": "log_CL",
+        "natural": 21.749700439341428,
+        "natural_base": 23.00143068701624,
+        "value": 3.0795999845360034
+       },
+       {
+        "base": -0.9713975998028052,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.12935217487556883,
+        "natural_base": 0.14330282942085873,
+        "value": -1.0226082783049877
+       },
+       {
+        "base": -0.960811727636768,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.23292113056864597,
+        "natural_base": 0.14636914537920453,
+        "value": -0.7285276890662385
+       },
+       {
+        "base": -0.7644319256358366,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.1771478869407625,
+        "natural_base": 0.21678182384780187,
+        "value": -0.8653851879105184
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -1766.4495594044492
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~ALT:linear",
+     "fit": {
+      "coefficients": [
+       0.5292047584079862,
+       0.003908688547041157
+      ],
+      "pareto": {
+       "largest": 0.49794843394772276,
+       "smallest_effective_sample_size": 561.7138380181002,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.4659190274944365,
+        "coordinate": "log_V",
+        "natural": 631.9062371752444,
+        "natural_base": 642.8548933697963,
+        "value": 6.4487410242406575
+       },
+       {
+        "base": -0.18509903450633727,
+        "coordinate": "log_KA",
+        "natural": 0.8193511515143365,
+        "natural_base": 0.8310219799251912,
+        "value": -0.1992425305910789
+       },
+       {
+        "base": 3.1355564177778894,
+        "coordinate": "log_CL",
+        "natural": 21.781169465046936,
+        "natural_base": 23.00143068701624,
+        "value": 3.0810458105099188
+       },
+       {
+        "base": -0.9713975998028052,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14287983520414302,
+        "natural_base": 0.14330282942085873,
+        "value": -0.9728756576205352
+       },
+       {
+        "base": -0.960811727636768,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.24866290740386485,
+        "natural_base": 0.14636914537920453,
+        "value": -0.6958285426197934
+       },
+       {
+        "base": -0.7644319256358366,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17675900684711157,
+        "natural_base": 0.21678182384780187,
+        "value": -0.8664840086935807
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -1763.3205159807615
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": null,
+     "fit": null
+    }
+   ],
+   "draw_stepwise_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 3
+     }
+    ],
+    "tails_left": [
+     "60"
+    ]
+   },
+   "draw_lasso": {
+    "lambda_chosen": 48.49541242778255,
+    "lambda_min": 48.49541242778255,
+    "failure": null
+   },
+   "draw_lasso_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 3
+     }
+    ],
+    "tails_left": [
+     "1",
+     "37",
+     "41",
+     "69",
+     "77"
+    ]
+   },
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 264,
+   "scm_reused": true,
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 0.5,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9423076923076923,
+     "ppv_pair": 0.4,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": null,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 529.506
+    },
+    "covsamba": {
+     "TPR_pair": 1.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": true,
+     "iRSE50": false,
+     "time": 62.848
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_4_clint_phase1_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ],
+    "draw_lasso": [
+     "V_i~ALT"
+    ],
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "V_i~ALT",
+     "V_i~HISP"
+    ],
+    "score_screen": [
+     "CL_i~BILIRUBIN",
+     "V_i~ALT",
+     "V_i~ASIAN",
+     "V_i~HISP"
+    ],
+    "scm": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "V_i~ALT"
+    ]
+   },
+   "failures": {},
+   "seconds": {
+    "bind": 0.036804707953706384,
+    "base_fit": 1.065219333046116,
+    "draw_bank": 0.5359663749113679,
+    "draw_stepwise": 49.536123499972746,
+    "draw_lasso": 24.141478708013892,
+    "ebe_regression": 0.007520625018514693,
+    "score_screen": 36.402969749993645,
+    "scm": 530.3550966250477,
+    "total": 111.87761754204985
+   },
+   "base_fit": {
+    "objective": -1628.4695818454552,
+    "converged": true,
+    "iterations": 7
+   },
+   "draw_bank": {
+    "base_estimate": -1632.2217136744748,
+    "base_laplace": -1628.4695818454552,
+    "smallest_effective_sample_size": 1010.4392702887768,
+    "largest_pareto_k": 0.5735204090373741,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 264,
+    "failed": 0
+   },
+   "draw_stepwise_steps": [
+    {
+     "phase": "forward",
+     "chosen": "V_i~ALT:linear",
+     "fit": {
+      "coefficients": [
+       0.015971780283086514
+      ],
+      "pareto": {
+       "largest": 0.5680955066223367,
+       "smallest_effective_sample_size": 978.2974144749372,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.456000075731209,
+        "coordinate": "log_V",
+        "natural": 620.4484637192206,
+        "natural_base": 636.5099662255546,
+        "value": 6.43044254514249
+       },
+       {
+        "base": -0.19663774803017897,
+        "coordinate": "log_KA",
+        "natural": 0.8201829127293199,
+        "natural_base": 0.8214881651246628,
+        "value": -0.1982278992949324
+       },
+       {
+        "base": 3.052660843165883,
+        "coordinate": "log_CL",
+        "natural": 21.17913179600233,
+        "natural_base": 21.171603858016326,
+        "value": 3.0530163476429144
+       },
+       {
+        "base": -0.9792584669624756,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.13013559526870738,
+        "natural_base": 0.1410674782510967,
+        "value": -1.0195891657934255
+       },
+       {
+        "base": -0.8740426079679606,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.24029604943709845,
+        "natural_base": 0.17410700179375987,
+        "value": -0.7129417882517249
+       },
+       {
+        "base": -0.8100838025738326,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.2029065031303986,
+        "natural_base": 0.19786553302241094,
+        "value": -0.7975049908751219
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -1635.7482253792357
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~BILIRUBIN:linear",
+     "fit": {
+      "coefficients": [
+       0.3174472210822727,
+       0.01606427123792675
+      ],
+      "pareto": {
+       "largest": 0.5940457338561338,
+       "smallest_effective_sample_size": 948.0714237724726,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.456000075731209,
+        "coordinate": "log_V",
+        "natural": 619.6655575316704,
+        "natural_base": 636.5099662255546,
+        "value": 6.429179909162013
+       },
+       {
+        "base": -0.19663774803017897,
+        "coordinate": "log_KA",
+        "natural": 0.8201718567001084,
+        "natural_base": 0.8214881651246628,
+        "value": -0.19824137934134395
+       },
+       {
+        "base": 3.052660843165883,
+        "coordinate": "log_CL",
+        "natural": 21.013419499423613,
+        "natural_base": 21.171603858016326,
+        "value": 3.0451612574167433
+       },
+       {
+        "base": -0.9792584669624756,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.1299251996504799,
+        "natural_base": 0.1410674782510967,
+        "value": -1.0203981907146777
+       },
+       {
+        "base": -0.8740426079679606,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.24195766117823925,
+        "natural_base": 0.17410700179375987,
+        "value": -0.7094962609702912
+       },
+       {
+        "base": -0.8100838025738326,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.1905927564678146,
+        "natural_base": 0.19786553302241094,
+        "value": -0.828808146162838
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -1638.2306704417117
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~CLCR:linear",
+     "fit": {
+      "coefficients": [
+       0.4276678861660103,
+       0.0030107320320008966,
+       0.015902000059936253
+      ],
+      "pareto": {
+       "largest": 0.5517251347785455,
+       "smallest_effective_sample_size": 832.0289098379228,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.456000075731209,
+        "coordinate": "log_V",
+        "natural": 617.2951688896551,
+        "natural_base": 636.5099662255546,
+        "value": 6.425347303173948
+       },
+       {
+        "base": -0.19663774803017897,
+        "coordinate": "log_KA",
+        "natural": 0.8178128935949631,
+        "natural_base": 0.8214881651246628,
+        "value": -0.20112170498003396
+       },
+       {
+        "base": 3.052660843165883,
+        "coordinate": "log_CL",
+        "natural": 20.272728297042274,
+        "natural_base": 21.171603858016326,
+        "value": 3.009276549188496
+       },
+       {
+        "base": -0.9792584669624756,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.1294657117221053,
+        "natural_base": 0.1410674782510967,
+        "value": -1.0221696036240688
+       },
+       {
+        "base": -0.8740426079679606,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.25391522657445054,
+        "natural_base": 0.17410700179375987,
+        "value": -0.6853774106578194
+       },
+       {
+        "base": -0.8100838025738326,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17400372036632553,
+        "natural_base": 0.19786553302241094,
+        "value": -0.8743392992902617
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -1641.9420530197297
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "V_i~ASIAN:contrasts",
+     "fit": {
+      "coefficients": [
+       0.43036617691487355,
+       0.003034649159928872,
+       0.014898250986553195,
+       -0.30021887525837726
+      ],
+      "pareto": {
+       "largest": 0.557847519952066,
+       "smallest_effective_sample_size": 752.5894347898475,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.456000075731209,
+        "coordinate": "log_V",
+        "natural": 639.1860415056296,
+        "natural_base": 636.5099662255546,
+        "value": 6.460195556769365
+       },
+       {
+        "base": -0.19663774803017897,
+        "coordinate": "log_KA",
+        "natural": 0.8160639282862174,
+        "natural_base": 0.8214881651246628,
+        "value": -0.20326258359870933
+       },
+       {
+        "base": 3.052660843165883,
+        "coordinate": "log_CL",
+        "natural": 20.253495245442814,
+        "natural_base": 21.171603858016326,
+        "value": 3.008327383371294
+       },
+       {
+        "base": -0.9792584669624756,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.11743751905150406,
+        "natural_base": 0.1410674782510967,
+        "value": -1.0709244197908576
+       },
+       {
+        "base": -0.8740426079679606,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.24476009108518562,
+        "natural_base": 0.17410700179375987,
+        "value": -0.7037383841235263
+       },
+       {
+        "base": -0.8100838025738326,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17373247551903712,
+        "natural_base": 0.19786553302241094,
+        "value": -0.8751193299730342
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -1644.1313455025827
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": null,
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~ASIAN:contrasts",
+     "fit": {
+      "coefficients": [
+       0.4276678861660103,
+       0.0030107320320008966,
+       0.015902000059936253
+      ],
+      "pareto": {
+       "largest": 0.5517251347785455,
+       "smallest_effective_sample_size": 832.0289098379228,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.456000075731209,
+        "coordinate": "log_V",
+        "natural": 617.2951688896551,
+        "natural_base": 636.5099662255546,
+        "value": 6.425347303173948
+       },
+       {
+        "base": -0.19663774803017897,
+        "coordinate": "log_KA",
+        "natural": 0.8178128935949631,
+        "natural_base": 0.8214881651246628,
+        "value": -0.20112170498003396
+       },
+       {
+        "base": 3.052660843165883,
+        "coordinate": "log_CL",
+        "natural": 20.272728297042274,
+        "natural_base": 21.171603858016326,
+        "value": 3.009276549188496
+       },
+       {
+        "base": -0.9792584669624756,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.1294657117221053,
+        "natural_base": 0.1410674782510967,
+        "value": -1.0221696036240688
+       },
+       {
+        "base": -0.8740426079679606,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.25391522657445054,
+        "natural_base": 0.17410700179375987,
+        "value": -0.6853774106578194
+       },
+       {
+        "base": -0.8100838025738326,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17400372036632553,
+        "natural_base": 0.19786553302241094,
+        "value": -0.8743392992902617
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -1641.9420530197297
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~ALT:linear",
+     "fit": {
+      "coefficients": [
+       0.42597820171706424,
+       0.0030217418466669246
+      ],
+      "pareto": {
+       "largest": 0.5152008447492824,
+       "smallest_effective_sample_size": 590.2218759745136,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.456000075731209,
+        "coordinate": "log_V",
+        "natural": 628.6729466766294,
+        "natural_base": 636.5099662255546,
+        "value": 6.443611163886793
+       },
+       {
+        "base": -0.19663774803017897,
+        "coordinate": "log_KA",
+        "natural": 0.8162733244872443,
+        "natural_base": 0.8214881651246628,
+        "value": -0.20300602362396172
+       },
+       {
+        "base": 3.052660843165883,
+        "coordinate": "log_CL",
+        "natural": 20.301621417041464,
+        "natural_base": 21.171603858016326,
+        "value": 3.0107007556187457
+       },
+       {
+        "base": -0.9792584669624756,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14330124039626377,
+        "natural_base": 0.1410674782510967,
+        "value": -0.9714031441225212
+       },
+       {
+        "base": -0.8740426079679606,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.26932058492824473,
+        "natural_base": 0.17410700179375987,
+        "value": -0.6559264217183061
+       },
+       {
+        "base": -0.8100838025738326,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17359025611798887,
+        "natural_base": 0.19786553302241094,
+        "value": -0.8755288033418704
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -1638.8102523863013
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": null,
+     "fit": null
+    }
+   ],
+   "draw_stepwise_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 5
+     }
+    ],
+    "tails_left": [
+     "28",
+     "60",
+     "71"
+    ]
+   },
+   "draw_lasso": {
+    "lambda_chosen": 48.00181802642933,
+    "lambda_min": 48.00181802642933,
+    "failure": null
+   },
+   "draw_lasso_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 2
+     }
+    ],
+    "tails_left": [
+     "1",
+     "37",
+     "69"
+    ]
+   },
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 264,
+   "scm_reused": true,
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 0.6666666666666666,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": false
+    },
+    "draw_lasso": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 0.9803921568627451,
+     "ppv_pair": 0.0,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 0.6666666666666666,
+     "tnr_pair": 0.9607843137254902,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 0.3333333333333333,
+     "tnr_pair": 0.9411764705882353,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 0.6666666666666666,
+     "tnr_pair": 0.9803921568627451,
+     "ppv_pair": 0.6666666666666666,
+     "correct_model": false
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.0,
+     "TNR_pair": 0.9803921568627452,
+     "PPV_pair": 0.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 880.998
+    },
+    "covsamba": {
+     "TPR_pair": 0.6666666666666666,
+     "TNR_pair": 0.9803921568627452,
+     "PPV_pair": 0.6666666666666666,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 68.62
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_1_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "truth": {},
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": [],
+    "draw_lasso": [],
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "score_screen": [
+     "CL_i~ALBUMIN",
+     "CL_i~BILIRUBIN",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "scm": []
+   },
+   "failures": {},
+   "seconds": {
+    "bind": 0.20452783396467566,
+    "base_fit": 9.792205791920424,
+    "draw_bank": 3.9457660829648376,
+    "draw_stepwise": 253.5758156250231,
+    "draw_lasso": 146.4754297080217,
+    "ebe_regression": 0.018203207990154624,
+    "score_screen": 315.83350158296525,
+    "scm": 3679.9560833330033,
+    "total": 730.8852282919688
+   },
+   "base_fit": {
+    "objective": -3229.907867999426,
+    "converged": true,
+    "iterations": 9
+   },
+   "draw_bank": {
+    "base_estimate": -3246.7555342691844,
+    "base_laplace": -3229.907867999426,
+    "smallest_effective_sample_size": 623.8206861629924,
+    "largest_pareto_k": 0.6818530403000472,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 160,
+    "failed": 0
+   },
+   "draw_stepwise_steps": [
+    {
+     "phase": "forward",
+     "chosen": "V_i~HISP:contrasts",
+     "fit": {
+      "coefficients": [
+       0.19043372833815167
+      ],
+      "pareto": {
+       "largest": 0.5390055398357265,
+       "smallest_effective_sample_size": 904.7468274997374,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.519070119014694,
+        "coordinate": "log_V",
+        "natural": 624.4618480962545,
+        "natural_base": 677.9476814870821,
+        "value": 6.4368902357799165
+       },
+       {
+        "base": -0.0800017536607803,
+        "coordinate": "log_KA",
+        "natural": 0.8439397299731435,
+        "natural_base": 0.9231147275551229,
+        "value": -0.1696741969204215
+       },
+       {
+        "base": 2.9478940701242995,
+        "coordinate": "log_CL",
+        "natural": 19.033998389170808,
+        "natural_base": 19.06576026663204,
+        "value": 2.9462267690211057
+       },
+       {
+        "base": -0.9566767855395943,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14938743150530626,
+        "natural_base": 0.1475846202520502,
+        "value": -0.9506060681463786
+       },
+       {
+        "base": -0.6780113274445038,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3353189114720422,
+        "natural_base": 0.2576836382276897,
+        "value": -0.5463366127270273
+       },
+       {
+        "base": -0.8595495387766754,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18150016783958456,
+        "natural_base": 0.17922754531593726,
+        "value": -0.853249350270828
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3250.3342733546074
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~BILIRUBIN:linear",
+     "fit": {
+      "coefficients": [
+       0.1255070782291748,
+       0.19029828583576136
+      ],
+      "pareto": {
+       "largest": 0.48467350077344906,
+       "smallest_effective_sample_size": 905.2433053228258,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.519070119014694,
+        "coordinate": "log_V",
+        "natural": 624.3038637651734,
+        "natural_base": 677.9476814870821,
+        "value": 6.436637211004455
+       },
+       {
+        "base": -0.0800017536607803,
+        "coordinate": "log_KA",
+        "natural": 0.8431126483799933,
+        "natural_base": 0.9231147275551229,
+        "value": -0.17065470193618126
+       },
+       {
+        "base": 2.9478940701242995,
+        "coordinate": "log_CL",
+        "natural": 18.80773040463617,
+        "natural_base": 19.06576026663204,
+        "value": 2.9342679770557156
+       },
+       {
+        "base": -0.9566767855395943,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14941908316535657,
+        "natural_base": 0.1475846202520502,
+        "value": -0.950500141204981
+       },
+       {
+        "base": -0.6780113274445038,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3346964395125257,
+        "natural_base": 0.2576836382276897,
+        "value": -0.5472656543343438
+       },
+       {
+        "base": -0.8595495387766754,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.1798263259276643,
+        "natural_base": 0.17922754531593726,
+        "value": -0.8578818749112417
+       }
+      ],
+      "stop": "GradientTolerance",
+      "value": -3252.912308104662
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": null,
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": "CL_i~BILIRUBIN:linear",
+     "fit": {
+      "coefficients": [
+       0.19043372833815167
+      ],
+      "pareto": {
+       "largest": 0.5390055398357265,
+       "smallest_effective_sample_size": 904.7468274997374,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.519070119014694,
+        "coordinate": "log_V",
+        "natural": 624.4618480962545,
+        "natural_base": 677.9476814870821,
+        "value": 6.4368902357799165
+       },
+       {
+        "base": -0.0800017536607803,
+        "coordinate": "log_KA",
+        "natural": 0.8439397299731435,
+        "natural_base": 0.9231147275551229,
+        "value": -0.1696741969204215
+       },
+       {
+        "base": 2.9478940701242995,
+        "coordinate": "log_CL",
+        "natural": 19.033998389170808,
+        "natural_base": 19.06576026663204,
+        "value": 2.9462267690211057
+       },
+       {
+        "base": -0.9566767855395943,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14938743150530626,
+        "natural_base": 0.1475846202520502,
+        "value": -0.9506060681463786
+       },
+       {
+        "base": -0.6780113274445038,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3353189114720422,
+        "natural_base": 0.2576836382276897,
+        "value": -0.5463366127270273
+       },
+       {
+        "base": -0.8595495387766754,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18150016783958456,
+        "natural_base": 0.17922754531593726,
+        "value": -0.853249350270828
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3250.3342733546074
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~HISP:contrasts",
+     "fit": {
+      "coefficients": [],
+      "pareto": {
+       "largest": 0.6748981593780106,
+       "smallest_effective_sample_size": 1199.840893532712,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.519070119014694,
+        "coordinate": "log_V",
+        "natural": 663.9019750786144,
+        "natural_base": 677.9476814870821,
+        "value": 6.498134510684711
+       },
+       {
+        "base": -0.0800017536607803,
+        "coordinate": "log_KA",
+        "natural": 0.8552181967704942,
+        "natural_base": 0.9231147275551229,
+        "value": -0.15639864170242485
+       },
+       {
+        "base": 2.9478940701242995,
+        "coordinate": "log_CL",
+        "natural": 19.038840030694494,
+        "natural_base": 19.06576026663204,
+        "value": 2.9464811047497106
+       },
+       {
+        "base": -0.9566767855395943,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.16255756815319805,
+        "natural_base": 0.1475846202520502,
+        "value": -0.9083615371957146
+       },
+       {
+        "base": -0.6780113274445038,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3139686671387824,
+        "natural_base": 0.2576836382276897,
+        "value": -0.5792310421175388
+       },
+       {
+        "base": -0.8595495387766754,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18239006669322183,
+        "natural_base": 0.17922754531593726,
+        "value": -0.8508038308717933
+       }
+      ],
+      "stop": "GradientTolerance",
+      "value": -3247.5738218777738
+     }
+    }
+   ],
+   "draw_stepwise_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 13
+     }
+    ],
+    "tails_left": [
+     "26",
+     "43"
+    ]
+   },
+   "draw_lasso": {
+    "lambda_chosen": 127.46729797893666,
+    "lambda_min": 62.38123266549624,
+    "failure": null
+   },
+   "draw_lasso_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 7
+     }
+    ],
+    "tails_left": [
+     "53"
+    ]
+   },
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 266,
+   "scm_reused": true,
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": null,
+     "tnr_pair": 1.0,
+     "ppv_pair": null,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": null,
+     "tnr_pair": 1.0,
+     "ppv_pair": null,
+     "correct_model": true
+    },
+    "ebe_regression": {
+     "tpr_pair": null,
+     "tnr_pair": 0.9444444444444444,
+     "ppv_pair": 0.0,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": null,
+     "tnr_pair": 0.9259259259259259,
+     "ppv_pair": 0.0,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": null,
+     "tnr_pair": 1.0,
+     "ppv_pair": null,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": null,
+     "TNR_pair": 0.9814814814814816,
+     "PPV_pair": 0.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 8041.428
+    },
+    "covsamba": {
+     "TPR_pair": null,
+     "TNR_pair": 1.0,
+     "PPV_pair": null,
+     "correct_model": true,
+     "iRSE50": false,
+     "time": 1134.665
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_3_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ],
+    "draw_lasso": [
+     "CL_i~ALBUMIN",
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~WHITE"
+    ],
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "score_screen": [
+     "CL_i~ALBUMIN",
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~HEIGHT",
+     "CL_i~SEX",
+     "CL_i~WEIGHT",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "scm": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ]
+   },
+   "failures": {},
+   "seconds": {
+    "bind": 0.21102008293382823,
+    "base_fit": 8.165811249986291,
+    "draw_bank": 3.771317125065252,
+    "draw_stepwise": 336.57746220799163,
+    "draw_lasso": 181.4161560839275,
+    "ebe_regression": 0.021529583958908916,
+    "score_screen": 304.2674347080756,
+    "scm": 5483.762798334006,
+    "total": 835.4543107911013
+   },
+   "base_fit": {
+    "objective": -3516.6323695670258,
+    "converged": true,
+    "iterations": 7
+   },
+   "draw_bank": {
+    "base_estimate": -3534.0872104252953,
+    "base_laplace": -3516.6323695670258,
+    "smallest_effective_sample_size": 620.7909177601779,
+    "largest_pareto_k": 0.6481622976124757,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 212,
+    "failed": 0
+   },
+   "draw_stepwise_steps": [
+    {
+     "phase": "forward",
+     "chosen": "CL_i~BILIRUBIN:linear",
+     "fit": {
+      "coefficients": [
+       0.3858525863246462
+      ],
+      "pareto": {
+       "largest": 0.5892314842850968,
+       "smallest_effective_sample_size": 957.4857696520952,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.518013936050455,
+        "coordinate": "log_V",
+        "natural": 663.5118212662062,
+        "natural_base": 677.2320226950899,
+        "value": 6.497546670141366
+       },
+       {
+        "base": -0.11674362374153563,
+        "coordinate": "log_KA",
+        "natural": 0.8344819398041629,
+        "natural_base": 0.8898132909249958,
+        "value": -0.18094417805073118
+       },
+       {
+        "base": 3.0010563345489705,
+        "coordinate": "log_CL",
+        "natural": 19.358684118408906,
+        "natural_base": 20.106765179870777,
+        "value": 2.9631411104479786
+       },
+       {
+        "base": -0.95966851130846,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.1571176576975627,
+        "natural_base": 0.14670419145730568,
+        "value": -0.9253801711082321
+       },
+       {
+        "base": -0.7301316818418665,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.29303534944351867,
+        "natural_base": 0.2321751201822465,
+        "value": -0.6137310153386856
+       },
+       {
+        "base": -0.8056037019709954,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18779957415527881,
+        "natural_base": 0.1996464146238414,
+        "value": -0.8361899898771609
+       }
+      ],
+      "stop": "GradientTolerance",
+      "value": -3557.467142245059
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~CLCR:linear",
+     "fit": {
+      "coefficients": [
+       0.41173832319781273,
+       0.002283144211510809
+      ],
+      "pareto": {
+       "largest": 0.6549549289249342,
+       "smallest_effective_sample_size": 1059.260986199956,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.518013936050455,
+        "coordinate": "log_V",
+        "natural": 659.8301526567262,
+        "natural_base": 677.2320226950899,
+        "value": 6.491982457442198
+       },
+       {
+        "base": -0.11674362374153563,
+        "coordinate": "log_KA",
+        "natural": 0.837654520077007,
+        "natural_base": 0.8898132909249958,
+        "value": -0.17714953071675366
+       },
+       {
+        "base": 3.0010563345489705,
+        "coordinate": "log_CL",
+        "natural": 18.849433124828188,
+        "natural_base": 20.106765179870777,
+        "value": 2.9364828404884076
+       },
+       {
+        "base": -0.95966851130846,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.15765992342271207,
+        "natural_base": 0.14670419145730568,
+        "value": -0.9236574745310372
+       },
+       {
+        "base": -0.7301316818418665,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2916221357235122,
+        "natural_base": 0.2321751201822465,
+        "value": -0.616148185234209
+       },
+       {
+        "base": -0.8056037019709954,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18073776227881755,
+        "natural_base": 0.1996464146238414,
+        "value": -0.8553540627350618
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3567.7578565252807
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "V_i~HISP:contrasts",
+     "fit": {
+      "coefficients": [
+       0.41117710156352083,
+       0.0022927242595265477,
+       0.18315511396068584
+      ],
+      "pareto": {
+       "largest": 0.5390005007580179,
+       "smallest_effective_sample_size": 849.7750856550001,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.518013936050455,
+        "coordinate": "log_V",
+        "natural": 622.5411515186895,
+        "natural_base": 677.2320226950899,
+        "value": 6.433809733011233
+       },
+       {
+        "base": -0.11674362374153563,
+        "coordinate": "log_KA",
+        "natural": 0.8286294686076638,
+        "natural_base": 0.8898132909249958,
+        "value": -0.18798218563661437
+       },
+       {
+        "base": 3.0010563345489705,
+        "coordinate": "log_CL",
+        "natural": 18.84313255736286,
+        "natural_base": 20.106765179870777,
+        "value": 2.9361485269488554
+       },
+       {
+        "base": -0.95966851130846,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14527545972636205,
+        "natural_base": 0.14670419145730568,
+        "value": -0.9645618082505126
+       },
+       {
+        "base": -0.7301316818418665,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.30931269453243315,
+        "natural_base": 0.2321751201822465,
+        "value": -0.5867012786757363
+       },
+       {
+        "base": -0.8056037019709954,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17994455487825556,
+        "natural_base": 0.1996464146238414,
+        "value": -0.8575532519982856
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3570.4707647608557
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": null,
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~HISP:contrasts",
+     "fit": {
+      "coefficients": [
+       0.41173832319781273,
+       0.002283144211510809
+      ],
+      "pareto": {
+       "largest": 0.6549549289249342,
+       "smallest_effective_sample_size": 1059.260986199956,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.518013936050455,
+        "coordinate": "log_V",
+        "natural": 659.8301526567262,
+        "natural_base": 677.2320226950899,
+        "value": 6.491982457442198
+       },
+       {
+        "base": -0.11674362374153563,
+        "coordinate": "log_KA",
+        "natural": 0.837654520077007,
+        "natural_base": 0.8898132909249958,
+        "value": -0.17714953071675366
+       },
+       {
+        "base": 3.0010563345489705,
+        "coordinate": "log_CL",
+        "natural": 18.849433124828188,
+        "natural_base": 20.106765179870777,
+        "value": 2.9364828404884076
+       },
+       {
+        "base": -0.95966851130846,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.15765992342271207,
+        "natural_base": 0.14670419145730568,
+        "value": -0.9236574745310372
+       },
+       {
+        "base": -0.7301316818418665,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2916221357235122,
+        "natural_base": 0.2321751201822465,
+        "value": -0.616148185234209
+       },
+       {
+        "base": -0.8056037019709954,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18073776227881755,
+        "natural_base": 0.1996464146238414,
+        "value": -0.8553540627350618
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3567.7578565252807
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": null,
+     "fit": null
+    }
+   ],
+   "draw_stepwise_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 17
+     }
+    ],
+    "tails_left": [
+     "26",
+     "291",
+     "300",
+     "523"
+    ]
+   },
+   "draw_lasso": {
+    "lambda_chosen": 66.82248272177696,
+    "lambda_min": 66.82248272177696,
+    "failure": null
+   },
+   "draw_lasso_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 7
+     }
+    ],
+    "tails_left": []
+   },
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 316,
+   "scm_reused": true,
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.8846153846153846,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.5,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 7106.564
+    },
+    "covsamba": {
+     "TPR_pair": 1.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": true,
+     "iRSE50": false,
+     "time": 732.457
+    }
+   }
+  },
+  {
+   "scenario": "strm_1_statm_2_covm_3_clint_pooled_covs_unchanged",
+   "strm": "1",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ],
+    "draw_lasso": [
+     "CL_i~ALBUMIN",
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~WHITE"
+    ],
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~WHITE",
+     "V_i~BILIRUBIN"
+    ],
+    "scm": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ]
+   },
+   "failures": {
+    "score_screen": "the screen decided no candidate (54 unqualified): 1 of 12740 virtual subjects flagged by the conditional-Hessian audit (below 0.3) supply 1.194e-2 of the score outer product in one direction, above the declared 0.01"
+   },
+   "seconds": {
+    "bind": 0.20626291702501476,
+    "base_fit": 0.9873993329238147,
+    "draw_bank": 1.742672917083837,
+    "draw_stepwise": 538.1728427079506,
+    "draw_lasso": 144.68680987495463,
+    "ebe_regression": 0.021234874962829053,
+    "scm": 402.71921958308667,
+    "total": 714.8321714169579
+   },
+   "base_fit": {
+    "objective": -3384.909980813877,
+    "converged": true,
+    "iterations": 6
+   },
+   "draw_bank": {
+    "base_estimate": -3398.9415114021654,
+    "base_laplace": -3384.909980813877,
+    "smallest_effective_sample_size": 36.544431624387435,
+    "largest_pareto_k": 1.1501831411769488,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "zero_integrand_draws": 8,
+    "passed": false,
+    "problems": [
+     "at the base fit a subject's Pareto k is 1.150, above 0.697: its proposal does not cover its integrand"
+    ]
+   },
+   "draw_stepwise_fits": {
+    "fits": 264,
+    "failed": 0
+   },
+   "draw_stepwise_steps": [
+    {
+     "phase": "forward",
+     "chosen": "CL_i~BILIRUBIN:linear",
+     "fit": {
+      "coefficients": [
+       0.3942880802040627
+      ],
+      "pareto": {
+       "largest": 0.6054418314410855,
+       "smallest_effective_sample_size": 809.5239814888157,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.508025210796328,
+        "coordinate": "log_V",
+        "natural": 666.6946442992439,
+        "natural_base": 670.5010111647782,
+        "value": 6.502332136442272
+       },
+       {
+        "base": -0.12389283484654516,
+        "coordinate": "log_KA",
+        "natural": 0.8367343230784364,
+        "natural_base": 0.8834745134916697,
+        "value": -0.17824867455657836
+       },
+       {
+        "base": 3.0009516075433194,
+        "coordinate": "log_CL",
+        "natural": 19.3755787560021,
+        "natural_base": 20.104659568819255,
+        "value": 2.9640134460708008
+       },
+       {
+        "base": -0.957239520500346,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14603522117409057,
+        "natural_base": 0.14741861163745462,
+        "value": -0.9619537227246417
+       },
+       {
+        "base": -0.7029605282352368,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.31576618177918103,
+        "natural_base": 0.24514116358395321,
+        "value": -0.5763766351789392
+       },
+       {
+        "base": -0.8037347177854359,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18893510709337907,
+        "natural_base": 0.2003940831171421,
+        "value": -0.8331758357962198
+       }
+      ],
+      "stop": "GradientTolerance",
+      "value": -3422.502267404857
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~CLCR:linear",
+     "fit": {
+      "coefficients": [
+       0.4222112796645048,
+       0.002454530474214776
+      ],
+      "pareto": {
+       "largest": 0.6225533399186249,
+       "smallest_effective_sample_size": 764.6007976099306,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.508025210796328,
+        "coordinate": "log_V",
+        "natural": 663.6420861511505,
+        "natural_base": 670.5010111647782,
+        "value": 6.497742977268421
+       },
+       {
+        "base": -0.12389283484654516,
+        "coordinate": "log_KA",
+        "natural": 0.8421420187864945,
+        "natural_base": 0.8834745134916697,
+        "value": -0.17180661057021307
+       },
+       {
+        "base": 3.0009516075433194,
+        "coordinate": "log_CL",
+        "natural": 18.82822695212802,
+        "natural_base": 20.104659568819255,
+        "value": 2.9353571774352307
+       },
+       {
+        "base": -0.957239520500346,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14598176756440145,
+        "natural_base": 0.14741861163745462,
+        "value": -0.9621367723838997
+       },
+       {
+        "base": -0.7029605282352368,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3135896238490016,
+        "natural_base": 0.24514116358395321,
+        "value": -0.5798350391347361
+       },
+       {
+        "base": -0.8037347177854359,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18083130112752926,
+        "natural_base": 0.2003940831171421,
+        "value": -0.8550953601516127
+       }
+      ],
+      "stop": "GradientTolerance",
+      "value": -3434.3693458002545
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "V_i~HISP:contrasts",
+     "fit": {
+      "coefficients": [
+       0.4216619973554399,
+       0.002464781140235095,
+       0.1525252677940834
+      ],
+      "pareto": {
+       "largest": 0.6311381809024547,
+       "smallest_effective_sample_size": 715.4765820980112,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.508025210796328,
+        "coordinate": "log_V",
+        "natural": 634.8805287004429,
+        "natural_base": 670.5010111647782,
+        "value": 6.4534368374126005
+       },
+       {
+        "base": -0.12389283484654516,
+        "coordinate": "log_KA",
+        "natural": 0.8379838448615813,
+        "natural_base": 0.8834745134916697,
+        "value": -0.176756456894018
+       },
+       {
+        "base": 3.0009516075433194,
+        "coordinate": "log_CL",
+        "natural": 18.81650449910765,
+        "natural_base": 20.104659568819255,
+        "value": 2.9347343835967648
+       },
+       {
+        "base": -0.957239520500346,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.13877294833768258,
+        "natural_base": 0.14741861163745462,
+        "value": -0.9874580733034192
+       },
+       {
+        "base": -0.7029605282352368,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3201555618625228,
+        "natural_base": 0.24514116358395321,
+        "value": -0.5694741352456438
+       },
+       {
+        "base": -0.8037347177854359,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.1801803153008364,
+        "natural_base": 0.2003940831171421,
+        "value": -0.8568985889194912
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3436.7988501706313
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "V_i~FAT:linear",
+     "fit": {
+      "coefficients": [
+       0.41813210335494777,
+       0.002531121089694091,
+       0.004979123737118628,
+       0.15055916907212907
+      ],
+      "pareto": {
+       "largest": 0.6175577300699322,
+       "smallest_effective_sample_size": 655.1929786124562,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.508025210796328,
+        "coordinate": "log_V",
+        "natural": 630.3068953461494,
+        "natural_base": 670.5010111647782,
+        "value": 6.446206836243692
+       },
+       {
+        "base": -0.12389283484654516,
+        "coordinate": "log_KA",
+        "natural": 0.8421711265448351,
+        "natural_base": 0.8834745134916697,
+        "value": -0.1717720472131269
+       },
+       {
+        "base": 3.0009516075433194,
+        "coordinate": "log_CL",
+        "natural": 18.818054170655646,
+        "natural_base": 20.104659568819255,
+        "value": 2.9348167372421186
+       },
+       {
+        "base": -0.957239520500346,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.1360224137536791,
+        "natural_base": 0.14741861163745462,
+        "value": -0.9974677999064612
+       },
+       {
+        "base": -0.7029605282352368,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.33050171571987924,
+        "natural_base": 0.24514116358395321,
+        "value": -0.5535717142091529
+       },
+       {
+        "base": -0.8037347177854359,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18005299921157364,
+        "natural_base": 0.2003940831171421,
+        "value": -0.8572520156832988
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3438.7348029837385
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": null,
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~FAT:linear",
+     "fit": {
+      "coefficients": [
+       0.4216619973554399,
+       0.002464781140235095,
+       0.1525252677940834
+      ],
+      "pareto": {
+       "largest": 0.6311381809024547,
+       "smallest_effective_sample_size": 715.4765820980112,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.508025210796328,
+        "coordinate": "log_V",
+        "natural": 634.8805287004429,
+        "natural_base": 670.5010111647782,
+        "value": 6.4534368374126005
+       },
+       {
+        "base": -0.12389283484654516,
+        "coordinate": "log_KA",
+        "natural": 0.8379838448615813,
+        "natural_base": 0.8834745134916697,
+        "value": -0.176756456894018
+       },
+       {
+        "base": 3.0009516075433194,
+        "coordinate": "log_CL",
+        "natural": 18.81650449910765,
+        "natural_base": 20.104659568819255,
+        "value": 2.9347343835967648
+       },
+       {
+        "base": -0.957239520500346,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.13877294833768258,
+        "natural_base": 0.14741861163745462,
+        "value": -0.9874580733034192
+       },
+       {
+        "base": -0.7029605282352368,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3201555618625228,
+        "natural_base": 0.24514116358395321,
+        "value": -0.5694741352456438
+       },
+       {
+        "base": -0.8037347177854359,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.1801803153008364,
+        "natural_base": 0.2003940831171421,
+        "value": -0.8568985889194912
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3436.7988501706313
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~HISP:contrasts",
+     "fit": {
+      "coefficients": [
+       0.4222112796645048,
+       0.002454530474214776
+      ],
+      "pareto": {
+       "largest": 0.6225533399186249,
+       "smallest_effective_sample_size": 764.6007976099306,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.508025210796328,
+        "coordinate": "log_V",
+        "natural": 663.6420861511505,
+        "natural_base": 670.5010111647782,
+        "value": 6.497742977268421
+       },
+       {
+        "base": -0.12389283484654516,
+        "coordinate": "log_KA",
+        "natural": 0.8421420187864945,
+        "natural_base": 0.8834745134916697,
+        "value": -0.17180661057021307
+       },
+       {
+        "base": 3.0009516075433194,
+        "coordinate": "log_CL",
+        "natural": 18.82822695212802,
+        "natural_base": 20.104659568819255,
+        "value": 2.9353571774352307
+       },
+       {
+        "base": -0.957239520500346,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14598176756440145,
+        "natural_base": 0.14741861163745462,
+        "value": -0.9621367723838997
+       },
+       {
+        "base": -0.7029605282352368,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3135896238490016,
+        "natural_base": 0.24514116358395321,
+        "value": -0.5798350391347361
+       },
+       {
+        "base": -0.8037347177854359,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18083130112752926,
+        "natural_base": 0.2003940831171421,
+        "value": -0.8550953601516127
+       }
+      ],
+      "stop": "GradientTolerance",
+      "value": -3434.3693458002545
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": null,
+     "fit": null
+    }
+   ],
+   "draw_stepwise_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 20
+     }
+    ],
+    "tails_left": [
+     "130",
+     "177",
+     "291"
+    ]
+   },
+   "draw_lasso": {
+    "lambda_chosen": 85.0831775722925,
+    "lambda_min": 67.04948170974912,
+    "failure": null
+   },
+   "draw_lasso_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 14
+     }
+    ],
+    "tails_left": [
+     "177",
+     "304",
+     "447"
+    ]
+   },
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 212,
+   "scm_reused": true,
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.5,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 2701.699
+    },
+    "covsamba": {
+     "TPR_pair": 1.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": true,
+     "iRSE50": false,
+     "time": 371.784
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_6_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "pow",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ],
+    "draw_lasso": [
+     "CL_i~ALBUMIN",
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~OBESE",
+     "CL_i~WEIGHT",
+     "CL_i~WHITE"
+    ],
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "score_screen": [
+     "CL_i~ALBUMIN",
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~HEIGHT",
+     "CL_i~SEX",
+     "CL_i~WEIGHT",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "scm": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ]
+   },
+   "failures": {},
+   "seconds": {
+    "bind": 0.2043427920434624,
+    "base_fit": 6.624403499998152,
+    "draw_bank": 3.6418119579320773,
+    "draw_stepwise": 446.61961295909714,
+    "draw_lasso": 174.8054265830433,
+    "ebe_regression": 0.020453333971090615,
+    "score_screen": 304.021409207955,
+    "scm": 5399.2312604580075,
+    "total": 936.9506864579162
+   },
+   "base_fit": {
+    "objective": -3461.08433233596,
+    "converged": true,
+    "iterations": 6
+   },
+   "draw_bank": {
+    "base_estimate": -3478.4861108673103,
+    "base_laplace": -3461.08433233596,
+    "smallest_effective_sample_size": 588.0574118110803,
+    "largest_pareto_k": 0.657966763374772,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 316,
+    "failed": 0
+   },
+   "draw_stepwise_steps": [
+    {
+     "phase": "forward",
+     "chosen": "CL_i~BILIRUBIN:linear",
+     "fit": {
+      "coefficients": [
+       0.3879103732839298
+      ],
+      "pareto": {
+       "largest": 0.5944543422115353,
+       "smallest_effective_sample_size": 1066.571324141281,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.516048777383692,
+        "coordinate": "log_V",
+        "natural": 662.3088929377035,
+        "natural_base": 675.9024611438645,
+        "value": 6.495732052756523
+       },
+       {
+        "base": -0.1137836785850054,
+        "coordinate": "log_KA",
+        "natural": 0.8358404446834686,
+        "natural_base": 0.8924509912640557,
+        "value": -0.1793175397544751
+       },
+       {
+        "base": 2.9891286016181913,
+        "coordinate": "log_CL",
+        "natural": 19.125981357379555,
+        "natural_base": 19.868361687776638,
+        "value": 2.9510476912003023
+       },
+       {
+        "base": -0.9593411642204464,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.15765200465382764,
+        "natural_base": 0.1468002692844167,
+        "value": -0.9236825886107182
+       },
+       {
+        "base": -0.71767020614292,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.29842156271894865,
+        "natural_base": 0.23803432041423042,
+        "value": -0.6046240760703792
+       },
+       {
+        "base": -0.810676693458896,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18544382013662253,
+        "natural_base": 0.1976310467326759,
+        "value": -0.8425016496056289
+       }
+      ],
+      "stop": "GradientTolerance",
+      "value": -3502.369660697895
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~CLCR:linear",
+     "fit": {
+      "coefficients": [
+       0.41022809942521343,
+       0.001961758300636362
+      ],
+      "pareto": {
+       "largest": 0.5594919263491844,
+       "smallest_effective_sample_size": 998.8986119654608,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.516048777383692,
+        "coordinate": "log_V",
+        "natural": 659.3277227592998,
+        "natural_base": 675.9024611438645,
+        "value": 6.491220714013175
+       },
+       {
+        "base": -0.1137836785850054,
+        "coordinate": "log_KA",
+        "natural": 0.8385541733566164,
+        "natural_base": 0.8924509912640557,
+        "value": -0.17607609234416835
+       },
+       {
+        "base": 2.9891286016181913,
+        "coordinate": "log_CL",
+        "natural": 18.693516495544188,
+        "natural_base": 19.868361687776638,
+        "value": 2.9281767522739983
+       },
+       {
+        "base": -0.9593411642204464,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.15807476626649042,
+        "natural_base": 0.1468002692844167,
+        "value": -0.9223435768313424
+       },
+       {
+        "base": -0.71767020614292,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2972457477169829,
+        "natural_base": 0.23803432041423042,
+        "value": -0.6065980244616073
+       },
+       {
+        "base": -0.810676693458896,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.180299951173535,
+        "natural_base": 0.1976310467326759,
+        "value": -0.8565667097898482
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3510.008541678775
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "V_i~HISP:contrasts",
+     "fit": {
+      "coefficients": [
+       0.40964073460800354,
+       0.0019704856586585627,
+       0.181851719324512
+      ],
+      "pareto": {
+       "largest": 0.5671741704473369,
+       "smallest_effective_sample_size": 864.4585259611081,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.516048777383692,
+        "coordinate": "log_V",
+        "natural": 622.3590713479343,
+        "natural_base": 675.9024611438645,
+        "value": 6.4335172112995185
+       },
+       {
+        "base": -0.1137836785850054,
+        "coordinate": "log_KA",
+        "natural": 0.8296252542967744,
+        "natural_base": 0.8924509912640557,
+        "value": -0.18678118099595117
+       },
+       {
+        "base": 2.9891286016181913,
+        "coordinate": "log_CL",
+        "natural": 18.68817623045702,
+        "natural_base": 19.868361687776638,
+        "value": 2.9278910367413906
+       },
+       {
+        "base": -0.9593411642204464,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14568160730981744,
+        "natural_base": 0.1468002692844167,
+        "value": -0.9631659052350212
+       },
+       {
+        "base": -0.71767020614292,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3149952517606928,
+        "natural_base": 0.23803432041423042,
+        "value": -0.5775988570228464
+       },
+       {
+        "base": -0.810676693458896,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17955524395603611,
+        "natural_base": 0.1976310467326759,
+        "value": -0.8586361763160923
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3512.6568995833013
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~WHITE:contrasts",
+     "fit": {
+      "coefficients": [
+       0.4023664021691032,
+       0.0020260013122315817,
+       0.07338841995451083,
+       0.17388558553824246
+      ],
+      "pareto": {
+       "largest": 0.537131037270519,
+       "smallest_effective_sample_size": 892.197571155643,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.516048777383692,
+        "coordinate": "log_V",
+        "natural": 624.2278685504351,
+        "natural_base": 675.9024611438645,
+        "value": 6.436515475668676
+       },
+       {
+        "base": -0.1137836785850054,
+        "coordinate": "log_KA",
+        "natural": 0.8310484790770011,
+        "natural_base": 0.8924509912640557,
+        "value": -0.185067147588826
+       },
+       {
+        "base": 2.9891286016181913,
+        "coordinate": "log_CL",
+        "natural": 18.22242557924953,
+        "natural_base": 19.868361687776638,
+        "value": 2.902653010262573
+       },
+       {
+        "base": -0.9593411642204464,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.146064437409942,
+        "natural_base": 0.1468002692844167,
+        "value": -0.9618537012590553
+       },
+       {
+        "base": -0.71767020614292,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.31318281850646484,
+        "natural_base": 0.23803432041423042,
+        "value": -0.5804840871339302
+       },
+       {
+        "base": -0.810676693458896,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.1783315604641479,
+        "natural_base": 0.1976310467326759,
+        "value": -0.8620553810630953
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3514.592610868951
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "KA_i~WHITE:contrasts",
+     "fit": {
+      "coefficients": [
+       0.40215391288507274,
+       0.0020254769516012436,
+       0.08125203823501845,
+       0.20234813377636823,
+       -0.3461990273921106
+      ],
+      "pareto": {
+       "largest": 0.5453263780022573,
+       "smallest_effective_sample_size": 768.3409442735696,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.516048777383692,
+        "coordinate": "log_V",
+        "natural": 618.790553084906,
+        "natural_base": 675.9024611438645,
+        "value": 6.427766852074468
+       },
+       {
+        "base": -0.1137836785850054,
+        "coordinate": "log_KA",
+        "natural": 0.9309008329398956,
+        "natural_base": 0.8924509912640557,
+        "value": -0.0716025240917018
+       },
+       {
+        "base": 2.9891286016181913,
+        "coordinate": "log_CL",
+        "natural": 18.16467609366972,
+        "natural_base": 19.868361687776638,
+        "value": 2.899478834172028
+       },
+       {
+        "base": -0.9593411642204464,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.1470503745009764,
+        "natural_base": 0.1468002692844167,
+        "value": -0.9584900336129655
+       },
+       {
+        "base": -0.71767020614292,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2543892735407884,
+        "natural_base": 0.23803432041423042,
+        "value": -0.6844448060799243
+       },
+       {
+        "base": -0.810676693458896,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.178054690215268,
+        "natural_base": 0.1976310467326759,
+        "value": -0.8628322637403968
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3516.7840610751005
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": null,
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": "KA_i~WHITE:contrasts",
+     "fit": {
+      "coefficients": [
+       0.4023664021691032,
+       0.0020260013122315817,
+       0.07338841995451083,
+       0.17388558553824246
+      ],
+      "pareto": {
+       "largest": 0.537131037270519,
+       "smallest_effective_sample_size": 892.197571155643,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.516048777383692,
+        "coordinate": "log_V",
+        "natural": 624.2278685504351,
+        "natural_base": 675.9024611438645,
+        "value": 6.436515475668676
+       },
+       {
+        "base": -0.1137836785850054,
+        "coordinate": "log_KA",
+        "natural": 0.8310484790770011,
+        "natural_base": 0.8924509912640557,
+        "value": -0.185067147588826
+       },
+       {
+        "base": 2.9891286016181913,
+        "coordinate": "log_CL",
+        "natural": 18.22242557924953,
+        "natural_base": 19.868361687776638,
+        "value": 2.902653010262573
+       },
+       {
+        "base": -0.9593411642204464,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.146064437409942,
+        "natural_base": 0.1468002692844167,
+        "value": -0.9618537012590553
+       },
+       {
+        "base": -0.71767020614292,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.31318281850646484,
+        "natural_base": 0.23803432041423042,
+        "value": -0.5804840871339302
+       },
+       {
+        "base": -0.810676693458896,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.1783315604641479,
+        "natural_base": 0.1976310467326759,
+        "value": -0.8620553810630953
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3514.592610868951
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": "CL_i~WHITE:contrasts",
+     "fit": {
+      "coefficients": [
+       0.40964073460800354,
+       0.0019704856586585627,
+       0.181851719324512
+      ],
+      "pareto": {
+       "largest": 0.5671741704473369,
+       "smallest_effective_sample_size": 864.4585259611081,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.516048777383692,
+        "coordinate": "log_V",
+        "natural": 622.3590713479343,
+        "natural_base": 675.9024611438645,
+        "value": 6.4335172112995185
+       },
+       {
+        "base": -0.1137836785850054,
+        "coordinate": "log_KA",
+        "natural": 0.8296252542967744,
+        "natural_base": 0.8924509912640557,
+        "value": -0.18678118099595117
+       },
+       {
+        "base": 2.9891286016181913,
+        "coordinate": "log_CL",
+        "natural": 18.68817623045702,
+        "natural_base": 19.868361687776638,
+        "value": 2.9278910367413906
+       },
+       {
+        "base": -0.9593411642204464,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14568160730981744,
+        "natural_base": 0.1468002692844167,
+        "value": -0.9631659052350212
+       },
+       {
+        "base": -0.71767020614292,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3149952517606928,
+        "natural_base": 0.23803432041423042,
+        "value": -0.5775988570228464
+       },
+       {
+        "base": -0.810676693458896,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17955524395603611,
+        "natural_base": 0.1976310467326759,
+        "value": -0.8586361763160923
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3512.6568995833013
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~HISP:contrasts",
+     "fit": {
+      "coefficients": [
+       0.41022809942521343,
+       0.001961758300636362
+      ],
+      "pareto": {
+       "largest": 0.5594919263491844,
+       "smallest_effective_sample_size": 998.8986119654608,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.516048777383692,
+        "coordinate": "log_V",
+        "natural": 659.3277227592998,
+        "natural_base": 675.9024611438645,
+        "value": 6.491220714013175
+       },
+       {
+        "base": -0.1137836785850054,
+        "coordinate": "log_KA",
+        "natural": 0.8385541733566164,
+        "natural_base": 0.8924509912640557,
+        "value": -0.17607609234416835
+       },
+       {
+        "base": 2.9891286016181913,
+        "coordinate": "log_CL",
+        "natural": 18.693516495544188,
+        "natural_base": 19.868361687776638,
+        "value": 2.9281767522739983
+       },
+       {
+        "base": -0.9593411642204464,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.15807476626649042,
+        "natural_base": 0.1468002692844167,
+        "value": -0.9223435768313424
+       },
+       {
+        "base": -0.71767020614292,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2972457477169829,
+        "natural_base": 0.23803432041423042,
+        "value": -0.6065980244616073
+       },
+       {
+        "base": -0.810676693458896,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.180299951173535,
+        "natural_base": 0.1976310467326759,
+        "value": -0.8565667097898482
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3510.008541678775
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": null,
+     "fit": null
+    }
+   ],
+   "draw_stepwise_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 14
+     }
+    ],
+    "tails_left": [
+     "232",
+     "26",
+     "281",
+     "291",
+     "523",
+     "69"
+    ]
+   },
+   "draw_lasso": {
+    "lambda_chosen": 67.80088736524769,
+    "lambda_min": 67.80088736524769,
+    "failure": null
+   },
+   "draw_lasso_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 7
+     }
+    ],
+    "tails_left": [
+     "53"
+    ]
+   },
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 316,
+   "scm_reused": true,
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9230769230769231,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.8846153846153846,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.5,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 9467.452
+    },
+    "covsamba": {
+     "TPR_pair": 1.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 1162.547
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_12_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "emax",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ],
+    "draw_lasso": [
+     "CL_i~ALBUMIN",
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~OBESE",
+     "CL_i~WEIGHT",
+     "CL_i~WHITE"
+    ],
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "scm": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ]
+   },
+   "failures": {
+    "score_screen": "the screen decided no candidate (54 unqualified): 2 of 12740 virtual subjects flagged by the conditional-Hessian audit (below 0.3) supply 1.071e-1 of the score outer product in one direction, above the declared 0.01"
+   },
+   "seconds": {
+    "bind": 0.20345087500754744,
+    "base_fit": 11.845741625060327,
+    "draw_bank": 3.6871749999700114,
+    "draw_stepwise": 442.32019212504383,
+    "draw_lasso": 183.65895683306735,
+    "ebe_regression": 0.020767041016370058,
+    "scm": 7801.790770166088,
+    "total": 960.2697982499376
+   },
+   "base_fit": {
+    "objective": -2689.3602102398977,
+    "converged": true,
+    "iterations": 15
+   },
+   "draw_bank": {
+    "base_estimate": -2705.818384070954,
+    "base_laplace": -2689.3602102398977,
+    "smallest_effective_sample_size": 620.2390245793218,
+    "largest_pareto_k": 0.6222662466394132,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 316,
+    "failed": 0
+   },
+   "draw_stepwise_steps": [
+    {
+     "phase": "forward",
+     "chosen": "CL_i~BILIRUBIN:linear",
+     "fit": {
+      "coefficients": [
+       0.3905992035124437
+      ],
+      "pareto": {
+       "largest": 0.7634782310051985,
+       "over": [
+        {
+         "covariance": [
+          [
+           0.16751746478245555,
+           0.004979833737808,
+           0.04839930648101932
+          ],
+          [
+           0.004979833737807999,
+           0.2942402196650552,
+           -0.012462242059884502
+          ],
+          [
+           0.04839930648101932,
+           -0.012462242059884502,
+           0.03938378315296192
+          ]
+         ],
+         "effective_sample_size": 2920.272228027917,
+         "index": 612,
+         "mean": [
+          6.440111310326888,
+          -0.1319401699566203,
+          2.984493240318925
+         ],
+         "pareto_k": 0.7634782310051985,
+         "subject": "77"
+        }
+       ],
+       "smallest_effective_sample_size": 1124.9257934446246,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.515480458625372,
+        "coordinate": "log_V",
+        "natural": 668.5207329915254,
+        "natural_base": 675.5184422293139,
+        "value": 6.5050674102593105
+       },
+       {
+        "base": -0.08943905085700396,
+        "coordinate": "log_KA",
+        "natural": 0.8594891623364318,
+        "natural_base": 0.9144439980038479,
+        "value": -0.1514170635040805
+       },
+       {
+        "base": 2.6920315142505364,
+        "coordinate": "log_CL",
+        "natural": 14.20816225141769,
+        "natural_base": 14.76163394978781,
+        "value": 2.6538166059071386
+       },
+       {
+        "base": -0.9504984483369328,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.16124842813491116,
+        "natural_base": 0.14941958905979638,
+        "value": -0.9124045356771591
+       },
+       {
+        "base": -0.6671127490957603,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3139995289008668,
+        "natural_base": 0.2633620708873334,
+        "value": -0.57918189669536
+       },
+       {
+        "base": -0.8126288098267145,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18553179864881936,
+        "natural_base": 0.19686095342041654,
+        "value": -0.8422644951690806
+       }
+      ],
+      "stop": "GradientTolerance",
+      "value": -2729.578483545564
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~CLCR:linear",
+     "fit": {
+      "coefficients": [
+       0.4110359697848785,
+       0.0017611423146303218
+      ],
+      "pareto": {
+       "largest": 0.8056598180676617,
+       "over": [
+        {
+         "covariance": [
+          [
+           0.1634796722603875,
+           0.0053491915378567284,
+           0.047367592129326216
+          ],
+          [
+           0.005349191537856729,
+           0.2948179134548722,
+           -0.012758495196054499
+          ],
+          [
+           0.0473675921293262,
+           -0.0127584951960545,
+           0.038282478245943816
+          ]
+         ],
+         "effective_sample_size": 3020.739217702596,
+         "index": 612,
+         "mean": [
+          6.455027585683491,
+          -0.1354424385876683,
+          2.9985637032897055
+         ],
+         "pareto_k": 0.8056598180676617,
+         "subject": "77"
+        }
+       ],
+       "smallest_effective_sample_size": 673.8903600894502,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.515480458625372,
+        "coordinate": "log_V",
+        "natural": 666.0472271726326,
+        "natural_base": 675.5184422293139,
+        "value": 6.501360579696895
+       },
+       {
+        "base": -0.08943905085700396,
+        "coordinate": "log_KA",
+        "natural": 0.8608345925498633,
+        "natural_base": 0.9144439980038479,
+        "value": -0.14985290386968575
+       },
+       {
+        "base": 2.6920315142505364,
+        "coordinate": "log_CL",
+        "natural": 13.923507950370213,
+        "natural_base": 14.76163394978781,
+        "value": 2.633578631086504
+       },
+       {
+        "base": -0.9504984483369328,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.1608706448996001,
+        "natural_base": 0.14941958905979638,
+        "value": -0.9135773423817193
+       },
+       {
+        "base": -0.6671127490957603,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3128845204546956,
+        "natural_base": 0.2633620708873334,
+        "value": -0.580960550376426
+       },
+       {
+        "base": -0.8126288098267145,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.1815700840356484,
+        "natural_base": 0.19686095342041654,
+        "value": -0.8530567809359212
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -2735.605102117736
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "V_i~HISP:contrasts",
+     "fit": {
+      "coefficients": [
+       0.4101901136121239,
+       0.0017650556864898831,
+       0.2063574771763886
+      ],
+      "pareto": {
+       "largest": 0.6859953667628041,
+       "smallest_effective_sample_size": 824.1843566293751,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.515480458625372,
+        "coordinate": "log_V",
+        "natural": 622.7314584664116,
+        "natural_base": 675.5184422293139,
+        "value": 6.434115380060205
+       },
+       {
+        "base": -0.08943905085700396,
+        "coordinate": "log_KA",
+        "natural": 0.8499955376734946,
+        "natural_base": 0.9144439980038479,
+        "value": -0.16252417930744387
+       },
+       {
+        "base": 2.6920315142505364,
+        "coordinate": "log_CL",
+        "natural": 13.925018365333322,
+        "natural_base": 14.76163394978781,
+        "value": 2.6336871046874024
+       },
+       {
+        "base": -0.9504984483369328,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14601885140162355,
+        "natural_base": 0.14941958905979638,
+        "value": -0.9620097732098817
+       },
+       {
+        "base": -0.6671127490957603,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.336309231034177,
+        "natural_base": 0.2633620708873334,
+        "value": -0.5448621059022432
+       },
+       {
+        "base": -0.8126288098267145,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18063179730687043,
+        "natural_base": 0.19686095342041654,
+        "value": -0.8556472943373742
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -2738.5988266374598
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~WHITE:contrasts",
+     "fit": {
+      "coefficients": [
+       0.40254989984771694,
+       0.0018217903085567617,
+       0.07637671148263822,
+       0.2023876433186418
+      ],
+      "pareto": {
+       "largest": 0.7459975961805726,
+       "over": [
+        {
+         "covariance": [
+          [
+           0.14806813772351393,
+           0.004109591463891052,
+           0.024270943217309646
+          ],
+          [
+           0.0041095914638910455,
+           0.323875457445155,
+           -0.012164463173232361
+          ],
+          [
+           0.024270943217309646,
+           -0.012164463173232358,
+           0.05320947368287079
+          ]
+         ],
+         "effective_sample_size": 2958.374807264856,
+         "index": 213,
+         "mean": [
+          6.3174945018254745,
+          -0.10254958909770413,
+          3.2460269134436133
+         ],
+         "pareto_k": 0.7459975961805726,
+         "subject": "291"
+        }
+       ],
+       "smallest_effective_sample_size": 852.1112338919947,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.515480458625372,
+        "coordinate": "log_V",
+        "natural": 623.8784665670487,
+        "natural_base": 675.5184422293139,
+        "value": 6.43595558428333
+       },
+       {
+        "base": -0.08943905085700396,
+        "coordinate": "log_KA",
+        "natural": 0.8512848884233974,
+        "natural_base": 0.9144439980038479,
+        "value": -0.16100843742623622
+       },
+       {
+        "base": 2.6920315142505364,
+        "coordinate": "log_CL",
+        "natural": 13.564020322410357,
+        "natural_base": 14.76163394978781,
+        "value": 2.6074207225231336
+       },
+       {
+        "base": -0.9504984483369328,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14613642150535458,
+        "natural_base": 0.14941958905979638,
+        "value": -0.9616073498378582
+       },
+       {
+        "base": -0.6671127490957603,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3349512231687123,
+        "natural_base": 0.2633620708873334,
+        "value": -0.5468851801197984
+       },
+       {
+        "base": -0.8126288098267145,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.1792997571769932,
+        "natural_base": 0.19686095342041654,
+        "value": -0.8593481263276644
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -2740.6650366175068
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "KA_i~WHITE:contrasts",
+     "fit": {
+      "coefficients": [
+       0.4024454161401269,
+       0.0018183552637725973,
+       0.08401673736450486,
+       0.23232422095815675,
+       -0.38560141316866076
+      ],
+      "pareto": {
+       "largest": 0.561604287413175,
+       "smallest_effective_sample_size": 881.6469237070048,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.515480458625372,
+        "coordinate": "log_V",
+        "natural": 617.9195898339464,
+        "natural_base": 675.5184422293139,
+        "value": 6.4263583354548866
+       },
+       {
+        "base": -0.08943905085700396,
+        "coordinate": "log_KA",
+        "natural": 0.9646759301689488,
+        "natural_base": 0.9144439980038479,
+        "value": -0.035963057703664224
+       },
+       {
+        "base": 2.6920315142505364,
+        "coordinate": "log_CL",
+        "natural": 13.522676744397375,
+        "natural_base": 14.76163394978781,
+        "value": 2.604368035071622
+       },
+       {
+        "base": -0.9504984483369328,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14682322054112967,
+        "natural_base": 0.14941958905979638,
+        "value": -0.9592629986187319
+       },
+       {
+        "base": -0.6671127490957603,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.26123005961748813,
+        "natural_base": 0.2633620708873334,
+        "value": -0.6711769027195842
+       },
+       {
+        "base": -0.8126288098267145,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17900293479511617,
+        "natural_base": 0.19686095342041654,
+        "value": -0.8601765388861723
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -2742.8419394630737
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": null,
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": "KA_i~WHITE:contrasts",
+     "fit": {
+      "coefficients": [
+       0.40254989984771694,
+       0.0018217903085567617,
+       0.07637671148263822,
+       0.2023876433186418
+      ],
+      "pareto": {
+       "largest": 0.7459975961805726,
+       "over": [
+        {
+         "covariance": [
+          [
+           0.14806813772351393,
+           0.004109591463891052,
+           0.024270943217309646
+          ],
+          [
+           0.0041095914638910455,
+           0.323875457445155,
+           -0.012164463173232361
+          ],
+          [
+           0.024270943217309646,
+           -0.012164463173232358,
+           0.05320947368287079
+          ]
+         ],
+         "effective_sample_size": 2958.374807264856,
+         "index": 213,
+         "mean": [
+          6.3174945018254745,
+          -0.10254958909770413,
+          3.2460269134436133
+         ],
+         "pareto_k": 0.7459975961805726,
+         "subject": "291"
+        }
+       ],
+       "smallest_effective_sample_size": 852.1112338919947,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.515480458625372,
+        "coordinate": "log_V",
+        "natural": 623.8784665670487,
+        "natural_base": 675.5184422293139,
+        "value": 6.43595558428333
+       },
+       {
+        "base": -0.08943905085700396,
+        "coordinate": "log_KA",
+        "natural": 0.8512848884233974,
+        "natural_base": 0.9144439980038479,
+        "value": -0.16100843742623622
+       },
+       {
+        "base": 2.6920315142505364,
+        "coordinate": "log_CL",
+        "natural": 13.564020322410357,
+        "natural_base": 14.76163394978781,
+        "value": 2.6074207225231336
+       },
+       {
+        "base": -0.9504984483369328,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14613642150535458,
+        "natural_base": 0.14941958905979638,
+        "value": -0.9616073498378582
+       },
+       {
+        "base": -0.6671127490957603,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3349512231687123,
+        "natural_base": 0.2633620708873334,
+        "value": -0.5468851801197984
+       },
+       {
+        "base": -0.8126288098267145,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.1792997571769932,
+        "natural_base": 0.19686095342041654,
+        "value": -0.8593481263276644
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -2740.6650366175068
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": "CL_i~WHITE:contrasts",
+     "fit": {
+      "coefficients": [
+       0.4101901136121239,
+       0.0017650556864898831,
+       0.2063574771763886
+      ],
+      "pareto": {
+       "largest": 0.6859953667628041,
+       "smallest_effective_sample_size": 824.1843566293751,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.515480458625372,
+        "coordinate": "log_V",
+        "natural": 622.7314584664116,
+        "natural_base": 675.5184422293139,
+        "value": 6.434115380060205
+       },
+       {
+        "base": -0.08943905085700396,
+        "coordinate": "log_KA",
+        "natural": 0.8499955376734946,
+        "natural_base": 0.9144439980038479,
+        "value": -0.16252417930744387
+       },
+       {
+        "base": 2.6920315142505364,
+        "coordinate": "log_CL",
+        "natural": 13.925018365333322,
+        "natural_base": 14.76163394978781,
+        "value": 2.6336871046874024
+       },
+       {
+        "base": -0.9504984483369328,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14601885140162355,
+        "natural_base": 0.14941958905979638,
+        "value": -0.9620097732098817
+       },
+       {
+        "base": -0.6671127490957603,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.336309231034177,
+        "natural_base": 0.2633620708873334,
+        "value": -0.5448621059022432
+       },
+       {
+        "base": -0.8126288098267145,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18063179730687043,
+        "natural_base": 0.19686095342041654,
+        "value": -0.8556472943373742
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -2738.5988266374598
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~HISP:contrasts",
+     "fit": {
+      "coefficients": [
+       0.4110359697848785,
+       0.0017611423146303218
+      ],
+      "pareto": {
+       "largest": 0.8056598180676617,
+       "over": [
+        {
+         "covariance": [
+          [
+           0.1634796722603875,
+           0.0053491915378567284,
+           0.047367592129326216
+          ],
+          [
+           0.005349191537856729,
+           0.2948179134548722,
+           -0.012758495196054499
+          ],
+          [
+           0.0473675921293262,
+           -0.0127584951960545,
+           0.038282478245943816
+          ]
+         ],
+         "effective_sample_size": 3020.739217702596,
+         "index": 612,
+         "mean": [
+          6.455027585683491,
+          -0.1354424385876683,
+          2.9985637032897055
+         ],
+         "pareto_k": 0.8056598180676617,
+         "subject": "77"
+        }
+       ],
+       "smallest_effective_sample_size": 673.8903600894502,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.515480458625372,
+        "coordinate": "log_V",
+        "natural": 666.0472271726326,
+        "natural_base": 675.5184422293139,
+        "value": 6.501360579696895
+       },
+       {
+        "base": -0.08943905085700396,
+        "coordinate": "log_KA",
+        "natural": 0.8608345925498633,
+        "natural_base": 0.9144439980038479,
+        "value": -0.14985290386968575
+       },
+       {
+        "base": 2.6920315142505364,
+        "coordinate": "log_CL",
+        "natural": 13.923507950370213,
+        "natural_base": 14.76163394978781,
+        "value": 2.633578631086504
+       },
+       {
+        "base": -0.9504984483369328,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.1608706448996001,
+        "natural_base": 0.14941958905979638,
+        "value": -0.9135773423817193
+       },
+       {
+        "base": -0.6671127490957603,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3128845204546956,
+        "natural_base": 0.2633620708873334,
+        "value": -0.580960550376426
+       },
+       {
+        "base": -0.8126288098267145,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.1815700840356484,
+        "natural_base": 0.19686095342041654,
+        "value": -0.8530567809359212
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -2735.605102117736
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": null,
+     "fit": null
+    }
+   ],
+   "draw_stepwise_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 21
+     }
+    ],
+    "tails_left": [
+     "18",
+     "281",
+     "291",
+     "38",
+     "523",
+     "77",
+     "9"
+    ]
+   },
+   "draw_lasso": {
+    "lambda_chosen": 67.53013481178088,
+    "lambda_min": 53.216871632141554,
+    "failure": null
+   },
+   "draw_lasso_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 8
+     }
+    ],
+    "tails_left": [
+     "205",
+     "291",
+     "414",
+     "447",
+     "523",
+     "53"
+    ]
+   },
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 316,
+   "scm_reused": true,
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9230769230769231,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.5,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 10930.453
+    },
+    "covsamba": {
+     "TPR_pair": 1.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 1200.331
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_15_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~AFRAMER": "lin"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": [
+     "CL_i~AFRAMER",
+     "CL_i~CLCR"
+    ],
+    "draw_lasso": [
+     "CL_i~AFRAMER",
+     "CL_i~ALBUMIN",
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~OBESE",
+     "CL_i~WEIGHT",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "ebe_regression": [
+     "CL_i~AFRAMER",
+     "CL_i~ALBUMIN",
+     "CL_i~CLCR",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "score_screen": [
+     "CL_i~AFRAMER",
+     "CL_i~ASIAN",
+     "CL_i~BMI",
+     "CL_i~CLCR",
+     "CL_i~FAT",
+     "CL_i~HISP",
+     "CL_i~OBESE",
+     "CL_i~WEIGHT",
+     "KA_i~WHITE",
+     "V_i~HISP"
+    ],
+    "scm": [
+     "CL_i~AFRAMER",
+     "CL_i~CLCR"
+    ]
+   },
+   "failures": {},
+   "seconds": {
+    "bind": 0.20752404199447483,
+    "base_fit": 8.905286875087768,
+    "draw_bank": 3.691757833934389,
+    "draw_stepwise": 525.3850434169872,
+    "draw_lasso": 179.34214225003961,
+    "ebe_regression": 0.02378308295737952,
+    "score_screen": 319.81598658300936,
+    "scm": 11198.44820987503,
+    "total": 1038.4297103750287
+   },
+   "base_fit": {
+    "objective": -3597.091827311864,
+    "converged": true,
+    "iterations": 9
+   },
+   "draw_bank": {
+    "base_estimate": -3614.744229455559,
+    "base_laplace": -3597.091827311864,
+    "smallest_effective_sample_size": 666.9538784217983,
+    "largest_pareto_k": 0.6702807717708393,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 368,
+    "failed": 0
+   },
+   "draw_stepwise_steps": [
+    {
+     "phase": "forward",
+     "chosen": "CL_i~AFRAMER:contrasts",
+     "fit": {
+      "coefficients": [
+       0.27171514093006705
+      ],
+      "pareto": {
+       "largest": 0.674582366889521,
+       "smallest_effective_sample_size": 761.5519404286255,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.521427086727188,
+        "coordinate": "log_V",
+        "natural": 667.8989449452802,
+        "natural_base": 679.5474668637404,
+        "value": 6.504136882070633
+       },
+       {
+        "base": -0.10999383663130527,
+        "coordinate": "log_KA",
+        "natural": 0.8434141807812805,
+        "natural_base": 0.8958396566696085,
+        "value": -0.170297123984516
+       },
+       {
+        "base": 3.0296338360612,
+        "coordinate": "log_CL",
+        "natural": 19.493636024250865,
+        "natural_base": 20.689655396514365,
+        "value": 2.9700880545727024
+       },
+       {
+        "base": -0.9634997614199421,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.16107161428007297,
+        "natural_base": 0.1455843663666614,
+        "value": -0.9129531018514786
+       },
+       {
+        "base": -0.7444989091552825,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2896161275556899,
+        "natural_base": 0.22559863310449493,
+        "value": -0.6195994654738199
+       },
+       {
+        "base": -0.8109547122577981,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18827761229831907,
+        "natural_base": 0.19752118698610444,
+        "value": -0.8349188720914478
+       }
+      ],
+      "stop": "GradientTolerance",
+      "value": -3634.047626161877
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~CLCR:linear",
+     "fit": {
+      "coefficients": [
+       0.0021946723856044407,
+       0.27036631684118323
+      ],
+      "pareto": {
+       "largest": 0.6252413640802419,
+       "smallest_effective_sample_size": 1155.105900361522,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.521427086727188,
+        "coordinate": "log_V",
+        "natural": 664.2178885205016,
+        "natural_base": 679.5474668637404,
+        "value": 6.498610241010721
+       },
+       {
+        "base": -0.10999383663130527,
+        "coordinate": "log_KA",
+        "natural": 0.8463124825064031,
+        "natural_base": 0.8958396566696085,
+        "value": -0.1668666229094696
+       },
+       {
+        "base": 3.0296338360612,
+        "coordinate": "log_CL",
+        "natural": 19.052208305654766,
+        "natural_base": 20.689655396514365,
+        "value": 2.947183016411006
+       },
+       {
+        "base": -0.9634997614199421,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.16155037491165714,
+        "natural_base": 0.1455843663666614,
+        "value": -0.9114691329992005
+       },
+       {
+        "base": -0.7444989091552825,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2884665832366449,
+        "natural_base": 0.22559863310449493,
+        "value": -0.621588014539219
+       },
+       {
+        "base": -0.8109547122577981,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18174498466942113,
+        "natural_base": 0.19752118698610444,
+        "value": -0.8525753788077158
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3643.5893373007834
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~WHITE:contrasts",
+     "fit": {
+      "coefficients": [
+       0.0022754955610386316,
+       0.09797341305585243,
+       0.3134110372212598
+      ],
+      "pareto": {
+       "largest": 0.7939905151111339,
+       "over": [
+        {
+         "covariance": [
+          [
+           0.16153270989634086,
+           0.004689534035901101,
+           0.04289495067364774
+          ],
+          [
+           0.004689534035901103,
+           0.2800374975295166,
+           -0.014632577592951494
+          ],
+          [
+           0.04289495067364774,
+           -0.014632577592951494,
+           0.0342253598555615
+          ]
+         ],
+         "effective_sample_size": 3175.063160192955,
+         "index": 178,
+         "mean": [
+          6.550070923163841,
+          -0.15278811173178383,
+          2.9338198347466937
+         ],
+         "pareto_k": 0.7939905151111339,
+         "subject": "26"
+        }
+       ],
+       "smallest_effective_sample_size": 1087.0392558481672,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.521427086727188,
+        "coordinate": "log_V",
+        "natural": 664.0591313190121,
+        "natural_base": 679.5474668637404,
+        "value": 6.498371198702717
+       },
+       {
+        "base": -0.10999383663130527,
+        "coordinate": "log_KA",
+        "natural": 0.8472142896017573,
+        "natural_base": 0.8958396566696085,
+        "value": -0.16580161797958587
+       },
+       {
+        "base": 3.0296338360612,
+        "coordinate": "log_CL",
+        "natural": 18.232428146806917,
+        "natural_base": 20.689655396514365,
+        "value": 2.903201774928237
+       },
+       {
+        "base": -0.9634997614199421,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.1615032773304099,
+        "natural_base": 0.1455843663666614,
+        "value": -0.9116149217288869
+       },
+       {
+        "base": -0.7444989091552825,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2879665324608693,
+        "natural_base": 0.22559863310449493,
+        "value": -0.6224555061659047
+       },
+       {
+        "base": -0.8109547122577981,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17976577430512336,
+        "natural_base": 0.19752118698610444,
+        "value": -0.8580502646591645
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3646.5316390762805
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "V_i~HISP:contrasts",
+     "fit": {
+      "coefficients": [
+       0.00227828652994233,
+       0.09153411131083711,
+       0.3056268869404875,
+       0.1698536463955826
+      ],
+      "pareto": {
+       "largest": 0.4653091042469255,
+       "smallest_effective_sample_size": 994.0951370730481,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.521427086727188,
+        "coordinate": "log_V",
+        "natural": 630.2357560818886,
+        "natural_base": 679.5474668637404,
+        "value": 6.446093965387231
+       },
+       {
+        "base": -0.10999383663130527,
+        "coordinate": "log_KA",
+        "natural": 0.8389422267070035,
+        "natural_base": 0.8958396566696085,
+        "value": -0.17561343459146708
+       },
+       {
+        "base": 3.0296338360612,
+        "coordinate": "log_CL",
+        "natural": 18.295480336496095,
+        "natural_base": 20.689655396514365,
+        "value": 2.9066540531959895
+       },
+       {
+        "base": -0.9634997614199421,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14982980750707475,
+        "natural_base": 0.1455843663666614,
+        "value": -0.9491276228350595
+       },
+       {
+        "base": -0.7444989091552825,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.304243155182272,
+        "natural_base": 0.22559863310449493,
+        "value": -0.5949640223571258
+       },
+       {
+        "base": -0.8109547122577981,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17933097241604712,
+        "natural_base": 0.19752118698610444,
+        "value": -0.8592610862707006
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3648.7874668218965
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "KA_i~WHITE:contrasts",
+     "fit": {
+      "coefficients": [
+       0.002277584357525162,
+       0.0986180297616092,
+       0.3036890521543913,
+       0.19654564798146065,
+       -0.3395457326649464
+      ],
+      "pareto": {
+       "largest": 0.5852789334300914,
+       "smallest_effective_sample_size": 996.2137243838392,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.521427086727188,
+        "coordinate": "log_V",
+        "natural": 625.259071874209,
+        "natural_base": 679.5474668637404,
+        "value": 6.4381660788475275
+       },
+       {
+        "base": -0.10999383663130527,
+        "coordinate": "log_KA",
+        "natural": 0.9333690445368684,
+        "natural_base": 0.8958396566696085,
+        "value": -0.06895461021513564
+       },
+       {
+        "base": 3.0296338360612,
+        "coordinate": "log_CL",
+        "natural": 18.248780415140747,
+        "natural_base": 20.689655396514365,
+        "value": 2.9040982512278757
+       },
+       {
+        "base": -0.9634997614199421,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.15147685700125302,
+        "natural_base": 0.1455843663666614,
+        "value": -0.9436612123846024
+       },
+       {
+        "base": -0.7444989091552825,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.24699846654777127,
+        "natural_base": 0.22559863310449493,
+        "value": -0.6991865753410249
+       },
+       {
+        "base": -0.8109547122577981,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.1790945659424984,
+        "natural_base": 0.19752118698610444,
+        "value": -0.8599206556443363
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3650.915925410566
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~ALBUMIN:linear",
+     "fit": {
+      "coefficients": [
+       0.1115374374643131,
+       0.0023613571575333437,
+       0.09923045703645793,
+       0.31749473148147545,
+       0.19754242711855985,
+       -0.3425903059529526
+      ],
+      "pareto": {
+       "largest": 0.5459798945177663,
+       "smallest_effective_sample_size": 976.8509728951598,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.521427086727188,
+        "coordinate": "log_V",
+        "natural": 624.1368986790333,
+        "natural_base": 679.5474668637404,
+        "value": 6.4363697332159076
+       },
+       {
+        "base": -0.10999383663130527,
+        "coordinate": "log_KA",
+        "natural": 0.9324554629081827,
+        "natural_base": 0.8958396566696085,
+        "value": -0.06993388956112968
+       },
+       {
+        "base": 3.0296338360612,
+        "coordinate": "log_CL",
+        "natural": 18.105652341302893,
+        "natural_base": 20.689655396514365,
+        "value": 2.8962241735711487
+       },
+       {
+        "base": -0.9634997614199421,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.15094715806849543,
+        "natural_base": 0.1455843663666614,
+        "value": -0.9454127249895283
+       },
+       {
+        "base": -0.7444989091552825,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.24695923933480823,
+        "natural_base": 0.22559863310449493,
+        "value": -0.6992659894539709
+       },
+       {
+        "base": -0.8109547122577981,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17783654410147914,
+        "natural_base": 0.19752118698610444,
+        "value": -0.863445221071386
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3653.028630394417
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": null,
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": "CL_i~ALBUMIN:linear",
+     "fit": {
+      "coefficients": [
+       0.002277584357525162,
+       0.0986180297616092,
+       0.3036890521543913,
+       0.19654564798146065,
+       -0.3395457326649464
+      ],
+      "pareto": {
+       "largest": 0.5852789334300914,
+       "smallest_effective_sample_size": 996.2137243838392,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.521427086727188,
+        "coordinate": "log_V",
+        "natural": 625.259071874209,
+        "natural_base": 679.5474668637404,
+        "value": 6.4381660788475275
+       },
+       {
+        "base": -0.10999383663130527,
+        "coordinate": "log_KA",
+        "natural": 0.9333690445368684,
+        "natural_base": 0.8958396566696085,
+        "value": -0.06895461021513564
+       },
+       {
+        "base": 3.0296338360612,
+        "coordinate": "log_CL",
+        "natural": 18.248780415140747,
+        "natural_base": 20.689655396514365,
+        "value": 2.9040982512278757
+       },
+       {
+        "base": -0.9634997614199421,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.15147685700125302,
+        "natural_base": 0.1455843663666614,
+        "value": -0.9436612123846024
+       },
+       {
+        "base": -0.7444989091552825,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.24699846654777127,
+        "natural_base": 0.22559863310449493,
+        "value": -0.6991865753410249
+       },
+       {
+        "base": -0.8109547122577981,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.1790945659424984,
+        "natural_base": 0.19752118698610444,
+        "value": -0.8599206556443363
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3650.915925410566
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": "KA_i~WHITE:contrasts",
+     "fit": {
+      "coefficients": [
+       0.00227828652994233,
+       0.09153411131083711,
+       0.3056268869404875,
+       0.1698536463955826
+      ],
+      "pareto": {
+       "largest": 0.4653091042469255,
+       "smallest_effective_sample_size": 994.0951370730481,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.521427086727188,
+        "coordinate": "log_V",
+        "natural": 630.2357560818886,
+        "natural_base": 679.5474668637404,
+        "value": 6.446093965387231
+       },
+       {
+        "base": -0.10999383663130527,
+        "coordinate": "log_KA",
+        "natural": 0.8389422267070035,
+        "natural_base": 0.8958396566696085,
+        "value": -0.17561343459146708
+       },
+       {
+        "base": 3.0296338360612,
+        "coordinate": "log_CL",
+        "natural": 18.295480336496095,
+        "natural_base": 20.689655396514365,
+        "value": 2.9066540531959895
+       },
+       {
+        "base": -0.9634997614199421,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14982980750707475,
+        "natural_base": 0.1455843663666614,
+        "value": -0.9491276228350595
+       },
+       {
+        "base": -0.7444989091552825,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.304243155182272,
+        "natural_base": 0.22559863310449493,
+        "value": -0.5949640223571258
+       },
+       {
+        "base": -0.8109547122577981,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17933097241604712,
+        "natural_base": 0.19752118698610444,
+        "value": -0.8592610862707006
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3648.7874668218965
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~HISP:contrasts",
+     "fit": {
+      "coefficients": [
+       0.0022754955610386316,
+       0.09797341305585243,
+       0.3134110372212598
+      ],
+      "pareto": {
+       "largest": 0.7939905151111339,
+       "over": [
+        {
+         "covariance": [
+          [
+           0.16153270989634086,
+           0.004689534035901101,
+           0.04289495067364774
+          ],
+          [
+           0.004689534035901103,
+           0.2800374975295166,
+           -0.014632577592951494
+          ],
+          [
+           0.04289495067364774,
+           -0.014632577592951494,
+           0.0342253598555615
+          ]
+         ],
+         "effective_sample_size": 3175.063160192955,
+         "index": 178,
+         "mean": [
+          6.550070923163841,
+          -0.15278811173178383,
+          2.9338198347466937
+         ],
+         "pareto_k": 0.7939905151111339,
+         "subject": "26"
+        }
+       ],
+       "smallest_effective_sample_size": 1087.0392558481672,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.521427086727188,
+        "coordinate": "log_V",
+        "natural": 664.0591313190121,
+        "natural_base": 679.5474668637404,
+        "value": 6.498371198702717
+       },
+       {
+        "base": -0.10999383663130527,
+        "coordinate": "log_KA",
+        "natural": 0.8472142896017573,
+        "natural_base": 0.8958396566696085,
+        "value": -0.16580161797958587
+       },
+       {
+        "base": 3.0296338360612,
+        "coordinate": "log_CL",
+        "natural": 18.232428146806917,
+        "natural_base": 20.689655396514365,
+        "value": 2.903201774928237
+       },
+       {
+        "base": -0.9634997614199421,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.1615032773304099,
+        "natural_base": 0.1455843663666614,
+        "value": -0.9116149217288869
+       },
+       {
+        "base": -0.7444989091552825,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2879665324608693,
+        "natural_base": 0.22559863310449493,
+        "value": -0.6224555061659047
+       },
+       {
+        "base": -0.8109547122577981,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17976577430512336,
+        "natural_base": 0.19752118698610444,
+        "value": -0.8580502646591645
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3646.5316390762805
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": "CL_i~WHITE:contrasts",
+     "fit": {
+      "coefficients": [
+       0.0021946723856044407,
+       0.27036631684118323
+      ],
+      "pareto": {
+       "largest": 0.6252413640802419,
+       "smallest_effective_sample_size": 1155.105900361522,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.521427086727188,
+        "coordinate": "log_V",
+        "natural": 664.2178885205016,
+        "natural_base": 679.5474668637404,
+        "value": 6.498610241010721
+       },
+       {
+        "base": -0.10999383663130527,
+        "coordinate": "log_KA",
+        "natural": 0.8463124825064031,
+        "natural_base": 0.8958396566696085,
+        "value": -0.1668666229094696
+       },
+       {
+        "base": 3.0296338360612,
+        "coordinate": "log_CL",
+        "natural": 19.052208305654766,
+        "natural_base": 20.689655396514365,
+        "value": 2.947183016411006
+       },
+       {
+        "base": -0.9634997614199421,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.16155037491165714,
+        "natural_base": 0.1455843663666614,
+        "value": -0.9114691329992005
+       },
+       {
+        "base": -0.7444989091552825,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2884665832366449,
+        "natural_base": 0.22559863310449493,
+        "value": -0.621588014539219
+       },
+       {
+        "base": -0.8109547122577981,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18174498466942113,
+        "natural_base": 0.19752118698610444,
+        "value": -0.8525753788077158
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3643.5893373007834
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": null,
+     "fit": null
+    }
+   ],
+   "draw_stepwise_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 17
+     }
+    ],
+    "tails_left": [
+     "232",
+     "26",
+     "28",
+     "281",
+     "29",
+     "291",
+     "408",
+     "523"
+    ]
+   },
+   "draw_lasso": {
+    "lambda_chosen": 60.89728545822495,
+    "lambda_min": 60.89728545822495,
+    "failure": null
+   },
+   "draw_lasso_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 9
+     }
+    ],
+    "tails_left": [
+     "142",
+     "414",
+     "53"
+    ]
+   },
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 368,
+   "scm_reused": true,
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.8846153846153846,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9423076923076923,
+     "ppv_pair": 0.4,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.8461538461538461,
+     "ppv_pair": 0.2,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": null,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 10156.009
+    },
+    "covsamba": {
+     "TPR_pair": 0.5,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 1809.151
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_24_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ],
+    "draw_lasso": [
+     "CL_i~ALBUMIN",
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~WHITE"
+    ],
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "scm": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ]
+   },
+   "failures": {
+    "score_screen": "the screen decided no candidate (54 unqualified): 1 of 12740 virtual subjects flagged by the conditional-Hessian audit (below 0.3) supply 1.582e-1 of the score outer product in one direction, above the declared 0.01"
+   },
+   "seconds": {
+    "bind": 0.21179295796900988,
+    "base_fit": 7.880245334003121,
+    "draw_bank": 3.688267333083786,
+    "draw_stepwise": 336.64257558307145,
+    "draw_lasso": 185.20898770797066,
+    "ebe_regression": 0.02034979104064405,
+    "scm": 5675.086148041999,
+    "total": 855.4673784580082
+   },
+   "base_fit": {
+    "objective": -3426.7011485779285,
+    "converged": true,
+    "iterations": 6
+   },
+   "draw_bank": {
+    "base_estimate": -3443.868310586133,
+    "base_laplace": -3426.7011485779285,
+    "smallest_effective_sample_size": 612.382502633893,
+    "largest_pareto_k": 0.6768534722687701,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 212,
+    "failed": 0
+   },
+   "draw_stepwise_steps": [
+    {
+     "phase": "forward",
+     "chosen": "CL_i~BILIRUBIN:linear",
+     "fit": {
+      "coefficients": [
+       0.3067048185986608
+      ],
+      "pareto": {
+       "largest": 0.5909806679786213,
+       "smallest_effective_sample_size": 1064.2412570374522,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.518092547335915,
+        "coordinate": "log_V",
+        "natural": 663.3879856461655,
+        "natural_base": 677.2852628675603,
+        "value": 6.497360016077879
+       },
+       {
+        "base": -0.10583282818371342,
+        "coordinate": "log_KA",
+        "natural": 0.8405489033188572,
+        "natural_base": 0.899575019096504,
+        "value": -0.17370014422242958
+       },
+       {
+        "base": 2.984405889242468,
+        "coordinate": "log_CL",
+        "natural": 19.182252785991743,
+        "natural_base": 19.77475035384336,
+        "value": 2.953985517510645
+       },
+       {
+        "base": -0.9586054577426663,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.1586934890554429,
+        "natural_base": 0.1470164320959018,
+        "value": -0.9203903395185925
+       },
+       {
+        "base": -0.7128762712187046,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2997044653387931,
+        "natural_base": 0.24032753846853258,
+        "value": -0.6024792027042541
+       },
+       {
+        "base": -0.8301312146909139,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18372936554950134,
+        "natural_base": 0.1900890885932963,
+        "value": -0.8471457217620701
+       }
+      ],
+      "stop": "GradientTolerance",
+      "value": -3459.4033253094044
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~CLCR:linear",
+     "fit": {
+      "coefficients": [
+       0.32367690743418326,
+       0.001485993283534785
+      ],
+      "pareto": {
+       "largest": 0.6135724788465885,
+       "smallest_effective_sample_size": 1004.287896610607,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.518092547335915,
+        "coordinate": "log_V",
+        "natural": 661.0431827456839,
+        "natural_base": 677.2852628675603,
+        "value": 6.4938191671363965
+       },
+       {
+        "base": -0.10583282818371342,
+        "coordinate": "log_KA",
+        "natural": 0.8423819982403298,
+        "natural_base": 0.899575019096504,
+        "value": -0.17152168800094947
+       },
+       {
+        "base": 2.984405889242468,
+        "coordinate": "log_CL",
+        "natural": 18.852983520336647,
+        "natural_base": 19.77475035384336,
+        "value": 2.9366711783104824
+       },
+       {
+        "base": -0.9586054577426663,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.1590196443478924,
+        "natural_base": 0.1470164320959018,
+        "value": -0.9193637675178425
+       },
+       {
+        "base": -0.7128762712187046,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2989273873784229,
+        "natural_base": 0.24032753846853258,
+        "value": -0.6037772933309254
+       },
+       {
+        "base": -0.8301312146909139,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18070944139932593,
+        "natural_base": 0.1900890885932963,
+        "value": -0.8554324168605367
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3463.7880368919596
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "V_i~HISP:contrasts",
+     "fit": {
+      "coefficients": [
+       0.3231075331398206,
+       0.0014949124165641794,
+       0.1852266977590215
+      ],
+      "pareto": {
+       "largest": 0.5355396984411358,
+       "smallest_effective_sample_size": 871.9962955143404,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.518092547335915,
+        "coordinate": "log_V",
+        "natural": 623.1368136936796,
+        "natural_base": 677.2852628675603,
+        "value": 6.434766099322633
+       },
+       {
+        "base": -0.10583282818371342,
+        "coordinate": "log_KA",
+        "natural": 0.8328371213426924,
+        "natural_base": 0.899575019096504,
+        "value": -0.18291718853609565
+       },
+       {
+        "base": 2.984405889242468,
+        "coordinate": "log_CL",
+        "natural": 18.846953216052142,
+        "natural_base": 19.77475035384336,
+        "value": 2.9363512677293
+       },
+       {
+        "base": -0.9586054577426663,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14635759355163652,
+        "natural_base": 0.1470164320959018,
+        "value": -0.960851190473734
+       },
+       {
+        "base": -0.7128762712187046,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3176050928972358,
+        "natural_base": 0.24032753846853258,
+        "value": -0.5734732570835415
+       },
+       {
+        "base": -0.8301312146909139,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17989565846283562,
+        "natural_base": 0.1900890885932963,
+        "value": -0.8576891356875121
+       }
+      ],
+      "stop": "GradientTolerance",
+      "value": -3466.5117715696015
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": null,
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~HISP:contrasts",
+     "fit": {
+      "coefficients": [
+       0.32367690743418326,
+       0.001485993283534785
+      ],
+      "pareto": {
+       "largest": 0.6135724788465885,
+       "smallest_effective_sample_size": 1004.287896610607,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.518092547335915,
+        "coordinate": "log_V",
+        "natural": 661.0431827456839,
+        "natural_base": 677.2852628675603,
+        "value": 6.4938191671363965
+       },
+       {
+        "base": -0.10583282818371342,
+        "coordinate": "log_KA",
+        "natural": 0.8423819982403298,
+        "natural_base": 0.899575019096504,
+        "value": -0.17152168800094947
+       },
+       {
+        "base": 2.984405889242468,
+        "coordinate": "log_CL",
+        "natural": 18.852983520336647,
+        "natural_base": 19.77475035384336,
+        "value": 2.9366711783104824
+       },
+       {
+        "base": -0.9586054577426663,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.1590196443478924,
+        "natural_base": 0.1470164320959018,
+        "value": -0.9193637675178425
+       },
+       {
+        "base": -0.7128762712187046,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.2989273873784229,
+        "natural_base": 0.24032753846853258,
+        "value": -0.6037772933309254
+       },
+       {
+        "base": -0.8301312146909139,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18070944139932593,
+        "natural_base": 0.1900890885932963,
+        "value": -0.8554324168605367
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3463.7880368919596
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": null,
+     "fit": null
+    }
+   ],
+   "draw_stepwise_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 14
+     }
+    ],
+    "tails_left": [
+     "26",
+     "291",
+     "523",
+     "595"
+    ]
+   },
+   "draw_lasso": {
+    "lambda_chosen": 89.42615169528405,
+    "lambda_min": 55.535155250936185,
+    "failure": null
+   },
+   "draw_lasso_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 6
+     }
+    ],
+    "tails_left": [
+     "44"
+    ]
+   },
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 316,
+   "scm_reused": true,
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.5,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 10329.323
+    },
+    "covsamba": {
+     "TPR_pair": 1.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": true,
+     "iRSE50": false,
+     "time": 1186.209
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_28_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp",
+    "V_i~WEIGHT": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": [
+     "CL_i~BILIRUBIN",
+     "V_i~BMI"
+    ],
+    "draw_lasso": [],
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~WHITE",
+     "V_i~FAT",
+     "V_i~HISP"
+    ],
+    "score_screen": [
+     "CL_i~ALBUMIN",
+     "CL_i~BILIRUBIN",
+     "CL_i~WHITE",
+     "V_i~ALT",
+     "V_i~BMI",
+     "V_i~CLCR",
+     "V_i~FAT",
+     "V_i~HISP",
+     "V_i~OBESE",
+     "V_i~WEIGHT"
+    ],
+    "scm": [
+     "CL_i~BILIRUBIN",
+     "V_i~BMI"
+    ]
+   },
+   "failures": {},
+   "seconds": {
+    "bind": 0.20571750006638467,
+    "base_fit": 6.741360333980992,
+    "draw_bank": 4.037089625024237,
+    "draw_stepwise": 348.50754716596566,
+    "draw_lasso": 192.91221633402165,
+    "ebe_regression": 0.020540750003419816,
+    "score_screen": 303.65767741703894,
+    "scm": 2985.335700500058,
+    "total": 857.1482183329063
+   },
+   "base_fit": {
+    "objective": -3278.4004664762892,
+    "converged": true,
+    "iterations": 5
+   },
+   "draw_bank": {
+    "base_estimate": -3295.574528600584,
+    "base_laplace": -3278.4004664762892,
+    "smallest_effective_sample_size": 573.4324238419157,
+    "largest_pareto_k": 0.6709135115342973,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 212,
+    "failed": 0
+   },
+   "draw_stepwise_steps": [
+    {
+     "phase": "forward",
+     "chosen": "V_i~BMI:linear",
+     "fit": {
+      "coefficients": [
+       0.02308107908557623
+      ],
+      "pareto": {
+       "largest": 0.576502678359112,
+       "smallest_effective_sample_size": 423.91166588351797,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.533689402111289,
+        "coordinate": "log_V",
+        "natural": 651.9490003182857,
+        "natural_base": 687.9315915556077,
+        "value": 6.479966338496553
+       },
+       {
+        "base": -0.10200962121526978,
+        "coordinate": "log_KA",
+        "natural": 0.836692038737396,
+        "natural_base": 0.9030208634689608,
+        "value": -0.17829921080007777
+       },
+       {
+        "base": 2.958895166447236,
+        "coordinate": "log_CL",
+        "natural": 19.24751157755348,
+        "natural_base": 19.276662482574455,
+        "value": 2.9573817836793546
+       },
+       {
+        "base": -0.920874566264174,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.15070456905761173,
+        "natural_base": 0.15853987618740767,
+        "value": -0.9462169274566992
+       },
+       {
+        "base": -0.702707408742414,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3482389517075972,
+        "natural_base": 0.24526529501537989,
+        "value": -0.5274331960005381
+       },
+       {
+        "base": -0.856399433091167,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18284954746185544,
+        "natural_base": 0.18036028122599368,
+        "value": -0.849545804652232
+       }
+      ],
+      "stop": "GradientTolerance",
+      "value": -3305.5144924991077
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~BILIRUBIN:linear",
+     "fit": {
+      "coefficients": [
+       0.16464502796633024,
+       0.022748201965834998
+      ],
+      "pareto": {
+       "largest": 0.5898118943988176,
+       "smallest_effective_sample_size": 435.06701378110444,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.533689402111289,
+        "coordinate": "log_V",
+        "natural": 652.336057950958,
+        "natural_base": 687.9315915556077,
+        "value": 6.480559855445291
+       },
+       {
+        "base": -0.10200962121526978,
+        "coordinate": "log_KA",
+        "natural": 0.835969579295937,
+        "natural_base": 0.9030208634689608,
+        "value": -0.17916305496149867
+       },
+       {
+        "base": 2.958895166447236,
+        "coordinate": "log_CL",
+        "natural": 18.948988741462824,
+        "natural_base": 19.276662482574455,
+        "value": 2.9417505655378906
+       },
+       {
+        "base": -0.920874566264174,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.15088306440088933,
+        "natural_base": 0.15853987618740767,
+        "value": -0.9456250750585343
+       },
+       {
+        "base": -0.702707408742414,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3467807170923224,
+        "natural_base": 0.24526529501537989,
+        "value": -0.529531319004117
+       },
+       {
+        "base": -0.856399433091167,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18002793717134336,
+        "natural_base": 0.18036028122599368,
+        "value": -0.8573216168138738
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3309.9319473215605
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": "V_i~HISP:contrasts",
+     "fit": {
+      "coefficients": [
+       0.1642630443353167,
+       0.021868008997799258,
+       0.164565124156955
+      ],
+      "pareto": {
+       "largest": 0.6108306221807107,
+       "smallest_effective_sample_size": 252.2671370561914,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.533689402111289,
+        "coordinate": "log_V",
+        "natural": 619.143755523257,
+        "natural_base": 687.9315915556077,
+        "value": 6.428337484046583
+       },
+       {
+        "base": -0.10200962121526978,
+        "coordinate": "log_KA",
+        "natural": 0.8267140945188589,
+        "natural_base": 0.9030208634689608,
+        "value": -0.19029635773510675
+       },
+       {
+        "base": 2.958895166447236,
+        "coordinate": "log_CL",
+        "natural": 18.947009637723976,
+        "natural_base": 19.276662482574455,
+        "value": 2.941646116317641
+       },
+       {
+        "base": -0.920874566264174,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.14004078810933554,
+        "natural_base": 0.15853987618740767,
+        "value": -0.9829107775835191
+       },
+       {
+        "base": -0.702707408742414,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.36755021783557573,
+        "natural_base": 0.24526529501537989,
+        "value": -0.5004476612464926
+       },
+       {
+        "base": -0.856399433091167,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.17927055731045122,
+        "natural_base": 0.18036028122599368,
+        "value": -0.8594295604716155
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3312.055748616581
+     }
+    },
+    {
+     "phase": "forward",
+     "chosen": null,
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~HISP:contrasts",
+     "fit": {
+      "coefficients": [
+       0.16464502796633024,
+       0.022748201965834998
+      ],
+      "pareto": {
+       "largest": 0.5898118943988176,
+       "smallest_effective_sample_size": 435.06701378110444,
+       "threshold": 0.6970642492453765
+      },
+      "shared": [
+       {
+        "base": 6.533689402111289,
+        "coordinate": "log_V",
+        "natural": 652.336057950958,
+        "natural_base": 687.9315915556077,
+        "value": 6.480559855445291
+       },
+       {
+        "base": -0.10200962121526978,
+        "coordinate": "log_KA",
+        "natural": 0.835969579295937,
+        "natural_base": 0.9030208634689608,
+        "value": -0.17916305496149867
+       },
+       {
+        "base": 2.958895166447236,
+        "coordinate": "log_CL",
+        "natural": 18.948988741462824,
+        "natural_base": 19.276662482574455,
+        "value": 2.9417505655378906
+       },
+       {
+        "base": -0.920874566264174,
+        "coordinate": "omega_log_cholesky_0_0",
+        "natural": 0.15088306440088933,
+        "natural_base": 0.15853987618740767,
+        "value": -0.9456250750585343
+       },
+       {
+        "base": -0.702707408742414,
+        "coordinate": "omega_log_cholesky_1_1",
+        "natural": 0.3467807170923224,
+        "natural_base": 0.24526529501537989,
+        "value": -0.529531319004117
+       },
+       {
+        "base": -0.856399433091167,
+        "coordinate": "omega_log_cholesky_2_2",
+        "natural": 0.18002793717134336,
+        "natural_base": 0.18036028122599368,
+        "value": -0.8573216168138738
+       }
+      ],
+      "stop": "ObjectivePlateau",
+      "value": -3309.9319473215605
+     }
+    },
+    {
+     "phase": "backward",
+     "chosen": null,
+     "fit": null
+    }
+   ],
+   "draw_stepwise_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 14
+     }
+    ],
+    "tails_left": [
+     "26",
+     "28",
+     "36",
+     "9"
+    ]
+   },
+   "draw_lasso": {
+    "lambda_chosen": 171.3700397843733,
+    "lambda_min": 32.34424116479924,
+    "failure": null
+   },
+   "draw_lasso_redraws": {
+    "rounds": [
+     {
+      "round": 1,
+      "subjects": 8
+     }
+    ],
+    "tails_left": [
+     "206",
+     "414",
+     "53",
+     "531"
+    ]
+   },
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 212,
+   "scm_reused": true,
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 0.25,
+     "tnr_pair": 0.98,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_lasso": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 0.25,
+     "tnr_pair": 0.94,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 0.5,
+     "tnr_pair": 0.84,
+     "ppv_pair": 0.2,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 0.25,
+     "tnr_pair": 0.98,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.25,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 8506.37
+    },
+    "covsamba": {
+     "TPR_pair": 0.25,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 1149.556
+    }
+   }
+  }
+ ],
+ "head": "ca67f22364daad46746b7cefd75646811ea03c18",
+ "working_tree_dirty": false
+}
