@@ -1,0 +1,1910 @@
+{
+ "schema_version": "mantra.pmx-coveval-run/v1",
+ "issue": 318,
+ "commit": "4ace651bed2225fa2ba6f18bb4dab51623166261",
+ "arms": [],
+ "draws": 2000,
+ "gs_scale": 0.1,
+ "scm": true,
+ "withdrawn_columns": [
+  "TPR_pair",
+  "TNR_pair",
+  "PPV_pair",
+  "correct_model",
+  "iRSE50",
+  "time"
+ ],
+ "rows": [
+  {
+   "scenario": "strm_2_statm_2_covm_2_clint_phase1_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": [
+     "CL_i~CLCR"
+    ],
+    "draw_lasso": [
+     "CL_i~CLCR"
+    ],
+    "ebe_regression": [
+     "CL_i~CLCR",
+     "V_i~ALT",
+     "V_i~HISP"
+    ],
+    "score_screen": [
+     "CL_i~ALP",
+     "CL_i~BMI",
+     "CL_i~CLCR",
+     "CL_i~FAT",
+     "CL_i~HISP",
+     "CL_i~OBESE",
+     "CL_i~WEIGHT",
+     "V_i~ALT",
+     "V_i~ASIAN",
+     "V_i~HISP"
+    ],
+    "scm": [
+     "CL_i~CLCR"
+    ]
+   },
+   "failures": {},
+   "seconds": {
+    "bind": 0.03374154190532863,
+    "base_fit": 1.0896480840165168,
+    "draw_bank": 0.5014704170171171,
+    "draw_stepwise": 22.376090333913453,
+    "draw_lasso": 381.90131045901217,
+    "ebe_regression": 0.006375000113621354,
+    "score_screen": 35.26828945800662,
+    "scm": 497.94389583403245,
+    "total": 939.2683085419703
+   },
+   "base_fit": {
+    "objective": -1891.0207011538769,
+    "converged": true,
+    "iterations": 9
+   },
+   "draw_bank": {
+    "base_estimate": -1894.821867500198,
+    "base_laplace": -1891.0207011538769,
+    "smallest_effective_sample_size": 540.5713925072629,
+    "largest_pareto_k": 0.5853847580631435,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 212,
+    "failed": 3
+   },
+   "draw_stepwise_steps": [
+    {
+     "phase": "forward",
+     "chosen": "CL_i~CLCR:linear",
+     "fit": null
+    },
+    {
+     "phase": "forward",
+     "chosen": "V_i~ALT:linear",
+     "fit": null
+    },
+    {
+     "phase": "forward",
+     "chosen": "V_i~ASIAN:contrasts",
+     "fit": null
+    },
+    {
+     "phase": "forward",
+     "chosen": null,
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~ASIAN:contrasts",
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~ALT:linear",
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": null,
+     "fit": null
+    }
+   ],
+   "draw_lasso": {
+    "lambda_chosen": 50.46111925146631,
+    "lambda_min": 31.337209961971013,
+    "failure": null
+   },
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 212,
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9622641509433962,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.8301886792452831,
+     "ppv_pair": 0.1,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 1.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": true,
+     "iRSE50": false,
+     "time": 704.973
+    },
+    "covsamba": {
+     "TPR_pair": 1.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": true,
+     "iRSE50": false,
+     "time": 62.851
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_3_clint_phase1_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ],
+    "draw_lasso": [
+     "CL_i~BILIRUBIN"
+    ],
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "V_i~ALT",
+     "V_i~HISP"
+    ],
+    "score_screen": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "V_i~ALT",
+     "V_i~ASIAN",
+     "V_i~HISP"
+    ],
+    "scm": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ]
+   },
+   "failures": {},
+   "seconds": {
+    "bind": 0.036663166945800185,
+    "base_fit": 1.245032291044481,
+    "draw_bank": 0.514612750033848,
+    "draw_stepwise": 32.801531541976146,
+    "draw_lasso": 443.9229306660127,
+    "ebe_regression": 0.007761207991279662,
+    "score_screen": 35.4533917499939,
+    "scm": 609.828520125011,
+    "total": 1123.9598901249701
+   },
+   "base_fit": {
+    "objective": -1749.7188167664938,
+    "converged": true,
+    "iterations": 10
+   },
+   "draw_bank": {
+    "base_estimate": -1753.299757469946,
+    "base_laplace": -1749.7188167664938,
+    "smallest_effective_sample_size": 740.0906432509418,
+    "largest_pareto_k": 0.5750031857614983,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 264,
+    "failed": 6
+   },
+   "draw_stepwise_steps": [
+    {
+     "phase": "forward",
+     "chosen": "CL_i~BILIRUBIN:linear",
+     "fit": null
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~CLCR:linear",
+     "fit": null
+    },
+    {
+     "phase": "forward",
+     "chosen": "V_i~ALT:linear",
+     "fit": null
+    },
+    {
+     "phase": "forward",
+     "chosen": "V_i~ASIAN:contrasts",
+     "fit": null
+    },
+    {
+     "phase": "forward",
+     "chosen": null,
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~ASIAN:contrasts",
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~ALT:linear",
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": null,
+     "fit": null
+    }
+   ],
+   "draw_lasso": {
+    "lambda_chosen": 48.49325434971341,
+    "lambda_min": 48.49325434971341,
+    "failure": null
+   },
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 264,
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 0.5,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9423076923076923,
+     "ppv_pair": 0.4,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": null,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 529.506
+    },
+    "covsamba": {
+     "TPR_pair": 1.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": true,
+     "iRSE50": false,
+     "time": 62.848
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_4_clint_phase1_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ],
+    "draw_lasso": null,
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "V_i~ALT",
+     "V_i~HISP"
+    ],
+    "score_screen": [
+     "CL_i~BILIRUBIN",
+     "V_i~ALT",
+     "V_i~ASIAN",
+     "V_i~HISP"
+    ],
+    "scm": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "V_i~ALT"
+    ]
+   },
+   "failures": {},
+   "seconds": {
+    "bind": 0.0364797500660643,
+    "base_fit": 1.0313125420361757,
+    "draw_bank": 0.4878990830620751,
+    "draw_stepwise": 31.42556533298921,
+    "draw_lasso": 457.52206445799675,
+    "ebe_regression": 0.0076000409899279475,
+    "score_screen": 34.259607082931325,
+    "scm": 530.3550966250477,
+    "total": 1055.276920208009
+   },
+   "base_fit": {
+    "objective": -1628.4695818454552,
+    "converged": true,
+    "iterations": 7
+   },
+   "draw_bank": {
+    "base_estimate": -1632.2217136744748,
+    "base_laplace": -1628.4695818454552,
+    "smallest_effective_sample_size": 1010.4392702887768,
+    "largest_pareto_k": 0.5735204090373741,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 212,
+    "failed": 15
+   },
+   "draw_stepwise_steps": [
+    {
+     "phase": "forward",
+     "chosen": "V_i~ALT:linear",
+     "fit": null
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~BILIRUBIN:linear",
+     "fit": null
+    },
+    {
+     "phase": "forward",
+     "chosen": "CL_i~CLCR:linear",
+     "fit": null
+    },
+    {
+     "phase": "forward",
+     "chosen": null,
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": "V_i~ALT:linear",
+     "fit": null
+    },
+    {
+     "phase": "backward",
+     "chosen": null,
+     "fit": null
+    }
+   ],
+   "draw_lasso": {
+    "lambda_chosen": null,
+    "lambda_min": null,
+    "failure": "no penalty has a held-out score on every subject"
+   },
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 264,
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 0.6666666666666666,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": false
+    },
+    "draw_lasso": null,
+    "ebe_regression": {
+     "tpr_pair": 0.6666666666666666,
+     "tnr_pair": 0.9607843137254902,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 0.3333333333333333,
+     "tnr_pair": 0.9411764705882353,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 0.6666666666666666,
+     "tnr_pair": 0.9803921568627451,
+     "ppv_pair": 0.6666666666666666,
+     "correct_model": false
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.0,
+     "TNR_pair": 0.9803921568627452,
+     "PPV_pair": 0.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 880.998
+    },
+    "covsamba": {
+     "TPR_pair": 0.6666666666666666,
+     "TNR_pair": 0.9803921568627452,
+     "PPV_pair": 0.6666666666666666,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 68.62
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_1_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "truth": {},
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": null,
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "score_screen": [
+     "CL_i~ALBUMIN",
+     "CL_i~BILIRUBIN",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "scm": []
+   },
+   "failures": {
+    "draw_lasso": "mantra postre lasso: Error: numerical failure: the forced groups have no fit: no step along the proximal Newton direction decreased the penalized objective (predicted -1.279e-1)"
+   },
+   "seconds": {
+    "bind": 0.20472729101311415,
+    "base_fit": 9.188811040949076,
+    "draw_bank": 3.6258511249907315,
+    "draw_stepwise": 4.661673124996014,
+    "ebe_regression": 0.017254000063985586,
+    "score_screen": 290.84556537494063,
+    "scm": 3679.9560833330033,
+    "total": 4010.5851325000403
+   },
+   "base_fit": {
+    "objective": -3229.907867999426,
+    "converged": true,
+    "iterations": 9
+   },
+   "draw_bank": {
+    "base_estimate": -3246.7555342691844,
+    "base_laplace": -3229.907867999426,
+    "smallest_effective_sample_size": 623.8206861629924,
+    "largest_pareto_k": 0.6818530403000472,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 1,
+    "failed": 1
+   },
+   "draw_stepwise_steps": [],
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 266,
+   "metrics": {
+    "draw_stepwise": null,
+    "ebe_regression": {
+     "tpr_pair": null,
+     "tnr_pair": 0.9444444444444444,
+     "ppv_pair": 0.0,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": null,
+     "tnr_pair": 0.9259259259259259,
+     "ppv_pair": 0.0,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": null,
+     "tnr_pair": 1.0,
+     "ppv_pair": null,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": null,
+     "TNR_pair": 0.9814814814814816,
+     "PPV_pair": 0.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 8041.428
+    },
+    "covsamba": {
+     "TPR_pair": null,
+     "TNR_pair": 1.0,
+     "PPV_pair": null,
+     "correct_model": true,
+     "iRSE50": false,
+     "time": 1134.665
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_3_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": null,
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "score_screen": [
+     "CL_i~ALBUMIN",
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~HEIGHT",
+     "CL_i~SEX",
+     "CL_i~WEIGHT",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "scm": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ]
+   },
+   "failures": {
+    "draw_lasso": "mantra postre lasso: Error: numerical failure: the forced groups have no fit: no step along the proximal Newton direction decreased the penalized objective (predicted -4.415e-1)"
+   },
+   "seconds": {
+    "bind": 0.20487212494481355,
+    "base_fit": 7.628055999986827,
+    "draw_bank": 3.5920791670214385,
+    "draw_stepwise": 4.750604583998211,
+    "ebe_regression": 0.020768333110027015,
+    "score_screen": 300.9538120420184,
+    "scm": 5483.762798334006,
+    "total": 5834.761565707973
+   },
+   "base_fit": {
+    "objective": -3516.6323695670258,
+    "converged": true,
+    "iterations": 7
+   },
+   "draw_bank": {
+    "base_estimate": -3534.0872104252953,
+    "base_laplace": -3516.6323695670258,
+    "smallest_effective_sample_size": 620.7909177601779,
+    "largest_pareto_k": 0.6481622976124757,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 1,
+    "failed": 1
+   },
+   "draw_stepwise_steps": [],
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 316,
+   "metrics": {
+    "draw_stepwise": null,
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.8846153846153846,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.5,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 7106.564
+    },
+    "covsamba": {
+     "TPR_pair": 1.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": true,
+     "iRSE50": false,
+     "time": 732.457
+    }
+   }
+  },
+  {
+   "scenario": "strm_1_statm_2_covm_3_clint_pooled_covs_unchanged",
+   "strm": "1",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": null,
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~WHITE",
+     "V_i~BILIRUBIN"
+    ],
+    "score_screen": [],
+    "scm": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ]
+   },
+   "failures": {
+    "draw_lasso": "mantra postre lasso: Error: numerical failure: the forced groups have no fit: the start leaves support (2 subject(s) need augmentation, 8 a refit)"
+   },
+   "seconds": {
+    "bind": 0.20881524996366352,
+    "base_fit": 0.9579885000130162,
+    "draw_bank": 1.7194429580122232,
+    "draw_stepwise": 1.1378659590845928,
+    "ebe_regression": 0.02109254105016589,
+    "score_screen": 27.85532787500415,
+    "scm": 402.71921958308667,
+    "total": 436.7310752499616
+   },
+   "base_fit": {
+    "objective": -3384.909980813877,
+    "converged": true,
+    "iterations": 6
+   },
+   "draw_bank": {
+    "base_laplace": -3384.909980813877,
+    "smallest_effective_sample_size": 36.544431624387435,
+    "largest_pareto_k": 1.1501831411769488,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 8,
+    "passed": false,
+    "problems": [
+     "8 subject(s) have a draw whose evaluation failed; their weights are unknown",
+     "at the base fit a subject's Pareto k is 1.150, above 0.697: its proposal does not cover its integrand"
+    ]
+   },
+   "draw_stepwise_fits": {
+    "fits": 1,
+    "failed": 1
+   },
+   "draw_stepwise_steps": [],
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 212,
+   "metrics": {
+    "draw_stepwise": null,
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.5,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 2701.699
+    },
+    "covsamba": {
+     "TPR_pair": 1.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": true,
+     "iRSE50": false,
+     "time": 371.784
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_6_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "pow",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": null,
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "score_screen": [
+     "CL_i~ALBUMIN",
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~HEIGHT",
+     "CL_i~SEX",
+     "CL_i~WEIGHT",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "scm": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ]
+   },
+   "failures": {
+    "draw_lasso": "mantra postre lasso: Error: numerical failure: the forced groups have no fit: no step along the proximal Newton direction decreased the penalized objective (predicted -1.750e-1)"
+   },
+   "seconds": {
+    "bind": 0.20393329195212573,
+    "base_fit": 6.5515451659448445,
+    "draw_bank": 3.650398415978998,
+    "draw_stepwise": 5.206724417046644,
+    "ebe_regression": 0.021965416963212192,
+    "score_screen": 278.5299631250091,
+    "scm": 5399.2312604580075,
+    "total": 5720.41417350003
+   },
+   "base_fit": {
+    "objective": -3461.08433233596,
+    "converged": true,
+    "iterations": 6
+   },
+   "draw_bank": {
+    "base_estimate": -3478.4861108673103,
+    "base_laplace": -3461.08433233596,
+    "smallest_effective_sample_size": 588.0574118110803,
+    "largest_pareto_k": 0.657966763374772,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 1,
+    "failed": 1
+   },
+   "draw_stepwise_steps": [],
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 316,
+   "metrics": {
+    "draw_stepwise": null,
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.8846153846153846,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.5,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 9467.452
+    },
+    "covsamba": {
+     "TPR_pair": 1.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 1162.547
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_12_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "emax",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": null,
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "score_screen": [],
+    "scm": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ]
+   },
+   "failures": {
+    "draw_lasso": "mantra postre lasso: Error: numerical failure: the forced groups have no fit: no step along the proximal Newton direction decreased the penalized objective (predicted -6.159e-2)"
+   },
+   "seconds": {
+    "bind": 0.20884199999272823,
+    "base_fit": 11.56575225002598,
+    "draw_bank": 3.6635676249861717,
+    "draw_stepwise": 4.506349792005494,
+    "ebe_regression": 0.02360495796892792,
+    "score_screen": 290.4183934170287,
+    "scm": 7801.790770166088,
+    "total": 8134.337690165965
+   },
+   "base_fit": {
+    "objective": -2689.3602102398977,
+    "converged": true,
+    "iterations": 15
+   },
+   "draw_bank": {
+    "base_estimate": -2705.818384070954,
+    "base_laplace": -2689.3602102398977,
+    "smallest_effective_sample_size": 620.2390245793218,
+    "largest_pareto_k": 0.6222662466394132,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 1,
+    "failed": 1
+   },
+   "draw_stepwise_steps": [],
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 316,
+   "metrics": {
+    "draw_stepwise": null,
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.5,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 10930.453
+    },
+    "covsamba": {
+     "TPR_pair": 1.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 1200.331
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_15_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~AFRAMER": "lin"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": null,
+    "ebe_regression": [
+     "CL_i~AFRAMER",
+     "CL_i~ALBUMIN",
+     "CL_i~CLCR",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "score_screen": [
+     "CL_i~AFRAMER",
+     "CL_i~ASIAN",
+     "CL_i~BMI",
+     "CL_i~CLCR",
+     "CL_i~FAT",
+     "CL_i~HISP",
+     "CL_i~OBESE",
+     "CL_i~WEIGHT",
+     "KA_i~WHITE",
+     "V_i~HISP"
+    ],
+    "scm": [
+     "CL_i~AFRAMER",
+     "CL_i~CLCR"
+    ]
+   },
+   "failures": {
+    "draw_lasso": "mantra postre lasso: Error: numerical failure: the forced groups have no fit: no step along the proximal Newton direction decreased the penalized objective (predicted -7.406e-1)"
+   },
+   "seconds": {
+    "bind": 0.20014004199765623,
+    "base_fit": 8.690811666077934,
+    "draw_bank": 3.61029174993746,
+    "draw_stepwise": 4.599714042036794,
+    "ebe_regression": 0.02545379102230072,
+    "score_screen": 299.0711943330243,
+    "scm": 11198.44820987503,
+    "total": 11546.687837124919
+   },
+   "base_fit": {
+    "objective": -3597.091827311864,
+    "converged": true,
+    "iterations": 9
+   },
+   "draw_bank": {
+    "base_estimate": -3614.744229455559,
+    "base_laplace": -3597.091827311864,
+    "smallest_effective_sample_size": 666.9538784217983,
+    "largest_pareto_k": 0.6702807717708393,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 1,
+    "failed": 1
+   },
+   "draw_stepwise_steps": [],
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 368,
+   "metrics": {
+    "draw_stepwise": null,
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9423076923076923,
+     "ppv_pair": 0.4,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.8461538461538461,
+     "ppv_pair": 0.2,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": null,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 10156.009
+    },
+    "covsamba": {
+     "TPR_pair": 0.5,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 1809.151
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_24_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": null,
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~WHITE",
+     "V_i~HISP"
+    ],
+    "score_screen": [],
+    "scm": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ]
+   },
+   "failures": {
+    "draw_lasso": "mantra postre lasso: Error: numerical failure: the forced groups have no fit: no step along the proximal Newton direction decreased the penalized objective (predicted -3.164e-2)"
+   },
+   "seconds": {
+    "bind": 0.22399420791771263,
+    "base_fit": 10.264043542090803,
+    "draw_bank": 4.681789707974531,
+    "draw_stepwise": 5.822804125025868,
+    "ebe_regression": 0.035632750019431114,
+    "score_screen": 340.96792641701177,
+    "scm": 5675.086148041999,
+    "total": 6079.335608125082
+   },
+   "base_fit": {
+    "objective": -3426.7011485779285,
+    "converged": true,
+    "iterations": 6
+   },
+   "draw_bank": {
+    "base_estimate": -3443.868310586133,
+    "base_laplace": -3426.7011485779285,
+    "smallest_effective_sample_size": 612.382502633893,
+    "largest_pareto_k": 0.6768534722687701,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 1,
+    "failed": 1
+   },
+   "draw_stepwise_steps": [],
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 316,
+   "metrics": {
+    "draw_stepwise": null,
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.5,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 10329.323
+    },
+    "covsamba": {
+     "TPR_pair": 1.0,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": true,
+     "iRSE50": false,
+     "time": 1186.209
+    }
+   }
+  },
+  {
+   "scenario": "strm_2_statm_2_covm_28_clint_pooled_covs_unchanged",
+   "strm": "2",
+   "truth": {
+    "CL_i~CLCR": "exp",
+    "CL_i~BILIRUBIN": "exp",
+    "CL_i~AGE": "exp",
+    "V_i~WEIGHT": "exp"
+   },
+   "postre_scope": "in_scope",
+   "methods": {
+    "draw_stepwise": null,
+    "ebe_regression": [
+     "CL_i~BILIRUBIN",
+     "CL_i~WHITE",
+     "V_i~FAT",
+     "V_i~HISP"
+    ],
+    "score_screen": [
+     "CL_i~ALBUMIN",
+     "CL_i~BILIRUBIN",
+     "CL_i~WHITE",
+     "V_i~ALT",
+     "V_i~BMI",
+     "V_i~CLCR",
+     "V_i~FAT",
+     "V_i~HISP",
+     "V_i~OBESE",
+     "V_i~WEIGHT"
+    ],
+    "scm": [
+     "CL_i~BILIRUBIN",
+     "V_i~BMI"
+    ]
+   },
+   "failures": {
+    "draw_lasso": "mantra postre lasso: Error: numerical failure: the forced groups have no fit: no step along the proximal Newton direction decreased the penalized objective (predicted -1.696e-1)"
+   },
+   "seconds": {
+    "bind": 0.20340266707353294,
+    "base_fit": 7.035371374920942,
+    "draw_bank": 4.069481250015087,
+    "draw_stepwise": 4.688820540904999,
+    "ebe_regression": 0.024161917041055858,
+    "score_screen": 307.27153799997177,
+    "scm": 2985.335700500058,
+    "total": 3334.565955958911
+   },
+   "base_fit": {
+    "objective": -3278.4004664762892,
+    "converged": true,
+    "iterations": 5
+   },
+   "draw_bank": {
+    "base_estimate": -3295.574528600584,
+    "base_laplace": -3278.4004664762892,
+    "smallest_effective_sample_size": 573.4324238419157,
+    "largest_pareto_k": 0.6709135115342973,
+    "pareto_k_threshold": 0.6970642492453765,
+    "subjects_with_failed_draws": 0,
+    "passed": true
+   },
+   "draw_stepwise_fits": {
+    "fits": 1,
+    "failed": 1
+   },
+   "draw_stepwise_steps": [],
+   "universe": [
+    "CL_i~AFRAMER",
+    "CL_i~AGE",
+    "CL_i~ALBUMIN",
+    "CL_i~ALP",
+    "CL_i~ALT",
+    "CL_i~ASIAN",
+    "CL_i~AST",
+    "CL_i~BILIRUBIN",
+    "CL_i~BMI",
+    "CL_i~CLCR",
+    "CL_i~FAT",
+    "CL_i~HEIGHT",
+    "CL_i~HISP",
+    "CL_i~OBESE",
+    "CL_i~SCR",
+    "CL_i~SEX",
+    "CL_i~WEIGHT",
+    "CL_i~WHITE",
+    "KA_i~AFRAMER",
+    "KA_i~AGE",
+    "KA_i~ALBUMIN",
+    "KA_i~ALP",
+    "KA_i~ALT",
+    "KA_i~ASIAN",
+    "KA_i~AST",
+    "KA_i~BILIRUBIN",
+    "KA_i~BMI",
+    "KA_i~CLCR",
+    "KA_i~FAT",
+    "KA_i~HEIGHT",
+    "KA_i~HISP",
+    "KA_i~OBESE",
+    "KA_i~SCR",
+    "KA_i~SEX",
+    "KA_i~WEIGHT",
+    "KA_i~WHITE",
+    "V_i~AFRAMER",
+    "V_i~AGE",
+    "V_i~ALBUMIN",
+    "V_i~ALP",
+    "V_i~ALT",
+    "V_i~ASIAN",
+    "V_i~AST",
+    "V_i~BILIRUBIN",
+    "V_i~BMI",
+    "V_i~CLCR",
+    "V_i~FAT",
+    "V_i~HEIGHT",
+    "V_i~HISP",
+    "V_i~OBESE",
+    "V_i~SCR",
+    "V_i~SEX",
+    "V_i~WEIGHT",
+    "V_i~WHITE"
+   ],
+   "scm_fits": 212,
+   "metrics": {
+    "draw_stepwise": null,
+    "ebe_regression": {
+     "tpr_pair": 0.25,
+     "tnr_pair": 0.94,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 0.5,
+     "tnr_pair": 0.84,
+     "ppv_pair": 0.2,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 0.25,
+     "tnr_pair": 0.98,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    }
+   },
+   "withdrawn_upstream": {
+    "cossac": {
+     "TPR_pair": 0.25,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 8506.37
+    },
+    "covsamba": {
+     "TPR_pair": 0.25,
+     "TNR_pair": 1.0,
+     "PPV_pair": 1.0,
+     "correct_model": false,
+     "iRSE50": false,
+     "time": 1149.556
+    }
+   }
+  }
+ ],
+ "head": "6e91ea8ec53a38c84a951c858487157987e05d42",
+ "working_tree_dirty": false
+}

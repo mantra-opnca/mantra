@@ -1548,6 +1548,13 @@
    ],
    "seconds": 79.4
   },
+  "pmx-coveval-stratified": {
+   "head": "6e91ea8ec53a38c84a951c858487157987e05d42",
+   "reports": [
+    "validation/pmx_coveval/reports/stratified.json"
+   ],
+   "seconds": 48229.6
+  },
   "population-prior-held-out": {
    "head": "2f5f8e3c6b923acce02604c937a78590ea2b880d",
    "reports": [
