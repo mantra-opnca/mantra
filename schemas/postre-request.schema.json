@@ -397,6 +397,25 @@
       ],
       "type": "object"
     },
+    "ClinicalRelevance": {
+      "additionalProperties": false,
+      "description": "A band of effect ratios inside which a covariate's effect does not matter.",
+      "properties": {
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lower",
+        "upper"
+      ],
+      "type": "object"
+    },
     "CoefficientScale": {
       "description": "The unit a reference arm's prior scales are declared in: per unit of each coefficient's function\n(the default), or per standard deviation of its column over the bank's subjects, so that a prior\nmeans the same for a covariate recorded in mL/min as for one in mg/dL. The columns are covariate\nvalues only, never an outcome.",
       "enum": [
@@ -586,6 +605,48 @@
         }
       ]
     },
+    "FullModelRequest": {
+      "additionalProperties": false,
+      "description": "The full model's reading (`mantra postre full-model`).",
+      "properties": {
+        "clinical_relevance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ClinicalRelevance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contrast_quantiles": {
+          "default": [
+            0.05,
+            0.95
+          ],
+          "description": "The quantiles of a numeric covariate's observed values its contrasts are taken at.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "level": {
+          "default": 0.95,
+          "description": "The intervals' two-sided level.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_iterations": {
+          "default": 500,
+          "description": "The trust region's iteration budget for the fit.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "ImportanceProposal": {
       "description": "The proposal's family.",
       "oneOf": [
@@ -692,6 +753,14 @@
       "additionalProperties": false,
       "description": "Recycled group LASSO (`mantra postre lasso`).",
       "properties": {
+        "coefficient_cutoff": {
+          "description": "A group whose standardized coefficients at the chosen penalty are all at or below this in\nmagnitude is not selected (PsN's cutoff on a final LASSO coefficient). Undeclared: 0.005\nunder AALASSO and ALASSO, as PsN; none under the group LASSO.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "coefficient_scale": {
           "$ref": "#/$defs/CoefficientScale",
           "default": "per_column_sd",
@@ -728,8 +797,15 @@
           "type": "number"
         },
         "rule": {
-          "$ref": "#/$defs/LambdaRule",
-          "default": "one_se"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LambdaRule"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the penalty is chosen. Undeclared: `one_se` under the group LASSO, and `min` under\nAALASSO and ALASSO (PsN takes the penalty where the held-out objective stops falling, and\nits coefficient cutoff presumes that: at the one-SE penalty a group has only just entered)."
         },
         "weights": {
           "$ref": "#/$defs/LassoWeights",
@@ -1679,6 +1755,17 @@
         }
       ],
       "description": "The covariate–parameter groups (`mantra postre select`)."
+    },
+    "full_model": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FullModelRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The full model read as an effect-size estimator (`mantra postre full-model`)."
     },
     "lasso": {
       "anyOf": [

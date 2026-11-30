@@ -166,6 +166,18 @@ def draw_request(strm, headers):
     }
 
 
+# The methods on the draw bank: (name, `mantra postre` leaf, what the name changes in the request).
+# Draw stepwise and the draw LASSO read the request as it is; the others are methods of their own.
+DRAW_ARMS = [
+    ("stepwise", "stepwise", None),
+    ("lasso", "lasso", None),
+    ("aalasso", "lasso", lambda r: r.update(lasso={"folds": 5, "fold_seed": 9, "weights": "adaptive_adjusted"})),
+    ("scm_plus", "stepwise", lambda r: r["stepwise"].update(scm_plus={})),
+    ("cossac_like", "search", lambda r: r.update(search={"method": "cossac_like", "seed": 318})),
+    ("samba_like", "search", lambda r: r.update(search={"method": "samba_like", "seed": 318, "replicates": 10})),
+]
+
+
 def draw_methods(root, work, model, events, fit, strm, headers, row):
     """Recycled stepwise and the recycled LASSO on a draw bank; returns the dictionary stepwise
     reports (the SCM's operations), or None."""
@@ -180,17 +192,30 @@ def draw_methods(root, work, model, events, fit, strm, headers, row):
         return None
     row["draw_bank"] = read(bank)["checks"]
     dictionary = None
-    for method in ("stepwise", "lasso"):
+    for method, leaf, change in DRAW_ARMS:
         out = work / f"{method}_draws.json"
+        arm_request = request
+        if change is not None:
+            arm_request = work / f"draws_{method}.request.json"
+            document = draw_request(strm, headers)
+            change(document)
+            write(arm_request, document)
         try:
             row["seconds"][f"draw_{method}"] = mantra(root, [
-                "postre", method, str(model), str(events), "--fit-result", str(fit),
-                "--bank", str(bank), "--request", str(request), "--output", str(out)])
+                "postre", leaf, str(model), str(events), "--fit-result", str(fit),
+                "--bank", str(bank), "--request", str(arm_request), "--output", str(out)])
         except RuntimeError as error:
             row["failures"][f"draw_{method}"] = str(error)
             continue
         result = read(out)
         row["methods"][f"draw_{method}"] = None if result.get("failure") else sorted(result["selected_groups"])
+        if "fits" in result:
+            row[f"draw_{method}_fits"] = {"fits": result["fits"], "failed": result["failed_fits"]}
+        if method == "aalasso":
+            record = result.get("aalasso") or {}
+            row["draw_aalasso"] = {"lambda_chosen": result.get("lambda_chosen"), "failure": result.get("failure"),
+                                   "below_cutoff": result.get("below_cutoff", []),
+                                   "full_fit_stop": (record.get("full_fit") or {}).get("stop")}
         if method == "stepwise":
             dictionary = result["dictionary"]
             row["draw_stepwise_fits"] = {"fits": result["fits"], "failed": result["failed_fits"]}
@@ -200,7 +225,7 @@ def draw_methods(root, work, model, events, fit, strm, headers, row):
                  "fit": next((c.get("fit") for c in step["candidates"]
                               if c.get("change") == step.get("chosen")), None)}
                 for step in result["steps"]]
-        else:
+        elif method == "lasso":
             row["draw_lasso"] = {"lambda_chosen": result.get("lambda_chosen"),
                                  "lambda_min": result.get("lambda_min"), "failure": result.get("failure")}
         # Redraw rounds (subjects whose Pareto k ended above the threshold at a fit) and what is

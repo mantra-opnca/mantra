@@ -2944,6 +2944,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "postre-full-model.schema.json",
+            contract_schema::<mantra_api::postre::full_model::FullModelReport>(
+                mantra_api::postre::full_model::POSTRE_FULL_MODEL_SCHEMA,
+                "MANTRA PostRe full model on the bank (research)",
+            )?,
+        ),
+        (
             "covariate-search.schema.json",
             contract_schema::<mantra_api::screening::covariate_search::search::CovariateSearchReport>(
                 mantra_api::screening::covariate_search::search::COVARIATE_SEARCH_SCHEMA,

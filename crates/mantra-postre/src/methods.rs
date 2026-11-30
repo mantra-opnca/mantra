@@ -93,8 +93,11 @@ pub struct LassoRequest {
     #[serde(default = "default_folds")]
     pub folds: usize,
     pub fold_seed: u64,
-    #[serde(default)]
-    pub rule: LambdaRule,
+    /// How the penalty is chosen. Undeclared: `one_se` under the group LASSO, and `min` under
+    /// AALASSO and ALASSO (PsN takes the penalty where the held-out objective stops falling, and
+    /// its coefficient cutoff presumes that: at the one-SE penalty a group has only just entered).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule: Option<LambdaRule>,
     /// The unit each coefficient is penalized in (default: its column's standard deviation).
     #[serde(default = "default_lasso_scale")]
     pub coefficient_scale: CoefficientScale,
@@ -963,6 +966,8 @@ pub struct LassoReport {
     /// The redraw rounds run before this report's bank.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub redraws: Vec<crate::individual::RedrawRound>,
+    /// The rule the penalty was chosen by.
+    pub rule: LambdaRule,
     /// The groups active at the chosen penalty whose standardized coefficients are all at or
     /// below the request's `coefficient_cutoff`: not selected.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1514,7 +1519,11 @@ pub fn lasso(
                 .and_then(|b| paired_difference_se(&scores[l], &scores[b]))
         })
         .collect();
-    let chosen = best.map(|b| match request.rule {
+    let rule = request.rule.unwrap_or(match request.weights {
+        LassoWeights::GroupSize => LambdaRule::OneSe,
+        _ => LambdaRule::Min,
+    });
+    let chosen = best.map(|b| match rule {
         LambdaRule::Min => b,
         // The penalties run from the largest down: the first within the margin is the largest.
         LambdaRule::OneSe => (0..=b)
@@ -1640,6 +1649,7 @@ pub fn lasso(
         failure,
         tails: path_entries_tails,
         redraws: Vec::new(),
+        rule,
         below_cutoff,
         aalasso: adaptive.map(|weights| weights.record),
         note: "The penalty is on the recycled objective, the shared axes unpenalized and every \
@@ -1732,7 +1742,7 @@ mod tests {
         .is_err());
         let lasso: LassoRequest =
             serde_json::from_value(serde_json::json!({"fold_seed": 1})).unwrap();
-        assert_eq!(lasso.rule, LambdaRule::OneSe);
+        assert_eq!(lasso.rule, None);
         assert_eq!(lasso.coefficient_scale, CoefficientScale::PerColumnSd);
         assert!(LassoRequest {
             lambdas: 1,

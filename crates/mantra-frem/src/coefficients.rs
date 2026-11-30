@@ -5,6 +5,9 @@
 //! the native report (duals at a fit's coordinates) and by any other holder of a joint covariance
 //! (PostRe's bank reading of FREM, `mantra-postre`).
 
+// The factor and its solves index several rows by one counter, as the report's code did.
+#![allow(clippy::needless_range_loop)]
+
 use mantra_model::DualNumber;
 use mantra_types::Result;
 

@@ -182,6 +182,9 @@ fn aalasso_weighs_each_group_by_its_full_model_standard_error_over_its_estimate(
         .as_ref()
         .expect("AALASSO records its weights");
     assert_eq!(record.method, "draw AALASSO");
+    // AALASSO takes the minimizing penalty unless told otherwise; the group LASSO its one-SE one.
+    assert_eq!(report.rule, mantra_postre::methods::LambdaRule::Min);
+    assert_eq!(report.lambda_chosen, report.lambda_min);
     // CL axis: columns WT and AGE, curvature 400; V axis: column WT, curvature 40.
     let dictionary = &prepared.dictionary;
     let column = |id: &str| -> Vec<f64> {
@@ -290,7 +293,7 @@ fn aalasso_weighs_each_group_by_its_full_model_standard_error_over_its_estimate(
     // PsN's cutoff: a group active at the chosen penalty with every standardized coefficient at
     // or below it is listed and not selected; the group LASSO applies none unless told to.
     let mut cut = plain.clone();
-    cut.rule = mantra_postre::methods::LambdaRule::Min;
+    cut.rule = Some(mantra_postre::methods::LambdaRule::Min);
     let uncut = lasso(&bank, &prepared, &cut, Some(1)).unwrap();
     assert!(uncut.below_cutoff.is_empty());
     let point = uncut
@@ -387,5 +390,103 @@ fn scm_plus_stashes_unpromising_groups_and_retests_them_before_the_backward_phas
     assert_eq!(
         serde_json::to_string(&plus).unwrap(),
         serde_json::to_string(&eight).unwrap()
+    );
+}
+
+/// The full model on the quadratic bank, where every number is a closed form: the coefficients
+/// on an axis are least squares with covariance `(h X'X)^-1`, a group's Wald statistic is
+/// `b^2 / var(b)`, and a contrast is the coefficient times the term's function at the quantile.
+#[test]
+fn the_full_model_reports_effect_sizes_with_the_objectives_own_uncertainty() {
+    use mantra_postre::full_model::{full_model, FullModelRequest};
+    use mantra_postre::methods::fit_structure;
+    let (_, prepared) = prepare_on(Some(1));
+    let base = base();
+    let settings: FullModelRequest = serde_json::from_value(json!({
+        "level": 0.9, "clinical_relevance": {"lower": 0.8, "upper": 1.25}
+    }))
+    .unwrap();
+    let full = prepared.dictionary.full();
+    let start = prepared.start(&full, None, &full);
+    let fit = fit_structure(
+        prepared.objective(&full).as_ref(),
+        &start,
+        200,
+        Some(&prepared),
+    )
+    .unwrap();
+    let report = full_model(&prepared, &base.population, &settings, fit).unwrap();
+    assert_eq!(report.groups.len(), 3);
+    let column = |id: &str| -> Vec<f64> {
+        let g = prepared
+            .dictionary
+            .groups
+            .iter()
+            .position(|g| g.id == id)
+            .unwrap();
+        prepared.dictionary.groups[g].forms[0]
+            .columns
+            .iter()
+            .map(|c| c[0])
+            .collect()
+    };
+    let (wt, age) = (column("CL_i~WT"), column("CL_i~AGE"));
+    let r: Vec<f64> = (0..wt.len())
+        .map(|i| support::BETA_WT * mantra_types::math::ln(support::covariates(i).0 / 70.0))
+        .collect();
+    let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
+    let (a, b, c) = (dot(&wt, &wt), dot(&wt, &age), dot(&age, &age));
+    let det = a * c - b * b;
+    let estimate = (c * dot(&wt, &r) - b * dot(&age, &r)) / det;
+    let variance = c / det / 400.0;
+    let group = &report.groups[0];
+    assert_eq!(group.group, "CL_i~WT");
+    let coefficient = &group.coefficients[0].interval;
+    assert!((coefficient.estimate - estimate).abs() < 1e-5 * estimate.abs());
+    assert!((coefficient.standard_error - variance.sqrt()).abs() < 1e-6 * variance.sqrt());
+    // A 90% interval: 1.6448536269514722 standard errors either side.
+    let z = 1.644_853_626_951_472_2;
+    assert!((coefficient.upper - (estimate + z * variance.sqrt())).abs() < 1e-5 * estimate.abs());
+    assert!((group.wald - estimate * estimate / variance).abs() < 1e-4 * group.wald);
+    assert!(group.p_value < 1e-6);
+    // The contrasts at the weights' 5th and 95th percentiles (type 7), as ratios on the log chart.
+    let mut weights: Vec<f64> = (0..wt.len()).map(|i| support::covariates(i).0).collect();
+    weights.sort_by(f64::total_cmp);
+    let quantile = |p: f64| {
+        let h = p * (weights.len() - 1) as f64;
+        let low = h.floor() as usize;
+        weights[low] + (h - low as f64) * (weights[(low + 1).min(weights.len() - 1)] - weights[low])
+    };
+    for (contrast, p) in group.contrasts.iter().zip([0.05, 0.95]) {
+        let value = quantile(p);
+        assert!((contrast.value.unwrap() - value).abs() < 1e-9);
+        let shift = estimate * mantra_types::math::ln(value / 70.0);
+        assert!((contrast.shift.estimate - shift).abs() < 1e-5 * shift.abs());
+        let ratio = contrast.ratio.unwrap();
+        assert!((ratio[0] - mantra_types::math::exp(shift)).abs() < 1e-5);
+        assert!(ratio[1] < ratio[0] && ratio[0] < ratio[2]);
+    }
+    // At the 95th percentile the ratio is 1.43, outside [0.8, 1.25]; at the 5th it is 0.84,
+    // inside. The null groups are not relevant.
+    assert_eq!(
+        group.contrasts[0].relevance.as_deref(),
+        Some("not_relevant")
+    );
+    assert_eq!(group.contrasts[1].relevance.as_deref(), Some("relevant"));
+    assert_eq!(report.relevant_groups, Some(vec!["CL_i~WT".to_string()]));
+    assert!(report.groups[1..]
+        .iter()
+        .flat_map(|g| &g.contrasts)
+        .all(|c| c.relevance.as_deref() == Some("not_relevant")));
+    // No band, no verdict and no selection.
+    let plain: FullModelRequest = serde_json::from_value(json!({})).unwrap();
+    let again = full_model(&prepared, &base.population, &plain, report.fit.clone()).unwrap();
+    assert!(again.relevant_groups.is_none());
+    assert!(again.groups[0].contrasts[0].relevance.is_none());
+    assert!(
+        serde_json::from_value::<FullModelRequest>(json!({"level": 1.5}))
+            .unwrap()
+            .validate()
+            .is_err()
     );
 }

@@ -698,6 +698,36 @@ The tests:
 - A full model whose fit leaves support has no fit on the bank as drawn and has one once followed;
   the followed bank and fit are the same at one and eight threads.
 
+### The full model
+
+`mantra postre full-model` (request section `full_model`, `mantra.postre-full-model/v1alpha1`,
+`crate::full_model`) fits every candidate group at its richest form at once on the recycled
+objective and reads it as an effect-size estimator: the full fixed-effects model's reading of the
+covariates. Nothing is selected by default.
+
+- **Fit.** On a draw bank the fit is followed through redraws (section 5b), since the full model
+  moves subjects furthest from the base fit. Every location and Omega are re-estimated with the
+  coefficients.
+- **Coefficients.** Each is reported with its standard error and interval at the declared `level`
+  (0.95 by default), from the coefficients' block of the inverse Hessian of the recycled objective
+  at the fit.
+  - That covariance carries the locations' and Omega's uncertainty. It does not carry that of what
+    the bank holds (residual parameters; on a marginal bank, Omega), nor the importance estimate's
+    Monte Carlo error.
+  - It is this objective's uncertainty. The exact full model's refit is the comparison.
+- **Groups.** Each group's Wald statistic `b_g' C_gg^-1 b_g` and its chi-square tail.
+- **Contrasts.** For a numeric covariate, the group's effect at the declared quantiles of its
+  observed values (type 7; the 5th and 95th percentiles by default, as `mantra frem report`),
+  against its reference. For a categorical one, each level against the reference level. On a log
+  chart a contrast is also given as a ratio.
+- **Clinical relevance** (`clinical_relevance {lower, upper}`, opt-in). A contrast whose ratio
+  interval lies wholly outside the band is `relevant`, wholly inside `not_relevant`, and
+  `inconclusive` otherwise. The groups with a relevant contrast are listed as `relevant_groups`.
+  A group on another chart has no ratio and no verdict.
+- The test holds every number to its closed form on the quadratic bank: the least-squares
+  coefficients, their covariance `(h X'X)^-1`, the Wald statistic, and the contrasts at the
+  type-7 quantiles.
+
 ## 8. Final refit
 
 Selected and prespecified alternative structures are written as packages by `add_covariate_term`.

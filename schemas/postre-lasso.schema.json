@@ -235,6 +235,14 @@
       "additionalProperties": false,
       "description": "Recycled group LASSO (`mantra postre lasso`).",
       "properties": {
+        "coefficient_cutoff": {
+          "description": "A group whose standardized coefficients at the chosen penalty are all at or below this in\nmagnitude is not selected (PsN's cutoff on a final LASSO coefficient). Undeclared: 0.005\nunder AALASSO and ALASSO, as PsN; none under the group LASSO.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "coefficient_scale": {
           "$ref": "#/$defs/CoefficientScale",
           "default": "per_column_sd",
@@ -271,8 +279,15 @@
           "type": "number"
         },
         "rule": {
-          "$ref": "#/$defs/LambdaRule",
-          "default": "one_se"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LambdaRule"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the penalty is chosen. Undeclared: `one_se` under the group LASSO, and `min` under\nAALASSO and ALASSO (PsN takes the penalty where the held-out objective stops falling, and\nits coefficient cutoff presumes that: at the one-SE penalty a group has only just entered)."
         },
         "weights": {
           "$ref": "#/$defs/LassoWeights",
@@ -519,6 +534,13 @@
     "bank_digest": {
       "type": "string"
     },
+    "below_cutoff": {
+      "description": "The groups active at the chosen penalty whose standardized coefficients are all at or\nbelow the request's `coefficient_cutoff`: not selected.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
     "coefficient_labels": {
       "items": {
         "type": "string"
@@ -585,6 +607,10 @@
     "request": {
       "$ref": "#/$defs/LassoRequest"
     },
+    "rule": {
+      "$ref": "#/$defs/LambdaRule",
+      "description": "The rule the penalty was chosen by."
+    },
     "schema_version": {
       "const": "mantra.postre-lasso/v1alpha1"
     },
@@ -636,6 +662,7 @@
     "path",
     "folds",
     "selected_groups",
+    "rule",
     "note"
   ],
   "title": "MANTRA PostRe recycled group LASSO (research)",

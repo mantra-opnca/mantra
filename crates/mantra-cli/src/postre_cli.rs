@@ -126,6 +126,27 @@ pub enum PostreCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// The full model on the bank (`mantra.postre-full-model/v1alpha1`): every candidate group at
+    /// its richest form fitted at once on the recycled objective and read as an effect-size
+    /// estimator (the full fixed-effects reading): each coefficient with its standard error and
+    /// interval from that objective's Hessian, each group's Wald test, and each covariate's
+    /// contrasts across its observed range, with no model refit. On a draw bank the fit is
+    /// followed through redraws. Nothing is selected unless the request's
+    /// `full_model.clinical_relevance` band is declared.
+    FullModel {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        fit_result: PathBuf,
+        #[arg(long)]
+        bank: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// A sample-based covariate search on a draw bank (`mantra.covariate-search/v1alpha1`), by the
     /// request's `search.method`: COSSAC-like (candidates ranked by tests on samples of the
     /// subjects' individual parameters at each model's fit, confirmed in that order by the change
@@ -193,6 +214,7 @@ impl PostreCommand {
             Self::Stepwise { .. } => "postre-stepwise",
             Self::Lasso { .. } => "postre-lasso",
             Self::Search { .. } => "postre-search",
+            Self::FullModel { .. } => "postre-full-model",
             Self::Refit { .. } => "postre-refit",
             Self::Check { .. } => "postre-check",
         }
@@ -592,6 +614,112 @@ pub(crate) fn run(
                 };
                 ctx.write_json(&report, output.as_deref())?;
             }
+            Ok(super::Exit::Success)
+        }
+        PostreCommand::FullModel {
+            runtime,
+            model: source,
+            events,
+            fit_result,
+            bank,
+            request,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let request: PostreRequest = read_json(&request)?;
+            let Some(settings) = request.full_model.clone() else {
+                bail!("`mantra postre full-model` needs the request's `full_model` section");
+            };
+            let (package, population) = ctx.load(&source, &events)?;
+            let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let Some(fit) = fitted.fit.single_level() else {
+                bail!("mantra postre full-model reads a single-level fit");
+            };
+            let document: serde_json::Value = read_json(&bank)?;
+            let order = policy.execution.reduction();
+            let _phase = ctx.progress.phase("the full model on the bank");
+            let report = if document.get("schema_version").and_then(|v| v.as_str())
+                == Some(postre::individual::POSTRE_DRAW_BANK_SCHEMA)
+            {
+                let draw_bank: postre::individual::IndividualBank =
+                    serde_json::from_value(document)
+                        .map_err(|e| anyhow::anyhow!("read the individual bank: {e}"))?;
+                let inputs = BankInputs {
+                    package: &package,
+                    fit,
+                    population: &population,
+                    policy: &policy,
+                    parent: None,
+                };
+                let dictionary = postre::methods::prepare_individual(
+                    &draw_bank,
+                    &fit.model,
+                    &population,
+                    &request,
+                    "full-model",
+                    order,
+                )
+                .map_err(anyhow::Error::msg)?
+                .dictionary;
+                let followed = postre::follow::follow_fit(
+                    &inputs,
+                    &draw_bank,
+                    &fit.model,
+                    &population,
+                    &request,
+                    &dictionary.full(),
+                    order,
+                    settings.max_iterations,
+                    1,
+                    request.bank.follow_rounds(),
+                )
+                .map_err(anyhow::Error::msg)?;
+                let full_fit = followed.fit.map_err(|why| {
+                    anyhow::anyhow!("the full model has no fit on the bank: {why}")
+                })?;
+                let prepared = postre::methods::prepare_individual(
+                    &followed.bank,
+                    &fit.model,
+                    &population,
+                    &request,
+                    "full-model",
+                    order,
+                )
+                .map_err(anyhow::Error::msg)?;
+                let mut report =
+                    postre::full_model::full_model(&prepared, &population, &settings, full_fit)
+                        .map_err(anyhow::Error::msg)?;
+                report.redraws = followed.rounds;
+                report
+            } else {
+                let bank: SurfaceBank = serde_json::from_value(document)
+                    .map_err(|e| anyhow::anyhow!("read the bank: {e}"))?;
+                let prepared = postre::methods::prepare(
+                    &bank,
+                    &fit.model,
+                    &population,
+                    &request,
+                    "full-model",
+                    order,
+                    policy.num_threads,
+                )
+                .map_err(anyhow::Error::msg)?;
+                let full = prepared.dictionary.full();
+                let start = prepared.start(&full, None, &full);
+                let full_fit = postre::methods::fit_structure(
+                    prepared.objective(&full).as_ref(),
+                    &start,
+                    settings.max_iterations,
+                    Some(&prepared),
+                )
+                .map_err(|why| anyhow::anyhow!("the full model has no fit on the bank: {why}"))?;
+                postre::full_model::full_model(&prepared, &population, &settings, full_fit)
+                    .map_err(anyhow::Error::msg)?
+            };
+            ctx.write_json(&report, output.as_deref())?;
             Ok(super::Exit::Success)
         }
         PostreCommand::Check {

@@ -1,0 +1,474 @@
+{
+  "$defs": {
+    "ClinicalRelevance": {
+      "additionalProperties": false,
+      "description": "A band of effect ratios inside which a covariate's effect does not matter.",
+      "properties": {
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lower",
+        "upper"
+      ],
+      "type": "object"
+    },
+    "CoefficientEstimate": {
+      "additionalProperties": false,
+      "description": "An estimate with its standard error and interval.",
+      "properties": {
+        "estimate": {
+          "format": "double",
+          "type": "number"
+        },
+        "label": {
+          "type": "string"
+        },
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "standard_error": {
+          "format": "double",
+          "type": "number"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "estimate",
+        "standard_error",
+        "lower",
+        "upper"
+      ],
+      "type": "object"
+    },
+    "Contrast": {
+      "additionalProperties": false,
+      "description": "A group's effect at one covariate value against its reference.",
+      "properties": {
+        "at": {
+          "description": "`q0.05` (a quantile) or the level's coefficient id.",
+          "type": "string"
+        },
+        "ratio": {
+          "description": "`exp(shift)` with its interval's ends, on a log chart.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "relevance": {
+          "description": "`relevant`, `not_relevant` or `inconclusive` against the request's band.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "shift": {
+          "$ref": "#/$defs/Interval",
+          "description": "The effect on the parameter's chart."
+        },
+        "value": {
+          "description": "The covariate value, where it is a number.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "at",
+        "shift"
+      ],
+      "type": "object"
+    },
+    "FullModelRequest": {
+      "additionalProperties": false,
+      "description": "The full model's reading (`mantra postre full-model`).",
+      "properties": {
+        "clinical_relevance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ClinicalRelevance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contrast_quantiles": {
+          "default": [
+            0.05,
+            0.95
+          ],
+          "description": "The quantiles of a numeric covariate's observed values its contrasts are taken at.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "level": {
+          "default": 0.95,
+          "description": "The intervals' two-sided level.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_iterations": {
+          "default": 500,
+          "description": "The trust region's iteration budget for the fit.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "GroupEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "coefficients": {
+          "items": {
+            "$ref": "#/$defs/CoefficientEstimate"
+          },
+          "type": "array"
+        },
+        "contrasts": {
+          "items": {
+            "$ref": "#/$defs/Contrast"
+          },
+          "type": "array"
+        },
+        "df": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "group": {
+          "type": "string"
+        },
+        "p_value": {
+          "format": "double",
+          "type": "number"
+        },
+        "wald": {
+          "description": "`b_g' C_gg^-1 b_g` and its chi-square tail on `df`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "group",
+        "df",
+        "wald",
+        "p_value",
+        "coefficients",
+        "contrasts"
+      ],
+      "type": "object"
+    },
+    "Interval": {
+      "additionalProperties": false,
+      "description": "An estimate with its standard error and interval.",
+      "properties": {
+        "estimate": {
+          "format": "double",
+          "type": "number"
+        },
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "standard_error": {
+          "format": "double",
+          "type": "number"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "estimate",
+        "standard_error",
+        "lower",
+        "upper"
+      ],
+      "type": "object"
+    },
+    "ParetoCheck": {
+      "additionalProperties": false,
+      "description": "Each subject's Pareto `k` at a fitted point: read once there, never on a trial point.",
+      "properties": {
+        "largest": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "over": {
+          "description": "The subjects above the threshold.",
+          "items": {
+            "$ref": "#/$defs/TailSubject"
+          },
+          "type": "array"
+        },
+        "smallest_effective_sample_size": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "threshold": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "threshold"
+      ],
+      "type": "object"
+    },
+    "RedrawRound": {
+      "additionalProperties": false,
+      "description": "One redraw round a draw-bank backend ran before a method's report: the subjects redrawn and\nthe bank it made.",
+      "properties": {
+        "bank_digest": {
+          "type": "string"
+        },
+        "round": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "round",
+        "subjects",
+        "bank_digest"
+      ],
+      "type": "object"
+    },
+    "SharedValue": {
+      "additionalProperties": false,
+      "description": "A nuisance coordinate's value in a structure's fit, beside the base fit's.",
+      "properties": {
+        "base": {
+          "description": "The base fit's value.",
+          "format": "double",
+          "type": "number"
+        },
+        "coordinate": {
+          "description": "The chart coordinate's label.",
+          "type": "string"
+        },
+        "natural": {
+          "description": "The natural value where the chart gives it alone: `exp` of a `log` coordinate, an Omega\nvariance `exp(2 c)` from a diagonal log-Cholesky coordinate whose row has no off-diagonal\nentry, and the base fit's likewise.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "natural_base": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coordinate",
+        "value",
+        "base"
+      ],
+      "type": "object"
+    },
+    "StructureFit": {
+      "additionalProperties": false,
+      "description": "One structure's fit by a backend: its coefficients on the backend's objective, with no prior.",
+      "properties": {
+        "coefficients": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "pareto": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParetoCheck"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "On a draw bank, each subject's Pareto `k` at the fit."
+        },
+        "shared": {
+          "description": "The nuisance coordinates the backend re-estimates with the coefficients (a bank's shared\naxes, locations and Omega; an exact fit's every other parameter).",
+          "items": {
+            "$ref": "#/$defs/SharedValue"
+          },
+          "type": "array"
+        },
+        "stop": {
+          "description": "The optimizer's stop, and the Newton decrement where it named another stop than\nconvergence.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The backend's objective at the coefficients and nuisance coordinates.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coefficients",
+        "value",
+        "stop"
+      ],
+      "type": "object"
+    },
+    "TailSubject": {
+      "additionalProperties": false,
+      "description": "A subject whose Pareto `k` at a fitted point is above the bank's threshold, with its\nimportance-weighted posterior moments there: where a redraw centres its proposal.",
+      "properties": {
+        "covariance": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "effective_sample_size": {
+          "format": "double",
+          "type": "number"
+        },
+        "index": {
+          "description": "Bank order.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mean": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "pareto_k": {
+          "format": "double",
+          "type": "number"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "index",
+        "subject",
+        "pareto_k",
+        "effective_sample_size",
+        "mean",
+        "covariance"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.postre-full-model/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bank_digest": {
+      "type": "string"
+    },
+    "fit": {
+      "$ref": "#/$defs/StructureFit",
+      "description": "The full model's fit: its coefficients and every nuisance coordinate."
+    },
+    "groups": {
+      "items": {
+        "$ref": "#/$defs/GroupEffect"
+      },
+      "type": "array"
+    },
+    "maturity": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "objective": {
+      "type": "string"
+    },
+    "redraws": {
+      "items": {
+        "$ref": "#/$defs/RedrawRound"
+      },
+      "type": "array"
+    },
+    "relevant_groups": {
+      "description": "Under a clinical relevance band: the groups with a relevant contrast.",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "request": {
+      "$ref": "#/$defs/FullModelRequest"
+    },
+    "schema_version": {
+      "const": "mantra.postre-full-model/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "maturity",
+    "bank_digest",
+    "objective",
+    "request",
+    "fit",
+    "groups",
+    "note"
+  ],
+  "title": "MANTRA PostRe full model on the bank (research)",
+  "type": "object"
+}

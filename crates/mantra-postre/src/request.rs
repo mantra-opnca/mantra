@@ -63,6 +63,9 @@ pub struct PostreRequest {
     /// Recycled group LASSO (`mantra postre lasso`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lasso: Option<crate::methods::LassoRequest>,
+    /// The full model read as an effect-size estimator (`mantra postre full-model`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub full_model: Option<crate::full_model::FullModelRequest>,
     /// A sample-based search on a draw bank, by `method` (`mantra postre search`): COSSAC-like or
     /// SAMBA-like selection.
     #[serde(default, skip_serializing_if = "Option::is_none")]
