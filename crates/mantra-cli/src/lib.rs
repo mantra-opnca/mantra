@@ -2944,6 +2944,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "covariate-search.schema.json",
+            contract_schema::<mantra_api::screening::covariate_search::search::CovariateSearchReport>(
+                mantra_api::screening::covariate_search::search::COVARIATE_SEARCH_SCHEMA,
+                "MANTRA sample-based covariate search (research)",
+            )?,
+        ),
+        (
             "postre-refit.schema.json",
             contract_schema::<mantra_api::postre::refit::RefitReport>(
                 mantra_api::postre::refit::POSTRE_REFIT_SCHEMA,

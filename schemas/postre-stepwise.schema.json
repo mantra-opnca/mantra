@@ -556,7 +556,7 @@
     },
     "RedrawRound": {
       "additionalProperties": false,
-      "description": "One redraw round run before a method's report: the subjects redrawn and the bank it made.",
+      "description": "One redraw round a draw-bank backend ran before a method's report: the subjects redrawn and\nthe bank it made.",
       "properties": {
         "bank_digest": {
           "type": "string"
@@ -578,6 +578,73 @@
         "subjects",
         "bank_digest"
       ],
+      "type": "object"
+    },
+    "ReduceAfter": {
+      "description": "The forward steps after which the scope is reduced.",
+      "oneOf": [
+        {
+          "const": "first",
+          "description": "After the first forward step only (PsN's default).",
+          "type": "string"
+        },
+        {
+          "const": "all",
+          "description": "After every forward step.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "After these forward steps, counted from one.",
+          "properties": {
+            "steps": {
+              "items": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "steps"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ScmPlus": {
+      "additionalProperties": false,
+      "description": "SCM+'s settings on a stepwise request (`stepwise.scm_plus`).",
+      "properties": {
+        "p_cutoff": {
+          "description": "A group whose smallest p-value at a reduction step is above this is stashed (default: the\nforward `alpha`).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reduce_after": {
+          "$ref": "#/$defs/ReduceAfter",
+          "default": "first"
+        },
+        "retest": {
+          "default": true,
+          "description": "Whether the stashed groups are tested again when the reduced forward search ends.",
+          "type": "boolean"
+        },
+        "stages": {
+          "description": "Group ids (`PARAMETER~COVARIATE`) per stage, searched in order.",
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
       "type": "object"
     },
     "SeriesValue": {
@@ -708,6 +775,17 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "scm_plus": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScmPlus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "SCM+ (`super::scm_plus`): adaptive scope reduction and stages. Absent, the search is the\nplain stepwise one."
         }
       },
       "type": "object"
@@ -732,8 +810,15 @@
           "type": "string"
         },
         "phase": {
-          "description": "`forward` or `backward`.",
+          "description": "`forward` or `backward`; under SCM+ also `forward_retest`, the forward steps from the\nretest of the stashed groups on.",
           "type": "string"
+        },
+        "stashed": {
+          "description": "SCM+: the groups this step's scope reduction stashed.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [

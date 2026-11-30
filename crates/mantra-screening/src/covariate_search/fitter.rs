@@ -70,6 +70,56 @@ pub struct StructureFit {
     pub pareto: Option<ParetoCheck>,
 }
 
+/// One redraw round a draw-bank backend ran before a method's report: the subjects redrawn and
+/// the bank it made.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RedrawRound {
+    pub round: usize,
+    pub subjects: Vec<String>,
+    pub bank_digest: String,
+}
+
+/// Samples of every subject's individual parameters from their conditional distributions at a
+/// fit, on the charts their random effects enter (`phi = location + eta`), in the dictionary's
+/// subject and axis order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConditionalSamples {
+    /// Each subject's location under the fitted structure, `[subject][axis]`.
+    pub location: Vec<Vec<f64>>,
+    /// `[subject][replicate][axis]`.
+    pub samples: Vec<Vec<Vec<f64>>>,
+}
+
+impl ConditionalSamples {
+    /// Each subject's mean individual parameter over its replicates, on `axis`.
+    pub fn mean_parameter(&self, axis: usize) -> Vec<f64> {
+        self.samples
+            .iter()
+            .map(|replicates| {
+                replicates.iter().map(|phi| phi[axis]).sum::<f64>() / replicates.len() as f64
+            })
+            .collect()
+    }
+
+    /// Each subject's mean random effect over its replicates, on `axis`.
+    pub fn mean_effect(&self, axis: usize) -> Vec<f64> {
+        self.mean_parameter(axis)
+            .iter()
+            .zip(&self.location)
+            .map(|(phi, location)| phi - location[axis])
+            .collect()
+    }
+}
+
+/// The stream a backend draws conditional samples on: the request's seed and the search's
+/// iteration, so every iteration's samples are its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SampleKey {
+    pub seed: u64,
+    pub iteration: usize,
+}
+
 /// Fits structures of one dictionary on one named objective.
 pub trait StructureFitter: Sync {
     /// The objective every fit's `value` is of.
@@ -83,4 +133,19 @@ pub trait StructureFitter: Sync {
         from: Option<(&[usize], &StructureFit)>,
         max_iterations: usize,
     ) -> std::result::Result<StructureFit, String>;
+
+    /// `replicates` samples of each subject's individual parameters at `structure`'s fit, or an
+    /// error naming why the backend has none (the sample-based searches then refuse to run).
+    fn conditional_samples(
+        &self,
+        _structure: &[usize],
+        _fit: &StructureFit,
+        _replicates: usize,
+        _key: SampleKey,
+    ) -> std::result::Result<ConditionalSamples, String> {
+        Err(format!(
+            "the {} backend draws no conditional samples",
+            self.objective_name()
+        ))
+    }
 }

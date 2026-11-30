@@ -616,6 +616,10 @@ Each reads only the request's `candidates` and `surface` sections, plus its own 
     freedom these are the direct SCM's 3.84 and 6.63.
   - Each structure's coefficients are fitted on the surfaces by `rtr_core` with no prior, starting
     from the structure it came from.
+  - The trust region's metric is the objective's Hessian where that is positive definite, and
+    the Hessian with its eigenvalues floored where it is not (the importance objective is not
+    convex along a sparsely informed variance). A failed fit names the direction of its smallest
+    eigenvalue.
   - A fit counts as stationary when the trust region converged, or when its remaining Newton
     decrement is at most `1e-6` nats. A fit whose trust region collapsed on the surfaces' rounding
     therefore still counts. A fit that leaves support or is not stationary is a named failure and
@@ -661,6 +665,20 @@ Each reads only the request's `candidates` and `surface` sections, plus its own 
   needs no full-model fit.
 - The exact counterparts, a LASSO and an AALASSO on the production objective, are in
   `mantra-fit` (section "Exact LASSO").
+- **Draw SCM+** (`stepwise.scm_plus`). The stepwise search with PsN `scmplus`'s adaptive scope
+  reduction, retest of the stashed groups, and stages (`docs/covariate-search.md`, "SCM+").
+- **Draw COSSAC-like and draw SAMBA-like selection** (`mantra postre search`, request section
+  `search` with its `method`, `mantra.covariate-search/v1alpha1`). Both read samples of the
+  subjects' individual parameters at each model's fit, which on a draw bank are the banked draws
+  resampled at their weights there, and fit far fewer structures than a stepwise search
+  (`docs/covariate-search.md`). A marginal bank holds no individual parameters and is refused by
+  name.
+- The drivers, their statistics and their reports are `mantra-screening`'s `covariate_search`,
+  shared with exact refits (issue #365's conventional versions): a bank is one backend of them.
+- **A fit that leaves support is redrawn.** Where a structure's fit on a draw bank stops because
+  its trial points left a subject's support, that subject is reported with the method's tails, at
+  its posterior where the fit stopped. The next redraw round covers it, and the method's rerun
+  fits the structure. The rounds are the design's `redraw_rounds`.
 
 Neither change in the recycled objective is a likelihood-ratio test of the exact likelihood, and no
 selected structure carries a post-selection p-value. On a marginal bank Omega and Sigma are held at

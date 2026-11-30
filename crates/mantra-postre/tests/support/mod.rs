@@ -93,6 +93,12 @@ pub fn covariates(i: usize) -> (f64, f64) {
 
 /// The simple population with two declared time-invariant covariates the model does not read.
 pub fn population_with_covariates() -> SegmentedPopulation {
+    population_with(&covariates)
+}
+
+/// The simple population with each subject's weight and age given by `values` (sorted subject
+/// order).
+pub fn population_with(values: &dyn Fn(usize) -> (f64, f64)) -> SegmentedPopulation {
     let mut document: serde_json::Value = serde_json::from_slice(EVENTS).unwrap();
     let mut subjects: Vec<String> = document["records"]
         .as_array()
@@ -104,7 +110,7 @@ pub fn population_with_covariates() -> SegmentedPopulation {
     subjects.dedup();
     let records = document["records"].as_array_mut().unwrap();
     for (i, subject) in subjects.iter().enumerate() {
-        let (weight, age) = covariates(i);
+        let (weight, age) = values(i);
         for (k, (id, value)) in [("WT", weight), ("AGE", age)].into_iter().enumerate() {
             records.push(serde_json::json!({
                 "subject": subject, "time": 0.0, "order": null,

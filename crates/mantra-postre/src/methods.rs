@@ -176,6 +176,13 @@ pub struct Prepared {
     pub axes: Vec<crate::bank::BankAxis>,
     /// The individual-likelihood bank the objective is read on, where it is one.
     pub individual: Option<crate::individual::IndividualBank>,
+    /// The full structure's fit where one was followed on this bank (`crate::follow`): the
+    /// start of a method's own full-model fit.
+    pub full_start: Option<Vec<f64>>,
+    /// On a draw bank: the subjects whose support a structure's fit left before it was
+    /// stationary, with their posteriors where it stopped. A method reports them with its tails,
+    /// so a redraw round covers them and the method's next run fits the structure.
+    pub stalled: std::sync::Mutex<Vec<crate::individual::TailSubject>>,
 }
 
 impl Prepared {
@@ -279,6 +286,27 @@ impl Prepared {
             None => start.extend(self.shared.iter().map(|&axis| self.axes[axis].base)),
         }
         start
+    }
+
+    /// The subjects recorded by fits that left support, in a canonical order (subject, then the
+    /// larger Pareto `k`, then the mean), emptied.
+    pub fn take_stalled(&self) -> Vec<crate::individual::TailSubject> {
+        let mut stalled = std::mem::take(&mut *self.stalled.lock().expect("the stalled subjects"));
+        stalled.sort_by(|a, b| {
+            a.index
+                .cmp(&b.index)
+                .then(b.pareto_k.total_cmp(&a.pareto_k))
+                .then_with(|| {
+                    a.mean
+                        .iter()
+                        .zip(&b.mean)
+                        .map(|(x, y)| x.total_cmp(y))
+                        .find(|o| o.is_ne())
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
+        });
+        stalled.dedup();
+        stalled
     }
 
     /// The shared axes' values in a fit's argument `x` (after its `p` coefficients).
@@ -396,6 +424,8 @@ pub fn prepare(
         shared,
         axes: bank.axes.clone(),
         individual: None,
+        full_start: None,
+        stalled: Default::default(),
     })
 }
 
@@ -464,6 +494,8 @@ pub fn prepare_individual(
         shared: (0..axes.len()).collect(),
         axes,
         individual: Some(bank.clone()),
+        full_start: None,
+        stalled: Default::default(),
     })
 }
 
@@ -480,19 +512,74 @@ pub struct Stall {
     pub why: String,
     pub at: Option<Vec<f64>>,
     pub blocked: Vec<usize>,
+    /// The trust region's iteration budget ran out (it had not stopped).
+    pub budget: bool,
+}
+
+/// What a Hessian that is not positive definite says of the fit: its smallest eigenvalue beside
+/// its largest, and the coordinates that direction loads on most.
+fn curvature_note(hessian: &[Vec<f64>], labels: &[String]) -> String {
+    let Ok(system) = mantra_model::eigen::symmetric_eigen(hessian) else {
+        return String::new();
+    };
+    let largest = system
+        .values
+        .iter()
+        .copied()
+        .fold(f64::NEG_INFINITY, f64::max);
+    let Some((k, smallest)) = system
+        .values
+        .iter()
+        .copied()
+        .enumerate()
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+    else {
+        return String::new();
+    };
+    let mut loadings: Vec<(usize, f64)> = system.vectors[k]
+        .iter()
+        .map(|v| v.abs())
+        .enumerate()
+        .collect();
+    loadings.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    let named: Vec<String> = loadings
+        .iter()
+        .take(4)
+        .map(|(i, v)| {
+            format!(
+                "{} ({v:.2})",
+                labels.get(*i).cloned().unwrap_or_else(|| format!("x{i}"))
+            )
+        })
+        .collect();
+    format!(
+        ": smallest eigenvalue {smallest:.3e} against the largest {largest:.3e}, along {}",
+        named.join(", ")
+    )
 }
 
 impl ManifoldObjective for Plain<'_> {
     fn evaluate(&mut self, beta: &[f64]) -> Result<ObjectiveEvaluation> {
         Ok(match self.recycled.evaluate(beta) {
-            Ok(e) => ObjectiveEvaluation {
-                value: Some(e.value),
-                feasible: true,
-                gradient: e.gradient,
-                hessian: Some(e.hessian.clone()),
-                metric: Some(e.hessian),
-                note: None,
-            },
+            Ok(e) => {
+                // The trust region's metric is the Hessian where it is positive definite. Where
+                // it is not (the importance objective is not convex along a sparsely informed
+                // variance), its eigenvalues are floored: the model keeps the true curvature,
+                // and the step is measured in a metric that is one.
+                let metric = if mantra_model::cholesky(&e.hessian).is_ok() {
+                    e.hessian.clone()
+                } else {
+                    floored(&e.hessian)?
+                };
+                ObjectiveEvaluation {
+                    value: Some(e.value),
+                    feasible: true,
+                    gradient: e.gradient,
+                    hessian: Some(e.hessian),
+                    metric: Some(metric),
+                    note: None,
+                }
+            }
             Err(exit) => {
                 self.blocked.insert(exit.first_subject);
                 ObjectiveEvaluation {
@@ -540,6 +627,7 @@ pub fn fit_structure_traced(
         why,
         at: None,
         blocked: Vec::new(),
+        budget: false,
     };
     let p = recycled.dimension();
     if p == 0 {
@@ -580,6 +668,10 @@ pub fn fit_structure_traced(
         why,
         at: Some(result.natural.clone()),
         blocked: objective.blocked.iter().copied().collect(),
+        budget: matches!(
+            result.reason,
+            mantra_fit::rtr_core::RtrCoreReason::MaxIterations
+        ),
     };
     let stop = if result.converged {
         format!("{:?}", result.reason)
@@ -595,10 +687,20 @@ pub fn fit_structure_traced(
                 )))
             }
             None => {
+                let mut labels = recycled.dictionary().coefficient_labels(recycled.columns());
+                if let Some(prepared) = prepared {
+                    labels.extend(
+                        prepared
+                            .shared
+                            .iter()
+                            .map(|&axis| prepared.axes[axis].coordinate.clone()),
+                    );
+                }
                 return Err(stalled(format!(
-                    "not stationary: {:?} where the Hessian is not positive definite",
-                    result.reason
-                )))
+                    "not stationary: {:?} where the Hessian is not positive definite{}",
+                    result.reason,
+                    curvature_note(&at.hessian, &labels)
+                )));
             }
         }
     };
@@ -664,13 +766,14 @@ pub fn stepwise(
         mantra_screening::covariate_search::stepwise::stepwise(prepared, request, threads)?;
     let dictionary = &prepared.dictionary;
     let selected = outcome.failure.is_none();
-    let tails = outcome
+    let mut tails: Vec<crate::individual::TailSubject> = outcome
         .fits
         .values()
         .filter_map(|fit| fit.as_ref().ok())
         .filter_map(|fit| fit.pareto.as_ref())
         .flat_map(|check| check.over.iter().cloned())
         .collect();
+    tails.extend(prepared.take_stalled());
     Ok(StepwiseReport {
         schema_version: POSTRE_STEPWISE_SCHEMA.into(),
         maturity: MATURITY.into(),
@@ -716,13 +819,68 @@ impl StructureFitter for Prepared {
             Some((from, fit)) => self.start(from, Some(fit), structure),
             None => self.start(structure, None, structure),
         };
-        fit_structure(
-            self.objective(structure).as_ref(),
-            &start,
-            max_iterations,
-            Some(self),
+        let objective = self.objective(structure);
+        fit_structure_traced(objective.as_ref(), &start, max_iterations, Some(self)).map_err(
+            |stall| {
+                if let (Some(bank), Some(at), false) =
+                    (&self.individual, &stall.at, stall.blocked.is_empty())
+                {
+                    let draws = crate::individual::IndividualObjective::new(
+                        bank,
+                        &self.dictionary,
+                        structure,
+                        self.order,
+                    );
+                    self.stalled
+                        .lock()
+                        .expect("the stalled subjects")
+                        .extend(draws.posterior_of(at, &stall.blocked));
+                }
+                stall.why
+            },
         )
     }
+
+    fn conditional_samples(
+        &self,
+        structure: &[usize],
+        fit: &RecycledFit,
+        replicates: usize,
+        key: mantra_screening::covariate_search::fitter::SampleKey,
+    ) -> std::result::Result<mantra_screening::covariate_search::fitter::ConditionalSamples, String>
+    {
+        let Some(bank) = &self.individual else {
+            return Err(format!(
+                "a marginal bank's {} holds each subject's marginal term, not its individual \
+                 parameters: the sample-based searches run on a draw bank \
+                 (`importance_draws`)",
+                Prepared::objective_name(self)
+            ));
+        };
+        let objective = crate::individual::IndividualObjective::new(
+            bank,
+            &self.dictionary,
+            structure,
+            self.order,
+        );
+        let mut x = fit.coefficients.clone();
+        x.extend(fit.shared.iter().map(|value| value.value));
+        objective.conditional_samples(&x, replicates, key)
+    }
+}
+
+/// A sample-based search (COSSAC-like, SAMBA-like) on the bank: the shared driver's report with
+/// the bank's digest.
+pub fn search(
+    prepared: &Prepared,
+    request: &mantra_screening::covariate_search::search::SearchRequest,
+    threads: Option<usize>,
+) -> Result<mantra_screening::covariate_search::search::CovariateSearchReport> {
+    let mut report =
+        mantra_screening::covariate_search::search::search(prepared, request, threads)?;
+    report.bank_digest = Some(prepared.digest.clone());
+    report.tails.extend(prepared.take_stalled());
+    Ok(report)
 }
 
 // ---------------------------------------------------------------------------------------------

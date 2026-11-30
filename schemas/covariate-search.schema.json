@@ -1,0 +1,1197 @@
+{
+  "$defs": {
+    "CovariateChart": {
+      "description": "The chart a numeric covariate's effect is written on: the coordinate `z(c)` its terms are\nfunctions of (issue #85).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`z = c`.",
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln c`, for a covariate that is positive.",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln((c - lower) / (upper - c))`, for a covariate inside `(lower, upper)`.",
+          "properties": {
+            "kind": {
+              "const": "logit",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": "number"
+            },
+            "upper": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower",
+            "upper"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CovariateModel": {
+      "additionalProperties": false,
+      "description": "The covariate model a marginalizing rule fitted.",
+      "properties": {
+        "categorical": {
+          "items": {
+            "$ref": "#/$defs/LevelFrequencies"
+          },
+          "type": "array"
+        },
+        "continuous": {
+          "description": "The continuous covariates, in name order, and the scale each is Gaussian on.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "covariance": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "em_change": {
+          "description": "The largest change of a mean or covariance entry in the last iteration.",
+          "format": "double",
+          "type": "number"
+        },
+        "em_converged": {
+          "type": "boolean"
+        },
+        "em_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mean": {
+          "description": "Their mean and covariance on those scales (maximum likelihood, divisor `n`).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "nodes": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "note": {
+          "type": "string"
+        },
+        "subjects_marginalized": {
+          "description": "Subjects lacking at least one covariate, and the nodes they carry together.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "transforms": {
+          "items": {
+            "$ref": "#/$defs/CovariateTransform"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "continuous",
+        "transforms",
+        "mean",
+        "covariance",
+        "em_iterations",
+        "em_converged",
+        "em_change",
+        "categorical",
+        "subjects_marginalized",
+        "nodes",
+        "note"
+      ],
+      "type": "object"
+    },
+    "CovariateTerm": {
+      "description": "The functions of a covariate a term adds, one coefficient each (issue #85). Every function is\nzero at the reference value, so a term whose coefficients are all zero is no effect.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`z(c) - z(reference)`: one coefficient. On the log chart under a multiplicative entry this\nis the power effect `(c / reference)^theta`; on the identity chart, the exponential effect.",
+          "properties": {
+            "chart": {
+              "$ref": "#/$defs/CovariateChart"
+            },
+            "kind": {
+              "const": "linear",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "chart",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Fractional polynomial terms of `x = c / reference` (a positive covariate): `x^p - 1` for\n`p != 0` and `ln x` for `p = 0`, a repeated power multiplied by `ln x` once more each time\nit repeats. One coefficient per power.",
+          "properties": {
+            "kind": {
+              "const": "fractional_polynomial",
+              "type": "string"
+            },
+            "powers": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "powers",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A restricted (natural) cubic spline in `z(c)` with `knots` (at least three, increasing, in\nchart coordinates): the linear function and one truncated-cubic function per interior\nknot, linear beyond the boundary knots, each minus its value at the reference. `knots.len()\n- 1` coefficients.",
+          "properties": {
+            "chart": {
+              "$ref": "#/$defs/CovariateChart"
+            },
+            "kind": {
+              "const": "restricted_cubic_spline",
+              "type": "string"
+            },
+            "knots": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "chart",
+            "knots",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Treatment contrasts of a categorical covariate: the indicator of each level but\n`reference_level`. One coefficient per other level, in the order given.",
+          "properties": {
+            "kind": {
+              "const": "treatment_contrasts",
+              "type": "string"
+            },
+            "levels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "reference_level": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "levels",
+            "reference_level"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CovariateTransform": {
+      "description": "The scale a continuous covariate is Gaussian on.",
+      "enum": [
+        "identity",
+        "log"
+      ],
+      "type": "string"
+    },
+    "Dictionary": {
+      "additionalProperties": false,
+      "description": "The dictionary over a bank.",
+      "properties": {
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/Group"
+          },
+          "type": "array"
+        },
+        "missing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MissingRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the missing rule did, where it did anything."
+        },
+        "nodes": {
+          "additionalProperties": false,
+          "description": "Under a marginalizing rule, each lacking subject's quadrature nodes (bank index).",
+          "patternProperties": {
+            "^\\d+$": {
+              "items": {
+                "$ref": "#/$defs/SubjectNode"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "refused": {
+          "items": {
+            "$ref": "#/$defs/GroupRefusal"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "groups",
+        "refused"
+      ],
+      "type": "object"
+    },
+    "Group": {
+      "additionalProperties": false,
+      "description": "One covariate–parameter group.",
+      "properties": {
+        "axis": {
+          "description": "The bank axis the group moves.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "forced": {
+          "type": "boolean"
+        },
+        "forms": {
+          "items": {
+            "$ref": "#/$defs/GroupForm"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "`PARAMETER~COVARIATE`.",
+          "type": "string"
+        },
+        "individual_parameter": {
+          "type": "string"
+        },
+        "missing": {
+          "description": "The subjects (bank indices, ascending) that lack the covariate: imputed under `reference`,\ngiven nodes under `marginalize`. Column standard deviations and correlations read the\nothers only.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "individual_parameter",
+        "covariate",
+        "axis",
+        "forced",
+        "forms"
+      ],
+      "type": "object"
+    },
+    "GroupForm": {
+      "additionalProperties": false,
+      "description": "One form of a group: its term and the design columns it owns.",
+      "properties": {
+        "coefficients": {
+          "description": "The form's coefficient ids, as the materialized package names them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "columns": {
+          "description": "Subject-by-function design values, in bank subject order. For a subject that lacks the\ncovariate under a marginalizing rule, the node-weighted mean of its node values (never read\nas a value: [`Dictionary::nodes_for`] reads its nodes).",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "label": {
+          "type": "string"
+        },
+        "node_columns": {
+          "additionalProperties": false,
+          "description": "Per subject lacking the covariate under a marginalizing rule (bank index), the functions'\nvalues at each of its nodes.",
+          "patternProperties": {
+            "^\\d+$": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "operation": {
+          "description": "The operation that writes the form into the base package."
+        },
+        "term": {
+          "$ref": "#/$defs/CovariateTerm"
+        }
+      },
+      "required": [
+        "label",
+        "term",
+        "coefficients",
+        "operation",
+        "columns"
+      ],
+      "type": "object"
+    },
+    "GroupRefusal": {
+      "additionalProperties": false,
+      "description": "A group that could not join the dictionary, by name.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "group",
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "ImputedCovariate": {
+      "additionalProperties": false,
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/SeriesValue"
+        }
+      },
+      "required": [
+        "covariate",
+        "value",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "LevelFrequencies": {
+      "additionalProperties": false,
+      "description": "A categorical covariate's observed level frequencies.",
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "levels": {
+          "description": "`(level, frequency)` in the order the levels sort.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "covariate",
+        "levels"
+      ],
+      "type": "object"
+    },
+    "MissingRecord": {
+      "additionalProperties": false,
+      "description": "What the missing rule did, recorded on the dictionary.",
+      "properties": {
+        "imputed": {
+          "description": "Under `reference`: each covariate's imputed value and the subjects that took it.",
+          "items": {
+            "$ref": "#/$defs/ImputedCovariate"
+          },
+          "type": "array"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CovariateModel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rule": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule"
+      ],
+      "type": "object"
+    },
+    "ParameterChoice": {
+      "additionalProperties": false,
+      "description": "One parameter's choice in a SAMBA-like selection step.",
+      "properties": {
+        "criterion": {
+          "format": "double",
+          "type": "number"
+        },
+        "exhaustive": {
+          "type": "boolean"
+        },
+        "groups": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "individual_parameter": {
+          "type": "string"
+        },
+        "models": {
+          "description": "The linear models scored, and whether every subset was.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "individual_parameter",
+        "groups",
+        "criterion",
+        "models",
+        "exhaustive"
+      ],
+      "type": "object"
+    },
+    "ParetoCheck": {
+      "additionalProperties": false,
+      "description": "Each subject's Pareto `k` at a fitted point: read once there, never on a trial point.",
+      "properties": {
+        "largest": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "over": {
+          "description": "The subjects above the threshold.",
+          "items": {
+            "$ref": "#/$defs/TailSubject"
+          },
+          "type": "array"
+        },
+        "smallest_effective_sample_size": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "threshold": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "threshold"
+      ],
+      "type": "object"
+    },
+    "RedrawRound": {
+      "additionalProperties": false,
+      "description": "One redraw round a draw-bank backend ran before a method's report: the subjects redrawn and\nthe bank it made.",
+      "properties": {
+        "bank_digest": {
+          "type": "string"
+        },
+        "round": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "round",
+        "subjects",
+        "bank_digest"
+      ],
+      "type": "object"
+    },
+    "SambaCriterion": {
+      "description": "The penalty per coefficient of SAMBA's linear models.",
+      "oneOf": [
+        {
+          "const": "bic",
+          "description": "`ln N`.",
+          "type": "string"
+        },
+        {
+          "const": "aic",
+          "description": "`2`.",
+          "type": "string"
+        }
+      ]
+    },
+    "SearchRequest": {
+      "description": "A sample-based search's request, by method.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "COSSAC-like selection.",
+          "properties": {
+            "backward_alpha": {
+              "default": 0.01,
+              "format": "double",
+              "type": "number"
+            },
+            "backward_p": {
+              "default": 0.01,
+              "description": "A group enters the backward queue where its test's p-value is above this.",
+              "format": "double",
+              "type": "number"
+            },
+            "forward_alpha": {
+              "default": 0.05,
+              "format": "double",
+              "type": "number"
+            },
+            "forward_p": {
+              "default": 0.3,
+              "description": "A group enters the forward queue where its test's p-value is below this.",
+              "format": "double",
+              "type": "number"
+            },
+            "max_iterations": {
+              "default": 200,
+              "description": "The optimizer's iteration budget per structure fit.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "method": {
+              "const": "cossac_like",
+              "type": "string"
+            },
+            "replicates": {
+              "default": 10,
+              "description": "Samples per subject, averaged (the paper's main text gives no number; 10 is MANTRA's).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "method",
+            "seed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "SAMBA-like selection (the covariate component).",
+          "properties": {
+            "criterion": {
+              "$ref": "#/$defs/SambaCriterion",
+              "default": "bic"
+            },
+            "exhaustive_below": {
+              "default": 11,
+              "description": "Every subset is scored for a parameter with fewer candidate groups than this (the paper's\nR implementation: 11); one group at a time is added or removed from there on.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_iterations": {
+              "default": 200,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_models": {
+              "default": 20,
+              "description": "The models the iteration may fit before it is stopped as not settled.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "method": {
+              "const": "samba_like",
+              "type": "string"
+            },
+            "replicates": {
+              "default": 1,
+              "description": "Samples per subject, averaged (one in the paper's base case).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "method",
+            "seed"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SearchStep": {
+      "additionalProperties": false,
+      "description": "One step of a search.",
+      "properties": {
+        "candidates": {
+          "description": "The structures the step fitted, in the order it tried them.",
+          "items": {
+            "$ref": "#/$defs/StepwiseCandidate"
+          },
+          "type": "array"
+        },
+        "choices": {
+          "items": {
+            "$ref": "#/$defs/ParameterChoice"
+          },
+          "type": "array"
+        },
+        "chosen": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "from": {
+          "type": "string"
+        },
+        "iteration": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "phase": {
+          "description": "`forward`, `backward` (COSSAC-like) or `selection` (SAMBA-like).",
+          "type": "string"
+        },
+        "tests": {
+          "items": {
+            "$ref": "#/$defs/SearchTest"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "iteration",
+        "phase",
+        "from",
+        "candidates"
+      ],
+      "type": "object"
+    },
+    "SearchTest": {
+      "additionalProperties": false,
+      "description": "One group's test on the samples.",
+      "properties": {
+        "df": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          ],
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "group": {
+          "type": "string"
+        },
+        "p_value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "queued": {
+          "description": "Whether the test put the group in the step's queue.",
+          "type": "boolean"
+        },
+        "statistic": {
+          "description": "The F statistic and its degrees of freedom; none where the regression has no fit (a\ncollinear or constant column).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "group",
+        "queued"
+      ],
+      "type": "object"
+    },
+    "SeriesValue": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "A series record's value as written on the wire: a level (string) or a number."
+    },
+    "SharedValue": {
+      "additionalProperties": false,
+      "description": "A nuisance coordinate's value in a structure's fit, beside the base fit's.",
+      "properties": {
+        "base": {
+          "description": "The base fit's value.",
+          "format": "double",
+          "type": "number"
+        },
+        "coordinate": {
+          "description": "The chart coordinate's label.",
+          "type": "string"
+        },
+        "natural": {
+          "description": "The natural value where the chart gives it alone: `exp` of a `log` coordinate, an Omega\nvariance `exp(2 c)` from a diagonal log-Cholesky coordinate whose row has no off-diagonal\nentry, and the base fit's likewise.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "natural_base": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coordinate",
+        "value",
+        "base"
+      ],
+      "type": "object"
+    },
+    "StepwiseCandidate": {
+      "additionalProperties": false,
+      "description": "One structure a step tried.",
+      "properties": {
+        "change": {
+          "description": "The group added or removed, with its form (`CL_i~WT:linear`).",
+          "type": "string"
+        },
+        "delta_ofv": {
+          "description": "The decrease (forward) or increase (backward) in `2 x` the backend's objective.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "df": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StructureFit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The structure's fit: its coefficients, every nuisance coordinate and, on a draw bank, its\nPareto check."
+        },
+        "structure": {
+          "type": "string"
+        },
+        "threshold": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "change",
+        "structure",
+        "df",
+        "threshold"
+      ],
+      "type": "object"
+    },
+    "StructureFit": {
+      "additionalProperties": false,
+      "description": "One structure's fit by a backend: its coefficients on the backend's objective, with no prior.",
+      "properties": {
+        "coefficients": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "pareto": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParetoCheck"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "On a draw bank, each subject's Pareto `k` at the fit."
+        },
+        "shared": {
+          "description": "The nuisance coordinates the backend re-estimates with the coefficients (a bank's shared\naxes, locations and Omega; an exact fit's every other parameter).",
+          "items": {
+            "$ref": "#/$defs/SharedValue"
+          },
+          "type": "array"
+        },
+        "stop": {
+          "description": "The optimizer's stop, and the Newton decrement where it named another stop than\nconvergence.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The backend's objective at the coefficients and nuisance coordinates.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coefficients",
+        "value",
+        "stop"
+      ],
+      "type": "object"
+    },
+    "SubjectNode": {
+      "additionalProperties": false,
+      "description": "One quadrature node of a subject: its weight and the values of the covariates it lacks.",
+      "properties": {
+        "values": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SeriesValue"
+          },
+          "type": "object"
+        },
+        "weight": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "weight",
+        "values"
+      ],
+      "type": "object"
+    },
+    "TailSubject": {
+      "additionalProperties": false,
+      "description": "A subject whose Pareto `k` at a fitted point is above the bank's threshold, with its\nimportance-weighted posterior moments there: where a redraw centres its proposal.",
+      "properties": {
+        "covariance": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "effective_sample_size": {
+          "format": "double",
+          "type": "number"
+        },
+        "index": {
+          "description": "Bank order.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mean": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "pareto_k": {
+          "format": "double",
+          "type": "number"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "index",
+        "subject",
+        "pareto_k",
+        "effective_sample_size",
+        "mean",
+        "covariance"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.covariate-search/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bank_digest": {
+      "description": "A bank backend's digest, the subjects above its Pareto threshold at any fit, and the\nredraw rounds run before this report.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "coefficient_labels": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "dictionary": {
+      "$ref": "#/$defs/Dictionary"
+    },
+    "failed_fits": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "failure": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "fit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StructureFit"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fits": {
+      "description": "Distinct structures fitted, and how many of them have no fit.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "method": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "objective": {
+      "description": "The backend's objective.",
+      "type": "string"
+    },
+    "redraws": {
+      "items": {
+        "$ref": "#/$defs/RedrawRound"
+      },
+      "type": "array"
+    },
+    "request": {
+      "$ref": "#/$defs/SearchRequest"
+    },
+    "schema_version": {
+      "const": "mantra.covariate-search/v1alpha1"
+    },
+    "selected": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "selected_groups": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "selected_structure": {
+      "items": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/$defs/SearchStep"
+      },
+      "type": "array"
+    },
+    "stop": {
+      "description": "Why the search ended.",
+      "type": "string"
+    },
+    "tails": {
+      "items": {
+        "$ref": "#/$defs/TailSubject"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "method",
+    "objective",
+    "request",
+    "steps",
+    "stop",
+    "selected_groups",
+    "coefficient_labels",
+    "fits",
+    "failed_fits",
+    "dictionary",
+    "note"
+  ],
+  "title": "MANTRA sample-based covariate search (research)",
+  "type": "object"
+}

@@ -6,4 +6,7 @@ pub mod dictionary;
 pub mod direct;
 pub mod fitter;
 pub mod missing;
+pub mod scm_plus;
+pub mod search;
+pub mod statistics;
 pub mod stepwise;

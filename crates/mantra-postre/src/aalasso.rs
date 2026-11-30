@@ -26,7 +26,7 @@ use crate::methods::{fit_structure, Penalty, Prepared, RecycledFit};
 use crate::objective::BankObjective;
 
 /// The trust region's budget for the full model's unpenalized fit.
-pub const FULL_FIT_ITERATIONS: usize = 200;
+pub const FULL_FIT_ITERATIONS: usize = 500;
 
 /// The weights a LASSO request's groups are penalized with.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -155,6 +155,7 @@ pub(crate) fn from_full_model(
 ) -> std::result::Result<Weights, String> {
     let kind = LassoWeights::AdaptiveAdjusted;
     let refuse = |why: String| format!("the full model gives no {} weights: {why}", kind.method());
+    let start = prepared.full_start.as_deref().unwrap_or(start);
     let full_fit =
         fit_structure(recycled, start, FULL_FIT_ITERATIONS, Some(prepared)).map_err(refuse)?;
     let p = recycled.coefficients();

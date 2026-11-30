@@ -101,15 +101,6 @@ pub struct Redraw {
     pub draws: usize,
 }
 
-/// One redraw round run before a method's report: the subjects redrawn and the bank it made.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct RedrawRound {
-    pub round: usize,
-    pub subjects: Vec<String>,
-    pub bank_digest: String,
-}
-
 /// The redraw rounds a method on a draw bank may run (`importance_draws.redraw_rounds`).
 pub fn default_redraw_rounds() -> usize {
     1
@@ -128,7 +119,7 @@ pub(crate) fn is_default_follow_rounds(rounds: &usize) -> bool {
     *rounds == default_follow_rounds()
 }
 
-pub use mantra_screening::covariate_search::fitter::{ParetoCheck, TailSubject};
+pub use mantra_screening::covariate_search::fitter::{ParetoCheck, RedrawRound, TailSubject};
 
 /// Omega's free log-Cholesky chart over the effects.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1352,6 +1343,63 @@ impl IndividualObjective<'_> {
             let (k, ess, weights) = worst.expect("a subject has a node");
             moments(i, subject, k, ess, &weights)
         })
+    }
+}
+
+/// The stream a subject's conditional samples are resampled on.
+const SAMPLE_RUN: &str = "postre/conditional-samples";
+
+impl IndividualObjective<'_> {
+    /// `replicates` samples of each subject's individual parameters from its conditional
+    /// distribution at `x`: the banked draws resampled at their importance weights there, by
+    /// systematic resampling on the subject's own stream (keyed by seed, iteration and subject).
+    /// A subject averaged over covariate nodes has no single weight set and is refused by name.
+    pub fn conditional_samples(
+        &self,
+        x: &[f64],
+        replicates: usize,
+        key: mantra_screening::covariate_search::fitter::SampleKey,
+    ) -> std::result::Result<mantra_screening::covariate_search::fitter::ConditionalSamples, String>
+    {
+        let (p, q, m) = (self.columns.len(), self.q(), self.m());
+        let lower = self.bank.omega.lower(q, &x[p + q..p + q + m]);
+        let subjects: Vec<usize> = (0..self.bank.subjects.len()).collect();
+        if let Some(&i) = subjects
+            .iter()
+            .find(|&&i| self.dictionary.nodes_for(&self.columns, i).len() > 1)
+        {
+            return Err(format!(
+                "subject `{}` is averaged over covariate nodes: conditional samples are drawn \
+                 at observed covariate values only",
+                self.bank.subjects[i].subject
+            ));
+        }
+        let drawn = mantra_exec::map(mantra_exec::Axis::Subject, &subjects, |&i| {
+            let subject = &self.bank.subjects[i];
+            let mu = self.location(x, i, None);
+            let (_, weights) = normalized(&log_weights(subject, &mu, &lower));
+            let mut rng = mantra_engine::KeyedRng::new(
+                key.seed,
+                Some(SAMPLE_RUN),
+                key.iteration,
+                &subject.subject,
+                "resample",
+            );
+            let offset = rng.sample_uniform() / replicates as f64;
+            let mut samples = Vec::with_capacity(replicates);
+            let (mut k, mut cumulative) = (0, weights.first().copied().unwrap_or(0.0));
+            for r in 0..replicates {
+                let position = offset + r as f64 / replicates as f64;
+                while cumulative < position && k + 1 < weights.len() {
+                    k += 1;
+                    cumulative += weights[k];
+                }
+                samples.push(subject.draws[k].clone());
+            }
+            (mu, samples)
+        });
+        let (location, samples) = drawn.into_iter().unzip();
+        Ok(mantra_screening::covariate_search::fitter::ConditionalSamples { location, samples })
     }
 }
 

@@ -928,6 +928,39 @@
         }
       ]
     },
+    "ReduceAfter": {
+      "description": "The forward steps after which the scope is reduced.",
+      "oneOf": [
+        {
+          "const": "first",
+          "description": "After the first forward step only (PsN's default).",
+          "type": "string"
+        },
+        {
+          "const": "all",
+          "description": "After every forward step.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "After these forward steps, counted from one.",
+          "properties": {
+            "steps": {
+              "items": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "steps"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ReferenceArm": {
       "oneOf": [
         {
@@ -1073,6 +1106,167 @@
         }
       },
       "type": "object"
+    },
+    "SambaCriterion": {
+      "description": "The penalty per coefficient of SAMBA's linear models.",
+      "oneOf": [
+        {
+          "const": "bic",
+          "description": "`ln N`.",
+          "type": "string"
+        },
+        {
+          "const": "aic",
+          "description": "`2`.",
+          "type": "string"
+        }
+      ]
+    },
+    "ScmPlus": {
+      "additionalProperties": false,
+      "description": "SCM+'s settings on a stepwise request (`stepwise.scm_plus`).",
+      "properties": {
+        "p_cutoff": {
+          "description": "A group whose smallest p-value at a reduction step is above this is stashed (default: the\nforward `alpha`).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reduce_after": {
+          "$ref": "#/$defs/ReduceAfter",
+          "default": "first"
+        },
+        "retest": {
+          "default": true,
+          "description": "Whether the stashed groups are tested again when the reduced forward search ends.",
+          "type": "boolean"
+        },
+        "stages": {
+          "description": "Group ids (`PARAMETER~COVARIATE`) per stage, searched in order.",
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "SearchRequest": {
+      "description": "A sample-based search's request, by method.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "COSSAC-like selection.",
+          "properties": {
+            "backward_alpha": {
+              "default": 0.01,
+              "format": "double",
+              "type": "number"
+            },
+            "backward_p": {
+              "default": 0.01,
+              "description": "A group enters the backward queue where its test's p-value is above this.",
+              "format": "double",
+              "type": "number"
+            },
+            "forward_alpha": {
+              "default": 0.05,
+              "format": "double",
+              "type": "number"
+            },
+            "forward_p": {
+              "default": 0.3,
+              "description": "A group enters the forward queue where its test's p-value is below this.",
+              "format": "double",
+              "type": "number"
+            },
+            "max_iterations": {
+              "default": 200,
+              "description": "The optimizer's iteration budget per structure fit.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "method": {
+              "const": "cossac_like",
+              "type": "string"
+            },
+            "replicates": {
+              "default": 10,
+              "description": "Samples per subject, averaged (the paper's main text gives no number; 10 is MANTRA's).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "method",
+            "seed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "SAMBA-like selection (the covariate component).",
+          "properties": {
+            "criterion": {
+              "$ref": "#/$defs/SambaCriterion",
+              "default": "bic"
+            },
+            "exhaustive_below": {
+              "default": 11,
+              "description": "Every subset is scored for a parameter with fewer candidate groups than this (the paper's\nR implementation: 11); one group at a time is added or removed from there on.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_iterations": {
+              "default": 200,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_models": {
+              "default": 20,
+              "description": "The models the iteration may fit before it is stopped as not settled.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "method": {
+              "const": "samba_like",
+              "type": "string"
+            },
+            "replicates": {
+              "default": 1,
+              "description": "Samples per subject, averaged (one in the paper's base case).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "method",
+            "seed"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "SelectionRequest": {
       "additionalProperties": false,
@@ -1276,6 +1470,17 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "scm_plus": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScmPlus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "SCM+ (`super::scm_plus`): adaptive scope reduction and stages. Absent, the search is the\nplain stepwise one."
         }
       },
       "type": "object"
@@ -1510,6 +1715,17 @@
     },
     "schema_version": {
       "const": "mantra.postre-request/v1alpha1"
+    },
+    "search": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SearchRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A sample-based search on a draw bank, by `method` (`mantra postre search`): COSSAC-like or\nSAMBA-like selection."
     },
     "selection": {
       "anyOf": [

@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::dictionary::Structure;
 use super::fitter::{StructureFit, StructureFitter};
+use super::scm_plus::ScmPlus;
 
 /// Stepwise selection over a structure fitter (`mantra postre stepwise` on a bank).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -28,6 +29,10 @@ pub struct StepwiseRequest {
     /// The trust region's iteration budget per structure fit.
     #[serde(default = "default_fit_iterations")]
     pub max_iterations: usize,
+    /// SCM+ (`super::scm_plus`): adaptive scope reduction and stages. Absent, the search is the
+    /// plain stepwise one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scm_plus: Option<ScmPlus>,
 }
 
 fn default_forward_alpha() -> f64 {
@@ -59,6 +64,13 @@ impl StepwiseRequest {
                 "a stepwise fit needs at least one iteration".into(),
             ));
         }
+        if let Some(cutoff) = self.scm_plus.as_ref().and_then(|plus| plus.p_cutoff) {
+            if !(cutoff > 0.0 && cutoff < 1.0) {
+                return Err(MantraError::Validation(format!(
+                    "SCM+'s p_cutoff lies in (0, 1), not {cutoff}"
+                )));
+            }
+        }
         Ok(())
     }
 }
@@ -87,12 +99,16 @@ pub struct StepwiseCandidate {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StepwiseStep {
-    /// `forward` or `backward`.
+    /// `forward` or `backward`; under SCM+ also `forward_retest`, the forward steps from the
+    /// retest of the stashed groups on.
     pub phase: String,
     pub from: String,
     pub candidates: Vec<StepwiseCandidate>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chosen: Option<String>,
+    /// SCM+: the groups this step's scope reduction stashed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stashed: Vec<String>,
 }
 
 /// What a stepwise search did: its steps, where it ended and every structure it fitted.
@@ -169,6 +185,36 @@ pub fn stepwise(
         Err(why) => Some(format!("the starting structure has no fit: {why}")),
         Ok(_) => None,
     };
+    // SCM+: each group's stage (a group in none belongs to a last one), the stashed groups, and
+    // whether the stashed groups have been released for their retest.
+    let plus = request.scm_plus.as_ref();
+    let stage_of: Vec<usize> = match plus {
+        Some(plus) if !plus.stages.is_empty() => {
+            for id in plus.stages.iter().flatten() {
+                if !dictionary.groups.iter().any(|group| &group.id == id) {
+                    return Err(MantraError::Validation(format!(
+                        "SCM+ stage group `{id}` is not in the dictionary"
+                    )));
+                }
+            }
+            dictionary
+                .groups
+                .iter()
+                .map(|group| {
+                    plus.stages
+                        .iter()
+                        .position(|stage| stage.contains(&group.id))
+                        .unwrap_or(plus.stages.len())
+                })
+                .collect()
+        }
+        _ => vec![0; dictionary.groups.len()],
+    };
+    let last_stage = stage_of.iter().copied().max().unwrap_or(0);
+    let mut stage = 0;
+    let mut stashed: std::collections::BTreeSet<usize> = Default::default();
+    let mut retesting = false;
+    let mut forward_steps = 0;
     if failure.is_none() {
         // Forward.
         loop {
@@ -177,7 +223,7 @@ pub fn stepwise(
                 .expect("the current structure has a fit");
             let mut tried = Vec::new();
             for (g, group) in dictionary.groups.iter().enumerate() {
-                if current[g] != 0 {
+                if current[g] != 0 || stashed.contains(&g) || stage_of[g] > stage {
                     continue;
                 }
                 for level in 1..=group.forms.len() {
@@ -189,12 +235,25 @@ pub fn stepwise(
                 }
             }
             if tried.is_empty() {
+                // Nothing left in this scope: the next stage, then the stashed groups' retest.
+                if stage < last_stage {
+                    stage += 1;
+                    continue;
+                }
+                if plus.is_some_and(|plus| plus.retest) && !retesting && !stashed.is_empty() {
+                    retesting = true;
+                    stashed.clear();
+                    continue;
+                }
                 break;
             }
             let structures: Vec<Structure> = tried.iter().map(|t| t.2.clone()).collect();
             fit_all(&current, Some(&at), &structures, &mut cache)?;
+            forward_steps += 1;
             let mut candidates = Vec::new();
             let mut best: Option<(f64, usize)> = None;
+            // SCM+: per group, whether a fit failed and the smallest p-value of its forms.
+            let mut promise: BTreeMap<usize, (bool, f64)> = BTreeMap::new();
             for (k, (g, level, next)) in tried.iter().enumerate() {
                 let df = width(next) - width(&current);
                 let threshold =
@@ -204,6 +263,15 @@ pub fn stepwise(
                     Err(why) => (None, Some(why.clone())),
                 };
                 let fit = cache[next].as_ref().ok().cloned();
+                let entry = promise.entry(*g).or_insert((false, 1.0));
+                match delta {
+                    Some(delta) => {
+                        entry.1 = entry
+                            .1
+                            .min(mantra_model::chi_square::sf(delta.max(0.0), df));
+                    }
+                    None => entry.0 = true,
+                }
                 if let Some(delta) = delta {
                     if delta > threshold && best.is_none_or(|(b, _)| delta > b) {
                         best = Some((delta, k));
@@ -220,15 +288,47 @@ pub fn stepwise(
                 });
             }
             let chosen = best.map(|(_, k)| tried[k].clone());
+            // SCM+'s scope reduction: the groups that showed no promise at this step leave the
+            // scope (never the one chosen, never one with a failed fit, never during the retest).
+            let mut newly_stashed = Vec::new();
+            if let Some(plus) =
+                plus.filter(|plus| !retesting && plus.reduce_after.at(forward_steps))
+            {
+                let cutoff = plus.p_cutoff.unwrap_or(request.forward_alpha);
+                for (&g, &(failed, p)) in &promise {
+                    let taken = chosen.as_ref().is_some_and(|(c, _, _)| *c == g);
+                    if !failed && !taken && p > cutoff {
+                        stashed.insert(g);
+                        newly_stashed.push(dictionary.groups[g].id.clone());
+                    }
+                }
+            }
             steps.push(StepwiseStep {
-                phase: "forward".into(),
+                phase: if retesting {
+                    "forward_retest".into()
+                } else {
+                    "forward".into()
+                },
                 from: label(&current),
                 candidates,
                 chosen: chosen.as_ref().map(|(g, level, _)| change(*g, *level)),
+                stashed: newly_stashed,
             });
             match chosen {
                 Some((_, _, next)) => current = next,
-                None => break,
+                None => {
+                    if stage < last_stage {
+                        stage += 1;
+                    } else if plus.is_some_and(|plus| plus.retest)
+                        && !retesting
+                        && !stashed.is_empty()
+                    {
+                        retesting = true;
+                        stashed.clear();
+                    } else {
+                        break;
+                    }
+                }
             }
         }
         // Backward.
@@ -284,6 +384,7 @@ pub fn stepwise(
                 from: label(&current),
                 candidates,
                 chosen: chosen.as_ref().map(|(g, _)| change(*g, current[*g])),
+                stashed: Vec::new(),
             });
             match chosen {
                 Some((_, next)) => current = next,

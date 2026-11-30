@@ -51,6 +51,7 @@ pub fn follow_fit(
     let mut bank = bank.clone();
     let mut rounds = Vec::new();
     let mut start: Option<Vec<f64>> = None;
+    let mut continued = false;
     loop {
         let prepared = prepare_individual(&bank, model, population, request, "follow", order)?;
         let objective = crate::individual::IndividualObjective::new(
@@ -96,8 +97,16 @@ pub fn follow_fit(
             }
         }
         if chosen.is_empty() {
+            // Out of iterations with every subject well inside support: the same bank, from
+            // where the fit stopped, once.
+            if stall.budget && !continued {
+                continued = true;
+                start = Some(at);
+                continue;
+            }
             return Ok(give_up(stall.why, bank, rounds));
         }
+        continued = false;
         let chosen: Vec<usize> = chosen.into_iter().collect();
         let tails = objective.posterior_of(&at, &chosen);
         let round = first_round + rounds.len();
@@ -110,4 +119,53 @@ pub fn follow_fit(
         bank = next;
         start = Some(at);
     }
+}
+
+/// Runs a method on a draw bank through its redraw rounds: after each run, the subjects the
+/// method reports (above the Pareto threshold at a fit, or whose support a fit left) are redrawn
+/// at their posteriors there and the method runs again on the redrawn bank, for up to `rounds`
+/// rounds numbered after `before`'s. `run` gets the prepared bank and the rounds so far, and
+/// returns the subjects to redraw with its report.
+#[allow(clippy::too_many_arguments)]
+pub fn with_redraws<R>(
+    inputs: &BankInputs<'_>,
+    bank: IndividualBank,
+    model: &ScientificModel,
+    population: &SegmentedPopulation,
+    request: &PostreRequest,
+    command: &str,
+    order: ReductionOrder,
+    before: Vec<RedrawRound>,
+    rounds: usize,
+    full_start: Option<Vec<f64>>,
+    mut run: impl FnMut(
+        &crate::methods::Prepared,
+        &[RedrawRound],
+    ) -> Result<(Vec<crate::individual::TailSubject>, R)>,
+) -> Result<(R, IndividualBank, Vec<RedrawRound>)> {
+    let mut bank = bank;
+    let mut redraws = before;
+    let first = redraws.len();
+    for round in 0..=rounds {
+        let mut prepared = prepare_individual(&bank, model, population, request, command, order)?;
+        prepared.full_start = full_start.clone();
+        let (tails, report) = run(&prepared, &redraws)?;
+        if tails.is_empty() || round == rounds {
+            return Ok((report, bank, redraws));
+        }
+        let number = first + round + 1;
+        bank = redraw_subjects(inputs, &bank, &tails, number)?;
+        let mut subjects: Vec<String> = Vec::new();
+        for tail in &tails {
+            if !subjects.contains(&tail.subject) {
+                subjects.push(tail.subject.clone());
+            }
+        }
+        redraws.push(RedrawRound {
+            round: number,
+            subjects,
+            bank_digest: bank.digest.clone().unwrap_or_default(),
+        });
+    }
+    unreachable!("the last round returns")
 }

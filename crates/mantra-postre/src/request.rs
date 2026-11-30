@@ -63,6 +63,10 @@ pub struct PostreRequest {
     /// Recycled group LASSO (`mantra postre lasso`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lasso: Option<crate::methods::LassoRequest>,
+    /// A sample-based search on a draw bank, by `method` (`mantra postre search`): COSSAC-like or
+    /// SAMBA-like selection.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search: Option<mantra_screening::covariate_search::search::SearchRequest>,
 }
 
 /// What a bank holds.

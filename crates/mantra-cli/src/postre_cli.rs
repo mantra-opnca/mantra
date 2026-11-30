@@ -126,6 +126,27 @@ pub enum PostreCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// A sample-based covariate search on a draw bank (`mantra.covariate-search/v1alpha1`), by the
+    /// request's `search.method`: COSSAC-like (candidates ranked by tests on samples of the
+    /// subjects' individual parameters at each model's fit, confirmed in that order by the change
+    /// in twice the recycled objective) or SAMBA-like (each parameter's groups chosen by a
+    /// penalized linear model of the samples, the chosen model refitted on the bank until one
+    /// repeats), with no model refit. MANTRA's reading of the published algorithms: neither is
+    /// Monolix's implementation, and no selected structure carries a post-selection p-value.
+    Search {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        fit_result: PathBuf,
+        #[arg(long)]
+        bank: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Refit the structures a selection names (`mantra.postre-refit/v1alpha1`): each written as a
     /// package by `add_covariate_term` from its point projection and fitted under
     /// `LaplaceContinuous` with the population parameters, Omega and Sigma free (the fit's own
@@ -171,6 +192,7 @@ impl PostreCommand {
             Self::Select { .. } => "postre-select",
             Self::Stepwise { .. } => "postre-stepwise",
             Self::Lasso { .. } => "postre-lasso",
+            Self::Search { .. } => "postre-search",
             Self::Refit { .. } => "postre-refit",
             Self::Check { .. } => "postre-check",
         }
@@ -184,6 +206,7 @@ pub(crate) fn run(
 ) -> Result<super::Exit> {
     let action_kind = match &action {
         PostreCommand::Lasso { .. } => "lasso",
+        PostreCommand::Search { .. } => "search",
         _ => "stepwise",
     };
     match action {
@@ -381,7 +404,17 @@ pub(crate) fn run(
             bank,
             request,
             output,
+        }
+        | PostreCommand::Search {
+            runtime,
+            model: source,
+            events,
+            fit_result,
+            bank,
+            request,
+            output,
         } => {
+            let searching = matches!(action_kind, "search");
             let lasso = matches!(action_kind, "lasso");
             let policy = runtime.policy(
                 generic_ode_solver,
@@ -415,6 +448,7 @@ pub(crate) fn run(
                 let mut redraws: Vec<postre::individual::RedrawRound> = Vec::new();
                 // AALASSO reads the full model's fit, which moves subjects furthest from the
                 // base fit: its support is followed first, and the method runs on that bank.
+                let mut full_start: Option<Vec<f64>> = None;
                 let adjusted = lasso
                     && request.lasso.as_ref().is_some_and(|l| {
                         l.weights == postre::aalasso::LassoWeights::AdaptiveAdjusted
@@ -446,74 +480,84 @@ pub(crate) fn run(
                     .map_err(anyhow::Error::msg)?;
                     draw_bank = followed.bank;
                     redraws = followed.rounds;
-                }
-                let followed_rounds = redraws.len();
-                for round in 0..=rounds {
-                    let prepared = postre::methods::prepare_individual(
-                        &draw_bank,
-                        &fit.model,
-                        &population,
-                        &request,
-                        action_kind,
-                        order,
-                    )
-                    .map_err(anyhow::Error::msg)?;
-                    let view = draw_bank.dictionary_view();
-                    let (tails, report) = if lasso {
-                        let Some(lasso_request) = &request.lasso else {
-                            bail!("`mantra postre lasso` needs the request's `lasso` section");
-                        };
-                        let _phase = ctx.progress.phase("recycled group LASSO");
-                        let mut report = postre::methods::lasso(
-                            &view,
-                            &prepared,
-                            lasso_request,
-                            policy.num_threads,
-                        )
-                        .map_err(anyhow::Error::msg)?;
-                        report.redraws = redraws.clone();
-                        (report.tails.clone(), serde_json::to_value(&report)?)
-                    } else {
-                        let Some(stepwise_request) = &request.stepwise else {
-                            bail!(
-                                "`mantra postre stepwise` needs the request's `stepwise` section"
-                            );
-                        };
-                        let _phase = ctx.progress.phase("recycled stepwise selection");
-                        let mut report = postre::methods::stepwise(
-                            &prepared,
-                            stepwise_request,
-                            policy.num_threads,
-                        )
-                        .map_err(anyhow::Error::msg)?;
-                        report.redraws = redraws.clone();
-                        (report.tails.clone(), serde_json::to_value(&report)?)
-                    };
-                    if tails.is_empty() || round == rounds {
-                        ctx.write_json(&report, output.as_deref())?;
-                        break;
-                    }
-                    let _phase = ctx.progress.phase("redraw");
-                    draw_bank = postre::individual::redraw_subjects(
-                        &inputs,
-                        &draw_bank,
-                        &tails,
-                        followed_rounds + round + 1,
-                    )
-                    .map_err(anyhow::Error::msg)?;
-                    let mut subjects: Vec<String> = Vec::new();
-                    for tail in &tails {
-                        if !subjects.contains(&tail.subject) {
-                            subjects.push(tail.subject.clone());
-                        }
-                    }
-                    redraws.push(postre::individual::RedrawRound {
-                        round: followed_rounds + round + 1,
-                        subjects,
-                        bank_digest: draw_bank.digest.clone().unwrap_or_default(),
+                    // The followed fit starts the method's own full-model fit; one that has no
+                    // fit is refused there, by name.
+                    full_start = followed.fit.ok().map(|fit| {
+                        let mut x = fit.coefficients;
+                        x.extend(fit.shared.iter().map(|value| value.value));
+                        x
                     });
                 }
+                let threads = policy.num_threads;
+                let (report, _, _) = postre::follow::with_redraws(
+                    &inputs,
+                    draw_bank,
+                    &fit.model,
+                    &population,
+                    &request,
+                    action_kind,
+                    order,
+                    redraws,
+                    rounds,
+                    full_start,
+                    |prepared, redraws| -> mantra_types::Result<_> {
+                        let missing = |section: &str| {
+                            mantra_types::MantraError::Validation(format!(
+                                "`mantra postre {action_kind}` needs the request's `{section}` \
+                                 section"
+                            ))
+                        };
+                        if searching {
+                            let search =
+                                request.search.as_ref().ok_or_else(|| missing("search"))?;
+                            let _phase = ctx.progress.phase("sample-based covariate search");
+                            let mut report = postre::methods::search(prepared, search, threads)?;
+                            report.redraws = redraws.to_vec();
+                            let value = serde_json::to_value(&report).map_err(|e| {
+                                mantra_types::MantraError::Serialization(e.to_string())
+                            })?;
+                            Ok((report.tails, value))
+                        } else if lasso {
+                            let settings =
+                                request.lasso.as_ref().ok_or_else(|| missing("lasso"))?;
+                            let _phase = ctx.progress.phase("recycled group LASSO");
+                            let view = prepared
+                                .individual
+                                .as_ref()
+                                .expect("a draw bank")
+                                .dictionary_view();
+                            let mut report =
+                                postre::methods::lasso(&view, prepared, settings, threads)?;
+                            report.redraws = redraws.to_vec();
+                            let value = serde_json::to_value(&report).map_err(|e| {
+                                mantra_types::MantraError::Serialization(e.to_string())
+                            })?;
+                            Ok((report.tails, value))
+                        } else {
+                            let settings = request
+                                .stepwise
+                                .as_ref()
+                                .ok_or_else(|| missing("stepwise"))?;
+                            let _phase = ctx.progress.phase("recycled stepwise selection");
+                            let mut report =
+                                postre::methods::stepwise(prepared, settings, threads)?;
+                            report.redraws = redraws.to_vec();
+                            let value = serde_json::to_value(&report).map_err(|e| {
+                                mantra_types::MantraError::Serialization(e.to_string())
+                            })?;
+                            Ok((report.tails, value))
+                        }
+                    },
+                )
+                .map_err(anyhow::Error::msg)?;
+                ctx.write_json(&report, output.as_deref())?;
                 return Ok(super::Exit::Success);
+            }
+            if searching {
+                bail!(
+                    "`mantra postre search` reads a draw bank (`importance_draws`): a marginal \
+                     bank holds each subject's marginal term, not its individual parameters"
+                );
             }
             let bank: SurfaceBank = serde_json::from_value(document)
                 .map_err(|e| anyhow::anyhow!("read the bank: {e}"))?;

@@ -341,7 +341,7 @@
     },
     "RedrawRound": {
       "additionalProperties": false,
-      "description": "One redraw round run before a method's report: the subjects redrawn and the bank it made.",
+      "description": "One redraw round a draw-bank backend ran before a method's report: the subjects redrawn and\nthe bank it made.",
       "properties": {
         "bank_digest": {
           "type": "string"

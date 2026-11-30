@@ -289,3 +289,69 @@ fn aalasso_weighs_each_group_by_its_full_model_standard_error_over_its_estimate(
     assert!(alasso_record.groups.iter().any(|g| g.weight.is_none()));
     assert_eq!(alasso.selected_groups, vec!["CL_i~WT".to_string()]);
 }
+
+/// SCM+ on the bank (the shared driver's adaptive scope reduction and stages): the groups that
+/// show no promise at the first forward step are stashed and not fitted again until their retest,
+/// the selection is the stepwise one, and without the retest fewer structures are fitted.
+#[test]
+fn scm_plus_stashes_unpromising_groups_and_retests_them_before_the_backward_phase() {
+    let (_, prepared) = prepare_on(Some(1));
+    let plain: mantra_postre::methods::StepwiseRequest = serde_json::from_value(json!({})).unwrap();
+    let with = |plus: serde_json::Value| -> mantra_postre::methods::StepwiseRequest {
+        serde_json::from_value(json!({"scm_plus": plus})).unwrap()
+    };
+    let scm = stepwise(&prepared, &plain, Some(1)).unwrap();
+    let plus = stepwise(&prepared, &with(json!({})), Some(1)).unwrap();
+    assert_eq!(plus.selected_groups, scm.selected_groups);
+    // Step 1 adds CL~WT and stashes the two groups whose p-value is above the forward alpha.
+    let first = &plus.steps[0];
+    assert_eq!(first.chosen.as_deref(), Some("CL_i~WT:linear"));
+    assert_eq!(
+        first.stashed,
+        vec!["CL_i~AGE".to_string(), "V_i~WT".to_string()]
+    );
+    // Nothing is left in scope, so the next forward step is the retest of both.
+    let second = &plus.steps[1];
+    assert_eq!(second.phase, "forward_retest");
+    assert_eq!(second.candidates.len(), 2);
+    assert!(second.chosen.is_none() && second.stashed.is_empty());
+    assert_eq!(plus.steps.last().unwrap().phase, "backward");
+    // Without the retest the stashed groups are never fitted on top of CL~WT.
+    let fast = stepwise(&prepared, &with(json!({"retest": false})), Some(1)).unwrap();
+    assert_eq!(fast.selected_groups, scm.selected_groups);
+    assert_eq!(
+        fast.fits + 2,
+        scm.fits,
+        "{} against {}",
+        fast.fits,
+        scm.fits
+    );
+    assert!(fast.steps.iter().all(|step| step.phase != "forward_retest"));
+    // A reduction after a step the search never reaches stashes nothing: the plain search.
+    let loose = stepwise(
+        &prepared,
+        &with(json!({"reduce_after": {"steps": [5]}})),
+        Some(1),
+    )
+    .unwrap();
+    assert!(loose.steps.iter().all(|step| step.stashed.is_empty()));
+    assert_eq!(loose.fits, scm.fits);
+    // Stages: only the first stage's group is tried until it adds nothing.
+    let staged = stepwise(&prepared, &with(json!({"stages": [["V_i~WT"]]})), Some(1)).unwrap();
+    assert_eq!(staged.steps[0].candidates.len(), 1);
+    assert_eq!(staged.steps[0].candidates[0].change, "V_i~WT:linear");
+    assert!(staged.steps[0].chosen.is_none());
+    assert_eq!(staged.steps[1].chosen.as_deref(), Some("CL_i~WT:linear"));
+    assert_eq!(staged.selected_groups, scm.selected_groups);
+    assert!(stepwise(&prepared, &with(json!({"stages": [["V_i~BMI"]]})), Some(1)).is_err());
+    // The plain search's report carries nothing of SCM+, and SCM+ is thread-invariant.
+    let value = serde_json::to_value(&scm).unwrap();
+    assert!(value["request"].get("scm_plus").is_none());
+    assert!(value["steps"][0].get("stashed").is_none());
+    let (_, prepared8) = prepare_on(Some(8));
+    let eight = stepwise(&prepared8, &with(json!({})), Some(8)).unwrap();
+    assert_eq!(
+        serde_json::to_string(&plus).unwrap(),
+        serde_json::to_string(&eight).unwrap()
+    );
+}
