@@ -13,13 +13,12 @@
 //! with no random effect), this is the candidate's `LaplaceContinuous` with Omega and Sigma held
 //! at the base fit.
 
-use mantra_authoring::{apply_operations, Gate, TransformOperation};
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{evaluate_population_with_cache, SubjectModeCache};
 use mantra_exec::reduce::Accumulator;
 use mantra_fit::FitResult;
-use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
-use mantra_types::{MantraError, Result};
+use mantra_model::{ModelPackage, RuntimePolicy};
+use mantra_types::Result;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -429,43 +428,7 @@ impl<'a> Recycled<'a> {
     }
 }
 
-/// The base fit's package with `structure`'s terms written in at `beta`.
-pub fn structure_package(
-    base: &ModelPackage,
-    fit: &FitResult,
-    dictionary: &Dictionary,
-    structure: &[usize],
-    beta: &[f64],
-) -> Result<ModelPackage> {
-    let mut fitted = base.clone();
-    fitted.scientific_model = fit.model.clone();
-    let mut operations: Vec<TransformOperation> = Vec::new();
-    let columns = dictionary.columns(structure);
-    let mut cursor = 0;
-    for (g, &level) in structure.iter().enumerate() {
-        if level == 0 {
-            continue;
-        }
-        let form = &dictionary.groups[g].forms[level - 1];
-        let mut operation = form.operation.clone();
-        if let TransformOperation::AddCovariateTerm { coefficients, .. } = &mut operation {
-            for coefficient in coefficients.iter_mut() {
-                debug_assert_eq!(columns[cursor].group, g);
-                coefficient.value = beta[cursor];
-                cursor += 1;
-            }
-        }
-        operations.push(operation);
-    }
-    if operations.is_empty() {
-        return Ok(fitted);
-    }
-    let source =
-        serde_json::to_vec(&fitted).map_err(|e| MantraError::Serialization(e.to_string()))?;
-    let transformed = apply_operations(&source, &operations, Gate::Compile)
-        .map_err(|error| MantraError::Validation(format!("{error:?}")))?;
-    Ok(load_model_package(&transformed.bytes)?.package)
-}
+pub use mantra_screening::covariate_search::direct::structure_package;
 
 /// `FrozenNuisanceLaplaceContinuous` of `structure` at `beta`: the population objective of its
 /// package with Omega, Sigma and every other parameter at the base fit, and each subject's term.

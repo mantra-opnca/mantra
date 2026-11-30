@@ -60,54 +60,12 @@ const NOTE: &str =
 // Requests
 // ---------------------------------------------------------------------------------------------
 
-/// Recycled stepwise selection (`mantra postre stepwise`).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct StepwiseRequest {
-    /// A group is added where the decrease is above the chi-square quantile at `1 - alpha` on
-    /// the degrees of freedom it adds.
-    #[serde(default = "default_forward_alpha")]
-    pub forward_alpha: f64,
-    /// A group is removed where the increase is below the chi-square quantile at `1 - alpha`.
-    #[serde(default = "default_backward_alpha")]
-    pub backward_alpha: f64,
-    /// The trust region's iteration budget per structure fit.
-    #[serde(default = "default_fit_iterations")]
-    pub max_iterations: usize,
-}
-
-fn default_forward_alpha() -> f64 {
-    0.05
-}
-
-fn default_backward_alpha() -> f64 {
-    0.01
-}
-
-fn default_fit_iterations() -> usize {
-    200
-}
-
-impl StepwiseRequest {
-    pub fn validate(&self) -> Result<()> {
-        for (name, alpha) in [
-            ("forward_alpha", self.forward_alpha),
-            ("backward_alpha", self.backward_alpha),
-        ] {
-            if !(alpha > 0.0 && alpha < 1.0) {
-                return Err(MantraError::Validation(format!(
-                    "a stepwise {name} lies in (0, 1), not {alpha}"
-                )));
-            }
-        }
-        if self.max_iterations == 0 {
-            return Err(MantraError::Validation(
-                "a stepwise fit needs at least one iteration".into(),
-            ));
-        }
-        Ok(())
-    }
-}
+pub use mantra_screening::covariate_search::fitter::{
+    SharedValue, StructureFit as RecycledFit, StructureFitter,
+};
+pub use mantra_screening::covariate_search::stepwise::{
+    StepwiseCandidate, StepwiseRequest, StepwiseStep,
+};
 
 /// How the LASSO's penalty is chosen from its cross-validated scores.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -308,7 +266,7 @@ impl Prepared {
     /// zero, and its shared axes (the anchor's where it has none).
     pub fn start(&self, from: &[usize], fit: Option<&RecycledFit>, to: &[usize]) -> Vec<f64> {
         let mut start = match fit {
-            Some(fit) => carry(&self.dictionary, from, &fit.coefficients, to),
+            Some(fit) => self.dictionary.carry(from, &fit.coefficients, to),
             None => vec![0.0; self.dictionary.columns(to).len()],
         };
         match fit.filter(|f| f.shared.len() == self.shared.len()) {
@@ -322,24 +280,6 @@ impl Prepared {
     pub fn shared_values(&self, x: &[f64], p: usize) -> Vec<SharedValue> {
         shared_values(&self.axes, &self.shared, &x[p..])
     }
-}
-
-/// A shared axis's value in a fit on the bank, beside the base fit's.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct SharedValue {
-    /// The chart coordinate's label.
-    pub coordinate: String,
-    pub value: f64,
-    /// The base fit's value.
-    pub base: f64,
-    /// The natural value where the chart gives it alone: `exp` of a `log` coordinate, an Omega
-    /// variance `exp(2 c)` from a diagonal log-Cholesky coordinate whose row has no off-diagonal
-    /// entry, and the base fit's likewise.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub natural: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub natural_base: Option<f64>,
 }
 
 /// The values `values` of the shared axes `shared` (axis indices) of `axes`.
@@ -522,24 +462,6 @@ pub fn prepare_individual(
     })
 }
 
-/// One structure's coefficients fitted on the recycled objective, with no prior.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct RecycledFit {
-    pub coefficients: Vec<f64>,
-    /// The recycled objective at the coefficients and shared axes.
-    pub value: f64,
-    /// The bank's shared axes re-estimated with the coefficients.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub shared: Vec<SharedValue>,
-    /// The trust region's stop, and the Newton decrement where it named another stop than
-    /// convergence.
-    pub stop: String,
-    /// On a draw bank, each subject's Pareto `k` at the fit.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pareto: Option<crate::individual::ParetoCheck>,
-}
-
 struct Plain<'a> {
     recycled: &'a dyn BankObjective,
 }
@@ -650,78 +572,9 @@ pub fn fit_structure(
     })
 }
 
-/// `beta` of `from`'s columns carried to `to`'s, a new column at zero.
-fn carry(dictionary: &Dictionary, from: &[usize], beta: &[f64], to: &[usize]) -> Vec<f64> {
-    let old = dictionary.columns(from);
-    dictionary
-        .columns(to)
-        .iter()
-        .map(|c| {
-            old.iter()
-                .position(|o| (o.group, o.form, o.function) == (c.group, c.form, c.function))
-                .map_or(0.0, |k| beta[k])
-        })
-        .collect()
-}
-
-fn present_groups(dictionary: &Dictionary, structure: &[usize]) -> Vec<String> {
-    dictionary
-        .groups
-        .iter()
-        .zip(structure)
-        .filter(|(_, &level)| level > 0)
-        .map(|(group, _)| group.id.clone())
-        .collect()
-}
-
-fn coefficient_labels(dictionary: &Dictionary, columns: &[Column]) -> Vec<String> {
-    columns
-        .iter()
-        .map(|c| {
-            let group = &dictionary.groups[c.group];
-            format!(
-                "{}:{}",
-                group.id, group.forms[c.form].coefficients[c.function]
-            )
-        })
-        .collect()
-}
-
 // ---------------------------------------------------------------------------------------------
 // Recycled stepwise
 // ---------------------------------------------------------------------------------------------
-
-/// One structure a step tried.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct StepwiseCandidate {
-    /// The group added or removed, with its form (`CL_i~WT:linear`).
-    pub change: String,
-    pub structure: String,
-    /// The decrease (forward) or increase (backward) in `2 x` the recycled objective.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub delta_ofv: Option<f64>,
-    pub df: usize,
-    pub threshold: f64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub failure: Option<String>,
-    /// The structure's fit: its coefficients, every shared coordinate and, on a draw bank, its
-    /// Pareto check.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fit: Option<RecycledFit>,
-}
-
-/// One step: the structure it started from, everything it tried and what it chose.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct StepwiseStep {
-    /// `forward` or `backward`.
-    pub phase: String,
-    pub from: String,
-    pub candidates: Vec<StepwiseCandidate>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub chosen: Option<String>,
-}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -758,218 +611,76 @@ pub struct StepwiseReport {
     pub note: String,
 }
 
-/// Forward then backward selection on the recycled objective.
+/// Forward then backward selection on the recycled objective (the shared driver,
+/// `mantra_screening::covariate_search::stepwise`, over the bank).
 pub fn stepwise(
     prepared: &Prepared,
     request: &StepwiseRequest,
     threads: Option<usize>,
 ) -> Result<StepwiseReport> {
-    request.validate()?;
+    let outcome =
+        mantra_screening::covariate_search::stepwise::stepwise(prepared, request, threads)?;
     let dictionary = &prepared.dictionary;
-    let mut cache: std::collections::BTreeMap<Structure, std::result::Result<RecycledFit, String>> =
-        std::collections::BTreeMap::new();
-    // Fits the structures not yet fitted, each from `from`'s fit, in parallel.
-    let fit_all = |from: &[usize],
-                   from_fit: Option<&RecycledFit>,
-                   structures: &[Structure],
-                   cache: &mut std::collections::BTreeMap<
-        Structure,
-        std::result::Result<RecycledFit, String>,
-    >|
-     -> Result<()> {
-        let todo: Vec<&Structure> = structures
-            .iter()
-            .filter(|s| !cache.contains_key(*s))
-            .collect();
-        let fits =
-            mantra_exec::map_outer(mantra_exec::Axis::Candidate, threads, todo.len(), |k| {
-                let start = prepared.start(from, from_fit, todo[k]);
-                fit_structure(
-                    prepared.objective(todo[k]).as_ref(),
-                    &start,
-                    request.max_iterations,
-                    Some(prepared),
-                )
-            })?;
-        for (structure, fit) in todo.into_iter().zip(fits) {
-            cache.insert(structure.clone(), fit);
-        }
-        Ok(())
-    };
-    let mut current = dictionary.forced_only();
-    fit_all(&current, None, &[current.clone()], &mut cache)?;
-    let mut steps = Vec::new();
-    let label = |structure: &[usize]| dictionary.label(structure);
-    let change = |g: usize, level: usize| {
-        format!(
-            "{}:{}",
-            dictionary.groups[g].id,
-            dictionary.groups[g].forms[level - 1].label
-        )
-    };
-    let width = |structure: &[usize]| dictionary.columns(structure).len();
-    let failure = match &cache[&current] {
-        Err(why) => Some(format!("the starting structure has no fit: {why}")),
-        Ok(_) => None,
-    };
-    if failure.is_none() {
-        // Forward.
-        loop {
-            let at = cache[&current]
-                .clone()
-                .expect("the current structure has a fit");
-            let mut tried = Vec::new();
-            for (g, group) in dictionary.groups.iter().enumerate() {
-                if current[g] != 0 {
-                    continue;
-                }
-                for level in 1..=group.forms.len() {
-                    let mut next = current.clone();
-                    next[g] = level;
-                    if dictionary.admissible(&next) {
-                        tried.push((g, level, next));
-                    }
-                }
-            }
-            if tried.is_empty() {
-                break;
-            }
-            let structures: Vec<Structure> = tried.iter().map(|t| t.2.clone()).collect();
-            fit_all(&current, Some(&at), &structures, &mut cache)?;
-            let mut candidates = Vec::new();
-            let mut best: Option<(f64, usize)> = None;
-            for (k, (g, level, next)) in tried.iter().enumerate() {
-                let df = width(next) - width(&current);
-                let threshold =
-                    mantra_model::chi_square::quantile(1.0 - request.forward_alpha, df)?;
-                let (delta, failure) = match &cache[next] {
-                    Ok(fit) => (Some(2.0 * (at.value - fit.value)), None),
-                    Err(why) => (None, Some(why.clone())),
-                };
-                let fit = cache[next].as_ref().ok().cloned();
-                if let Some(delta) = delta {
-                    if delta > threshold && best.is_none_or(|(b, _)| delta > b) {
-                        best = Some((delta, k));
-                    }
-                }
-                candidates.push(StepwiseCandidate {
-                    change: change(*g, *level),
-                    structure: label(next),
-                    delta_ofv: delta,
-                    df,
-                    threshold,
-                    failure,
-                    fit,
-                });
-            }
-            let chosen = best.map(|(_, k)| tried[k].clone());
-            steps.push(StepwiseStep {
-                phase: "forward".into(),
-                from: label(&current),
-                candidates,
-                chosen: chosen.as_ref().map(|(g, level, _)| change(*g, *level)),
-            });
-            match chosen {
-                Some((_, _, next)) => current = next,
-                None => break,
-            }
-        }
-        // Backward.
-        loop {
-            let at = cache[&current]
-                .clone()
-                .expect("the current structure has a fit");
-            let tried: Vec<(usize, Structure)> = dictionary
-                .groups
-                .iter()
-                .enumerate()
-                .filter(|(g, group)| current[*g] != 0 && !group.forced)
-                .map(|(g, _)| {
-                    let mut next = current.clone();
-                    next[g] = 0;
-                    (g, next)
-                })
-                .collect();
-            if tried.is_empty() {
-                break;
-            }
-            let structures: Vec<Structure> = tried.iter().map(|t| t.1.clone()).collect();
-            fit_all(&current, Some(&at), &structures, &mut cache)?;
-            let mut candidates = Vec::new();
-            let mut best: Option<(f64, usize)> = None;
-            for (k, (g, next)) in tried.iter().enumerate() {
-                let df = width(&current) - width(next);
-                let threshold =
-                    mantra_model::chi_square::quantile(1.0 - request.backward_alpha, df)?;
-                let (delta, failure) = match &cache[next] {
-                    Ok(fit) => (Some(2.0 * (fit.value - at.value)), None),
-                    Err(why) => (None, Some(why.clone())),
-                };
-                let fit = cache[next].as_ref().ok().cloned();
-                if let Some(delta) = delta {
-                    if delta < threshold && best.is_none_or(|(b, _)| delta < b) {
-                        best = Some((delta, k));
-                    }
-                }
-                candidates.push(StepwiseCandidate {
-                    change: change(*g, current[*g]),
-                    structure: label(next),
-                    delta_ofv: delta,
-                    df,
-                    threshold,
-                    failure,
-                    fit,
-                });
-            }
-            let chosen = best.map(|(_, k)| tried[k].clone());
-            steps.push(StepwiseStep {
-                phase: "backward".into(),
-                from: label(&current),
-                candidates,
-                chosen: chosen.as_ref().map(|(g, _)| change(*g, current[*g])),
-            });
-            match chosen {
-                Some((_, next)) => current = next,
-                None => break,
-            }
-        }
-    }
-    let fits = cache.len();
-    let failed_fits = cache.values().filter(|fit| fit.is_err()).count();
-    let tails = cache
+    let selected = outcome.failure.is_none();
+    let tails = outcome
+        .fits
         .values()
         .filter_map(|fit| fit.as_ref().ok())
         .filter_map(|fit| fit.pareto.as_ref())
         .flat_map(|check| check.over.iter().cloned())
         .collect();
-    let fit = failure
-        .is_none()
-        .then(|| cache[&current].clone().ok())
-        .flatten();
     Ok(StepwiseReport {
         schema_version: POSTRE_STEPWISE_SCHEMA.into(),
         maturity: MATURITY.into(),
         bank_digest: prepared.digest.clone(),
         objective: prepared.objective_name().into(),
         request: request.clone(),
-        steps,
-        selected: failure.is_none().then(|| label(&current)),
-        selected_structure: failure.is_none().then(|| current.clone()),
-        selected_groups: if failure.is_none() {
-            present_groups(dictionary, &current)
+        selected: selected.then(|| dictionary.label(&outcome.current)),
+        selected_structure: selected.then(|| outcome.current.clone()),
+        selected_groups: if selected {
+            dictionary.present_groups(&outcome.current)
         } else {
             Vec::new()
         },
-        coefficient_labels: coefficient_labels(dictionary, &dictionary.columns(&current)),
-        fit,
-        failure,
-        fits,
-        failed_fits,
+        coefficient_labels: dictionary.coefficient_labels(&dictionary.columns(&outcome.current)),
+        fit: outcome.fit().cloned(),
+        fits: outcome.fits.len(),
+        failed_fits: outcome.failed_fits(),
+        failure: outcome.failure,
+        steps: outcome.steps,
         tails,
         redraws: Vec::new(),
         dictionary: dictionary.clone(),
         note: NOTE.into(),
     })
+}
+
+impl StructureFitter for Prepared {
+    fn objective_name(&self) -> &str {
+        Prepared::objective_name(self)
+    }
+
+    fn dictionary(&self) -> &Dictionary {
+        &self.dictionary
+    }
+
+    fn fit(
+        &self,
+        structure: &[usize],
+        from: Option<(&[usize], &RecycledFit)>,
+        max_iterations: usize,
+    ) -> std::result::Result<RecycledFit, String> {
+        let start = match from {
+            Some((from, fit)) => self.start(from, Some(fit), structure),
+            None => self.start(structure, None, structure),
+        };
+        fit_structure(
+            self.objective(structure).as_ref(),
+            &start,
+            max_iterations,
+            Some(self),
+        )
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1603,7 +1314,7 @@ pub fn lasso(
         bank_digest: prepared.digest.clone(),
         objective: prepared.objective_name().into(),
         request: request.clone(),
-        coefficient_labels: coefficient_labels(dictionary, &columns),
+        coefficient_labels: dictionary.coefficient_labels(&columns),
         units: units[..p].to_vec(),
         unpenalized: penalty
             .block_group

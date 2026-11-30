@@ -365,7 +365,7 @@
     },
     "CandidatesRequest": {
       "additionalProperties": false,
-      "description": "The candidate section of a PostRe request.",
+      "description": "The candidate section of a request.",
       "properties": {
         "forced": {
           "description": "Groups every structure keeps (`PARAMETER~COVARIATE`).",
@@ -383,7 +383,7 @@
         },
         "missing": {
           "$ref": "#/$defs/MissingCovariates",
-          "description": "What a covariate value a subject lacks does (`refuse` by default; `reference`,\n`marginalize`; `crate::missing`)."
+          "description": "What a covariate value a subject lacks does (`refuse` by default; `reference`,\n`marginalize`; `super::missing`)."
         }
       },
       "required": [
@@ -1226,7 +1226,7 @@
     },
     "StepwiseRequest": {
       "additionalProperties": false,
-      "description": "Recycled stepwise selection (`mantra postre stepwise`).",
+      "description": "Stepwise selection over a structure fitter (`mantra postre stepwise` on a bank).",
       "properties": {
         "backward_alpha": {
           "default": 0.01,

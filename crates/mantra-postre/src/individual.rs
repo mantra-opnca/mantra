@@ -101,20 +101,6 @@ pub struct Redraw {
     pub draws: usize,
 }
 
-/// A subject whose Pareto `k` at a fitted point is above the bank's threshold, with its
-/// importance-weighted posterior moments there: where a redraw centres its proposal.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct TailSubject {
-    /// Bank order.
-    pub index: usize,
-    pub subject: String,
-    pub pareto_k: f64,
-    pub effective_sample_size: f64,
-    pub mean: Vec<f64>,
-    pub covariance: Vec<Vec<f64>>,
-}
-
 /// One redraw round run before a method's report: the subjects redrawn and the bank it made.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -133,17 +119,7 @@ pub(crate) fn is_default_redraw_rounds(rounds: &usize) -> bool {
     *rounds == default_redraw_rounds()
 }
 
-/// Each subject's Pareto `k` at a fitted point: read once there, never on a trial point.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct ParetoCheck {
-    pub threshold: f64,
-    pub largest: Option<f64>,
-    pub smallest_effective_sample_size: Option<f64>,
-    /// The subjects above the threshold.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub over: Vec<TailSubject>,
-}
+pub use mantra_screening::covariate_search::fitter::{ParetoCheck, TailSubject};
 
 /// Omega's free log-Cholesky chart over the effects.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

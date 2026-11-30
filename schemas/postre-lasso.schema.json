@@ -252,7 +252,7 @@
     },
     "SharedValue": {
       "additionalProperties": false,
-      "description": "A shared axis's value in a fit on the bank, beside the base fit's.",
+      "description": "A nuisance coordinate's value in a structure's fit, beside the base fit's.",
       "properties": {
         "base": {
           "description": "The base fit's value.",

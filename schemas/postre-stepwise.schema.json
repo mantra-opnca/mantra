@@ -554,52 +554,6 @@
       ],
       "type": "object"
     },
-    "RecycledFit": {
-      "additionalProperties": false,
-      "description": "One structure's coefficients fitted on the recycled objective, with no prior.",
-      "properties": {
-        "coefficients": {
-          "items": {
-            "format": "double",
-            "type": "number"
-          },
-          "type": "array"
-        },
-        "pareto": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ParetoCheck"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "On a draw bank, each subject's Pareto `k` at the fit."
-        },
-        "shared": {
-          "description": "The bank's shared axes re-estimated with the coefficients.",
-          "items": {
-            "$ref": "#/$defs/SharedValue"
-          },
-          "type": "array"
-        },
-        "stop": {
-          "description": "The trust region's stop, and the Newton decrement where it named another stop than\nconvergence.",
-          "type": "string"
-        },
-        "value": {
-          "description": "The recycled objective at the coefficients and shared axes.",
-          "format": "double",
-          "type": "number"
-        }
-      },
-      "required": [
-        "coefficients",
-        "value",
-        "stop"
-      ],
-      "type": "object"
-    },
     "RedrawRound": {
       "additionalProperties": false,
       "description": "One redraw round run before a method's report: the subjects redrawn and the bank it made.",
@@ -640,7 +594,7 @@
     },
     "SharedValue": {
       "additionalProperties": false,
-      "description": "A shared axis's value in a fit on the bank, beside the base fit's.",
+      "description": "A nuisance coordinate's value in a structure's fit, beside the base fit's.",
       "properties": {
         "base": {
           "description": "The base fit's value.",
@@ -687,7 +641,7 @@
           "type": "string"
         },
         "delta_ofv": {
-          "description": "The decrease (forward) or increase (backward) in `2 x` the recycled objective.",
+          "description": "The decrease (forward) or increase (backward) in `2 x` the backend's objective.",
           "format": "double",
           "type": [
             "number",
@@ -708,13 +662,13 @@
         "fit": {
           "anyOf": [
             {
-              "$ref": "#/$defs/RecycledFit"
+              "$ref": "#/$defs/StructureFit"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The structure's fit: its coefficients, every shared coordinate and, on a draw bank, its\nPareto check."
+          "description": "The structure's fit: its coefficients, every nuisance coordinate and, on a draw bank, its\nPareto check."
         },
         "structure": {
           "type": "string"
@@ -734,7 +688,7 @@
     },
     "StepwiseRequest": {
       "additionalProperties": false,
-      "description": "Recycled stepwise selection (`mantra postre stepwise`).",
+      "description": "Stepwise selection over a structure fitter (`mantra postre stepwise` on a bank).",
       "properties": {
         "backward_alpha": {
           "default": 0.01,
@@ -786,6 +740,52 @@
         "phase",
         "from",
         "candidates"
+      ],
+      "type": "object"
+    },
+    "StructureFit": {
+      "additionalProperties": false,
+      "description": "One structure's fit by a backend: its coefficients on the backend's objective, with no prior.",
+      "properties": {
+        "coefficients": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "pareto": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParetoCheck"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "On a draw bank, each subject's Pareto `k` at the fit."
+        },
+        "shared": {
+          "description": "The nuisance coordinates the backend re-estimates with the coefficients (a bank's shared\naxes, locations and Omega; an exact fit's every other parameter).",
+          "items": {
+            "$ref": "#/$defs/SharedValue"
+          },
+          "type": "array"
+        },
+        "stop": {
+          "description": "The optimizer's stop, and the Newton decrement where it named another stop than\nconvergence.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The backend's objective at the coefficients and nuisance coordinates.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coefficients",
+        "value",
+        "stop"
       ],
       "type": "object"
     },
@@ -891,7 +891,7 @@
     "fit": {
       "anyOf": [
         {
-          "$ref": "#/$defs/RecycledFit"
+          "$ref": "#/$defs/StructureFit"
         },
         {
           "type": "null"
