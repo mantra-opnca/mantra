@@ -31,7 +31,11 @@ Every stage is timed; a failed stage is named and stays in its method's denomina
 `validation/pmx_coveval/reports/NAME.json` (stamped).
 
     python3 validation/scripts/pmx_coveval_run.py . --scenarios NAME [NAME ...] [--scm] [--arms Gs H]
-        [--report NAME]
+        [--report NAME] [--reuse-scm REPORT]
+
+`--reuse-scm REPORT` takes each scenario's direct SCM from an earlier stamped report instead of
+fitting it again (SCM depends on nothing the PostRe arms change), and refuses a scenario whose base
+fit's objective is not the reused row's to the bit; the report names the source and its revision.
 """
 import argparse
 import csv
@@ -194,11 +198,17 @@ def draw_methods(root, work, model, events, fit, strm, headers, row):
             row["draw_stepwise_steps"] = [
                 {"phase": step["phase"], "chosen": step.get("chosen"),
                  "fit": next((c.get("fit") for c in step["candidates"]
-                              if c.get("structure") == step.get("chosen")), None)}
+                              if c.get("change") == step.get("chosen")), None)}
                 for step in result["steps"]]
         else:
             row["draw_lasso"] = {"lambda_chosen": result.get("lambda_chosen"),
                                  "lambda_min": result.get("lambda_min"), "failure": result.get("failure")}
+        # Redraw rounds (subjects whose Pareto k ended above the threshold at a fit) and what is
+        # left above it on the final bank.
+        row[f"draw_{method}_redraws"] = {
+            "rounds": [{"round": r["round"], "subjects": len(r["subjects"])} for r in result.get("redraws", [])],
+            "tails_left": sorted({t["subject"] for t in result.get("tails", [])}),
+        }
     return dictionary
 
 
@@ -269,7 +279,14 @@ def score_screen(root, work, model, events, fit, strm, headers):
     write(work / "screen.request.json", request)
     seconds = mantra(root, ["screen-covariates", str(model), str(events), "--fit-result", str(fit),
                             "--request", str(work / "screen.request.json"), "--output", str(work / "screen.json")])
-    passed = {c["id"].split(":")[0] for c in read(work / "screen.json").get("candidates", [])
+    report = read(work / "screen.json")
+    # A screen that decided no candidate selected nothing only in the sense that it said nothing:
+    # it is a failure, named by its first reason, never an empty selection.
+    if report["counts"]["not_decided"] == report["counts"]["declared"]:
+        reasons = [c.get("unqualified_because") or [c.get("outcome")] for c in report["candidates"]]
+        raise RuntimeError(f"the screen decided no candidate ({report['counts']['unqualified']} unqualified): "
+                           f"{(reasons[0] or ['?'])[0] if reasons else 'no candidates'}")
+    passed = {c["id"].split(":")[0] for c in report.get("candidates", [])
               if (c.get("gate") or {}).get("decision") == "passed"}
     return sorted(passed), seconds
 
@@ -334,7 +351,7 @@ def pair_metrics(selected, truth, universe):
             "correct_model": chosen == true}
 
 
-def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None, with_draws=False):
+def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None, with_draws=False, reused=None):
     built = port.transforms_for(checkout, name)
     strm = built["ledger"]["strm"]
     work = Path(root).resolve() / "target" / "pmx_coveval" / name
@@ -436,7 +453,19 @@ def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None, with_
             root, work, model, events, fit, strm, headers)
     except RuntimeError as error:
         row["failures"]["score_screen"] = str(error)
-    if with_scm and dictionary is None:
+    if reused is not None:
+        if reused.get("base_fit", {}).get("objective") != row["base_fit"]["objective"]:
+            raise SystemExit(f"{name}: the base fit's objective {row['base_fit']['objective']!r} is not the "
+                             f"reused report's {reused.get('base_fit', {}).get('objective')!r}")
+        if "scm" in reused["methods"]:
+            row["methods"]["scm"] = reused["methods"]["scm"]
+            row["scm_fits"] = reused.get("scm_fits")
+        if "scm" in reused["failures"]:
+            row["failures"]["scm"] = reused["failures"]["scm"]
+        if "scm" in reused["seconds"]:
+            row["seconds"]["scm"] = reused["seconds"]["scm"]
+        row["scm_reused"] = True
+    elif with_scm and dictionary is None:
         row["failures"]["scm"] = "neither the PostRe selection nor recycled stepwise gave the dictionary's operations"
     if with_scm and dictionary is not None:
         started = time.perf_counter()
@@ -462,13 +491,25 @@ def main():
     parser.add_argument("--draws", action="store_true",
                         help="recycled stepwise and LASSO on a draw bank (docs/postre.md section 5b)")
     parser.add_argument("--report")
+    parser.add_argument("--reuse-scm", help="a stamped report whose direct SCM rows are reused")
     args = parser.parse_args()
+    reuse = None
+    if args.reuse_scm:
+        if args.scm:
+            parser.error("--reuse-scm and --scm are exclusive")
+        source = json.loads((Path(args.root) / args.reuse_scm).read_text())
+        reuse = {"report": args.reuse_scm, "provenance": {k: source.get(k) for k in ("head", "working_tree_dirty")},
+                 "rows": {r["scenario"]: r for r in source["rows"]}}
+        missing = [n for n in args.scenarios if n not in reuse["rows"]]
+        if missing:
+            parser.error(f"--reuse-scm: {args.reuse_scm} has no row for {', '.join(missing)}")
     checkout = fetch_pmx_coveval.ensure(args.root)
     withdrawn = withdrawn_results(args.root, checkout)
     rows = []
     for name in args.scenarios:
         started = time.perf_counter()
-        row = scenario(args.root, checkout, name, args.scm, tuple(args.arms), withdrawn, args.draws)
+        row = scenario(args.root, checkout, name, args.scm, tuple(args.arms), withdrawn, args.draws,
+                       reuse["rows"][name] if reuse else None)
         row["seconds"]["total"] = time.perf_counter() - started
         rows.append(row)
         print(json.dumps({k: row[k] for k in ("scenario", "methods", "failures", "seconds")}), flush=True)
@@ -477,6 +518,9 @@ def main():
                                             "commit": fetch_pmx_coveval.COMMIT, "arms": args.arms,
                                             "draws": DRAWS if args.draws else None,
                                             "gs_scale": GS_SCALE, "scm": args.scm,
+                                            "scm_reused_from": ({"report": reuse["report"],
+                                                                 "provenance": reuse["provenance"]}
+                                                                if reuse else None),
                                             "withdrawn_columns": WITHDRAWN_COLUMNS, "rows": rows}, args.root)
         out = Path(args.root) / "validation" / "pmx_coveval" / "reports" / f"{args.report}.json"
         out.write_bytes((json.dumps(report, indent=1) + "\n").encode())

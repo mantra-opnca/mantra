@@ -535,6 +535,9 @@ pub struct RecycledFit {
     /// The trust region's stop, and the Newton decrement where it named another stop than
     /// convergence.
     pub stop: String,
+    /// On a draw bank, each subject's Pareto `k` at the fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pareto: Option<crate::individual::ParetoCheck>,
 }
 
 struct Plain<'a> {
@@ -590,6 +593,7 @@ pub fn fit_structure(
                 value: e.value,
                 shared: Vec::new(),
                 stop: "no coefficient".into(),
+                pareto: recycled.pareto_check(&[]),
             }),
             Err(exit) => Err(format!(
                 "the anchor leaves support ({} subject(s) need augmentation, {} a refit)",
@@ -642,6 +646,7 @@ pub fn fit_structure(
             prepared.shared_values(&result.natural, k)
         }),
         stop,
+        pareto: recycled.pareto_check(&result.natural),
     })
 }
 
@@ -700,6 +705,10 @@ pub struct StepwiseCandidate {
     pub threshold: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<String>,
+    /// The structure's fit: its coefficients, every shared coordinate and, on a draw bank, its
+    /// Pareto check.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit: Option<RecycledFit>,
 }
 
 /// One step: the structure it started from, everything it tried and what it chose.
@@ -739,6 +748,13 @@ pub struct StepwiseReport {
     pub failed_fits: usize,
     /// The dictionary the steps searched, its groups' operations included.
     pub dictionary: Dictionary,
+    /// On a draw bank, every subject above the Pareto threshold at any structure's fit, in
+    /// structure order: what a redraw round reads.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tails: Vec<crate::individual::TailSubject>,
+    /// The redraw rounds run before this report's bank.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub redraws: Vec<crate::individual::RedrawRound>,
     pub note: String,
 }
 
@@ -830,6 +846,7 @@ pub fn stepwise(
                     Ok(fit) => (Some(2.0 * (at.value - fit.value)), None),
                     Err(why) => (None, Some(why.clone())),
                 };
+                let fit = cache[next].as_ref().ok().cloned();
                 if let Some(delta) = delta {
                     if delta > threshold && best.is_none_or(|(b, _)| delta > b) {
                         best = Some((delta, k));
@@ -842,6 +859,7 @@ pub fn stepwise(
                     df,
                     threshold,
                     failure,
+                    fit,
                 });
             }
             let chosen = best.map(|(_, k)| tried[k].clone());
@@ -887,6 +905,7 @@ pub fn stepwise(
                     Ok(fit) => (Some(2.0 * (fit.value - at.value)), None),
                     Err(why) => (None, Some(why.clone())),
                 };
+                let fit = cache[next].as_ref().ok().cloned();
                 if let Some(delta) = delta {
                     if delta < threshold && best.is_none_or(|(b, _)| delta < b) {
                         best = Some((delta, k));
@@ -899,6 +918,7 @@ pub fn stepwise(
                     df,
                     threshold,
                     failure,
+                    fit,
                 });
             }
             let chosen = best.map(|(_, k)| tried[k].clone());
@@ -916,6 +936,12 @@ pub fn stepwise(
     }
     let fits = cache.len();
     let failed_fits = cache.values().filter(|fit| fit.is_err()).count();
+    let tails = cache
+        .values()
+        .filter_map(|fit| fit.as_ref().ok())
+        .filter_map(|fit| fit.pareto.as_ref())
+        .flat_map(|check| check.over.iter().cloned())
+        .collect();
     let fit = failure
         .is_none()
         .then(|| cache[&current].clone().ok())
@@ -939,6 +965,8 @@ pub fn stepwise(
         failure,
         fits,
         failed_fits,
+        tails,
+        redraws: Vec::new(),
         dictionary: dictionary.clone(),
         note: NOTE.into(),
     })
@@ -963,6 +991,9 @@ pub struct LassoPoint {
     /// The bank's shared axes, unpenalized, re-estimated with the coefficients.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shared: Vec<SharedValue>,
+    /// On a draw bank, each subject's Pareto `k` at the solution.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pareto: Option<crate::individual::ParetoCheck>,
 }
 
 /// One penalty of the path: the solution on every subject, and its cross-validated score.
@@ -1009,6 +1040,13 @@ pub struct LassoReport {
     pub selected: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<String>,
+    /// On a draw bank, every subject above the Pareto threshold at any solution of the path on
+    /// every subject, in path order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tails: Vec<crate::individual::TailSubject>,
+    /// The redraw rounds run before this report's bank.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub redraws: Vec<crate::individual::RedrawRound>,
     pub note: String,
 }
 
@@ -1229,15 +1267,17 @@ fn penalized_fit(
                 iteration,
             ));
         }
+        // Trials read the value alone; the derivatives are formed once, at the accepted point.
         let mut t = 1.0;
         let mut accepted = None;
         for _ in 0..40 {
             let x: Vec<f64> = (0..p).map(|k| gamma[k] + t * d[k]).collect();
-            if let Ok(e) = evaluate(&x) {
-                let value = e.value + penalty.value(lambda, &x);
-                if value <= objective + 1e-2 * t * predicted {
-                    accepted = Some((x, e));
-                    break;
+            if let Ok(value) = recycled.value(&to_beta(&x)) {
+                if value + penalty.value(lambda, &x) <= objective + 1e-2 * t * predicted {
+                    if let Ok(e) = evaluate(&x) {
+                        accepted = Some((x, e));
+                        break;
+                    }
                 }
             }
             t *= 0.5;
@@ -1270,17 +1310,33 @@ fn path(
     max_iterations: usize,
     start: &[f64],
 ) -> Vec<std::result::Result<PenalizedFit, String>> {
+    // Each penalty starts from the last one's solution. The path stops at the first penalty with
+    // no fit: every smaller one frees the coefficients further, and on PMX-CovEval each of them
+    // failed in turn after spending its whole line search (the draws stop covering the subjects
+    // the near-unpenalized coefficients move). The rest are recorded as not reached.
     let mut start = start.to_vec();
-    lambdas
-        .iter()
-        .map(|&lambda| {
-            let fit = penalized_fit(recycled, units, penalty, lambda, &start, max_iterations);
-            if let Ok((beta, ..)) = &fit {
-                start = beta.clone();
-            }
-            fit
-        })
-        .collect()
+    let mut out: Vec<std::result::Result<PenalizedFit, String>> = Vec::new();
+    for &lambda in lambdas {
+        if let Some(Err(why)) = out.last() {
+            let first = out.iter().position(|fit| fit.is_err()).expect("a failure");
+            let reason = if why.starts_with("not reached") {
+                why.clone()
+            } else {
+                format!(
+                    "not reached: the path stopped at lambda {:.6e}, which has no fit",
+                    lambdas[first]
+                )
+            };
+            out.push(Err(reason));
+            continue;
+        }
+        let fit = penalized_fit(recycled, units, penalty, lambda, &start, max_iterations);
+        if let Ok((beta, ..)) = &fit {
+            start = beta.clone();
+        }
+        out.push(fit);
+    }
+    out
 }
 
 fn paired_difference_se(a: &[f64], b: &[f64]) -> Option<f64> {
@@ -1490,6 +1546,7 @@ pub fn lasso(
                         penalty: *pen,
                         iterations: *iterations,
                         shared: prepared.shared_values(x, p),
+                        pareto: recycled_full.pareto_check(x),
                     }),
                     None,
                 ),
@@ -1534,6 +1591,12 @@ pub fn lasso(
             .collect();
         dictionary.label(&structure)
     });
+    let path_entries_tails = path_entries
+        .iter()
+        .filter_map(|entry| entry.point.as_ref())
+        .filter_map(|point| point.pareto.as_ref())
+        .flat_map(|check| check.over.iter().cloned())
+        .collect();
     Ok(LassoReport {
         schema_version: POSTRE_LASSO_SCHEMA.into(),
         maturity: MATURITY.into(),
@@ -1557,6 +1620,8 @@ pub fn lasso(
         selected_groups,
         selected,
         failure,
+        tails: path_entries_tails,
+        redraws: Vec::new(),
         note: "The penalty is on the recycled objective, the shared axes unpenalized and every \
                other coordinate held at the base fit; \
                the selected groups carry no post-selection p-value, and the LASSO's coefficients \

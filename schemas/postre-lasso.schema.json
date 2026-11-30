@@ -102,6 +102,17 @@
           "format": "double",
           "type": "number"
         },
+        "pareto": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParetoCheck"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "On a draw bank, each subject's Pareto `k` at the solution."
+        },
         "penalty": {
           "format": "double",
           "type": "number"
@@ -178,6 +189,67 @@
       ],
       "type": "object"
     },
+    "ParetoCheck": {
+      "additionalProperties": false,
+      "description": "Each subject's Pareto `k` at a fitted point: read once there, never on a trial point.",
+      "properties": {
+        "largest": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "over": {
+          "description": "The subjects above the threshold.",
+          "items": {
+            "$ref": "#/$defs/TailSubject"
+          },
+          "type": "array"
+        },
+        "smallest_effective_sample_size": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "threshold": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "threshold"
+      ],
+      "type": "object"
+    },
+    "RedrawRound": {
+      "additionalProperties": false,
+      "description": "One redraw round run before a method's report: the subjects redrawn and the bank it made.",
+      "properties": {
+        "bank_digest": {
+          "type": "string"
+        },
+        "round": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "round",
+        "subjects",
+        "bank_digest"
+      ],
+      "type": "object"
+    },
     "SharedValue": {
       "additionalProperties": false,
       "description": "A shared axis's value in a fit on the bank, beside the base fit's.",
@@ -215,6 +287,55 @@
         "coordinate",
         "value",
         "base"
+      ],
+      "type": "object"
+    },
+    "TailSubject": {
+      "additionalProperties": false,
+      "description": "A subject whose Pareto `k` at a fitted point is above the bank's threshold, with its\nimportance-weighted posterior moments there: where a redraw centres its proposal.",
+      "properties": {
+        "covariance": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "effective_sample_size": {
+          "format": "double",
+          "type": "number"
+        },
+        "index": {
+          "description": "Bank order.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mean": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "pareto_k": {
+          "format": "double",
+          "type": "number"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "index",
+        "subject",
+        "pareto_k",
+        "effective_sample_size",
+        "mean",
+        "covariance"
       ],
       "type": "object"
     }
@@ -282,6 +403,13 @@
       },
       "type": "array"
     },
+    "redraws": {
+      "description": "The redraw rounds run before this report's bank.",
+      "items": {
+        "$ref": "#/$defs/RedrawRound"
+      },
+      "type": "array"
+    },
     "request": {
       "$ref": "#/$defs/LassoRequest"
     },
@@ -297,6 +425,13 @@
     "selected_groups": {
       "items": {
         "type": "string"
+      },
+      "type": "array"
+    },
+    "tails": {
+      "description": "On a draw bank, every subject above the Pareto threshold at any solution of the path on\nevery subject, in path order.",
+      "items": {
+        "$ref": "#/$defs/TailSubject"
       },
       "type": "array"
     },

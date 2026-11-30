@@ -1554,11 +1554,14 @@ pmx-coveval-commutability:
 # stepwise and LASSO (section 5b; the primary comparison is recycled stepwise against the direct SCM on the
 # same dictionary and thresholds), EBE regression and the score screen, scored beside upstream's withdrawn
 # COSSAC and covSAMBA results. The marginal bank's projection arm is not run (`--arms` empty): on these
-# scenarios its reference predicted worse than the base model (#318, 2026-11-29). Writes
-# validation/pmx_coveval/reports/stratified.json; needs a current release binary.
+# scenarios its reference predicted worse than the base model (#318, 2026-11-29). The direct SCM, about 90%
+# of the cost, is reused from the run at 6e91ea8e (`--reuse-scm`; nothing it reads has changed since, and
+# each scenario's base fit is checked to the bit); `--scm` in its place refits it (about 13 hours).
+# Writes validation/pmx_coveval/reports/stratified.json; needs a current release binary.
 pmx-coveval-stratified:
     python3 validation/scripts/fetch_pmx_coveval.py .
-    python3 validation/scripts/pmx_coveval_run.py . --scm --draws --arms --report stratified --scenarios \
+    python3 validation/scripts/pmx_coveval_run.py . --reuse-scm validation/pmx_coveval/reports/stratified_6e91ea8e.json \
+        --draws --arms --report stratified --scenarios \
         strm_2_statm_2_covm_2_clint_phase1_covs_unchanged \
         strm_2_statm_2_covm_3_clint_phase1_covs_unchanged \
         strm_2_statm_2_covm_4_clint_phase1_covs_unchanged \

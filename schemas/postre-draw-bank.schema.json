@@ -161,6 +161,12 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "zero_integrand_draws": {
+          "description": "Draws whose integrand is zero (a record's density is zero there), kept in the\ndenominator.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
@@ -282,6 +288,48 @@
       ],
       "type": "object"
     },
+    "Redraw": {
+      "additionalProperties": false,
+      "description": "One proposal appended to a subject's draws.",
+      "properties": {
+        "centre": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "covariance": {
+          "description": "The proposal's covariance before its scale.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "round": {
+          "description": "The round that appended it (its stream's `iteration`; the first proposal is round 0).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "round",
+        "centre",
+        "covariance",
+        "draws"
+      ],
+      "type": "object"
+    },
     "SubjectDraws": {
       "additionalProperties": false,
       "description": "One subject's draws.",
@@ -360,6 +408,13 @@
           "items": {
             "format": "double",
             "type": "number"
+          },
+          "type": "array"
+        },
+        "redraws": {
+          "description": "Proposals appended after the first (redraws, IMP-like): each centred at the subject's\nposterior where a fit left its Pareto `k` above the threshold. Every draw's\n`log_proposal` is then the mixture's, `ln sum_j (n_j / N) q_j(phi)` over the first\nproposal and these (the balance heuristic), so the estimate stays unbiased.",
+          "items": {
+            "$ref": "#/$defs/Redraw"
           },
           "type": "array"
         },

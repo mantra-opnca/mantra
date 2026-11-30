@@ -218,6 +218,12 @@
               "default": 1.0,
               "format": "double",
               "type": "number"
+            },
+            "redraw_rounds": {
+              "description": "How many times stepwise or the LASSO may redraw the subjects whose Pareto `k` ends\nabove the threshold at a fit and run again on the redrawn bank (0: never).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "required": [

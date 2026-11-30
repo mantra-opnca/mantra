@@ -54,10 +54,19 @@ pub trait BankObjective: Sync {
     /// The number of coefficients, which lead the argument.
     fn coefficients(&self) -> usize;
     fn evaluate(&self, x: &[f64]) -> std::result::Result<RecycledEvaluation, SupportExit>;
+    /// The value alone, for a line search's trials.
+    fn value(&self, x: &[f64]) -> std::result::Result<f64, SupportExit> {
+        self.evaluate(x).map(|e| e.value)
+    }
     /// Subject `i`'s term at `x` where it is in support.
     fn held_out(&self, x: &[f64], i: usize) -> Option<f64>;
     fn columns(&self) -> &[Column];
     fn dictionary(&self) -> &Dictionary;
+    /// Each subject's Pareto `k` at a fitted point, where the objective is an importance
+    /// estimate (a draw bank); `None` otherwise.
+    fn pareto_check(&self, _x: &[f64]) -> Option<crate::individual::ParetoCheck> {
+        None
+    }
 }
 
 impl BankObjective for Recycled<'_> {
@@ -93,6 +102,14 @@ impl BankObjective for crate::individual::IndividualObjective<'_> {
     }
     fn held_out(&self, x: &[f64], i: usize) -> Option<f64> {
         crate::individual::IndividualObjective::held_out(self, x, i)
+    }
+    fn pareto_check(&self, x: &[f64]) -> Option<crate::individual::ParetoCheck> {
+        Some(crate::individual::IndividualObjective::pareto_check(
+            self, x,
+        ))
+    }
+    fn value(&self, x: &[f64]) -> std::result::Result<f64, SupportExit> {
+        crate::individual::IndividualObjective::evaluate_gradient(self, x).map(|(value, _)| value)
     }
     fn columns(&self) -> &[Column] {
         &self.columns

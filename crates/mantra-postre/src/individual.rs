@@ -81,6 +81,68 @@ pub struct SubjectDraws {
     pub first_failure: Option<String>,
     /// The production Laplace term at the base fit.
     pub laplace_nll: f64,
+    /// Proposals appended after the first (redraws, IMP-like): each centred at the subject's
+    /// posterior where a fit left its Pareto `k` above the threshold. Every draw's
+    /// `log_proposal` is then the mixture's, `ln sum_j (n_j / N) q_j(phi)` over the first
+    /// proposal and these (the balance heuristic), so the estimate stays unbiased.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub redraws: Vec<Redraw>,
+}
+
+/// One proposal appended to a subject's draws.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Redraw {
+    /// The round that appended it (its stream's `iteration`; the first proposal is round 0).
+    pub round: usize,
+    pub centre: Vec<f64>,
+    /// The proposal's covariance before its scale.
+    pub covariance: Vec<Vec<f64>>,
+    pub draws: usize,
+}
+
+/// A subject whose Pareto `k` at a fitted point is above the bank's threshold, with its
+/// importance-weighted posterior moments there: where a redraw centres its proposal.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TailSubject {
+    /// Bank order.
+    pub index: usize,
+    pub subject: String,
+    pub pareto_k: f64,
+    pub effective_sample_size: f64,
+    pub mean: Vec<f64>,
+    pub covariance: Vec<Vec<f64>>,
+}
+
+/// One redraw round run before a method's report: the subjects redrawn and the bank it made.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RedrawRound {
+    pub round: usize,
+    pub subjects: Vec<String>,
+    pub bank_digest: String,
+}
+
+/// The redraw rounds a method on a draw bank may run (`importance_draws.redraw_rounds`).
+pub fn default_redraw_rounds() -> usize {
+    1
+}
+
+pub(crate) fn is_default_redraw_rounds(rounds: &usize) -> bool {
+    *rounds == default_redraw_rounds()
+}
+
+/// Each subject's Pareto `k` at a fitted point: read once there, never on a trial point.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ParetoCheck {
+    pub threshold: f64,
+    pub largest: Option<f64>,
+    pub smallest_effective_sample_size: Option<f64>,
+    /// The subjects above the threshold.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub over: Vec<TailSubject>,
 }
 
 /// Omega's free log-Cholesky chart over the effects.
@@ -123,6 +185,10 @@ pub struct DrawChecks {
     pub pareto_k_threshold: f64,
     /// Subjects with a failed draw.
     pub subjects_with_failed_draws: usize,
+    /// Draws whose integrand is zero (a record's density is zero there), kept in the
+    /// denominator.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub zero_integrand_draws: usize,
     pub passed: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub problems: Vec<String>,
@@ -158,6 +224,10 @@ pub fn individual_bank_digest(bank: &IndividualBank) -> Result<String> {
     stripped.digest = None;
     stripped.cost = BankCost::default();
     canonical_hash(&stripped)
+}
+
+fn is_zero(value: &usize) -> bool {
+    *value == 0
 }
 
 fn refuse<T>(message: impl Into<String>) -> Result<T> {
@@ -221,6 +291,7 @@ pub fn build_individual_bank(
         draws,
         proposal,
         proposal_scale,
+        ..
     } = request.bank.design
     else {
         return refuse("a draw bank needs an `importance_draws` design");
@@ -392,31 +463,9 @@ pub fn build_individual_bank(
                 failed: Vec::new(),
                 first_failure: None,
                 laplace_nll: evaluation.laplace_nll,
+                redraws: Vec::new(),
             };
-            for k in 0..draws {
-                let (phi, log_q) = sampler.next_point();
-                let eta: Vec<f64> = (0..q).map(|a| phi[a] - location[a]).collect();
-                let value =
-                    match mantra_engine::observation_nll_at_eta(&plan, events[i], &eta, solver) {
-                        Ok(nll) if nll.is_nan() => {
-                            Err("the observation term is not a number".to_string())
-                        }
-                        Ok(nll) if nll == f64::INFINITY => Ok(None),
-                        Ok(nll) if nll.is_finite() => Ok(Some(-nll)),
-                        Ok(nll) => Err(format!("the observation term is {nll}")),
-                        Err(error) => Err(error.to_string()),
-                    };
-                match value {
-                    Ok(value) => out.log_likelihood.push(value),
-                    Err(why) => {
-                        out.failed.push(k);
-                        out.first_failure.get_or_insert(why);
-                        out.log_likelihood.push(None);
-                    }
-                }
-                out.draws.push(phi);
-                out.log_proposal.push(log_q);
-            }
+            draw_into(&mut out, &mut sampler, draws, &plan, events[i], solver);
             Ok(out)
         },
     )?
@@ -465,6 +514,7 @@ pub fn build_individual_bank(
             largest_pareto_k: None,
             pareto_k_threshold: pareto_k_threshold(draws),
             subjects_with_failed_draws: 0,
+            zero_integrand_draws: 0,
             passed: false,
             problems: Vec::new(),
         },
@@ -479,6 +529,200 @@ pub fn build_individual_bank(
 }
 
 /// The base fit read on the bank.
+/// Takes `count` draws from `sampler` and appends each with its observation term at
+/// `eta = phi - location`. A draw where a record's residual variance is zero and its observation
+/// lies outside that point mass has density zero (the posterior samplers' rule,
+/// `mantra_engine::zero_variance::is_zero_density`): a zero integrand that stays in the
+/// denominator, never a failure. Any other failed evaluation is a failed draw, named.
+fn draw_into(
+    out: &mut SubjectDraws,
+    sampler: &mut ProposalSampler,
+    count: usize,
+    plan: &mantra_model::ExecutableModelPlan,
+    events: &SubjectEvents,
+    solver: mantra_model::GenericOdeSolverPolicy,
+) {
+    let q = out.location.len();
+    for _ in 0..count {
+        let (phi, log_q) = sampler.next_point();
+        let eta: Vec<f64> = (0..q).map(|a| phi[a] - out.location[a]).collect();
+        let value = match mantra_engine::zero_variance::observation_nll_at_eta_or_zero_density(
+            plan, events, &eta, solver,
+        ) {
+            Ok(nll) if nll.is_nan() => Err("the observation term is not a number".to_string()),
+            Ok(nll) if nll == f64::INFINITY => Ok(None),
+            Ok(nll) if nll.is_finite() => Ok(Some(-nll)),
+            Ok(nll) => Err(format!("the observation term is {nll}")),
+            Err(error) => Err(error.to_string()),
+        };
+        match value {
+            Ok(value) => out.log_likelihood.push(value),
+            Err(why) => {
+                out.failed.push(out.draws.len());
+                out.first_failure.get_or_insert(why);
+                out.log_likelihood.push(None);
+            }
+        }
+        out.draws.push(phi);
+        out.log_proposal.push(log_q);
+    }
+}
+
+/// Every draw's `ln q` as the mixture of the subject's proposals, each weighted by its share of
+/// the draws (the balance heuristic).
+fn mixture_log_proposal(
+    subject: &SubjectDraws,
+    settings: &ImportanceSettings,
+    first_draws: usize,
+) -> Result<Vec<f64>> {
+    let q = subject.location.len();
+    let key = ImportanceKey {
+        seed: 0,
+        run: DRAW_RUN,
+        iteration: 0,
+    };
+    let mut components = vec![(
+        ProposalSampler::new(
+            q,
+            &subject.mode,
+            &subject.covariance,
+            key,
+            settings,
+            &subject.subject,
+        )?,
+        first_draws,
+    )];
+    for redraw in &subject.redraws {
+        components.push((
+            ProposalSampler::new(
+                q,
+                &redraw.centre,
+                &redraw.covariance,
+                key,
+                settings,
+                &subject.subject,
+            )?,
+            redraw.draws,
+        ));
+    }
+    let total = subject.draws.len() as f64;
+    subject
+        .draws
+        .iter()
+        .map(|phi| {
+            let terms = components
+                .iter()
+                .map(|(sampler, n)| Ok(math::ln(*n as f64 / total) + sampler.log_density(phi)?))
+                .collect::<Result<Vec<f64>>>()?;
+            Ok(math::log_sum_exp(&terms))
+        })
+        .collect()
+}
+
+/// The bank with each subject in `tails` given `bank.proposal.draws` more draws from a proposal
+/// centred at its posterior moments there (round `round`'s stream), and that subject's draws
+/// reweighted against the mixture of its proposals. A subject named twice takes the entry with
+/// the larger Pareto `k`. The checks and the digest are recomputed; every other subject is
+/// unchanged. Each subject's draws depend only on its key and moments, so the bank is the same at
+/// every thread count.
+pub fn redraw_subjects(
+    inputs: &BankInputs<'_>,
+    bank: &IndividualBank,
+    tails: &[TailSubject],
+    round: usize,
+) -> Result<IndividualBank> {
+    if round == 0 {
+        return refuse("round 0 is the bank's first proposal; a redraw is round 1 or later");
+    }
+    let (plan, fitted_hash) = fitted_plan(inputs)?;
+    if fitted_hash != bank.pins.fitted_package_semantic_hash {
+        return refuse("the fit given is not the fit the draw bank was drawn from");
+    }
+    let mut chosen: std::collections::BTreeMap<usize, &TailSubject> = Default::default();
+    for tail in tails {
+        if tail.index >= bank.subjects.len() || bank.subjects[tail.index].subject != tail.subject {
+            return refuse(format!(
+                "subject `{}` is not at index {} of the draw bank",
+                tail.subject, tail.index
+            ));
+        }
+        let entry = chosen.entry(tail.index).or_insert(tail);
+        if tail.pareto_k > entry.pareto_k {
+            *entry = tail;
+        }
+    }
+    let chosen: Vec<&TailSubject> = chosen.into_values().collect();
+    let settings = bank.proposal;
+    let solver = inputs.policy.generic_ode_solver;
+    let key = ImportanceKey {
+        seed: bank.seed,
+        run: DRAW_RUN,
+        iteration: round,
+    };
+    let redrawn: Vec<SubjectDraws> = mantra_exec::map_outer(
+        mantra_exec::Axis::Subject,
+        inputs.policy.num_threads,
+        chosen.len(),
+        |c| -> Result<SubjectDraws> {
+            let tail = chosen[c];
+            let mut subject = bank.subjects[tail.index].clone();
+            if subject.redraws.iter().any(|r| r.round == round) {
+                return refuse(format!(
+                    "subject `{}` already has a redraw in round {round}",
+                    subject.subject
+                ));
+            }
+            let events = inputs
+                .population
+                .subjects
+                .iter()
+                .find(|s| s.subject.0 == subject.subject)
+                .ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "subject `{}` is not in the population",
+                        subject.subject
+                    ))
+                })?;
+            let q = subject.location.len();
+            let mut sampler = ProposalSampler::new(
+                q,
+                &tail.mean,
+                &tail.covariance,
+                key,
+                &settings,
+                &subject.subject,
+            )?;
+            let first_draws = settings.draws;
+            draw_into(
+                &mut subject,
+                &mut sampler,
+                settings.draws,
+                &plan,
+                events,
+                solver,
+            );
+            subject.redraws.push(Redraw {
+                round,
+                centre: tail.mean.clone(),
+                covariance: tail.covariance.clone(),
+                draws: settings.draws,
+            });
+            subject.log_proposal = mixture_log_proposal(&subject, &settings, first_draws)?;
+            Ok(subject)
+        },
+    )?
+    .into_iter()
+    .collect::<Result<_>>()?;
+    let mut out = bank.clone();
+    for (tail, subject) in chosen.iter().zip(redrawn) {
+        out.subjects[tail.index] = subject;
+    }
+    out.checks = draw_checks(&out, inputs.policy.execution.reduction());
+    out.digest = None;
+    out.digest = Some(individual_bank_digest(&out)?);
+    Ok(out)
+}
+
 fn draw_checks(bank: &IndividualBank, order: mantra_types::ReductionOrder) -> DrawChecks {
     let mut laplace = Accumulator::scalar(order);
     for subject in &bank.subjects {
@@ -532,6 +776,17 @@ fn draw_checks(bank: &IndividualBank, order: mantra_types::ReductionOrder) -> Dr
         largest_pareto_k: largest_k.is_finite().then_some(largest_k),
         pareto_k_threshold: threshold,
         subjects_with_failed_draws: failed,
+        zero_integrand_draws: bank
+            .subjects
+            .iter()
+            .map(|s| {
+                s.log_likelihood
+                    .iter()
+                    .enumerate()
+                    .filter(|(k, l)| l.is_none() && !s.failed.contains(k))
+                    .count()
+            })
+            .sum(),
         passed: problems.is_empty(),
         problems,
     }
@@ -601,8 +856,13 @@ fn solve_upper(lower: &[Vec<f64>], v: &[f64]) -> Vec<f64> {
 // The importance-reweighted objective
 // ---------------------------------------------------------------------------------------------
 
-/// What leaves a subject out of support at a point: its Pareto `k` above the bank's threshold,
-/// or its effective sample size below `minimum_effective_sample_size`.
+/// What leaves a subject out of support at a point: its effective sample size below
+/// `minimum_effective_sample_size`. Pareto `k` is not read on a trial point: estimated from the
+/// largest weights, it moves in steps as the point moves, and a threshold on it there cut the
+/// objective's domain into pieces a trust region could not cross (PMX-CovEval, 637 subjects:
+/// subjects with effective sample sizes over 700 crossing `k = 0.697` back and forth within
+/// `5e-4` of a step). It is read once at a fitted point ([`IndividualObjective::pareto_check`]),
+/// and a subject above the threshold there is redrawn ([`redraw_subjects`]).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DrawSupportRule {
@@ -750,9 +1010,6 @@ impl<'a> IndividualObjective<'a> {
         let ess = 1.0 / weights.iter().map(|w| w * w).sum::<f64>();
         // A not-a-number effective sample size is no coverage either.
         if ess.is_nan() || ess < self.rule.minimum_effective_sample_size {
-            return Err(NoTerm::Coverage);
-        }
-        if pareto_k_hat(&log_weights).is_some_and(|k| k > self.bank.checks.pareto_k_threshold) {
             return Err(NoTerm::Coverage);
         }
         // dL/dc_e has one entry, (a, b): `L_aa` on the diagonal, one off it. Then
@@ -1042,6 +1299,84 @@ impl<'a> IndividualObjective<'a> {
                 )
             })
             .collect()
+    }
+
+    /// Every subject's Pareto `k` at a fitted point `x`, and the subjects above the bank's
+    /// threshold with their importance-weighted posterior moments there (at each covariate node
+    /// of a marginalized subject, the node with the largest `k`). A weighted covariance with no
+    /// Cholesky factor keeps the subject's first proposal covariance about the new mean.
+    pub fn pareto_check(&self, x: &[f64]) -> ParetoCheck {
+        let (p, q, m) = (self.columns.len(), self.q(), self.m());
+        let lower = self.bank.omega.lower(q, &x[p + q..p + q + m]);
+        let threshold = self.bank.checks.pareto_k_threshold;
+        let subjects = self.subject_list();
+        let per_subject = mantra_exec::map(mantra_exec::Axis::Subject, &subjects, |&i| {
+            let subject = &self.bank.subjects[i];
+            let mut worst: Option<(f64, f64, Vec<f64>)> = None;
+            for (_, node) in self.dictionary.nodes_for(&self.columns, i) {
+                let mu = self.location(x, i, node);
+                let log_weights = log_weights(subject, &mu, &lower);
+                let (_, weights) = normalized(&log_weights);
+                let ess = 1.0 / weights.iter().map(|w| w * w).sum::<f64>();
+                let k = pareto_k_hat(&log_weights).unwrap_or(f64::NEG_INFINITY);
+                if worst.as_ref().is_none_or(|(wk, _, _)| k > *wk) {
+                    worst = Some((k, ess, weights));
+                }
+            }
+            let (k, ess, weights) = worst.expect("a subject has a node");
+            let tail = (k > threshold).then(|| {
+                let mean: Vec<f64> = (0..q)
+                    .map(|a| {
+                        weights
+                            .iter()
+                            .zip(&subject.draws)
+                            .map(|(w, phi)| w * phi[a])
+                            .sum()
+                    })
+                    .collect();
+                let weighted: Vec<Vec<f64>> = (0..q)
+                    .map(|a| {
+                        (0..q)
+                            .map(|b| {
+                                weights
+                                    .iter()
+                                    .zip(&subject.draws)
+                                    .map(|(w, phi)| w * (phi[a] - mean[a]) * (phi[b] - mean[b]))
+                                    .sum()
+                            })
+                            .collect()
+                    })
+                    .collect();
+                let covariance = if mantra_model::cholesky(&weighted).is_ok() {
+                    weighted
+                } else {
+                    subject.covariance.clone()
+                };
+                TailSubject {
+                    index: i,
+                    subject: subject.subject.clone(),
+                    pareto_k: k,
+                    effective_sample_size: ess,
+                    mean,
+                    covariance,
+                }
+            });
+            (k, ess, tail)
+        });
+        let largest = per_subject
+            .iter()
+            .map(|(k, _, _)| *k)
+            .fold(f64::NEG_INFINITY, f64::max);
+        let smallest = per_subject
+            .iter()
+            .map(|(_, ess, _)| *ess)
+            .fold(f64::INFINITY, f64::min);
+        ParetoCheck {
+            threshold,
+            largest: largest.is_finite().then_some(largest),
+            smallest_effective_sample_size: smallest.is_finite().then_some(smallest),
+            over: per_subject.into_iter().filter_map(|(_, _, t)| t).collect(),
+        }
     }
 }
 

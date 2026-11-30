@@ -227,6 +227,13 @@ pub enum BankDesign {
         proposal: mantra_engine::importance_sampling::ImportanceProposal,
         #[serde(default = "default_proposal_scale")]
         proposal_scale: f64,
+        /// How many times stepwise or the LASSO may redraw the subjects whose Pareto `k` ends
+        /// above the threshold at a fit and run again on the redrawn bank (0: never).
+        #[serde(
+            default = "crate::individual::default_redraw_rounds",
+            skip_serializing_if = "crate::individual::is_default_redraw_rounds"
+        )]
+        redraw_rounds: usize,
     },
 }
 
@@ -320,6 +327,14 @@ impl BankRequest {
         matches!(self.design, BankDesign::ImportanceDraws { .. })
     }
 
+    /// The redraw rounds a method on a draw bank may run; zero for any other design.
+    pub fn redraw_rounds(&self) -> usize {
+        match self.design {
+            BankDesign::ImportanceDraws { redraw_rounds, .. } => redraw_rounds,
+            _ => 0,
+        }
+    }
+
     /// Whether the design gives the surfaces' full quadratic trend enough training points: checked
     /// where a bank is built (a request read for a selection on an existing bank declares no
     /// design of its own).
@@ -403,6 +418,7 @@ impl PostreRequest {
                 draws,
                 proposal,
                 proposal_scale,
+                ..
             } => mantra_engine::importance_sampling::ImportanceSettings {
                 draws: *draws,
                 proposal: *proposal,

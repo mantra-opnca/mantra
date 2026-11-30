@@ -301,6 +301,12 @@ points has Omega held. The draw bank (`design: importance_draws`, `mantra.postre
     (`observation_nll_at_eta`, no mode search) and `ln q_i(phi_ik)`.
   - A failed draw has an unknown weight, and its subject has no term. An infinite observation term
     is a zero weight that stays in the denominator.
+  - A draw where a record's residual variance is zero and its observation lies outside that point
+    mass (a proportional error far in the proposal's tail, where the prediction underflows to 0)
+    has density zero. It takes the posterior samplers' rule (`zero_variance::is_zero_density`,
+    issue #304 gate GB): a zero weight counted in the checks' `zero_integrand_draws`, never a
+    failure. PMX-CovEval strm_1 pooled had 8 such draws, out about 38 conditional standard
+    deviations in CL; each had left its subject with no term.
 - **Axes and refusals:** every random effect's location must be an axis, mu-referenced, and Omega
   must be wholly free on its log-Cholesky chart. Either refusal is by name.
 - **The objective,** `ImportanceRecycledMarginalContinuous`, is
@@ -312,9 +318,22 @@ points has Omega held. The draw bank (`design: importance_draws`, `mantra.postre
     Gaussian log density's derivatives in the locations and the log-Cholesky coordinates.
   - Every candidate reads the same draws, so Monte Carlo error largely cancels in the difference
     between two candidates.
-- **Support:** a subject leaves support at `x` where its Pareto `k` exceeds
-  `min(1 - 1/log10 K, 0.7)` or its effective sample size falls below 20. The remedy is drawing again
-  from the candidate's posterior.
+- **Support:** a subject leaves support at `x` where its effective sample size falls below 20.
+  - Pareto `k` is not read on a trial point. It is estimated from the largest weights, so it moves
+    in steps as the point moves. As a cut-off on trial points it carved the objective's domain into
+    pieces: on PMX-CovEval's pooled scenarios (637 subjects) subjects with effective sample sizes
+    of 700 to 1,500 crossed `k = 0.697` back and forth within `5e-4` of a step, every trust-region
+    trial was refused, and the base structure stopped 0.44 nats short of its optimum.
+  - It is read once at each fitted point (`pareto_check`, on every fit and LASSO solution), against
+    `min(1 - 1/log10 K, 0.7)`.
+- **Redraws:** a subject above that threshold at any fit is redrawn, IMP-like.
+  - It gets `K` more draws from the same family centred at its importance-weighted posterior mean
+    and covariance there, on its own stream (round `r` is the stream's iteration).
+  - Every draw of that subject is reweighted against the mixture of its proposals,
+    `ln q = ln sum_j (n_j / N) q_j(phi)` (the balance heuristic), so the estimate stays unbiased.
+  - The method then runs again on the redrawn bank, for up to `redraw_rounds` rounds (default 1).
+    Its report lists the rounds and any subject still above the threshold (`tails`).
+  - Within a round every candidate reads the same draws.
 - **The bank's checks** compare the importance estimate at the base fit with the Laplace objective.
   The two are different estimands, and the difference is reported, not failed. A failed draw, or a
   Pareto `k` above the threshold at the base fit, fails the check.
@@ -867,7 +886,11 @@ pairs) PostRe did not complete:
   average and the information is qualified only while the flagged draws supply at most a declared
   share of it in every direction (`lambda_max(T^-1 F)`, never a count of draws, since one draw near a
   fold can carry nearly all of a total). The screen's default is now counted at 1%
-  (`docs/covariate-screening.md`), and the run uses that default.
+  (`docs/covariate-screening.md`), and the run uses that default. On three pooled scenarios of the
+  stratified run one or two of 12,740 flagged draws still supplied more than 1% of the information in
+  one direction (1.2% on strm_1 covm_3, 10.7% on covm_12, 15.8% on covm_24), so every candidate was
+  unqualified and the screen decided
+  none; the runner records that as the screen's failure, never as an empty selection.
 
 The owner chose a stratified run of 11 scenarios with arm Gs at 0.1 on the mode box, beside EBE
 regression, the score screen and stepwise fitting, scored against the withdrawn COSSAC and covSAMBA

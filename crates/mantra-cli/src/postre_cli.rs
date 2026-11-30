@@ -393,34 +393,97 @@ pub(crate) fn run(
             let order = policy.execution.reduction();
             let individual = document.get("schema_version").and_then(|v| v.as_str())
                 == Some(postre::individual::POSTRE_DRAW_BANK_SCHEMA);
-            let (bank, prepared): (SurfaceBank, _) = if individual {
-                let bank: postre::individual::IndividualBank = serde_json::from_value(document)
-                    .map_err(|e| anyhow::anyhow!("read the individual bank: {e}"))?;
-                let prepared = postre::methods::prepare_individual(
-                    &bank,
-                    &fit.model,
-                    &population,
-                    &request,
-                    action_kind,
-                    order,
-                )
-                .map_err(anyhow::Error::msg)?;
-                (bank.dictionary_view(), prepared)
-            } else {
-                let bank: SurfaceBank = serde_json::from_value(document)
-                    .map_err(|e| anyhow::anyhow!("read the bank: {e}"))?;
-                let prepared = postre::methods::prepare(
-                    &bank,
-                    &fit.model,
-                    &population,
-                    &request,
-                    action_kind,
-                    order,
-                    policy.num_threads,
-                )
-                .map_err(anyhow::Error::msg)?;
-                (bank, prepared)
-            };
+            if individual {
+                let mut draw_bank: postre::individual::IndividualBank =
+                    serde_json::from_value(document)
+                        .map_err(|e| anyhow::anyhow!("read the individual bank: {e}"))?;
+                let inputs = BankInputs {
+                    package: &package,
+                    fit,
+                    population: &population,
+                    policy: &policy,
+                    parent: None,
+                };
+                // A subject whose Pareto k ends above the threshold at any fit is redrawn at its
+                // posterior there, and the method runs again on the redrawn bank, up to the
+                // design's `redraw_rounds`.
+                let rounds = request.bank.redraw_rounds();
+                let mut redraws: Vec<postre::individual::RedrawRound> = Vec::new();
+                for round in 0..=rounds {
+                    let prepared = postre::methods::prepare_individual(
+                        &draw_bank,
+                        &fit.model,
+                        &population,
+                        &request,
+                        action_kind,
+                        order,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    let view = draw_bank.dictionary_view();
+                    let (tails, report) = if lasso {
+                        let Some(lasso_request) = &request.lasso else {
+                            bail!("`mantra postre lasso` needs the request's `lasso` section");
+                        };
+                        let _phase = ctx.progress.phase("recycled group LASSO");
+                        let mut report = postre::methods::lasso(
+                            &view,
+                            &prepared,
+                            lasso_request,
+                            policy.num_threads,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        report.redraws = redraws.clone();
+                        (report.tails.clone(), serde_json::to_value(&report)?)
+                    } else {
+                        let Some(stepwise_request) = &request.stepwise else {
+                            bail!(
+                                "`mantra postre stepwise` needs the request's `stepwise` section"
+                            );
+                        };
+                        let _phase = ctx.progress.phase("recycled stepwise selection");
+                        let mut report = postre::methods::stepwise(
+                            &prepared,
+                            stepwise_request,
+                            policy.num_threads,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        report.redraws = redraws.clone();
+                        (report.tails.clone(), serde_json::to_value(&report)?)
+                    };
+                    if tails.is_empty() || round == rounds {
+                        ctx.write_json(&report, output.as_deref())?;
+                        break;
+                    }
+                    let _phase = ctx.progress.phase("redraw");
+                    draw_bank =
+                        postre::individual::redraw_subjects(&inputs, &draw_bank, &tails, round + 1)
+                            .map_err(anyhow::Error::msg)?;
+                    let mut subjects: Vec<String> = Vec::new();
+                    for tail in &tails {
+                        if !subjects.contains(&tail.subject) {
+                            subjects.push(tail.subject.clone());
+                        }
+                    }
+                    redraws.push(postre::individual::RedrawRound {
+                        round: round + 1,
+                        subjects,
+                        bank_digest: draw_bank.digest.clone().unwrap_or_default(),
+                    });
+                }
+                return Ok(super::Exit::Success);
+            }
+            let bank: SurfaceBank = serde_json::from_value(document)
+                .map_err(|e| anyhow::anyhow!("read the bank: {e}"))?;
+            let prepared = postre::methods::prepare(
+                &bank,
+                &fit.model,
+                &population,
+                &request,
+                action_kind,
+                order,
+                policy.num_threads,
+            )
+            .map_err(anyhow::Error::msg)?;
             if lasso {
                 let Some(lasso_request) = &request.lasso else {
                     bail!("`mantra postre lasso` needs the request's `lasso` section");

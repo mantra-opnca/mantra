@@ -519,6 +519,41 @@
       ],
       "type": "object"
     },
+    "ParetoCheck": {
+      "additionalProperties": false,
+      "description": "Each subject's Pareto `k` at a fitted point: read once there, never on a trial point.",
+      "properties": {
+        "largest": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "over": {
+          "description": "The subjects above the threshold.",
+          "items": {
+            "$ref": "#/$defs/TailSubject"
+          },
+          "type": "array"
+        },
+        "smallest_effective_sample_size": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "threshold": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "threshold"
+      ],
+      "type": "object"
+    },
     "RecycledFit": {
       "additionalProperties": false,
       "description": "One structure's coefficients fitted on the recycled objective, with no prior.",
@@ -529,6 +564,17 @@
             "type": "number"
           },
           "type": "array"
+        },
+        "pareto": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParetoCheck"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "On a draw bank, each subject's Pareto `k` at the fit."
         },
         "shared": {
           "description": "The bank's shared axes re-estimated with the coefficients.",
@@ -551,6 +597,32 @@
         "coefficients",
         "value",
         "stop"
+      ],
+      "type": "object"
+    },
+    "RedrawRound": {
+      "additionalProperties": false,
+      "description": "One redraw round run before a method's report: the subjects redrawn and the bank it made.",
+      "properties": {
+        "bank_digest": {
+          "type": "string"
+        },
+        "round": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "round",
+        "subjects",
+        "bank_digest"
       ],
       "type": "object"
     },
@@ -632,6 +704,17 @@
             "string",
             "null"
           ]
+        },
+        "fit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecycledFit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The structure's fit: its coefficients, every shared coordinate and, on a draw bank, its\nPareto check."
         },
         "structure": {
           "type": "string"
@@ -726,6 +809,55 @@
         "values"
       ],
       "type": "object"
+    },
+    "TailSubject": {
+      "additionalProperties": false,
+      "description": "A subject whose Pareto `k` at a fitted point is above the bank's threshold, with its\nimportance-weighted posterior moments there: where a redraw centres its proposal.",
+      "properties": {
+        "covariance": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "effective_sample_size": {
+          "format": "double",
+          "type": "number"
+        },
+        "index": {
+          "description": "Bank order.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mean": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "pareto_k": {
+          "format": "double",
+          "type": "number"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "index",
+        "subject",
+        "pareto_k",
+        "effective_sample_size",
+        "mean",
+        "covariance"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.postre-stepwise/v1alpha1",
@@ -781,6 +913,13 @@
     "objective": {
       "type": "string"
     },
+    "redraws": {
+      "description": "The redraw rounds run before this report's bank.",
+      "items": {
+        "$ref": "#/$defs/RedrawRound"
+      },
+      "type": "array"
+    },
     "request": {
       "$ref": "#/$defs/StepwiseRequest"
     },
@@ -814,6 +953,13 @@
     "steps": {
       "items": {
         "$ref": "#/$defs/StepwiseStep"
+      },
+      "type": "array"
+    },
+    "tails": {
+      "description": "On a draw bank, every subject above the Pareto threshold at any structure's fit, in\nstructure order: what a redraw round reads.",
+      "items": {
+        "$ref": "#/$defs/TailSubject"
       },
       "type": "array"
     }

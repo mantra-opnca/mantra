@@ -144,3 +144,94 @@ fn the_bank_is_the_same_at_every_thread_count() {
     let eight = serde_json::to_vec(&bank(Some(8)).subjects).unwrap();
     assert_eq!(one, eight);
 }
+
+/// A redraw appends draws from a proposal at the subject's posterior and reweights every draw
+/// of that subject against the mixture of its proposals. The estimate is unbiased either way, so
+/// the objective moves only by Monte Carlo error (a wrong mixture density, such as the new
+/// draws kept at their own proposal's `ln q`, moves it by the log of the share), while the
+/// redrawn subject's effective sample size grows; and the redraw is the same at every thread
+/// count.
+#[test]
+fn a_redraw_keeps_the_estimate_and_adds_coverage() {
+    use mantra_postre::individual::redraw_subjects;
+    let bank = bank(None);
+    let prepared = prepared(&bank);
+    let none = vec![0];
+    let objective = IndividualObjective::new(
+        &bank,
+        &prepared.dictionary,
+        &none,
+        mantra_types::ReductionOrder::OrderedLeftFold,
+    );
+    let x = objective.start();
+    let before = objective.evaluate(&x).unwrap().value;
+    let check = objective.pareto_check(&x);
+    // No subject is over the threshold at the base fit; take the two with the smallest effective
+    // sample sizes and redraw them at their posteriors as if they were.
+    let diagnostics = objective.diagnostics(&x);
+    let mut order: Vec<usize> = (0..diagnostics.len()).collect();
+    order.sort_by(|&a, &b| diagnostics[a].0.partial_cmp(&diagnostics[b].0).unwrap());
+    assert!(check.over.is_empty(), "{check:#?}");
+    let tails: Vec<_> = order[..2]
+        .iter()
+        .map(|&i| {
+            // The moments come from the same weights the check reads.
+            let mut probe = bank.clone();
+            probe.checks.pareto_k_threshold = f64::NEG_INFINITY;
+            let all = IndividualObjective::new(
+                &probe,
+                &prepared.dictionary,
+                &none,
+                mantra_types::ReductionOrder::OrderedLeftFold,
+            )
+            .pareto_check(&x);
+            all.over.into_iter().find(|t| t.index == i).unwrap()
+        })
+        .collect();
+    let redraw = |threads: Option<usize>| {
+        let base = base();
+        redraw_subjects(
+            &BankInputs {
+                package: &base.package,
+                fit: &base.fit,
+                population: &base.population,
+                policy: &RuntimePolicy {
+                    num_threads: threads,
+                    ..RuntimePolicy::default()
+                },
+                parent: None,
+            },
+            &bank,
+            &tails,
+            1,
+        )
+        .unwrap()
+    };
+    let redrawn = redraw(Some(8));
+    assert_eq!(
+        serde_json::to_vec(&redrawn.subjects).unwrap(),
+        serde_json::to_vec(&redraw(Some(1)).subjects).unwrap()
+    );
+    assert_ne!(redrawn.digest, bank.digest);
+    let after_objective = IndividualObjective::new(
+        &redrawn,
+        &prepared.dictionary,
+        &none,
+        mantra_types::ReductionOrder::OrderedLeftFold,
+    );
+    let after = after_objective.evaluate(&x).unwrap().value;
+    eprintln!("before {before}, after {after}");
+    // Two subjects' Monte Carlo error at 2000 and 4000 draws with effective sample sizes in the
+    // hundreds is a few hundredths of a nat; a wrong mixture weight is ln 2 per subject.
+    assert!((after - before).abs() < 0.1, "{before} against {after}");
+    let after_diagnostics = after_objective.diagnostics(&x);
+    for &i in &order[..2] {
+        assert_eq!(redrawn.subjects[i].draws.len(), 4000);
+        assert!(
+            after_diagnostics[i].0 > diagnostics[i].0,
+            "subject {i}: {} against {}",
+            after_diagnostics[i].0,
+            diagnostics[i].0
+        );
+    }
+}
