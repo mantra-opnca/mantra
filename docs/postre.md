@@ -192,8 +192,15 @@ limited only in two ways:
 
 ## 4. What is held, and the covariance treatment
 
-- **Held at the base fit:** Omega, Sigma, every fixed effect that is not an axis, and the
-  structural model.
+This section describes the marginal bank (sections 5 and 6). An individual-likelihood bank
+(section 5b) holds none of Omega, the locations or its shared axes: it estimates them.
+
+- **Held at the base fit (marginal bank):** Omega, Sigma, every fixed effect that is not an axis,
+  and the structural model, unless the bank declares them shared axes (`bank.shared`): those are
+  moved for every subject at once at each point and re-estimated with the coefficients by every
+  method on the bank. On the 8-subject fixture that is exact to 0.03 nats. On PMX-CovEval phase 1
+  (covm_2, 9 axes, 1,025 points) the surfaces were 73 nats off at the anchor, so a few named shared
+  axes are the supported use.
 - **Stated on every recycled estimate:** Omega_0 and Sigma_0 cannot represent a candidate's reduced
   unexplained variability. A variance-consistency measure (the base variance of the targeted
   effect against the explained share of its location's spread) is reported as a diagnostic and
@@ -273,6 +280,57 @@ production population evaluator.
   - two checks, each within a declared tolerance: the canonical sum of the subject terms against
     the point's population objective, and the anchor's population objective against the base
     fit's objective.
+
+## 5b. The draw bank
+
+PostRe is meant to be to covariate selection what SIR is to the bootstrap: the bank samples the
+likelihood once, and every method reads it without refitting. That includes its dependence on
+Omega, so that adding a covariate that explains a parameter's spread shows as that parameter's
+variance falling. The marginal bank cannot show this, because each subject's Laplace term at its
+points has Omega held. The draw bank (`design: importance_draws`, `mantra.postre-draw-bank/v1alpha1`,
+`individual.rs`) takes SIR's and MCMP's two ideas:
+- from SIR, evaluate the exact objective at draws and let weights do the rest, never a surrogate;
+- from MCMP, bank per-subject terms once and recombine them, with common random numbers.
+
+- **What is banked:** for each subject, `K` draws `phi_ik` of its individual parameters, on the
+  chart where each random effect enters (`phi = mu_i + eta`).
+  - The draws come from MANTRA's `ProposalSampler`: a Student's t (default 4 degrees of freedom) or
+    a normal at the base fit's conditional mode, with its conditional covariance (the inverse of the
+    production Hessian) times `proposal_scale`.
+  - Each draw carries its exact observation term `l_ik = ln p(y_i | phi_ik)`
+    (`observation_nll_at_eta`, no mode search) and `ln q_i(phi_ik)`.
+  - A failed draw has an unknown weight, and its subject has no term. An infinite observation term
+    is a zero weight that stays in the denominator.
+- **Axes and refusals:** every random effect's location must be an axis, mu-referenced, and Omega
+  must be wholly free on its log-Cholesky chart. Either refusal is by name.
+- **The objective,** `ImportanceRecycledMarginalContinuous`, is
+  `-sum_i ln (1/K) sum_k exp(l_ik - ln q_ik) N(phi_ik; mu_i(theta, beta), Omega)`.
+  - It is an importance estimate of the exact marginal likelihood, never `LaplaceContinuous`.
+  - The argument is `x = [coefficients; every location; Omega's free coordinates]`. Fixed effects
+    without a random effect and residual parameters are held at the base fit.
+  - Its value, gradient and Hessian are closed form: the normalized weights' moments of the
+    Gaussian log density's derivatives in the locations and the log-Cholesky coordinates.
+  - Every candidate reads the same draws, so Monte Carlo error largely cancels in the difference
+    between two candidates.
+- **Support:** a subject leaves support at `x` where its Pareto `k` exceeds
+  `min(1 - 1/log10 K, 0.7)` or its effective sample size falls below 20. The remedy is drawing again
+  from the candidate's posterior.
+- **The bank's checks** compare the importance estimate at the base fit with the Laplace objective.
+  The two are different estimands, and the difference is reported, not failed. A failed draw, or a
+  Pareto `k` above the threshold at the base fit, fails the check.
+- **Methods:** each method's fit on the bank (stepwise, or the LASSO with every coordinate after the
+  coefficients unpenalized) is the recycled analogue of a refit. It reports every location and
+  Omega beside the coefficients.
+- **Exact counterpart:** the structure's package with every coordinate written in, evaluated as
+  `LaplaceContinuous` (`individual::exact_at`).
+- **First evidence, PMX-CovEval phase 1, 2,000 draws per subject:**
+  - Each bank took 0.6 s.
+  - **covm_2:** the CL~CLCR fit gave a change in twice the objective of 22.98, the exact refit's
+    22.98. ω²_CL went from 0.243 to 0.184, where the refit goes from 0.240 to 0.182.
+  - **Recycled stepwise** selected the truth on covm_2 (CL~CLCR, 26 s) and on covm_3 (CL~CLCR and
+    CL~BILIRUBIN, 42 s), where SCM takes about 500 s.
+  - **The estimand difference:** at the base structure the exact-marginal optimum moves ω²_KA (the
+    sparsely informed effect) from Laplace's 0.169 to 0.238.
 
 ## 6. Surfaces and the support certificate
 

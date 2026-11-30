@@ -160,3 +160,98 @@ fn subject_folds_partition_the_subjects() {
     assert_eq!(folds, subject_folds(23, 4, 3));
     assert_ne!(folds, subject_folds(23, 4, 4));
 }
+
+/// The bank with subject `i`'s term centred on the anchor moved by noise unrelated to any
+/// covariate: a null.
+fn null_bank() -> mantra_postre::SurfaceBank {
+    let mut bank = two_axis_bank();
+    let anchor: Vec<f64> = bank.axes.iter().map(|axis| axis.base).collect();
+    for point in &mut bank.points {
+        point.failures.clear();
+        point.stopped_short.clear();
+        let z = point.coordinates.clone();
+        for (i, value) in point.nll.iter_mut().enumerate() {
+            let noise = 0.08 * mantra_types::math::sin(12.9898 * (i as f64 + 1.0));
+            let m = [anchor[0] + noise, anchor[1]];
+            let h = [400.0, 40.0];
+            *value = Some(
+                0.5 * (h[0] * (z[0] - m[0]).powi(2) + h[1] * (z[1] - m[1]).powi(2)) + i as f64,
+            );
+        }
+    }
+    bank.digest = Some(mantra_postre::bank_digest(&bank).unwrap());
+    bank
+}
+
+/// Projection presumes a reference that predicts better than the base structure. On a null the
+/// reference fits the noise: the base fails by projection, and without the gate a covariate is
+/// selected; with it (the default) the base is, the gate naming both held-out scores.
+#[test]
+fn a_reference_that_does_not_beat_the_base_out_of_sample_selects_the_base() {
+    let bank = null_bank();
+    let base = base();
+    let order = mantra_types::ReductionOrder::OrderedLeftFold;
+    let mut ungated = request(
+        json!({"kind": "gaussian_map", "scale": 20.0, "starts": 2}),
+        256,
+    );
+    ungated.selection.as_mut().unwrap().reference_gate = false;
+    let report = run_selection(
+        &bank,
+        &base.fit.model,
+        &base.population,
+        &ungated,
+        order,
+        Some(1),
+    )
+    .unwrap();
+    let selection = &report.selection;
+    assert!(selection.reference_gate.is_none());
+    let base_record = selection
+        .structures
+        .iter()
+        .position(|r| r.label == "base")
+        .unwrap();
+    assert!(
+        !selection.structures[base_record].adequate,
+        "{:?}",
+        selection.structures[base_record].inadequate_because
+    );
+    assert_ne!(selection.selected, Some(base_record));
+    let gated = request(
+        json!({"kind": "gaussian_map", "scale": 20.0, "starts": 2}),
+        256,
+    );
+    assert!(gated.selection.as_ref().unwrap().reference_gate);
+    let report = run_selection(
+        &bank,
+        &base.fit.model,
+        &base.population,
+        &gated,
+        order,
+        Some(1),
+    )
+    .unwrap();
+    let selection = &report.selection;
+    let gate = selection.reference_gate.as_ref().unwrap();
+    assert!(!gate.passed, "{gate:?}");
+    let (b, r, m) = (
+        gate.base_score.unwrap(),
+        gate.reference_score.unwrap(),
+        gate.margin.unwrap(),
+    );
+    assert!(r >= b - m, "{r} vs {b} - {m}");
+    assert_eq!(selection.selected, Some(base_record));
+    assert!(selection.near_equivalent.is_empty());
+    // On the signal bank the reference beats the base and the gate passes.
+    let report = run_selection(
+        &signal(&two_axis_bank()),
+        &base.fit.model,
+        &base.population,
+        &request(gaussian(), 256),
+        order,
+        Some(1),
+    )
+    .unwrap();
+    assert!(report.selection.reference_gate.as_ref().unwrap().passed);
+}

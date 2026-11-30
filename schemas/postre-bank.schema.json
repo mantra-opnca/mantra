@@ -1,8 +1,23 @@
 {
   "$defs": {
+    "AxisKind": {
+      "description": "What a bank axis moves.",
+      "oneOf": [
+        {
+          "const": "location",
+          "description": "An individual parameter's population location: what a covariate term moves per subject.",
+          "type": "string"
+        },
+        {
+          "const": "shared",
+          "description": "A coordinate every subject shares (a fixed effect that is not a location axis, a residual\nparameter, an Omega log-Cholesky entry): moved for all subjects at once.",
+          "type": "string"
+        }
+      ]
+    },
     "BankAxis": {
       "additionalProperties": false,
-      "description": "One bank axis: a population parameter's chart coordinate.",
+      "description": "One bank axis: a population chart coordinate.",
       "properties": {
         "base": {
           "description": "The base fit's value of the coordinate.",
@@ -10,7 +25,7 @@
           "type": "number"
         },
         "chart": {
-          "description": "The chart the effect enters on, from the mu-reference (`identity`, `log`, `shifted_log`,\n`logit`, `reflected_log`).",
+          "description": "The chart the effect enters on, from the mu-reference (`identity`, `log`, `shifted_log`,\n`logit`, `reflected_log`); a shared axis's coordinate chart (`log_cholesky_diagonal`,\n`log_cholesky_lower`, or its domain's).",
           "type": "string"
         },
         "coordinate": {
@@ -25,16 +40,19 @@
           ]
         },
         "individual_parameter": {
-          "description": "The individual parameter whose population location it is.",
+          "description": "The individual parameter whose population location it is; none for a shared axis.",
           "type": "string"
         },
+        "kind": {
+          "$ref": "#/$defs/AxisKind"
+        },
         "population": {
+          "description": "The parameter (a shared Omega entry: its coordinate label).",
           "type": "string"
         }
       },
       "required": [
         "population",
-        "individual_parameter",
         "coordinate",
         "chart",
         "base"
@@ -261,6 +279,38 @@
             "scrambles",
             "diagnostic_scrambles",
             "margin"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A bank of importance draws of each subject's individual parameters (`docs/postre.md`\nsection 5b, `individual.rs`): `draws` per subject from a proposal at its base-fit\nconditional mode with its conditional covariance scaled by `proposal_scale`, each with its\nexact observation term. Every location, Omega and the covariate effects are then estimated\nby reweighting the same draws; fixed effects without a random effect and residual\nparameters are held at the base fit.",
+          "properties": {
+            "draws": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "importance_draws",
+              "type": "string"
+            },
+            "proposal": {
+              "$ref": "#/$defs/ImportanceProposal",
+              "default": {
+                "degrees_of_freedom": 4.0,
+                "kind": "student_t"
+              }
+            },
+            "proposal_scale": {
+              "default": 1.0,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "draws"
           ],
           "type": "object"
         }
@@ -504,6 +554,44 @@
         "upper"
       ],
       "type": "object"
+    },
+    "ImportanceProposal": {
+      "description": "The proposal's family.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A multivariate Student's t with this many degrees of freedom (more than two, so that it\nhas a covariance to be scaled by).",
+          "properties": {
+            "degrees_of_freedom": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "student_t",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "degrees_of_freedom"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A multivariate normal.",
+          "properties": {
+            "kind": {
+              "const": "normal",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "PointRole": {
       "oneOf": [

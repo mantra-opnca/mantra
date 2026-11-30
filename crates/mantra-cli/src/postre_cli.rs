@@ -21,6 +21,9 @@ pub enum PostreCommand {
     /// mu-referenced), with Omega, Sigma and every other parameter held at the fit. Every subject at
     /// every point is a value or a named failure; stopped-short searches and conditional-Hessian
     /// flags are recorded. With `--parent`, appends the request's augmentation to that bank.
+    /// With an `importance_draws` design, builds a draw bank (`mantra.postre-draw-bank/v1alpha1`)
+    /// instead: importance draws of each subject's individual parameters with their exact
+    /// observation terms, which `stepwise` and `lasso` reweight at any locations and Omega.
     Bank {
         #[command(flatten)]
         runtime: RuntimePolicyArgs,
@@ -204,6 +207,24 @@ pub(crate) fn run(
                     fitted.fit.latent_structure()
                 );
             };
+            if request.bank.is_individual() {
+                let bank = {
+                    let _phase = ctx.progress.phase("draw bank");
+                    postre::individual::build_individual_bank(
+                        &BankInputs {
+                            package: &package,
+                            fit,
+                            population: &population,
+                            policy: &policy,
+                            parent: None,
+                        },
+                        &request,
+                    )
+                    .map_err(anyhow::Error::msg)?
+                };
+                ctx.write_json(&bank, output.as_deref())?;
+                return Ok(super::Exit::Success);
+            }
             let parent: Option<SurfaceBank> = parent.as_deref().map(read_json).transpose()?;
             let bank = {
                 let _phase = ctx.progress.phase("subject-surface bank");
@@ -368,18 +389,38 @@ pub(crate) fn run(
             let Some(fit) = fitted.fit.single_level() else {
                 bail!("mantra postre {action_kind} reads a single-level fit");
             };
-            let bank: SurfaceBank = read_json(&bank)?;
+            let document: serde_json::Value = read_json(&bank)?;
             let order = policy.execution.reduction();
-            let prepared = postre::methods::prepare(
-                &bank,
-                &fit.model,
-                &population,
-                &request,
-                action_kind,
-                order,
-                policy.num_threads,
-            )
-            .map_err(anyhow::Error::msg)?;
+            let individual = document.get("schema_version").and_then(|v| v.as_str())
+                == Some(postre::individual::POSTRE_DRAW_BANK_SCHEMA);
+            let (bank, prepared): (SurfaceBank, _) = if individual {
+                let bank: postre::individual::IndividualBank = serde_json::from_value(document)
+                    .map_err(|e| anyhow::anyhow!("read the individual bank: {e}"))?;
+                let prepared = postre::methods::prepare_individual(
+                    &bank,
+                    &fit.model,
+                    &population,
+                    &request,
+                    action_kind,
+                    order,
+                )
+                .map_err(anyhow::Error::msg)?;
+                (bank.dictionary_view(), prepared)
+            } else {
+                let bank: SurfaceBank = serde_json::from_value(document)
+                    .map_err(|e| anyhow::anyhow!("read the bank: {e}"))?;
+                let prepared = postre::methods::prepare(
+                    &bank,
+                    &fit.model,
+                    &population,
+                    &request,
+                    action_kind,
+                    order,
+                    policy.num_threads,
+                )
+                .map_err(anyhow::Error::msg)?;
+                (bank, prepared)
+            };
             if lasso {
                 let Some(lasso_request) = &request.lasso else {
                     bail!("`mantra postre lasso` needs the request's `lasso` section");

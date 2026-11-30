@@ -45,12 +45,34 @@ pub struct BankPins {
     pub approximation: String,
 }
 
-/// One bank axis: a population parameter's chart coordinate.
+/// What a bank axis moves.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AxisKind {
+    /// An individual parameter's population location: what a covariate term moves per subject.
+    #[default]
+    Location,
+    /// A coordinate every subject shares (a fixed effect that is not a location axis, a residual
+    /// parameter, an Omega log-Cholesky entry): moved for all subjects at once.
+    Shared,
+}
+
+impl AxisKind {
+    pub fn is_location(&self) -> bool {
+        *self == AxisKind::Location
+    }
+}
+
+/// One bank axis: a population chart coordinate.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BankAxis {
+    #[serde(default, skip_serializing_if = "AxisKind::is_location")]
+    pub kind: AxisKind,
+    /// The parameter (a shared Omega entry: its coordinate label).
     pub population: String,
-    /// The individual parameter whose population location it is.
+    /// The individual parameter whose population location it is; none for a shared axis.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub individual_parameter: String,
     /// Its random effect; none for a parameter that carries none (a fixed location, proved by
     /// `mantra_model::mu_reference::fixed_location`).
@@ -59,7 +81,8 @@ pub struct BankAxis {
     /// The chart coordinate's label (`log_CL`, ...).
     pub coordinate: String,
     /// The chart the effect enters on, from the mu-reference (`identity`, `log`, `shifted_log`,
-    /// `logit`, `reflected_log`).
+    /// `logit`, `reflected_log`); a shared axis's coordinate chart (`log_cholesky_diagonal`,
+    /// `log_cholesky_lower`, or its domain's).
     pub chart: String,
     /// The base fit's value of the coordinate.
     pub base: f64,
@@ -242,13 +265,17 @@ impl SurfaceBank {
     /// The box a box design places its points on (declared, or resolved from the modes); `None`
     /// for the covariance design.
     pub fn declared_box(&self) -> Option<(Vec<f64>, Vec<f64>)> {
+        // A resolved box (a mode box, or a box with shared axes appended) is the one placed.
+        if let Some(resolved) = &self.design_box {
+            return Some((resolved.lower.clone(), resolved.upper.clone()));
+        }
         match &self.design {
             BankDesign::SobolBox { lower, upper, .. } => Some((lower.clone(), upper.clone())),
             BankDesign::SobolModeBox { .. } => self
                 .design_box
                 .as_ref()
                 .map(|b| (b.lower.clone(), b.upper.clone())),
-            BankDesign::SobolCovariance { .. } => None,
+            BankDesign::SobolCovariance { .. } | BankDesign::ImportanceDraws { .. } => None,
         }
     }
 }
@@ -270,7 +297,11 @@ struct Base {
     free_ids: Vec<String>,
     free_labels: Vec<String>,
     free_coordinates: Vec<f64>,
+    /// Each location axis's position among the free fixed coordinates.
     axis_positions: Vec<usize>,
+    /// The plan's whole population chart (`mantra_fit::geometric_uncertainty::coordinates_of`)
+    /// and each axis's position in it, where the bank has shared axes.
+    chart: Option<(Vec<f64>, Vec<usize>)>,
     axes: Vec<BankAxis>,
     seeds: SubjectModeCache,
     fitted_hash: String,
@@ -281,7 +312,7 @@ fn refuse<T>(message: impl Into<String>) -> Result<T> {
 }
 
 /// The base fit must be a qualified single-level `LaplaceContinuous` fit with no prior.
-fn qualify(fit: &FitResult) -> Result<()> {
+pub(crate) fn qualify(fit: &FitResult) -> Result<()> {
     let mut problems = Vec::new();
     if !fit.converged {
         problems.push("it did not converge".to_string());
@@ -320,7 +351,9 @@ fn qualify(fit: &FitResult) -> Result<()> {
     }
 }
 
-fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
+/// The base fit's plan, refused unless the fit is qualified and the plan single-level with no
+/// mixture or FREM block, with the fitted package's semantic hash.
+pub(crate) fn fitted_plan(inputs: &BankInputs<'_>) -> Result<(ExecutableModelPlan, String)> {
     let fit = inputs.fit;
     qualify(fit)?;
     mantra_fit::uncertainty::validate_fit_structure(
@@ -346,6 +379,78 @@ fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
     if plan.frem().is_some() {
         return refuse("a bank does not read a FREM plan (docs/postre.md section 5)");
     }
+    Ok((plan, fitted_hash))
+}
+
+/// What a location axis is: the individual parameter whose population location `axis` is, its
+/// random effect (none for a fixed location) and the chart the effect enters on.
+pub(crate) fn locate_axis(
+    plan: &ExecutableModelPlan,
+    axis: &str,
+) -> Result<(String, Option<String>, String)> {
+    // A mu-referenced location (`g(theta) + eta`), or a parameter with no random effect that is
+    // `theta` on its chart (`theta`, `theta * F`, `theta + F`).
+    let located: Option<(String, Option<String>, mantra_model::mu_reference::MuChart)> = plan
+        .mu_reference
+        .referenced
+        .iter()
+        .find(|reference| reference.population.0 == *axis)
+        .map(|reference| {
+            (
+                reference.parameter.0.clone(),
+                Some(reference.effect.0.clone()),
+                reference.chart,
+            )
+        })
+        .or_else(|| {
+            plan.model
+                .individual_parameters
+                .iter()
+                .find_map(|individual| {
+                    mantra_model::mu_reference::fixed_location(
+                        &plan.model,
+                        &individual.id,
+                        &Default::default(),
+                    )
+                    .ok()
+                    .filter(|location| location.population.0 == *axis)
+                    .map(|location| (location.parameter.0, None, location.chart))
+                })
+        });
+    let Some((individual_parameter, effect, chart)) = located else {
+        let why = plan
+            .mu_reference
+            .not_referenced
+            .iter()
+            .map(|not| format!("{} ({:?})", not.parameter.0, not.reason))
+            .collect::<Vec<_>>()
+            .join(", ");
+        return refuse(format!(
+            "axis_not_population_location: `{axis}` is not proved the population location \
+             of an individual parameter (mu-referenced, or a parameter with no random effect \
+             that is `theta`, `theta * F` or `theta + F`); parameters not mu-referenced: [{why}]"
+        ));
+    };
+    if plan.relation_of(&SemanticId(axis.to_string())).is_some() {
+        return refuse(format!(
+            "axis_in_relation: `{axis}` is in a parameter relation (issue #98)"
+        ));
+    }
+    let chart = serde_json::to_value(chart)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("kind")
+                .and_then(|k| k.as_str())
+                .map(str::to_owned)
+        })
+        .unwrap_or_default();
+    Ok((individual_parameter, effect, chart))
+}
+
+fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
+    let fit = inputs.fit;
+    let (plan, fitted_hash) = fitted_plan(inputs)?;
     let free_ids: Vec<String> = plan
         .free_fixed_parameter_ids()
         .into_iter()
@@ -356,54 +461,7 @@ fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
     let mut axis_positions = Vec::new();
     let mut axes = Vec::new();
     for axis in &request.bank.axes {
-        // A mu-referenced location (`g(theta) + eta`), or a parameter with no random effect that is
-        // `theta` on its chart (`theta`, `theta * F`, `theta + F`).
-        let located: Option<(String, Option<String>, mantra_model::mu_reference::MuChart)> = plan
-            .mu_reference
-            .referenced
-            .iter()
-            .find(|reference| reference.population.0 == *axis)
-            .map(|reference| {
-                (
-                    reference.parameter.0.clone(),
-                    Some(reference.effect.0.clone()),
-                    reference.chart,
-                )
-            })
-            .or_else(|| {
-                plan.model
-                    .individual_parameters
-                    .iter()
-                    .find_map(|individual| {
-                        mantra_model::mu_reference::fixed_location(
-                            &plan.model,
-                            &individual.id,
-                            &Default::default(),
-                        )
-                        .ok()
-                        .filter(|location| location.population.0 == *axis)
-                        .map(|location| (location.parameter.0, None, location.chart))
-                    })
-            });
-        let Some((individual_parameter, effect, chart)) = located else {
-            let why = plan
-                .mu_reference
-                .not_referenced
-                .iter()
-                .map(|not| format!("{} ({:?})", not.parameter.0, not.reason))
-                .collect::<Vec<_>>()
-                .join(", ");
-            return refuse(format!(
-                "axis_not_population_location: `{axis}` is not proved the population location \
-                 of an individual parameter (mu-referenced, or a parameter with no random effect \
-                 that is `theta`, `theta * F` or `theta + F`); parameters not mu-referenced: [{why}]"
-            ));
-        };
-        if plan.relation_of(&SemanticId(axis.clone())).is_some() {
-            return refuse(format!(
-                "axis_in_relation: `{axis}` is in a parameter relation (issue #98)"
-            ));
-        }
+        let (individual_parameter, effect, chart) = locate_axis(&plan, axis)?;
         let Some(position) = free_ids.iter().position(|id| id == axis) else {
             return refuse(format!(
                 "axis_held: `{axis}` is not a free fixed effect of the base fit"
@@ -411,22 +469,19 @@ fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
         };
         axis_positions.push(position);
         axes.push(BankAxis {
+            kind: AxisKind::Location,
             population: axis.clone(),
             individual_parameter,
             effect,
             coordinate: free_labels[position].clone(),
-            chart: serde_json::to_value(chart)
-                .ok()
-                .and_then(|value| {
-                    value
-                        .get("kind")
-                        .and_then(|k| k.as_str())
-                        .map(str::to_owned)
-                })
-                .unwrap_or_default(),
+            chart,
             base: free_coordinates[position],
         });
     }
+    let chart = match &request.bank.shared {
+        None => None,
+        Some(shared) => Some(shared_axes(&plan, shared, &mut axes)?),
+    };
     let mut seeds = SubjectModeCache::new();
     for subject in &fit.population_evaluation.subjects {
         seeds.record(subject.subject.clone(), subject.eta.clone());
@@ -437,10 +492,134 @@ fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {
         free_labels,
         free_coordinates,
         axis_positions,
+        chart,
         axes,
         seeds,
         fitted_hash,
     })
+}
+
+/// Appends the shared axes to `axes` and returns the plan's whole chart with every axis's
+/// position in it.
+fn shared_axes(
+    plan: &ExecutableModelPlan,
+    shared: &crate::request::SharedAxes,
+    axes: &mut Vec<BankAxis>,
+) -> Result<(Vec<f64>, Vec<usize>)> {
+    let labels = mantra_fit::geometric_uncertainty::coordinate_labels_of(plan)?;
+    let values = mantra_fit::geometric_uncertainty::coordinates_of(plan)?;
+    if labels.len() != values.len() {
+        return refuse(format!(
+            "the plan's chart has {} coordinates and {} labels",
+            values.len(),
+            labels.len()
+        ));
+    }
+    let mut positions = Vec::new();
+    for axis in axes.iter() {
+        let Some(k) = labels.iter().position(|l| *l == axis.coordinate) else {
+            return refuse(format!(
+                "the axis coordinate `{}` is not in the plan's chart {labels:?}",
+                axis.coordinate
+            ));
+        };
+        positions.push(k);
+    }
+    let chosen: Vec<usize> = match &shared.coordinates {
+        crate::request::SharedSelection::All => (0..labels.len())
+            .filter(|k| !positions.contains(k))
+            .collect(),
+        crate::request::SharedSelection::Named { labels: named } => {
+            let mut chosen = Vec::new();
+            for label in named {
+                let Some(k) = labels.iter().position(|l| l == label) else {
+                    return refuse(format!(
+                        "shared_axis_not_in_chart: `{label}` is not a free coordinate of the base \
+                         fit's chart {labels:?}"
+                    ));
+                };
+                if positions.contains(&k) {
+                    return refuse(format!(
+                        "shared_axis_is_location: `{label}` is already a location axis"
+                    ));
+                }
+                chosen.push(k);
+            }
+            chosen
+        }
+    };
+    for label in shared.limits.keys() {
+        if !chosen.iter().any(|&k| labels[k] == *label) {
+            return refuse(format!(
+                "the shared axes declare limits for `{label}`, which is not a shared axis"
+            ));
+        }
+    }
+    let fixed = plan.free_fixed_parameter_ids();
+    let residual = plan.free_residual_parameter_ids();
+    let omega = plan.omega_free_coordinate_entries();
+    for k in chosen {
+        let label = &labels[k];
+        let (population, chart) = if k < fixed.len() {
+            let id = &fixed[k].0;
+            (id.clone(), chart_of_label(label, id))
+        } else if k < fixed.len() + residual.len() {
+            let id = &residual[k - fixed.len()].0;
+            (id.clone(), chart_of_label(label, id))
+        } else if k < fixed.len() + residual.len() + omega.len() {
+            let (a, b) = omega[k - fixed.len() - residual.len()];
+            let chart = if a == b {
+                "log_cholesky_diagonal"
+            } else {
+                "log_cholesky_lower"
+            };
+            (label.clone(), chart.to_string())
+        } else {
+            return refuse(format!(
+                "shared_axis_unsupported: `{label}` is neither a fixed effect, a residual \
+                 parameter nor an Omega entry"
+            ));
+        };
+        axes.push(BankAxis {
+            kind: AxisKind::Shared,
+            population,
+            individual_parameter: String::new(),
+            effect: None,
+            coordinate: label.clone(),
+            chart,
+            base: values[k],
+        });
+        positions.push(k);
+    }
+    Ok((values, positions))
+}
+
+/// The chart a domain's coordinate label names (`log_CL` -> `log`, `CL` -> `identity`).
+fn chart_of_label(label: &str, id: &str) -> String {
+    match label.strip_suffix(id).and_then(|p| p.strip_suffix('_')) {
+        Some(prefix) if !prefix.is_empty() => prefix.to_string(),
+        _ => "identity".into(),
+    }
+}
+
+/// `plan` with the population chart coordinates named in `coordinates` (label, value) moved and
+/// every other coordinate where it is: how a shared axis is written into any plan of the base
+/// fit's chart, a candidate's included (its extra coefficients are further fixed effects).
+pub fn with_chart_coordinates(
+    plan: &ExecutableModelPlan,
+    coordinates: &[(String, f64)],
+) -> Result<ExecutableModelPlan> {
+    let labels = mantra_fit::geometric_uncertainty::coordinate_labels_of(plan)?;
+    let mut values = mantra_fit::geometric_uncertainty::coordinates_of(plan)?;
+    for (label, value) in coordinates {
+        let Some(k) = labels.iter().position(|l| l == label) else {
+            return refuse(format!(
+                "`{label}` is not a coordinate of the plan's chart {labels:?}"
+            ));
+        };
+        values[k] = *value;
+    }
+    mantra_fit::geometric_uncertainty::apply_coordinates_of(plan, &values)
 }
 
 /// The covariance design's scaling: the Cholesky factor of the base fit's coordinate covariance
@@ -492,7 +671,7 @@ fn mode_box(
     let effects: Vec<&str> = base.plan.eta_ids.iter().map(|id| id.0.as_str()).collect();
     let mut lower = Vec::new();
     let mut upper = Vec::new();
-    for axis in &base.axes {
+    for axis in base.axes.iter().filter(|axis| axis.kind.is_location()) {
         // A parameter with no random effect has no modes: its declared half-width about the base.
         let Some(effect) = &axis.effect else {
             let Some(width) = fixed_half_widths.get(&axis.population) else {
@@ -536,6 +715,68 @@ fn mode_box(
         upper.push(hi + margin * width);
     }
     Ok(DesignBox { lower, upper })
+}
+
+/// The shared axes' limits for a box design: declared, or the base value plus and minus the
+/// declared multiple of the base fit's standard error, an Omega diagonal coordinate reaching down
+/// at least as far as the declared share of explained variance takes it.
+fn shared_limits(
+    fit: &FitResult,
+    base: &Base,
+    shared: &crate::request::SharedAxes,
+) -> Result<(Vec<f64>, Vec<f64>)> {
+    let summary = &fit
+        .uncertainty
+        .as_ref()
+        .expect("qualified fit has a report")
+        .coordinate_matrix_summary;
+    let mut lower = Vec::new();
+    let mut upper = Vec::new();
+    for axis in base.axes.iter().filter(|axis| !axis.kind.is_location()) {
+        if let Some([lo, hi]) = shared.limits.get(&axis.coordinate) {
+            if !(*lo < axis.base && axis.base < *hi) {
+                return refuse(format!(
+                    "the shared axis `{}`'s declared limits [{lo}, {hi}] do not contain its base \
+                     value {}",
+                    axis.coordinate, axis.base
+                ));
+            }
+            lower.push(*lo);
+            upper.push(*hi);
+            continue;
+        }
+        let Some(k) = summary
+            .parameters
+            .iter()
+            .position(|label| *label == axis.coordinate)
+        else {
+            return refuse(format!(
+                "the base fit's coordinate covariance has no entry `{}`, so the shared axis needs \
+                 declared limits",
+                axis.coordinate
+            ));
+        };
+        let se = summary
+            .covariance
+            .as_ref()
+            .map(|c| c[k][k].sqrt())
+            .filter(|se| se.is_finite() && *se > 0.0);
+        let Some(se) = se else {
+            return refuse(format!(
+                "the base fit has no positive standard error for `{}`, so the shared axis needs \
+                 declared limits",
+                axis.coordinate
+            ));
+        };
+        let half = shared.standard_errors * se;
+        let mut lo = axis.base - half;
+        if axis.chart == "log_cholesky_diagonal" {
+            lo = lo.min(axis.base + 0.5 * mantra_types::math::ln(1.0 - shared.explained_variance));
+        }
+        lower.push(lo);
+        upper.push(axis.base + half);
+    }
+    Ok((lower, upper))
 }
 
 /// A planned point before it is evaluated.
@@ -623,6 +864,9 @@ fn sobol_points(
                 BankDesign::SobolModeBox { .. } => {
                     return refuse("a mode box is resolved to a box before its points are placed")
                 }
+                BankDesign::ImportanceDraws { .. } => {
+                    return refuse("a draw bank places its draws per subject")
+                }
             };
             let role = role_override.unwrap_or(if scramble < training_scrambles {
                 PointRole::Core
@@ -681,18 +925,28 @@ fn evaluate_point(
         flags: Vec::new(),
         iterations: 0,
     };
-    let mut coordinates = base.free_coordinates.clone();
-    for (axis, position) in base.axis_positions.iter().enumerate() {
-        coordinates[*position] = planned.coordinates[axis];
-    }
-    let evaluation = base
-        .plan
-        .with_free_fixed_coordinates(&coordinates)
-        .and_then(|plan| {
-            let cache = seeded.then_some(&base.seeds);
-            evaluate_population_with_cache(&plan, population, policy, cache)
-                .map(|evaluation| (plan, evaluation))
-        });
+    let moved = match &base.chart {
+        // Shared axes: the whole population chart, every axis written at its position.
+        Some((chart, positions)) => {
+            let mut coordinates = chart.clone();
+            for (axis, position) in positions.iter().enumerate() {
+                coordinates[*position] = planned.coordinates[axis];
+            }
+            mantra_fit::geometric_uncertainty::apply_coordinates_of(&base.plan, &coordinates)
+        }
+        None => {
+            let mut coordinates = base.free_coordinates.clone();
+            for (axis, position) in base.axis_positions.iter().enumerate() {
+                coordinates[*position] = planned.coordinates[axis];
+            }
+            base.plan.with_free_fixed_coordinates(&coordinates)
+        }
+    };
+    let evaluation = moved.and_then(|plan| {
+        let cache = seeded.then_some(&base.seeds);
+        evaluate_population_with_cache(&plan, population, policy, cache)
+            .map(|evaluation| (plan, evaluation))
+    });
     let (plan, evaluation) = match evaluation {
         Ok(pair) => pair,
         Err(error) => {
@@ -819,7 +1073,12 @@ fn canonical_sum(point: &BankPoint, policy: &RuntimePolicy) -> Option<f64> {
 /// Builds a bank (or appends to `inputs.parent`) under `request`.
 pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<SurfaceBank> {
     request.validate()?;
-    request.bank.check_trend()?;
+    if request.bank.is_individual() {
+        return refuse(
+            "an `importance_draws` design is a draw bank \
+             (`mantra_postre::individual::build_individual_bank`)",
+        );
+    }
     let started = std::time::Instant::now();
     let bank_request = &request.bank;
     let base = base(inputs, request)?;
@@ -839,17 +1098,46 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
     };
     let anchor: Vec<f64> = base.axes.iter().map(|axis| axis.base).collect();
     // A mode box resolves to a box once, from the base fit, and places its points as one.
-    let design_box = match &bank_request.design {
+    // A box design's shared axes take the shared rule's limits after the location axes'.
+    let mut design_box = match &bank_request.design {
         BankDesign::SobolModeBox {
             margin,
             fixed_axis_half_widths,
             ..
         } => Some(mode_box(fit, &base, *margin, fixed_axis_half_widths)?),
+        BankDesign::SobolBox { lower, upper, .. } if bank_request.shared.is_some() => {
+            Some(DesignBox {
+                lower: lower.clone(),
+                upper: upper.clone(),
+            })
+        }
         _ => None,
     };
+    if let (Some(shared), Some(resolved)) = (&bank_request.shared, design_box.as_mut()) {
+        let (lower, upper) = shared_limits(fit, &base, shared)?;
+        resolved.lower.extend(lower);
+        resolved.upper.extend(upper);
+    }
+    let dimension = base.axes.len();
+    bank_request.check_trend_over(dimension)?;
+    if let Some(augmentation) = &bank_request.augmentation {
+        if augmentation.points.iter().any(|p| p.len() != dimension) {
+            return refuse(format!(
+                "an augmentation point gives one chart coordinate per axis: {dimension} here \
+                 (location axes, then shared ones)"
+            ));
+        }
+    }
     let placement = match (&bank_request.design, &design_box) {
         (
             BankDesign::SobolModeBox {
+                points_per_scramble,
+                scrambles,
+                diagnostic_scrambles,
+                sequence,
+                ..
+            }
+            | BankDesign::SobolBox {
                 points_per_scramble,
                 scrambles,
                 diagnostic_scrambles,
@@ -870,6 +1158,7 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
     let scaling = match &placement {
         BankDesign::SobolCovariance { .. } => covariance_scaling(fit, &base)?,
         BankDesign::SobolModeBox { .. } => unreachable!("a mode box is placed as a box"),
+        BankDesign::ImportanceDraws { .. } => unreachable!("refused above"),
         BankDesign::SobolBox { lower, upper, .. } => (0..anchor.len())
             .map(|a| {
                 (0..anchor.len())
@@ -1022,10 +1311,24 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
             .zip(base.free_coordinates.iter().copied())
             .collect(),
         limitations: vec![
-            "Omega, Sigma and every fixed effect that is not an axis are held at the base fit at \
-             every point: a candidate's reduced unexplained variability is not represented \
-             (docs/postre.md section 4)."
-                .into(),
+            if base.chart.is_some() {
+                format!(
+                    "Every population coordinate that is not an axis is held at the base fit at \
+                     every point; the shared axes ({}) move for every subject at once and are \
+                     re-estimated beside the covariate effects (docs/postre.md section 4).",
+                    base.axes
+                        .iter()
+                        .filter(|axis| !axis.kind.is_location())
+                        .map(|axis| axis.coordinate.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            } else {
+                "Omega, Sigma and every fixed effect that is not an axis are held at the base fit \
+                 at every point: a candidate's reduced unexplained variability is not represented \
+                 (docs/postre.md section 4)."
+                    .into()
+            },
             format!(
                 "Each subject term is {BANK_APPROXIMATION} at the point; a sum of them is the \
                  base model's Laplace objective with only the axes moved."
@@ -1062,7 +1365,7 @@ pub fn build_bank(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Su
     Ok(bank)
 }
 
-fn totals(bank: &SurfaceBank) -> BankTotals {
+pub(crate) fn totals(bank: &SurfaceBank) -> BankTotals {
     let mut totals = BankTotals {
         points: bank.points.len(),
         ..BankTotals::default()

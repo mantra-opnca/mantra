@@ -1,0 +1,468 @@
+{
+  "$defs": {
+    "AxisKind": {
+      "description": "What a bank axis moves.",
+      "oneOf": [
+        {
+          "const": "location",
+          "description": "An individual parameter's population location: what a covariate term moves per subject.",
+          "type": "string"
+        },
+        {
+          "const": "shared",
+          "description": "A coordinate every subject shares (a fixed effect that is not a location axis, a residual\nparameter, an Omega log-Cholesky entry): moved for all subjects at once.",
+          "type": "string"
+        }
+      ]
+    },
+    "BankAxis": {
+      "additionalProperties": false,
+      "description": "One bank axis: a population chart coordinate.",
+      "properties": {
+        "base": {
+          "description": "The base fit's value of the coordinate.",
+          "format": "double",
+          "type": "number"
+        },
+        "chart": {
+          "description": "The chart the effect enters on, from the mu-reference (`identity`, `log`, `shifted_log`,\n`logit`, `reflected_log`); a shared axis's coordinate chart (`log_cholesky_diagonal`,\n`log_cholesky_lower`, or its domain's).",
+          "type": "string"
+        },
+        "coordinate": {
+          "description": "The chart coordinate's label (`log_CL`, ...).",
+          "type": "string"
+        },
+        "effect": {
+          "description": "Its random effect; none for a parameter that carries none (a fixed location, proved by\n`mantra_model::mu_reference::fixed_location`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "individual_parameter": {
+          "description": "The individual parameter whose population location it is; none for a shared axis.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/AxisKind"
+        },
+        "population": {
+          "description": "The parameter (a shared Omega entry: its coordinate label).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "population",
+        "coordinate",
+        "chart",
+        "base"
+      ],
+      "type": "object"
+    },
+    "BankCost": {
+      "additionalProperties": false,
+      "description": "What building the bank cost. Machine fields, outside the digest.",
+      "properties": {
+        "wall_seconds": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "wall_seconds"
+      ],
+      "type": "object"
+    },
+    "BankPins": {
+      "additionalProperties": false,
+      "description": "What a bank is a bank of.",
+      "properties": {
+        "approximation": {
+          "type": "string"
+        },
+        "design_digest": {
+          "description": "The canonical SHA-256 of the request's bank section, augmentation removed.",
+          "type": "string"
+        },
+        "fit_digest": {
+          "description": "The canonical SHA-256 of the base fit result.",
+          "type": "string"
+        },
+        "fitted_package_semantic_hash": {
+          "description": "The semantic hash of the package with the base fit's estimates written in.",
+          "type": "string"
+        },
+        "population_fingerprint": {
+          "description": "The fingerprint of the compiled population (`mantra_data::scenario_fingerprint`).",
+          "type": "string"
+        },
+        "runtime_policy_digest": {
+          "description": "The canonical SHA-256 of the runtime policy with its thread and lane counts removed,\nwhich never change a value.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fitted_package_semantic_hash",
+        "population_fingerprint",
+        "fit_digest",
+        "runtime_policy_digest",
+        "design_digest",
+        "approximation"
+      ],
+      "type": "object"
+    },
+    "DrawChecks": {
+      "additionalProperties": false,
+      "description": "The base fit read on the bank: the importance estimate against the Laplace objective.",
+      "properties": {
+        "base_estimate": {
+          "description": "`-sum_i ln p_hat_i` at the base fit.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "base_laplace": {
+          "description": "The base fit's Laplace objective, `sum_i laplace_nll_i`.",
+          "format": "double",
+          "type": "number"
+        },
+        "largest_pareto_k": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pareto_k_threshold": {
+          "format": "double",
+          "type": "number"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "smallest_effective_sample_size": {
+          "description": "The smallest effective sample size and the largest Pareto `k` over the subjects there.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "subjects_with_failed_draws": {
+          "description": "Subjects with a failed draw.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "base_laplace",
+        "pareto_k_threshold",
+        "subjects_with_failed_draws",
+        "passed"
+      ],
+      "type": "object"
+    },
+    "ImportanceProposal": {
+      "description": "The proposal's family.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A multivariate Student's t with this many degrees of freedom (more than two, so that it\nhas a covariance to be scaled by).",
+          "properties": {
+            "degrees_of_freedom": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "student_t",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "degrees_of_freedom"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A multivariate normal.",
+          "properties": {
+            "kind": {
+              "const": "normal",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ImportanceSettings": {
+      "additionalProperties": false,
+      "description": "How one subject's integral is sampled.",
+      "properties": {
+        "draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "proposal": {
+          "$ref": "#/$defs/ImportanceProposal"
+        },
+        "proposal_scale": {
+          "description": "A multiplier on the proposal's scale (the Cholesky factor of the covariance it is given).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "draws",
+        "proposal",
+        "proposal_scale"
+      ],
+      "type": "object"
+    },
+    "OmegaLayout": {
+      "additionalProperties": false,
+      "description": "Omega's free log-Cholesky chart over the effects.",
+      "properties": {
+        "base": {
+          "description": "The base fit's coordinates.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "entries": {
+          "description": "The factor entry `(a, b)` each coordinate writes: `exp` of it on the diagonal, itself off.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "labels": {
+          "description": "`omega_log_cholesky_a_b`, in chart order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "labels",
+        "entries",
+        "base"
+      ],
+      "type": "object"
+    },
+    "SubjectDraws": {
+      "additionalProperties": false,
+      "description": "One subject's draws.",
+      "properties": {
+        "covariance": {
+          "description": "The conditional covariance at the mode (the inverse of the production Hessian): the\nproposal's covariance before its scale.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "draws": {
+          "description": "Each draw's individual parameters (chart), in stream order.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "failed": {
+          "description": "Draws whose evaluation failed, by index, with the first reason.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "first_failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "laplace_nll": {
+          "description": "The production Laplace term at the base fit.",
+          "format": "double",
+          "type": "number"
+        },
+        "location": {
+          "description": "The base fit's population location on each effect axis, `mu_i` (chart).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "log_likelihood": {
+          "description": "`ln p(y_i | phi_ik)`; `null` where it is minus infinity (a zero integrand) or failed.",
+          "items": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "log_proposal": {
+          "description": "`ln q_i(phi_ik)`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "mode": {
+          "description": "The base fit's conditional mode, `mu_i + eta_hat_i`: the proposal's centre.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "location",
+        "mode",
+        "covariance",
+        "draws",
+        "log_likelihood",
+        "log_proposal",
+        "laplace_nll"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.postre-draw-bank/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "axes": {
+      "description": "One location axis per random effect, in the plan's effect order (`base`: the population\nlocation).",
+      "items": {
+        "$ref": "#/$defs/BankAxis"
+      },
+      "type": "array"
+    },
+    "checks": {
+      "$ref": "#/$defs/DrawChecks"
+    },
+    "cost": {
+      "$ref": "#/$defs/BankCost",
+      "default": {
+        "wall_seconds": 0.0
+      }
+    },
+    "digest": {
+      "description": "The canonical SHA-256 of this document with `digest` and `cost` removed.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "effects": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "estimand": {
+      "type": "string"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "maturity": {
+      "type": "string"
+    },
+    "omega": {
+      "$ref": "#/$defs/OmegaLayout"
+    },
+    "pins": {
+      "$ref": "#/$defs/BankPins"
+    },
+    "proposal": {
+      "$ref": "#/$defs/ImportanceSettings"
+    },
+    "schema_version": {
+      "const": "mantra.postre-draw-bank/v1alpha1"
+    },
+    "seed": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "subjects": {
+      "items": {
+        "$ref": "#/$defs/SubjectDraws"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "maturity",
+    "estimand",
+    "pins",
+    "axes",
+    "effects",
+    "omega",
+    "proposal",
+    "seed",
+    "subjects",
+    "checks",
+    "limitations"
+  ],
+  "title": "MANTRA PostRe draw bank (research)",
+  "type": "object"
+}

@@ -15,8 +15,10 @@
 //!   within the paired-difference standard error of it.
 //!
 //! Neither change in the recycled objective is a likelihood-ratio test of the exact likelihood,
-//! and no selected structure carries a post-selection p-value; Omega and Sigma are held at the base
-//! fit, as in every recycled objective. A structure whose fit leaves support, or does not reach a
+//! and no selected structure carries a post-selection p-value. A bank's shared axes (Omega's
+//! entries, residual parameters, fixed effects that are not location axes) are free in every fit
+//! beside the coefficients and reported with it, unpenalized by the LASSO; a coordinate that is
+//! not an axis is held at the base fit. A structure whose fit leaves support, or does not reach a
 //! stationary point, is a named failure and is never chosen. Candidates are fitted through
 //! `mantra_exec::map_outer` and read in canonical order, folds likewise, so every report is the
 //! same at every thread count.
@@ -33,7 +35,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::bank::SurfaceBank;
 use crate::candidates::{dictionary, Column, Dictionary, Structure};
-use crate::objective::Recycled;
+use crate::objective::{BankObjective, Recycled};
 use crate::reference::CoefficientScale;
 use crate::request::PostreRequest;
 use crate::select::subject_folds;
@@ -48,9 +50,11 @@ pub const POSTRE_LASSO_SCHEMA: &str = "mantra.postre-lasso/v1alpha1";
 /// point.
 pub const NEWTON_DECREMENT_TOLERANCE: f64 = 1e-6;
 
-const NOTE: &str = "Each change is in 2 x SurfaceRecycledLaplaceContinuous, with Omega and Sigma \
-                    held at the base fit: it is not a likelihood-ratio test of the exact \
-                    likelihood, and no selected structure carries a post-selection p-value.";
+const NOTE: &str =
+    "Each change is in 2 x SurfaceRecycledLaplaceContinuous, with the bank's shared \
+                    axes re-estimated in every fit and every other coordinate held at the base \
+                    fit: it is not a likelihood-ratio test of the exact likelihood, and no \
+                    selected structure carries a post-selection p-value.";
 
 // ---------------------------------------------------------------------------------------------
 // Requests
@@ -195,11 +199,191 @@ impl LassoRequest {
 pub struct Prepared {
     pub digest: String,
     pub dictionary: Dictionary,
-    pub surfaces: Surfaces,
-    pub support: Support,
+    /// The marginal bank's surfaces and their support; a draw bank has none.
+    pub surfaces: Option<Surfaces>,
+    pub support: Option<Support>,
+    /// The number of subjects.
+    pub subjects: usize,
     pub anchor: Vec<f64>,
     pub surface_request: SurfaceRequest,
     pub order: mantra_types::ReductionOrder,
+    /// The coordinates free in every fit after the coefficients, as indices of `axes`: the
+    /// marginal bank's shared axes, or an individual bank's locations, Omega and shared axes.
+    pub shared: Vec<usize>,
+    pub axes: Vec<crate::bank::BankAxis>,
+    /// The individual-likelihood bank the objective is read on, where it is one.
+    pub individual: Option<crate::individual::IndividualBank>,
+}
+
+impl Prepared {
+    /// The objective over `structure` on the bank, every nuisance coordinate free.
+    pub fn objective(&self, structure: &[usize]) -> Box<dyn BankObjective + '_> {
+        self.objective_over(structure, None)
+    }
+
+    /// The same summed over `subjects` (every subject when `None`).
+    pub fn objective_over(
+        &self,
+        structure: &[usize],
+        subjects: Option<Vec<usize>>,
+    ) -> Box<dyn BankObjective + '_> {
+        match &self.individual {
+            Some(bank) => {
+                let objective = crate::individual::IndividualObjective::new(
+                    bank,
+                    &self.dictionary,
+                    structure,
+                    self.order,
+                );
+                Box::new(match subjects {
+                    Some(subjects) => objective.over(subjects),
+                    None => objective,
+                })
+            }
+            None => self.objective_on(
+                self.surfaces.as_ref().expect("a marginal bank's surfaces"),
+                self.support.as_ref().expect("a marginal bank's support"),
+                structure,
+                subjects,
+            ),
+        }
+    }
+
+    /// The marginal bank's objective on other surfaces (a fold's).
+    pub fn objective_on<'a>(
+        &'a self,
+        surfaces: &'a Surfaces,
+        support: &'a Support,
+        structure: &[usize],
+        subjects: Option<Vec<usize>>,
+    ) -> Box<dyn BankObjective + 'a> {
+        let objective = self.recycled_on(surfaces, support, structure);
+        Box::new(match subjects {
+            Some(subjects) => objective.over(subjects),
+            None => objective,
+        })
+    }
+
+    /// The objective's name.
+    pub fn objective_name(&self) -> &'static str {
+        if self.individual.is_some() {
+            crate::DRAW_RECYCLED_OBJECTIVE
+        } else {
+            SURFACE_RECYCLED_OBJECTIVE
+        }
+    }
+
+    /// The marginal bank's recycled objective over `structure`, every shared axis free.
+    pub fn recycled(&self, structure: &[usize]) -> Recycled<'_> {
+        Recycled::new(
+            &self.dictionary,
+            self.surfaces.as_ref().expect("a marginal bank's surfaces"),
+            self.support.as_ref().expect("a marginal bank's support"),
+            &self.anchor,
+            structure,
+            self.order,
+        )
+        .with_shared(self.shared.clone())
+    }
+
+    /// The same on other surfaces (a fold's).
+    pub fn recycled_on<'a>(
+        &'a self,
+        surfaces: &'a Surfaces,
+        support: &'a Support,
+        structure: &[usize],
+    ) -> Recycled<'a> {
+        Recycled::new(
+            &self.dictionary,
+            surfaces,
+            support,
+            &self.anchor,
+            structure,
+            self.order,
+        )
+        .with_shared(self.shared.clone())
+    }
+
+    /// A fit's start on `structure` from `from`'s fit: its coefficients carried, a new column at
+    /// zero, and its shared axes (the anchor's where it has none).
+    pub fn start(&self, from: &[usize], fit: Option<&RecycledFit>, to: &[usize]) -> Vec<f64> {
+        let mut start = match fit {
+            Some(fit) => carry(&self.dictionary, from, &fit.coefficients, to),
+            None => vec![0.0; self.dictionary.columns(to).len()],
+        };
+        match fit.filter(|f| f.shared.len() == self.shared.len()) {
+            Some(fit) => start.extend(fit.shared.iter().map(|v| v.value)),
+            None => start.extend(self.shared.iter().map(|&axis| self.axes[axis].base)),
+        }
+        start
+    }
+
+    /// The shared axes' values in a fit's argument `x` (after its `p` coefficients).
+    pub fn shared_values(&self, x: &[f64], p: usize) -> Vec<SharedValue> {
+        shared_values(&self.axes, &self.shared, &x[p..])
+    }
+}
+
+/// A shared axis's value in a fit on the bank, beside the base fit's.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SharedValue {
+    /// The chart coordinate's label.
+    pub coordinate: String,
+    pub value: f64,
+    /// The base fit's value.
+    pub base: f64,
+    /// The natural value where the chart gives it alone: `exp` of a `log` coordinate, an Omega
+    /// variance `exp(2 c)` from a diagonal log-Cholesky coordinate whose row has no off-diagonal
+    /// entry, and the base fit's likewise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub natural: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub natural_base: Option<f64>,
+}
+
+/// The values `values` of the shared axes `shared` (axis indices) of `axes`.
+pub fn shared_values(
+    axes: &[crate::bank::BankAxis],
+    shared: &[usize],
+    values: &[f64],
+) -> Vec<SharedValue> {
+    // An Omega row with a free off-diagonal entry: its variance is not `exp(2 c)`.
+    let row_of = |label: &str| -> Option<(usize, usize)> {
+        let rest = label.strip_prefix("omega_log_cholesky_")?;
+        let (a, b) = rest.split_once('_')?;
+        Some((a.parse().ok()?, b.parse().ok()?))
+    };
+    let rows_with_lower: Vec<usize> = axes
+        .iter()
+        .filter_map(|axis| row_of(&axis.coordinate))
+        .filter(|(a, b)| a != b)
+        .map(|(a, _)| a)
+        .collect();
+    let natural = |axis: &crate::bank::BankAxis, c: f64| -> Option<f64> {
+        match axis.chart.as_str() {
+            "identity" => Some(c),
+            "log" => Some(mantra_types::math::exp(c)),
+            "log_cholesky_diagonal" => row_of(&axis.coordinate)
+                .filter(|(a, _)| !rows_with_lower.contains(a))
+                .map(|_| mantra_types::math::exp(2.0 * c)),
+            _ => None,
+        }
+    };
+    shared
+        .iter()
+        .zip(values)
+        .map(|(&k, &value)| {
+            let axis = &axes[k];
+            SharedValue {
+                coordinate: axis.coordinate.clone(),
+                value,
+                base: axis.base,
+                natural: natural(axis, value),
+                natural_base: natural(axis, axis.base),
+            }
+        })
+        .collect()
 }
 
 /// Checks the bank's digest and builds the dictionary, the surfaces and their support.
@@ -247,15 +431,94 @@ pub fn prepare(
         threads,
     )?;
     let support = Support::of(bank, &surfaces, &surface_request.support)?;
-    let anchor = bank.axes.iter().map(|axis| axis.base).collect();
+    let anchor: Vec<f64> = bank.axes.iter().map(|axis| axis.base).collect();
+    let shared: Vec<usize> = bank
+        .axes
+        .iter()
+        .enumerate()
+        .filter(|(_, axis)| !axis.kind.is_location())
+        .map(|(k, _)| k)
+        .collect();
     Ok(Prepared {
         digest,
         dictionary,
-        surfaces,
-        support,
+        subjects: surfaces.len(),
+        surfaces: Some(surfaces),
+        support: Some(support),
         anchor,
         surface_request,
         order,
+        shared,
+        axes: bank.axes.clone(),
+        individual: None,
+    })
+}
+
+/// The same for an individual-likelihood bank: its surfaces in unit coordinates, and every
+/// location, Omega's free coordinates and the shared axes free beside the coefficients.
+pub fn prepare_individual(
+    bank: &crate::individual::IndividualBank,
+    model: &ScientificModel,
+    population: &SegmentedPopulation,
+    request: &PostreRequest,
+    command: &str,
+    order: mantra_types::ReductionOrder,
+) -> Result<Prepared> {
+    request.validate()?;
+    let candidates = request.candidates.as_ref().ok_or_else(|| {
+        MantraError::Validation(format!(
+            "`mantra postre {command}` needs the request's `candidates` section"
+        ))
+    })?;
+    let digest = crate::individual::individual_bank_digest(bank)?;
+    if bank.digest.as_deref() != Some(digest.as_str()) {
+        return Err(MantraError::Validation(
+            "the draw bank's digest does not match its content".into(),
+        ));
+    }
+    let dictionary = dictionary(&bank.dictionary_view(), model, population, candidates)?;
+    if dictionary.groups.is_empty() {
+        return Err(MantraError::Validation(format!(
+            "no candidate group joined the dictionary: {:?}",
+            dictionary.refused
+        )));
+    }
+    let mut axes: Vec<crate::bank::BankAxis> = bank.axes.clone();
+    for ((label, &(a, b)), &base) in bank
+        .omega
+        .labels
+        .iter()
+        .zip(&bank.omega.entries)
+        .zip(&bank.omega.base)
+    {
+        axes.push(crate::bank::BankAxis {
+            kind: crate::bank::AxisKind::Shared,
+            population: label.clone(),
+            individual_parameter: String::new(),
+            effect: None,
+            coordinate: label.clone(),
+            chart: if a == b {
+                "log_cholesky_diagonal".into()
+            } else {
+                "log_cholesky_lower".into()
+            },
+            base,
+        });
+    }
+    let surface_request: SurfaceRequest = serde_json::from_value(serde_json::json!({}))
+        .map_err(|e| MantraError::Serialization(e.to_string()))?;
+    Ok(Prepared {
+        digest,
+        dictionary,
+        surfaces: None,
+        support: None,
+        subjects: bank.subjects.len(),
+        anchor: Vec::new(),
+        surface_request,
+        order,
+        shared: (0..axes.len()).collect(),
+        axes,
+        individual: Some(bank.clone()),
     })
 }
 
@@ -264,18 +527,21 @@ pub fn prepare(
 #[serde(deny_unknown_fields)]
 pub struct RecycledFit {
     pub coefficients: Vec<f64>,
-    /// `SurfaceRecycledLaplaceContinuous` at the coefficients.
+    /// The recycled objective at the coefficients and shared axes.
     pub value: f64,
+    /// The bank's shared axes re-estimated with the coefficients.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shared: Vec<SharedValue>,
     /// The trust region's stop, and the Newton decrement where it named another stop than
     /// convergence.
     pub stop: String,
 }
 
-struct Plain<'a, 'b> {
-    recycled: &'a Recycled<'b>,
+struct Plain<'a> {
+    recycled: &'a dyn BankObjective,
 }
 
-impl ManifoldObjective for Plain<'_, '_> {
+impl ManifoldObjective for Plain<'_> {
     fn evaluate(&mut self, beta: &[f64]) -> Result<ObjectiveEvaluation> {
         Ok(match self.recycled.evaluate(beta) {
             Ok(e) => ObjectiveEvaluation {
@@ -309,10 +575,12 @@ pub(crate) fn newton_decrement(gradient: &[f64], hessian: &[Vec<f64>]) -> Option
 }
 
 /// Fits a structure's coefficients from `start`; an error names why there is no fit.
+/// `prepared` names the nuisance coordinates the fit reports.
 pub fn fit_structure(
-    recycled: &Recycled<'_>,
+    recycled: &dyn BankObjective,
     start: &[f64],
     max_iterations: usize,
+    prepared: Option<&Prepared>,
 ) -> std::result::Result<RecycledFit, String> {
     let p = recycled.dimension();
     if p == 0 {
@@ -320,6 +588,7 @@ pub fn fit_structure(
             Ok(e) => Ok(RecycledFit {
                 coefficients: Vec::new(),
                 value: e.value,
+                shared: Vec::new(),
                 stop: "no coefficient".into(),
             }),
             Err(exit) => Err(format!(
@@ -365,9 +634,13 @@ pub fn fit_structure(
             }
         }
     };
+    let k = recycled.coefficients();
     Ok(RecycledFit {
-        coefficients: result.natural,
+        coefficients: result.natural[..k].to_vec(),
         value: at.value,
+        shared: prepared.map_or_else(Vec::new, |prepared| {
+            prepared.shared_values(&result.natural, k)
+        }),
         stop,
     })
 }
@@ -479,19 +752,9 @@ pub fn stepwise(
     let dictionary = &prepared.dictionary;
     let mut cache: std::collections::BTreeMap<Structure, std::result::Result<RecycledFit, String>> =
         std::collections::BTreeMap::new();
-    let recycled = |structure: &[usize]| {
-        Recycled::new(
-            dictionary,
-            &prepared.surfaces,
-            &prepared.support,
-            &prepared.anchor,
-            structure,
-            prepared.order,
-        )
-    };
-    // Fits the structures not yet fitted, each from `from`'s coefficients, in parallel.
+    // Fits the structures not yet fitted, each from `from`'s fit, in parallel.
     let fit_all = |from: &[usize],
-                   beta: &[f64],
+                   from_fit: Option<&RecycledFit>,
                    structures: &[Structure],
                    cache: &mut std::collections::BTreeMap<
         Structure,
@@ -504,8 +767,13 @@ pub fn stepwise(
             .collect();
         let fits =
             mantra_exec::map_outer(mantra_exec::Axis::Candidate, threads, todo.len(), |k| {
-                let start = carry(dictionary, from, beta, todo[k]);
-                fit_structure(&recycled(todo[k]), &start, request.max_iterations)
+                let start = prepared.start(from, from_fit, todo[k]);
+                fit_structure(
+                    prepared.objective(todo[k]).as_ref(),
+                    &start,
+                    request.max_iterations,
+                    Some(prepared),
+                )
             })?;
         for (structure, fit) in todo.into_iter().zip(fits) {
             cache.insert(structure.clone(), fit);
@@ -513,7 +781,7 @@ pub fn stepwise(
         Ok(())
     };
     let mut current = dictionary.forced_only();
-    fit_all(&current, &[], &[current.clone()], &mut cache)?;
+    fit_all(&current, None, &[current.clone()], &mut cache)?;
     let mut steps = Vec::new();
     let label = |structure: &[usize]| dictionary.label(structure);
     let change = |g: usize, level: usize| {
@@ -551,7 +819,7 @@ pub fn stepwise(
                 break;
             }
             let structures: Vec<Structure> = tried.iter().map(|t| t.2.clone()).collect();
-            fit_all(&current, &at.coefficients, &structures, &mut cache)?;
+            fit_all(&current, Some(&at), &structures, &mut cache)?;
             let mut candidates = Vec::new();
             let mut best: Option<(f64, usize)> = None;
             for (k, (g, level, next)) in tried.iter().enumerate() {
@@ -608,7 +876,7 @@ pub fn stepwise(
                 break;
             }
             let structures: Vec<Structure> = tried.iter().map(|t| t.1.clone()).collect();
-            fit_all(&current, &at.coefficients, &structures, &mut cache)?;
+            fit_all(&current, Some(&at), &structures, &mut cache)?;
             let mut candidates = Vec::new();
             let mut best: Option<(f64, usize)> = None;
             for (k, (g, next)) in tried.iter().enumerate() {
@@ -656,7 +924,7 @@ pub fn stepwise(
         schema_version: POSTRE_STEPWISE_SCHEMA.into(),
         maturity: MATURITY.into(),
         bank_digest: prepared.digest.clone(),
-        objective: SURFACE_RECYCLED_OBJECTIVE.into(),
+        objective: prepared.objective_name().into(),
         request: request.clone(),
         steps,
         selected: failure.is_none().then(|| label(&current)),
@@ -688,10 +956,13 @@ pub struct LassoPoint {
     /// The coefficients of the full structure's columns (zero where a group is out).
     pub coefficients: Vec<f64>,
     pub active_groups: Vec<String>,
-    /// `SurfaceRecycledLaplaceContinuous` and the penalty there.
+    /// The recycled objective and the penalty there.
     pub value: f64,
     pub penalty: f64,
     pub iterations: usize,
+    /// The bank's shared axes, unpenalized, re-estimated with the coefficients.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shared: Vec<SharedValue>,
 }
 
 /// One penalty of the path: the solution on every subject, and its cross-validated score.
@@ -781,6 +1052,17 @@ impl Penalty {
             block_group,
             weights,
         }
+    }
+
+    /// Coordinates `from..from + count` added as unpenalized single-coordinate blocks (the shared
+    /// axes), outside every group.
+    fn with_free(mut self, from: usize, count: usize) -> Self {
+        for k in from..from + count {
+            self.blocks.push(vec![k]);
+            self.block_group.push(usize::MAX);
+            self.weights.push(0.0);
+        }
+        self
     }
 
     fn value(&self, lambda: f64, gamma: &[f64]) -> f64 {
@@ -900,7 +1182,7 @@ type PenalizedFit = (Vec<f64>, f64, f64, usize);
 
 /// The penalized fit at `lambda` from `start` (coefficients `beta`).
 fn penalized_fit(
-    recycled: &Recycled<'_>,
+    recycled: &dyn BankObjective,
     units: &[f64],
     penalty: &Penalty,
     lambda: f64,
@@ -981,13 +1263,14 @@ fn penalized_fit(
 /// A path over `lambdas` with warm starts; an entry is the fit or why there is none (a failed
 /// penalty restarts the next from the last fit).
 fn path(
-    recycled: &Recycled<'_>,
+    recycled: &dyn BankObjective,
     units: &[f64],
     penalty: &Penalty,
     lambdas: &[f64],
     max_iterations: usize,
+    start: &[f64],
 ) -> Vec<std::result::Result<PenalizedFit, String>> {
-    let mut start = vec![0.0; units.len()];
+    let mut start = start.to_vec();
     lambdas
         .iter()
         .map(|&lambda| {
@@ -1027,25 +1310,24 @@ pub fn lasso(
     let dictionary = &prepared.dictionary;
     let full = dictionary.full();
     let columns = dictionary.columns(&full);
-    let recycled_full = Recycled::new(
-        dictionary,
-        &prepared.surfaces,
-        &prepared.support,
-        &prepared.anchor,
-        &full,
-        prepared.order,
-    );
-    let units = request.coefficient_scale.units(&recycled_full)?;
-    let penalty = Penalty::new(dictionary, &columns);
+    let recycled_full = prepared.objective(&full);
+    let recycled_full = recycled_full.as_ref();
     let p = columns.len();
+    let free = recycled_full.dimension() - p;
+    let mut units = request
+        .coefficient_scale
+        .units_of(recycled_full.dictionary(), recycled_full.columns())?;
+    units.extend(std::iter::repeat_n(1.0, free));
+    let penalty = Penalty::new(dictionary, &columns).with_free(p, free);
+    let zero_start = prepared.start(&full, None, &full);
     // The smallest penalty that keeps every penalized group out, at the fit of the forced groups
     // alone (a penalty no smaller than the gradient can be).
     let forced_fit = penalized_fit(
-        &recycled_full,
+        recycled_full,
         &units,
         &penalty,
         f64::MAX / 4.0,
-        &vec![0.0; p],
+        &zero_start,
         request.max_iterations,
     )
     .map_err(|why| MantraError::Numerical(format!("the forced groups have no fit: {why}")))?;
@@ -1075,20 +1357,21 @@ pub fn lasso(
             .blocks
             .iter()
             .zip(&penalty.block_group)
-            .filter(|(block, _)| block.iter().any(|&k| beta[k] != 0.0))
+            .filter(|(block, &g)| g != usize::MAX && block.iter().any(|&k| beta[k] != 0.0))
             .map(|(_, &g)| dictionary.groups[g].id.clone())
             .collect()
     };
     let on_all = path(
-        &recycled_full,
+        recycled_full,
         &units,
         &penalty,
         &lambdas,
         request.max_iterations,
+        &zero_start,
     );
     // Cross-validation: each fold's surfaces tuned on its training subjects, the path refitted
     // there, each held-out subject scored at its own mapped location.
-    let subjects = prepared.surfaces.len();
+    let subjects = prepared.subjects;
     let folds = subject_folds(subjects, request.folds, request.fold_seed);
     let per_fold = mantra_exec::map_outer(
         mantra_exec::Axis::Candidate,
@@ -1097,47 +1380,50 @@ pub fn lasso(
         |f| -> Result<Vec<Vec<std::result::Result<f64, String>>>> {
             let held = &folds[f];
             let training: Vec<usize> = (0..subjects).filter(|i| !held.contains(i)).collect();
-            let surfaces = tuned_surfaces(
-                bank,
-                prepared.surface_request.primary,
-                &prepared.surface_request,
-                Some(&training),
-                threads,
-            )?;
-            let support = Support::of(bank, &surfaces, &prepared.surface_request.support)?;
-            let recycled = Recycled::new(
-                dictionary,
-                &surfaces,
-                &support,
-                &prepared.anchor,
-                &full,
-                prepared.order,
-            )
-            .over(training);
+            // A marginal bank's fold refits its surfaces on the training subjects; a draw bank's
+            // subject terms read only their own draws.
+            let fold = match prepared.individual {
+                Some(_) => None,
+                None => {
+                    let surfaces = tuned_surfaces(
+                        bank,
+                        prepared.surface_request.primary,
+                        &prepared.surface_request,
+                        Some(&training),
+                        threads,
+                    )?;
+                    let support = Support::of(bank, &surfaces, &prepared.surface_request.support)?;
+                    Some((surfaces, support))
+                }
+            };
+            let (scorer, recycled) = match &fold {
+                Some((surfaces, support)) => (
+                    prepared.objective_on(surfaces, support, &full, None),
+                    prepared.objective_on(surfaces, support, &full, Some(training)),
+                ),
+                None => (
+                    prepared.objective_over(&full, None),
+                    prepared.objective_over(&full, Some(training)),
+                ),
+            };
             let fits = path(
-                &recycled,
+                recycled.as_ref(),
                 &units,
                 &penalty,
                 &lambdas,
                 request.max_iterations,
+                &zero_start,
             );
             Ok(fits
                 .iter()
                 .map(|fit| {
                     held.iter()
                         .map(|&i| {
-                            let beta = &fit.as_ref().map_err(|why| format!("fold {f}: {why}"))?.0;
+                            let x = &fit.as_ref().map_err(|why| format!("fold {f}: {why}"))?.0;
                             // The marginal value for a subject averaged over nodes.
-                            crate::projection::held_out_value(
-                                dictionary,
-                                &surfaces,
-                                &support,
-                                &prepared.anchor,
-                                &columns,
-                                beta,
-                                i,
-                            )
-                            .ok_or_else(|| format!("fold {f}: subject {i} outside support"))
+                            scorer
+                                .held_out(x, i)
+                                .ok_or_else(|| format!("fold {f}: subject {i} outside support"))
                         })
                         .collect()
                 })
@@ -1195,14 +1481,15 @@ pub fn lasso(
     let path_entries: Vec<LassoPathEntry> = (0..n)
         .map(|l| {
             let (point, failure) = match &on_all[l] {
-                Ok((beta, value, pen, iterations)) => (
+                Ok((x, value, pen, iterations)) => (
                     Some(LassoPoint {
                         lambda: lambdas[l],
-                        coefficients: beta.clone(),
-                        active_groups: group_ids(beta),
+                        coefficients: x[..p].to_vec(),
+                        active_groups: group_ids(x),
                         value: *value,
                         penalty: *pen,
                         iterations: *iterations,
+                        shared: prepared.shared_values(x, p),
                     }),
                     None,
                 ),
@@ -1251,15 +1538,15 @@ pub fn lasso(
         schema_version: POSTRE_LASSO_SCHEMA.into(),
         maturity: MATURITY.into(),
         bank_digest: prepared.digest.clone(),
-        objective: SURFACE_RECYCLED_OBJECTIVE.into(),
+        objective: prepared.objective_name().into(),
         request: request.clone(),
         coefficient_labels: coefficient_labels(dictionary, &columns),
-        units,
+        units: units[..p].to_vec(),
         unpenalized: penalty
             .block_group
             .iter()
             .zip(&penalty.weights)
-            .filter(|(_, w)| **w == 0.0)
+            .filter(|(&g, w)| **w == 0.0 && g != usize::MAX)
             .map(|(&g, _)| dictionary.groups[g].id.clone())
             .collect(),
         lambda_max,
@@ -1270,7 +1557,8 @@ pub fn lasso(
         selected_groups,
         selected,
         failure,
-        note: "The penalty is on the recycled objective, Omega and Sigma held at the base fit; \
+        note: "The penalty is on the recycled objective, the shared axes unpenalized and every \
+               other coordinate held at the base fit; \
                the selected groups carry no post-selection p-value, and the LASSO's coefficients \
                are shrunk: refit the selected structure for its estimates."
             .into(),

@@ -827,6 +827,42 @@
       ],
       "type": "object"
     },
+    "ReferenceGate": {
+      "additionalProperties": false,
+      "description": "The reference gate: the base structure's held-out score against the fold-refitted\nreference's, by their paired difference.",
+      "properties": {
+        "base_score": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "margin": {
+          "description": "`max(se_d, cv_tolerance)`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "passed": {
+          "description": "The reference's held-out score is below the base's by more than the margin. Where it is\nnot (or a score is missing), the base structure is selected.",
+          "type": "boolean"
+        },
+        "reference_score": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "passed"
+      ],
+      "type": "object"
+    },
     "ReferenceHeldOut": {
       "additionalProperties": false,
       "description": "The reference refitted on each fold's training subjects (the full structure under the\nreference's own Gaussian prior scale), scored on the held-out subjects.",
@@ -920,6 +956,17 @@
         },
         "note": {
           "type": "string"
+        },
+        "reference_gate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferenceGate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the reference predicts better than the base structure, which projection onto it\npresumes; absent where the request declares no gate."
         },
         "reference_held_out": {
           "$ref": "#/$defs/ReferenceHeldOut",

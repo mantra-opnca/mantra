@@ -252,8 +252,8 @@ fn a_covariate_on_a_fixed_location_recycles_its_exact_objective() {
     let structure = prepared.dictionary.full();
     let recycled = mantra_postre::objective::Recycled::new(
         &prepared.dictionary,
-        &prepared.surfaces,
-        &prepared.support,
+        prepared.surfaces.as_ref().unwrap(),
+        prepared.support.as_ref().unwrap(),
         &prepared.anchor,
         &structure,
         prepared.order,

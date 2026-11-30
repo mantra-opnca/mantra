@@ -1549,13 +1549,16 @@ pmx-coveval-commutability:
     python3 validation/scripts/pmx_coveval_commutability.py .
     python3 validation/scripts/render_pmx_coveval.py .
 
-# Issue #318, Stage 9 (on demand, about ten hours): the stratified PMX-CovEval run the owner chose after the
-# pilot (docs/postre.md section 11): eleven scenarios through PostRe's arm Gs, EBE regression, the score
-# screen and stepwise fitting, scored beside upstream's withdrawn COSSAC and covSAMBA results. Writes
+# Issue #318, Stage 9 (on demand, many hours, dominated by the direct SCM on the pooled scenarios): the
+# stratified PMX-CovEval run (docs/postre.md section 11). Eleven scenarios through the draw bank's recycled
+# stepwise and LASSO (section 5b; the primary comparison is recycled stepwise against the direct SCM on the
+# same dictionary and thresholds), EBE regression and the score screen, scored beside upstream's withdrawn
+# COSSAC and covSAMBA results. The marginal bank's projection arm is not run (`--arms` empty): on these
+# scenarios its reference predicted worse than the base model (#318, 2026-11-29). Writes
 # validation/pmx_coveval/reports/stratified.json; needs a current release binary.
 pmx-coveval-stratified:
     python3 validation/scripts/fetch_pmx_coveval.py .
-    python3 validation/scripts/pmx_coveval_run.py . --scm --report stratified --scenarios \
+    python3 validation/scripts/pmx_coveval_run.py . --scm --draws --arms --report stratified --scenarios \
         strm_2_statm_2_covm_2_clint_phase1_covs_unchanged \
         strm_2_statm_2_covm_3_clint_phase1_covs_unchanged \
         strm_2_statm_2_covm_4_clint_phase1_covs_unchanged \

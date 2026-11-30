@@ -70,19 +70,27 @@ impl CoefficientScale {
     /// Each coefficient's unit `u_k`: its prior applies to `beta_k u_k`. One, or the standard
     /// deviation of its column over every subject of the dictionary, in bank order.
     pub fn units(&self, recycled: &Recycled<'_>) -> Result<Vec<f64>> {
-        recycled
-            .columns
+        self.units_of(recycled.dictionary, &recycled.columns)
+    }
+
+    /// [`Self::units`] of `columns` of `dictionary`.
+    pub fn units_of(
+        &self,
+        dictionary: &crate::candidates::Dictionary,
+        columns: &[crate::candidates::Column],
+    ) -> Result<Vec<f64>> {
+        columns
             .iter()
             .map(|c| {
                 if self.is_per_unit() {
                     return Ok(1.0);
                 }
                 // Over the subjects that have the covariate (not imputed, not marginalized).
-                let values: Vec<f64> = recycled.dictionary.groups[c.group].forms[c.form]
+                let values: Vec<f64> = dictionary.groups[c.group].forms[c.form]
                     .columns
                     .iter()
                     .enumerate()
-                    .filter(|(i, _)| recycled.dictionary.observed(c.group, *i))
+                    .filter(|(i, _)| dictionary.observed(c.group, *i))
                     .map(|(_, subject)| subject[c.function])
                     .collect();
                 let n = values.len() as f64;
@@ -93,7 +101,7 @@ impl CoefficientScale {
                 if sd.is_finite() && sd > 0.0 {
                     Ok(sd)
                 } else {
-                    let group = &recycled.dictionary.groups[c.group];
+                    let group = &dictionary.groups[c.group];
                     Err(MantraError::Validation(format!(
                         "{}: the column {} has no spread over the subjects, so a prior per its \
                          standard deviation has no unit",

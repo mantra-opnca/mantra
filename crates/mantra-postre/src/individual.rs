@@ -1,0 +1,1085 @@
+//! The draw bank (`mantra.postre-draw-bank/v1alpha1`, `docs/postre.md` section 5b) and the
+//! importance-reweighted objective read on it.
+//!
+//! The marginal bank holds each subject's Laplace term at points of the population locations,
+//! Omega held, so a covariate's effect on Omega cannot show. This bank holds what every
+//! population parameter acts through, as sampling importance resampling holds a fit's objective at
+//! draws instead of refitting (SIR), and as Monte Carlo mapped power reuses each subject's term
+//! instead of re-estimating (MCMP). Per subject `i` it keeps `K` draws `phi_ik` of its individual
+//! parameters from a proposal `q_i` (MANTRA's `ProposalSampler`: a Student's t or normal at the
+//! base fit's conditional mode with its conditional covariance), each with the exact observation
+//! term `l_ik = ln p(y_i | phi_ik)` (`observation_nll_at_eta`, no mode search) and `ln q_i`.
+//!
+//! At any coefficients `beta`, locations `theta` and Omega (its free log-Cholesky coordinates) a
+//! subject's marginal likelihood is the importance estimate on the same draws,
+//!
+//! `p_hat_i = (1/K) sum_k exp(l_ik - ln q_ik) N(phi_ik; mu_i(theta, beta), Omega)`,
+//!
+//! and the objective is `-sum_i ln p_hat_i`, `ImportanceRecycledMarginalContinuous`: an estimate
+//! of the exact marginal likelihood, never `LaplaceContinuous`. Every candidate reads the same
+//! draws (common random numbers), so Monte Carlo error largely cancels in a difference between
+//! candidates. The value, gradient and Hessian in `x = [beta; theta; Omega]` are closed form: the
+//! normalized weights' moments of the Gaussian log density's derivatives. Where a candidate moves
+//! a subject's prior away from what its proposal covers, the subject's Pareto `k` or effective
+//! sample size says so, and the subject leaves support: the remedy is drawing again from the
+//! selected model. Fixed effects without a random effect and residual parameters are held at the
+//! base fit.
+//!
+//! A draw whose evaluation failed has an unknown weight: its subject has no term (never a draw
+//! dropped from its denominator). A draw whose observation term is infinite has weight zero and
+//! stays in the denominator. Draws are keyed `(seed, run, subject)`, subjects summed by
+//! `Accumulator` in bank order: every report is the same at every thread count.
+
+use mantra_data::{canonical_hash, scenario_fingerprint, SubjectEvents};
+use mantra_engine::importance_sampling::{
+    pareto_k_hat, pareto_k_threshold, ImportanceKey, ImportanceProposal, ImportanceSettings,
+    ProposalSampler,
+};
+use mantra_exec::reduce::Accumulator;
+use mantra_types::{math, MantraError, Result, SubjectId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::bank::{
+    fitted_plan, locate_axis, AxisKind, BankAxis, BankCost, BankInputs, BankPins, SurfaceBank,
+};
+use crate::candidates::{Column, Dictionary};
+use crate::objective::{RecycledEvaluation, SupportExit};
+use crate::request::{BankDesign, PostreRequest};
+use crate::MATURITY;
+
+pub const POSTRE_DRAW_BANK_SCHEMA: &str = "mantra.postre-draw-bank/v1alpha1";
+
+/// What the bank's draws estimate.
+pub const DRAW_BANK_ESTIMAND: &str = "the exact marginal likelihood, by importance sampling";
+
+/// The stream name of the bank's draws.
+const DRAW_RUN: &str = "postre/draw-bank";
+
+/// One subject's draws.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectDraws {
+    pub subject: String,
+    /// The base fit's population location on each effect axis, `mu_i` (chart).
+    pub location: Vec<f64>,
+    /// The base fit's conditional mode, `mu_i + eta_hat_i`: the proposal's centre.
+    pub mode: Vec<f64>,
+    /// The conditional covariance at the mode (the inverse of the production Hessian): the
+    /// proposal's covariance before its scale.
+    pub covariance: Vec<Vec<f64>>,
+    /// Each draw's individual parameters (chart), in stream order.
+    pub draws: Vec<Vec<f64>>,
+    /// `ln p(y_i | phi_ik)`; `null` where it is minus infinity (a zero integrand) or failed.
+    pub log_likelihood: Vec<Option<f64>>,
+    /// `ln q_i(phi_ik)`.
+    pub log_proposal: Vec<f64>,
+    /// Draws whose evaluation failed, by index, with the first reason.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failed: Vec<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_failure: Option<String>,
+    /// The production Laplace term at the base fit.
+    pub laplace_nll: f64,
+}
+
+/// Omega's free log-Cholesky chart over the effects.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OmegaLayout {
+    /// `omega_log_cholesky_a_b`, in chart order.
+    pub labels: Vec<String>,
+    /// The factor entry `(a, b)` each coordinate writes: `exp` of it on the diagonal, itself off.
+    pub entries: Vec<(usize, usize)>,
+    /// The base fit's coordinates.
+    pub base: Vec<f64>,
+}
+
+impl OmegaLayout {
+    /// The factor `L` at `coordinates`.
+    pub fn lower(&self, q: usize, coordinates: &[f64]) -> Vec<Vec<f64>> {
+        let mut lower = vec![vec![0.0; q]; q];
+        for (&(a, b), &c) in self.entries.iter().zip(coordinates) {
+            lower[a][b] = if a == b { math::exp(c) } else { c };
+        }
+        lower
+    }
+}
+
+/// The base fit read on the bank: the importance estimate against the Laplace objective.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DrawChecks {
+    /// `-sum_i ln p_hat_i` at the base fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_estimate: Option<f64>,
+    /// The base fit's Laplace objective, `sum_i laplace_nll_i`.
+    pub base_laplace: f64,
+    /// The smallest effective sample size and the largest Pareto `k` over the subjects there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub smallest_effective_sample_size: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub largest_pareto_k: Option<f64>,
+    pub pareto_k_threshold: f64,
+    /// Subjects with a failed draw.
+    pub subjects_with_failed_draws: usize,
+    pub passed: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub problems: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct IndividualBank {
+    pub schema_version: String,
+    pub maturity: String,
+    pub estimand: String,
+    pub pins: BankPins,
+    /// One location axis per random effect, in the plan's effect order (`base`: the population
+    /// location).
+    pub axes: Vec<BankAxis>,
+    pub effects: Vec<String>,
+    pub omega: OmegaLayout,
+    pub proposal: ImportanceSettings,
+    pub seed: u64,
+    pub subjects: Vec<SubjectDraws>,
+    pub checks: DrawChecks,
+    pub limitations: Vec<String>,
+    /// The canonical SHA-256 of this document with `digest` and `cost` removed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub digest: Option<String>,
+    #[serde(default)]
+    pub cost: BankCost,
+}
+
+/// The canonical digest of a draw bank: the document with `digest` and `cost` removed.
+pub fn individual_bank_digest(bank: &IndividualBank) -> Result<String> {
+    let mut stripped = bank.clone();
+    stripped.digest = None;
+    stripped.cost = BankCost::default();
+    canonical_hash(&stripped)
+}
+
+fn refuse<T>(message: impl Into<String>) -> Result<T> {
+    Err(MantraError::Validation(message.into()))
+}
+
+impl IndividualBank {
+    pub fn effect_count(&self) -> usize {
+        self.effects.len()
+    }
+
+    /// The view the candidate dictionary reads: the axes and subjects, no points.
+    pub fn dictionary_view(&self) -> SurfaceBank {
+        SurfaceBank {
+            schema_version: crate::bank::POSTRE_BANK_SCHEMA.into(),
+            maturity: MATURITY.into(),
+            pins: self.pins.clone(),
+            axes: self.axes.clone(),
+            held_fixed_coordinates: Vec::new(),
+            limitations: self.limitations.clone(),
+            subjects: self.subjects.iter().map(|s| s.subject.clone()).collect(),
+            record_states: Default::default(),
+            design: BankDesign::SobolBox {
+                points_per_scramble: 1,
+                scrambles: 1,
+                diagnostic_scrambles: 0,
+                lower: vec![-1.0; self.axes.len()],
+                upper: vec![1.0; self.axes.len()],
+                sequence: Default::default(),
+            },
+            seed: self.seed,
+            scaling: Vec::new(),
+            design_box: None,
+            parent: None,
+            points: Vec::new(),
+            totals: Default::default(),
+            checks: crate::bank::BankChecks {
+                fit_objective: self.checks.base_laplace,
+                anchor_objective: None,
+                anchor_difference: None,
+                anchor_tolerance: 0.0,
+                reconciliation_max_relative: None,
+                reconciliation_tolerance: 0.0,
+                cold_start: None,
+                passed: self.checks.passed,
+                problems: Vec::new(),
+            },
+            digest: None,
+            cost: BankCost::default(),
+        }
+    }
+}
+
+/// Builds a draw bank under `request` (an `importance_draws` design).
+pub fn build_individual_bank(
+    inputs: &BankInputs<'_>,
+    request: &PostreRequest,
+) -> Result<IndividualBank> {
+    request.validate()?;
+    let BankDesign::ImportanceDraws {
+        draws,
+        proposal,
+        proposal_scale,
+    } = request.bank.design
+    else {
+        return refuse("a draw bank needs an `importance_draws` design");
+    };
+    if inputs.parent.is_some() || request.bank.augmentation.is_some() {
+        return refuse("a draw bank is drawn whole; it takes no parent or augmentation");
+    }
+    if request.bank.shared.is_some() {
+        return refuse(
+            "a draw bank holds fixed effects without a random effect and residual parameters at \
+             the base fit; it has no shared axes",
+        );
+    }
+    let settings = ImportanceSettings {
+        draws,
+        proposal,
+        proposal_scale,
+    };
+    settings.validate()?;
+    let started = std::time::Instant::now();
+    let fit = inputs.fit;
+    let (plan, fitted_hash) = fitted_plan(inputs)?;
+    if !plan.free_omega_held_cells().is_empty() {
+        return refuse("a draw bank reads Omega on its free log-Cholesky chart with no held cell");
+    }
+    let effects: Vec<String> = plan.eta_ids.iter().map(|id| id.0.clone()).collect();
+    let q = effects.len();
+    if plan.omega_free_dimension() != q {
+        return refuse(format!(
+            "a draw bank estimates every effect's variance: {} of the {q} effects are free in \
+             Omega (a held, replicated or related effect is refused)",
+            plan.omega_free_dimension()
+        ));
+    }
+    // One location axis per effect, in the plan's effect order.
+    let free_labels = plan.free_fixed_coordinate_labels();
+    let free_ids: Vec<String> = plan
+        .free_fixed_parameter_ids()
+        .into_iter()
+        .map(|id| id.0)
+        .collect();
+    let free_values = plan.free_fixed_coordinates();
+    let mut by_effect: Vec<Option<BankAxis>> = vec![None; q];
+    for axis in &request.bank.axes {
+        let (individual_parameter, effect, chart) = locate_axis(&plan, axis)?;
+        let Some(effect) = effect else {
+            return refuse(format!(
+                "a draw bank's axes are the locations of random effects; `{axis}` carries none"
+            ));
+        };
+        let k = effects
+            .iter()
+            .position(|e| *e == effect)
+            .expect("plan effect");
+        let Some(position) = free_ids.iter().position(|id| id == axis) else {
+            return refuse(format!("axis_held: `{axis}` is not a free fixed effect"));
+        };
+        if by_effect[k].is_some() {
+            return refuse(format!("effect `{effect}` has two location axes"));
+        }
+        by_effect[k] = Some(BankAxis {
+            kind: AxisKind::Location,
+            population: axis.clone(),
+            individual_parameter,
+            effect: Some(effect),
+            coordinate: free_labels[position].clone(),
+            chart,
+            base: free_values[position],
+        });
+    }
+    let mut axes = Vec::new();
+    for (k, axis) in by_effect.into_iter().enumerate() {
+        let Some(axis) = axis else {
+            return refuse(format!(
+                "a draw bank needs every random effect's location as an axis; `{}` has none \
+                 among {:?}",
+                effects[k], request.bank.axes
+            ));
+        };
+        axes.push(axis);
+    }
+    // Omega's chart.
+    let chart_labels = mantra_fit::geometric_uncertainty::coordinate_labels_of(&plan)?;
+    let chart_values = mantra_fit::geometric_uncertainty::coordinates_of(&plan)?;
+    let entries = plan.omega_free_coordinate_entries();
+    let omega_labels: Vec<String> = entries
+        .iter()
+        .map(|(a, b)| format!("omega_log_cholesky_{a}_{b}"))
+        .collect();
+    let omega_base: Vec<f64> = omega_labels
+        .iter()
+        .map(|label| {
+            chart_labels
+                .iter()
+                .position(|l| l == label)
+                .map(|k| chart_values[k])
+                .ok_or_else(|| MantraError::Validation(format!("no chart coordinate `{label}`")))
+        })
+        .collect::<Result<_>>()?;
+    let omega = OmegaLayout {
+        labels: omega_labels,
+        entries,
+        base: omega_base,
+    };
+
+    let mut subjects: Vec<SubjectId> = inputs
+        .population
+        .subjects
+        .iter()
+        .map(|s| s.subject.clone())
+        .collect();
+    subjects.sort();
+    let events: Vec<&SubjectEvents> = subjects
+        .iter()
+        .map(|id| {
+            inputs
+                .population
+                .subjects
+                .iter()
+                .find(|s| &s.subject == id)
+                .expect("subject")
+        })
+        .collect();
+    let solver = inputs.policy.generic_ode_solver;
+    let location: Vec<f64> = axes.iter().map(|axis| axis.base).collect();
+    let key = ImportanceKey {
+        seed: request.bank.seed,
+        run: DRAW_RUN,
+        iteration: 0,
+    };
+    let banked: Vec<SubjectDraws> = mantra_exec::map_outer(
+        mantra_exec::Axis::Subject,
+        inputs.policy.num_threads,
+        subjects.len(),
+        |i| -> Result<SubjectDraws> {
+            let evaluation = fit
+                .population_evaluation
+                .subjects
+                .iter()
+                .find(|s| s.subject == subjects[i])
+                .ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "subject {} has no evaluation in the base fit",
+                        subjects[i].0
+                    ))
+                })?;
+            let eta = &evaluation.eta;
+            let (_, _, hessian) =
+                mantra_engine::conditional_nll_gradient_hessian(&plan, events[i], eta, solver)?;
+            let lower = mantra_model::cholesky(&hessian).map_err(|e| {
+                MantraError::Numerical(format!(
+                    "subject {}'s conditional Hessian at the base fit is not positive definite: \
+                     {e}",
+                    subjects[i].0
+                ))
+            })?;
+            let covariance = mantra_engine::prior_whitening::inverse_from_cholesky(&lower)?;
+            let mode: Vec<f64> = (0..q).map(|a| location[a] + eta[a]).collect();
+            let mut sampler =
+                ProposalSampler::new(q, &mode, &covariance, key, &settings, &subjects[i].0)?;
+            let mut out = SubjectDraws {
+                subject: subjects[i].0.clone(),
+                location: location.clone(),
+                mode,
+                covariance,
+                draws: Vec::with_capacity(draws),
+                log_likelihood: Vec::with_capacity(draws),
+                log_proposal: Vec::with_capacity(draws),
+                failed: Vec::new(),
+                first_failure: None,
+                laplace_nll: evaluation.laplace_nll,
+            };
+            for k in 0..draws {
+                let (phi, log_q) = sampler.next_point();
+                let eta: Vec<f64> = (0..q).map(|a| phi[a] - location[a]).collect();
+                let value =
+                    match mantra_engine::observation_nll_at_eta(&plan, events[i], &eta, solver) {
+                        Ok(nll) if nll.is_nan() => {
+                            Err("the observation term is not a number".to_string())
+                        }
+                        Ok(nll) if nll == f64::INFINITY => Ok(None),
+                        Ok(nll) if nll.is_finite() => Ok(Some(-nll)),
+                        Ok(nll) => Err(format!("the observation term is {nll}")),
+                        Err(error) => Err(error.to_string()),
+                    };
+                match value {
+                    Ok(value) => out.log_likelihood.push(value),
+                    Err(why) => {
+                        out.failed.push(k);
+                        out.first_failure.get_or_insert(why);
+                        out.log_likelihood.push(None);
+                    }
+                }
+                out.draws.push(phi);
+                out.log_proposal.push(log_q);
+            }
+            Ok(out)
+        },
+    )?
+    .into_iter()
+    .collect::<Result<_>>()?;
+    let mut design_request = request.bank.clone();
+    design_request.augmentation = None;
+    let pins = BankPins {
+        fitted_package_semantic_hash: fitted_hash,
+        population_fingerprint: scenario_fingerprint(inputs.population)?,
+        fit_digest: canonical_hash(fit)?,
+        runtime_policy_digest: {
+            let mut stripped = inputs.policy.clone();
+            stripped.num_threads = None;
+            stripped.lanes = None;
+            canonical_hash(&stripped)?
+        },
+        design_digest: canonical_hash(&design_request)?,
+        approximation: crate::DRAW_RECYCLED_OBJECTIVE.into(),
+    };
+    let limitations = vec![
+        format!(
+            "Each subject term is {DRAW_BANK_ESTIMAND} on the bank's draws (docs/postre.md \
+             section 5b), not LaplaceContinuous; every location, Omega and the covariate effects \
+             are estimated through it."
+        ),
+        "Every fixed effect without a random effect and every residual parameter is held at the \
+         base fit."
+            .into(),
+    ];
+    let mut bank = IndividualBank {
+        schema_version: POSTRE_DRAW_BANK_SCHEMA.into(),
+        maturity: MATURITY.into(),
+        estimand: DRAW_BANK_ESTIMAND.into(),
+        pins,
+        axes,
+        effects,
+        omega,
+        proposal: settings,
+        seed: request.bank.seed,
+        subjects: banked,
+        checks: DrawChecks {
+            base_estimate: None,
+            base_laplace: 0.0,
+            smallest_effective_sample_size: None,
+            largest_pareto_k: None,
+            pareto_k_threshold: pareto_k_threshold(draws),
+            subjects_with_failed_draws: 0,
+            passed: false,
+            problems: Vec::new(),
+        },
+        limitations,
+        digest: None,
+        cost: BankCost::default(),
+    };
+    bank.checks = draw_checks(&bank, inputs.policy.execution.reduction());
+    bank.digest = Some(individual_bank_digest(&bank)?);
+    bank.cost.wall_seconds = started.elapsed().as_secs_f64();
+    Ok(bank)
+}
+
+/// The base fit read on the bank.
+fn draw_checks(bank: &IndividualBank, order: mantra_types::ReductionOrder) -> DrawChecks {
+    let mut laplace = Accumulator::scalar(order);
+    for subject in &bank.subjects {
+        laplace.add(&subject.laplace_nll);
+    }
+    let threshold = pareto_k_threshold(bank.proposal.draws);
+    let failed = bank
+        .subjects
+        .iter()
+        .filter(|s| !s.failed.is_empty())
+        .count();
+    let mut problems = Vec::new();
+    if failed > 0 {
+        problems.push(format!(
+            "{failed} subject(s) have a draw whose evaluation failed; their weights are unknown"
+        ));
+    }
+    let q = bank.effect_count();
+    let theta: Vec<f64> = bank.axes.iter().map(|axis| axis.base).collect();
+    let lower = bank.omega.lower(q, &bank.omega.base);
+    let mut estimate = Accumulator::scalar(order);
+    let mut smallest_ess = f64::INFINITY;
+    let mut largest_k = f64::NEG_INFINITY;
+    let mut complete = true;
+    for subject in &bank.subjects {
+        if !subject.failed.is_empty() {
+            complete = false;
+            continue;
+        }
+        let mu: Vec<f64> = (0..q)
+            .map(|a| subject.location[a] + theta[a] - bank.axes[a].base)
+            .collect();
+        let log_weights = log_weights(subject, &mu, &lower);
+        let (value, weights) = normalized(&log_weights);
+        estimate.add(&value);
+        smallest_ess = smallest_ess.min(1.0 / weights.iter().map(|w| w * w).sum::<f64>());
+        if let Some(k) = pareto_k_hat(&log_weights) {
+            largest_k = largest_k.max(k);
+        }
+    }
+    if largest_k > threshold {
+        problems.push(format!(
+            "at the base fit a subject's Pareto k is {largest_k:.3}, above {threshold:.3}: its \
+             proposal does not cover its integrand"
+        ));
+    }
+    DrawChecks {
+        base_estimate: complete.then(|| estimate.finish()),
+        base_laplace: laplace.finish(),
+        smallest_effective_sample_size: smallest_ess.is_finite().then_some(smallest_ess),
+        largest_pareto_k: largest_k.is_finite().then_some(largest_k),
+        pareto_k_threshold: threshold,
+        subjects_with_failed_draws: failed,
+        passed: problems.is_empty(),
+        problems,
+    }
+}
+
+const HALF_LN_TWO_PI: f64 = 0.918_938_533_204_672_7;
+
+/// `ln w_k = l_k - ln q_k + ln N(phi_k; mu, L L')`, minus infinity for a zero integrand.
+fn log_weights(subject: &SubjectDraws, mu: &[f64], lower: &[Vec<f64>]) -> Vec<f64> {
+    let q = mu.len();
+    let log_det: f64 = (0..q).map(|a| math::ln(lower[a][a])).sum();
+    subject
+        .draws
+        .iter()
+        .zip(&subject.log_likelihood)
+        .zip(&subject.log_proposal)
+        .map(|((phi, l), lq)| match l {
+            None => f64::NEG_INFINITY,
+            Some(l) => {
+                let e: Vec<f64> = (0..q).map(|a| phi[a] - mu[a]).collect();
+                let r = solve_lower(lower, &e);
+                let quadratic: f64 = r.iter().map(|v| v * v).sum();
+                l - lq - 0.5 * quadratic - log_det - q as f64 * HALF_LN_TWO_PI
+            }
+        })
+        .collect()
+}
+
+/// `-ln((1/K) sum_k exp(ln w_k))` and the normalized weights.
+fn normalized(log_weights: &[f64]) -> (f64, Vec<f64>) {
+    let k = log_weights.len() as f64;
+    let largest = log_weights
+        .iter()
+        .copied()
+        .fold(f64::NEG_INFINITY, f64::max);
+    let terms: Vec<f64> = log_weights.iter().map(|w| math::exp(w - largest)).collect();
+    let total: f64 = terms.iter().sum();
+    (
+        -(largest + math::ln(total / k)),
+        terms.iter().map(|t| t / total).collect(),
+    )
+}
+
+/// `L^-1 v` by forward substitution.
+fn solve_lower(lower: &[Vec<f64>], v: &[f64]) -> Vec<f64> {
+    let q = v.len();
+    let mut out = vec![0.0; q];
+    for a in 0..q {
+        let sum: f64 = (0..a).map(|b| lower[a][b] * out[b]).sum();
+        out[a] = (v[a] - sum) / lower[a][a];
+    }
+    out
+}
+
+/// `L^-T v` by back substitution.
+fn solve_upper(lower: &[Vec<f64>], v: &[f64]) -> Vec<f64> {
+    let q = v.len();
+    let mut out = vec![0.0; q];
+    for a in (0..q).rev() {
+        let sum: f64 = (a + 1..q).map(|b| lower[b][a] * out[b]).sum();
+        out[a] = (v[a] - sum) / lower[a][a];
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------------------------
+// The importance-reweighted objective
+// ---------------------------------------------------------------------------------------------
+
+/// What leaves a subject out of support at a point: its Pareto `k` above the bank's threshold,
+/// or its effective sample size below `minimum_effective_sample_size`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DrawSupportRule {
+    #[serde(default = "default_minimum_ess")]
+    pub minimum_effective_sample_size: f64,
+}
+
+fn default_minimum_ess() -> f64 {
+    20.0
+}
+
+impl Default for DrawSupportRule {
+    fn default() -> Self {
+        Self {
+            minimum_effective_sample_size: default_minimum_ess(),
+        }
+    }
+}
+
+/// The importance-reweighted objective of one structure on a draw bank:
+/// `x = [beta; theta (each effect's location); Omega's log-Cholesky coordinates]`.
+pub struct IndividualObjective<'a> {
+    pub bank: &'a IndividualBank,
+    pub dictionary: &'a Dictionary,
+    pub columns: Vec<Column>,
+    pub order: mantra_types::ReductionOrder,
+    pub subjects: Option<Vec<usize>>,
+    pub rule: DrawSupportRule,
+}
+
+/// One subject's term with its gradient and Hessian in `x`.
+struct Term {
+    value: f64,
+    gradient: Vec<f64>,
+    hessian: Vec<Vec<f64>>,
+}
+
+/// Why a subject has no term at `x`.
+enum NoTerm {
+    /// Its draws no longer cover its integrand.
+    Coverage,
+    /// A draw's evaluation failed.
+    Failed,
+}
+
+impl<'a> IndividualObjective<'a> {
+    pub fn new(
+        bank: &'a IndividualBank,
+        dictionary: &'a Dictionary,
+        structure: &[usize],
+        order: mantra_types::ReductionOrder,
+    ) -> Self {
+        Self {
+            bank,
+            dictionary,
+            columns: dictionary.columns(structure),
+            order,
+            subjects: None,
+            rule: DrawSupportRule::default(),
+        }
+    }
+
+    pub fn over(mut self, subjects: Vec<usize>) -> Self {
+        self.subjects = Some(subjects);
+        self
+    }
+
+    fn subject_list(&self) -> Vec<usize> {
+        match &self.subjects {
+            Some(subjects) => subjects.clone(),
+            None => (0..self.bank.subjects.len()).collect(),
+        }
+    }
+
+    fn q(&self) -> usize {
+        self.bank.effect_count()
+    }
+
+    fn m(&self) -> usize {
+        self.bank.omega.entries.len()
+    }
+
+    pub fn dimension(&self) -> usize {
+        self.columns.len() + self.q() + self.m()
+    }
+
+    pub fn coefficients(&self) -> usize {
+        self.columns.len()
+    }
+
+    /// The base fit's point with every coefficient at zero.
+    pub fn start(&self) -> Vec<f64> {
+        let mut x = vec![0.0; self.columns.len()];
+        x.extend(self.bank.axes.iter().map(|axis| axis.base));
+        x.extend(&self.bank.omega.base);
+        x
+    }
+
+    /// The labels of `x`'s coordinates after the coefficients, as the base fit's chart names them.
+    pub fn nuisance_labels(&self) -> Vec<String> {
+        self.bank
+            .axes
+            .iter()
+            .map(|axis| axis.coordinate.clone())
+            .chain(self.bank.omega.labels.iter().cloned())
+            .collect()
+    }
+
+    /// Subject `i`'s location at `x` (one node, or its own values).
+    fn location(&self, x: &[f64], i: usize, node: Option<usize>) -> Vec<f64> {
+        let (p, q) = (self.columns.len(), self.q());
+        let subject = &self.bank.subjects[i];
+        let origin: Vec<f64> = (0..q)
+            .map(|a| subject.location[a] + x[p + a] - self.bank.axes[a].base)
+            .collect();
+        self.dictionary
+            .location_at(&origin, &self.columns, &x[..p], i, node)
+    }
+
+    /// Subject `i`'s term at one node: `-ln p_hat`. The term reads `x` only through the
+    /// subject's location `mu` and Omega's coordinates `c`, `y = (mu, c) = M x` with `M` linear
+    /// (the columns' values and the intercepts on `mu`, the identity on `c`), so its derivatives
+    /// are formed in `y` and carried by `grad_x = M' grad_y`, `H_x = M' H_y M`:
+    /// `grad_y = -sum_k pi_k g_k`, `H_y = -sum_k pi_k G_k - (sum_k pi_k g_k g_k' - g_bar g_bar')`,
+    /// `g_k` and `G_k` the gradient and Hessian in `y` of `ln N(phi_k; mu, Omega(c))` and `pi_k`
+    /// the normalized weights.
+    fn node_term(
+        &self,
+        x: &[f64],
+        i: usize,
+        node: Option<usize>,
+        need_hessian: bool,
+    ) -> std::result::Result<Term, NoTerm> {
+        let (p, q, m) = (self.columns.len(), self.q(), self.m());
+        let n = self.dimension();
+        let d = q + m;
+        let subject = &self.bank.subjects[i];
+        if !subject.failed.is_empty() {
+            return Err(NoTerm::Failed);
+        }
+        let mu = self.location(x, i, node);
+        let lower = self.bank.omega.lower(q, &x[p + q..p + q + m]);
+        let log_weights = log_weights(subject, &mu, &lower);
+        let (value, weights) = normalized(&log_weights);
+        let ess = 1.0 / weights.iter().map(|w| w * w).sum::<f64>();
+        // A not-a-number effective sample size is no coverage either.
+        if ess.is_nan() || ess < self.rule.minimum_effective_sample_size {
+            return Err(NoTerm::Coverage);
+        }
+        if pareto_k_hat(&log_weights).is_some_and(|k| k > self.bank.checks.pareto_k_threshold) {
+            return Err(NoTerm::Coverage);
+        }
+        // dL/dc_e has one entry, (a, b): `L_aa` on the diagonal, one off it. Then
+        // `B_e = L^-1 dL/dc_e = u_e e_b'`, with `u_e = rate_e L^-1 e_a`.
+        let entries = &self.bank.omega.entries;
+        let columns_u: Vec<Vec<f64>> = (0..m)
+            .map(|e| {
+                let (a, b) = entries[e];
+                let mut unit = vec![0.0; q];
+                unit[a] = if a == b { lower[a][a] } else { 1.0 };
+                solve_lower(&lower, &unit)
+            })
+            .collect();
+        let b_times = |e: usize, v: &[f64]| -> Vec<f64> {
+            let (_, b) = entries[e];
+            columns_u[e].iter().map(|c| c * v[b]).collect()
+        };
+        let mut mean = vec![0.0; d];
+        let mut outer = vec![vec![0.0; d]; d];
+        let mut curvature = vec![vec![0.0; d]; d];
+        for (k, phi) in subject.draws.iter().enumerate() {
+            let w = weights[k];
+            if w == 0.0 {
+                continue;
+            }
+            let e: Vec<f64> = (0..q).map(|a| phi[a] - mu[a]).collect();
+            let r = solve_lower(&lower, &e);
+            // d ln N / d mu = L^-T r; d ln N / d c_e = r' B_e r - [e diagonal].
+            let s = solve_upper(&lower, &r);
+            let br: Vec<Vec<f64>> = (0..m).map(|e| b_times(e, &r)).collect();
+            let mut g = s;
+            for e in 0..m {
+                let (a, b) = entries[e];
+                let diagonal = if a == b { 1.0 } else { 0.0 };
+                g.push(r.iter().zip(&br[e]).map(|(x, y)| x * y).sum::<f64>() - diagonal);
+            }
+            for a in 0..d {
+                mean[a] += w * g[a];
+            }
+            if !need_hessian {
+                continue;
+            }
+            for a in 0..d {
+                for b in 0..d {
+                    outer[a][b] += w * g[a] * g[b];
+                }
+            }
+            // mu-c: d(L^-T r)/dc_l = -L^-T (B_l' + B_l) r.
+            for l in 0..m {
+                let (_, b) = entries[l];
+                let mut sum = br[l].clone();
+                sum[b] += columns_u[l].iter().zip(&r).map(|(x, y)| x * y).sum::<f64>();
+                let column = solve_upper(&lower, &sum);
+                for t in 0..q {
+                    curvature[t][q + l] -= w * column[t];
+                    curvature[q + l][t] -= w * column[t];
+                }
+            }
+            // c-c: -(B_l r).(B_j r) - r'(B_l B_j + B_j B_l) r + [j = l diagonal] r' B_j r.
+            for j in 0..m {
+                for l in 0..m {
+                    let first: f64 = br[l].iter().zip(&br[j]).map(|(x, y)| x * y).sum();
+                    let blbj = b_times(l, &br[j]);
+                    let bjbl = b_times(j, &br[l]);
+                    let second: f64 = r
+                        .iter()
+                        .zip(blbj.iter().zip(&bjbl))
+                        .map(|(x, (y, z))| x * (y + z))
+                        .sum();
+                    let mut value = -first - second;
+                    if j == l && entries[j].0 == entries[j].1 {
+                        value += r.iter().zip(&br[j]).map(|(x, y)| x * y).sum::<f64>();
+                    }
+                    curvature[q + j][q + l] += w * value;
+                }
+            }
+        }
+        // mu-mu: -Omega^-1 at every draw, the weights summing to one.
+        if need_hessian {
+            for a in 0..q {
+                let mut unit = vec![0.0; q];
+                unit[a] = 1.0;
+                let column = solve_upper(&lower, &solve_lower(&lower, &unit));
+                for t in 0..q {
+                    curvature[t][a] -= column[t];
+                }
+            }
+        }
+        // M: y = (mu, c) from x; the columns move their axes, theta its own, c is c.
+        let mut map = vec![vec![0.0; n]; d];
+        for (j, column) in self.columns.iter().enumerate() {
+            map[column.axis][j] = self.dictionary.value(column, i, node);
+        }
+        for a in 0..q {
+            map[a][p + a] = 1.0;
+        }
+        for e in 0..m {
+            map[q + e][p + q + e] = 1.0;
+        }
+        let gradient: Vec<f64> = (0..n)
+            .map(|j| -(0..d).map(|a| map[a][j] * mean[a]).sum::<f64>())
+            .collect();
+        let hessian = if need_hessian {
+            let hy: Vec<Vec<f64>> = (0..d)
+                .map(|a| {
+                    (0..d)
+                        .map(|b| -curvature[a][b] - (outer[a][b] - mean[a] * mean[b]))
+                        .collect()
+                })
+                .collect();
+            let hm: Vec<Vec<f64>> = (0..d)
+                .map(|a| {
+                    (0..n)
+                        .map(|j| (0..d).map(|b| hy[a][b] * map[b][j]).sum())
+                        .collect()
+                })
+                .collect();
+            (0..n)
+                .map(|i_| {
+                    (0..n)
+                        .map(|j| (0..d).map(|a| map[a][i_] * hm[a][j]).sum())
+                        .collect()
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        Ok(Term {
+            value,
+            gradient,
+            hessian,
+        })
+    }
+
+    /// Subject `i`'s term: one node's, or its nodes' average where it is marginalized.
+    fn subject_term(
+        &self,
+        x: &[f64],
+        i: usize,
+        need_hessian: bool,
+    ) -> std::result::Result<Term, NoTerm> {
+        let nodes = self.dictionary.nodes_for(&self.columns, i);
+        if nodes.len() == 1 {
+            return self.node_term(x, i, nodes[0].1, need_hessian);
+        }
+        let n = self.dimension();
+        let mut weights = Vec::new();
+        let mut values = Vec::new();
+        let mut terms = Vec::new();
+        for (weight, node) in nodes {
+            let term = self.node_term(x, i, node, need_hessian)?;
+            weights.push(weight);
+            values.push(term.value);
+            terms.push(term);
+        }
+        let (value, posterior) = crate::missing::marginal_value(&weights, &values);
+        let mean: Vec<f64> = (0..n)
+            .map(|a| {
+                posterior
+                    .iter()
+                    .zip(&terms)
+                    .map(|(w, t)| w * t.gradient[a])
+                    .sum()
+            })
+            .collect();
+        let hessian = if need_hessian {
+            (0..n)
+                .map(|a| {
+                    (0..n)
+                        .map(|b| {
+                            let within: f64 = posterior
+                                .iter()
+                                .zip(&terms)
+                                .map(|(w, t)| w * t.hessian[a][b])
+                                .sum();
+                            let spread: f64 = posterior
+                                .iter()
+                                .zip(&terms)
+                                .map(|(w, t)| w * t.gradient[a] * t.gradient[b])
+                                .sum::<f64>()
+                                - mean[a] * mean[b];
+                            within - spread
+                        })
+                        .collect()
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        Ok(Term {
+            value,
+            gradient: mean,
+            hessian,
+        })
+    }
+
+    fn sum(
+        &self,
+        x: &[f64],
+        need_hessian: bool,
+    ) -> std::result::Result<RecycledEvaluation, SupportExit> {
+        let subjects = self.subject_list();
+        let terms = mantra_exec::map(mantra_exec::Axis::Subject, &subjects, |&i| {
+            self.subject_term(x, i, need_hessian)
+        });
+        let n = self.dimension();
+        let mut exit: Option<SupportExit> = None;
+        let mut value = Accumulator::scalar(self.order);
+        let mut gradient = vec![Accumulator::scalar(self.order); n];
+        let mut hessian = vec![vec![Accumulator::scalar(self.order); n]; n];
+        for (&i, term) in subjects.iter().zip(&terms) {
+            match term {
+                Ok(term) => {
+                    value.add(&term.value);
+                    for (a, slot) in gradient.iter_mut().enumerate() {
+                        slot.add(&term.gradient[a]);
+                    }
+                    if need_hessian {
+                        for (row, term_row) in hessian.iter_mut().zip(&term.hessian) {
+                            for (slot, value) in row.iter_mut().zip(term_row) {
+                                slot.add(value);
+                            }
+                        }
+                    }
+                }
+                Err(no) => {
+                    let entry = exit.get_or_insert(SupportExit {
+                        augmentation_required: 0,
+                        refit_required: 0,
+                        first_subject: i,
+                    });
+                    match no {
+                        NoTerm::Coverage => entry.augmentation_required += 1,
+                        NoTerm::Failed => entry.refit_required += 1,
+                    }
+                }
+            }
+        }
+        match exit {
+            Some(exit) => Err(exit),
+            None => Ok(RecycledEvaluation {
+                value: value.finish(),
+                gradient: gradient.into_iter().map(Accumulator::finish).collect(),
+                hessian: if need_hessian {
+                    hessian
+                        .into_iter()
+                        .map(|row| row.into_iter().map(Accumulator::finish).collect())
+                        .collect()
+                } else {
+                    Vec::new()
+                },
+            }),
+        }
+    }
+
+    /// The objective, its gradient and Hessian, or where a subject's draws stop covering it.
+    pub fn evaluate(&self, x: &[f64]) -> std::result::Result<RecycledEvaluation, SupportExit> {
+        self.sum(x, true)
+    }
+
+    /// The objective and gradient alone.
+    pub fn evaluate_gradient(
+        &self,
+        x: &[f64],
+    ) -> std::result::Result<(f64, Vec<f64>), SupportExit> {
+        self.sum(x, false).map(|e| (e.value, e.gradient))
+    }
+
+    /// Subject `i`'s term at `x` (its held-out score); `None` where it has none.
+    pub fn held_out(&self, x: &[f64], i: usize) -> Option<f64> {
+        self.subject_term(x, i, false).ok().map(|term| term.value)
+    }
+
+    /// Each subject's effective sample size and Pareto `k` at `x`, at its own covariate values.
+    pub fn diagnostics(&self, x: &[f64]) -> Vec<(f64, Option<f64>)> {
+        let (p, q, m) = (self.columns.len(), self.q(), self.m());
+        let lower = self.bank.omega.lower(q, &x[p + q..p + q + m]);
+        self.subject_list()
+            .into_iter()
+            .map(|i| {
+                let mu = self.location(x, i, None);
+                let log_weights = log_weights(&self.bank.subjects[i], &mu, &lower);
+                let (_, weights) = normalized(&log_weights);
+                (
+                    1.0 / weights.iter().map(|w| w * w).sum::<f64>(),
+                    pareto_k_hat(&log_weights),
+                )
+            })
+            .collect()
+    }
+}
+
+/// The candidate's `LaplaceContinuous` at `x`: the structure's package with its coefficients,
+/// every location and Omega written in, evaluated by the production population evaluator. It is
+/// another estimand than the bank's (the exact marginal, by importance sampling); their
+/// difference at the base fit is in the bank's `checks`.
+#[allow(clippy::too_many_arguments)]
+pub fn exact_at(
+    base: &mantra_model::ModelPackage,
+    fit: &mantra_fit::FitResult,
+    population: &mantra_data::SegmentedPopulation,
+    policy: &mantra_model::RuntimePolicy,
+    objective: &IndividualObjective<'_>,
+    structure: &[usize],
+    x: &[f64],
+) -> Result<(Option<f64>, Vec<Option<f64>>)> {
+    let p = objective.coefficients();
+    let coordinates: Vec<(String, f64)> = objective
+        .nuisance_labels()
+        .into_iter()
+        .zip(x[p..].iter().copied())
+        .collect();
+    crate::objective::frozen_nuisance_at(
+        base,
+        fit,
+        population,
+        policy,
+        objective.dictionary,
+        structure,
+        &x[..p],
+        &coordinates,
+    )
+}
+
+/// The proposal family by default: a Student's t with four degrees of freedom.
+pub fn default_proposal() -> ImportanceProposal {
+    ImportanceProposal::StudentT {
+        degrees_of_freedom: 4.0,
+    }
+}

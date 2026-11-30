@@ -106,8 +106,15 @@
           "format": "double",
           "type": "number"
         },
+        "shared": {
+          "description": "The bank's shared axes, unpenalized, re-estimated with the coefficients.",
+          "items": {
+            "$ref": "#/$defs/SharedValue"
+          },
+          "type": "array"
+        },
         "value": {
-          "description": "`SurfaceRecycledLaplaceContinuous` and the penalty there.",
+          "description": "The recycled objective and the penalty there.",
           "format": "double",
           "type": "number"
         }
@@ -168,6 +175,46 @@
       },
       "required": [
         "fold_seed"
+      ],
+      "type": "object"
+    },
+    "SharedValue": {
+      "additionalProperties": false,
+      "description": "A shared axis's value in a fit on the bank, beside the base fit's.",
+      "properties": {
+        "base": {
+          "description": "The base fit's value.",
+          "format": "double",
+          "type": "number"
+        },
+        "coordinate": {
+          "description": "The chart coordinate's label.",
+          "type": "string"
+        },
+        "natural": {
+          "description": "The natural value where the chart gives it alone: `exp` of a `log` coordinate, an Omega\nvariance `exp(2 c)` from a diagonal log-Cholesky coordinate whose row has no off-diagonal\nentry, and the base fit's likewise.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "natural_base": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coordinate",
+        "value",
+        "base"
       ],
       "type": "object"
     }

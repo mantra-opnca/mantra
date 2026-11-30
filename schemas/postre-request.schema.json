@@ -193,6 +193,38 @@
             "margin"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A bank of importance draws of each subject's individual parameters (`docs/postre.md`\nsection 5b, `individual.rs`): `draws` per subject from a proposal at its base-fit\nconditional mode with its conditional covariance scaled by `proposal_scale`, each with its\nexact observation term. Every location, Omega and the covariate effects are then estimated\nby reweighting the same draws; fixed effects without a random effect and residual\nparameters are held at the base fit.",
+          "properties": {
+            "draws": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "importance_draws",
+              "type": "string"
+            },
+            "proposal": {
+              "$ref": "#/$defs/ImportanceProposal",
+              "default": {
+                "degrees_of_freedom": 4.0,
+                "kind": "student_t"
+              }
+            },
+            "proposal_scale": {
+              "default": 1.0,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "draws"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -239,6 +271,17 @@
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
+        },
+        "shared": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SharedAxes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Population chart coordinates every subject shares (Omega's free entries, residual\nparameters, fixed effects that are not axes), banked as further axes after `axes` so that\nevery method on the bank re-estimates them beside the covariate effects. Without it they\nare held at the base fit."
         },
         "tolerances": {
           "$ref": "#/$defs/BankTolerances",
@@ -522,6 +565,44 @@
                 "string",
                 "null"
               ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ImportanceProposal": {
+      "description": "The proposal's family.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A multivariate Student's t with this many degrees of freedom (more than two, so that it\nhas a covariance to be scaled by).",
+          "properties": {
+            "degrees_of_freedom": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "student_t",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "degrees_of_freedom"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A multivariate normal.",
+          "properties": {
+            "kind": {
+              "const": "normal",
+              "type": "string"
             }
           },
           "required": [
@@ -1025,6 +1106,11 @@
           "format": "double",
           "type": "number"
         },
+        "reference_gate": {
+          "default": true,
+          "description": "Project onto the reference only where it predicts better than the base structure: its\nheld-out score below the base's by more than `max(se_d, cv_tolerance)`, `se_d` their paired\ndifference's standard error. Where it does not, the base structure is selected (issue\n#318: on PMX-CovEval's null scenario a reference that predicted 18 nats worse than the base\nstill failed the base by projection, and selection followed its noise).",
+          "type": "boolean"
+        },
         "tolerance_rule": {
           "$ref": "#/$defs/ToleranceRule",
           "default": {
@@ -1053,6 +1139,84 @@
         }
       ],
       "description": "A series record's value as written on the wire: a level (string) or a number."
+    },
+    "SharedAxes": {
+      "additionalProperties": false,
+      "description": "The shared axes of a bank and, for a box design, how far each reaches.",
+      "properties": {
+        "coordinates": {
+          "$ref": "#/$defs/SharedSelection"
+        },
+        "explained_variance": {
+          "default": 0.9,
+          "description": "A box design takes an Omega diagonal coordinate (`ln sd`) down far enough for covariates\nto explain this share of the effect's variance, `ln(1 - share) / 2` below its base value,\nwhere that is further than the standard-error rule reaches.",
+          "format": "double",
+          "type": "number"
+        },
+        "limits": {
+          "additionalProperties": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "description": "Declared `[lower, upper]` chart limits by coordinate label, in place of both rules.",
+          "type": "object"
+        },
+        "standard_errors": {
+          "default": 4.0,
+          "description": "A box design places a shared axis at its base value plus and minus this many of the base\nfit's standard errors of the coordinate.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coordinates"
+      ],
+      "type": "object"
+    },
+    "SharedSelection": {
+      "description": "Which chart coordinates are shared axes.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every free population chart coordinate of the base fit that is not an axis.",
+          "properties": {
+            "kind": {
+              "const": "all",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The coordinates with these labels (`log_Q`, `omega_log_cholesky_0_0`, ...).",
+          "properties": {
+            "kind": {
+              "const": "named",
+              "type": "string"
+            },
+            "labels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "labels"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "StepwiseRequest": {
       "additionalProperties": false,

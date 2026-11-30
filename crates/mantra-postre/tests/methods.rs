@@ -127,8 +127,8 @@ fn the_recycled_lasso_meets_its_optimality_conditions_and_keeps_the_declared_gro
     let full = prepared.dictionary.full();
     let recycled = Recycled::new(
         &prepared.dictionary,
-        &prepared.surfaces,
-        &prepared.support,
+        prepared.surfaces.as_ref().unwrap(),
+        prepared.support.as_ref().unwrap(),
         &prepared.anchor,
         &full,
         prepared.order,

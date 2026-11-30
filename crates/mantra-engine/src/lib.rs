@@ -5175,7 +5175,7 @@ pub fn solve_cholesky_transpose_back_substitution(
     Ok(x)
 }
 
-pub(crate) fn logdet_from_cholesky(lower: &[Vec<f64>]) -> f64 {
+pub fn logdet_from_cholesky(lower: &[Vec<f64>]) -> f64 {
     2.0 * (0..lower.len()).map(|i| math::ln(lower[i][i])).sum::<f64>()
 }
 

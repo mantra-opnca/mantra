@@ -12,6 +12,7 @@
 pub mod augment;
 pub mod bank;
 pub mod candidates;
+pub mod individual;
 pub mod methods;
 pub mod missing;
 pub mod objective;
@@ -27,6 +28,11 @@ pub use request::*;
 
 /// The recycled objective: half the sum of each subject's fitted surface at its mapped location.
 pub const SURFACE_RECYCLED_OBJECTIVE: &str = "SurfaceRecycledLaplaceContinuous";
+
+/// The objective on a draw bank (`individual.rs`): minus the sum of each subject's importance
+/// estimate of its exact marginal likelihood, the bank's draws reweighted at any locations,
+/// Omega and covariate map. Never `LaplaceContinuous`.
+pub const DRAW_RECYCLED_OBJECTIVE: &str = "ImportanceRecycledMarginalContinuous";
 
 /// The same sum evaluated exactly, each subject at its own mapped location, through the
 /// production evaluator with Omega and Sigma held at the base fit.

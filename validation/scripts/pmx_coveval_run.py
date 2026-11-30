@@ -146,6 +146,62 @@ def postre_request(strm, headers, arm):
     }
 
 
+DRAWS = 2000
+
+
+def draw_request(strm, headers):
+    """The draw bank (docs/postre.md section 5b): importance draws of each subject's individual
+    parameters, reweighted by stepwise and the LASSO at any locations, Omega and covariate map."""
+    return {
+        "schema_version": "mantra.postre-request/v1alpha1",
+        "bank": {"axes": parameters_of(strm), "seed": 318,
+                 "design": {"kind": "importance_draws", "draws": DRAWS}},
+        "candidates": {"groups": groups(strm, headers)},
+        "stepwise": {"forward_alpha": 0.05, "backward_alpha": 0.01},
+        "lasso": {"folds": 5, "fold_seed": 9, "rule": "one_se"},
+    }
+
+
+def draw_methods(root, work, model, events, fit, strm, headers, row):
+    """Recycled stepwise and the recycled LASSO on a draw bank; returns the dictionary stepwise
+    reports (the SCM's operations), or None."""
+    request = work / "draws.request.json"
+    write(request, draw_request(strm, headers))
+    bank = work / "bank_draws.json"
+    try:
+        row["seconds"]["draw_bank"] = mantra(root, ["postre", "bank", str(model), str(events), "--fit-result",
+                                                    str(fit), "--request", str(request), "--output", str(bank)])
+    except RuntimeError as error:
+        row["failures"]["draw_bank"] = str(error)
+        return None
+    row["draw_bank"] = read(bank)["checks"]
+    dictionary = None
+    for method in ("stepwise", "lasso"):
+        out = work / f"{method}_draws.json"
+        try:
+            row["seconds"][f"draw_{method}"] = mantra(root, [
+                "postre", method, str(model), str(events), "--fit-result", str(fit),
+                "--bank", str(bank), "--request", str(request), "--output", str(out)])
+        except RuntimeError as error:
+            row["failures"][f"draw_{method}"] = str(error)
+            continue
+        result = read(out)
+        row["methods"][f"draw_{method}"] = None if result.get("failure") else sorted(result["selected_groups"])
+        if method == "stepwise":
+            dictionary = result["dictionary"]
+            row["draw_stepwise_fits"] = {"fits": result["fits"], "failed": result["failed_fits"]}
+            # Each step's chosen structure with its fit: the coefficients and every location and Omega.
+            row["draw_stepwise_steps"] = [
+                {"phase": step["phase"], "chosen": step.get("chosen"),
+                 "fit": next((c.get("fit") for c in step["candidates"]
+                              if c.get("structure") == step.get("chosen")), None)}
+                for step in result["steps"]]
+        else:
+            row["draw_lasso"] = {"lambda_chosen": result.get("lambda_chosen"),
+                                 "lambda_min": result.get("lambda_min"), "failure": result.get("failure")}
+    return dictionary
+
+
 def selected_pairs(selection):
     report = selection["selection"]
     if report.get("selected") is None:
@@ -278,7 +334,7 @@ def pair_metrics(selected, truth, universe):
             "correct_model": chosen == true}
 
 
-def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None):
+def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None, with_draws=False):
     built = port.transforms_for(checkout, name)
     strm = built["ledger"]["strm"]
     work = Path(root).resolve() / "target" / "pmx_coveval" / name
@@ -304,7 +360,9 @@ def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None):
                        "iterations": len(base["iterations"])}
     events_doc = read(events)
     dictionary = None
-    if built["ledger"]["postre"] == "in_scope":
+    if built["ledger"]["postre"] == "in_scope" and with_draws:
+        dictionary = draw_methods(root, work, model, events, fit, strm, headers, row)
+    if built["ledger"]["postre"] == "in_scope" and arms:
         bank = work / "bank.json"
         for arm in arms:
             request = work / f"postre_{arm}.request.json"
@@ -366,7 +424,7 @@ def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None):
                     row["recycled_lasso"] = {"lambda_chosen": result.get("lambda_chosen"),
                                              "lambda_min": result.get("lambda_min"),
                                              "failure": result.get("failure")}
-    else:
+    if built["ledger"]["postre"] != "in_scope":
         row["failures"]["postre"] = built["ledger"]["postre_reason"]
     universe = sorted(f"{s['individual_parameter']}~{s['covariate']}" for s in groups(strm, headers))
     row["universe"] = universe
@@ -399,7 +457,10 @@ def main():
     parser.add_argument("root", nargs="?", default=".")
     parser.add_argument("--scenarios", nargs="+", required=True)
     parser.add_argument("--scm", action="store_true")
-    parser.add_argument("--arms", nargs="+", default=["Gs"], choices=["Gs", "H"])
+    parser.add_argument("--arms", nargs="*", default=["Gs"], choices=["Gs", "H"],
+                        help="the marginal bank's reference arms; none (`--arms`) skips the marginal bank")
+    parser.add_argument("--draws", action="store_true",
+                        help="recycled stepwise and LASSO on a draw bank (docs/postre.md section 5b)")
     parser.add_argument("--report")
     args = parser.parse_args()
     checkout = fetch_pmx_coveval.ensure(args.root)
@@ -407,13 +468,14 @@ def main():
     rows = []
     for name in args.scenarios:
         started = time.perf_counter()
-        row = scenario(args.root, checkout, name, args.scm, tuple(args.arms), withdrawn)
+        row = scenario(args.root, checkout, name, args.scm, tuple(args.arms), withdrawn, args.draws)
         row["seconds"]["total"] = time.perf_counter() - started
         rows.append(row)
         print(json.dumps({k: row[k] for k in ("scenario", "methods", "failures", "seconds")}), flush=True)
     if args.report:
         report = evidence_provenance.stamp({"schema_version": "mantra.pmx-coveval-run/v1", "issue": 318,
                                             "commit": fetch_pmx_coveval.COMMIT, "arms": args.arms,
+                                            "draws": DRAWS if args.draws else None,
                                             "gs_scale": GS_SCALE, "scm": args.scm,
                                             "withdrawn_columns": WITHDRAWN_COLUMNS, "rows": rows}, args.root)
         out = Path(args.root) / "validation" / "pmx_coveval" / "reports" / f"{args.report}.json"

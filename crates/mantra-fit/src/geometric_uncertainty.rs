@@ -284,9 +284,27 @@ pub struct PopulationMetricField<'a> {
     ridge: f64,
 }
 
+/// [`PopulationMetricField::parameter_names`] of a plan alone: the labels of [`coordinates_of`]'s
+/// fixed, residual, Omega, FREM and mixture-weight coordinates.
+pub fn coordinate_labels_of(model: &ExecutableModelPlan) -> Result<Vec<String>> {
+    let mut names = model.free_fixed_coordinate_labels();
+    names.extend(model.free_residual_coordinate_labels());
+    for (a, b) in model.omega_free_coordinate_entries() {
+        names.push(format!("omega_log_cholesky_{a}_{b}"));
+    }
+    names.extend(model.frem_coordinate_labels());
+    if let Some(point) = crate::mixture_weight_chart_point(model)? {
+        for a in 0..point.coordinate_dimension() {
+            names.push(format!("mixture_weight_phi_{a}"));
+        }
+    }
+    Ok(names)
+}
+
 /// [`PopulationMetricField::coordinates`] of a plan alone: the chart, not the metric (issue #222's
-/// first-order fits report their uncertainty on it too).
-pub(crate) fn coordinates_of(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
+/// first-order fits report their uncertainty on it too): fixed effects, residual parameters,
+/// Omega's free log-Cholesky entries, then FREM, occasion, period and mixture-weight blocks.
+pub fn coordinates_of(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
     let mut values = model.free_fixed_coordinates();
     values.extend(model.free_residual_log_coordinates());
     // Issues #98/#186/#199: the free (non-replica, non-held) sub-matrix only, matching
@@ -310,7 +328,7 @@ pub(crate) fn coordinates_of(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
 
 /// [`PopulationMetricField::apply_coordinates`] of a plan alone: the chart, not the metric (issue #222's
 /// first-order fits report their uncertainty on it too).
-pub(crate) fn apply_coordinates_of(
+pub fn apply_coordinates_of(
     model: &ExecutableModelPlan,
     coordinates: &[f64],
 ) -> Result<ExecutableModelPlan> {
@@ -1387,18 +1405,7 @@ impl<'a> PopulationMetricField<'a> {
     /// `theta_parameter_names` uses the identical `omega_free_dimension()` count and would agree,
     /// but evaluating it here would be pure overhead.
     pub fn parameter_names(&self) -> Result<Vec<String>> {
-        let mut names = self.model.free_fixed_coordinate_labels();
-        names.extend(self.model.free_residual_coordinate_labels());
-        for (a, b) in self.model.omega_free_coordinate_entries() {
-            names.push(format!("omega_log_cholesky_{a}_{b}"));
-        }
-        names.extend(self.model.frem_coordinate_labels());
-        if let Some(point) = crate::mixture_weight_chart_point(self.model)? {
-            for a in 0..point.coordinate_dimension() {
-                names.push(format!("mixture_weight_phi_{a}"));
-            }
-        }
-        Ok(names)
+        coordinate_labels_of(self.model)
     }
 
     /// The metric this field declares, as an uncertainty report names it (issue #106).

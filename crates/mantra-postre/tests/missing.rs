@@ -163,8 +163,8 @@ fn the_marginal_term_and_its_derivatives_are_exact() {
     assert!(model.em_converged);
     let recycled = Recycled::new(
         d,
-        &prepared.surfaces,
-        &prepared.support,
+        prepared.surfaces.as_ref().unwrap(),
+        prepared.support.as_ref().unwrap(),
         &prepared.anchor,
         &WT_ONLY,
         prepared.order,
@@ -183,13 +183,14 @@ fn the_marginal_term_and_its_derivatives_are_exact() {
                         unreachable!()
                     };
                     let z = [anchor[0] + beta[0] * math::ln(w / 70.0), anchor[1]];
-                    math::ln(node.weight) - prepared.surfaces.value(i, &z).unwrap()
+                    math::ln(node.weight)
+                        - prepared.surfaces.as_ref().unwrap().value(i, &z).unwrap()
                 })
                 .collect();
             expected -= math::log_sum_exp(&terms);
         } else {
             let z = [anchor[0] + beta[0] * math::ln(weight(i) / 70.0), anchor[1]];
-            expected += prepared.surfaces.value(i, &z).unwrap();
+            expected += prepared.surfaces.as_ref().unwrap().value(i, &z).unwrap();
         }
     }
     assert!(
@@ -232,8 +233,8 @@ fn the_nodes_integrate_the_conditional_distribution() {
     let (m, s) = (&model.mean, &model.covariance);
     let recycled = Recycled::new(
         d,
-        &prepared.surfaces,
-        &prepared.support,
+        prepared.surfaces.as_ref().unwrap(),
+        prepared.support.as_ref().unwrap(),
         &prepared.anchor,
         &WT_ONLY,
         prepared.order,
@@ -254,7 +255,7 @@ fn the_nodes_integrate_the_conditional_distribution() {
             let density = math::exp(-0.5 * ((y - mean) / sd).powi(2))
                 / (sd * (2.0 * std::f64::consts::PI).sqrt());
             let z = [anchor[0] + beta[0] * (y - math::ln(70.0)), anchor[1]];
-            let f = density * math::exp(-prepared.surfaces.value(i, &z).unwrap());
+            let f = density * math::exp(-prepared.surfaces.as_ref().unwrap().value(i, &z).unwrap());
             integral += if k == 0 || k == steps { 0.5 * f } else { f };
         }
         let expected = -math::ln(integral * dy);
@@ -272,8 +273,8 @@ fn marginalizing_recovers_the_weight_effect_that_dropping_or_imputing_loses() {
     let fit = |prepared: &Prepared, subjects: Option<Vec<usize>>| {
         let mut recycled = Recycled::new(
             &prepared.dictionary,
-            &prepared.surfaces,
-            &prepared.support,
+            prepared.surfaces.as_ref().unwrap(),
+            prepared.support.as_ref().unwrap(),
             &prepared.anchor,
             &WT_ONLY,
             prepared.order,
@@ -281,7 +282,9 @@ fn marginalizing_recovers_the_weight_effect_that_dropping_or_imputing_loses() {
         if let Some(subjects) = subjects {
             recycled = recycled.over(subjects);
         }
-        fit_structure(&recycled, &[0.0], 200).unwrap().coefficients[0]
+        fit_structure(&recycled, &[0.0], 200, None)
+            .unwrap()
+            .coefficients[0]
     };
     let complete = fit(&prepared(&bank, json!({"rule": "refuse"}), &[]), None);
     let observed: Vec<usize> = (0..8).filter(|i| !MISSING.contains(i)).collect();

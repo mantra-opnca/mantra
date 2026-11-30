@@ -250,6 +250,21 @@ impl ProposalSampler {
         t
     }
 
+    /// The next draw `centre + s A t` and the proposal's log density there, with nothing
+    /// evaluated: for a caller that evaluates its own integrand at the draws (the PostRe draw
+    /// bank, issue #318).
+    pub fn next_point(&mut self) -> (Vec<f64>, f64) {
+        let t = self.next_t();
+        let q = self.q;
+        let point = (0..q)
+            .map(|i| {
+                self.centre[i] + self.scale * (0..=i).map(|j| self.factor[i][j] * t[j]).sum::<f64>()
+            })
+            .collect();
+        let radius2: f64 = t.iter().map(|v| v * v).sum();
+        (point, self.log_density_at_radius(radius2))
+    }
+
     /// Moves the stream past `count` draws without evaluating them: what a resumed run does to
     /// reach the draw it stopped at.
     pub fn skip(&mut self, count: usize) {

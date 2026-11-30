@@ -65,6 +65,13 @@ pub struct SelectionRequest {
     /// near-equivalence set.
     #[serde(default = "default_correlation")]
     pub equivalence_correlation: f64,
+    /// Project onto the reference only where it predicts better than the base structure: its
+    /// held-out score below the base's by more than `max(se_d, cv_tolerance)`, `se_d` their paired
+    /// difference's standard error. Where it does not, the base structure is selected (issue
+    /// #318: on PMX-CovEval's null scenario a reference that predicted 18 nats worse than the base
+    /// still failed the base by projection, and selection followed its noise).
+    #[serde(default = "default_reference_gate")]
+    pub reference_gate: bool,
 }
 
 /// The projection tolerance of a structure.
@@ -112,6 +119,10 @@ fn default_folds() -> usize {
 }
 fn default_correlation() -> f64 {
     0.9
+}
+
+fn default_reference_gate() -> bool {
+    true
 }
 
 impl SelectionRequest {
@@ -378,6 +389,10 @@ pub struct Selection {
     /// The reference's held-out score, the yardstick of predictive adequacy.
     #[serde(default)]
     pub reference_held_out: ReferenceHeldOut,
+    /// Whether the reference predicts better than the base structure, which projection onto it
+    /// presumes; absent where the request declares no gate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_gate: Option<ReferenceGate>,
     /// Groups whose design columns correlate at or above the declared threshold.
     pub near_equivalence_sets: Vec<Vec<String>>,
     pub floored_eigenvalues: usize,
@@ -385,6 +400,23 @@ pub struct Selection {
     /// subject, outside the folds; named here.
     pub fold_leakage: Vec<String>,
     pub note: String,
+}
+
+/// The reference gate: the base structure's held-out score against the fold-refitted
+/// reference's, by their paired difference.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReferenceGate {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_score: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_score: Option<f64>,
+    /// `max(se_d, cv_tolerance)`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub margin: Option<f64>,
+    /// The reference's held-out score is below the base's by more than the margin. Where it is
+    /// not (or a score is missing), the base structure is selected.
+    pub passed: bool,
 }
 
 /// The reference refitted on each fold's training subjects (the full structure under the
@@ -897,23 +929,48 @@ pub fn select(inputs: &SelectionInputs<'_>, request: &SelectionRequest) -> Resul
         record.adequate = because.is_empty();
         record.inadequate_because = because;
     }
-    let selected = records
-        .iter()
-        .enumerate()
-        .filter(|(_, r)| r.adequate)
-        .min_by(|a, b| {
-            a.1.coefficients.cmp(&b.1.coefficients).then(
-                a.1.mean_loss
-                    .unwrap_or(f64::INFINITY)
-                    .total_cmp(&b.1.mean_loss.unwrap_or(f64::INFINITY)),
-            )
-        })
-        .map(|(k, _)| k);
+    let base = dictionary.forced_only();
+    let base_index = records.iter().position(|r| r.structure == base);
+    let reference_gate = request.reference_gate.then(|| {
+        let record = base_index.map(|k| &records[k]);
+        let base_score = record.and_then(|r| r.held_out_score);
+        let margin = record
+            .and_then(|r| r.held_out_difference_se)
+            .map(|se| f64::max(se, request.cv_tolerance));
+        let passed = match (base_score, reference_score, margin) {
+            (Some(base), Some(reference), Some(margin)) => reference < base - margin,
+            _ => false,
+        };
+        ReferenceGate {
+            base_score,
+            reference_score,
+            margin,
+            passed,
+        }
+    });
+    let selected = if reference_gate.as_ref().is_some_and(|gate| !gate.passed) {
+        base_index
+    } else {
+        records
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| r.adequate)
+            .min_by(|a, b| {
+                a.1.coefficients.cmp(&b.1.coefficients).then(
+                    a.1.mean_loss
+                        .unwrap_or(f64::INFINITY)
+                        .total_cmp(&b.1.mean_loss.unwrap_or(f64::INFINITY)),
+                )
+            })
+            .map(|(k, _)| k)
+    };
+    let gated = reference_gate.as_ref().is_some_and(|gate| !gate.passed);
     let full_reference = records
         .iter()
         .position(|r| r.structure == full)
         .expect("the full structure is evaluated");
     let near_equivalent: Vec<usize> = selected
+        .filter(|_| !gated)
         .map(|chosen| {
             records
                 .iter()
@@ -971,6 +1028,7 @@ pub fn select(inputs: &SelectionInputs<'_>, request: &SelectionRequest) -> Resul
         full_reference,
         near_equivalent,
         reference_held_out,
+        reference_gate,
         near_equivalence_sets: sets,
         floored_eigenvalues: floored,
         fold_leakage: inputs.fold_leakage.clone(),

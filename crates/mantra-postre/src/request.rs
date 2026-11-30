@@ -72,6 +72,12 @@ pub struct BankRequest {
     /// The population parameters whose chart coordinates are the bank's axes, each proved
     /// mu-referenced by the plan. Named, never inferred.
     pub axes: Vec<String>,
+    /// Population chart coordinates every subject shares (Omega's free entries, residual
+    /// parameters, fixed effects that are not axes), banked as further axes after `axes` so that
+    /// every method on the bank re-estimates them beside the covariate effects. Without it they
+    /// are held at the base fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared: Option<SharedAxes>,
     pub design: BankDesign,
     /// The seed every scramble's key is derived from.
     pub seed: u64,
@@ -92,6 +98,80 @@ pub struct BankRequest {
 
 fn default_flag_below() -> f64 {
     0.3
+}
+
+/// The shared axes of a bank and, for a box design, how far each reaches.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SharedAxes {
+    pub coordinates: SharedSelection,
+    /// A box design places a shared axis at its base value plus and minus this many of the base
+    /// fit's standard errors of the coordinate.
+    #[serde(default = "default_shared_standard_errors")]
+    pub standard_errors: f64,
+    /// A box design takes an Omega diagonal coordinate (`ln sd`) down far enough for covariates
+    /// to explain this share of the effect's variance, `ln(1 - share) / 2` below its base value,
+    /// where that is further than the standard-error rule reaches.
+    #[serde(default = "default_explained_variance")]
+    pub explained_variance: f64,
+    /// Declared `[lower, upper]` chart limits by coordinate label, in place of both rules.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub limits: std::collections::BTreeMap<String, [f64; 2]>,
+}
+
+fn default_shared_standard_errors() -> f64 {
+    4.0
+}
+
+fn default_explained_variance() -> f64 {
+    0.9
+}
+
+/// Which chart coordinates are shared axes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum SharedSelection {
+    /// Every free population chart coordinate of the base fit that is not an axis.
+    All,
+    /// The coordinates with these labels (`log_Q`, `omega_log_cholesky_0_0`, ...).
+    Named { labels: Vec<String> },
+}
+
+impl SharedAxes {
+    pub fn validate(&self) -> Result<()> {
+        let refuse = |message: String| Err(MantraError::Validation(message));
+        if !(self.standard_errors.is_finite() && self.standard_errors > 0.0) {
+            return refuse(format!(
+                "the shared axes' standard-error multiple must be positive, not {}",
+                self.standard_errors
+            ));
+        }
+        if !(self.explained_variance >= 0.0 && self.explained_variance < 1.0) {
+            return refuse(format!(
+                "the shared axes' explained variance share is in [0, 1), not {}",
+                self.explained_variance
+            ));
+        }
+        for (label, [lower, upper]) in &self.limits {
+            if !(lower.is_finite() && upper.is_finite() && lower < upper) {
+                return refuse(format!(
+                    "the shared axis `{label}`'s limits must be finite with lower < upper"
+                ));
+            }
+        }
+        if let SharedSelection::Named { labels } = &self.coordinates {
+            if labels.is_empty() {
+                return refuse("named shared axes name at least one coordinate".into());
+            }
+            let mut seen = std::collections::BTreeSet::new();
+            for label in labels {
+                if !seen.insert(label) {
+                    return refuse(format!("shared axis `{label}` is named twice"));
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 /// How the points other than the anchor are placed, in chart coordinates.
@@ -135,6 +215,23 @@ pub enum BankDesign {
         #[serde(default, skip_serializing_if = "PointSequence::is_sobol")]
         sequence: PointSequence,
     },
+    /// A bank of importance draws of each subject's individual parameters (`docs/postre.md`
+    /// section 5b, `individual.rs`): `draws` per subject from a proposal at its base-fit
+    /// conditional mode with its conditional covariance scaled by `proposal_scale`, each with its
+    /// exact observation term. Every location, Omega and the covariate effects are then estimated
+    /// by reweighting the same draws; fixed effects without a random effect and residual
+    /// parameters are held at the base fit.
+    ImportanceDraws {
+        draws: usize,
+        #[serde(default = "crate::individual::default_proposal")]
+        proposal: mantra_engine::importance_sampling::ImportanceProposal,
+        #[serde(default = "default_proposal_scale")]
+        proposal_scale: f64,
+    },
+}
+
+fn default_proposal_scale() -> f64 {
+    1.0
 }
 
 impl BankDesign {
@@ -143,6 +240,7 @@ impl BankDesign {
             Self::SobolCovariance { sequence, .. }
             | Self::SobolBox { sequence, .. }
             | Self::SobolModeBox { sequence, .. } => *sequence,
+            Self::ImportanceDraws { .. } => PointSequence::Sobol,
         }
     }
 
@@ -160,6 +258,7 @@ impl BankDesign {
                 points_per_scramble,
                 ..
             } => *points_per_scramble,
+            Self::ImportanceDraws { draws, .. } => *draws,
         }
     }
 
@@ -181,6 +280,7 @@ impl BankDesign {
                 diagnostic_scrambles,
                 ..
             } => (*scrambles, *diagnostic_scrambles),
+            Self::ImportanceDraws { .. } => (1, 0),
         }
     }
 }
@@ -215,11 +315,20 @@ impl Default for BankTolerances {
 }
 
 impl BankRequest {
+    /// Whether the bank is of importance draws (`BankDesign::ImportanceDraws`).
+    pub fn is_individual(&self) -> bool {
+        matches!(self.design, BankDesign::ImportanceDraws { .. })
+    }
+
     /// Whether the design gives the surfaces' full quadratic trend enough training points: checked
     /// where a bank is built (a request read for a selection on an existing bank declares no
     /// design of its own).
     pub fn check_trend(&self) -> Result<()> {
-        let d = self.axes.len();
+        self.check_trend_over(self.axes.len())
+    }
+
+    /// The same over `d` axes (the location axes and the shared ones a plan resolves).
+    pub fn check_trend_over(&self, d: usize) -> Result<()> {
         let training = self.design.points_per_scramble() * self.design.scrambles().0 + 1;
         if training < trend_terms(d) {
             return Err(MantraError::Validation(format!(
@@ -290,6 +399,16 @@ impl PostreRequest {
                     );
                 }
             }
+            BankDesign::ImportanceDraws {
+                draws,
+                proposal,
+                proposal_scale,
+            } => mantra_engine::importance_sampling::ImportanceSettings {
+                draws: *draws,
+                proposal: *proposal,
+                proposal_scale: *proposal_scale,
+            }
+            .validate()?,
             BankDesign::SobolModeBox {
                 margin,
                 fixed_axis_half_widths,
@@ -314,17 +433,25 @@ impl PostreRequest {
                 }
             }
         }
+        if let Some(shared) = &bank.shared {
+            shared.validate()?;
+        }
         if let Some(augmentation) = &bank.augmentation {
             if augmentation.scrambles == 0 && augmentation.points.is_empty() {
                 return refuse("an augmentation adds scrambles or points".into());
             }
+            // With shared axes a point's length is checked where the plan resolves them.
+            let length_ok =
+                |point: &Vec<f64>| bank.shared.is_some() || point.len() == bank.axes.len();
             if augmentation
                 .points
                 .iter()
-                .any(|point| point.len() != bank.axes.len() || point.iter().any(|x| !x.is_finite()))
+                .any(|point| !length_ok(point) || point.iter().any(|x| !x.is_finite()))
             {
                 return refuse(
-                    "an augmentation point gives one finite chart coordinate per axis".into(),
+                    "an augmentation point gives one finite chart coordinate per axis (location \
+                     axes, then shared ones)"
+                        .into(),
                 );
             }
         }
