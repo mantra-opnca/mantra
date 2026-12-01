@@ -1105,7 +1105,7 @@
       "description": "Recycled group LASSO (`mantra postre lasso`).",
       "properties": {
         "coefficient_cutoff": {
-          "description": "A group whose standardized coefficients at the chosen penalty are all at or below this in\nmagnitude is not selected (PsN's cutoff on a final LASSO coefficient). Undeclared: 0.005\nunder AALASSO and ALASSO, as PsN; none under the group LASSO.",
+          "description": "A group whose standardized coefficients at the chosen penalty are all at or below this in\nmagnitude is not selected (PsN's cutoff on a final LASSO coefficient). Undeclared: 0.005\nunder AALASSO and ALASSO where the rule is `min`, as PsN (the cutoff presumes that rule:\nat the one-SE penalty a group has only just entered); none otherwise.",
           "format": "double",
           "type": [
             "number",
@@ -1160,7 +1160,7 @@
               "type": "null"
             }
           ],
-          "description": "How the penalty is chosen. Undeclared: `one_se` under the group LASSO, and `min` under\nAALASSO and ALASSO (PsN takes the penalty where the held-out objective stops falling, and\nits coefficient cutoff presumes that: at the one-SE penalty a group has only just entered)."
+          "description": "How the penalty is chosen. Undeclared: `one_se` under the group LASSO and AALASSO, and\n`min` under ALASSO. PsN takes the penalty where the held-out objective stops falling\n(`min`); AALASSO's default departs from it because on the recorded PMX-CovEval and\nmany-covariate runs the one-SE penalty selected about half as many null pairs\n(`docs/postre.md` section 7)."
         },
         "weights": {
           "$ref": "#/$defs/LassoWeights",

@@ -36,11 +36,18 @@ Every stage is timed; a failed stage is named and stays in its method's denomina
 `validation/pmx_coveval/reports/NAME.json` (stamped).
 
     python3 validation/scripts/pmx_coveval_run.py . --scenarios NAME [NAME ...] [--scm] [--arms Gs H]
-        [--report NAME] [--reuse-scm REPORT]
+        [--report NAME] [--reuse-scm REPORT] [--reuse REPORT --run ARM [ARM ...]]
 
 `--reuse-scm REPORT` takes each scenario's direct SCM from an earlier stamped report instead of
 fitting it again (SCM depends on nothing the PostRe arms change), and refuses a scenario whose base
 fit's objective is not the reused row's to the bit; the report names the source and its revision.
+
+`--reuse REPORT --run ARM ...` adds methods to a recorded run without running the others again:
+every method, time, failure and fitted set of REPORT's row is carried over under the same base-fit
+check, only the named draw arms are run (on a bank built again from the same request), and only
+selected sets REPORT did not fit are fitted for the other statistics. The report names the source,
+its revision and, per scenario, which methods were carried (`reused_methods`). A carried time was
+measured by the source's run, at its revision.
 """
 import argparse
 import csv
@@ -176,7 +183,7 @@ def draw_request(strm, headers):
 DRAW_ARMS = [
     ("stepwise", "stepwise", None),
     ("lasso", "lasso", None),
-    ("aalasso", "lasso", lambda r: r.update(lasso={"folds": 5, "fold_seed": 9, "weights": "adaptive_adjusted"})),
+    ("aalasso", "lasso", lambda r: r.update(lasso={"folds": 5, "fold_seed": 9, "rule": "min", "weights": "adaptive_adjusted"})),
     # The same weights under the draw LASSO's own rule (one-SE, no coefficient cutoff).
     ("aalasso_one_se", "lasso", lambda r: r.update(lasso={"folds": 5, "fold_seed": 9, "rule": "one_se",
                                                          "weights": "adaptive_adjusted", "coefficient_cutoff": 0.0})),
@@ -198,21 +205,26 @@ def projpred_request(reference):
     return {"reference": reference, "seed": 5, "folds": 5, "fold_seed": 9}
 
 
-def draw_methods(root, work, model, events, fit, strm, headers, row):
+def draw_methods(root, work, model, events, fit, strm, headers, row, only=None):
     """Recycled stepwise and the recycled LASSO on a draw bank; returns the dictionary stepwise
-    reports (the SCM's operations), or None."""
+    reports (the SCM's operations), or None. `only`: the arms to run, where a carried row holds
+    the others (the bank is built again; its seconds are then this run's, under another name)."""
     request = work / "draws.request.json"
     write(request, draw_request(strm, headers))
     bank = work / "bank_draws.json"
     try:
-        row["seconds"]["draw_bank"] = mantra(root, ["postre", "bank", str(model), str(events), "--fit-result",
-                                                    str(fit), "--request", str(request), "--output", str(bank)])
+        row["seconds"]["draw_bank" if only is None else "draw_bank_this_run"] = mantra(
+            root, ["postre", "bank", str(model), str(events), "--fit-result", str(fit), "--request", str(request),
+                   "--output", str(bank)])
     except RuntimeError as error:
         row["failures"]["draw_bank"] = str(error)
         return None
-    row["draw_bank"] = read(bank)["checks"]
+    if only is None:
+        row["draw_bank"] = read(bank)["checks"]
     dictionary = None
     for method, leaf, change in DRAW_ARMS:
+        if only is not None and method not in only:
+            continue
         out = work / f"{method}_draws.json"
         arm_request = request
         if change is not None:
@@ -508,7 +520,10 @@ def pair_metrics(selected, truth, universe):
             "correct_model": chosen == true}
 
 
-def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None, with_draws=False, reused=None):
+def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None, with_draws=False, reused=None,
+             carried=None, run=None):
+    """`reused`: an earlier row whose SCM is taken. `carried`: an earlier row whose every method is
+    taken, with only the draw arms named in `run` run here."""
     built = port.transforms_for(checkout, name)
     strm = built["ledger"]["strm"]
     work = Path(root).resolve() / "target" / "pmx_coveval" / name
@@ -534,8 +549,21 @@ def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None, with_
                        "iterations": len(base["iterations"])}
     events_doc = read(events)
     dictionary = None
-    if built["ledger"]["postre"] == "in_scope" and with_draws:
-        dictionary = draw_methods(root, work, model, events, fit, strm, headers, row)
+    if carried is not None:
+        if carried.get("base_fit", {}).get("objective") != row["base_fit"]["objective"]:
+            raise SystemExit(f"{name}: the base fit's objective {row['base_fit']['objective']!r} is not the "
+                             f"reused report's {carried.get('base_fit', {}).get('objective')!r}")
+        fresh = {key: dict(row[key]) for key in ("methods", "failures", "seconds")}
+        for key, value in carried.items():
+            if key not in ("metrics", "base_fit", "scenario", "strm", "truth", "postre_scope"):
+                row[key] = json.loads(json.dumps(value))
+        row["reused_methods"] = sorted(set(carried["methods"]) | set(carried["failures"]))
+        row["seconds"].pop("total", None)
+        row["seconds"]["bind_this_run"], row["seconds"]["base_fit_this_run"] = (
+            fresh["seconds"]["bind"], fresh["seconds"]["base_fit"])
+    if built["ledger"]["postre"] == "in_scope" and (with_draws or run):
+        dictionary = draw_methods(root, work, model, events, fit, strm, headers, row,
+                                  only=run if carried is not None else None)
     if built["ledger"]["postre"] == "in_scope" and arms:
         bank = work / "bank.json"
         for arm in arms:
@@ -602,14 +630,15 @@ def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None, with_
         row["failures"]["postre"] = built["ledger"]["postre_reason"]
     universe = sorted(f"{s['individual_parameter']}~{s['covariate']}" for s in groups(strm, headers))
     row["universe"] = universe
-    started = time.perf_counter()
-    row["methods"]["ebe_regression"] = ebe_regression(base, events_doc, strm, headers)
-    row["seconds"]["ebe_regression"] = time.perf_counter() - started
-    try:
-        row["methods"]["score_screen"], row["seconds"]["score_screen"] = score_screen(
-            root, work, model, events, fit, strm, headers)
-    except RuntimeError as error:
-        row["failures"]["score_screen"] = str(error)
+    if carried is None:
+        started = time.perf_counter()
+        row["methods"]["ebe_regression"] = ebe_regression(base, events_doc, strm, headers)
+        row["seconds"]["ebe_regression"] = time.perf_counter() - started
+        try:
+            row["methods"]["score_screen"], row["seconds"]["score_screen"] = score_screen(
+                root, work, model, events, fit, strm, headers)
+        except RuntimeError as error:
+            row["failures"]["score_screen"] = str(error)
     if reused is not None:
         if reused.get("base_fit", {}).get("objective") != row["base_fit"]["objective"]:
             raise SystemExit(f"{name}: the base fit's objective {row['base_fit']['objective']!r} is not the "
@@ -639,7 +668,8 @@ def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None, with_
         parameter = parameters_of(strm)[0]
         clearances = true_clearances(checkout, name, parameter) if parameter == "CL" else None
         target = (parameter, clearances) if clearances is not None else None
-        cache = {}
+        # A carried row's fitted sets are not fitted again.
+        cache = {tuple(m["pairs"]): m for m in (carried or {}).get("final_models", {}).values() if "pairs" in m}
         sets = {"base": [], "truth": truth}
         sets.update({method: pairs for method, pairs in row["methods"].items() if pairs is not None})
         try:
@@ -651,6 +681,9 @@ def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None, with_
         if target is None:
             row["auc_ss_unavailable"] = ("the elimination parameter is not a clearance constant in time: "
                                          "steady-state AUC is dose / CL only under linear elimination")
+    if carried is not None:
+        ran = {f"draw_{arm}{suffix}" for arm in run or [] for suffix in ("", "_best")}
+        row["reused_methods"] = [m for m in row["reused_methods"] if m not in ran]
     row["withdrawn_upstream"] = (withdrawn or {}).get(name, {})
     write(work / "row.json", row)
     return row
@@ -667,7 +700,23 @@ def main():
                         help="recycled stepwise and LASSO on a draw bank (docs/postre.md section 5b)")
     parser.add_argument("--report")
     parser.add_argument("--reuse-scm", help="a stamped report whose direct SCM rows are reused")
+    parser.add_argument("--reuse", help="a stamped report whose every method is carried over")
+    parser.add_argument("--run", nargs="*", default=[], choices=[arm for arm, _, _ in DRAW_ARMS],
+                        help="with --reuse: the draw arms to run")
     args = parser.parse_args()
+    carry = None
+    if args.reuse:
+        if args.scm or args.reuse_scm or args.draws or args.arms:
+            parser.error("--reuse carries every method: give only --run (and `--arms` with no value)")
+        source = json.loads((Path(args.root) / args.reuse).read_text())
+        carry = {"report": args.reuse, "provenance": {k: source.get(k) for k in ("head", "working_tree_dirty")},
+                 "earlier": source.get("reused_from") or source.get("scm_reused_from"),
+                 "rows": {r["scenario"]: r for r in source["rows"]}, "source": source}
+        missing = [n for n in args.scenarios if n not in carry["rows"]]
+        if missing:
+            parser.error(f"--reuse: {args.reuse} has no row for {', '.join(missing)}")
+    elif args.run:
+        parser.error("--run needs --reuse")
     reuse = None
     if args.reuse_scm:
         if args.scm:
@@ -684,18 +733,26 @@ def main():
     for name in args.scenarios:
         started = time.perf_counter()
         row = scenario(args.root, checkout, name, args.scm, tuple(args.arms), withdrawn, args.draws,
-                       reuse["rows"][name] if reuse else None)
+                       reuse["rows"][name] if reuse else None,
+                       carried=carry["rows"][name] if carry else None, run=args.run)
         row["seconds"]["total"] = time.perf_counter() - started
         rows.append(row)
         print(json.dumps({k: row[k] for k in ("scenario", "methods", "failures", "seconds")}), flush=True)
     if args.report:
         report = evidence_provenance.stamp({"schema_version": "mantra.pmx-coveval-run/v1", "issue": 318,
-                                            "commit": fetch_pmx_coveval.COMMIT, "arms": args.arms,
-                                            "draws": DRAWS if args.draws else None,
-                                            "gs_scale": GS_SCALE, "scm": args.scm,
-                                            "scm_reused_from": ({"report": reuse["report"],
-                                                                 "provenance": reuse["provenance"]}
-                                                                if reuse else None),
+                                            "commit": fetch_pmx_coveval.COMMIT,
+                                            "arms": carry["source"]["arms"] if carry else args.arms,
+                                            "draws": (carry["source"]["draws"] if carry else
+                                                      DRAWS if args.draws else None),
+                                            "gs_scale": GS_SCALE,
+                                            "scm": carry["source"]["scm"] if carry else args.scm,
+                                            "scm_reused_from": (
+                                                carry["source"].get("scm_reused_from") if carry else
+                                                {"report": reuse["report"], "provenance": reuse["provenance"]}
+                                                if reuse else None),
+                                            "reused_from": ({"report": carry["report"],
+                                                             "provenance": carry["provenance"],
+                                                             "ran_here": args.run} if carry else None),
                                             "withdrawn_columns": WITHDRAWN_COLUMNS, "rows": rows}, args.root)
         out = Path(args.root) / "validation" / "pmx_coveval" / "reports" / f"{args.report}.json"
         out.write_bytes((json.dumps(report, indent=1) + "\n").encode())

@@ -16,9 +16,11 @@
 //!
 //! The LASSO's path, cross-validation and rule then run with those weights in place of
 //! `sqrt(p_g)`. As in PsN the weights are computed once, on every subject, and held in every fold.
-//! As in PsN, a group whose standardized coefficients at the chosen penalty are all at or below
-//! 0.005 in magnitude is not selected (`lasso.coefficient_cutoff`; the report lists it under
-//! `below_cutoff`).
+//! PsN takes the penalty at the cross-validation minimum (`lasso.rule: min`) and then drops a
+//! group whose standardized coefficients there are all at or below 0.005 in magnitude
+//! (`lasso.coefficient_cutoff`; the report lists it under `below_cutoff`). AALASSO's undeclared
+//! rule is `one_se`, with no cutoff: a departure from PsN, made on the recorded runs
+//! (`docs/postre.md` section 7). ALASSO keeps PsN's rule and cutoff.
 //! A full model with no stationary fit in support, or whose Hessian there is not positive
 //! definite, gives no AALASSO weights: the method is refused by name, never given a ridge.
 

@@ -98,9 +98,11 @@ pub struct LassoRequest {
     #[serde(default = "default_folds")]
     pub folds: usize,
     pub fold_seed: u64,
-    /// How the penalty is chosen. Undeclared: `one_se` under the group LASSO, and `min` under
-    /// AALASSO and ALASSO (PsN takes the penalty where the held-out objective stops falling, and
-    /// its coefficient cutoff presumes that: at the one-SE penalty a group has only just entered).
+    /// How the penalty is chosen. Undeclared: `one_se` under the group LASSO and AALASSO, and
+    /// `min` under ALASSO. PsN takes the penalty where the held-out objective stops falling
+    /// (`min`); AALASSO's default departs from it because on the recorded PMX-CovEval and
+    /// many-covariate runs the one-SE penalty selected about half as many null pairs
+    /// (`docs/postre.md` section 7).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rule: Option<LambdaRule>,
     /// The unit each coefficient is penalized in (default: its column's standard deviation).
@@ -115,7 +117,8 @@ pub struct LassoRequest {
     pub weights: LassoWeights,
     /// A group whose standardized coefficients at the chosen penalty are all at or below this in
     /// magnitude is not selected (PsN's cutoff on a final LASSO coefficient). Undeclared: 0.005
-    /// under AALASSO and ALASSO, as PsN; none under the group LASSO.
+    /// under AALASSO and ALASSO where the rule is `min`, as PsN (the cutoff presumes that rule:
+    /// at the one-SE penalty a group has only just entered); none otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coefficient_cutoff: Option<f64>,
     /// Which penalties are solved: the `fixed` grid of `lambdas` values, or an `adaptive` one.
@@ -1701,8 +1704,8 @@ pub fn lasso(
         })
         .collect();
     let rule = request.rule.unwrap_or(match request.weights {
-        LassoWeights::GroupSize => LambdaRule::OneSe,
-        _ => LambdaRule::Min,
+        LassoWeights::GroupSize | LassoWeights::AdaptiveAdjusted => LambdaRule::OneSe,
+        LassoWeights::Adaptive => LambdaRule::Min,
     });
     let chosen = best.map(|b| match rule {
         LambdaRule::Min => b,
@@ -1753,10 +1756,12 @@ pub fn lasso(
         _ => None,
     };
     // PsN's cutoff on the final coefficients: a group below it everywhere is not selected.
-    let cutoff = request.coefficient_cutoff.unwrap_or(match request.weights {
-        LassoWeights::GroupSize => 0.0,
-        _ => crate::aalasso::PSN_COEFFICIENT_CUTOFF,
-    });
+    let cutoff = request
+        .coefficient_cutoff
+        .unwrap_or(match (request.weights, rule) {
+            (LassoWeights::GroupSize, _) | (_, LambdaRule::OneSe) => 0.0,
+            (_, LambdaRule::Min) => crate::aalasso::PSN_COEFFICIENT_CUTOFF,
+        });
     let below_cutoff: Vec<String> = match &chosen_point {
         Some(point) if cutoff > 0.0 => penalty
             .blocks

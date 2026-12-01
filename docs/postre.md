@@ -669,6 +669,15 @@ Each reads only the request's `candidates` and `surface` sections, plus its own 
     `SE(b) / |b|` (its equation 11). The group form is MANTRA's: one over the root of the group's
     Wald statistic per column, which does not depend on the columns' units.
   - As in PsN, the weights are computed once, on every subject, and held in every fold.
+  - **Its default rule departs from PsN's.** PsN takes the penalty at the cross-validation minimum
+    and then drops a group whose standardized coefficients are all at or below 0.005. MANTRA's
+    undeclared rule for AALASSO is `one_se`, with no cutoff (owner's decision, 2026-12-01).
+    `rule: min` is PsN's procedure, cutoff included. Both were arms of the recorded runs:
+    - PMX-CovEval, eleven scenarios: the minimum was never exact (mean PPV 0.37, four pairs
+      selected on the null scenario); one-SE was exact twice (mean PPV 0.68), for a mean TPR of
+      0.78 against 0.85.
+    - Many-covariate study: one-SE selected 8% to 18% of the null pairs against 16% to 29%, for
+      79% to 89% of the true pairs against 84% to 96%.
   - A full model with no stationary fit in support, or whose Hessian there is not positive
     definite, gives no weights. The method is then refused by name; no ridge is added.
   - The paper's evidence is prediction error in small data sets (20 to 120 subjects, covariates on

@@ -175,6 +175,13 @@ fn aalasso_weighs_each_group_by_its_full_model_standard_error_over_its_estimate(
     let plain = request.lasso.clone().unwrap();
     let mut adjusted = plain.clone();
     adjusted.weights = mantra_postre::aalasso::LassoWeights::AdaptiveAdjusted;
+    // Undeclared, AALASSO takes the one-SE penalty, as the group LASSO does.
+    adjusted.rule = None;
+    let undeclared = lasso(&bank, &prepared, &adjusted, Some(1)).unwrap();
+    assert_eq!(undeclared.rule, mantra_postre::methods::LambdaRule::OneSe);
+    assert!(undeclared.lambda_chosen >= undeclared.lambda_min);
+    // PsN's procedure, declared: the minimizing penalty.
+    adjusted.rule = Some(mantra_postre::methods::LambdaRule::Min);
     let report = lasso(&bank, &prepared, &adjusted, Some(1)).unwrap();
     assert!(report.failure.is_none(), "{:?}", report.failure);
     let record = report
@@ -182,7 +189,6 @@ fn aalasso_weighs_each_group_by_its_full_model_standard_error_over_its_estimate(
         .as_ref()
         .expect("AALASSO records its weights");
     assert_eq!(record.method, "draw AALASSO");
-    // AALASSO takes the minimizing penalty unless told otherwise; the group LASSO its one-SE one.
     assert_eq!(report.rule, mantra_postre::methods::LambdaRule::Min);
     assert_eq!(report.lambda_chosen, report.lambda_min);
     // CL axis: columns WT and AGE, curvature 400; V axis: column WT, curvature 40.

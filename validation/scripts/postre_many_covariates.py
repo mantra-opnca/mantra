@@ -23,6 +23,12 @@ truth's sign so that a negative bias is shrinkage toward zero, by the truth's si
 denominator as a failure.
 
 `--mode smoke` (every commit): one small scenario, one replicate. `--mode full` (on demand).
+
+`--reuse REPORT --run METHOD ...` adds methods to a recorded run without running the others again:
+each replicate is simulated and its base model fitted again, both are checked against the
+recorded row (the events' digest and the base fit's objective, to the bit), only the named methods
+are run, and every other number is carried over from REPORT, measured at its revision. The report
+names the source and what was run here.
 """
 
 import argparse
@@ -46,6 +52,8 @@ parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 parser.add_argument("root", nargs="?", default=".")
 evidence_tier.add_mode_argument(parser)
 parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) // 4))
+parser.add_argument("--reuse", help="a report of this study whose rows are carried over")
+parser.add_argument("--run", nargs="*", default=[], help="with --reuse: the methods to run")
 args = parser.parse_args()
 ROOT = Path(args.root).resolve()
 MODE = args.mode
@@ -79,7 +87,7 @@ SELECTORS = [
     ("draw_cossac_like", "search", lambda r: r.update(search={"method": "cossac_like", "seed": 318})),
     ("draw_samba_like", "search", lambda r: r.update(search={"method": "samba_like", "seed": 318, "replicates": 10})),
     ("draw_lasso", "lasso", None),
-    ("draw_aalasso", "lasso", lambda r: r.update(lasso={"folds": 5, "fold_seed": 9, "weights": "adaptive_adjusted"})),
+    ("draw_aalasso", "lasso", lambda r: r.update(lasso={"folds": 5, "fold_seed": 9, "rule": "min", "weights": "adaptive_adjusted"})),
     ("draw_aalasso_one_se", "lasso", lambda r: r.update(lasso={
         "folds": 5, "fold_seed": 9, "rule": "one_se", "weights": "adaptive_adjusted", "coefficient_cutoff": 0.0})),
 ]
@@ -212,7 +220,9 @@ def frem_effects(subsets, names, effect_order):
     return out
 
 
-def replicate(scenario, k):
+def replicate(scenario, k, carried=None, run=()):
+    """One replicate. `carried`: the recorded row of the same replicate, of which only the methods
+    in `run` are run again here."""
     spec = SCENARIOS[scenario]
     effects = truth(scenario)
     names = covariates(spec)
@@ -225,7 +235,21 @@ def replicate(scenario, k):
     out = {"scenario": scenario, "replicate": k, "estimates": {}, "selected": {}, "failures": {}, "seconds": {},
            "fits": {}}
 
+    def finish():
+        if carried is None:
+            return out
+        merged = copy.deepcopy(carried)
+        for key in ("estimates", "selected", "failures", "seconds", "fits"):
+            merged[key].update({name: value for name, value in out[key].items() if name not in ("base_fit", "bank")})
+        for name in run:
+            if not any(name in failed for failed in out["failures"]):
+                merged["failures"].pop(name, None)
+        merged["ran_here"] = sorted(run)
+        return merged
+
     def attempt(name, action):
+        if carried is not None and name not in ("base_fit", "bank") and name not in run:
+            return None
         try:
             return action()
         except (RuntimeError, KeyError, StopIteration) as error:
@@ -234,18 +258,23 @@ def replicate(scenario, k):
 
     if attempt("base_fit", lambda: out["seconds"].update(
             base_fit=mantra(["fit", str(model), str(events), "--output", str(fit)]))) is None and "base_fit" in out["failures"]:
-        return out
+        return finish()
     # What a later run that adds arms checks before merging into this report: the same simulated
     # population and the same base fit.
     out["base_fit"] = {key: read(fit)[key] for key in ("objective", "converged")}
     out["events_sha256"] = hashlib.sha256(Path(events).read_bytes()).hexdigest()
+    if carried is not None:
+        for key in ("base_fit", "events_sha256"):
+            if carried.get(key) != out[key]:
+                sys.exit(f"{scenario} replicate {k}: {key} is {out[key]!r}, not the reused report's "
+                         f"{carried.get(key)!r}")
     base_request = request(spec)
     path = work / "request.json"
     write_json(path, base_request)
     common = [str(model), str(events), "--fit-result", str(fit)]
     if attempt("bank", lambda: out["seconds"].update(
             bank=mantra(["postre", "bank", *common, "--request", str(path), "--output", str(bank)]))) is None and "bank" in out["failures"]:
-        return out
+        return finish()
     on_bank = [*common, "--bank", str(bank)]
 
     def full_model():
@@ -353,7 +382,7 @@ def replicate(scenario, k):
     attempt("native_frem", native_frem)
     if full is not None:
         out["bank_ffem_redraw_rounds"] = len(full.get("redraws", []))
-    return out
+    return finish()
 
 
 def summarize(rows, scenario, effects):
@@ -428,9 +457,19 @@ def main():
     if not MANTRA.exists():
         sys.exit(f"{MANTRA} is missing: build it with `cargo build --release -p mantra-cli`")
     plan = [(s, k) for s in RUN for k in range(REPLICATES)]
+    carried, reused_from = {}, None
+    if args.reuse:
+        source = read(ROOT / args.reuse)
+        carried = {(r["scenario"], r["replicate"]): r for r in source["rows"]}
+        if source["mode"] != MODE or sorted(carried) != sorted(plan) or source["draws"] != DRAWS:
+            sys.exit(f"{args.reuse} is not a {MODE} run of this plan")
+        reused_from = {"report": args.reuse, "provenance": {k: source.get(k) for k in ("head", "working_tree_dirty")},
+                       "ran_here": sorted(args.run), "earlier": source.get("reused_from")}
+    elif args.run:
+        sys.exit("--run needs --reuse")
     # Replicates are independent (each its own seed and work directory); results keep plan order.
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
-        rows = list(pool.map(lambda item: replicate(*item), plan))
+        rows = list(pool.map(lambda item: replicate(*item, carried.get(item), tuple(args.run)), plan))
     effects = {name: truth(name) for name in RUN}
     report = evidence_provenance.stamp({
         "schema_version": "mantra.postre-many-covariates/v1alpha1",
@@ -444,6 +483,7 @@ def main():
         "summary": [entry for name in RUN for entry in summarize(rows, name, effects[name])],
         "cost": cost(rows),
         "rows": rows,
+        **({"reused_from": reused_from} if reused_from else {}),
     }, ROOT)
     path = evidence_tier.report_path(REP, "many", MODE)
     write_json(path, report)
