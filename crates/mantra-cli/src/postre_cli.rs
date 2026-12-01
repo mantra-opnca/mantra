@@ -101,6 +101,12 @@ pub enum PostreCommand {
         bank: PathBuf,
         #[arg(long)]
         request: PathBuf,
+        /// Run the method on the production objective (`LaplaceContinuous`), every evaluation a
+        /// model evaluation with every free parameter re-estimated: the exact counterpart of the
+        /// bank's method (the exact LASSO and AALASSO; a direct stepwise search). The bank gives
+        /// the dictionary's axes and subjects only.
+        #[arg(long)]
+        exact: bool,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -123,6 +129,12 @@ pub enum PostreCommand {
         bank: PathBuf,
         #[arg(long)]
         request: PathBuf,
+        /// Run the method on the production objective (`LaplaceContinuous`), every evaluation a
+        /// model evaluation with every free parameter re-estimated: the exact counterpart of the
+        /// bank's method (the exact LASSO and AALASSO; a direct stepwise search). The bank gives
+        /// the dictionary's axes and subjects only.
+        #[arg(long)]
+        exact: bool,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -185,6 +197,12 @@ pub enum PostreCommand {
         bank: PathBuf,
         #[arg(long)]
         request: PathBuf,
+        /// Run the method on the production objective (`LaplaceContinuous`), every evaluation a
+        /// model evaluation with every free parameter re-estimated: the exact counterpart of the
+        /// bank's method (the exact LASSO and AALASSO; a direct stepwise search). The bank gives
+        /// the dictionary's axes and subjects only.
+        #[arg(long)]
+        exact: bool,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -438,6 +456,7 @@ pub(crate) fn run(
             bank,
             request,
             output,
+            exact,
         }
         | PostreCommand::Lasso {
             runtime,
@@ -447,6 +466,7 @@ pub(crate) fn run(
             bank,
             request,
             output,
+            exact,
         }
         | PostreCommand::Search {
             runtime,
@@ -456,6 +476,7 @@ pub(crate) fn run(
             bank,
             request,
             output,
+            exact,
         } => {
             let searching = matches!(action_kind, "search");
             let lasso = matches!(action_kind, "lasso");
@@ -473,6 +494,78 @@ pub(crate) fn run(
             let order = policy.execution.reduction();
             let individual = document.get("schema_version").and_then(|v| v.as_str())
                 == Some(postre::individual::POSTRE_DRAW_BANK_SCHEMA);
+            if exact {
+                if searching {
+                    bail!(
+                        "`mantra postre search --exact` is not built: the sample-based searches \
+                         on exact fits need the engine's conditional sampler (issue #365)"
+                    );
+                }
+                // The bank's axes and subjects carry the dictionary; its draws or surfaces are
+                // not read.
+                let (view, prepared) = if individual {
+                    let draw_bank: postre::individual::IndividualBank =
+                        serde_json::from_value(document)
+                            .map_err(|e| anyhow::anyhow!("read the individual bank: {e}"))?;
+                    let prepared = postre::methods::prepare_individual(
+                        &draw_bank,
+                        &fit.model,
+                        &population,
+                        &request,
+                        action_kind,
+                        order,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    (draw_bank.dictionary_view(), prepared)
+                } else {
+                    let bank: SurfaceBank = serde_json::from_value(document)
+                        .map_err(|e| anyhow::anyhow!("read the bank: {e}"))?;
+                    let prepared = postre::methods::prepare(
+                        &bank,
+                        &fit.model,
+                        &population,
+                        &request,
+                        action_kind,
+                        order,
+                        policy.num_threads,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    (bank, prepared)
+                };
+                if prepared.dictionary.groups.iter().any(|g| g.forms.len() > 1) {
+                    bail!(
+                        "`--exact` reads each group at one form: declare one form per candidate \
+                         group"
+                    );
+                }
+                let prepared = postre::methods::with_exact_backend(
+                    prepared,
+                    &package,
+                    fit,
+                    &population,
+                    &policy,
+                )
+                .map_err(anyhow::Error::msg)?;
+                if lasso {
+                    let Some(settings) = &request.lasso else {
+                        bail!("`mantra postre lasso` needs the request's `lasso` section");
+                    };
+                    let _phase = ctx.progress.phase("exact group LASSO");
+                    let report =
+                        postre::methods::lasso(&view, &prepared, settings, policy.num_threads)
+                            .map_err(anyhow::Error::msg)?;
+                    ctx.write_json(&report, output.as_deref())?;
+                } else {
+                    let Some(settings) = &request.stepwise else {
+                        bail!("`mantra postre stepwise` needs the request's `stepwise` section");
+                    };
+                    let _phase = ctx.progress.phase("exact stepwise selection");
+                    let report = postre::methods::stepwise(&prepared, settings, policy.num_threads)
+                        .map_err(anyhow::Error::msg)?;
+                    ctx.write_json(&report, output.as_deref())?;
+                }
+                return Ok(super::Exit::Success);
+            }
             if individual {
                 let draw_bank: postre::individual::IndividualBank =
                     serde_json::from_value(document)

@@ -698,6 +698,32 @@ The tests:
 - A full model whose fit leaves support has no fit on the bank as drawn and has one once followed;
   the followed bank and fit are the same at one and eight threads.
 
+### Exact LASSO
+
+`mantra postre lasso --exact` and `mantra postre stepwise --exact` run the bank's method on the
+production objective (`crate::exact`): the conventional fit-and-refit counterpart, which a bank
+method is compared with.
+
+- **Objective.** `LaplaceContinuous` of the full structure's package at any coefficients and any
+  value of every other free parameter. Nothing is held that the base fit did not hold. Each
+  evaluation is a population evaluation seeded from the base fit's modes, with the exact gradient
+  and Hessian of `mantra_information`'s implicit-function-theorem closure.
+- **Same code.** The exact objective implements the interface the bank objectives do, so the
+  **exact LASSO**, **exact AALASSO** and exact ALASSO are the bank LASSO's code with the same
+  penalty, grid, folds and rule, and the exact stepwise search is the shared driver. Only the
+  objective differs.
+  - The closure's per-subject contributions give a fold's training objective and each held-out
+    subject's term from one evaluation.
+  - A fit is stationary at a Newton decrement of `1e-4` nats, the size of the evaluation error
+    the modes' tolerance leaves, where a bank's fixed objective takes `1e-6`.
+- **What the bank gives.** The dictionary's axes and subjects. Its draws or surfaces are not read.
+- **Limits.** One form per candidate group. The sample-based searches are not available on exact
+  fits (issue #365).
+- The tests: the exact objective at the base point with no coefficient is the base fit's
+  objective; its gradient and Hessian are its value's derivatives; a fold's objective and its
+  held-out terms sum to the whole; on the fixture the exact path starts at a penalty of 27.13
+  against the draw LASSO's 26.82, and every exact solution meets the group LASSO's conditions.
+
 ### The full model
 
 `mantra postre full-model` (request section `full_model`, `mantra.postre-full-model/v1alpha1`,

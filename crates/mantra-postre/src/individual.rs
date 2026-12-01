@@ -1302,6 +1302,11 @@ impl<'a> IndividualObjective<'a> {
         self.subject_term(x, i, false).ok().map(|term| term.value)
     }
 
+    /// The subjects the objective sums over (bank order).
+    pub fn subject_indices(&self) -> Vec<usize> {
+        self.subject_list()
+    }
+
     /// Each subject's effective sample size and Pareto `k` at `x`, at its own covariate values.
     pub fn diagnostics(&self, x: &[f64]) -> Vec<(f64, Option<f64>)> {
         let (p, q, m) = (self.columns.len(), self.q(), self.m());

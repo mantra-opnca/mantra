@@ -66,6 +66,19 @@ pub trait BankObjective: Sync {
     fn pareto_check(&self, _x: &[f64]) -> Option<crate::individual::ParetoCheck> {
         None
     }
+    /// The Newton decrement, in nats, at or below which a fit the trust region did not call
+    /// converged is stationary: the size of the objective's own evaluation error. A bank's
+    /// objective is a fixed function of its argument; the exact one carries its mode searches'
+    /// tolerance.
+    fn stationarity_tolerance(&self) -> f64 {
+        crate::methods::NEWTON_DECREMENT_TOLERANCE
+    }
+    /// On a draw bank: the subjects whose draws do not cover their terms at `trial`, with their
+    /// posteriors at `at` (a point inside support): what a redraw round reads when a step from
+    /// `at` toward `trial` was refused.
+    fn stalled_tails(&self, _at: &[f64], _trial: &[f64]) -> Vec<crate::individual::TailSubject> {
+        Vec::new()
+    }
 }
 
 impl BankObjective for Recycled<'_> {
@@ -101,6 +114,16 @@ impl BankObjective for crate::individual::IndividualObjective<'_> {
     }
     fn held_out(&self, x: &[f64], i: usize) -> Option<f64> {
         crate::individual::IndividualObjective::held_out(self, x, i)
+    }
+    fn stalled_tails(&self, at: &[f64], trial: &[f64]) -> Vec<crate::individual::TailSubject> {
+        let uncovered: Vec<usize> = self
+            .diagnostics(trial)
+            .into_iter()
+            .zip(self.subject_indices())
+            .filter(|((ess, _), _)| ess.is_nan() || *ess < self.rule.minimum_effective_sample_size)
+            .map(|(_, i)| i)
+            .collect();
+        self.posterior_of(at, &uncovered)
     }
     fn pareto_check(&self, x: &[f64]) -> Option<crate::individual::ParetoCheck> {
         Some(crate::individual::IndividualObjective::pareto_check(

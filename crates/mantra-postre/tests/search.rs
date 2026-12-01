@@ -513,3 +513,97 @@ fn search_with_redraws(
     .unwrap();
     (report, prepared)
 }
+
+/// The exact LASSO and exact AALASSO: the bank's LASSO code on the production objective. Beside
+/// the draw LASSO on the same dictionary its path starts at nearly the same penalty (the two
+/// objectives' gradients at the forced fit), every solution meets the group LASSO's conditions on
+/// the production objective, and its reports name `LaplaceContinuous`.
+#[test]
+fn the_exact_lasso_is_the_bank_lassos_code_on_the_production_objective() {
+    use mantra_postre::aalasso::LassoWeights;
+    use mantra_postre::methods::{lasso, with_exact_backend, LassoRequest};
+    let base = base();
+    let policy = RuntimePolicy::default();
+    let bank = build_individual_bank(
+        &BankInputs {
+            package: &base.package,
+            fit: &base.fit,
+            population: &base.population,
+            policy: &policy,
+            parent: None,
+        },
+        &request(),
+    )
+    .unwrap();
+    let prepare = || {
+        prepare_individual(
+            &bank,
+            &base.fit.model,
+            &base.population,
+            &request(),
+            "lasso",
+            mantra_types::ReductionOrder::OrderedLeftFold,
+        )
+        .unwrap()
+    };
+    let settings: LassoRequest =
+        serde_json::from_value(json!({"fold_seed": 3, "lambdas": 6, "folds": 4, "rule": "min"}))
+            .unwrap();
+    let view = bank.dictionary_view();
+    let draw = lasso(&view, &prepare(), &settings, Some(1)).unwrap();
+    let exact = with_exact_backend(
+        prepare(),
+        &base.package,
+        &base.fit,
+        &base.population,
+        &policy,
+    )
+    .unwrap();
+    let report = lasso(&view, &exact, &settings, Some(1)).unwrap();
+    assert!(report.failure.is_none(), "{:?}", report.failure);
+    assert_eq!(report.objective, "LaplaceContinuous");
+    assert_eq!(draw.objective, "ImportanceRecycledMarginalContinuous");
+    eprintln!(
+        "lambda_max: draw {:.4}, exact {:.4}; selected: draw {:?}, exact {:?}",
+        draw.lambda_max, report.lambda_max, draw.selected_groups, report.selected_groups
+    );
+    assert!((draw.lambda_max / report.lambda_max - 1.0).abs() < 0.1);
+    // The conditions on the production objective, in standardized coordinates (one column per
+    // group, so every weight is one).
+    let full = exact.dictionary.full();
+    let objective = exact.objective(&full);
+    for entry in &report.path {
+        let point = entry.point.as_ref().expect("every penalty has a fit");
+        let mut x = point.coefficients.clone();
+        x.extend(point.shared.iter().map(|v| v.value));
+        let at = objective.evaluate(&x).unwrap();
+        for (k, unit) in report.units.iter().enumerate() {
+            let g = at.gradient[k] / unit;
+            let gamma = point.coefficients[k] * unit;
+            if gamma == 0.0 {
+                assert!(
+                    g.abs() <= entry.lambda * (1.0 + 1e-5),
+                    "{k}: {g} > {}",
+                    entry.lambda
+                );
+            } else {
+                let residual = g + entry.lambda * gamma.signum();
+                assert!(
+                    residual.abs() <= 1e-4 * entry.lambda.max(1.0),
+                    "{k}: {residual}"
+                );
+            }
+        }
+        // The unpenalized coordinates are stationary.
+        for g in &at.gradient[report.units.len()..] {
+            assert!(g.abs() < 1e-3, "{g}");
+        }
+    }
+    // The exact AALASSO: its weights are the full model's refit.
+    let mut adjusted = settings.clone();
+    adjusted.weights = LassoWeights::AdaptiveAdjusted;
+    let aalasso = lasso(&view, &exact, &adjusted, Some(1)).unwrap();
+    let record = aalasso.aalasso.as_ref().unwrap();
+    assert_eq!(aalasso.objective, "LaplaceContinuous");
+    assert!(record.full_fit.is_some() && record.groups.iter().all(|g| g.weight.is_some()));
+}

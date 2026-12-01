@@ -53,12 +53,20 @@ impl LassoWeights {
         *self == LassoWeights::GroupSize
     }
 
-    /// The method's name on the bank.
+    /// The method's name on a bank.
     pub fn method(&self) -> &'static str {
-        match self {
-            LassoWeights::GroupSize => "draw LASSO",
-            LassoWeights::Adaptive => "draw ALASSO",
-            LassoWeights::AdaptiveAdjusted => "draw AALASSO",
+        self.method_on(false)
+    }
+
+    /// The method's name: on the bank's objective, or on the production objective (`exact`).
+    pub fn method_on(&self, exact: bool) -> &'static str {
+        match (self, exact) {
+            (LassoWeights::GroupSize, false) => "draw LASSO",
+            (LassoWeights::Adaptive, false) => "draw ALASSO",
+            (LassoWeights::AdaptiveAdjusted, false) => "draw AALASSO",
+            (LassoWeights::GroupSize, true) => "exact LASSO",
+            (LassoWeights::Adaptive, true) => "exact ALASSO",
+            (LassoWeights::AdaptiveAdjusted, true) => "exact AALASSO",
         }
     }
 }
@@ -161,7 +169,8 @@ pub(crate) fn from_full_model(
     start: &[f64],
 ) -> std::result::Result<Weights, String> {
     let kind = LassoWeights::AdaptiveAdjusted;
-    let refuse = |why: String| format!("the full model gives no {} weights: {why}", kind.method());
+    let name = kind.method_on(prepared.exact.is_some());
+    let refuse = |why: String| format!("the full model gives no {name} weights: {why}");
     let start = prepared.full_start.as_deref().unwrap_or(start);
     let full_fit =
         fit_structure(recycled, start, FULL_FIT_ITERATIONS, Some(prepared)).map_err(refuse)?;
@@ -215,7 +224,7 @@ pub(crate) fn from_full_model(
     }
     Ok(Weights {
         record: AalassoRecord {
-            method: kind.method().into(),
+            method: name.into(),
             full_fit: Some(full_fit),
             standard_errors,
             initial_lambda: None,

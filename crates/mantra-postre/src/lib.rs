@@ -13,6 +13,7 @@ pub mod aalasso;
 pub mod augment;
 pub mod bank;
 pub mod candidates;
+pub mod exact;
 pub mod follow;
 pub mod frem_bank;
 pub mod full_model;

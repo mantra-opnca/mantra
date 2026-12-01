@@ -57,6 +57,11 @@ const NOTE: &str =
                     fit: it is not a likelihood-ratio test of the exact likelihood, and no \
                     selected structure carries a post-selection p-value.";
 
+const EXACT_NOTE: &str = "Each structure is evaluated on the production objective, \
+                          LaplaceContinuous, with every free parameter re-estimated: the exact \
+                          counterpart of the bank's method. No selected structure carries a \
+                          post-selection p-value.";
+
 // ---------------------------------------------------------------------------------------------
 // Requests
 // ---------------------------------------------------------------------------------------------
@@ -191,6 +196,8 @@ pub struct Prepared {
     /// stationary, with their posteriors where it stopped. A method reports them with its tails,
     /// so a redraw round covers them and the method's next run fits the structure.
     pub stalled: std::sync::Mutex<Vec<crate::individual::TailSubject>>,
+    /// The exact backend (`crate::exact`): the production objective in place of a bank's.
+    pub exact: Option<crate::exact::ExactBackend>,
 }
 
 impl Prepared {
@@ -205,6 +212,13 @@ impl Prepared {
         structure: &[usize],
         subjects: Option<Vec<usize>>,
     ) -> Box<dyn BankObjective + '_> {
+        if let Some(backend) = &self.exact {
+            let objective = crate::exact::ExactObjective::new(backend, &self.dictionary, structure);
+            return Box::new(match subjects {
+                Some(subjects) => objective.over(subjects),
+                None => objective,
+            });
+        }
         match &self.individual {
             Some(bank) => {
                 let objective = crate::individual::IndividualObjective::new(
@@ -244,7 +258,9 @@ impl Prepared {
 
     /// The objective's name.
     pub fn objective_name(&self) -> &'static str {
-        if self.individual.is_some() {
+        if self.exact.is_some() {
+            mantra_model::quadrature::LAPLACE_CONTINUOUS_NAME
+        } else if self.individual.is_some() {
             crate::DRAW_RECYCLED_OBJECTIVE
         } else {
             SURFACE_RECYCLED_OBJECTIVE
@@ -434,6 +450,7 @@ pub fn prepare(
         individual: None,
         full_start: None,
         stalled: Default::default(),
+        exact: None,
     })
 }
 
@@ -504,7 +521,31 @@ pub fn prepare_individual(
         individual: Some(bank.clone()),
         full_start: None,
         stalled: Default::default(),
+        exact: None,
     })
+}
+
+/// The exact backend over a bank's dictionary (`crate::exact`): `prepared`'s objectives become
+/// the production objective of each structure's package, every other free parameter a nuisance
+/// coordinate. The bank gives the axes and subjects the dictionary was built over; its surfaces
+/// or draws are not read.
+pub fn with_exact_backend(
+    mut prepared: Prepared,
+    package: &mantra_model::ModelPackage,
+    fit: &mantra_fit::FitResult,
+    population: &SegmentedPopulation,
+    policy: &mantra_model::RuntimePolicy,
+) -> Result<Prepared> {
+    let backend =
+        crate::exact::ExactBackend::new(package, fit, population, policy, &prepared.dictionary)?;
+    prepared.axes = backend.axes.clone();
+    prepared.shared = (0..prepared.axes.len()).collect();
+    prepared.surfaces = None;
+    prepared.support = None;
+    prepared.individual = None;
+    prepared.full_start = None;
+    prepared.exact = Some(backend);
+    Ok(prepared)
 }
 
 struct Plain<'a> {
@@ -685,7 +726,7 @@ pub fn fit_structure_traced(
         format!("{:?}", result.reason)
     } else {
         match newton_decrement(&at.gradient, &at.hessian) {
-            Some(decrement) if decrement <= NEWTON_DECREMENT_TOLERANCE => {
+            Some(decrement) if decrement <= recycled.stationarity_tolerance() => {
                 format!("{:?}, Newton decrement {decrement:.1e}", result.reason)
             }
             Some(decrement) => {
@@ -804,7 +845,11 @@ pub fn stepwise(
         tails,
         redraws: Vec::new(),
         dictionary: dictionary.clone(),
-        note: NOTE.into(),
+        note: if prepared.exact.is_some() {
+            EXACT_NOTE.into()
+        } else {
+            NOTE.into()
+        },
     })
 }
 
@@ -1171,6 +1216,7 @@ fn penalized_fit(
     lambda: f64,
     start: &[f64],
     max_iterations: usize,
+    stalled: &std::sync::Mutex<Vec<crate::individual::TailSubject>>,
 ) -> std::result::Result<PenalizedFit, String> {
     let p = start.len();
     let to_beta = |gamma: &[f64]| -> Vec<f64> { (0..p).map(|k| gamma[k] / units[k]).collect() };
@@ -1233,10 +1279,17 @@ fn penalized_fit(
                 at = e;
             }
             None => {
+                // On a draw bank the step may have been refused for a subject's coverage: those
+                // subjects are reported for a redraw at their posteriors here.
+                let full: Vec<f64> = (0..p).map(|k| gamma[k] + d[k]).collect();
+                stalled
+                    .lock()
+                    .expect("the stalled subjects")
+                    .extend(recycled.stalled_tails(&to_beta(&gamma), &to_beta(&full)));
                 return Err(format!(
                     "no step along the proximal Newton direction decreased the penalized \
                      objective (predicted {predicted:.3e})"
-                ))
+                ));
             }
         }
     }
@@ -1254,6 +1307,7 @@ fn path(
     lambdas: &[f64],
     max_iterations: usize,
     start: &[f64],
+    stalled: &std::sync::Mutex<Vec<crate::individual::TailSubject>>,
 ) -> Vec<std::result::Result<PenalizedFit, String>> {
     // Each penalty starts from the last one's solution. The path stops at the first penalty with
     // no fit: every smaller one frees the coefficients further, and on PMX-CovEval each of them
@@ -1275,7 +1329,15 @@ fn path(
             out.push(Err(reason));
             continue;
         }
-        let fit = penalized_fit(recycled, units, penalty, lambda, &start, max_iterations);
+        let fit = penalized_fit(
+            recycled,
+            units,
+            penalty,
+            lambda,
+            &start,
+            max_iterations,
+            stalled,
+        );
         if let Ok((beta, ..)) = &fit {
             start = beta.clone();
         }
@@ -1379,6 +1441,7 @@ pub fn lasso(
                 .fold(1.0_f64, f64::max),
         &zero_start,
         request.max_iterations,
+        &prepared.stalled,
     )
     .map_err(|why| MantraError::Numerical(format!("the forced groups have no fit: {why}")))?;
     let at = recycled_full
@@ -1418,6 +1481,7 @@ pub fn lasso(
         &lambdas,
         request.max_iterations,
         &zero_start,
+        &prepared.stalled,
     );
     // Cross-validation: each fold's surfaces tuned on its training subjects, the path refitted
     // there, each held-out subject scored at its own mapped location.
@@ -1432,9 +1496,9 @@ pub fn lasso(
             let training: Vec<usize> = (0..subjects).filter(|i| !held.contains(i)).collect();
             // A marginal bank's fold refits its surfaces on the training subjects; a draw bank's
             // subject terms read only their own draws.
-            let fold = match prepared.individual {
-                Some(_) => None,
-                None => {
+            let fold = match prepared.surfaces {
+                None => None,
+                Some(_) => {
                     let surfaces = tuned_surfaces(
                         bank,
                         prepared.surface_request.primary,
@@ -1463,6 +1527,7 @@ pub fn lasso(
                 &lambdas,
                 request.max_iterations,
                 &zero_start,
+                &prepared.stalled,
             );
             let scores = fits
                 .iter()
@@ -1618,12 +1683,14 @@ pub fn lasso(
             .collect();
         dictionary.label(&structure)
     });
-    let path_entries_tails = path_entries
+    let mut path_entries_tails: Vec<crate::individual::TailSubject> = path_entries
         .iter()
         .filter_map(|entry| entry.point.as_ref())
         .filter_map(|point| point.pareto.as_ref())
         .flat_map(|check| check.over.iter().cloned())
         .collect();
+    // The subjects whose coverage refused a step of the path, on every subject or in a fold.
+    path_entries_tails.extend(prepared.take_stalled());
     Ok(LassoReport {
         schema_version: POSTRE_LASSO_SCHEMA.into(),
         maturity: MATURITY.into(),
@@ -1652,11 +1719,18 @@ pub fn lasso(
         rule,
         below_cutoff,
         aalasso: adaptive.map(|weights| weights.record),
-        note: "The penalty is on the recycled objective, the shared axes unpenalized and every \
+        note: if prepared.exact.is_some() {
+            format!(
+                "{EXACT_NOTE} The LASSO's coefficients are shrunk: refit the selected structure \
+                 for its estimates."
+            )
+        } else {
+            "The penalty is on the recycled objective, the shared axes unpenalized and every \
                other coordinate held at the base fit; \
                the selected groups carry no post-selection p-value, and the LASSO's coefficients \
                are shrunk: refit the selected structure for its estimates."
-            .into(),
+                .into()
+        },
     })
 }
 

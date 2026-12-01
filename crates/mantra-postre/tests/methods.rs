@@ -490,3 +490,70 @@ fn the_full_model_reports_effect_sizes_with_the_objectives_own_uncertainty() {
             .is_err()
     );
 }
+
+/// The exact backend (`crate::exact`): the production objective of the full structure's package,
+/// so the LASSO's own code runs as the conventional fit-and-refit method. Its gradient and
+/// Hessian are the derivatives of its value, a subject subset's objective is the sum of its
+/// subjects' terms, and at the base fit with no coefficient it is the base fit's objective.
+#[test]
+fn the_exact_backend_is_the_production_objective_with_its_own_derivatives() {
+    use mantra_postre::methods::with_exact_backend;
+    let (_, prepared) = prepare_on(Some(1));
+    let base = base();
+    let policy = mantra_model::RuntimePolicy::default();
+    let prepared = with_exact_backend(
+        prepared,
+        &base.package,
+        &base.fit,
+        &base.population,
+        &policy,
+    )
+    .unwrap();
+    assert_eq!(prepared.objective_name(), "LaplaceContinuous");
+    let full = prepared.dictionary.full();
+    let objective = prepared.objective(&full);
+    let start = prepared.start(&full, None, &full);
+    // Three coefficients, then every free parameter of the base model.
+    assert_eq!(objective.coefficients(), 3);
+    assert!(objective.dimension() > 3 + 2);
+    let at_base = objective.evaluate(&start).unwrap();
+    assert!(
+        (at_base.value - base.fit.objective).abs() < 1e-8,
+        "{}",
+        at_base.value
+    );
+    // Away from the base fit on every coordinate.
+    let mut x = start.clone();
+    for (k, value) in x.iter_mut().enumerate() {
+        *value += 0.02 * ((k % 3) as f64 - 1.0) + 0.01;
+    }
+    let at = objective.evaluate(&x).unwrap();
+    let h = 1e-5;
+    for j in 0..x.len() {
+        let (mut plus, mut minus) = (x.clone(), x.clone());
+        plus[j] += h;
+        minus[j] -= h;
+        let (a, b) = (
+            objective.evaluate(&plus).unwrap(),
+            objective.evaluate(&minus).unwrap(),
+        );
+        let slope = (a.value - b.value) / (2.0 * h);
+        assert!(
+            (at.gradient[j] - slope).abs() < 1e-5 * (1.0 + slope.abs()),
+            "gradient {j}: {} against {slope}",
+            at.gradient[j]
+        );
+        for k in 0..x.len() {
+            let curve = (a.gradient[k] - b.gradient[k]) / (2.0 * h);
+            assert!(
+                (at.hessian[k][j] - curve).abs() < 1e-4 * (1.0 + curve.abs()),
+                "hessian ({k}, {j}): {} against {curve}",
+                at.hessian[k][j]
+            );
+        }
+    }
+    // A fold's objective and the held-out terms partition the whole.
+    let training = prepared.objective_over(&full, Some(vec![0, 1, 2, 3, 4]));
+    let held: f64 = (5..8).map(|i| objective.held_out(&x, i).unwrap()).sum();
+    assert!((training.value(&x).unwrap() + held - at.value).abs() < 1e-9);
+}
