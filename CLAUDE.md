@@ -1148,7 +1148,12 @@ crates/
                        `mantra-information`'s `score_calibration.rs`, the law in `mantra_model::weighted_chi_square`:
                        the information statistic against `sum rho_j Z_j^2`, `rho` the eigenvalues of `I_eff^-1/2 V I_eff^-1/2`
                        on the one nuisance projection, a scale fix and never a score-bias fix; default chi-square, evidence
-                       `validation/critical_values`: no clear gain from about 50 subjects, partial below it); `validation/covariate_score_screening`
+                       `validation/critical_values`: no clear gain from about 50 subjects, partial below it); `validation/covariate_score_screening`;
+                       and the shared covariate structure search (#318, #365, `covariate_search/`,
+                       docs/covariate-search.md): the candidate dictionary and missing-covariate rule, the
+                       `StructureFitter` contract (fit a structure on a named objective; conditional samples),
+                       the stepwise, SCM+, COSSAC-like and SAMBA-like drivers with their statistics, and an
+                       exact-refit backend (`direct.rs`); a PostRe bank is one backend of them
   mantra-causal-er     `mantra causal-er` (#281, docs/causal-er.md): the average causal exposure-response curve by the
                        discrete-time parametric g-formula: request/report (`request.rs`, `report.rs`), the
                        person-interval table (`table.rs`), interval exposure from the fitted plan (`exposure.rs`),
@@ -1177,6 +1182,18 @@ crates/
                        `mantra postre bank|check|surface|select|stepwise|lasso|refit`; never
                        `LaplaceContinuous`
                        (`SurfaceRecycledLaplaceContinuous`, `FrozenNuisanceLaplaceContinuous`)
+                       and the draw bank (`individual.rs`, design `importance_draws`,
+                       `ImportanceRecycledMarginalContinuous`): each subject's individual parameters drawn
+                       once at the base mode with their exact observation terms, reweighted at any locations,
+                       Omega and covariate map; a fit that leaves a subject's support is followed or redrawn
+                       (`follow.rs`: `follow_fit`, `with_redraws`, stalled tails). On it: draw stepwise and
+                       draw SCM+, draw LASSO (opt-in NPAG-style adaptive penalty grid), draw AALASSO and
+                       ALASSO (`aalasso.rs`, PsN's procedure, methods of their own), draw COSSAC-like and
+                       SAMBA-like (`postre search`), the full model as an effect-size estimator
+                       (`full_model.rs`, `postre full-model`, FFEM) and FREM (`frem_bank.rs`, `postre frem`,
+                       `ImportanceRecycledFremJointContinuous`, through `mantra_frem::coefficients`); and the
+                       exact backend (`exact.rs`, `--exact`): the same LASSO, AALASSO and stepwise code on
+                       `LaplaceContinuous`; `validation/postre/many` (effect sizes, selection, run time)
   mantra-evidence      evidence analyses on fitted models (#237, docs/mie-bioequivalence.md): `mie_be`, model-
                        integrated-evidence bioequivalence of a 2x2 crossover, `mantra mie-be`: request/report,
                        role and effect-reach validation (`roles.rs`), paired counterfactual scenarios
