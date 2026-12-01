@@ -489,6 +489,133 @@
       ],
       "type": "string"
     },
+    "DrawReference": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`beta_k u_k ~ N(0, scale^2)`.",
+          "properties": {
+            "kind": {
+              "const": "gaussian",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One scale per group, by type-II maximum Laplace evidence from `initial_scale`.",
+          "properties": {
+            "initial_scale": {
+              "default": 1.0,
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "ard",
+              "type": "string"
+            },
+            "max_rounds": {
+              "default": 100,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One scale of `scales`, the one with the lowest subject-fold held-out score at the mode.",
+          "properties": {
+            "kind": {
+              "const": "cv_gaussian",
+              "type": "string"
+            },
+            "scales": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "scales"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The grouped regularized horseshoe, by NUTS.",
+          "properties": {
+            "chains": {
+              "default": 4,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "global_scale": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "horseshoe",
+              "type": "string"
+            },
+            "nuts": {
+              "$ref": "#/$defs/NutsSettings",
+              "default": {
+                "base_window": 25,
+                "gamma": 0.05,
+                "init_buffer": 75,
+                "initial_step_size": 1.0,
+                "kappa": 0.75,
+                "max_depth": 10,
+                "max_energy_error": 1000.0,
+                "t0": 10.0,
+                "target_acceptance": 0.95,
+                "term_buffer": 50
+              }
+            },
+            "samples_per_chain": {
+              "default": 500,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "slab_scale": {
+              "format": "double",
+              "type": "number"
+            },
+            "warmup": {
+              "default": 500,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "global_scale",
+            "slab_scale"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "EffectEntry": {
       "description": "How a term's linear predictor `sum_k theta_k f_k(c)` enters an individual parameter: declared,\nnever inferred from the expression.",
       "oneOf": [
@@ -1216,6 +1343,98 @@
           "type": "string"
         }
       ]
+    },
+    "ProjpredRequest": {
+      "additionalProperties": false,
+      "description": "The projection predictive section of a PostRe request.",
+      "properties": {
+        "coefficient_scale": {
+          "$ref": "#/$defs/CoefficientScale",
+          "default": "per_column_sd",
+          "description": "The unit a prior scale is declared in."
+        },
+        "draws": {
+          "default": 400,
+          "description": "Reference draws kept.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fold_seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "folds": {
+          "default": 5,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_iterations": {
+          "default": 500,
+          "description": "The trust region's budget for a reference fit.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_terms": {
+          "description": "The most steps the path takes; to the full structure where absent.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "omega_scale": {
+          "default": 1.0,
+          "description": "The standard deviation of a Gaussian prior on each of Omega's log-Cholesky coordinates\nabout the base fit's, in every reference fit; none where null. With none, a variance the\nsubjects of a fold do not inform has no mode and the fold's reference is a named failure.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "prediction_draws": {
+          "default": 100,
+          "description": "And how many a held-out score's mixture reads.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reference": {
+          "$ref": "#/$defs/DrawReference"
+        },
+        "reference_gate": {
+          "default": true,
+          "type": "boolean"
+        },
+        "se_multiplier": {
+          "default": 1.0,
+          "description": "A size is adequate where its held-out score is within this many standard errors of the\npaired difference from the reference's.",
+          "format": "double",
+          "type": "number"
+        },
+        "search_draws": {
+          "default": 20,
+          "description": "Of them, how many the path search reads (evenly thinned).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reference",
+        "seed",
+        "fold_seed"
+      ],
+      "type": "object"
     },
     "ReduceAfter": {
       "description": "The forward steps after which the scope is reduced.",
@@ -2001,6 +2220,17 @@
         }
       ],
       "description": "Recycled group LASSO (`mantra postre lasso`)."
+    },
+    "projpred": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProjpredRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Projection predictive selection on a draw bank (`mantra postre projpred`)."
     },
     "reference": {
       "anyOf": [

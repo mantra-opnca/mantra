@@ -28,6 +28,8 @@ mantra postre lasso model.json events.json --fit-result base-fit.json --bank ban
     --request postre.json --output lasso.json
 mantra postre refit model.json events.json --fit-result base-fit.json --bank bank.json \
     --request postre.json --selection selection.json --output refits.json
+# On a draw bank, each with the same arguments as `stepwise`:
+mantra postre search | full-model | frem | projpred ...
 ```
 
 In R, `mantra_postre_bank()`, `mantra_postre_check()`, `mantra_postre_surface()`,
@@ -839,6 +841,95 @@ The tests (`tests/frem_bank.rs`):
   coefficients are -0.0372, -0.4531 and -0.0582 on the bank against -0.0372, -0.4547 and
   -0.0592, each within 0.05 standard errors, and the standard errors agree within 5%.
 
+### Projection predictive selection on the draw bank
+
+`mantra postre projpred` (request section `projpred`, `mantra.postre-projpred/v1alpha1`,
+`projpred.rs`) is projpred's procedure (Piironen, Paasiniemi and Vehtari 2020) on a draw bank,
+with no model refit. The marginal bank keeps `mantra postre select`: a projection of the
+individual parameters' law needs a bank that holds them.
+
+**Reference.** The full structure's posterior under a declared prior on the coefficients, with
+every location and Omega free beside them. A draw is the objective's whole argument: coefficients,
+locations, Omega's log-Cholesky coordinates.
+
+| `reference.kind` | prior on `beta_k u_k` | point and draws |
+|---|---|---|
+| `gaussian {scale}` | `N(0, scale^2)` | the mode, Laplace draws under the Hessian there |
+| `ard {initial_scale}` | one scale per group, by type-II maximum Laplace evidence | the same |
+| `cv_gaussian {scales}` | the grid's scale with the lowest subject-fold held-out score | the same |
+| `horseshoe {global_scale, slab_scale, ...}` | grouped regularized horseshoe | the posterior mean, NUTS draws |
+
+- `u_k` is the coefficient's unit under `coefficient_scale` (`per_column_sd` by default).
+- **ARD** iterates MacKay's fixed point: `alpha_g = gamma_g / sum_k (u_k beta_k)^2`, with
+  `gamma_g = sum_k (1 - alpha_g u_k^2 Sigma_kk)` and `Sigma` the coefficients' block of the
+  inverse Hessian at the mode. A group whose precision passes `1e10` is pruned. The report gives
+  each group's scale and `gamma_g` (`determined`). Scales that have not settled in `max_rounds`
+  leave the reference unqualified.
+- **Omega's prior.** Omega's log-Cholesky coordinates carry a Gaussian prior about the base
+  fit's, with standard deviation `omega_scale` (1 by default; `null` for none). It is declared
+  because it changes the reference: without it, a variance that a fold's subjects do not inform
+  has no mode. On the 8-subject test fixture, three of four folds then had no reference fit.
+- A Laplace draw outside the draws' coverage is dropped and counted. The horseshoe treats a point
+  outside coverage as zero density (a rejection), and its chains start at the followed full
+  model's fit.
+- The full model's fit is followed through redraws before the reference is fitted (§5b).
+
+**Projection.** A reference draw says each subject's individual parameters are
+`N(mu_R,i, Omega_R)`; a structure `S` says `N(theta + X_S,i beta, Omega_S)`. The observation
+model given the individual parameters is the same under both. The Kullback-Leibler divergence
+between their joint laws of individual parameters and outcomes is therefore the divergence
+between the two Gaussians, summed over the subjects.
+
+- Its minimizer is found by alternating two closed forms: generalized least squares of the
+  reference's locations on `S`'s columns and intercepts under `Omega_S^-1`, and
+  `Omega_S = Omega_R + mean residual outer product`, restricted to Omega's blocks.
+- At the minimum the divergence is `(N / 2) (ln det Omega_S - ln det Omega_R)` nats.
+- No objective is evaluated: the projection reads the design's second moments once per subject
+  set.
+- A subject averaged over nodes (a marginalized missing covariate) enters as its nodes at their
+  weights.
+- An Omega whose free entries are not whole blocks has no closed form and is refused by name.
+
+**Search.** One forward path from the forced-only structure. Each step raises by one form the
+group whose projection has the smallest mean divergence over `search_draws` thinned reference
+draws (20). A structure some draw cannot be projected onto is never taken.
+
+**Size.** Subject folds (`folds`, 5):
+
+1. The reference is refitted on the fold's training subjects, from the full-data reference's
+   point. ARD and the horseshoe are run again in full; a cross-validated Gaussian keeps the scale
+   chosen on every subject, which the report lists under `fold_leakage`.
+2. The path is searched again from the fold's own draws.
+3. Each size's projected draws (`prediction_draws`, 100) score the held-out subjects by the
+   bank's own terms, as a mixture over the draws. A draw with no term for a subject is a zero
+   density kept in the denominator and counted.
+
+The selected size is the smallest whose held-out score is within `se_multiplier` (1) standard
+errors of the reference's, by their paired subject-by-subject difference. The selected structure
+is the full-data path's at that size; the report says how many folds' paths hold the same
+structure there.
+
+**Reference gate.** Where the reference does not predict better than the forced-only structure
+by the same margin, the forced-only structure is selected (`reference_gate`, on by default).
+
+**Failures.** A reference with no fit, a fold with no reference and a size with no score are
+named in `failures` and the path; there is then no selection. No selected structure carries a
+post-selection p-value.
+
+**Tests** (`tests/projpred.rs`, `projpred.rs`):
+
+- The projection is the minimizer of the divergence recomputed row by row, under a full and a
+  diagonal Omega: its reported value is that sum, every perturbed argument is further away, and
+  the full structure's projection is the draw itself.
+- On the fixture whose weights carry clearance's effect, the path adds `CL_i~WT` first, the
+  divergence falls to zero at the full structure, and that structure's held-out score is the
+  reference's.
+- ARD's scales satisfy the fixed point (`scale^2 gamma` is the squared standardized coefficient).
+- The cross-validated scale is the grid's minimum.
+- The horseshoe potential's gradient matches finite differences.
+- The size rule and the gate are tested on declared scores.
+- The report is byte-identical at 1 and 8 threads.
+
 ## 8. Final refit
 
 Selected and prespecified alternative structures are written as packages by `add_covariate_term`.
@@ -883,6 +974,9 @@ Every result in this workflow is bitwise identical at every thread count and lan
   - NUTS chains are keyed and share nothing.
   - Multistarts are keyed and run through `map_outer`.
 - **Projection and search:** candidates are collected in canonical structure order.
+- **Projpred on the draw bank:** folds run through `map_outer` and are read in fold order; every
+  Laplace draw and chain start is keyed by seed, draw and fold; the path's candidates are scored
+  serially in group order.
 - **Folds:** subject folds come from `mantra_data::replication`.
 
 Byte-identity tests run at 1, 2 and 8 threads. Each run includes a failed subject, a failed point,
@@ -1149,6 +1243,8 @@ Other limits of the R surfaces that the native engine does not inherit:
   mixed-effects models. CPT Pharmacometrics Syst Pharmacol 2022;11:161–172.
 - Ooka J et al. Variance-consistent covariate modeling from posterior summaries in population
   pharmacokinetics. Pharm Res 2026;43:2711–2720.
+- Piironen J, Paasiniemi M, Vehtari A. Projective inference in high-dimensional problems:
+  prediction and feature selection. Electron J Stat 2020;14:2155–2197.
 - Piironen J, Vehtari A. Comparison of Bayesian predictive methods for model selection. Stat Comput
   2017;27:711–735. Sparsity information and regularization in the horseshoe and other shrinkage
   priors. Electron J Stat 2017;11:5018–5051.

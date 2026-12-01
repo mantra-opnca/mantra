@@ -104,51 +104,6 @@ fn one_stepwise_driver_runs_on_the_bank_and_on_exact_refits() {
     assert_eq!(both.coefficients.len(), 2);
 }
 
-/// A population whose weights carry most of each subject's clearance effect at the base fit, so
-/// the draw bank holds a covariate signal; age is unrelated.
-fn signal_population() -> (mantra_data::SegmentedPopulation, Vec<f64>) {
-    let base = base();
-    let mut subjects: Vec<_> = base.fit.population_evaluation.subjects.iter().collect();
-    subjects.sort_by(|a, b| a.subject.cmp(&b.subject));
-    let eta: Vec<f64> = subjects.iter().map(|s| s.eta[0]).collect();
-    // Most of the effect, not all of it: a weight that carried it whole would leave clearance
-    // no variance to estimate.
-    let other = [0.9, -0.6, 0.2, -1.0, 0.7, -0.3, 1.0, -0.8];
-    let spread = (eta.iter().map(|e| e * e).sum::<f64>() / eta.len() as f64).sqrt();
-    let weights: Vec<f64> = eta
-        .iter()
-        .enumerate()
-        .map(|(i, e)| {
-            (70.0 * mantra_types::math::exp(0.5 * e + 0.5 * spread * other[i % 8]))
-                .clamp(31.0, 149.0)
-        })
-        .collect();
-    // Ages orthogonal to the weights' column, so nothing but sampling noise relates them to
-    // clearance.
-    let column: Vec<f64> = weights
-        .iter()
-        .map(|w| mantra_types::math::ln(w / 70.0))
-        .collect();
-    let n = column.len() as f64;
-    let centre = |v: &[f64]| -> Vec<f64> {
-        let mean = v.iter().sum::<f64>() / n;
-        v.iter().map(|x| x - mean).collect()
-    };
-    let (x, mut z) = (
-        centre(&column),
-        centre(&[0.3, 1.0, -0.9, 0.1, -0.5, 0.8, -0.2, -0.6]),
-    );
-    let slope =
-        x.iter().zip(&z).map(|(a, b)| a * b).sum::<f64>() / x.iter().map(|a| a * a).sum::<f64>();
-    for (zi, xi) in z.iter_mut().zip(&x) {
-        *zi -= slope * xi;
-    }
-    let ages: Vec<f64> = z.iter().map(|zi| 40.0 + 10.0 * zi).collect();
-    let values = weights.clone();
-    let population = support::population_with(&move |i| (values[i], ages[i]));
-    (population, weights)
-}
-
 fn signal_request(search: serde_json::Value) -> PostreRequest {
     signal_request_over(search, true)
 }
@@ -181,7 +136,7 @@ fn signal_prepared(
     threads: Option<usize>,
 ) -> mantra_postre::methods::Prepared {
     let base = base();
-    let (population, _) = signal_population();
+    let (population, _) = support::signal_population();
     let policy = RuntimePolicy {
         num_threads: threads,
         ..RuntimePolicy::default()
@@ -465,7 +420,7 @@ fn search_with_redraws(
     mantra_postre::methods::Prepared,
 ) {
     let base = base();
-    let (population, _) = signal_population();
+    let (population, _) = support::signal_population();
     let policy = RuntimePolicy {
         num_threads: threads,
         ..RuntimePolicy::default()

@@ -617,7 +617,7 @@ pub fn held_out_value(
 
 /// The standard error of the summed paired difference `sum_i (a_i - b_i)`, `sqrt(n) * sd(d_i)`,
 /// over the subjects both scored.
-fn paired_difference_se(a: &[f64], b: &[f64]) -> Option<f64> {
+pub(crate) fn paired_difference_se(a: &[f64], b: &[f64]) -> Option<f64> {
     let d: Vec<f64> = a
         .iter()
         .zip(b)

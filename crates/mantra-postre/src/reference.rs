@@ -575,7 +575,7 @@ pub struct Horseshoe<'a, 'b> {
 }
 
 /// `ln p(u)` of `u = ln x` for `x ~ C+(0, s)`, and its derivative, up to a constant.
-fn log_half_cauchy_of_log(u: f64, s: f64) -> (f64, f64) {
+pub(crate) fn log_half_cauchy_of_log(u: f64, s: f64) -> (f64, f64) {
     let r = math::exp(2.0 * u) / (s * s);
     (u - math::ln_1p(r), 1.0 - 2.0 * r / (1.0 + r))
 }

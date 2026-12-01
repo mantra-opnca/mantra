@@ -1189,7 +1189,10 @@ crates/
                        (`follow.rs`: `follow_fit`, `with_redraws`, stalled tails). On it: draw stepwise and
                        draw SCM+, draw LASSO (opt-in NPAG-style adaptive penalty grid), draw AALASSO and
                        ALASSO (`aalasso.rs`, PsN's procedure, methods of their own), draw COSSAC-like and
-                       SAMBA-like (`postre search`), the full model as an effect-size estimator
+                       SAMBA-like (`postre search`), projection predictive selection (`projpred.rs`,
+                       `postre projpred`: Gaussian, ARD, cross-validated Gaussian or horseshoe reference,
+                       closed-form KL projection of the individual parameters' law, size by subject folds),
+                       the full model as an effect-size estimator
                        (`full_model.rs`, `postre full-model`, FFEM) and FREM (`frem_bank.rs`, `postre frem`,
                        `ImportanceRecycledFremJointContinuous`, through `mantra_frem::coefficients`); and the
                        exact backend (`exact.rs`, `--exact`): the same LASSO, AALASSO and stepwise code on

@@ -2958,6 +2958,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "postre-projpred.schema.json",
+            contract_schema::<mantra_api::postre::projpred::ProjpredReport>(
+                mantra_api::postre::projpred::POSTRE_PROJPRED_SCHEMA,
+                "MANTRA PostRe projection predictive selection on the draw bank (research)",
+            )?,
+        ),
+        (
             "covariate-search.schema.json",
             contract_schema::<mantra_api::screening::covariate_search::search::CovariateSearchReport>(
                 mantra_api::screening::covariate_search::search::COVARIATE_SEARCH_SCHEMA,

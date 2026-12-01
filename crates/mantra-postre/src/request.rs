@@ -73,6 +73,9 @@ pub struct PostreRequest {
     /// SAMBA-like selection.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub search: Option<mantra_screening::covariate_search::search::SearchRequest>,
+    /// Projection predictive selection on a draw bank (`mantra postre projpred`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub projpred: Option<crate::projpred::ProjpredRequest>,
 }
 
 /// What a bank holds.
@@ -508,6 +511,9 @@ impl PostreRequest {
         }
         if let Some(rule) = &self.augmentation_loop {
             rule.validate()?;
+        }
+        if let Some(projpred) = &self.projpred {
+            projpred.validate()?;
         }
         if !(bank.conditional_hessian_flag_below.is_finite()
             && bank.conditional_hessian_flag_below >= 0.0)

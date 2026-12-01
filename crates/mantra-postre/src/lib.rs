@@ -22,6 +22,7 @@ pub mod methods;
 pub mod missing;
 pub mod objective;
 pub mod projection;
+pub mod projpred;
 pub mod reference;
 pub mod refit;
 pub mod request;

@@ -1,0 +1,1133 @@
+{
+  "$defs": {
+    "CoefficientDiagnostics": {
+      "additionalProperties": false,
+      "properties": {
+        "ess_bulk": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ess_tail": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "r_hat": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sd": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "mean",
+        "sd"
+      ],
+      "type": "object"
+    },
+    "CovariateChart": {
+      "description": "The chart a numeric covariate's effect is written on: the coordinate `z(c)` its terms are\nfunctions of (issue #85).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`z = c`.",
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln c`, for a covariate that is positive.",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln((c - lower) / (upper - c))`, for a covariate inside `(lower, upper)`.",
+          "properties": {
+            "kind": {
+              "const": "logit",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": "number"
+            },
+            "upper": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower",
+            "upper"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CovariateModel": {
+      "additionalProperties": false,
+      "description": "The covariate model a marginalizing rule fitted.",
+      "properties": {
+        "categorical": {
+          "items": {
+            "$ref": "#/$defs/LevelFrequencies"
+          },
+          "type": "array"
+        },
+        "continuous": {
+          "description": "The continuous covariates, in name order, and the scale each is Gaussian on.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "covariance": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "em_change": {
+          "description": "The largest change of a mean or covariance entry in the last iteration.",
+          "format": "double",
+          "type": "number"
+        },
+        "em_converged": {
+          "type": "boolean"
+        },
+        "em_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mean": {
+          "description": "Their mean and covariance on those scales (maximum likelihood, divisor `n`).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "nodes": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "note": {
+          "type": "string"
+        },
+        "subjects_marginalized": {
+          "description": "Subjects lacking at least one covariate, and the nodes they carry together.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "transforms": {
+          "items": {
+            "$ref": "#/$defs/CovariateTransform"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "continuous",
+        "transforms",
+        "mean",
+        "covariance",
+        "em_iterations",
+        "em_converged",
+        "em_change",
+        "categorical",
+        "subjects_marginalized",
+        "nodes",
+        "note"
+      ],
+      "type": "object"
+    },
+    "CovariateTerm": {
+      "description": "The functions of a covariate a term adds, one coefficient each (issue #85). Every function is\nzero at the reference value, so a term whose coefficients are all zero is no effect.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`z(c) - z(reference)`: one coefficient. On the log chart under a multiplicative entry this\nis the power effect `(c / reference)^theta`; on the identity chart, the exponential effect.",
+          "properties": {
+            "chart": {
+              "$ref": "#/$defs/CovariateChart"
+            },
+            "kind": {
+              "const": "linear",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "chart",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Fractional polynomial terms of `x = c / reference` (a positive covariate): `x^p - 1` for\n`p != 0` and `ln x` for `p = 0`, a repeated power multiplied by `ln x` once more each time\nit repeats. One coefficient per power.",
+          "properties": {
+            "kind": {
+              "const": "fractional_polynomial",
+              "type": "string"
+            },
+            "powers": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "powers",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A restricted (natural) cubic spline in `z(c)` with `knots` (at least three, increasing, in\nchart coordinates): the linear function and one truncated-cubic function per interior\nknot, linear beyond the boundary knots, each minus its value at the reference. `knots.len()\n- 1` coefficients.",
+          "properties": {
+            "chart": {
+              "$ref": "#/$defs/CovariateChart"
+            },
+            "kind": {
+              "const": "restricted_cubic_spline",
+              "type": "string"
+            },
+            "knots": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "chart",
+            "knots",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Treatment contrasts of a categorical covariate: the indicator of each level but\n`reference_level`. One coefficient per other level, in the order given.",
+          "properties": {
+            "kind": {
+              "const": "treatment_contrasts",
+              "type": "string"
+            },
+            "levels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "reference_level": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "levels",
+            "reference_level"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CovariateTransform": {
+      "description": "The scale a continuous covariate is Gaussian on.",
+      "enum": [
+        "identity",
+        "log"
+      ],
+      "type": "string"
+    },
+    "Dictionary": {
+      "additionalProperties": false,
+      "description": "The dictionary over a bank.",
+      "properties": {
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/Group"
+          },
+          "type": "array"
+        },
+        "missing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MissingRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the missing rule did, where it did anything."
+        },
+        "nodes": {
+          "additionalProperties": false,
+          "description": "Under a marginalizing rule, each lacking subject's quadrature nodes (bank index).",
+          "patternProperties": {
+            "^\\d+$": {
+              "items": {
+                "$ref": "#/$defs/SubjectNode"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "refused": {
+          "items": {
+            "$ref": "#/$defs/GroupRefusal"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "groups",
+        "refused"
+      ],
+      "type": "object"
+    },
+    "DrawReferenceRecord": {
+      "additionalProperties": false,
+      "description": "What a reference fit reports.",
+      "properties": {
+        "ard_rounds": {
+          "description": "An ARD reference's rounds, and whether its scales settled.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "diagnostics": {
+          "items": {
+            "$ref": "#/$defs/CoefficientDiagnostics"
+          },
+          "type": "array"
+        },
+        "divergences": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "draws_out_of_support": {
+          "description": "Laplace draws outside the draws' coverage, dropped.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "group_scales": {
+          "items": {
+            "$ref": "#/$defs/GroupScale"
+          },
+          "type": "array"
+        },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "objective": {
+          "type": "string"
+        },
+        "objective_value": {
+          "description": "The bank's objective at the point.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "omega_scale": {
+          "description": "The prior standard deviation of Omega's log-Cholesky coordinates about the base fit's.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "point": {
+          "description": "The mode (a MAP arm) or the posterior mean (the horseshoe) of the coefficients.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "point_kind": {
+          "type": "string"
+        },
+        "qualified": {
+          "type": "boolean"
+        },
+        "scale_grid": {
+          "items": {
+            "$ref": "#/$defs/ScaleScore"
+          },
+          "type": "array"
+        },
+        "unqualified_because": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "objective",
+        "labels",
+        "point",
+        "point_kind",
+        "draws",
+        "draws_out_of_support",
+        "qualified"
+      ],
+      "type": "object"
+    },
+    "Group": {
+      "additionalProperties": false,
+      "description": "One covariate–parameter group.",
+      "properties": {
+        "axis": {
+          "description": "The bank axis the group moves.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "forced": {
+          "type": "boolean"
+        },
+        "forms": {
+          "items": {
+            "$ref": "#/$defs/GroupForm"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "`PARAMETER~COVARIATE`.",
+          "type": "string"
+        },
+        "individual_parameter": {
+          "type": "string"
+        },
+        "missing": {
+          "description": "The subjects (bank indices, ascending) that lack the covariate: imputed under `reference`,\ngiven nodes under `marginalize`. Column standard deviations and correlations read the\nothers only.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "individual_parameter",
+        "covariate",
+        "axis",
+        "forced",
+        "forms"
+      ],
+      "type": "object"
+    },
+    "GroupForm": {
+      "additionalProperties": false,
+      "description": "One form of a group: its term and the design columns it owns.",
+      "properties": {
+        "coefficients": {
+          "description": "The form's coefficient ids, as the materialized package names them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "columns": {
+          "description": "Subject-by-function design values, in bank subject order. For a subject that lacks the\ncovariate under a marginalizing rule, the node-weighted mean of its node values (never read\nas a value: [`Dictionary::nodes_for`] reads its nodes).",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "label": {
+          "type": "string"
+        },
+        "node_columns": {
+          "additionalProperties": false,
+          "description": "Per subject lacking the covariate under a marginalizing rule (bank index), the functions'\nvalues at each of its nodes.",
+          "patternProperties": {
+            "^\\d+$": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "operation": {
+          "description": "The operation that writes the form into the base package."
+        },
+        "term": {
+          "$ref": "#/$defs/CovariateTerm"
+        }
+      },
+      "required": [
+        "label",
+        "term",
+        "coefficients",
+        "operation",
+        "columns"
+      ],
+      "type": "object"
+    },
+    "GroupRefusal": {
+      "additionalProperties": false,
+      "description": "A group that could not join the dictionary, by name.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "group",
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "GroupScale": {
+      "additionalProperties": false,
+      "description": "A group's prior scale in a reference.",
+      "properties": {
+        "determined": {
+          "description": "An ARD reference's count of the group's coefficients the bank determines,\n`gamma_g = sum_k (1 - alpha_g u_k^2 Sigma_kk)`, at its last round; at the fixed point\n`scale^2 gamma_g` is the group's summed squared standardized coefficients.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "group": {
+          "type": "string"
+        },
+        "pruned": {
+          "type": "boolean"
+        },
+        "scale": {
+          "description": "The prior standard deviation of the group's standardized coefficients; absent where the\nevidence pruned the group.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "group",
+        "pruned"
+      ],
+      "type": "object"
+    },
+    "ImputedCovariate": {
+      "additionalProperties": false,
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/SeriesValue"
+        }
+      },
+      "required": [
+        "covariate",
+        "value",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "LevelFrequencies": {
+      "additionalProperties": false,
+      "description": "A categorical covariate's observed level frequencies.",
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "levels": {
+          "description": "`(level, frequency)` in the order the levels sort.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "covariate",
+        "levels"
+      ],
+      "type": "object"
+    },
+    "MissingRecord": {
+      "additionalProperties": false,
+      "description": "What the missing rule did, recorded on the dictionary.",
+      "properties": {
+        "imputed": {
+          "description": "Under `reference`: each covariate's imputed value and the subjects that took it.",
+          "items": {
+            "$ref": "#/$defs/ImputedCovariate"
+          },
+          "type": "array"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CovariateModel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rule": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule"
+      ],
+      "type": "object"
+    },
+    "PathStep": {
+      "additionalProperties": false,
+      "description": "One size of the path.",
+      "properties": {
+        "added": {
+          "description": "The group this step raised.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "coefficients": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_draws": {
+          "description": "Search draws with no projection (singular normal equations).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "folds_agreeing": {
+          "description": "Folds whose own path holds this structure at this size.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "held_out_difference": {
+          "description": "The score minus the reference's.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "held_out_difference_se": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "held_out_draws_without_term": {
+          "description": "Held-out terms a projected draw had no value for (kept in the mixture's denominator).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "held_out_score": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "mean_divergence": {
+          "description": "The mean divergence from the reference over the search draws, in nats.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "size": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "structure": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "unscored_because": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "size",
+        "structure",
+        "label",
+        "coefficients",
+        "failed_draws",
+        "folds_agreeing",
+        "held_out_draws_without_term"
+      ],
+      "type": "object"
+    },
+    "ProjectedCoefficient": {
+      "additionalProperties": false,
+      "description": "A coefficient of the selected structure over its projected draws.",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "sd": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "mean",
+        "sd"
+      ],
+      "type": "object"
+    },
+    "ProjpredGate": {
+      "additionalProperties": false,
+      "properties": {
+        "base_score": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "margin": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "reference_score": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "passed"
+      ],
+      "type": "object"
+    },
+    "RedrawRound": {
+      "additionalProperties": false,
+      "description": "One redraw round a draw-bank backend ran before a method's report: the subjects redrawn and\nthe bank it made.",
+      "properties": {
+        "bank_digest": {
+          "type": "string"
+        },
+        "round": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "round",
+        "subjects",
+        "bank_digest"
+      ],
+      "type": "object"
+    },
+    "ScaleScore": {
+      "additionalProperties": false,
+      "description": "One scale of a cross-validated Gaussian reference's grid.",
+      "properties": {
+        "failures": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "held_out_score": {
+          "description": "The held-out score summed over the subjects, at each fold's mode.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "scale": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scale"
+      ],
+      "type": "object"
+    },
+    "SeriesValue": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "A series record's value as written on the wire: a level (string) or a number."
+    },
+    "SubjectNode": {
+      "additionalProperties": false,
+      "description": "One quadrature node of a subject: its weight and the values of the covariates it lacks.",
+      "properties": {
+        "values": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SeriesValue"
+          },
+          "type": "object"
+        },
+        "weight": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "weight",
+        "values"
+      ],
+      "type": "object"
+    },
+    "TailSubject": {
+      "additionalProperties": false,
+      "description": "A subject whose Pareto `k` at a fitted point is above the bank's threshold, with its\nimportance-weighted posterior moments there: where a redraw centres its proposal.",
+      "properties": {
+        "covariance": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "effective_sample_size": {
+          "format": "double",
+          "type": "number"
+        },
+        "index": {
+          "description": "Bank order.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mean": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "pareto_k": {
+          "format": "double",
+          "type": "number"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "index",
+        "subject",
+        "pareto_k",
+        "effective_sample_size",
+        "mean",
+        "covariance"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.postre-projpred/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bank_digest": {
+      "type": "string"
+    },
+    "dictionary": {
+      "$ref": "#/$defs/Dictionary"
+    },
+    "failures": {
+      "description": "Why there is no selection, or what a fold could not do.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "fold_leakage": {
+      "description": "Choices made on every subject, outside the folds.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "folds": {
+      "items": {
+        "items": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "maturity": {
+      "type": "string"
+    },
+    "method": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "objective": {
+      "type": "string"
+    },
+    "path": {
+      "items": {
+        "$ref": "#/$defs/PathStep"
+      },
+      "type": "array"
+    },
+    "projected": {
+      "description": "The selected structure's coefficients over the reference draws' projections.",
+      "items": {
+        "$ref": "#/$defs/ProjectedCoefficient"
+      },
+      "type": "array"
+    },
+    "redraws": {
+      "items": {
+        "$ref": "#/$defs/RedrawRound"
+      },
+      "type": "array"
+    },
+    "reference": {
+      "$ref": "#/$defs/DrawReferenceRecord"
+    },
+    "reference_gate": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProjpredGate"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reference_held_out_score": {
+      "description": "The fold-refitted reference's held-out score.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "schema_version": {
+      "const": "mantra.postre-projpred/v1alpha1"
+    },
+    "selected": {
+      "items": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "selected_groups": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "selected_size": {
+      "description": "The selected size of `path`; absent where no size was scored.",
+      "format": "uint",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "tails": {
+      "items": {
+        "$ref": "#/$defs/TailSubject"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "maturity",
+    "bank_digest",
+    "objective",
+    "method",
+    "dictionary",
+    "reference",
+    "folds",
+    "path",
+    "note"
+  ],
+  "title": "MANTRA PostRe projection predictive selection on the draw bank (research)",
+  "type": "object"
+}

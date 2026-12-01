@@ -419,6 +419,25 @@ impl Prepared {
         stalled
     }
 
+    /// Records, on a draw bank, the subjects whose support a fit of `structure` left before it
+    /// was stationary, with their posteriors where it stopped.
+    pub fn record_stall(&self, structure: &[usize], stall: &Stall) {
+        if let (Some(bank), Some(at), false) =
+            (&self.individual, &stall.at, stall.blocked.is_empty())
+        {
+            let draws = crate::individual::IndividualObjective::new(
+                bank,
+                &self.dictionary,
+                structure,
+                self.order,
+            );
+            self.stalled
+                .lock()
+                .expect("the stalled subjects")
+                .extend(draws.posterior_of(at, &stall.blocked));
+        }
+    }
+
     /// The shared axes' values in a fit's argument `x` (after its `p` coefficients).
     pub fn shared_values(&self, x: &[f64], p: usize) -> Vec<SharedValue> {
         shared_values(&self.axes, &self.shared, &x[p..])
@@ -961,20 +980,7 @@ impl StructureFitter for Prepared {
         let objective = self.objective(structure);
         fit_structure_traced(objective.as_ref(), &start, max_iterations, Some(self)).map_err(
             |stall| {
-                if let (Some(bank), Some(at), false) =
-                    (&self.individual, &stall.at, stall.blocked.is_empty())
-                {
-                    let draws = crate::individual::IndividualObjective::new(
-                        bank,
-                        &self.dictionary,
-                        structure,
-                        self.order,
-                    );
-                    self.stalled
-                        .lock()
-                        .expect("the stalled subjects")
-                        .extend(draws.posterior_of(at, &stall.blocked));
-                }
+                self.record_stall(structure, &stall);
                 stall.why
             },
         )

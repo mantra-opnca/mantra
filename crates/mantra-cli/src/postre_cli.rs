@@ -206,6 +206,28 @@ pub enum PostreCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Projection predictive selection on a draw bank (`mantra.postre-projpred/v1alpha1`): the
+    /// full structure's reference posterior under the request's `projpred.reference` prior (a
+    /// Gaussian, ARD or cross-validated Gaussian mode with Laplace draws, or the grouped
+    /// regularized horseshoe by NUTS), each draw projected onto reduced structures by the
+    /// Kullback-Leibler projection of the individual parameters' law (closed form, no objective
+    /// evaluation), one forward path, and its size chosen by subject-fold cross-validation
+    /// against the reference with the search repeated inside the folds; with no model refit. No
+    /// selected structure carries a post-selection p-value.
+    Projpred {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        fit_result: PathBuf,
+        #[arg(long)]
+        bank: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Refit the structures a selection names (`mantra.postre-refit/v1alpha1`): each written as a
     /// package by `add_covariate_term` from its point projection and fitted under
     /// `LaplaceContinuous` with the population parameters, Omega and Sigma free (the fit's own
@@ -252,6 +274,7 @@ impl PostreCommand {
             Self::Stepwise { .. } => "postre-stepwise",
             Self::Lasso { .. } => "postre-lasso",
             Self::Search { .. } => "postre-search",
+            Self::Projpred { .. } => "postre-projpred",
             Self::FullModel { .. } => "postre-full-model",
             Self::Frem { .. } => "postre-frem",
             Self::Refit { .. } => "postre-refit",
@@ -696,6 +719,76 @@ pub(crate) fn run(
                 };
                 ctx.write_json(&report, output.as_deref())?;
             }
+            Ok(super::Exit::Success)
+        }
+        PostreCommand::Projpred {
+            runtime,
+            model: source,
+            events,
+            fit_result,
+            bank,
+            request,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let request: PostreRequest = read_json(&request)?;
+            let Some(settings) = request.projpred.clone() else {
+                bail!("`mantra postre projpred` needs the request's `projpred` section");
+            };
+            let (package, population) = ctx.load(&source, &events)?;
+            let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let Some(fit) = fitted.fit.single_level() else {
+                bail!("mantra postre projpred reads a single-level fit");
+            };
+            let document: serde_json::Value = read_json(&bank)?;
+            if document.get("schema_version").and_then(|v| v.as_str())
+                != Some(postre::individual::POSTRE_DRAW_BANK_SCHEMA)
+            {
+                bail!(
+                    "`mantra postre projpred` reads a draw bank (`importance_draws`): the \
+                     projection is of each subject's individual parameters' law"
+                );
+            }
+            let draw_bank: postre::individual::IndividualBank = serde_json::from_value(document)
+                .map_err(|e| anyhow::anyhow!("read the individual bank: {e}"))?;
+            let inputs = BankInputs {
+                package: &package,
+                fit,
+                population: &population,
+                policy: &policy,
+                parent: None,
+            };
+            // The reference is a fit of the full model, which moves subjects furthest from the
+            // base fit: its support is followed on each round's bank before the method runs.
+            let follow_full = (request.bank.follow_rounds() > 0).then(|| {
+                (
+                    request.bank.follow_rounds(),
+                    postre::aalasso::FULL_FIT_ITERATIONS,
+                )
+            });
+            let threads = policy.num_threads;
+            let _phase = ctx.progress.phase("projection predictive selection");
+            let (report, _, _) = postre::follow::with_redraws(
+                &inputs,
+                draw_bank,
+                &fit.model,
+                &population,
+                &request,
+                "projpred",
+                policy.execution.reduction(),
+                request.bank.redraw_rounds(),
+                follow_full,
+                |prepared, redraws| -> mantra_types::Result<_> {
+                    let mut report = postre::projpred::projpred(prepared, &settings, threads)?;
+                    report.redraws = redraws.to_vec();
+                    Ok((report.tails.clone(), report))
+                },
+            )
+            .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&report, output.as_deref())?;
             Ok(super::Exit::Success)
         }
         PostreCommand::Frem {
