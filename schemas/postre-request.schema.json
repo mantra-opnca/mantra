@@ -330,6 +330,21 @@
       ],
       "type": "object"
     },
+    "Baseline": {
+      "description": "The yardstick of a size's held-out score.",
+      "oneOf": [
+        {
+          "const": "reference",
+          "description": "The fold-refitted reference, behind the reference gate.",
+          "type": "string"
+        },
+        {
+          "const": "best",
+          "description": "The size of the path with the lowest held-out score. The forced-only structure is on the\npath, so no gate is read: a reference that predicts worse than its own projections still\norders the path.",
+          "type": "string"
+        }
+      ]
+    },
     "CandidateSpec": {
       "additionalProperties": false,
       "description": "Terms of one covariate on one individual parameter.",
@@ -1348,6 +1363,11 @@
       "additionalProperties": false,
       "description": "The projection predictive section of a PostRe request.",
       "properties": {
+        "baseline": {
+          "$ref": "#/$defs/Baseline",
+          "default": "reference",
+          "description": "What a size's held-out score is held against: the reference's (projpred's default), or\nthe best size's on the path."
+        },
         "coefficient_scale": {
           "$ref": "#/$defs/CoefficientScale",
           "default": "per_column_sd",

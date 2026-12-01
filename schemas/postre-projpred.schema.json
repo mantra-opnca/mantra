@@ -1,5 +1,20 @@
 {
   "$defs": {
+    "Baseline": {
+      "description": "The yardstick of a size's held-out score.",
+      "oneOf": [
+        {
+          "const": "reference",
+          "description": "The fold-refitted reference, behind the reference gate.",
+          "type": "string"
+        },
+        {
+          "const": "best",
+          "description": "The size of the path with the lowest held-out score. The forced-only structure is on the\npath, so no gate is read: a reference that predicts worse than its own projections still\norders the path.",
+          "type": "string"
+        }
+      ]
+    },
     "CoefficientDiagnostics": {
       "additionalProperties": false,
       "properties": {
@@ -718,6 +733,21 @@
           "minimum": 0,
           "type": "integer"
         },
+        "difference_from_best": {
+          "description": "The score minus the best size's, and that paired difference's standard error.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "difference_from_best_se": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "failed_draws": {
           "description": "Search draws with no projection (singular normal equations).",
           "format": "uint",
@@ -1000,6 +1030,18 @@
     "bank_digest": {
       "type": "string"
     },
+    "baseline": {
+      "$ref": "#/$defs/Baseline"
+    },
+    "best_size": {
+      "description": "The size of `path` with the lowest held-out score.",
+      "format": "uint",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
     "dictionary": {
       "$ref": "#/$defs/Dictionary"
     },
@@ -1101,7 +1143,25 @@
       "type": "array"
     },
     "selected_size": {
-      "description": "The selected size of `path`; absent where no size was scored.",
+      "description": "The selected size of `path` under the declared baseline; absent where no size was scored.",
+      "format": "uint",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "size_by_best": {
+      "description": "The smallest size within the margin of the best size's score, whatever the declared\nbaseline.",
+      "format": "uint",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "size_by_reference": {
+      "description": "And the smallest within the margin of the reference's, behind the gate.",
       "format": "uint",
       "minimum": 0,
       "type": [
@@ -1126,6 +1186,7 @@
     "reference",
     "folds",
     "path",
+    "baseline",
     "note"
   ],
   "title": "MANTRA PostRe projection predictive selection on the draw bank (research)",

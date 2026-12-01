@@ -20,7 +20,12 @@ Each scenario runs from its pinned dataset and committed transforms (`pmx_coveva
 3. the comparators on the same dictionary: empirical-Bayes regression of the base fit's modes, the
    covariate score screen (issue #85) and, when asked (`--scm`), stepwise covariate modelling by
    direct fitting (forward at 3.84, backward at 6.63);
-4. the pair metrics against the truth: TPR, TNR and PPV over the dictionary's pairs, and whether
+4. each distinct selected set's model fitted once (`final_model`), with the base and the true model
+   beside them, for the benchmark's other statistics: BIC, iRSE50, and rMPE and rRMSE of the
+   population predictions and of steady-state AUC. The benchmark does not say what a prediction is
+   compared with; here the population predictions are compared with the observed concentrations
+   and the population AUC with each subject's true AUC (upstream's `appendix/ind_params`);
+5. the pair metrics against the truth: TPR, TNR, FPR and PPV over the dictionary's pairs, and whether
    the selected set is exactly the truth (`correct_model`; the paper's Supplementary File S4); and,
    beside them, upstream's withdrawn reference results for COSSAC and covSAMBA on the same scenario,
    read from the version at `580a70e6` on the columns its two versions agree on (docs/postre.md
@@ -178,7 +183,19 @@ DRAW_ARMS = [
     ("scm_plus", "stepwise", lambda r: r["stepwise"].update(scm_plus={})),
     ("cossac_like", "search", lambda r: r.update(search={"method": "cossac_like", "seed": 318})),
     ("samba_like", "search", lambda r: r.update(search={"method": "samba_like", "seed": 318, "replicates": 10})),
+    # Projection predictive selection, by reference. Each run is read under both baselines: the
+    # smallest size within the margin of the reference's held-out score (`draw_<arm>`), and of the
+    # best size's (`draw_<arm>_best`). An ARD reference is not run: on phase-1 covm_2 (83 subjects,
+    # 54 groups) its scales had not settled after 100 rounds and an hour.
+    ("projpred_gs", "projpred", lambda r: r.update(projpred=projpred_request(
+        {"kind": "gaussian", "scale": GS_SCALE}))),
+    ("projpred_cv", "projpred", lambda r: r.update(projpred=projpred_request(
+        {"kind": "cv_gaussian", "scales": [0.03, 0.1, 0.3, 1.0]}))),
 ]
+
+
+def projpred_request(reference):
+    return {"reference": reference, "seed": 5, "folds": 5, "fold_seed": 9}
 
 
 def draw_methods(root, work, model, events, fit, strm, headers, row):
@@ -211,7 +228,30 @@ def draw_methods(root, work, model, events, fit, strm, headers, row):
             row["failures"][f"draw_{method}"] = str(error)
             continue
         result = read(out)
-        row["methods"][f"draw_{method}"] = None if result.get("failure") else sorted(result["selected_groups"])
+        if leaf == "projpred":
+            def at(size):
+                if size is None:
+                    return None
+                structure = result["path"][size]["structure"]
+                return sorted(g["id"] for g, level in zip(result["dictionary"]["groups"], structure) if level > 0)
+            row["methods"][f"draw_{method}"] = at(result.get("size_by_reference"))
+            row["methods"][f"draw_{method}_best"] = at(result.get("size_by_best"))
+            row["seconds"][f"draw_{method}_best"] = row["seconds"][f"draw_{method}"]
+            row[f"draw_{method}"] = {
+                "best_size": result.get("best_size"), "size_by_best": result.get("size_by_best"),
+                "size_by_reference": result.get("size_by_reference"),
+                "failures": result.get("failures", []), "selected_size": result.get("selected_size"),
+                "reference_qualified": result["reference"]["qualified"],
+                "reference_gate": result.get("reference_gate"),
+                "group_scales": result["reference"].get("group_scales", []),
+                "scale_grid": result["reference"].get("scale_grid", []),
+                "path": [{k: step.get(k) for k in ("size", "added", "mean_divergence", "held_out_difference",
+                                                    "held_out_difference_se", "difference_from_best",
+                                                    "difference_from_best_se", "folds_agreeing")}
+                         for step in result.get("path", [])]}
+        else:
+            row["methods"][f"draw_{method}"] = (None if result.get("failure")
+                                                else sorted(result["selected_groups"]))
         if "fits" in result:
             row[f"draw_{method}_fits"] = {"fits": result["fits"], "failed": result["failed_fits"]}
         if method == "aalasso":
@@ -367,6 +407,94 @@ def scm(root, work, model, events, dictionary):
     return sorted(current), fits
 
 
+def true_clearances(checkout, name, parameter):
+    """Each subject's true individual elimination parameter (upstream's `appendix/ind_params`), or
+    None where it changes over time for some subject."""
+    path = Path(checkout) / "appendix" / "ind_params" / f"{name}_ind_params.csv"
+    values = {}
+    with open(path, newline="") as f:
+        for r in csv.DictReader(f):
+            values.setdefault(r["ID"], set()).add(float(r[f"{parameter}_ind"]))
+    if any(len(v) != 1 for v in values.values()):
+        return None
+    return {subject: next(iter(v)) for subject, v in values.items()}
+
+
+def final_model(root, work, model, events, dictionary, pairs, cache, truth):
+    """The benchmark's other statistics (its Supplementary File S4) for one selected set: the set's
+    model fitted once by `mantra fit`, then
+
+    - `BIC = 2 nll + k ln(N)`, `k` the estimated parameters and `N` the subjects;
+    - `iRSE50`: every estimate's relative standard error is below 50%;
+    - rMPE and rRMSE (percent) of the population predictions against the observed concentrations;
+    - the same of the steady-state AUC over a dosing interval, `dose / CL`: the model's population
+      clearance for each subject's covariates against the subject's true clearance. The dose
+      cancels, so the relative error is `CL_true / CL_pop - 1`. Linear elimination only.
+
+    Sets are fitted once per scenario (`cache`), whichever methods selected them."""
+    key = tuple(sorted(pairs))
+    if key in cache:
+        return cache[key]
+    operations = {g["id"]: g["forms"][0]["operation"] for g in dictionary["groups"]}
+    name = f"final_{len(cache):03d}"
+    path, fit_path = work / f"{name}.model.json", work / f"{name}.fit.json"
+    out = {"pairs": list(key)}
+    cache[key] = out
+    try:
+        if key:
+            write(work / f"{name}.ops.json", [operations[p] for p in key])
+            mantra(root, ["model", "apply", str(model), "--op", f"@{work / f'{name}.ops.json'}",
+                          "--output", str(path)])
+        else:
+            path.write_bytes(Path(model).read_bytes())
+        out["seconds"] = mantra(root, ["fit", str(path), str(events), "--max-iterations", "300",
+                                       "--output", str(fit_path)])
+        fit = read(fit_path)
+        package = read(path)
+        package["scientific_model"] = fit["model"]
+        write(work / f"{name}.fitted.json", package)
+        mantra(root, ["diagnostics", str(work / f"{name}.fitted.json"), str(events),
+                      "--output", str(work / f"{name}.diagnostics.json")])
+        diagnostics = read(work / f"{name}.diagnostics.json")
+    except RuntimeError as error:
+        out["failure"] = str(error)
+        return out
+    subjects = len(fit["population_evaluation"]["subjects"])
+    out["objective"] = fit["objective"]
+    out["converged"] = fit["converged"]
+    uncertainty = fit.get("uncertainty") or {}
+    summaries = [s for s in uncertainty.get("parameter_summaries", [])
+                 if s["descriptor"]["derivation"]["kind"] == "independent"]
+    if summaries:
+        out["parameters"] = len(summaries)
+        out["bic"] = 2.0 * fit["objective"] + len(summaries) * math.log(subjects)
+        rse = []
+        for s in summaries:
+            estimate, sd = s["natural"]["estimate"], s["natural"]["standard_deviation"]
+            rse.append(100.0 * sd / abs(estimate) if estimate else math.inf)
+        out["largest_rse_percent"] = max(rse)
+        out["irse50"] = bool(uncertainty.get("qualification", {}).get("qualified")) and max(rse) < 50.0
+    else:
+        out["uncertainty_unavailable"] = fit.get("uncertainty_unavailable") or "no uncertainty report"
+    relative = np.array([(r["pred"] - r["observation"]) / r["observation"]
+                         for r in diagnostics["residuals"]
+                         if r["record_state"] == "observed" and r["observation"] > 0.0])
+    out["concentration_rmpe"] = 100.0 * float(np.mean(np.abs(relative)))
+    out["concentration_rrmse"] = 100.0 * float(np.sqrt(np.mean(relative ** 2)))
+    if truth is not None:
+        parameter, clearances = truth
+        effects = fit["model"]["random_effects"][0]["effects"]
+        errors = []
+        for s in diagnostics["subjects"]:
+            individual = next(p["value"] for p in s["individual_parameters"] if p["name"] == f"{parameter}_i")
+            population = individual / math.exp(s["eta"][effects.index(f"ETA_{parameter}")])
+            errors.append(clearances[s["subject"]] / population - 1.0)
+        errors = np.array(errors)
+        out["auc_ss_rmpe"] = 100.0 * float(np.mean(np.abs(errors)))
+        out["auc_ss_rrmse"] = 100.0 * float(np.sqrt(np.mean(errors ** 2)))
+    return out
+
+
 def pair_metrics(selected, truth, universe):
     if selected is None:
         return None
@@ -375,6 +503,7 @@ def pair_metrics(selected, truth, universe):
     tp, fp = len(chosen & true), len(chosen - true)
     return {"tpr_pair": tp / len(true) if true else None,
             "tnr_pair": len(negatives - chosen) / len(negatives) if negatives else None,
+            "fpr_pair": fp / len(negatives) if negatives else None,
             "ppv_pair": tp / len(chosen) if chosen else None,
             "correct_model": chosen == true}
 
@@ -504,6 +633,24 @@ def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None, with_
         row["seconds"]["scm"] = time.perf_counter() - started
     truth = [p for p in built["ledger"]["truth"]]
     row["metrics"] = {method: pair_metrics(pairs, truth, universe) for method, pairs in row["methods"].items()}
+    # The benchmark's other statistics: each distinct selected set fitted once, with the base model
+    # and the true model beside them.
+    if dictionary is not None:
+        parameter = parameters_of(strm)[0]
+        clearances = true_clearances(checkout, name, parameter) if parameter == "CL" else None
+        target = (parameter, clearances) if clearances is not None else None
+        cache = {}
+        sets = {"base": [], "truth": truth}
+        sets.update({method: pairs for method, pairs in row["methods"].items() if pairs is not None})
+        try:
+            row["final_models"] = {label: final_model(root, work, model, events, dictionary, pairs, cache, target)
+                                   for label, pairs in sets.items()}
+        except KeyError as error:
+            # A true pair outside the dictionary (a series covariate) has no operation here.
+            row["failures"]["final_models"] = f"no dictionary operation for {error}"
+        if target is None:
+            row["auc_ss_unavailable"] = ("the elimination parameter is not a clearance constant in time: "
+                                         "steady-state AUC is dose / CL only under linear elimination")
     row["withdrawn_upstream"] = (withdrawn or {}).get(name, {})
     write(work / "row.json", row)
     return row

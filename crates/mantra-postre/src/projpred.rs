@@ -88,6 +88,10 @@ pub struct ProjpredRequest {
     pub se_multiplier: f64,
     #[serde(default = "yes")]
     pub reference_gate: bool,
+    /// What a size's held-out score is held against: the reference's (projpred's default), or
+    /// the best size's on the path.
+    #[serde(default)]
+    pub baseline: Baseline,
     /// The most steps the path takes; to the full structure where absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_terms: Option<usize>,
@@ -99,6 +103,19 @@ pub struct ProjpredRequest {
     /// subjects of a fold do not inform has no mode and the fold's reference is a named failure.
     #[serde(default = "default_omega_scale")]
     pub omega_scale: Option<f64>,
+}
+
+/// The yardstick of a size's held-out score.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Baseline {
+    /// The fold-refitted reference, behind the reference gate.
+    #[default]
+    Reference,
+    /// The size of the path with the lowest held-out score. The forced-only structure is on the
+    /// path, so no gate is read: a reference that predicts worse than its own projections still
+    /// orders the path.
+    Best,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -318,6 +335,11 @@ pub struct PathStep {
     pub held_out_difference: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held_out_difference_se: Option<f64>,
+    /// The score minus the best size's, and that paired difference's standard error.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub difference_from_best: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub difference_from_best_se: Option<f64>,
     /// Folds whose own path holds this structure at this size.
     pub folds_agreeing: usize,
     /// Held-out terms a projected draw had no value for (kept in the mixture's denominator).
@@ -364,7 +386,18 @@ pub struct ProjpredReport {
     pub reference_held_out_score: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reference_gate: Option<ProjpredGate>,
-    /// The selected size of `path`; absent where no size was scored.
+    /// The size of `path` with the lowest held-out score.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best_size: Option<usize>,
+    /// The smallest size within the margin of the best size's score, whatever the declared
+    /// baseline.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_by_best: Option<usize>,
+    /// And the smallest within the margin of the reference's, behind the gate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_by_reference: Option<usize>,
+    pub baseline: Baseline,
+    /// The selected size of `path` under the declared baseline; absent where no size was scored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub selected_size: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -517,35 +550,69 @@ struct Fitted {
 /// A mode: the argument, the penalized Hessian there and the bank's objective.
 type Mode = (Vec<f64>, Vec<Vec<f64>>, f64);
 
-/// The mode of the objective plus the prior from `start`.
+/// The mode of the objective plus the prior.
 fn map_fit(
     ctx: &Context<'_>,
     objective: &IndividualObjective<'_>,
     precision: &[f64],
     start: &[f64],
 ) -> std::result::Result<Mode, String> {
+    fit_from_starts(ctx, objective, precision, start, false)
+}
+
+/// The mode of the objective plus the prior, searched from `start` and, where that search has no
+/// stationary point, from the base fit with every coefficient at zero: a followed full model's
+/// fit is far from a tightly penalized mode, and the trust region can leave the draws' coverage
+/// on the way. With `loose`, a search that ran out of iterations gives the point it stopped at
+/// (an intermediate round of ARD, whose last fit is not loose).
+fn fit_from_starts(
+    ctx: &Context<'_>,
+    objective: &IndividualObjective<'_>,
+    precision: &[f64],
+    start: &[f64],
+    loose: bool,
+) -> std::result::Result<Mode, String> {
     let penalized = WithPrior {
         inner: objective,
         precision,
         centre: &ctx.centre,
     };
-    let fit = fit_structure_traced(
-        &penalized,
-        start,
-        ctx.request.max_iterations,
-        Some(ctx.prepared),
-    )
-    .map_err(|stall| {
-        ctx.prepared.record_stall(&ctx.full, &stall);
-        stall.why
-    })?;
-    let mut x = fit.coefficients;
-    x.extend(fit.shared.iter().map(|value| value.value));
-    let at = penalized
-        .evaluate(&x)
-        .map_err(|_| "the mode is outside the draws' coverage".to_string())?;
-    let unpenalized = at.value - penalized.prior(&x);
-    Ok((x, at.hessian, unpenalized))
+    let mode = |x: Vec<f64>| -> std::result::Result<Mode, String> {
+        let at = penalized
+            .evaluate(&x)
+            .map_err(|_| "the mode is outside the draws' coverage".to_string())?;
+        let unpenalized = at.value - penalized.prior(&x);
+        Ok((x, at.hessian, unpenalized))
+    };
+    let mut stalls = Vec::new();
+    for from in [start, ctx.centre.as_slice()] {
+        if !stalls.is_empty() && from == start {
+            break;
+        }
+        match fit_structure_traced(
+            &penalized,
+            from,
+            ctx.request.max_iterations,
+            Some(ctx.prepared),
+        ) {
+            Ok(fit) => {
+                let mut x = fit.coefficients;
+                x.extend(fit.shared.iter().map(|value| value.value));
+                return mode(x);
+            }
+            Err(stall) => {
+                if let (true, true, Some(at)) = (loose, stall.budget, &stall.at) {
+                    return mode(at.clone());
+                }
+                stalls.push(stall);
+            }
+        }
+    }
+    for stall in &stalls {
+        ctx.prepared.record_stall(&ctx.full, stall);
+    }
+    let reasons: Vec<&str> = stalls.iter().map(|stall| stall.why.as_str()).collect();
+    Err(reasons.join("; from the base fit: "))
 }
 
 /// Laplace draws at `point` under `hessian`, those outside the draws' coverage dropped.
@@ -663,7 +730,7 @@ fn ard(
     while rounds < max_rounds {
         rounds += 1;
         let precision = ctx.precision(&alpha);
-        let (point, hessian, _) = map_fit(ctx, objective, &precision, &x)?;
+        let (point, hessian, _) = fit_from_starts(ctx, objective, &precision, &x, true)?;
         x = point;
         let lower = cholesky(&hessian).map_err(|error| {
             format!("the ARD reference's Hessian is not positive definite: {error}")
@@ -1470,6 +1537,38 @@ fn choose_size(
     (gate, size)
 }
 
+/// The size with the lowest held-out score, and the smallest whose score is within `multiplier`
+/// standard errors of it by their paired subject-by-subject difference (`by_size`: each size's
+/// scores by subject). Each step is given its difference from the best.
+fn choose_by_best(
+    steps: &mut [PathStep],
+    by_size: &[Vec<f64>],
+    multiplier: f64,
+) -> (Option<usize>, Option<usize>) {
+    let Some((best, best_score)) = steps
+        .iter()
+        .enumerate()
+        .filter_map(|(k, step)| step.held_out_score.map(|score| (k, score)))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+    else {
+        return (None, None);
+    };
+    for (k, step) in steps.iter_mut().enumerate() {
+        if let Some(score) = step.held_out_score {
+            step.difference_from_best = Some(score - best_score);
+            step.difference_from_best_se =
+                crate::projection::paired_difference_se(&by_size[k], &by_size[best]);
+        }
+    }
+    let chosen = steps.iter().position(|step| {
+        match (step.difference_from_best, step.difference_from_best_se) {
+            (Some(difference), Some(se)) => difference <= multiplier * se,
+            _ => false,
+        }
+    });
+    (Some(best), chosen.or(Some(best)))
+}
+
 /// Projection predictive selection on a prepared draw bank.
 pub fn projpred(
     prepared: &Prepared,
@@ -1569,6 +1668,10 @@ pub fn projpred(
         path: Vec::new(),
         reference_held_out_score: None,
         reference_gate: None,
+        best_size: None,
+        size_by_best: None,
+        size_by_reference: None,
+        baseline: request.baseline,
         selected_size: None,
         selected: None,
         selected_groups: Vec::new(),
@@ -1674,18 +1777,25 @@ pub fn projpred(
             held_out_score: score,
             held_out_difference: score.zip(reference_score).map(|(a, b)| a - b),
             held_out_difference_se: se,
+            difference_from_best: None,
+            difference_from_best_se: None,
             folds_agreeing: agreeing,
             held_out_draws_without_term: without,
             unscored_because: unscored,
         });
         by_size.push(by_subject);
     }
-    let (gate, selected_size) = choose_size(
+    let (gate, size_by_reference) = choose_size(
         &steps,
         reference_score,
         request.se_multiplier,
         request.reference_gate,
     );
+    let (best_size, size_by_best) = choose_by_best(&mut steps, &by_size, request.se_multiplier);
+    let selected_size = match request.baseline {
+        Baseline::Reference => size_by_reference,
+        Baseline::Best => size_by_best,
+    };
     let selected = selected_size.map(|size| steps[size].structure.clone());
     let mut projected = Vec::new();
     if let Some(structure) = &selected {
@@ -1720,6 +1830,9 @@ pub fn projpred(
     report.reference_held_out_score = reference_score;
     report.reference_gate = gate;
     report.selected_size = selected_size;
+    report.best_size = best_size;
+    report.size_by_best = size_by_best;
+    report.size_by_reference = size_by_reference;
     report.selected_groups = selected
         .as_ref()
         .map(|s| dictionary.present_groups(s))
@@ -1921,6 +2034,8 @@ mod tests {
             held_out_score: Some(100.0 + difference),
             held_out_difference: Some(difference),
             held_out_difference_se: Some(se),
+            difference_from_best: None,
+            difference_from_best_se: None,
             folds_agreeing: 0,
             held_out_draws_without_term: 0,
             unscored_because: Vec::new(),
@@ -1956,6 +2071,35 @@ mod tests {
         assert_eq!(size, Some(0));
         // No reference score, no selection.
         assert_eq!(choose_size(&steps, None, 1.0, true).1, None);
+    }
+
+    #[test]
+    fn the_best_baseline_takes_the_smallest_size_within_the_margin_of_the_best_score() {
+        // Size 2 scores lowest. Size 1 is 3 nats worse on a paired standard error of
+        // sqrt(4) * sd = about 4.6; size 0 is 40 worse, the same on every subject (no spread).
+        let mut steps = vec![
+            step(0, 40.0, 1.0),
+            step(1, 3.0, 1.0),
+            step(2, 0.0, 1.0),
+            step(3, 1.0, 1.0),
+        ];
+        let by_size = vec![
+            vec![10.0, 10.0, 10.0, 10.0],
+            vec![4.0, -3.0, 2.0, 0.0],
+            vec![0.0, 0.0, 0.0, 0.0],
+            vec![1.0, 0.0, 0.0, 0.0],
+        ];
+        let (best, chosen) = choose_by_best(&mut steps, &by_size, 1.0);
+        assert_eq!(best, Some(2));
+        assert_eq!(chosen, Some(1));
+        assert_eq!(steps[0].difference_from_best, Some(40.0));
+        assert!(steps[0].difference_from_best_se.unwrap() < 1e-9);
+        // With no margin only the best is within it.
+        assert_eq!(choose_by_best(&mut steps, &by_size, 0.0).1, Some(2));
+        // No scored size, no choice.
+        let mut unscored = vec![step(0, 0.0, 0.0)];
+        unscored[0].held_out_score = None;
+        assert_eq!(choose_by_best(&mut unscored, &by_size, 1.0), (None, None));
     }
 
     #[test]

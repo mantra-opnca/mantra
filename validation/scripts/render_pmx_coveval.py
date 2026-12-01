@@ -32,8 +32,18 @@ def fail(message):
 
 
 # The stratified run (Stage 9): methods in the order the tables and the figure list them.
+# A method a run did not record is left out of that run's tables.
 METHODS = [("scm", "SCM (direct fits)"), ("draw_stepwise", "draw stepwise"), ("draw_lasso", "draw LASSO"),
+           ("draw_aalasso", "draw AALASSO"), ("draw_aalasso_one_se", "draw AALASSO (one-SE)"),
+           ("draw_scm_plus", "draw SCM+"), ("draw_cossac_like", "draw COSSAC-like"),
+           ("draw_samba_like", "draw SAMBA-like"), ("draw_projpred_gs", "draw projpred (Gaussian 0.1)"),
+           ("draw_projpred_gs_best", "draw projpred (Gaussian 0.1, best size)"),
+           ("draw_projpred_cv", "draw projpred (CV Gaussian)"),
+           ("draw_projpred_cv_best", "draw projpred (CV Gaussian, best size)"),
            ("ebe_regression", "EBE regression"), ("score_screen", "score screen")]
+# The draw-bank methods the selection table has no column for: listed in a table of their own.
+MORE = ["draw_aalasso", "draw_aalasso_one_se", "draw_scm_plus", "draw_cossac_like", "draw_samba_like",
+        "draw_projpred_gs", "draw_projpred_gs_best", "draw_projpred_cv", "draw_projpred_cv_best"]
 UPSTREAM = [("covsamba", "covSAMBA (upstream)"), ("cossac", "COSSAC (upstream)")]
 OUTCOMES = [("exact", "exact truth", style.TEAL), ("extra", "extra pairs only", style.ORANGE),
             ("missed", "missed pairs only", style.BLUE), ("both", "missed and extra", style.PINK),
@@ -90,9 +100,39 @@ def mean(values):
     return f"{sum(values) / len(values):.2f}" if values else ""
 
 
+def recorded(rows):
+    return [(m, label) for m, label in METHODS
+            if any(m in row["methods"] or f"{m}" in row["failures"] for row in rows)]
+
+
+def statistics(rows, methods):
+    """The benchmark's other statistics per method, over the scenarios whose selected set was fitted."""
+    if not any(row.get("final_models") for row in rows):
+        return "Not recorded by the run this page reads."
+    out = []
+    for key, label in [("truth", "true model"), ("base", "base model")] + methods:
+        fitted = [(row["final_models"].get(key), row["final_models"].get("truth")) for row in rows
+                  if row.get("final_models")]
+        fitted = [(m, t) for m, t in fitted if m and "failure" not in m]
+
+        def average(field, digits=1):
+            values = [m[field] for m, _ in fitted if m.get(field) is not None]
+            return f"{sum(values) / len(values):.{digits}f}" if values else ""
+        bic = [m["bic"] - t["bic"] for m, t in fitted if m.get("bic") is not None and t and t.get("bic") is not None]
+        out.append([label, str(len(fitted)),
+                    f"{sum(bic) / len(bic):+.1f}" if bic else "",
+                    f"{sum(1 for m, _ in fitted if m.get('irse50'))}/{len(fitted)}",
+                    average("concentration_rmpe"), average("concentration_rrmse"),
+                    average("auc_ss_rmpe"), average("auc_ss_rrmse")])
+    return table(["selected by", "scenarios fitted", "mean BIC - true model's", "iRSE50",
+                  "conc. rMPE (%)", "conc. rRMSE (%)", "AUC_ss rMPE (%)", "AUC_ss rRMSE (%)"], out)
+
+
 def stratified(layer, root, write_figure):
     report = json.loads((layer / "reports" / "stratified.json").read_text())
     rows = report["rows"]
+    methods = recorded(rows)
+    more = [(m, label) for m, label in methods if m in MORE]
     source = report.get("scm_reused_from")
     if source:
         reused = {r["scenario"]: r for r in json.loads((Path(root) / source["report"]).read_text())["rows"]}
@@ -112,13 +152,14 @@ def stratified(layer, root, write_figure):
                                cell(row, "ebe_regression", names=False), cell(row, "score_screen", names=False)]
                               + upstream)
     summary_rows = []
-    for method, label in METHODS:
+    for method, label in methods:
         metrics = [row["metrics"].get(method) for row in rows]
         seconds = sum(row["seconds"].get(method, 0) + (row["seconds"].get("draw_bank", 0)
                                                        if method.startswith("draw_") else 0) for row in rows)
         summary_rows.append([label, str(sum(1 for m in metrics if m and m["correct_model"])),
                              mean([m and m["tpr_pair"] for m in metrics]),
                              mean([m and m["tnr_pair"] for m in metrics]),
+                             mean([m and (None if m["tnr_pair"] is None else 1 - m["tnr_pair"]) for m in metrics]),
                              mean([m and m["ppv_pair"] for m in metrics]),
                              str(sum(1 for m in metrics if m is None)), f"{seconds / 3600:.2f}"])
     for method, label in UPSTREAM:
@@ -126,6 +167,7 @@ def stratified(layer, root, write_figure):
         summary_rows.append([label, str(sum(1 for m in metrics if m and m["correct_model"])),
                              mean([m and m["TPR_pair"] for m in metrics]),
                              mean([m and m["TNR_pair"] for m in metrics]),
+                             mean([m and (None if m["TNR_pair"] is None else 1 - m["TNR_pair"]) for m in metrics]),
                              mean([m and m["PPV_pair"] for m in metrics]),
                              str(sum(1 for m in metrics if m is None)), ""])
     cost_rows = []
@@ -141,6 +183,7 @@ def stratified(layer, root, write_figure):
                           str(len(redraws.get("tails_left", [])))])
     identical = sum(1 for row in rows if row["methods"].get("draw_stepwise") == row["methods"].get("scm"))
     exact = {m: sum(1 for row in rows if (row["metrics"].get(m) or {}).get("correct_model")) for m, _ in METHODS}
+    more_rows = [[short(row["scenario"])] + [cell(row, m) for m, _ in more] for row in rows]
     hours = {m: sum(row["seconds"].get(m, 0) + (row["seconds"].get("draw_bank", 0) if m.startswith("draw_") else 0)
                     for row in rows) / 3600 for m in ("scm", "draw_stepwise")}
     differ = [short(row["scenario"]) for row in rows if row["methods"].get("draw_stepwise") != row["methods"].get("scm")]
@@ -155,21 +198,24 @@ def stratified(layer, root, write_figure):
                                                f"`{source['provenance']['head'][:8]}`)." if source else "."),
     ])
     if write_figure:
-        figure(layer, rows)
+        figure(layer, rows, methods)
     return {
         "stratified_headline": headline,
         "stratified_selection": table(
             ["scenario", "truth", "SCM", "draw stepwise", "draw LASSO", "EBE regression", "score screen",
              "covSAMBA (upstream)", "COSSAC (upstream)"], selection_rows, left=9),
-        "stratified_summary": table(["method", "exact truth", "mean TPR", "mean TNR", "mean PPV", "failed",
-                                     "wall time (h)"], summary_rows),
+        "stratified_more": (table(["scenario"] + [label for _, label in more], more_rows, left=1 + len(more))
+                            if more else "Not recorded by the run this page reads."),
+        "stratified_statistics": statistics(rows, methods),
+        "stratified_summary": table(["method", "exact truth", "mean TPR", "mean TNR", "mean FPR", "mean PPV",
+                                     "failed", "wall time (h)"], summary_rows),
         "stratified_cost": table(["scenario", "base fit (s)", "draw bank (s)", "draw stepwise (s)",
                                   "draw LASSO (s)", "SCM (s)", "SCM fits", "SCM / (bank + stepwise)",
                                   "redrawn subjects", "k above 0.7 left"], cost_rows),
     }
 
 
-def figure(layer, rows):
+def figure(layer, rows, methods):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -178,8 +224,10 @@ def figure(layer, rows):
     colors = {key: color for key, _, color in OUTCOMES}
     colors["form"] = style.PURPLE
     labels = [short(row["scenario"]) for row in rows]
-    columns = METHODS + UPSTREAM
-    fig, (grid, cost) = plt.subplots(1, 2, figsize=(15, 5.8), gridspec_kw={"width_ratios": [1.45, 1]})
+    columns = methods + UPSTREAM
+    width = 15 + 0.9 * max(0, len(columns) - 7)
+    fig, (grid, cost) = plt.subplots(1, 2, figsize=(width, 6.8),
+                                     gridspec_kw={"width_ratios": [1.45 * len(columns) / 7, 1]})
     for i, row in enumerate(rows):
         for j, (method, _) in enumerate(columns):
             if (method, _) in UPSTREAM:
@@ -193,7 +241,8 @@ def figure(layer, rows):
     grid.set_xlim(0, len(columns))
     grid.set_ylim(len(rows), 0)
     grid.set_xticks([j + 0.47 for j in range(len(columns))])
-    grid.set_xticklabels([label for _, label in columns], rotation=30, ha="right", fontsize=9)
+    grid.set_xticklabels([label.replace(" (", "\n(") for _, label in columns], rotation=30, ha="right",
+                         fontsize=9)
     grid.set_yticks([i + 0.45 for i in range(len(rows))])
     grid.set_yticklabels(labels, fontsize=9)
     grid.tick_params(length=0)
@@ -202,7 +251,7 @@ def figure(layer, rows):
     grid.set_title("Selected pairs against the truth (+ extra, - missed)", fontsize=11)
     handles = [Patch(color=color, label=label) for _, label, color in OUTCOMES]
     handles.insert(4, Patch(color=style.PURPLE, label="pairs right, form not (upstream)"))
-    grid.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.26), ncol=3, fontsize=9,
+    grid.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.42), ncol=3, fontsize=9,
                 frameon=False)
     series = [("SCM (direct fits)", lambda s: s.get("scm"), style.ORANGE, "o"),
               ("draw bank + stepwise", lambda s: s.get("draw_bank", 0) + s.get("draw_stepwise", 0), style.TEAL, "D"),

@@ -872,7 +872,13 @@ locations, Omega's log-Cholesky coordinates.
 - A Laplace draw outside the draws' coverage is dropped and counted. The horseshoe treats a point
   outside coverage as zero density (a rejection), and its chains start at the followed full
   model's fit.
-- The full model's fit is followed through redraws before the reference is fitted (§5b).
+- The full model's fit is followed through redraws before the reference is fitted (§5b). A
+  reference mode is searched from that fit and, where that search has no stationary point, from
+  the base fit with every coefficient at zero: a tightly penalized mode is far from the full
+  model's, and the trust region can leave the draws' coverage on the way.
+- On PMX-CovEval's phase-1 `covm_2` (83 subjects, 54 groups) the ARD reference's scales had not
+  settled after 100 rounds and an hour, and two folds had no reference. It is not an arm of the
+  recorded run.
 
 **Projection.** A reference draw says each subject's individual parameters are
 `N(mu_R,i, Omega_R)`; a structure `S` says `N(theta + X_S,i beta, Omega_S)`. The observation
@@ -911,6 +917,14 @@ structure there.
 
 **Reference gate.** Where the reference does not predict better than the forced-only structure
 by the same margin, the forced-only structure is selected (`reference_gate`, on by default).
+
+**Baseline.** `baseline: reference` (the default) is the rule above. `baseline: best` holds each
+size against the path's lowest held-out score instead, and takes the smallest size within the
+margin of it; the forced-only structure is on the path, so no gate is read. The report gives
+both sizes (`size_by_reference`, `size_by_best`) and each step's difference from the best,
+whichever is declared. On phase-1 `covm_2` a Gaussian reference at 0.1 predicted 9.6 nats worse
+than the base model, so the gate selected the base, while the path's first step, the true
+`CL~CLCR`, scored 8.5 nats better than the base.
 
 **Failures.** A reference with no fit, a fold with no reference and a size with no score are
 named in `failures` and the path; there is then no selection. No selected structure carries a

@@ -1,0 +1,90 @@
+{
+  "schema_version": "mantra.postre-request/v1alpha1",
+  "bank": {
+    "axes": [
+      "CL",
+      "V",
+      "Ka"
+    ],
+    "design": {
+      "kind": "importance_draws",
+      "draws": 500
+    },
+    "seed": 318
+  },
+  "candidates": {
+    "groups": [
+      {
+        "individual_parameter": "CL_i",
+        "covariate": "WT",
+        "entry": "multiplicative",
+        "chart": {
+          "kind": "log"
+        },
+        "forms": [
+          {
+            "kind": "linear",
+            "reference": 70.0
+          }
+        ]
+      },
+      {
+        "individual_parameter": "V_i",
+        "covariate": "WT",
+        "entry": "multiplicative",
+        "chart": {
+          "kind": "log"
+        },
+        "forms": [
+          {
+            "kind": "linear",
+            "reference": 70.0
+          }
+        ]
+      },
+      {
+        "individual_parameter": "Ka_i",
+        "covariate": "WT",
+        "entry": "multiplicative",
+        "chart": {
+          "kind": "log"
+        },
+        "forms": [
+          {
+            "kind": "linear",
+            "reference": 70.0
+          }
+        ]
+      }
+    ]
+  },
+  "stepwise": {},
+  "search": {
+    "method": "cossac_like",
+    "seed": 11
+  },
+  "full_model": {},
+  "frem": {
+    "covariates": [
+      {
+        "covariate": "WT",
+        "transform": {
+          "kind": "log",
+          "reference": 70.0
+        }
+      }
+    ]
+  },
+  "projpred": {
+    "reference": {
+      "kind": "gaussian",
+      "scale": 1.0
+    },
+    "seed": 7,
+    "fold_seed": 3,
+    "folds": 4,
+    "draws": 40,
+    "search_draws": 8,
+    "prediction_draws": 20
+  }
+}

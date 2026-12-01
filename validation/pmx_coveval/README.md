@@ -174,17 +174,40 @@ than the declared 1% of its information, so every candidate was unqualified.
 | strm_2 pooled covm_28 | CL~AGE, CL~BILIRUBIN, CL~CLCR, V~WEIGHT | +V~BMI -CL~AGE -CL~CLCR -V~WEIGHT | +V~BMI -CL~AGE -CL~CLCR -V~WEIGHT | -CL~AGE -CL~BILIRUBIN -CL~CLCR -V~WEIGHT | +3 -3 | +8 -2 | TPR 0.25, PPV 1.00 | TPR 0.25, PPV 1.00 |
 <!-- stratified_selection:end -->
 
+The other methods on the draw bank, where the run recorded them (`+` an extra pair, `-` a missed one):
+
+<!-- stratified_more:start -->
+Not recorded by the run this page reads.
+<!-- stratified_more:end -->
+
 <!-- stratified_summary:start -->
-| method | exact truth | mean TPR | mean TNR | mean PPV | failed | wall time (h) |
-|---|---:|---:|---:|---:|---:|---:|
-| SCM (direct fits) | 9 | 0.89 | 1.00 | 0.92 | 0 | 12.30 |
-| draw stepwise | 9 | 0.89 | 1.00 | 0.95 | 0 | 0.94 |
-| draw LASSO | 2 | 0.75 | 0.96 | 0.49 | 0 | 0.42 |
-| EBE regression | 0 | 0.89 | 0.96 | 0.41 | 0 | 0.00 |
-| score screen | 0 | 0.83 | 0.89 | 0.21 | 3 | 0.46 |
-| covSAMBA (upstream) | 6 | 0.84 | 1.00 | 0.97 | 0 |  |
-| COSSAC (upstream) | 1 | 0.38 | 1.00 | 0.78 | 0 |  |
+| method | exact truth | mean TPR | mean TNR | mean FPR | mean PPV | failed | wall time (h) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| SCM (direct fits) | 9 | 0.89 | 1.00 | 0.00 | 0.92 | 0 | 12.30 |
+| draw stepwise | 9 | 0.89 | 1.00 | 0.00 | 0.95 | 0 | 0.94 |
+| draw LASSO | 2 | 0.75 | 0.96 | 0.04 | 0.49 | 0 | 0.42 |
+| EBE regression | 0 | 0.89 | 0.96 | 0.04 | 0.41 | 0 | 0.00 |
+| score screen | 0 | 0.83 | 0.89 | 0.11 | 0.21 | 3 | 0.46 |
+| covSAMBA (upstream) | 6 | 0.84 | 1.00 | 0.00 | 0.97 | 0 |  |
+| COSSAC (upstream) | 1 | 0.38 | 1.00 | 0.00 | 0.78 | 0 |  |
 <!-- stratified_summary:end -->
+
+The benchmark's other statistics (its Supplementary File S4). Each method's selected set is
+fitted once by `mantra fit`, with the base model and the true model beside them:
+
+- `BIC = 2 nll + k ln(N)` under `LaplaceContinuous`, given as its difference from the true
+  model's on the same scenario. It is not NONMEM's or Monolix's number.
+- iRSE50: every estimate's relative standard error is below 50% and the uncertainty report is
+  qualified.
+- The benchmark does not say what a prediction is compared with. Here the population predictions
+  are compared with the observed concentrations, and the population steady-state AUC
+  (`dose / CL` for each subject's covariates) with the subject's true AUC from upstream's
+  `appendix/ind_params`. Upstream's own values of these columns were withdrawn, so there is
+  nothing to hold them against.
+
+<!-- stratified_statistics:start -->
+Not recorded by the run this page reads.
+<!-- stratified_statistics:end -->
 
 - **Draw stepwise and SCM agree.** Draw stepwise reaches SCM's selection without refitting a model.
   On pooled covm_3 its gains for the weak pairs it rejects (CL~WHITE, CL~ALBUMIN, V~HISP, at the
