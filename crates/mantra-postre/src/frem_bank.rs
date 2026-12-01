@@ -591,7 +591,7 @@ impl ManifoldObjective for Adapter<'_, '_> {
                 let metric = if mantra_model::cholesky(&e.hessian).is_ok() {
                     e.hessian.clone()
                 } else {
-                    crate::methods::floored(&e.hessian)?
+                    mantra_fit::group_lasso::floored(&e.hessian)?
                 };
                 ObjectiveEvaluation {
                     value: Some(e.value),

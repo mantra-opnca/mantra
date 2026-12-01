@@ -8,20 +8,17 @@
 //!
 //! The argument is `x = [coefficients; every other free chart coordinate]` (fixed effects,
 //! residual parameters and Omega, in `mantra_fit::geometric_uncertainty`'s order): nothing is
-//! held that the base fit did not hold. The value is the population evaluation's objective, each
-//! subject seeded from its base-fit mode; the gradient and Hessian are
-//! `mantra_information::population_laplace_nll_implicit_function_theorem_closure`'s, whose
-//! per-subject contributions also give a fold's training objective and each held-out subject's
-//! term from one evaluation. A point at which any subject has no term has no value.
-
-use std::sync::Mutex;
+//! held that the base fit did not hold. The objective is `mantra_fit::group_lasso`'s
+//! `ProductionObjective` (the population evaluation's value, each subject seeded from its
+//! base-fit mode, with the implicit-function-theorem closure's exact gradient and Hessian), whose
+//! per-subject terms also give a fold's training objective and each held-out subject's term from
+//! one evaluation. A point at which any subject has no term has no value.
 
 use mantra_data::SegmentedPopulation;
-use mantra_engine::{evaluate_population_with_cache, SubjectModeCache};
-use mantra_fit::geometric_uncertainty::{apply_coordinates_of, coordinates_of};
+use mantra_engine::SubjectModeCache;
+use mantra_fit::group_lasso::ProductionObjective;
 use mantra_fit::FitResult;
-use mantra_information::population_laplace_nll_implicit_function_theorem_closure_cached;
-use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use mantra_model::{ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 use crate::bank::{AxisKind, BankAxis};
@@ -33,33 +30,16 @@ use crate::objective::{structure_package, BankObjective, RecycledEvaluation, Sup
 /// evaluation error.
 pub const EXACT_STATIONARITY_TOLERANCE: f64 = 1e-4;
 
-/// What one point's evaluation gives: each subject's term, gradient and Hessian in the plan's
-/// coordinates.
-struct Evaluated {
-    key: Vec<u64>,
-    derivatives: bool,
-    values: Vec<f64>,
-    gradients: Vec<Vec<f64>>,
-    hessians: Vec<Vec<Vec<f64>>>,
-}
-
 /// The full structure's plan and what maps the methods' argument onto its coordinates.
 pub struct ExactBackend {
-    plan: ExecutableModelPlan,
-    population: SegmentedPopulation,
-    policy: RuntimePolicy,
-    /// The plan's coordinates at the base fit, the coefficients at zero.
-    base: Vec<f64>,
+    /// The production objective of the full structure's plan (`mantra_fit::group_lasso`).
+    objective: ProductionObjective,
     /// The coordinate of each column of the full structure.
     coefficient_index: Vec<usize>,
     /// Every other coordinate, in the plan's order.
     nuisance_index: Vec<usize>,
     /// The nuisance coordinates as axes (label, chart and base value), for the methods' reports.
     pub axes: Vec<BankAxis>,
-    /// Subject ids, sorted: the dictionary's order.
-    subjects: Vec<String>,
-    seeds: SubjectModeCache,
-    last: Mutex<Option<std::sync::Arc<Evaluated>>>,
 }
 
 impl ExactBackend {
@@ -76,27 +56,14 @@ impl ExactBackend {
             structure_package(package, fit, dictionary, &full, &vec![0.0; columns.len()])?;
         let plan =
             mantra_fit::uncertainty::compile_with_held(&structure, fit.held.as_ref(), population)?;
-        let base = coordinates_of(&plan)?;
         let mut seeds = SubjectModeCache::new();
         for subject in &fit.population_evaluation.subjects {
             seeds.record(subject.subject.clone(), subject.eta.clone());
         }
-        // The closure names its coordinates; a coefficient's is its parameter id (a real-domain
-        // parameter on the identity chart).
-        let (gradient, _) = population_laplace_nll_implicit_function_theorem_closure_cached(
-            &plan,
-            population,
-            policy,
-            Some(&seeds),
-        )?;
-        let labels = gradient.gradient.parameters;
-        if labels.len() != base.len() {
-            return Err(MantraError::Validation(format!(
-                "the exact objective's {} derivative coordinates are not the plan's {} free ones",
-                labels.len(),
-                base.len()
-            )));
-        }
+        let objective = ProductionObjective::new(plan, population, policy, seeds)?;
+        let (labels, base) = (objective.labels().to_vec(), objective.base().to_vec());
+        // A coefficient's coordinate is its parameter id (a real-domain parameter on the
+        // identity chart).
         let coefficient_index = columns
             .iter()
             .map(|c| {
@@ -136,92 +103,12 @@ impl ExactBackend {
                 }
             })
             .collect();
-        let mut subjects: Vec<String> = population
-            .subjects
-            .iter()
-            .map(|s| s.subject.0.clone())
-            .collect();
-        subjects.sort();
         Ok(Self {
-            plan,
-            population: population.clone(),
-            policy: policy.clone(),
-            base,
+            objective,
             coefficient_index,
             nuisance_index,
             axes,
-            subjects,
-            seeds,
-            last: Mutex::new(None),
         })
-    }
-
-    /// Every subject's term at the plan coordinates `theta`, with its derivatives when asked.
-    fn evaluated(
-        &self,
-        theta: &[f64],
-        derivatives: bool,
-    ) -> std::result::Result<std::sync::Arc<Evaluated>, String> {
-        let key: Vec<u64> = theta.iter().map(|v| v.to_bits()).collect();
-        if let Some(last) = self.last.lock().expect("the last evaluation").as_ref() {
-            if last.key == key && (last.derivatives || !derivatives) {
-                return Ok(last.clone());
-            }
-        }
-        let plan = apply_coordinates_of(&self.plan, theta).map_err(|e| e.to_string())?;
-        let evaluation = evaluate_population_with_cache(
-            &plan,
-            &self.population,
-            &self.policy,
-            Some(&self.seeds),
-        )
-        .map_err(|e| e.to_string())?;
-        let position = |id: &str| self.subjects.iter().position(|s| s == id);
-        let n = self.subjects.len();
-        let mut values = vec![f64::NAN; n];
-        for subject in &evaluation.subjects {
-            if let Some(i) = position(&subject.subject.0) {
-                values[i] = subject.laplace_nll;
-            }
-        }
-        if values.iter().any(|v| !v.is_finite()) {
-            return Err("a subject has no finite term".into());
-        }
-        let (mut gradients, mut hessians) = (Vec::new(), Vec::new());
-        if derivatives {
-            let (gradient, hessian) =
-                population_laplace_nll_implicit_function_theorem_closure_cached(
-                    &plan,
-                    &self.population,
-                    &self.policy,
-                    Some(&self.seeds),
-                )
-                .map_err(|e| e.to_string())?;
-            gradients = vec![Vec::new(); n];
-            hessians = vec![Vec::new(); n];
-            for contribution in gradient.subjects {
-                if let Some(i) = position(&contribution.subject.0) {
-                    gradients[i] = contribution.values;
-                }
-            }
-            for contribution in hessian.subjects {
-                if let Some(i) = position(&contribution.subject.0) {
-                    hessians[i] = contribution.values;
-                }
-            }
-            if gradients.iter().any(Vec::is_empty) || hessians.iter().any(Vec::is_empty) {
-                return Err("a subject has no derivative contribution".into());
-            }
-        }
-        let evaluated = std::sync::Arc::new(Evaluated {
-            key,
-            derivatives,
-            values,
-            gradients,
-            hessians,
-        });
-        *self.last.lock().expect("the last evaluation") = Some(evaluated.clone());
-        Ok(evaluated)
     }
 }
 
@@ -268,7 +155,7 @@ impl<'a> ExactObjective<'a> {
 
     /// The plan's coordinates and this argument's index of each.
     fn theta(&self, x: &[f64]) -> (Vec<f64>, Vec<usize>) {
-        let mut theta = self.backend.base.clone();
+        let mut theta = self.backend.objective.base().to_vec();
         let mut order = self.index.clone();
         order.extend(&self.backend.nuisance_index);
         for (value, &k) in x.iter().zip(&order) {
@@ -280,7 +167,7 @@ impl<'a> ExactObjective<'a> {
     fn exit(&self) -> SupportExit {
         SupportExit {
             augmentation_required: 0,
-            refit_required: self.backend.subjects.len(),
+            refit_required: self.backend.objective.subjects().len(),
             first_subject: 0,
         }
     }
@@ -288,7 +175,7 @@ impl<'a> ExactObjective<'a> {
     fn list(&self) -> Vec<usize> {
         self.subjects
             .clone()
-            .unwrap_or_else(|| (0..self.backend.subjects.len()).collect())
+            .unwrap_or_else(|| (0..self.backend.objective.subjects().len()).collect())
     }
 }
 
@@ -305,7 +192,8 @@ impl BankObjective for ExactObjective<'_> {
         let (theta, order) = self.theta(x);
         let at = self
             .backend
-            .evaluated(&theta, true)
+            .objective
+            .terms(&theta, true)
             .map_err(|_| self.exit())?;
         let n = order.len();
         let mut value = 0.0;
@@ -331,7 +219,8 @@ impl BankObjective for ExactObjective<'_> {
         let (theta, _) = self.theta(x);
         let at = self
             .backend
-            .evaluated(&theta, false)
+            .objective
+            .terms(&theta, false)
             .map_err(|_| self.exit())?;
         Ok(self.list().into_iter().map(|i| at.values[i]).sum())
     }
@@ -339,7 +228,8 @@ impl BankObjective for ExactObjective<'_> {
     fn held_out(&self, x: &[f64], i: usize) -> Option<f64> {
         let (theta, _) = self.theta(x);
         self.backend
-            .evaluated(&theta, false)
+            .objective
+            .terms(&theta, false)
             .ok()
             .map(|at| at.values[i])
     }

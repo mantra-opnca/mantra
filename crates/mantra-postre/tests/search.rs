@@ -638,3 +638,113 @@ fn cossac_like_never_returns_to_a_model_it_has_left() {
         c.failure.as_deref() == Some("not tested: the search already left this model")
     }));
 }
+
+/// `mantra_fit::group_lasso::fit_group_lasso`, the library's single-penalty fit of the production
+/// objective, is the exact LASSO path's solution at that penalty: the same solver on the same
+/// objective, reached from the plan's own values instead of the path's warm start.
+#[test]
+fn the_librarys_group_lasso_is_the_exact_paths_solution_at_its_penalty() {
+    use mantra_fit::group_lasso::{fit_group_lasso, GroupLassoRequest};
+    use mantra_postre::methods::{lasso, with_exact_backend, LassoRequest};
+    use mantra_postre::objective::structure_package;
+    let base = base();
+    let policy = RuntimePolicy::default();
+    let bank = build_individual_bank(
+        &BankInputs {
+            package: &base.package,
+            fit: &base.fit,
+            population: &base.population,
+            policy: &policy,
+            parent: None,
+        },
+        &request(),
+    )
+    .unwrap();
+    let prepared = prepare_individual(
+        &bank,
+        &base.fit.model,
+        &base.population,
+        &request(),
+        "lasso",
+        mantra_types::ReductionOrder::OrderedLeftFold,
+    )
+    .unwrap();
+    let dictionary = prepared.dictionary.clone();
+    let exact = with_exact_backend(
+        prepared,
+        &base.package,
+        &base.fit,
+        &base.population,
+        &policy,
+    )
+    .unwrap();
+    let settings: LassoRequest =
+        serde_json::from_value(json!({"fold_seed": 3, "lambdas": 4, "folds": 2, "rule": "min"}))
+            .unwrap();
+    let path = lasso(&bank.dictionary_view(), &exact, &settings, Some(1)).unwrap();
+    let entry = &path.path[2];
+    let point = entry.point.as_ref().unwrap();
+    // The same plan, the same groups and units, the path's third penalty.
+    let full = dictionary.full();
+    let columns = dictionary.columns(&full);
+    let package = structure_package(
+        &base.package,
+        &base.fit,
+        &dictionary,
+        &full,
+        &vec![0.0; columns.len()],
+    )
+    .unwrap();
+    let plan = mantra_fit::uncertainty::compile_with_held(
+        &package,
+        base.fit.held.as_ref(),
+        &base.population,
+    )
+    .unwrap();
+    let ids: Vec<String> = columns
+        .iter()
+        .map(|c| dictionary.groups[c.group].forms[c.form].coefficients[c.function].clone())
+        .collect();
+    let library_request: GroupLassoRequest = serde_json::from_value(json!({
+        "groups": ids.iter().map(|id| json!({"id": id, "parameters": [id]})).collect::<Vec<_>>(),
+        "lambda": entry.lambda,
+        "units": ids.iter().cloned().zip(path.units.iter().copied()).collect::<std::collections::BTreeMap<_, _>>(),
+    }))
+    .unwrap();
+    let mut seeds = mantra_engine::SubjectModeCache::new();
+    for subject in &base.fit.population_evaluation.subjects {
+        seeds.record(subject.subject.clone(), subject.eta.clone());
+    }
+    let fitted =
+        fit_group_lasso(&plan, &base.population, &policy, &library_request, seeds).unwrap();
+    assert_eq!(fitted.objective, "lasso(LaplaceContinuous)");
+    assert!((fitted.value + fitted.penalty - (point.value + point.penalty)).abs() < 1e-5);
+    for (id, coefficient) in ids.iter().zip(&point.coefficients) {
+        let k = fitted.labels.iter().position(|label| label == id).unwrap();
+        assert!((fitted.coordinates[k] - coefficient).abs() < 1e-4, "{id}");
+        // A group the path holds out is held out here too.
+        assert_eq!(fitted.coordinates[k] == 0.0, *coefficient == 0.0, "{id}");
+    }
+    // A parameter that is no real-domain coordinate, or one in two groups, is refused by name.
+    let refused = |value: serde_json::Value| {
+        let request: GroupLassoRequest = serde_json::from_value(value).unwrap();
+        fit_group_lasso(
+            &plan,
+            &base.population,
+            &policy,
+            &request,
+            Default::default(),
+        )
+        .unwrap_err()
+        .to_string()
+    };
+    assert!(
+        refused(json!({"groups": [{"id": "g", "parameters": ["CL"]}], "lambda": 1.0}))
+            .contains("not a free real-domain fixed effect")
+    );
+    assert!(
+        refused(json!({"groups": [{"id": "a", "parameters": [ids[0]]},
+                                      {"id": "b", "parameters": [ids[0]]}], "lambda": 1.0}))
+        .contains("in two groups")
+    );
+}

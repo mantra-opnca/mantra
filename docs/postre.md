@@ -728,6 +728,12 @@ method is compared with.
     subject's term from one evaluation.
   - A fit is stationary at a Newton decrement of `1e-4` nats, the size of the evaluation error
     the modes' tolerance leaves, where a bank's fixed objective takes `1e-6`.
+- **In `mantra-fit`.** The solver (`mantra_fit::group_lasso::solver`: `proximal_newton`,
+  `GroupPenalty`) and the objective (`ProductionObjective`, each subject's term, gradient and
+  Hessian at any free chart coordinates) are `mantra-fit`'s, shared with the bank's LASSO.
+  `mantra_fit::group_lasso::fit_group_lasso` is the library's fit at one penalty, a penalized
+  estimate named `lasso(LaplaceContinuous)` with its own result type. It is not a catalog
+  optimizer: `mantra fit --optimizer group-lasso` is issue #368.
 - **What the bank gives.** The dictionary's axes and subjects. Its draws or surfaces are not read.
 - **Limits.** One form per candidate group. The sample-based searches are not available on exact
   fits (issue #365).

@@ -1,0 +1,208 @@
+//! A group-LASSO fit of the production objective at one penalty (issue #318): every free
+//! parameter of the plan is estimated, and the named groups of real-domain fixed effects carry
+//! `lambda sum_g w_g ||u_g theta_g||`. The estimate is a penalized one, named
+//! `lasso(<objective>)`, with its own result type: it is not a `FitResult`, and nothing that
+//! reads a marginal fit reads it. Choosing the penalty (a path, cross-validation, AALASSO's
+//! weights) is `mantra-postre`'s LASSO on its exact backend, which calls the same solver and
+//! the same objective.
+
+use std::collections::BTreeMap;
+
+use mantra_data::SegmentedPopulation;
+use mantra_engine::SubjectModeCache;
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{MantraError, Result};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use super::objective::ProductionObjective;
+use super::solver::{proximal_newton, GroupPenalty, SmoothEvaluation, SmoothObjective};
+
+/// One penalized group: fixed-effect parameters shrunk together.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupLassoGroup {
+    pub id: String,
+    /// Real-domain fixed effects (their chart coordinate is their value).
+    pub parameters: Vec<String>,
+    /// The group's weight; omitted, the root of its size.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weight: Option<f64>,
+}
+
+/// A group-LASSO fit at one penalty.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupLassoRequest {
+    pub groups: Vec<GroupLassoGroup>,
+    pub lambda: f64,
+    /// The unit each parameter is penalized in (`u`); omitted, one.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub units: BTreeMap<String, f64>,
+    #[serde(default = "default_iterations")]
+    pub max_iterations: usize,
+}
+
+fn default_iterations() -> usize {
+    100
+}
+
+/// One group at the solution.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupLassoGroupResult {
+    pub id: String,
+    pub weight: f64,
+    /// `||u_g theta_g||`; zero where the penalty holds the group out.
+    pub norm: f64,
+}
+
+/// A penalized estimate of the production objective.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupLassoResult {
+    /// `lasso(<objective>)`.
+    pub objective: String,
+    pub lambda: f64,
+    /// The production objective and the penalty at the solution.
+    pub value: f64,
+    pub penalty: f64,
+    pub iterations: usize,
+    /// Every free chart coordinate at the solution, by label.
+    pub labels: Vec<String>,
+    pub coordinates: Vec<f64>,
+    pub groups: Vec<GroupLassoGroupResult>,
+}
+
+/// The one spelling of a group-LASSO estimate's objective.
+pub fn lasso_objective_name(objective: &str) -> String {
+    format!("lasso({objective})")
+}
+
+struct Whole<'a>(&'a ProductionObjective);
+
+impl SmoothObjective for Whole<'_> {
+    fn evaluate(&self, x: &[f64]) -> std::result::Result<SmoothEvaluation, String> {
+        let terms = self.0.terms(x, true)?;
+        let n = x.len();
+        let mut gradient = vec![0.0; n];
+        let mut hessian = vec![vec![0.0; n]; n];
+        for (subject_gradient, subject_hessian) in terms.gradients.iter().zip(&terms.hessians) {
+            for (a, row) in hessian.iter_mut().enumerate() {
+                gradient[a] += subject_gradient[a];
+                for (entry, value) in row.iter_mut().zip(&subject_hessian[a]) {
+                    *entry += value;
+                }
+            }
+        }
+        Ok(SmoothEvaluation {
+            value: terms.values.iter().sum(),
+            gradient,
+            hessian,
+        })
+    }
+
+    fn value(&self, x: &[f64]) -> std::result::Result<f64, String> {
+        Ok(self.0.terms(x, false)?.values.iter().sum())
+    }
+}
+
+/// Fits `plan` on `population` under the request's group penalty, from the plan's own values,
+/// each subject's mode search seeded from `seeds`.
+pub fn fit_group_lasso(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    request: &GroupLassoRequest,
+    seeds: SubjectModeCache,
+) -> Result<GroupLassoResult> {
+    let refuse = |message: String| Err(MantraError::Validation(message));
+    if !(request.lambda >= 0.0 && request.lambda.is_finite()) {
+        return refuse(format!(
+            "a group LASSO's lambda is nonnegative, not {}",
+            request.lambda
+        ));
+    }
+    if request.groups.is_empty() || request.max_iterations == 0 {
+        return refuse("a group LASSO needs a group and at least one iteration".into());
+    }
+    let objective = ProductionObjective::new(plan.clone(), population, policy, seeds)?;
+    let labels = objective.labels().to_vec();
+    let mut blocks = Vec::new();
+    let mut weights = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    for group in &request.groups {
+        if group.parameters.is_empty() {
+            return refuse(format!("group `{}` names no parameter", group.id));
+        }
+        let mut block = Vec::new();
+        for parameter in &group.parameters {
+            let Some(k) = labels.iter().position(|label| label == parameter) else {
+                return refuse(format!(
+                    "group `{}`: `{parameter}` is not a free real-domain fixed effect of the \
+                     plan (a penalized coefficient's chart coordinate is its value)",
+                    group.id
+                ));
+            };
+            if !seen.insert(k) {
+                return refuse(format!("`{parameter}` is in two groups"));
+            }
+            block.push(k);
+        }
+        let weight = group.weight.unwrap_or((block.len() as f64).sqrt());
+        if weight.is_nan() || weight < 0.0 {
+            return refuse(format!("group `{}` has a negative weight", group.id));
+        }
+        blocks.push(block);
+        weights.push(weight);
+    }
+    // Every other coordinate is its own unpenalized block.
+    for k in 0..labels.len() {
+        if !seen.contains(&k) {
+            blocks.push(vec![k]);
+            weights.push(0.0);
+        }
+    }
+    let mut units = vec![1.0; labels.len()];
+    for (parameter, unit) in &request.units {
+        let Some(k) = labels.iter().position(|label| label == parameter) else {
+            return refuse(format!(
+                "a unit is declared for `{parameter}`, which is no coordinate"
+            ));
+        };
+        if !(*unit > 0.0 && unit.is_finite()) {
+            return refuse(format!("`{parameter}`'s unit is positive, not {unit}"));
+        }
+        units[k] = *unit;
+    }
+    let penalty = GroupPenalty { blocks, weights };
+    let fit = proximal_newton(
+        &Whole(&objective),
+        &units,
+        &penalty,
+        request.lambda,
+        objective.base(),
+        request.max_iterations,
+    )
+    .map_err(|failure| MantraError::Numerical(format!("the group LASSO has no fit: {failure}")))?;
+    let groups = request
+        .groups
+        .iter()
+        .zip(penalty.blocks.iter().zip(&penalty.weights))
+        .map(|(group, (block, &weight))| GroupLassoGroupResult {
+            id: group.id.clone(),
+            weight,
+            norm: super::solver::norm(block.iter().map(|&k| units[k] * fit.x[k])),
+        })
+        .collect();
+    Ok(GroupLassoResult {
+        objective: lasso_objective_name(mantra_model::quadrature::LAPLACE_CONTINUOUS_NAME),
+        lambda: request.lambda,
+        value: fit.value,
+        penalty: fit.penalty,
+        iterations: fit.iterations,
+        labels,
+        coordinates: fit.x,
+        groups,
+    })
+}

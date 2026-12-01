@@ -41,6 +41,7 @@ pub mod global_search;
 pub mod group_chain_fit;
 pub mod group_chain_uncertainty;
 pub mod group_fit;
+pub mod group_lasso;
 pub mod group_occasion_fit;
 pub mod group_occasion_uncertainty;
 pub mod group_uncertainty;

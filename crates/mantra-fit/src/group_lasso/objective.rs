@@ -1,0 +1,174 @@
+//! The production population objective as a function of the plan's free chart coordinates, with
+//! each subject's term, gradient and Hessian (issue #318): what a penalized fit, a fold's training
+//! objective and a held-out subject's score are all read from.
+//!
+//! The value is the population evaluation's (`LaplaceContinuous`), each subject seeded from a
+//! mode the caller supplies; the gradient and Hessian are
+//! `mantra_information::population_laplace_nll_implicit_function_theorem_closure`'s per-subject
+//! contributions. The coordinates are `geometric_uncertainty`'s (`coordinates_of`: fixed effects,
+//! residual parameters, Omega). The last point evaluated is kept, so a value asked for after its
+//! derivatives costs nothing. A point at which any subject has no term has no value.
+
+use std::sync::{Arc, Mutex};
+
+use mantra_data::SegmentedPopulation;
+use mantra_engine::{evaluate_population_with_cache, SubjectModeCache};
+use mantra_information::population_laplace_nll_implicit_function_theorem_closure_cached;
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{MantraError, Result};
+
+use crate::geometric_uncertainty::{apply_coordinates_of, coordinates_of};
+
+/// Each subject's term at one point, in sorted subject order; the derivatives are empty unless
+/// they were asked for.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SubjectTerms {
+    key: Vec<u64>,
+    pub values: Vec<f64>,
+    pub gradients: Vec<Vec<f64>>,
+    pub hessians: Vec<Vec<Vec<f64>>>,
+}
+
+impl SubjectTerms {
+    pub fn has_derivatives(&self) -> bool {
+        !self.gradients.is_empty()
+    }
+}
+
+/// The production objective of one plan on one population.
+pub struct ProductionObjective {
+    plan: ExecutableModelPlan,
+    population: SegmentedPopulation,
+    policy: RuntimePolicy,
+    seeds: SubjectModeCache,
+    labels: Vec<String>,
+    base: Vec<f64>,
+    subjects: Vec<String>,
+    last: Mutex<Option<Arc<SubjectTerms>>>,
+}
+
+impl ProductionObjective {
+    /// The objective of `plan`; `seeds` holds the conditional modes each evaluation starts from.
+    pub fn new(
+        plan: ExecutableModelPlan,
+        population: &SegmentedPopulation,
+        policy: &RuntimePolicy,
+        seeds: SubjectModeCache,
+    ) -> Result<Self> {
+        let base = coordinates_of(&plan)?;
+        // The closure names its coordinates, in the order `coordinates_of` writes them.
+        let (gradient, _) = population_laplace_nll_implicit_function_theorem_closure_cached(
+            &plan,
+            population,
+            policy,
+            Some(&seeds),
+        )?;
+        let labels = gradient.gradient.parameters;
+        if labels.len() != base.len() {
+            return Err(MantraError::Validation(format!(
+                "the production objective's {} derivative coordinates are not the plan's {} free \
+                 ones",
+                labels.len(),
+                base.len()
+            )));
+        }
+        let mut subjects: Vec<String> = population
+            .subjects
+            .iter()
+            .map(|subject| subject.subject.0.clone())
+            .collect();
+        subjects.sort();
+        Ok(Self {
+            plan,
+            population: population.clone(),
+            policy: policy.clone(),
+            seeds,
+            labels,
+            base,
+            subjects,
+            last: Mutex::new(None),
+        })
+    }
+
+    /// The coordinates' labels (a real-domain parameter's is its id).
+    pub fn labels(&self) -> &[String] {
+        &self.labels
+    }
+
+    /// The plan's coordinates as it was given.
+    pub fn base(&self) -> &[f64] {
+        &self.base
+    }
+
+    /// Subject ids, sorted: the order of every per-subject list.
+    pub fn subjects(&self) -> &[String] {
+        &self.subjects
+    }
+
+    /// Every subject's term at the coordinates `theta`, with its derivatives when asked.
+    pub fn terms(
+        &self,
+        theta: &[f64],
+        derivatives: bool,
+    ) -> std::result::Result<Arc<SubjectTerms>, String> {
+        let key: Vec<u64> = theta.iter().map(|v| v.to_bits()).collect();
+        if let Some(last) = self.last.lock().expect("the last evaluation").as_ref() {
+            if last.key == key && (last.has_derivatives() || !derivatives) {
+                return Ok(last.clone());
+            }
+        }
+        let plan = apply_coordinates_of(&self.plan, theta).map_err(|e| e.to_string())?;
+        let evaluation = evaluate_population_with_cache(
+            &plan,
+            &self.population,
+            &self.policy,
+            Some(&self.seeds),
+        )
+        .map_err(|e| e.to_string())?;
+        let position = |id: &str| self.subjects.iter().position(|s| s == id);
+        let n = self.subjects.len();
+        let mut values = vec![f64::NAN; n];
+        for subject in &evaluation.subjects {
+            if let Some(i) = position(&subject.subject.0) {
+                values[i] = subject.laplace_nll;
+            }
+        }
+        if values.iter().any(|v| !v.is_finite()) {
+            return Err("a subject has no finite term".into());
+        }
+        let (mut gradients, mut hessians) = (Vec::new(), Vec::new());
+        if derivatives {
+            let (gradient, hessian) =
+                population_laplace_nll_implicit_function_theorem_closure_cached(
+                    &plan,
+                    &self.population,
+                    &self.policy,
+                    Some(&self.seeds),
+                )
+                .map_err(|e| e.to_string())?;
+            gradients = vec![Vec::new(); n];
+            hessians = vec![Vec::new(); n];
+            for contribution in gradient.subjects {
+                if let Some(i) = position(&contribution.subject.0) {
+                    gradients[i] = contribution.values;
+                }
+            }
+            for contribution in hessian.subjects {
+                if let Some(i) = position(&contribution.subject.0) {
+                    hessians[i] = contribution.values;
+                }
+            }
+            if gradients.iter().any(Vec::is_empty) || hessians.iter().any(Vec::is_empty) {
+                return Err("a subject has no derivative contribution".into());
+            }
+        }
+        let terms = Arc::new(SubjectTerms {
+            key,
+            values,
+            gradients,
+            hessians,
+        });
+        *self.last.lock().expect("the last evaluation") = Some(terms.clone());
+        Ok(terms)
+    }
+}
