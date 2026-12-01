@@ -1567,9 +1567,11 @@ pmx-coveval-commutability:
 # Issue #318, Stage 9 (on demand, many hours, dominated by the direct SCM on the pooled scenarios): the
 # stratified PMX-CovEval run (docs/postre.md section 11). Eleven scenarios through the draw bank's recycled
 # stepwise and LASSO (section 5b; the primary comparison is recycled stepwise against the direct SCM on the
-# same dictionary and thresholds), EBE regression and the score screen, scored beside upstream's withdrawn
-# COSSAC and covSAMBA results. The marginal bank's projection arm is not run (`--arms` empty): on these
-# scenarios its reference predicted worse than the base model (#318, 2026-11-29). The direct SCM, about 90%
+# same dictionary and thresholds), its AALASSO, SCM+, COSSAC-like, SAMBA-like and projpred arms, EBE
+# regression and the score screen, scored beside upstream's withdrawn COSSAC and covSAMBA results, with one
+# refit per selected set for the benchmark's other statistics. The marginal bank's projection arm is not
+# run (`--arms` empty): on these scenarios its reference predicted worse than the base model (#318,
+# 2026-11-29). About 8 hours. The direct SCM, about 90%
 # of the cost, is reused from the run at 6e91ea8e (`--reuse-scm`; nothing it reads has changed since, and
 # each scenario's base fit is checked to the bit); `--scm` in its place refits it (about 13 hours).
 # Writes validation/pmx_coveval/reports/stratified.json; needs a current release binary.

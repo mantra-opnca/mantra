@@ -229,6 +229,17 @@
   "write": true
  },
  {
+  "script": "render_postre_many.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/postre/many/reports/many.json"
+  ]
+ },
+ {
   "script": "render_postre.py",
   "args": [
    "--mode",

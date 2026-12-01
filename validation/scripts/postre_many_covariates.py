@@ -10,7 +10,8 @@ model is fitted and a draw bank built (`mantra postre bank`, `importance_draws`)
 - the full model read as an effect-size estimator (`postre full-model`, the FFEM reading);
 - FREM (`postre frem`), a subject's missing covariates marginalized;
 - the selection methods (draw stepwise, SCM+, COSSAC-like, SAMBA-like, the draw LASSO, draw
-  AALASSO under PsN's rule and under the draw LASSO's), each read as "select, then estimate":
+  AALASSO under PsN's rule and under the draw LASSO's, projection predictive selection with a
+  cross-validated Gaussian reference at both of its sizes), each read as "select, then estimate":
   a pair it leaves out is an effect of zero.
 
 Beside them, with model refits: the exact full fixed-effects model (`mantra fit` of every term,
@@ -81,6 +82,10 @@ SELECTORS = [
     ("draw_aalasso_one_se", "lasso", lambda r: r.update(lasso={
         "folds": 5, "fold_seed": 9, "rule": "one_se", "weights": "adaptive_adjusted", "coefficient_cutoff": 0.0})),
 ]
+# Projection predictive selection, cross-validated Gaussian reference: one run, read at the smallest
+# size within one standard error of the reference and of the path's best size.
+PROJPRED = {"reference": {"kind": "cv_gaussian", "scales": [0.03, 0.1, 0.3, 1.0]}, "seed": 5, "folds": 5,
+            "fold_seed": 9}
 ESTIMATORS = ["bank_ffem", "bank_frem", "exact_ffem", "native_frem"]
 # The direct stepwise search: the same driver, every structure a model refit (`--exact`).
 EXACT_SELECTORS = [("exact_stepwise", "stepwise", None)]
@@ -289,6 +294,24 @@ def replicate(scenario, k):
         if report is not None and "dictionary" in report:
             dictionary = report["dictionary"]
 
+    def projpred():
+        arm, target = work / "projpred.request.json", work / "projpred.json"
+        document = copy.deepcopy(base_request)
+        document["projpred"] = PROJPRED
+        write_json(arm, document)
+        seconds = mantra(["postre", "projpred", *on_bank, "--request", str(arm), "--output", str(target)])
+        report = read(target)
+        for name, size in [("draw_projpred_cv", report.get("size_by_reference")),
+                           ("draw_projpred_cv_best", report.get("size_by_best"))]:
+            out["seconds"][name] = seconds
+            if size is None:
+                out["failures"][name] = "; ".join(str(f) for f in report.get("failures", [])) or "no size"
+                continue
+            structure = report["path"][size]["structure"]
+            out["selected"][name] = sorted(g["id"] for g, level in zip(report["dictionary"]["groups"], structure)
+                                           if level > 0)
+    attempt("draw_projpred_cv", projpred)
+
     def exact_ffem():
         operations = [g["forms"][0]["operation"] for g in dictionary["groups"]]
         ops, full_model_path, target = work / "ffem.ops.json", work / "ffem.model.json", work / "ffem.fit.json"
@@ -331,7 +354,8 @@ def replicate(scenario, k):
 def summarize(rows, scenario, effects):
     planned = [r for r in rows if r["scenario"] == scenario]
     table = []
-    methods = ESTIMATORS + [name for name, _, _ in SELECTORS + EXACT_SELECTORS]
+    methods = (ESTIMATORS + [name for name, _, _ in SELECTORS] + ["draw_projpred_cv", "draw_projpred_cv_best"]
+               + [name for name, _, _ in EXACT_SELECTORS])
     for method in methods:
         ran = [r for r in planned if method in r["estimates"] or method in r["selected"]]
         entry = {"scenario": scenario, "method": method, "planned": len(planned),

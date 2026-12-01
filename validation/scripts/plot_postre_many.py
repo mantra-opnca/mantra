@@ -31,7 +31,9 @@ ESTIMATORS = [("bank_ffem", "full model on the bank (FFEM)"), ("bank_frem", "FRE
 SELECTORS = [("draw_stepwise", "draw stepwise"), ("draw_scm_plus", "draw SCM+"),
              ("draw_cossac_like", "draw COSSAC-like"), ("draw_samba_like", "draw SAMBA-like"),
              ("draw_lasso", "draw LASSO"), ("draw_aalasso", "draw AALASSO (PsN rule)"),
-             ("draw_aalasso_one_se", "draw AALASSO (one-SE)")]
+             ("draw_aalasso_one_se", "draw AALASSO (one-SE)"),
+             ("draw_projpred_cv", "draw projpred (CV Gaussian)"),
+             ("draw_projpred_cv_best", "draw projpred (CV Gaussian, best size)")]
 EXACT = [("exact_stepwise", "stepwise, every structure refitted")]
 LABEL = dict(ESTIMATORS + SELECTORS + EXACT)
 # Whether a method fits on the bank (no model refit) or refits the model.
@@ -87,7 +89,8 @@ def summary_rows(study, methods):
 
 def error(study, path):
     scenarios = list(study["scenarios"])
-    methods = ESTIMATORS + [m for m in SELECTORS if m[0] not in ("draw_lasso", "draw_aalasso", "draw_aalasso_one_se")] + EXACT
+    methods = ESTIMATORS + [m for m in SELECTORS if m[0] not in ("draw_lasso", "draw_aalasso", "draw_aalasso_one_se",
+                                                              "draw_projpred_cv", "draw_projpred_cv_best")] + EXACT
     fig, axes = plt.subplots(1, len(scenarios), figsize=(5.2 * len(scenarios) + 2.6, 0.62 * len(methods) + 1.8),
                              sharey=True, squeeze=False)
     for ax, scenario in zip(axes[0], scenarios):

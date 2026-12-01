@@ -116,8 +116,14 @@ def statistics(rows, methods):
         fitted = [(m, t) for m, t in fitted if m and "failure" not in m]
 
         def average(field, digits=1):
-            values = [m[field] for m, _ in fitted if m.get(field) is not None]
-            return f"{sum(values) / len(values):.{digits}f}" if values else ""
+            # The median over scenarios: strm_1's observations near zero put its relative
+            # concentration errors in the tens of thousands of percent, and a mean reports only them.
+            values = sorted(m[field] for m, _ in fitted if m.get(field) is not None)
+            if not values:
+                return ""
+            middle = len(values) // 2
+            median = values[middle] if len(values) % 2 else 0.5 * (values[middle - 1] + values[middle])
+            return f"{median:.{digits}f}"
         bic = [m["bic"] - t["bic"] for m, t in fitted if m.get("bic") is not None and t and t.get("bic") is not None]
         out.append([label, str(len(fitted)),
                     f"{sum(bic) / len(bic):+.1f}" if bic else "",
@@ -125,7 +131,8 @@ def statistics(rows, methods):
                     average("concentration_rmpe"), average("concentration_rrmse"),
                     average("auc_ss_rmpe"), average("auc_ss_rrmse")])
     return table(["selected by", "scenarios fitted", "mean BIC - true model's", "iRSE50",
-                  "conc. rMPE (%)", "conc. rRMSE (%)", "AUC_ss rMPE (%)", "AUC_ss rRMSE (%)"], out)
+                  "median conc. rMPE (%)", "median conc. rRMSE (%)", "median AUC_ss rMPE (%)",
+                  "median AUC_ss rRMSE (%)"], out)
 
 
 def stratified(layer, root, write_figure):
@@ -227,7 +234,7 @@ def figure(layer, rows, methods):
     columns = methods + UPSTREAM
     width = 15 + 0.9 * max(0, len(columns) - 7)
     fig, (grid, cost) = plt.subplots(1, 2, figsize=(width, 6.8),
-                                     gridspec_kw={"width_ratios": [1.45 * len(columns) / 7, 1]})
+                                     gridspec_kw={"width_ratios": [1.45 * len(columns) / 7, 1.25]})
     for i, row in enumerate(rows):
         for j, (method, _) in enumerate(columns):
             if (method, _) in UPSTREAM:
@@ -253,25 +260,41 @@ def figure(layer, rows, methods):
     handles.insert(4, Patch(color=style.PURPLE, label="pairs right, form not (upstream)"))
     grid.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.42), ncol=3, fontsize=9,
                 frameon=False)
-    series = [("SCM (direct fits)", lambda s: s.get("scm"), style.ORANGE, "o"),
-              ("draw bank + stepwise", lambda s: s.get("draw_bank", 0) + s.get("draw_stepwise", 0), style.TEAL, "D"),
-              ("draw bank + LASSO", lambda s: s.get("draw_bank", 0) + s.get("draw_lasso", 0), style.PURPLE, "s")]
-    for name, value, color, marker in series:
-        ys = [i + 0.45 for i, row in enumerate(rows) if value(row["seconds"])]
-        xs = [value(row["seconds"]) / 60 for row in rows if value(row["seconds"])]
-        cost.scatter(xs, ys, color=color, marker=marker, s=40, label=name, zorder=3)
+    # Every timed method: one row per method, one mark per scenario. A draw method's time includes
+    # the bank it reads. A projpred run gives both of its sizes, so it has one row; EBE regression
+    # takes under a second and is left off the axis, as the title says.
+    timed = []
+    for method, label in methods:
+        if method.endswith("_best") or method == "ebe_regression":
+            continue
+        if method.startswith("draw_projpred"):
+            label = label.replace(")", ", both sizes)")
+        timed.append((method, label))
+    small, large = style.TEAL, style.ORANGE
+    for k, (method, _) in enumerate(timed):
+        for row in rows:
+            seconds = row["seconds"].get(method)
+            if not seconds or method in row.get("failures", {}):
+                continue
+            if method.startswith("draw_"):
+                seconds += row["seconds"].get("draw_bank", 0)
+            pooled = "pooled" in row["scenario"]
+            cost.scatter([seconds / 60], [k], color=large if pooled else small, marker="o" if pooled else "D",
+                         s=34, alpha=0.85, zorder=3)
+    cost.scatter([], [], color=small, marker="D", s=34, label="phase-1 scenario (83 subjects)")
+    cost.scatter([], [], color=large, marker="o", s=34, label="pooled scenario (637 subjects)")
     cost.set_xscale("log")
-    ticks = [0.3, 1, 3, 10, 30, 100, 300]
+    ticks = [0.03, 0.1, 0.3, 1, 3, 10, 30, 100, 300]
     cost.set_xticks(ticks)
     cost.set_xticklabels([f"{t:g}" for t in ticks])
     cost.minorticks_off()
-    cost.set_ylim(len(rows), 0)
-    cost.set_yticks([i + 0.45 for i in range(len(rows))])
-    cost.set_yticklabels([])
+    cost.set_ylim(len(timed) - 0.5, -0.5)
+    cost.set_yticks(range(len(timed)))
+    cost.set_yticklabels([label for _, label in timed], fontsize=9)
     cost.grid(axis="x", which="both")
-    cost.set_xlabel("wall time (minutes, log scale)")
-    cost.set_title("Wall time per scenario", fontsize=11)
-    cost.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=3, fontsize=9, frameon=False)
+    cost.set_xlabel("wall time per scenario (minutes, log scale)")
+    cost.set_title("Wall time by method, one mark per scenario\n(EBE regression: under a second)", fontsize=11)
+    cost.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=1, fontsize=9, frameon=False)
     fig.tight_layout()
     assets = layer / "assets"
     assets.mkdir(exist_ok=True)

@@ -137,6 +137,13 @@ same dictionary of 54 (covariate, parameter) pairs (`docs/postre.md` section 11)
   importance-sampled once at the base fit and reweighted at every candidate's locations, Omega and
   covariate map. No candidate model is refitted (`docs/postre.md` section 5b).
 - **Draw LASSO:** a group LASSO on the same bank, with its penalty chosen by cross-validation.
+- **Draw AALASSO:** the adjusted adaptive LASSO on the bank (PsN's procedure), read at the
+  cross-validation minimum and, as a second arm, at the one-SE penalty.
+- **Draw SCM+, COSSAC-like and SAMBA-like:** the shared covariate searches (`docs/covariate-search.md`)
+  with the bank as their backend. The names say "-like": no agreement with PsN or Monolix is claimed.
+- **Draw projpred:** projection predictive selection on the bank (`docs/postre.md` section 7c), with a
+  Gaussian reference at scale 0.1 or at a cross-validated scale. Each is read twice: the smallest
+  size within one standard error of the reference, and of the best size on the path.
 - **EBE regression:** a regression of the base fit's modes.
 - **Score screen:** the covariate score screen (issue #85).
 
@@ -147,11 +154,13 @@ the true functional form.
 <!-- stratified_headline:start -->
 - Draw stepwise selected the same pairs as SCM in 10 of 11 scenarios (it differs on strm_2 phase1 covm_4).
 - Exact truth: SCM 9, draw stepwise 9, draw LASSO 2 of 11.
-- Wall time over the 11 scenarios: SCM 12.3 h, draw bank and stepwise 0.94 h.
-- Run at `ca67f223`; SCM reused from `stratified_6e91ea8e.json` (run at `6e91ea8e`).
+- Wall time over the 11 scenarios: SCM 12.3 h, draw bank and stepwise 0.95 h.
+- Run at `a15340d8`; SCM reused from `stratified_6e91ea8e.json` (run at `6e91ea8e`).
 <!-- stratified_headline:end -->
 
-![Selections against the truth by method and scenario, and wall time by scenario](assets/stratified.png)
+![Selections against the truth by method and scenario, and each method's wall time on every scenario](assets/stratified.png)
+
+In the right panel a draw method's time includes the bank it reads, and SCM's times are the reused run's.
 
 Each cell is a method's selection against the truth: `exact`, or the pairs it added (`+`) and missed
 (`-`). EBE regression and the score screen are given as counts. A score screen that decided no
@@ -169,7 +178,7 @@ than the declared 1% of its information, so every candidate was unqualified.
 | strm_1 pooled covm_3 | CL~BILIRUBIN, CL~CLCR | exact | exact | +CL~ALBUMIN +CL~WHITE | +2 | failed | exact | TPR 0.50, PPV 1.00 |
 | strm_2 pooled covm_6 | CL~BILIRUBIN, CL~CLCR | exact | exact | +CL~ALBUMIN +CL~OBESE +CL~WEIGHT +CL~WHITE | +2 | +6 | pairs right, form not | TPR 0.50, PPV 1.00 |
 | strm_2 pooled covm_12 | CL~BILIRUBIN, CL~CLCR | exact | exact | +CL~ALBUMIN +CL~OBESE +CL~WEIGHT +CL~WHITE | +2 | failed | pairs right, form not | TPR 0.50, PPV 1.00 |
-| strm_2 pooled covm_15 | CL~AFRAMER, CL~CLCR | exact | exact | +CL~ALBUMIN +CL~BILIRUBIN +CL~OBESE +CL~WEIGHT +CL~WHITE +V~HISP | +3 | +8 | TPR 0.50, PPV 1.00 | TPR 0.00, selected none |
+| strm_2 pooled covm_15 | CL~AFRAMER, CL~CLCR | exact | exact | +CL~ALBUMIN +CL~BILIRUBIN +CL~WEIGHT +CL~WHITE | +3 | +8 | TPR 0.50, PPV 1.00 | TPR 0.00, selected none |
 | strm_2 pooled covm_24 | CL~BILIRUBIN, CL~CLCR | exact | exact | +CL~ALBUMIN +CL~WHITE | +2 | failed | exact | TPR 0.50, PPV 1.00 |
 | strm_2 pooled covm_28 | CL~AGE, CL~BILIRUBIN, CL~CLCR, V~WEIGHT | +V~BMI -CL~AGE -CL~CLCR -V~WEIGHT | +V~BMI -CL~AGE -CL~CLCR -V~WEIGHT | -CL~AGE -CL~BILIRUBIN -CL~CLCR -V~WEIGHT | +3 -3 | +8 -2 | TPR 0.25, PPV 1.00 | TPR 0.25, PPV 1.00 |
 <!-- stratified_selection:end -->
@@ -177,15 +186,36 @@ than the declared 1% of its information, so every candidate was unqualified.
 The other methods on the draw bank, where the run recorded them (`+` an extra pair, `-` a missed one):
 
 <!-- stratified_more:start -->
-Not recorded by the run this page reads.
+| scenario | draw AALASSO | draw AALASSO (one-SE) | draw SCM+ | draw COSSAC-like | draw SAMBA-like | draw projpred (Gaussian 0.1) | draw projpred (Gaussian 0.1, best size) | draw projpred (CV Gaussian) | draw projpred (CV Gaussian, best size) |
+|---|---|---|---|---|---|---|---|---|---|
+| strm_2 phase1 covm_2 | +CL~BILIRUBIN +KA~WHITE +V~AGE +V~ALP +V~ALT +V~HEIGHT +V~HISP | exact | exact | +V~ALT +V~ASIAN | +V~ALT +V~HISP | -CL~CLCR | exact | -CL~CLCR | exact |
+| strm_2 phase1 covm_3 | +KA~WHITE +V~AGE +V~ALP +V~ALT +V~HEIGHT +V~HISP | -CL~CLCR | exact | +V~ALT +V~ASIAN | +V~ALT +V~ASIAN | -CL~BILIRUBIN -CL~CLCR | -CL~BILIRUBIN -CL~CLCR | -CL~BILIRUBIN -CL~CLCR | -CL~BILIRUBIN -CL~CLCR |
+| strm_2 phase1 covm_4 | -CL~AGE -CL~BILIRUBIN -CL~CLCR | -CL~AGE -CL~CLCR | -CL~AGE | +V~ALT +V~ASIAN -CL~AGE | +KA~WHITE +V~HISP -CL~AGE | -CL~AGE -CL~BILIRUBIN -CL~CLCR | -CL~AGE -CL~BILIRUBIN -CL~CLCR | -CL~AGE -CL~BILIRUBIN -CL~CLCR | -CL~AGE -CL~BILIRUBIN -CL~CLCR |
+| strm_2 pooled covm_1 | +CL~ALBUMIN +CL~BILIRUBIN +CL~WHITE +V~AST | exact | exact | +CL~BILIRUBIN +V~HISP | exact | exact | exact | exact | exact |
+| strm_2 pooled covm_3 | +CL~WHITE | +CL~WHITE | exact | +V~HISP | exact | +KA~BMI +V~BMI +V~HISP -CL~CLCR | +KA~AGE +KA~ALP +KA~ALT +KA~ASIAN +KA~BMI +KA~HISP +V~ASIAN +V~AST +V~BMI +V~HISP +V~SEX | exact | +KA~FAT +KA~SEX +V~BMI +V~HISP +V~SCR |
+| strm_1 pooled covm_3 | +CL~ALBUMIN +CL~WHITE | +CL~WHITE | exact | +V~FAT +V~HISP | +V~BILIRUBIN | +KA~FAT -CL~CLCR | +KA~ASIAN +KA~FAT +V~OBESE | exact | +KA~FAT +KA~SEX +V~BMI +V~HISP +V~SCR |
+| strm_2 pooled covm_6 | +CL~ALBUMIN +CL~WHITE | +CL~ALBUMIN +CL~WHITE | exact | +CL~WHITE +V~HISP | exact | +KA~FAT -CL~CLCR | +KA~ALBUMIN +KA~ALP +KA~ASIAN +KA~FAT +KA~SCR +KA~WHITE +V~AST +V~BMI +V~HISP +V~SEX | +KA~FAT +V~BMI | +KA~FAT +V~BMI +V~HISP +V~SCR |
+| strm_2 pooled covm_12 | +CL~ALBUMIN +CL~WHITE +V~AST | +CL~ALBUMIN +CL~WHITE +V~AST | exact | +CL~WHITE +KA~WHITE +V~HISP | +V~AGE +V~HISP +V~SEX | +KA~BMI +V~BMI -CL~CLCR | +KA~BMI +V~BMI +V~HISP -CL~CLCR | +KA~FAT +V~BMI +V~SCR -CL~CLCR | +KA~FAT +V~AST +V~BMI +V~HISP +V~SCR |
+| strm_2 pooled covm_15 | +CL~ALBUMIN +CL~BILIRUBIN +CL~WHITE +V~AST | +CL~ALBUMIN +CL~BILIRUBIN +CL~WHITE | exact | +CL~ALBUMIN +CL~WHITE +KA~WHITE +V~HISP | +V~HISP +V~OBESE | +KA~BMI +V~AST +V~OBESE +V~SCR | +KA~AGE +KA~ALBUMIN +KA~BMI +KA~SCR +KA~WHITE +V~AST +V~BILIRUBIN +V~BMI +V~HISP +V~OBESE +V~SCR +V~SEX | exact | +KA~FAT +V~HISP +V~OBESE |
+| strm_2 pooled covm_24 | +CL~WHITE | +CL~ALBUMIN +CL~WHITE | exact | +V~HISP | exact | -CL~BILIRUBIN -CL~CLCR | +KA~AGE +KA~ALP +KA~ASIAN +KA~BMI +KA~HISP +KA~SCR +KA~WHITE +V~AST +V~BMI +V~HISP +V~SEX -CL~CLCR | +KA~FAT +V~BMI -CL~CLCR | +KA~FAT +V~AST +V~BMI +V~HISP +V~SCR |
+| strm_2 pooled covm_28 | +CL~AFRAMER +CL~ALBUMIN +CL~OBESE +CL~WHITE +V~AST +V~FAT +V~OBESE -CL~CLCR -V~WEIGHT | -CL~AGE -CL~BILIRUBIN -CL~CLCR -V~WEIGHT | +V~BMI -CL~AGE -CL~CLCR -V~WEIGHT | +V~AST +V~FAT +V~HISP +V~OBESE -CL~AGE -CL~CLCR -V~WEIGHT | +V~FAT -CL~AGE -CL~CLCR -V~WEIGHT | -CL~AGE -CL~BILIRUBIN -CL~CLCR -V~WEIGHT | +V~BMI -CL~AGE -CL~BILIRUBIN -CL~CLCR -V~WEIGHT | -CL~AGE -CL~BILIRUBIN -CL~CLCR -V~WEIGHT | +KA~FAT +V~AST +V~BMI +V~HISP -CL~AGE -CL~CLCR -V~WEIGHT |
 <!-- stratified_more:end -->
 
 <!-- stratified_summary:start -->
 | method | exact truth | mean TPR | mean TNR | mean FPR | mean PPV | failed | wall time (h) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | SCM (direct fits) | 9 | 0.89 | 1.00 | 0.00 | 0.92 | 0 | 12.30 |
-| draw stepwise | 9 | 0.89 | 1.00 | 0.00 | 0.95 | 0 | 0.94 |
-| draw LASSO | 2 | 0.75 | 0.96 | 0.04 | 0.49 | 0 | 0.42 |
+| draw stepwise | 9 | 0.89 | 1.00 | 0.00 | 0.95 | 0 | 0.95 |
+| draw LASSO | 2 | 0.75 | 0.97 | 0.03 | 0.50 | 0 | 0.52 |
+| draw AALASSO | 0 | 0.85 | 0.94 | 0.06 | 0.37 | 0 | 0.60 |
+| draw AALASSO (one-SE) | 2 | 0.78 | 0.98 | 0.02 | 0.68 | 0 | 0.61 |
+| draw SCM+ | 9 | 0.89 | 1.00 | 0.00 | 0.95 | 0 | 0.63 |
+| draw COSSAC-like | 0 | 0.89 | 0.96 | 0.04 | 0.42 | 0 | 0.07 |
+| draw SAMBA-like | 4 | 0.89 | 0.98 | 0.02 | 0.64 | 0 | 0.02 |
+| draw projpred (Gaussian 0.1) | 1 | 0.30 | 0.98 | 0.02 | 0.38 | 0 | 1.08 |
+| draw projpred (Gaussian 0.1, best size) | 2 | 0.60 | 0.91 | 0.09 | 0.27 | 0 | 1.08 |
+| draw projpred (CV Gaussian) | 4 | 0.50 | 0.99 | 0.01 | 0.68 | 0 | 1.98 |
+| draw projpred (CV Gaussian, best size) | 2 | 0.72 | 0.95 | 0.05 | 0.38 | 0 | 1.98 |
 | EBE regression | 0 | 0.89 | 0.96 | 0.04 | 0.41 | 0 | 0.00 |
 | score screen | 0 | 0.83 | 0.89 | 0.11 | 0.21 | 3 | 0.46 |
 | covSAMBA (upstream) | 6 | 0.84 | 1.00 | 0.00 | 0.97 | 0 |  |
@@ -206,10 +236,28 @@ fitted once by `mantra fit`, with the base model and the true model beside them:
   nothing to hold them against.
 
 <!-- stratified_statistics:start -->
-Not recorded by the run this page reads.
+| selected by | scenarios fitted | mean BIC - true model's | iRSE50 | median conc. rMPE (%) | median conc. rRMSE (%) | median AUC_ss rMPE (%) | median AUC_ss rRMSE (%) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| true model | 11 | +0.0 | 9/11 | 43.5 | 72.6 | 36.9 | 49.7 |
+| base model | 11 | +27.7 | 11/11 | 48.9 | 89.3 | 38.9 | 52.9 |
+| SCM (direct fits) | 11 | -1.9 | 11/11 | 43.4 | 72.6 | 36.9 | 49.7 |
+| draw stepwise | 11 | -1.7 | 11/11 | 43.6 | 72.6 | 36.9 | 49.7 |
+| draw LASSO | 11 | +6.5 | 5/11 | 43.6 | 72.7 | 36.7 | 49.4 |
+| draw AALASSO | 11 | +7.7 | 3/11 | 43.7 | 72.1 | 36.7 | 49.4 |
+| draw AALASSO (one-SE) | 11 | +3.7 | 6/11 | 43.7 | 72.8 | 36.8 | 49.5 |
+| draw SCM+ | 11 | -1.7 | 11/11 | 43.6 | 72.6 | 36.9 | 49.7 |
+| draw COSSAC-like | 11 | +0.7 | 9/11 | 43.3 | 72.7 | 36.9 | 49.7 |
+| draw SAMBA-like | 11 | -0.5 | 8/11 | 43.4 | 72.6 | 36.9 | 49.7 |
+| draw projpred (Gaussian 0.1) | 11 | +12.8 | 6/11 | 47.2 | 80.8 | 37.2 | 50.0 |
+| draw projpred (Gaussian 0.1, best size) | 11 | +19.5 | 5/11 | 44.2 | 73.3 | 37.0 | 49.9 |
+| draw projpred (CV Gaussian) | 11 | +6.0 | 8/11 | 44.7 | 74.0 | 37.1 | 49.8 |
+| draw projpred (CV Gaussian, best size) | 11 | +10.1 | 4/11 | 43.6 | 72.5 | 36.9 | 49.7 |
+| EBE regression | 11 | +1.2 | 4/11 | 43.2 | 73.0 | 36.8 | 49.5 |
+| score screen | 8 | +18.1 | 0/8 | 44.0 | 73.5 | 36.7 | 49.7 |
 <!-- stratified_statistics:end -->
 
 - **Draw stepwise and SCM agree.** Draw stepwise reaches SCM's selection without refitting a model.
+  The one difference is phase-1 covm_4, where SCM also adds V~ALT.
   On pooled covm_3 its gains for the weak pairs it rejects (CL~WHITE, CL~ALBUMIN, V~HISP, at the
   base and given the truth) were within 0.1–0.4 of SCM's exact refits on the -2 ln L scale.
 - **Both miss the same pairs.** CL~AGE is never selected, and covm_28's four-pair truth is reached
@@ -219,25 +267,49 @@ Not recorded by the run this page reads.
   Cross-validation chooses the penalty for prediction, not for recovering the set. Its one-SE rule
   falls back to the minimizing penalty because the paired held-out differences are very precise.
 
+- **Draw SCM+ selects what draw stepwise selects** on all eleven scenarios, in two thirds of its
+  time (0.63 h against 0.95 h).
+- **Draw AALASSO is better read at the one-SE penalty.** At the cross-validation minimum it is never
+  exact and adds up to seven pairs, four of them on the null scenario. At the one-SE penalty it is
+  exact twice, with a mean PPV of 0.68 against 0.37, and still adds ALBUMIN and WHITE on the pooled
+  data as the draw LASSO does.
+- **The COSSAC-like and SAMBA-like searches are the cheapest and less exact.** They find the true
+  pairs as often as stepwise (mean TPR 0.89) in 4 and 1 minutes over the eleven scenarios. SAMBA-like
+  is exact four times; COSSAC-like always adds one to four pairs, mostly on V.
+- **Projpred does not recover these sets.** Under either reference its sizes are too small against
+  the reference (CL~CLCR is missed on nine scenarios with the Gaussian-0.1 reference and six with the
+  cross-validated one) or too large against the best size
+  (up to twelve extra pairs on KA and V). The cross-validated reference read against itself is its
+  best arm: exact four times, mean TPR 0.50. It is also the slowest draw method (1.98 h).
+- **The other statistics separate the methods less than the selections do.** The prediction columns
+  are medians over the scenarios, because strm_1's observations near zero put its relative
+  concentration errors in the tens of thousands of percent.
+  - Every method's selected model predicts concentrations and AUC_ss about as well as the true
+    model. Only the base model and the Gaussian-0.1 projpred arm read against its reference are
+    visibly worse.
+  - BIC and iRSE50 show the over-selection: SCM, draw stepwise and draw SCM+ are within 2 of the true
+    model's BIC with every estimate below 50% RSE, and the methods that add pairs lose both.
+  - The true model itself fails iRSE50 on two scenarios, which is where SCM's BIC is below it.
+
 <!-- stratified_cost:start -->
 | scenario | base fit (s) | draw bank (s) | draw stepwise (s) | draw LASSO (s) | SCM (s) | SCM fits | SCM / (bank + stepwise) | redrawn subjects | k above 0.7 left |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| strm_2 phase1 covm_2 | 1 | 1 | 43 | 30 | 498 | 212 | 11.3 | 2 | 1 |
-| strm_2 phase1 covm_3 | 1 | 1 | 49 | 24 | 610 | 264 | 12.4 | 3 | 1 |
-| strm_2 phase1 covm_4 | 1 | 1 | 50 | 24 | 530 | 264 | 10.6 | 5 | 3 |
-| strm_2 pooled covm_1 | 10 | 4 | 254 | 146 | 3680 | 266 | 14.3 | 13 | 2 |
-| strm_2 pooled covm_3 | 8 | 4 | 337 | 181 | 5484 | 316 | 16.1 | 17 | 4 |
-| strm_1 pooled covm_3 | 1 | 2 | 538 | 145 | 403 | 212 | 0.7 | 20 | 3 |
-| strm_2 pooled covm_6 | 7 | 4 | 447 | 175 | 5399 | 316 | 12.0 | 14 | 6 |
-| strm_2 pooled covm_12 | 12 | 4 | 442 | 184 | 7802 | 316 | 17.5 | 21 | 7 |
-| strm_2 pooled covm_15 | 9 | 4 | 525 | 179 | 11198 | 368 | 21.2 | 17 | 8 |
-| strm_2 pooled covm_24 | 8 | 4 | 337 | 185 | 5675 | 316 | 16.7 | 14 | 4 |
-| strm_2 pooled covm_28 | 7 | 4 | 349 | 193 | 2985 | 212 | 8.5 | 14 | 4 |
+| strm_2 phase1 covm_2 | 1 | 1 | 45 | 36 | 498 | 212 | 10.9 | 2 | 1 |
+| strm_2 phase1 covm_3 | 1 | 0 | 50 | 29 | 610 | 264 | 12.2 | 3 | 1 |
+| strm_2 phase1 covm_4 | 1 | 0 | 51 | 29 | 530 | 264 | 10.4 | 5 | 3 |
+| strm_2 pooled covm_1 | 9 | 4 | 290 | 255 | 3680 | 266 | 12.5 | 13 | 2 |
+| strm_2 pooled covm_3 | 8 | 4 | 309 | 229 | 5484 | 316 | 17.5 | 17 | 4 |
+| strm_1 pooled covm_3 | 1 | 2 | 487 | 141 | 403 | 212 | 0.8 | 20 | 3 |
+| strm_2 pooled covm_6 | 7 | 4 | 422 | 221 | 5399 | 316 | 12.7 | 14 | 6 |
+| strm_2 pooled covm_12 | 11 | 4 | 493 | 256 | 7802 | 316 | 15.7 | 21 | 7 |
+| strm_2 pooled covm_15 | 9 | 4 | 569 | 219 | 11198 | 368 | 19.6 | 17 | 8 |
+| strm_2 pooled covm_24 | 8 | 4 | 342 | 231 | 5675 | 316 | 16.4 | 14 | 4 |
+| strm_2 pooled covm_28 | 7 | 4 | 338 | 206 | 2985 | 212 | 8.7 | 14 | 4 |
 <!-- stratified_cost:end -->
 
 - **Cost.** Wall times are on one 8-core machine.
   - The SCM times come from the run at `6e91ea8e`, during which other builds overlapped it.
-  - The draw-bank columns come from the rerun after the support fix.
+  - The draw-bank columns come from this run, which ran alone.
   - SCM depends on nothing that fix changed, and each scenario's base fit reproduced the old
     objective to the bit.
 - **Redrawn subjects.** These are subjects whose Pareto k exceeded 0.7 at a fit. Each was given a
@@ -250,7 +322,7 @@ Not recorded by the run this page reads.
 The run before the support fix is kept as `reports/stratified_6e91ea8e.json`. On the pooled
 scenarios its draw arms failed: a Pareto-k cut-off on every trial point refused every step.
 
-Run `just on-demand pmx-coveval-stratified` (about 2 hours; it reuses the SCM rows). Its comment in
+Run `just on-demand pmx-coveval-stratified` (about 8 hours with every arm; it reuses the SCM rows). Its comment in
 the justfile says how to refit SCM as well (about 13 hours).
 
 <!-- evidence-tier: full -->

@@ -31,6 +31,8 @@ METHODS = {
     "draw_cossac_like": "draw COSSAC-like", "draw_samba_like": "draw SAMBA-like",
     "draw_lasso": "draw LASSO", "draw_aalasso": "draw AALASSO (PsN rule)",
     "draw_aalasso_one_se": "draw AALASSO (one-SE)",
+    "draw_projpred_cv": "draw projpred (CV Gaussian)",
+    "draw_projpred_cv_best": "draw projpred (CV Gaussian, best size)",
     "exact_stepwise": "stepwise, every structure refitted",
 }
 CLASSES = [("zero", "none"), ("small", "small"), ("large", "large")]
