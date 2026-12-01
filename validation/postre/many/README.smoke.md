@@ -59,30 +59,30 @@
 <!-- cost:start -->
 | stage or method | replicates | median (s) | max (s) | median structure fits |
 |---|---:|---:|---:|---:|
-| base model fit | 1 | 0.08 | 0.08 |  |
-| draw bank build | 1 | 0.05 | 0.05 |  |
-| full model on the bank (FFEM) | 1 | 0.08 | 0.08 |  |
-| FREM on the bank | 1 | 0.05 | 0.05 |  |
-| full model, refitted (FFEM) | 1 | 0.21 | 0.21 |  |
-| FREM, refitted | 1 | 0.34 | 0.34 |  |
-| draw stepwise | 1 | 0.43 | 0.43 | 28 |
-| draw SCM+ | 1 | 0.36 | 0.36 | 22 |
-| draw COSSAC-like | 1 | 0.13 | 0.13 | 6 |
-| draw SAMBA-like | 1 | 0.07 | 0.07 | 2 |
-| draw LASSO | 1 | 1.22 | 1.22 |  |
-| draw AALASSO (PsN rule) | 1 | 1.25 | 1.25 |  |
-| draw AALASSO (one-SE) | 1 | 1.20 | 1.20 |  |
-| draw projpred (CV Gaussian) | 1 | 2.25 | 2.25 |  |
-| draw projpred (CV Gaussian, best size) | 1 | 2.25 | 2.25 |  |
-| stepwise, every structure refitted | 1 | 0.92 | 0.92 | 28 |
+| base model fit | 1 | 0.19 | 0.19 |  |
+| draw bank build | 1 | 0.15 | 0.15 |  |
+| full model on the bank (FFEM) | 1 | 0.20 | 0.20 |  |
+| FREM on the bank | 1 | 0.12 | 0.12 |  |
+| full model, refitted (FFEM) | 1 | 0.69 | 0.69 |  |
+| FREM, refitted | 1 | 1.39 | 1.39 |  |
+| draw stepwise | 1 | 1.55 | 1.55 | 28 |
+| draw SCM+ | 1 | 1.22 | 1.22 | 22 |
+| draw COSSAC-like | 1 | 0.40 | 0.40 | 6 |
+| draw SAMBA-like | 1 | 0.19 | 0.19 | 2 |
+| draw LASSO | 1 | 5.84 | 5.84 |  |
+| draw AALASSO (PsN rule) | 1 | 6.20 | 6.20 |  |
+| draw AALASSO (one-SE) | 1 | 5.91 | 5.91 |  |
+| draw projpred (CV Gaussian) | 1 | 11.24 | 11.24 |  |
+| draw projpred (CV Gaussian, best size) | 1 | 11.24 | 11.24 |  |
+| stepwise, every structure refitted | 1 | 4.54 | 4.54 | 28 |
 <!-- cost:end -->
 
 <!-- cost_ratio:start -->
 | scenario | on the bank | by model refits | bank method (s) | bank build + method (s) | refits (s) | refits / (bank build + method) |
 |---|---|---|---:|---:|---:|---:|
-| `smoke` | full model on the bank (FFEM) | full model, refitted (FFEM) | 0.08 | 0.13 | 0.21 | 1.6 |
-| `smoke` | FREM on the bank | FREM, refitted | 0.05 | 0.10 | 0.34 | 3.4 |
-| `smoke` | draw stepwise | stepwise, every structure refitted | 0.43 | 0.48 | 0.92 | 1.9 |
+| `smoke` | full model on the bank (FFEM) | full model, refitted (FFEM) | 0.20 | 0.35 | 0.69 | 2.0 |
+| `smoke` | FREM on the bank | FREM, refitted | 0.12 | 0.27 | 1.39 | 5.1 |
+| `smoke` | draw stepwise | stepwise, every structure refitted | 1.55 | 1.70 | 4.54 | 2.7 |
 <!-- cost_ratio:end -->
 
 <!-- failures:start -->

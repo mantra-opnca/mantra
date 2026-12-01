@@ -5,7 +5,7 @@
 <!-- selection:start -->
 | scenario | method | planned | failed or no selection | TPR (pair) | FPR (pair) | exactly the truth |
 |---|---|---:|---:|---:|---:|---:|
-| `null` | PostRe, arm G (Gaussian MAP) | 1 | 0 |  | 0.400 | 0.000 |
+| `null` | PostRe, arm G (Gaussian MAP) | 1 | 0 |  | 0.000 | 1.000 |
 | `null` | PostRe, arm G, chi-square-scaled tolerance | 1 | 0 |  | 0.000 | 1.000 |
 | `null` | PostRe, arm H (horseshoe) | 1 | 0 |  | 0.000 | 1.000 |
 | `null` | stepwise, direct fits | 1 | 0 |  | 0.000 | 1.000 |
@@ -24,7 +24,7 @@
 <!-- fidelity:start -->
 | refitted structures | median abs. error (nats) | max abs. error (nats) |
 |---:|---:|---:|
-| 7 | 5.85e-06 | 7.13e-06 |
+| 6 | 5.77e-06 | 8.92e-06 |
 <!-- fidelity:end -->
 
 <!-- banks:start -->
