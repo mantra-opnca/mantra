@@ -1549,6 +1549,8 @@ postre-many-smoke:
 
 # Issue #318, the many-covariate stage, full tier (on demand): three scenarios, twenty replicates;
 # writes validation/postre/many/reports/many.json and the tables of validation/postre/many/README.md.
+# `--reuse REPORT --run METHOD ...` on the script carries a recorded run's rows over (each replicate's base
+# fit and events digest checked to the bit) and runs only the named methods.
 postre-many:
     python3 validation/scripts/postre_many_covariates.py . --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_postre_many.py . --mode full
@@ -1574,6 +1576,8 @@ pmx-coveval-commutability:
 # 2026-11-29). About 8 hours. The direct SCM, about 90%
 # of the cost, is reused from the run at 6e91ea8e (`--reuse-scm`; nothing it reads has changed since, and
 # each scenario's base fit is checked to the bit); `--scm` in its place refits it (about 13 hours).
+# `--reuse REPORT --run ARM ...` carries every recorded method over instead (base fit checked to the bit)
+# and runs only the named draw arms, for a method added later.
 # Writes validation/pmx_coveval/reports/stratified.json; needs a current release binary.
 pmx-coveval-stratified:
     python3 validation/scripts/fetch_pmx_coveval.py .

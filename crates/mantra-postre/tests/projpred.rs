@@ -320,3 +320,122 @@ fn a_request_is_validated_and_a_marginal_bank_is_refused_by_name() {
     .unwrap_err();
     assert!(error.to_string().contains("draw bank"), "{error}");
 }
+
+/// Settings small enough for every commit: the properties below hold at any size.
+fn light(reference: serde_json::Value) -> ProjpredRequest {
+    serde_json::from_value(json!({
+        "reference": reference, "seed": 7, "fold_seed": 3, "folds": 4,
+        "draws": 24, "search_draws": 6, "prediction_draws": 8
+    }))
+    .unwrap()
+}
+
+/// The properties of the path that do not depend on its size: it is nested from the base to the
+/// full structure, the divergence falls along it to zero at the full structure (whose projection
+/// is the reference itself, so its held-out score is the reference's), every step is scored on
+/// the folds, and the report is the same at one thread and at eight.
+#[test]
+fn a_small_gaussian_path_is_nested_and_ends_at_the_reference() {
+    let settings = light(json!({"kind": "gaussian", "scale": 1.0}));
+    let report = run(300, &settings, Some(1));
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    assert_eq!(report.objective, "ImportanceRecycledMarginalContinuous");
+    assert_eq!(report.reference.objective, "draw_map(gaussian_group)");
+    assert_eq!(report.reference.point_kind, "mode");
+    assert_eq!(report.path.len(), 3);
+    assert_eq!(report.path[0].structure, vec![0, 0]);
+    assert_eq!(report.path[0].added, None);
+    assert_eq!(report.path[1].structure.iter().sum::<usize>(), 1);
+    assert_eq!(report.path[2].structure, vec![1, 1]);
+    let divergence: Vec<f64> = report
+        .path
+        .iter()
+        .map(|step| step.mean_divergence.unwrap())
+        .collect();
+    assert!(
+        divergence[0] > divergence[1] && divergence[1] > divergence[2],
+        "{divergence:?}"
+    );
+    assert!(divergence[2] < 1e-8, "{divergence:?}");
+    assert!(report.path[2].held_out_difference.unwrap().abs() < 1e-6);
+    assert!(report.path.iter().all(|step| step.held_out_score.is_some()));
+    let size = report.selected_size.unwrap();
+    assert_eq!(report.projected.len(), report.path[size].coefficients);
+    let again = run(300, &settings, Some(8));
+    assert_eq!(
+        serde_json::to_string(&report).unwrap(),
+        serde_json::to_string(&again).unwrap()
+    );
+}
+
+/// The ARD arm reports one scale per group with the share of it the bank determines, and the
+/// cross-validated arm takes the grid's best held-out scale for every group.
+#[test]
+fn small_ard_and_cross_validated_references_report_their_scales() {
+    let report = run(300, &light(json!({"kind": "ard"})), None);
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    assert_eq!(report.reference.objective, "draw_map(ard_group)");
+    assert_eq!(report.reference.group_scales.len(), 2);
+    for group in &report.reference.group_scales {
+        let determined = group.determined.unwrap();
+        assert!(determined > 0.0 && determined <= 1.0, "{group:?}");
+        assert!(group.scale.unwrap() > 0.0);
+    }
+    assert!(report.reference.ard_rounds.unwrap() >= 1);
+    assert_eq!(report.path.len(), 3);
+
+    // One subject held out at a time: the eight subjects' draws then hold every training mode.
+    let mut settings = light(json!({"kind": "cv_gaussian", "scales": [0.01, 0.3, 3.0]}));
+    settings.folds = 8;
+    let report = run(300, &settings, None);
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    let grid = &report.reference.scale_grid;
+    assert_eq!(
+        grid.iter().map(|point| point.scale).collect::<Vec<_>>(),
+        vec![0.01, 0.3, 3.0]
+    );
+    // A scale whose training mode leaves a held-out subject's draws has no score and says why;
+    // the chosen scale is the best of those that have one.
+    for point in grid {
+        assert_eq!(point.held_out_score.is_none(), !point.failures.is_empty());
+        for failure in &point.failures {
+            assert!(
+                failure.contains("has no term at the training mode"),
+                "{failure}"
+            );
+        }
+    }
+    let best = grid
+        .iter()
+        .filter(|point| point.held_out_score.is_some())
+        .min_by(|a, b| {
+            a.held_out_score
+                .unwrap()
+                .total_cmp(&b.held_out_score.unwrap())
+        })
+        .unwrap();
+    for group in &report.reference.group_scales {
+        assert_eq!(group.scale, Some(best.scale));
+    }
+}
+
+/// A short horseshoe reference: its point is the posterior mean of the kept draws, one
+/// diagnostic record per group coefficient, and the path is projected from its draws.
+#[test]
+fn a_short_horseshoe_reference_reaches_a_report() {
+    let mut settings = light(
+        json!({"kind": "horseshoe", "global_scale": 0.5, "slab_scale": 2.0,
+               "chains": 2, "warmup": 8, "samples_per_chain": 8}),
+    );
+    settings.folds = 2;
+    let report = run(120, &settings, None);
+    eprintln!("{:?}", report.failures);
+    assert_eq!(
+        report.reference.objective,
+        "draw_posterior(grouped_regularized_horseshoe)"
+    );
+    assert_eq!(report.reference.point_kind, "posterior_mean");
+    assert_eq!(report.reference.diagnostics.len(), 2);
+    assert!(report.reference.draws > 0 && report.reference.draws <= 16);
+    assert_eq!(report.path[0].label, "base");
+}

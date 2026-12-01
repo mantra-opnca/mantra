@@ -244,6 +244,9 @@ A method that fails stays in its denominator:
 ![Run time by method, on the bank and by model refits](assets/cost.png)
 <!-- figures:end -->
 
-Run `just on-demand postre-many`.
+Run `just on-demand postre-many`. To add a method without rerunning the rest, give the script a recorded
+report and the methods to run: `postre_many_covariates.py . --mode full --reuse
+validation/postre/many/reports/many.json --run METHOD ...`. A replicate is carried over only where its
+base-fit objective and events digest match the recorded ones to the bit.
 
 <!-- evidence-tier: full -->

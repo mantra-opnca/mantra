@@ -325,4 +325,9 @@ scenarios its draw arms failed: a Pareto-k cut-off on every trial point refused 
 Run `just on-demand pmx-coveval-stratified` (about 8 hours with every arm; it reuses the SCM rows). Its comment in
 the justfile says how to refit SCM as well (about 13 hours).
 
+To add an arm without rerunning the rest, give the script a recorded report and the arms to run:
+`pmx_coveval_run.py . --reuse validation/pmx_coveval/reports/stratified.json --run ARM ...`. Each
+scenario's base fit must match the recorded one to the bit, every other method's row is carried over
+unchanged, and the report names what was carried and what ran (`reused_from`, `reused_methods`).
+
 <!-- evidence-tier: full -->
