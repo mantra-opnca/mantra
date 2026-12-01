@@ -221,6 +221,14 @@
   "write": true
  },
  {
+  "script": "render_postre_many.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
+ },
+ {
   "script": "render_postre.py",
   "args": [
    "--mode",

@@ -557,3 +557,89 @@ fn the_exact_backend_is_the_production_objective_with_its_own_derivatives() {
     let held: f64 = (5..8).map(|i| objective.held_out(&x, i).unwrap()).sum();
     assert!((training.value(&x).unwrap() + held - at.value).abs() < 1e-9);
 }
+
+/// The adaptive grid (NPAG's, on `ln lambda`): the coarse grid is left once the held-out score
+/// has risen `patience` times, the grid is then refined either side of its best penalty with a
+/// spacing that halves whenever the best does not move, and it stops by name. Its best penalty is
+/// at least as good as the fixed grid's on the same coarse points, from fewer solved penalties
+/// than a fixed grid of its final resolution would take.
+#[test]
+fn the_adaptive_grid_refines_around_the_best_penalty_and_stops_by_name() {
+    use mantra_postre::methods::{LambdaRule, LassoGrid, LassoRequest};
+    let (bank, prepared) = prepare_on(Some(1));
+    let fixed: LassoRequest =
+        serde_json::from_value(json!({"fold_seed": 3, "lambdas": 6, "folds": 4, "rule": "min"}))
+            .unwrap();
+    let on_fixed = lasso(&bank, &prepared, &fixed, Some(1)).unwrap();
+    assert!(on_fixed.grid.is_none());
+    assert!(serde_json::to_value(&on_fixed).unwrap()["request"]
+        .get("grid")
+        .is_none());
+    let mut adaptive = fixed.clone();
+    adaptive.grid = serde_json::from_value(json!({"kind": "adaptive"})).unwrap();
+    assert!(matches!(
+        adaptive.grid,
+        LassoGrid::Adaptive { patience: 2, .. }
+    ));
+    let report = lasso(&bank, &prepared, &adaptive, Some(1)).unwrap();
+    assert!(report.failure.is_none(), "{:?}", report.failure);
+    assert_eq!(report.rule, LambdaRule::Min);
+    let record = report.grid.as_ref().expect("the adaptive grid's record");
+    eprintln!("{record:#?}");
+    assert_eq!(record.stop, "eps_below_minimum");
+    assert!(record.coarse <= 6);
+    // The penalties are in descending order, each once, and the coarse ones are the fixed grid's.
+    let lambdas: Vec<f64> = report.path.iter().map(|e| e.lambda).collect();
+    assert!(lambdas.windows(2).all(|w| w[0] > w[1]));
+    for entry in report
+        .path
+        .iter()
+        .filter(|e| on_fixed.path.iter().any(|f| f.lambda == e.lambda))
+    {
+        let same = on_fixed
+            .path
+            .iter()
+            .find(|f| f.lambda == entry.lambda)
+            .unwrap();
+        assert_eq!(entry.held_out_score, same.held_out_score);
+        assert_eq!(entry.point, same.point);
+    }
+    // Every cycle adds penalties at its spacing from the best penalty before it, and the spacing
+    // only halves.
+    let coarse_spacing = -mantra_types::math::ln(1e-3) / 5.0;
+    let mut eps = 0.5 * coarse_spacing;
+    for cycle in &record.cycles {
+        assert!((cycle.eps - eps).abs() < 1e-12 || (cycle.eps - 0.5 * eps).abs() < 1e-12);
+        eps = cycle.eps;
+    }
+    assert!(eps < 2.0 * 0.05);
+    // The refined best is no worse than the best of the coarse penalties it solved.
+    let score = |lambda: f64| {
+        report
+            .path
+            .iter()
+            .find(|e| e.lambda == lambda)
+            .and_then(|e| e.held_out_score)
+            .unwrap()
+    };
+    let coarse_best = on_fixed
+        .path
+        .iter()
+        .filter(|f| lambdas.contains(&f.lambda))
+        .filter_map(|f| f.held_out_score)
+        .fold(f64::INFINITY, f64::min);
+    assert!(score(report.lambda_min.unwrap()) <= coarse_best);
+    assert!(report.selected_groups.contains(&"CL_i~WT".to_string()));
+    // A budget stops it by name; and the report is the same at eight threads.
+    adaptive.grid =
+        serde_json::from_value(json!({"kind": "adaptive", "max_penalties": 7})).unwrap();
+    let budgeted = lasso(&bank, &prepared, &adaptive, Some(1)).unwrap();
+    assert_eq!(budgeted.grid.as_ref().unwrap().stop, "budget");
+    assert!(budgeted.path.len() <= 7);
+    let (bank8, prepared8) = prepare_on(Some(8));
+    let eight = lasso(&bank8, &prepared8, &adaptive, Some(8)).unwrap();
+    assert_eq!(
+        serde_json::to_string(&budgeted).unwrap(),
+        serde_json::to_string(&eight).unwrap()
+    );
+}

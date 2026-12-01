@@ -118,6 +118,75 @@ pub struct LassoRequest {
     /// under AALASSO and ALASSO, as PsN; none under the group LASSO.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coefficient_cutoff: Option<f64>,
+    /// Which penalties are solved: the `fixed` grid of `lambdas` values, or an `adaptive` one.
+    #[serde(default, skip_serializing_if = "LassoGrid::is_fixed")]
+    pub grid: LassoGrid,
+}
+
+/// The penalties a LASSO solves.
+///
+/// `adaptive` is the adaptive grid of NPAG (Yamada et al.) on the one coordinate `ln lambda`. The
+/// coarse grid (`lambdas` values over `min_ratio`) is walked from the largest penalty down and
+/// left once the held-out score has risen `patience` times in a row, or a penalty has no score:
+/// the small-penalty end costs the most and is never chosen. Then, in cycles, the grid is
+/// condensed to its best penalty and expanded by one penalty at `eps` either side of it in
+/// `ln lambda`; `eps` starts at half the coarse spacing and is halved whenever a cycle does not
+/// move the best penalty. It stops by name: `eps_below_minimum`, or `budget` at `max_penalties`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum LassoGrid {
+    #[default]
+    Fixed,
+    Adaptive {
+        #[serde(default = "default_patience")]
+        patience: usize,
+        /// The spacing in `ln lambda` below which the refinement stops.
+        #[serde(default = "default_min_eps")]
+        min_eps: f64,
+        #[serde(default = "default_max_penalties")]
+        max_penalties: usize,
+    },
+}
+
+impl LassoGrid {
+    pub fn is_fixed(&self) -> bool {
+        matches!(self, LassoGrid::Fixed)
+    }
+}
+
+fn default_patience() -> usize {
+    2
+}
+
+fn default_min_eps() -> f64 {
+    0.05
+}
+
+fn default_max_penalties() -> usize {
+    40
+}
+
+/// One cycle of an adaptive grid: the penalties it added and the best penalty after it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GridCycle {
+    pub eps: f64,
+    pub added: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best: Option<f64>,
+}
+
+/// What an adaptive grid did.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GridRecord {
+    /// The coarse penalties solved, and why the walk down them ended (`every_penalty`,
+    /// `score_rose`, `no_score`).
+    pub coarse: usize,
+    pub coarse_stop: String,
+    pub cycles: Vec<GridCycle>,
+    /// `eps_below_minimum`, `budget`, or `no_score` where no penalty has a held-out score.
+    pub stop: String,
 }
 
 fn default_lambdas() -> usize {
@@ -162,6 +231,23 @@ impl LassoRequest {
             return Err(MantraError::Validation(
                 "a LASSO fit needs at least one iteration".into(),
             ));
+        }
+        if let LassoGrid::Adaptive {
+            patience,
+            min_eps,
+            max_penalties,
+        } = self.grid
+        {
+            if patience == 0
+                || !(min_eps > 0.0 && min_eps.is_finite())
+                || max_penalties < self.lambdas
+            {
+                return Err(MantraError::Validation(
+                    "an adaptive LASSO grid needs a positive patience and min_eps, and \
+                     max_penalties of at least `lambdas`"
+                        .into(),
+                ));
+            }
         }
         Ok(())
     }
@@ -1013,6 +1099,9 @@ pub struct LassoReport {
     pub redraws: Vec<crate::individual::RedrawRound>,
     /// The rule the penalty was chosen by.
     pub rule: LambdaRule,
+    /// Under an adaptive grid: what it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid: Option<GridRecord>,
     /// The groups active at the chosen penalty whose standardized coefficients are all at or
     /// below the request's `coefficient_cutoff`: not selected.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1298,50 +1387,55 @@ fn penalized_fit(
     ))
 }
 
-/// A path over `lambdas` with warm starts; an entry is the fit or why there is none (a failed
-/// penalty restarts the next from the last fit).
-fn path(
+/// The solutions at `new` penalties (descending) beside those already in `solved` (descending):
+/// each starts from the solution at the nearest larger penalty (`start` where there is none). A
+/// penalty below one with no fit is not solved: every smaller penalty frees the coefficients
+/// further, and on PMX-CovEval each of them failed in turn after spending its whole line search
+/// (the draws stop covering the subjects the near-unpenalized coefficients move); it is recorded
+/// as not reached.
+#[allow(clippy::too_many_arguments)]
+fn extend_path(
     recycled: &dyn BankObjective,
     units: &[f64],
     penalty: &Penalty,
-    lambdas: &[f64],
+    solved: &[(f64, std::result::Result<PenalizedFit, String>)],
+    new: &[f64],
     max_iterations: usize,
     start: &[f64],
     stalled: &std::sync::Mutex<Vec<crate::individual::TailSubject>>,
-) -> Vec<std::result::Result<PenalizedFit, String>> {
-    // Each penalty starts from the last one's solution. The path stops at the first penalty with
-    // no fit: every smaller one frees the coefficients further, and on PMX-CovEval each of them
-    // failed in turn after spending its whole line search (the draws stop covering the subjects
-    // the near-unpenalized coefficients move). The rest are recorded as not reached.
-    let mut start = start.to_vec();
-    let mut out: Vec<std::result::Result<PenalizedFit, String>> = Vec::new();
-    for &lambda in lambdas {
-        if let Some(Err(why)) = out.last() {
-            let first = out.iter().position(|fit| fit.is_err()).expect("a failure");
-            let reason = if why.starts_with("not reached") {
+) -> Vec<(f64, std::result::Result<PenalizedFit, String>)> {
+    let mut known: Vec<(f64, std::result::Result<PenalizedFit, String>)> = solved.to_vec();
+    let mut out = Vec::with_capacity(new.len());
+    for &lambda in new {
+        // The nearest larger penalty: the last of the descending list above this one.
+        let above = known.iter().rev().find(|(l, _)| *l > lambda);
+        let fit = match above {
+            Some((larger, Err(why))) => Err(if why.starts_with("not reached") {
                 why.clone()
             } else {
-                format!(
-                    "not reached: the path stopped at lambda {:.6e}, which has no fit",
-                    lambdas[first]
+                format!("not reached: the path stopped at lambda {larger:.6e}, which has no fit")
+            }),
+            other => {
+                let from = other
+                    .and_then(|(_, fit)| fit.as_ref().ok())
+                    .map_or(start, |fit| fit.0.as_slice());
+                penalized_fit(
+                    recycled,
+                    units,
+                    penalty,
+                    lambda,
+                    from,
+                    max_iterations,
+                    stalled,
                 )
-            };
-            out.push(Err(reason));
-            continue;
-        }
-        let fit = penalized_fit(
-            recycled,
-            units,
-            penalty,
-            lambda,
-            &start,
-            max_iterations,
-            stalled,
-        );
-        if let Ok((beta, ..)) = &fit {
-            start = beta.clone();
-        }
-        out.push(fit);
+            }
+        };
+        let position = known
+            .iter()
+            .position(|(l, _)| *l < lambda)
+            .unwrap_or(known.len());
+        known.insert(position, (lambda, fit.clone()));
+        out.push((lambda, fit));
     }
     out
 }
@@ -1459,10 +1553,13 @@ pub fn lasso(
             "the penalized groups' gradient gives no path (lambda_max {lambda_max})"
         )));
     }
-    let n = request.lambdas;
-    let lambdas: Vec<f64> = (0..n)
+    let coarse: Vec<f64> = (0..request.lambdas)
         .map(|k| {
-            lambda_max * mantra_types::math::powf(request.min_ratio, k as f64 / (n - 1) as f64)
+            lambda_max
+                * mantra_types::math::powf(
+                    request.min_ratio,
+                    k as f64 / (request.lambdas - 1) as f64,
+                )
         })
         .collect();
     let group_ids = |beta: &[f64]| -> Vec<String> {
@@ -1474,97 +1571,244 @@ pub fn lasso(
             .map(|(_, &g)| dictionary.groups[g].id.clone())
             .collect()
     };
-    let on_all = path(
-        recycled_full,
-        &units,
-        &penalty,
-        &lambdas,
-        request.max_iterations,
-        &zero_start,
-        &prepared.stalled,
-    );
     // Cross-validation: each fold's surfaces tuned on its training subjects, the path refitted
-    // there, each held-out subject scored at its own mapped location.
+    // there, each held-out subject scored at its own mapped location. A marginal bank's fold
+    // refits its surfaces on the training subjects; a draw bank's subject terms read only their
+    // own draws.
     let subjects = prepared.subjects;
     let folds = subject_folds(subjects, request.folds, request.fold_seed);
-    let per_fold = mantra_exec::map_outer(
+    let trainings: Vec<Vec<usize>> = folds
+        .iter()
+        .map(|held| (0..subjects).filter(|i| !held.contains(i)).collect())
+        .collect();
+    let fold_surfaces = mantra_exec::map_outer(
         mantra_exec::Axis::Candidate,
         threads,
         folds.len(),
-        |f| -> Result<Vec<Vec<std::result::Result<f64, String>>>> {
-            let held = &folds[f];
-            let training: Vec<usize> = (0..subjects).filter(|i| !held.contains(i)).collect();
-            // A marginal bank's fold refits its surfaces on the training subjects; a draw bank's
-            // subject terms read only their own draws.
-            let fold = match prepared.surfaces {
-                None => None,
+        |f| -> Result<Option<(Surfaces, Support)>> {
+            match prepared.surfaces {
+                None => Ok(None),
                 Some(_) => {
                     let surfaces = tuned_surfaces(
                         bank,
                         prepared.surface_request.primary,
                         &prepared.surface_request,
-                        Some(&training),
+                        Some(&trainings[f]),
                         threads,
                     )?;
                     let support = Support::of(bank, &surfaces, &prepared.surface_request.support)?;
-                    Some((surfaces, support))
+                    Ok(Some((surfaces, support)))
                 }
-            };
-            let (scorer, recycled) = match &fold {
-                Some((surfaces, support)) => (
-                    prepared.objective_on(surfaces, support, &full, None),
-                    prepared.objective_on(surfaces, support, &full, Some(training)),
-                ),
-                None => (
-                    prepared.objective_over(&full, None),
-                    prepared.objective_over(&full, Some(training)),
-                ),
-            };
-            let fits = path(
-                recycled.as_ref(),
-                &units,
-                &penalty,
-                &lambdas,
-                request.max_iterations,
-                &zero_start,
-                &prepared.stalled,
-            );
-            let scores = fits
-                .iter()
-                .map(|fit| {
-                    held.iter()
-                        .map(|&i| {
-                            let x = &fit.as_ref().map_err(|why| format!("fold {f}: {why}"))?.0;
-                            // The marginal value for a subject averaged over nodes.
-                            scorer
-                                .held_out(x, i)
-                                .ok_or_else(|| format!("fold {f}: subject {i} outside support"))
-                        })
-                        .collect()
-                })
-                .collect();
-            Ok(scores)
+            }
         },
     )?
     .into_iter()
     .collect::<Result<Vec<_>>>()?;
-    // Per penalty: every subject's held-out score in subject order.
-    let mut scores: Vec<Vec<f64>> = vec![vec![f64::NAN; subjects]; n];
-    let mut failures: Vec<Vec<String>> = vec![Vec::new(); n];
-    for (f, fold) in per_fold.iter().enumerate() {
-        for (l, row) in fold.iter().enumerate() {
-            for (position, score) in row.iter().enumerate() {
-                match score {
-                    Ok(value) => scores[l][folds[f][position]] = *value,
-                    Err(why) => {
-                        if !failures[l].contains(why) {
-                            failures[l].push(why.clone())
+    type Solved = Vec<(f64, std::result::Result<PenalizedFit, String>)>;
+    // Every penalty solved so far, descending: on every subject, and in each fold with the
+    // held-out subjects' scores.
+    let mut all: Solved = Vec::new();
+    let mut in_fold: Vec<Solved> = vec![Vec::new(); folds.len()];
+    let mut held_out: Vec<(f64, Vec<f64>, Vec<String>)> = Vec::new();
+    let insert = |list: &mut Solved, entries: Solved| {
+        for (lambda, fit) in entries {
+            let position = list
+                .iter()
+                .position(|(l, _)| *l < lambda)
+                .unwrap_or(list.len());
+            list.insert(position, (lambda, fit));
+        }
+    };
+    // Solves `new` penalties (descending) on every subject and in every fold, and scores them.
+    let solve = |new: &[f64],
+                 all: &mut Solved,
+                 in_fold: &mut Vec<Solved>,
+                 held_out: &mut Vec<(f64, Vec<f64>, Vec<String>)>|
+     -> Result<()> {
+        let on_all = extend_path(
+            recycled_full,
+            &units,
+            &penalty,
+            all,
+            new,
+            request.max_iterations,
+            &zero_start,
+            &prepared.stalled,
+        );
+        insert(all, on_all);
+        let per_fold = mantra_exec::map_outer(
+            mantra_exec::Axis::Candidate,
+            threads,
+            folds.len(),
+            |f| -> (Solved, Vec<Vec<std::result::Result<f64, String>>>) {
+                let (scorer, recycled) = match &fold_surfaces[f] {
+                    Some((surfaces, support)) => (
+                        prepared.objective_on(surfaces, support, &full, None),
+                        prepared.objective_on(surfaces, support, &full, Some(trainings[f].clone())),
+                    ),
+                    None => (
+                        prepared.objective_over(&full, None),
+                        prepared.objective_over(&full, Some(trainings[f].clone())),
+                    ),
+                };
+                let fits = extend_path(
+                    recycled.as_ref(),
+                    &units,
+                    &penalty,
+                    &in_fold[f],
+                    new,
+                    request.max_iterations,
+                    &zero_start,
+                    &prepared.stalled,
+                );
+                let scores = fits
+                    .iter()
+                    .map(|(_, fit)| {
+                        folds[f]
+                            .iter()
+                            .map(|&i| {
+                                let x = &fit.as_ref().map_err(|why| format!("fold {f}: {why}"))?.0;
+                                // The marginal value for a subject averaged over nodes.
+                                scorer
+                                    .held_out(x, i)
+                                    .ok_or_else(|| format!("fold {f}: subject {i} outside support"))
+                            })
+                            .collect()
+                    })
+                    .collect();
+                (fits, scores)
+            },
+        )?;
+        // Per penalty: every subject's held-out score in subject order.
+        let mut rows: Vec<(Vec<f64>, Vec<String>)> =
+            vec![(vec![f64::NAN; subjects], Vec::new()); new.len()];
+        for (f, (fits, scores)) in per_fold.into_iter().enumerate() {
+            insert(&mut in_fold[f], fits);
+            for (l, row) in scores.iter().enumerate() {
+                for (position, score) in row.iter().enumerate() {
+                    match score {
+                        Ok(value) => rows[l].0[folds[f][position]] = *value,
+                        Err(why) => {
+                            if !rows[l].1.contains(why) {
+                                rows[l].1.push(why.clone())
+                            }
                         }
                     }
                 }
             }
         }
-    }
+        for (&lambda, (scores, failures)) in new.iter().zip(rows) {
+            let position = held_out
+                .iter()
+                .position(|(l, _, _)| *l < lambda)
+                .unwrap_or(held_out.len());
+            held_out.insert(position, (lambda, scores, failures));
+        }
+        Ok(())
+    };
+    // A penalty's total held-out score: none unless every subject has one.
+    let total_of = |entry: &(f64, Vec<f64>, Vec<String>)| -> Option<f64> {
+        entry.2.is_empty().then(|| entry.1.iter().sum::<f64>())
+    };
+    let best_of = |held_out: &[(f64, Vec<f64>, Vec<String>)]| -> Option<(f64, f64)> {
+        held_out
+            .iter()
+            .filter_map(|entry| total_of(entry).map(|total| (entry.0, total)))
+            .min_by(|a, b| a.1.total_cmp(&b.1).then(b.0.total_cmp(&a.0)))
+    };
+    let grid_record = match request.grid {
+        LassoGrid::Fixed => {
+            solve(&coarse, &mut all, &mut in_fold, &mut held_out)?;
+            None
+        }
+        LassoGrid::Adaptive {
+            patience,
+            min_eps,
+            max_penalties,
+        } => {
+            // The walk down the coarse grid, left once the score has risen `patience` times.
+            let mut coarse_stop = "every_penalty";
+            let (mut lowest, mut rises) = (f64::INFINITY, 0);
+            let mut walked = 0;
+            for &lambda in &coarse {
+                solve(&[lambda], &mut all, &mut in_fold, &mut held_out)?;
+                walked += 1;
+                let entry = held_out
+                    .iter()
+                    .find(|(l, _, _)| *l == lambda)
+                    .expect("the penalty");
+                match total_of(entry) {
+                    None => {
+                        coarse_stop = "no_score";
+                        break;
+                    }
+                    Some(total) if total < lowest => {
+                        lowest = total;
+                        rises = 0;
+                    }
+                    Some(_) => {
+                        rises += 1;
+                        if rises >= patience {
+                            coarse_stop = "score_rose";
+                            break;
+                        }
+                    }
+                }
+            }
+            // Condense to the best penalty, expand at `eps` either side of it in `ln lambda`.
+            let floor = lambda_max * request.min_ratio;
+            let mut eps =
+                -0.5 * mantra_types::math::ln(request.min_ratio) / (request.lambdas - 1) as f64;
+            let mut cycles = Vec::new();
+            let stop = loop {
+                let Some((best, _)) = best_of(&held_out) else {
+                    break "no_score";
+                };
+                if eps < min_eps {
+                    break "eps_below_minimum";
+                }
+                if held_out.len() >= max_penalties {
+                    break "budget";
+                }
+                let mut added: Vec<f64> = [eps, -eps]
+                    .into_iter()
+                    .map(|step| best * mantra_types::math::exp(step))
+                    .filter(|&lambda| lambda <= lambda_max && lambda >= floor)
+                    .filter(|&lambda| {
+                        held_out
+                            .iter()
+                            .all(|(l, _, _)| (l / lambda - 1.0).abs() > 1e-9)
+                    })
+                    .collect();
+                added.truncate(max_penalties - held_out.len());
+                if !added.is_empty() {
+                    solve(&added, &mut all, &mut in_fold, &mut held_out)?;
+                }
+                let after = best_of(&held_out).map(|(lambda, _)| lambda);
+                cycles.push(GridCycle {
+                    eps,
+                    added,
+                    best: after,
+                });
+                // A cycle that leaves the best penalty where it was halves the spacing.
+                if after == Some(best) {
+                    eps *= 0.5;
+                }
+            };
+            Some(GridRecord {
+                coarse: walked,
+                coarse_stop: coarse_stop.into(),
+                cycles,
+                stop: stop.into(),
+            })
+        }
+    };
+    let n = all.len();
+    let lambdas: Vec<f64> = all.iter().map(|(lambda, _)| *lambda).collect();
+    let on_all: Vec<std::result::Result<PenalizedFit, String>> =
+        all.into_iter().map(|(_, fit)| fit).collect();
+    let scores: Vec<Vec<f64>> = held_out.iter().map(|(_, s, _)| s.clone()).collect();
+    let failures: Vec<Vec<String>> = held_out.iter().map(|(_, _, f)| f.clone()).collect();
     let totals: Vec<Option<f64>> = (0..n)
         .map(|l| {
             failures[l]
@@ -1717,6 +1961,7 @@ pub fn lasso(
         tails: path_entries_tails,
         redraws: Vec::new(),
         rule,
+        grid: grid_record,
         below_cutoff,
         aalasso: adaptive.map(|weights| weights.record),
         note: if prepared.exact.is_some() {

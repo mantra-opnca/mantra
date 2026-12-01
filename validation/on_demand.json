@@ -908,6 +908,13 @@
   "posterior-sampling-smoke": {
    "class": "core"
   },
+  "postre-many": {
+   "class": "record",
+   "note": "issue #318's many-covariate stage: effect sizes, selection and run time, on the bank and by model refits"
+  },
+  "postre-many-smoke": {
+   "class": "core"
+  },
   "postre-smoke": {
    "class": "core"
   },

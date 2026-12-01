@@ -642,6 +642,18 @@ Each reads only the request's `candidates` and `surface` sections, plus its own 
     mapped location.
   - `rule: one_se` (default) takes the largest penalty whose held-out score is within the standard
     error of its paired difference from the lowest. `min` takes the lowest.
+  - `grid` chooses the penalties solved. `fixed` (the default) is the grid above. `adaptive` is
+    NPAG's adaptive grid on `ln lambda`:
+    - the coarse grid is walked from the largest penalty down and left once the held-out score has
+      risen `patience` times in a row (2), or a penalty has no score. The small-penalty end costs
+      the most, is where a draw bank's fits leave support, and is never chosen;
+    - then, in cycles, the grid is condensed to its best penalty and expanded by one penalty at
+      `eps` either side of it. `eps` starts at half the coarse spacing and is halved whenever a
+      cycle leaves the best penalty where it was;
+    - it stops by name: `eps_below_minimum` (`min_eps`, 0.05) or `budget` (`max_penalties`, 40).
+      The report's `grid` records the walk and every cycle.
+    - Each new penalty starts from the solution at the nearest larger one, on every subject and in
+      every fold. The same grid serves AALASSO and the exact backend.
   - The coefficients are shrunk, so the selected structure is refitted for its estimates.
 
 - **Draw AALASSO** (`crate::aalasso`; request `lasso.weights: adaptive_adjusted`, the report's

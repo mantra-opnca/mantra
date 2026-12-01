@@ -18,7 +18,10 @@
 //!   whose increase is below the quantile at `1 - backward_alpha` (0.01) stays out.
 //! - The first iteration starts backward, each later one with the direction the last accepted
 //!   step did not take; the search stops when a forward and a backward pass in a row accept
-//!   nothing. A structure fitted once is never fitted again.
+//!   nothing. A structure fitted once is never fitted again, and the search never returns to a
+//!   model it has stood at: a group added at the forward threshold and removed at the stricter
+//!   backward one is not added again (the paper's "all candidates tested" stop, read so that the
+//!   alternation cannot cycle).
 //!
 //! **SAMBA-like** (Prague and Lavielle, CPT Pharmacometrics Syst Pharmacol 2022;11:161–172), its
 //! covariate component. At the current model's fit, samples are drawn and averaged; for each
@@ -464,6 +467,9 @@ fn cossac_like(
     let mut backward = true;
     let mut idle = 0;
     let mut iteration = 0;
+    // The models the search has stood at. It never returns to one: a group added at the forward
+    // threshold and removed at the stricter backward one would otherwise be added again, forever.
+    let mut visited = std::collections::BTreeSet::from([current.clone()]);
     while idle < 2 {
         iteration += 1;
         let key = SampleKey {
@@ -525,11 +531,23 @@ fn cossac_like(
         for (_, g) in queue {
             let mut next = current.clone();
             next[g] = usize::from(!backward);
-            search.fit(&next, Some(&current))?;
             let change = format!(
                 "{}:{}",
                 dictionary.groups[g].id, dictionary.groups[g].forms[0].label
             );
+            if visited.contains(&next) {
+                candidates.push(StepwiseCandidate {
+                    change,
+                    structure: dictionary.label(&next),
+                    delta_ofv: None,
+                    df: dictionary.groups[g].forms[0].coefficients.len(),
+                    threshold: f64::NAN,
+                    failure: Some("not tested: the search already left this model".into()),
+                    fit: None,
+                });
+                continue;
+            }
+            search.fit(&next, Some(&current))?;
             let (candidate, accepted) = search.candidate(
                 change.clone(),
                 &current,
@@ -558,6 +576,7 @@ fn cossac_like(
         });
         match chosen {
             Some((_, next)) => {
+                visited.insert(next.clone());
                 current = next;
                 idle = 0;
             }

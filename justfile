@@ -1539,6 +1539,21 @@ postre-study:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_postre.py . --mode full
     python3 validation/scripts/render_postre.py . --mode full
 
+# Issue #318, the many-covariate stage, smoke tier (every commit): one small scenario, one replicate;
+# effect sizes by the full model and FREM, on the bank and refitted, and the selection methods on
+# the bank; validation/postre/many/README.smoke.md. `just postre-many` is the full tier. About 20 s.
+postre-many-smoke:
+    python3 validation/scripts/postre_many_covariates.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_postre_many.py . --mode smoke
+    python3 validation/scripts/render_postre_many.py . --mode smoke
+
+# Issue #318, the many-covariate stage, full tier (on demand): three scenarios, twenty replicates;
+# writes validation/postre/many/reports/many.json and the tables of validation/postre/many/README.md.
+postre-many:
+    python3 validation/scripts/postre_many_covariates.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_postre_many.py . --mode full
+    python3 validation/scripts/render_postre_many.py . --mode full
+
 # Issue #318, Stage 8 (on demand): PMX-CovEval's fixed-parameter commutability. Fetches the pinned upstream
 # checkout into .cache/pmx_coveval (PMX_COVEVAL_SOURCE names a local mirror), checks the committed
 # transforms against the generator, and predicts five scenarios at upstream's true individual parameters by
@@ -1999,6 +2014,7 @@ validation-serial:
     just design-simest-smoke
     just covariate-score-screening-smoke
     just postre-smoke
+    just postre-many-smoke
     just critical-values-smoke
     just causal-er-smoke
     just mie-be-smoke

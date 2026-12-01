@@ -80,13 +80,17 @@ parameters are drawn and averaged.
 - **Order and stop.** The first iteration starts backward. Each later one starts with the other
   direction. The search stops when a forward and a backward pass in a row accept nothing.
 - A structure fitted once is never fitted again.
+- **No return.** The search never moves to a model it has already stood at. A group added at the
+  forward threshold (3.84) and removed at the stricter backward one (6.63) would otherwise be added
+  again without end; the refused move is recorded as not tested.
 
 What is MANTRA's reading, where the paper's main text leaves a choice:
 
 - `replicates` defaults to 10. The number is in the paper's appendix, which was not read.
 - The backward regression is on the individual parameter (location plus effect), since the effect
   alone no longer carries an included covariate.
-- A group rejected under one model is tested again under another.
+- A group rejected under one model is tested again under another, unless the move would return to
+  a model the search has left.
 - The paper runs a stepwise search afterwards on parameters with no random effect. A draw bank
   has none.
 

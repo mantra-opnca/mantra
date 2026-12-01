@@ -16,8 +16,8 @@ model is fitted and a draw bank built (`mantra postre bank`, `importance_draws`)
 Beside them, with model refits: the exact full fixed-effects model (`mantra fit` of every term,
 its recorded uncertainty) and the native FREM model (`mantra frem construct`, `fit`, `report`).
 
-Per method the report gives each effect's error against the truth (bias and RMSE by the truth's
-size class), the coverage of its 95% interval where the method gives one, the pairs selected
+Per method the report gives each effect's error against the truth (RMSE, and bias along the
+truth's sign so that a negative bias is shrinkage toward zero, by the truth's size class), the coverage of its 95% interval where the method gives one, the pairs selected
 (true and false positive rates) and the seconds taken. A method that fails stays in its
 denominator as a failure.
 
@@ -48,7 +48,7 @@ args = parser.parse_args()
 ROOT = Path(args.root).resolve()
 MODE = args.mode
 SMOKE = MODE == "smoke"
-DIR = ROOT / "validation/postre"
+DIR = ROOT / "validation/postre/many"
 REP = DIR / "reports"
 WORK = ROOT / "target/postre_many" / MODE
 for d in (REP, WORK):
@@ -82,6 +82,10 @@ SELECTORS = [
         "folds": 5, "fold_seed": 9, "rule": "one_se", "weights": "adaptive_adjusted", "coefficient_cutoff": 0.0})),
 ]
 ESTIMATORS = ["bank_ffem", "bank_frem", "exact_ffem", "native_frem"]
+# The direct stepwise search: the same driver, every structure a model refit (`--exact`).
+EXACT_SELECTORS = [("exact_stepwise", "stepwise", None)]
+# Each bank method beside its counterpart by model refits, for the cost ratio.
+COUNTERPARTS = [("bank_ffem", "exact_ffem"), ("bank_frem", "native_frem"), ("draw_stepwise", "exact_stepwise")]
 
 
 def covariates(spec):
@@ -89,15 +93,21 @@ def covariates(spec):
 
 
 def truth(scenario):
-    """Each pair's effect per covariate unit (one standard deviation): drawn once per scenario."""
+    """Each pair's effect per covariate unit (one standard deviation), fixed per scenario: for each
+    parameter about 15% of the covariates have a large effect and 25% a small one (at least one of
+    each), the rest none, assigned in a seeded order with a seeded size and sign."""
     spec = SCENARIOS[scenario]
     rng = np.random.default_rng(SEED[scenario] - 1)
+    names = covariates(spec)
     out = {}
     for parameter, _ in PARAMETERS:
-        for covariate in covariates(spec):
-            kind = rng.choice(CLASSES, p=[0.6, 0.25, 0.15])
+        large = max(1, round(0.15 * len(names)))
+        small = max(1, round(0.25 * len(names)))
+        kinds = ["large"] * large + ["small"] * small + ["zero"] * (len(names) - large - small)
+        for covariate, k in zip(names, rng.permutation(len(names))):
+            kind = kinds[k]
             size = {"zero": 0.0, "small": rng.uniform(0.05, 0.1), "large": rng.uniform(0.2, 0.3)}[kind]
-            out[f"{parameter}~{covariate}"] = {"class": str(kind), "effect": float(size * rng.choice([-1.0, 1.0]))}
+            out[f"{parameter}~{covariate}"] = {"class": kind, "effect": float(size * rng.choice([-1.0, 1.0]))}
     return out
 
 
@@ -206,7 +216,8 @@ def replicate(scenario, k):
                                 work / "bank.json")
     write_json(events, simulate(scenario, k, effects))
     write_json(model, null_model())
-    out = {"scenario": scenario, "replicate": k, "estimates": {}, "selected": {}, "failures": {}, "seconds": {}}
+    out = {"scenario": scenario, "replicate": k, "estimates": {}, "selected": {}, "failures": {}, "seconds": {},
+           "fits": {}}
 
     def attempt(name, action):
         try:
@@ -247,7 +258,7 @@ def replicate(scenario, k):
     full = attempt("bank_ffem", full_model)
     attempt("bank_frem", bank_frem)
     dictionary = None
-    for name, leaf, change in SELECTORS:
+    for name, leaf, change in SELECTORS + EXACT_SELECTORS:
         def select(name=name, leaf=leaf, change=change):
             arm = path
             if change is not None:
@@ -256,8 +267,12 @@ def replicate(scenario, k):
                 arm = work / f"{name}.request.json"
                 write_json(arm, document)
             target = work / f"{name}.json"
-            out["seconds"][name] = mantra(["postre", leaf, *on_bank, "--request", str(arm), "--output", str(target)])
+            exact = ["--exact"] if name.startswith("exact_") else []
+            out["seconds"][name] = mantra(["postre", leaf, *on_bank, "--request", str(arm), *exact,
+                                           "--output", str(target)])
             report = read(target)
+            if "fits" in report:
+                out["fits"][name] = report["fits"]
             if report.get("failure"):
                 raise RuntimeError(report["failure"])
             out["selected"][name] = sorted(report["selected_groups"])
@@ -316,17 +331,19 @@ def replicate(scenario, k):
 def summarize(rows, scenario, effects):
     planned = [r for r in rows if r["scenario"] == scenario]
     table = []
-    methods = ESTIMATORS + [name for name, _, _ in SELECTORS]
+    methods = ESTIMATORS + [name for name, _, _ in SELECTORS + EXACT_SELECTORS]
     for method in methods:
         ran = [r for r in planned if method in r["estimates"] or method in r["selected"]]
         entry = {"scenario": scenario, "method": method, "planned": len(planned),
                  "failed": len(planned) - len(ran),
                  "median_seconds": (float(np.median([r["seconds"][method] for r in ran if method in r["seconds"]]))
                                     if any(method in r["seconds"] for r in ran) else None),
+                 "median_structure_fits": (float(np.median([r["fits"][method] for r in ran if method in r["fits"]]))
+                                           if any(method in r["fits"] for r in ran) else None),
                  "by_class": {}}
         for kind in CLASSES:
             pairs = [p for p, t in effects.items() if t["class"] == kind]
-            errors, covered, intervals = [], 0, 0
+            errors, along, covered, intervals = [], [], 0, 0
             for r in ran:
                 estimates = r["estimates"].get(method, {})
                 for pair in pairs:
@@ -334,12 +351,15 @@ def summarize(rows, scenario, effects):
                     if e is None:
                         continue
                     errors.append(e["estimate"] - effects[pair]["effect"])
+                    # Along the truth's sign: negative is an effect shrunk toward zero.
+                    along.append((e["estimate"] - effects[pair]["effect"]) * np.sign(effects[pair]["effect"])
+                                 if effects[pair]["effect"] else e["estimate"])
                     if e.get("lower") is not None and np.isfinite(e["lower"]):
                         intervals += 1
                         covered += e["lower"] <= effects[pair]["effect"] <= e["upper"]
             entry["by_class"][kind] = {
                 "pairs": len(pairs), "estimates": len(errors),
-                "bias": float(np.mean(errors)) if errors else None,
+                "bias": float(np.mean(along)) if along else None,
                 "rmse": float(np.sqrt(np.mean(np.square(errors)))) if errors else None,
                 "coverage": covered / intervals if intervals else None, "intervals": intervals}
         selections = [r["selected"][method] for r in ran if method in r["selected"]]
@@ -350,6 +370,27 @@ def summarize(rows, scenario, effects):
                 "tpr": sum(len(positives & set(s)) for s in selections) / (len(positives) * len(planned)) if positives else None,
                 "fpr": sum(len(negatives & set(s)) for s in selections) / (len(negatives) * len(planned)) if negatives else None,
                 "exact": sum(1 for s in selections if set(s) == positives) / len(planned)}
+        table.append(entry)
+    return table
+
+
+def cost(rows):
+    """Per scenario: the median seconds of the base fit and the bank, and each bank method beside
+    its counterpart by model refits (the bank's build counted with the bank method)."""
+    table = []
+    for scenario in RUN:
+        planned = [r for r in rows if r["scenario"] == scenario]
+        median = lambda key: (float(np.median([r["seconds"][key] for r in planned if key in r["seconds"]]))  # noqa: E731
+                              if any(key in r["seconds"] for r in planned) else None)
+        entry = {"scenario": scenario, "base_fit_seconds": median("base_fit"), "bank_seconds": median("bank"),
+                 "pairs": []}
+        for on_bank, refitted in COUNTERPARTS:
+            a, b = median(on_bank), median(refitted)
+            with_bank = None if a is None or entry["bank_seconds"] is None else a + entry["bank_seconds"]
+            entry["pairs"].append({
+                "bank_method": on_bank, "refit_method": refitted, "bank_method_seconds": a,
+                "bank_plus_method_seconds": with_bank, "refit_method_seconds": b,
+                "refit_over_bank_seconds_ratio": None if not with_bank or b is None else b / with_bank})
         table.append(entry)
     return table
 
@@ -372,6 +413,7 @@ def main():
             "observations": len(SCENARIOS[name]["times"])} for name in RUN},
         "truth": effects,
         "summary": [entry for name in RUN for entry in summarize(rows, name, effects[name])],
+        "cost": cost(rows),
         "rows": rows,
     }, ROOT)
     path = evidence_tier.report_path(REP, "many", MODE)

@@ -856,6 +856,53 @@
         }
       ]
     },
+    "LassoGrid": {
+      "description": "The penalties a LASSO solves.\n\n`adaptive` is the adaptive grid of NPAG (Yamada et al.) on the one coordinate `ln lambda`. The\ncoarse grid (`lambdas` values over `min_ratio`) is walked from the largest penalty down and\nleft once the held-out score has risen `patience` times in a row, or a penalty has no score:\nthe small-penalty end costs the most and is never chosen. Then, in cycles, the grid is\ncondensed to its best penalty and expanded by one penalty at `eps` either side of it in\n`ln lambda`; `eps` starts at half the coarse spacing and is halved whenever a cycle does not\nmove the best penalty. It stops by name: `eps_below_minimum`, or `budget` at `max_penalties`.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "adaptive",
+              "type": "string"
+            },
+            "max_penalties": {
+              "default": 40,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "min_eps": {
+              "default": 0.05,
+              "description": "The spacing in `ln lambda` below which the refinement stops.",
+              "format": "double",
+              "type": "number"
+            },
+            "patience": {
+              "default": 2,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "LassoRequest": {
       "additionalProperties": false,
       "description": "Recycled group LASSO (`mantra postre lasso`).",
@@ -883,6 +930,10 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "grid": {
+          "$ref": "#/$defs/LassoGrid",
+          "description": "Which penalties are solved: the `fixed` grid of `lambdas` values, or an `adaptive` one."
         },
         "lambdas": {
           "default": 30,

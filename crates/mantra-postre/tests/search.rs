@@ -607,3 +607,34 @@ fn the_exact_lasso_is_the_bank_lassos_code_on_the_production_objective() {
     assert_eq!(aalasso.objective, "LaplaceContinuous");
     assert!(record.full_fit.is_some() && record.groups.iter().all(|g| g.weight.is_some()));
 }
+
+/// The alternation cannot cycle: with a loose forward threshold and a backward one that removes
+/// whatever was added, a group would be added and removed forever. The search never returns to a
+/// model it has stood at, records the move it did not test, and stops.
+#[test]
+fn cossac_like_never_returns_to_a_model_it_has_left() {
+    use mantra_screening::covariate_search::search::search;
+    let request = signal_request_over(
+        json!({"method": "cossac_like", "seed": 11, "forward_p": 0.99, "forward_alpha": 0.9,
+               "backward_p": 1e-12, "backward_alpha": 1e-12}),
+        false,
+    );
+    let prepared = signal_prepared(&request, Some(1));
+    let report = search(&prepared, request.search.as_ref().unwrap(), Some(1)).unwrap();
+    assert_eq!(
+        report.stop,
+        "a forward and a backward pass accepted nothing"
+    );
+    assert!(report.steps.len() < 12, "{} steps", report.steps.len());
+    // A group was added, and the backward move back to the model it came from was refused by
+    // name instead of taken.
+    let chosen: Vec<&str> = report
+        .steps
+        .iter()
+        .filter_map(|s| s.chosen.as_deref())
+        .collect();
+    assert!(!chosen.is_empty(), "{chosen:?}");
+    assert!(report.steps.iter().flat_map(|s| &s.candidates).any(|c| {
+        c.failure.as_deref() == Some("not tested: the search already left this model")
+    }));
+}
