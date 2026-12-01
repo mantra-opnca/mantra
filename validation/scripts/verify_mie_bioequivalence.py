@@ -85,6 +85,15 @@ def main():
         rich = sir[("n24_rich", "high_080")]
         check(rich["sir"] / (rich["studies"] - rich["unqualified"]) > rich["sir"] / rich["studies"],
               "leaving the unqualified studies out does not raise the rich design's type-I error")
+    full = render_mie_bioequivalence.full_diagnosis(layer) if args.mode == "full" else None
+    if full:
+        for arm, d in full.items():
+            check(d["reproduced"] == d["reduced_studies"],
+                  f"full {arm}: a reduced study is not reproduced")
+            check(d["same_estimates"] == d["studies"],
+                  f"full {arm}: a study's fitted effects differ from the geometric arm's")
+            for (design, truth), c in d["cells"].items():
+                check(c["studies"] == 500, f"full {arm} {design} {truth}: not 500 studies")
     if failures:
         raise SystemExit("verify_mie_bioequivalence:\n  " + "\n  ".join(failures))
     print(f"verify_mie_bioequivalence: {args.mode} evidence holds")

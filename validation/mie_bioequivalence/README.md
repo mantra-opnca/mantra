@@ -131,7 +131,7 @@ started without a measured estimate approved first; `just mie-be-calibration` re
 
 ### Arm `geometric`
 
-500 studies a cell. Every failed study is in its denominator. The type-I acceptance region is [0.032, 0.070]. Selection: `geometric`: selected n40_very_sparse (adequate n40_rich, n40_very_sparse; indeterminate n24_rich, n24_sparse). It ran in 2.9 h here.
+500 studies a cell. Every failed study is in its denominator. The type-I acceptance region is [0.032, 0.070]. Selection: `geometric`: selected n40_very_sparse (adequate n40_rich, n40_very_sparse; indeterminate n24_rich, n24_sparse). The invocation that wrote the report took 2.9 h (a run resumed from its checkpoint counts only that part).
 
 | design | variability | type-I at 0.80 | type-I at 1.25 | power at 0.90 | failed studies | AUC0-inf coverage (0.90) | AUC0-inf mean log width |
 |---|---|---|---|---|---|---|---|
@@ -146,27 +146,126 @@ started without a measured estimate approved first; `just mie-be-calibration` re
 
 ### Arm `sir`
 
-**Reduced run** (`just mie-be-calibration-sir-reduced`): 2 designs at 100 studies a cell, which shows the method end to end but is too few studies to calibrate it; the full grid is `just mie-be-calibration-sir`. Every failed study is in its denominator. The type-I acceptance region is [0.010, 0.100]. Selection: `sir`: selected none (adequate none; indeterminate none). It ran in 5.9 h here.
+500 studies a cell. Every failed study is in its denominator. The type-I acceptance region is [0.032, 0.070]. Selection: `sir`: selected none (adequate none; indeterminate none). The invocation that wrote the report took 86.7 h (a run resumed from its checkpoint counts only that part).
 
 | design | variability | type-I at 0.80 | type-I at 1.25 | power at 0.90 | failed studies | AUC0-inf coverage (0.90) | AUC0-inf mean log width |
 |---|---|---|---|---|---|---|---|
-| n24_rich | low | 0.080 [0.035, 0.152] | 0.050 [0.016, 0.113] | 0.950 [0.887, 0.984] | 12/300 | 0.845 | 0.096 |
-| n24_rich | high | 0.070 [0.029, 0.139] | 0.030 [0.006, 0.085] | 0.600 [0.497, 0.697] | 101/300 | 0.824 | 0.136 |
-| n40_very_sparse | low | 0.050 [0.016, 0.113] | 0.010 [0.000, 0.054] | 0.920 [0.848, 0.965] | 25/300 | 0.902 | 0.089 |
-| n40_very_sparse | high | 0.070 [0.029, 0.139] | 0.010 [0.000, 0.054] | 0.860 [0.776, 0.921] | 43/300 | 0.885 | 0.121 |
+| n40_rich | low | 0.056 [0.038, 0.080] | 0.036 [0.021, 0.056] | 0.984 [0.969, 0.993] | 24/1500 | 0.866 | 0.077 |
+| n40_rich | high | 0.036 [0.021, 0.056] | 0.016 [0.007, 0.031] (deflated) | 0.534 [0.489, 0.578] | 658/1500 | 0.886 | 0.113 |
+| n24_rich | low | 0.050 [0.033, 0.073] | 0.054 [0.036, 0.078] | 0.910 [0.881, 0.934] | 83/1500 | 0.850 | 0.097 |
+| n24_rich | high | 0.034 [0.020, 0.054] | 0.032 [0.018, 0.051] | 0.530 [0.485, 0.574] | 528/1500 | 0.860 | 0.141 |
+| n24_sparse | low | 0.044 [0.028, 0.066] | 0.036 [0.021, 0.056] | 0.876 [0.844, 0.904] | 127/1500 | 0.869 | 0.102 |
+| n24_sparse | high | 0.040 [0.025, 0.061] | 0.034 [0.020, 0.054] | 0.580 [0.535, 0.624] | 387/1500 | 0.869 | 0.146 |
+| n40_very_sparse | low | 0.040 [0.025, 0.061] | 0.028 [0.015, 0.047] (deflated) | 0.928 [0.902, 0.949] | 103/1500 | 0.884 | 0.088 |
+| n40_very_sparse | high | 0.042 [0.026, 0.063] | 0.024 [0.012, 0.042] (deflated) | 0.782 [0.743, 0.817] | 234/1500 | 0.881 | 0.120 |
 
 ### Arm `population`
 
-**Reduced run** (`just mie-be-calibration-population-reduced`): 2 designs at 100 studies a cell, which shows the method end to end but is too few studies to calibrate it; the full grid is `just mie-be-calibration-population`. Every failed study is in its denominator. The type-I acceptance region is [0.010, 0.100]. Selection: `geometric_population`: selected n40_very_sparse (adequate n40_very_sparse; indeterminate n24_rich). It ran in 2.0 h here.
+500 studies a cell. Every failed study is in its denominator. The type-I acceptance region is [0.032, 0.070]. Selection: `geometric_population`: selected n40_very_sparse (adequate n40_very_sparse; indeterminate none). The invocation that wrote the report took 24.6 h (a run resumed from its checkpoint counts only that part).
 
 | design | variability | type-I at 0.80 | type-I at 1.25 | power at 0.90 | failed studies | AUC0-inf coverage (0.90) | AUC0-inf mean log width |
 |---|---|---|---|---|---|---|---|
-| n24_rich | low | 0.050 [0.016, 0.113] | 0.040 [0.011, 0.099] | 0.950 [0.887, 0.984] | 9/300 | 0.796 | 0.091 |
-| n24_rich | high | 0.050 [0.016, 0.113] | 0.020 [0.002, 0.070] | 0.800 [0.708, 0.873] | 0/300 | 0.820 | 0.132 |
-| n40_very_sparse | low | 0.050 [0.016, 0.113] | 0.010 [0.000, 0.054] | 0.980 [0.930, 0.998] | 1/300 | 0.900 | 0.085 |
-| n40_very_sparse | high | 0.070 [0.029, 0.139] | 0.010 [0.000, 0.054] | 0.960 [0.901, 0.989] | 0/300 | 0.880 | 0.114 |
+| n24_rich | low | 0.028 [0.015, 0.047] (deflated) | 0.034 [0.020, 0.054] | 0.916 [0.888, 0.939] | 36/1500 | 0.845 | 0.093 |
+| n24_rich | high | 0.030 [0.017, 0.049] (deflated) | 0.032 [0.018, 0.051] | 0.722 [0.680, 0.761] | 3/1500 | 0.858 | 0.136 |
+| n40_very_sparse | low | 0.026 [0.014, 0.044] (deflated) | 0.016 [0.007, 0.031] (deflated) | 0.978 [0.961, 0.989] | 13/1500 | 0.885 | 0.084 |
+| n40_very_sparse | high | 0.036 [0.021, 0.056] | 0.018 [0.008, 0.034] (deflated) | 0.874 [0.842, 0.902] | 3/1500 | 0.884 | 0.114 |
 
-### SIR: the per-study seeds, and its unqualified studies
+### SIR and population: the full grids against the reduced runs
+
+Each reduced run is the first replicates of two of the full grid's designs. The table gives how many
+of its studies the full run reproduced (status, verdict and fitted effects, all equal), and how many
+of the full run's studies have the same fitted effects as the geometric arm's study of that replicate.
+
+| arm | reduced studies reproduced | full studies with the geometric arm's fitted effects |
+|---|---|---|
+| `sir` | 1200/1200 | 12000/12000 |
+| `population` | 1200/1200 | 6000/6000 |
+
+**Rates on the designs the reduced runs covered.** The two runs differ only in the number of studies.
+The geometric column is the full geometric arm on the full run's studies; the population arm's target
+differs from its typical-subject target.
+
+| arm | design | variability | rate | reduced | full | geometric, full |
+|---|---|---|---|---|---|---|
+| `sir` | n24_rich | high | type-I at 0.80 | 0.070 | 0.034 | 0.048 |
+| `sir` | n24_rich | high | type-I at 1.25 | 0.030 | 0.032 | 0.050 |
+| `sir` | n24_rich | high | power at 0.90 | 0.600 | 0.530 | 0.802 |
+| `sir` | n24_rich | low | type-I at 0.80 | 0.080 | 0.050 | 0.048 |
+| `sir` | n24_rich | low | type-I at 1.25 | 0.050 | 0.054 | 0.060 |
+| `sir` | n24_rich | low | power at 0.90 | 0.950 | 0.910 | 0.960 |
+| `sir` | n40_very_sparse | high | type-I at 0.80 | 0.070 | 0.042 | 0.052 |
+| `sir` | n40_very_sparse | high | type-I at 1.25 | 0.010 | 0.024 | 0.028 |
+| `sir` | n40_very_sparse | high | power at 0.90 | 0.860 | 0.782 | 0.928 |
+| `sir` | n40_very_sparse | low | type-I at 0.80 | 0.050 | 0.040 | 0.036 |
+| `sir` | n40_very_sparse | low | type-I at 1.25 | 0.010 | 0.028 | 0.030 |
+| `sir` | n40_very_sparse | low | power at 0.90 | 0.920 | 0.928 | 0.988 |
+| `population` | n24_rich | high | type-I at 0.80 | 0.050 | 0.030 | 0.048 |
+| `population` | n24_rich | high | type-I at 1.25 | 0.020 | 0.032 | 0.050 |
+| `population` | n24_rich | high | power at 0.90 | 0.800 | 0.722 | 0.802 |
+| `population` | n24_rich | low | type-I at 0.80 | 0.050 | 0.028 | 0.048 |
+| `population` | n24_rich | low | type-I at 1.25 | 0.040 | 0.034 | 0.060 |
+| `population` | n24_rich | low | power at 0.90 | 0.950 | 0.916 | 0.960 |
+| `population` | n40_very_sparse | high | type-I at 0.80 | 0.070 | 0.036 | 0.052 |
+| `population` | n40_very_sparse | high | type-I at 1.25 | 0.010 | 0.018 | 0.028 |
+| `population` | n40_very_sparse | high | power at 0.90 | 0.960 | 0.874 | 0.928 |
+| `population` | n40_very_sparse | low | type-I at 0.80 | 0.050 | 0.026 | 0.036 |
+| `population` | n40_very_sparse | low | type-I at 1.25 | 0.010 | 0.016 | 0.030 |
+| `population` | n40_very_sparse | low | power at 0.90 | 0.980 | 0.978 | 0.988 |
+
+**Why the full SIR run's studies were unqualified** (2128 of 12000).
+
+| condition failed | low variability | high variability | all |
+|---|---|---|---|
+| failed evaluations | 0 | 1646 | 1646 |
+| proposal under-dispersed | 226 | 0 | 226 |
+| fit at a boundary + proposal under-dispersed | 71 | 0 | 71 |
+| dOFV test | 31 | 30 | 61 |
+| failed evaluations + unconverged mode search in a draw | 0 | 60 | 60 |
+| failed evaluations + dOFV test + proposal under-dispersed | 0 | 23 | 23 |
+| dOFV test + proposal under-dispersed | 0 | 17 | 17 |
+| failed evaluations + dOFV test | 0 | 9 | 9 |
+| failed evaluations + proposal under-dispersed | 0 | 6 | 6 |
+| fit at a boundary | 6 | 0 | 6 |
+| failed evaluations + dOFV test + unconverged mode search in a draw + proposal under-dispersed | 0 | 1 | 1 |
+| failed evaluations + unconverged mode search in a draw + proposal under-dispersed | 0 | 1 | 1 |
+| unconverged mode search in a draw | 0 | 1 | 1 |
+
+Among the 1646 studies unqualified only for failed evaluations, the failed fraction of SIR's
+candidates is small: 1243 at 0.1% or less, 1550 at 0.5% or less, 1609 at 1.0% or less, 1642 at 2.5% or less. The run allows none (`maximum_failure_fraction` 0). A study within SIR's
+default of 1% and meeting every other condition would have been qualified under it; what it would have
+concluded is not recorded, so no rate under that rule is given here.
+
+**The SIR rates with the unqualified studies left out of the denominator**, beside the geometric arm
+on all of a cell's studies and on the same qualified ones.
+
+| design | variability | rate | SIR, all studies | SIR, qualified studies | geometric, all studies | geometric, SIR's qualified studies |
+|---|---|---|---|---|---|---|
+| n24_rich | high | type-I at 0.80 | 0.034 (500) | 0.052 (326) | 0.048 | 0.049 |
+| n24_rich | high | power at 0.90 | 0.530 (500) | 0.803 (330) | 0.802 | 0.818 |
+| n24_rich | high | type-I at 1.25 | 0.032 (500) | 0.050 (319) | 0.050 | 0.044 |
+| n24_rich | low | type-I at 0.80 | 0.050 (500) | 0.053 (472) | 0.048 | 0.051 |
+| n24_rich | low | power at 0.90 | 0.910 (500) | 0.960 (474) | 0.960 | 0.979 |
+| n24_rich | low | type-I at 1.25 | 0.054 (500) | 0.057 (471) | 0.060 | 0.064 |
+| n24_sparse | high | type-I at 0.80 | 0.040 (500) | 0.054 (371) | 0.044 | 0.051 |
+| n24_sparse | high | power at 0.90 | 0.580 (500) | 0.790 (367) | 0.794 | 0.787 |
+| n24_sparse | high | type-I at 1.25 | 0.034 (500) | 0.045 (378) | 0.044 | 0.050 |
+| n24_sparse | low | type-I at 0.80 | 0.044 (500) | 0.048 (458) | 0.044 | 0.044 |
+| n24_sparse | low | power at 0.90 | 0.876 (500) | 0.954 (459) | 0.956 | 0.969 |
+| n24_sparse | low | type-I at 1.25 | 0.036 (500) | 0.039 (457) | 0.036 | 0.037 |
+| n40_rich | high | type-I at 0.80 | 0.036 (500) | 0.065 (275) | 0.056 | 0.062 |
+| n40_rich | high | power at 0.90 | 0.534 (500) | 0.947 (282) | 0.960 | 0.968 |
+| n40_rich | high | type-I at 1.25 | 0.016 (500) | 0.028 (289) | 0.036 | 0.024 |
+| n40_rich | low | type-I at 0.80 | 0.056 (500) | 0.057 (493) | 0.058 | 0.057 |
+| n40_rich | low | power at 0.90 | 0.984 (500) | 0.996 (494) | 0.998 | 0.998 |
+| n40_rich | low | type-I at 1.25 | 0.036 (500) | 0.037 (491) | 0.034 | 0.035 |
+| n40_very_sparse | high | type-I at 0.80 | 0.042 (500) | 0.050 (424) | 0.052 | 0.052 |
+| n40_very_sparse | high | power at 0.90 | 0.782 (500) | 0.907 (431) | 0.928 | 0.926 |
+| n40_very_sparse | high | type-I at 1.25 | 0.024 (500) | 0.029 (414) | 0.028 | 0.029 |
+| n40_very_sparse | low | type-I at 0.80 | 0.040 (500) | 0.043 (465) | 0.036 | 0.039 |
+| n40_very_sparse | low | power at 0.90 | 0.928 (500) | 0.994 (467) | 0.988 | 0.994 |
+| n40_very_sparse | low | type-I at 1.25 | 0.028 (500) | 0.030 (465) | 0.030 | 0.032 |
+
+### SIR, reduced run: the per-study seeds, and its unqualified studies
 
 **Before and after the per-study seeds.** The run before the fix (`reports/calibration_sir_reduced_d20396d0.json`) reused
 the declared seeds in every study, so every study drew the same SIR candidates. The run after it

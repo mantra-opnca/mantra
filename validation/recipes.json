@@ -1256,12 +1256,26 @@
    ],
    "seconds": 10274.5
   },
+  "mie-be-calibration-population": {
+   "head": "547bc00991f1fd8dac0c47a5582ab2451042e983",
+   "reports": [
+    "validation/mie_bioequivalence/reports/calibration_population.json"
+   ],
+   "seconds": 88529.2
+  },
   "mie-be-calibration-population-reduced": {
    "head": "0c3bcb9fd2e016a5ae4cf8fdce7b07cf5d070b7d",
    "reports": [
     "validation/mie_bioequivalence/reports/calibration_population_reduced.json"
    ],
    "seconds": 7203.2
+  },
+  "mie-be-calibration-sir": {
+   "head": "547bc00991f1fd8dac0c47a5582ab2451042e983",
+   "reports": [
+    "validation/mie_bioequivalence/reports/calibration_sir.json"
+   ],
+   "seconds": 312255.2
   },
   "mie-be-calibration-sir-reduced": {
    "head": "0c3bcb9fd2e016a5ae4cf8fdce7b07cf5d070b7d",
