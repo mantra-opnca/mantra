@@ -16,37 +16,234 @@ estimates them, not only which it selects (`docs/postre.md` section 10).
 - **By model refits.** The full fixed-effects model, native FREM, and stepwise with every structure
   refitted.
 
+## What the run shows
+
+- **The bank reproduces the refits.**
+  - The full model and FREM on the bank have the refitted models' bias, RMSE and coverage to the
+    third decimal in every scenario.
+  - Draw stepwise selected the refitted stepwise's set in all 38 replicates where both ran.
+- **Estimating every effect beats selecting first, for the small effects.** A small effect's RMSE is
+  0.028 to 0.031 under the full model or FREM and 0.043 to 0.053 under a search method, which sets
+  the ones it leaves out to zero (a bias of -0.007 to -0.027 along the truth's sign). The search
+  methods are better on the pairs with no effect (0.009 to 0.016 against 0.027 to 0.032), and the
+  large effects come out about the same.
+- **Intervals hold.** Coverage of the 95% intervals is 0.91 to 0.97 across estimators, size classes
+  and scenarios, with 72 to 280 intervals behind each number.
+- **Selection.** No method recovers all ten true pairs often: six are small (0.05 to 0.09 per
+  covariate SD) at 150 subjects.
+  - Stepwise and SCM+ find 71% to 79% of the true pairs at a false-positive rate near 0.02.
+  - COSSAC-like and SAMBA-like find a few more (73% to 85%) at 0.03 to 0.05.
+  - The LASSO family finds the most (79% to 96%) and adds the most: the draw LASSO selects 29% to
+    51% of the null pairs. AALASSO at the one-SE penalty has about half the false positives of
+    PsN's rule (0.08 to 0.18 against 0.16 to 0.29).
+  - Projpred against its reference is the most conservative (53% to 67% of true pairs).
+- **Missing covariates.** With 20% of one block missing, FREM on the bank marginalizes the missing
+  values and matches the refitted FREM. The full model on the bank imputes them at the reference;
+  its bias on the pairs with no effect is +0.006 against FREM's +0.001. The refitted full model is
+  not run there and the refitted stepwise is refused by name: a production model cannot read a
+  covariate with missing values.
+- **Run time.** The base model here fits in under a second, so a refit is cheap and the bank's
+  advantage is smaller than on PMX-CovEval: FREM on the bank is about 17 times faster than the refitted
+  FREM on complete data and 6 times with missing values, draw stepwise 3 to 4 times faster than
+  the refitted stepwise, and the full model about 2.4 times. Three replicates ran at a time, so every
+  time carries the same contention.
+- **Failures.** Two sparse replicates have no bank: their base fits were not qualified (one did not
+  converge), and a bank requires a qualified fit. They are counted as failures of every method.
+
+Each replicate's base-fit objective and the digest of its simulated events were copied into the
+report after the run, from the run's own work files, so that a later run adding methods can check it
+has the same populations before merging (`row_identity` in the report).
+
+## Tables
+
 On complete data the full model and FREM are two readings of one model, on the bank and refitted:
 
 <!-- identity:start -->
+| pair of readings | largest difference in an effect (complete data) |
+|---|---:|
+| full model and FREM on the bank | 4.70e-09 |
+| full model and FREM, refitted | 2.51e-07 |
 <!-- identity:end -->
 
 Each effect against the truth, by the truth's size class. A negative bias is shrinkage toward zero. A selection method is read as "select, then estimate": a pair it leaves out is an effect of zero.
 
 <!-- effects:start -->
+| scenario | method | true effect | estimates | bias along the truth's sign | RMSE | 95% coverage | intervals |
+|---|---|---|---:|---:|---:|---:|---:|
+| `rich` | full model on the bank (FFEM) | none | 280 | +0.0024 | 0.0274 | 0.936 | 280 |
+| `rich` | full model on the bank (FFEM) | small | 120 | -0.0056 | 0.0283 | 0.908 | 120 |
+| `rich` | full model on the bank (FFEM) | large | 80 | -0.0021 | 0.0304 | 0.925 | 80 |
+| `rich` | FREM on the bank | none | 280 | +0.0024 | 0.0274 | 0.936 | 280 |
+| `rich` | FREM on the bank | small | 120 | -0.0056 | 0.0283 | 0.908 | 120 |
+| `rich` | FREM on the bank | large | 80 | -0.0021 | 0.0304 | 0.925 | 80 |
+| `rich` | full model, refitted (FFEM) | none | 280 | +0.0025 | 0.0274 | 0.936 | 280 |
+| `rich` | full model, refitted (FFEM) | small | 120 | -0.0056 | 0.0283 | 0.908 | 120 |
+| `rich` | full model, refitted (FFEM) | large | 80 | -0.0021 | 0.0304 | 0.925 | 80 |
+| `rich` | FREM, refitted | none | 280 | +0.0025 | 0.0274 | 0.936 | 280 |
+| `rich` | FREM, refitted | small | 120 | -0.0056 | 0.0283 | 0.908 | 120 |
+| `rich` | FREM, refitted | large | 80 | -0.0021 | 0.0304 | 0.925 | 80 |
+| `rich` | draw stepwise | none | 280 | +0.0004 | 0.0101 |  |  |
+| `rich` | draw stepwise | small | 120 | -0.0262 | 0.0497 |  |  |
+| `rich` | draw stepwise | large | 80 | -0.0092 | 0.0339 |  |  |
+| `rich` | draw SCM+ | none | 280 | +0.0009 | 0.0116 |  |  |
+| `rich` | draw SCM+ | small | 120 | -0.0265 | 0.0502 |  |  |
+| `rich` | draw SCM+ | large | 80 | -0.0087 | 0.0340 |  |  |
+| `rich` | draw COSSAC-like | none | 280 | +0.0012 | 0.0123 |  |  |
+| `rich` | draw COSSAC-like | small | 120 | -0.0182 | 0.0430 |  |  |
+| `rich` | draw COSSAC-like | large | 80 | -0.0050 | 0.0314 |  |  |
+| `rich` | draw SAMBA-like | none | 280 | +0.0010 | 0.0136 |  |  |
+| `rich` | draw SAMBA-like | small | 120 | -0.0198 | 0.0443 |  |  |
+| `rich` | draw SAMBA-like | large | 80 | -0.0053 | 0.0321 |  |  |
+| `rich` | stepwise, every structure refitted | none | 280 | +0.0004 | 0.0101 |  |  |
+| `rich` | stepwise, every structure refitted | small | 120 | -0.0262 | 0.0497 |  |  |
+| `rich` | stepwise, every structure refitted | large | 80 | -0.0092 | 0.0339 |  |  |
+| `sparse` | full model on the bank (FFEM) | none | 252 | -0.0005 | 0.0312 | 0.929 | 252 |
+| `sparse` | full model on the bank (FFEM) | small | 108 | +0.0029 | 0.0313 | 0.972 | 108 |
+| `sparse` | full model on the bank (FFEM) | large | 72 | -0.0032 | 0.0284 | 0.958 | 72 |
+| `sparse` | FREM on the bank | none | 252 | -0.0005 | 0.0312 | 0.929 | 252 |
+| `sparse` | FREM on the bank | small | 108 | +0.0029 | 0.0313 | 0.972 | 108 |
+| `sparse` | FREM on the bank | large | 72 | -0.0032 | 0.0284 | 0.958 | 72 |
+| `sparse` | full model, refitted (FFEM) | none | 252 | -0.0005 | 0.0312 | 0.929 | 252 |
+| `sparse` | full model, refitted (FFEM) | small | 108 | +0.0030 | 0.0312 | 0.972 | 108 |
+| `sparse` | full model, refitted (FFEM) | large | 72 | -0.0031 | 0.0285 | 0.958 | 72 |
+| `sparse` | FREM, refitted | none | 252 | -0.0005 | 0.0312 | 0.929 | 252 |
+| `sparse` | FREM, refitted | small | 108 | +0.0030 | 0.0312 | 0.972 | 108 |
+| `sparse` | FREM, refitted | large | 72 | -0.0031 | 0.0285 | 0.958 | 72 |
+| `sparse` | draw stepwise | none | 252 | -0.0011 | 0.0137 |  |  |
+| `sparse` | draw stepwise | small | 108 | -0.0182 | 0.0528 |  |  |
+| `sparse` | draw stepwise | large | 72 | -0.0037 | 0.0294 |  |  |
+| `sparse` | draw SCM+ | none | 252 | -0.0011 | 0.0137 |  |  |
+| `sparse` | draw SCM+ | small | 108 | -0.0182 | 0.0528 |  |  |
+| `sparse` | draw SCM+ | large | 72 | -0.0037 | 0.0294 |  |  |
+| `sparse` | draw COSSAC-like | none | 252 | -0.0015 | 0.0163 |  |  |
+| `sparse` | draw COSSAC-like | small | 108 | -0.0106 | 0.0464 |  |  |
+| `sparse` | draw COSSAC-like | large | 72 | -0.0036 | 0.0278 |  |  |
+| `sparse` | draw SAMBA-like | none | 252 | -0.0012 | 0.0147 |  |  |
+| `sparse` | draw SAMBA-like | small | 108 | -0.0159 | 0.0501 |  |  |
+| `sparse` | draw SAMBA-like | large | 72 | -0.0042 | 0.0298 |  |  |
+| `sparse` | stepwise, every structure refitted | none | 252 | -0.0011 | 0.0138 |  |  |
+| `sparse` | stepwise, every structure refitted | small | 108 | -0.0182 | 0.0528 |  |  |
+| `sparse` | stepwise, every structure refitted | large | 72 | -0.0036 | 0.0295 |  |  |
+| `missing` | full model on the bank (FFEM) | none | 280 | +0.0062 | 0.0315 | 0.939 | 280 |
+| `missing` | full model on the bank (FFEM) | small | 120 | +0.0036 | 0.0276 | 0.967 | 120 |
+| `missing` | full model on the bank (FFEM) | large | 80 | -0.0014 | 0.0310 | 0.950 | 80 |
+| `missing` | FREM on the bank | none | 280 | +0.0014 | 0.0316 | 0.939 | 280 |
+| `missing` | FREM on the bank | small | 120 | +0.0004 | 0.0287 | 0.958 | 120 |
+| `missing` | FREM on the bank | large | 80 | +0.0034 | 0.0350 | 0.912 | 80 |
+| `missing` | FREM, refitted | none | 280 | +0.0014 | 0.0316 | 0.939 | 280 |
+| `missing` | FREM, refitted | small | 120 | +0.0004 | 0.0287 | 0.958 | 120 |
+| `missing` | FREM, refitted | large | 80 | +0.0034 | 0.0350 | 0.912 | 80 |
+| `missing` | draw stepwise | none | 280 | +0.0008 | 0.0091 |  |  |
+| `missing` | draw stepwise | small | 120 | -0.0132 | 0.0497 |  |  |
+| `missing` | draw stepwise | large | 80 | +0.0064 | 0.0314 |  |  |
+| `missing` | draw SCM+ | none | 280 | +0.0008 | 0.0091 |  |  |
+| `missing` | draw SCM+ | small | 120 | -0.0132 | 0.0497 |  |  |
+| `missing` | draw SCM+ | large | 80 | +0.0064 | 0.0314 |  |  |
+| `missing` | draw COSSAC-like | none | 280 | +0.0025 | 0.0139 |  |  |
+| `missing` | draw COSSAC-like | small | 120 | -0.0074 | 0.0441 |  |  |
+| `missing` | draw COSSAC-like | large | 80 | +0.0030 | 0.0296 |  |  |
+| `missing` | draw SAMBA-like | none | 280 | +0.0016 | 0.0127 |  |  |
+| `missing` | draw SAMBA-like | small | 120 | -0.0096 | 0.0455 |  |  |
+| `missing` | draw SAMBA-like | large | 80 | +0.0043 | 0.0304 |  |  |
 <!-- effects:end -->
 
 The pairs each method selects:
 
 <!-- selection:start -->
+| scenario | method | planned | failed | TPR (pair) | FPR (pair) | exactly the truth |
+|---|---|---:|---:|---:|---:|---:|
+| `rich` | draw stepwise | 20 | 0 | 0.725 | 0.018 | 0.000 |
+| `rich` | draw SCM+ | 20 | 0 | 0.720 | 0.025 | 0.000 |
+| `rich` | draw COSSAC-like | 20 | 0 | 0.800 | 0.039 | 0.100 |
+| `rich` | draw SAMBA-like | 20 | 0 | 0.785 | 0.043 | 0.000 |
+| `rich` | draw LASSO | 20 | 0 | 0.910 | 0.350 | 0.000 |
+| `rich` | draw AALASSO (PsN rule) | 20 | 0 | 0.935 | 0.171 | 0.100 |
+| `rich` | draw AALASSO (one-SE) | 20 | 0 | 0.860 | 0.111 | 0.100 |
+| `rich` | draw projpred (CV Gaussian) | 20 | 0 | 0.525 | 0.004 | 0.000 |
+| `rich` | draw projpred (CV Gaussian, best size) | 20 | 0 | 0.680 | 0.014 | 0.000 |
+| `rich` | stepwise, every structure refitted | 20 | 0 | 0.725 | 0.018 | 0.000 |
+| `sparse` | draw stepwise | 20 | 2 | 0.710 | 0.021 | 0.100 |
+| `sparse` | draw SCM+ | 20 | 2 | 0.710 | 0.021 | 0.100 |
+| `sparse` | draw COSSAC-like | 20 | 2 | 0.760 | 0.043 | 0.100 |
+| `sparse` | draw SAMBA-like | 20 | 2 | 0.730 | 0.029 | 0.150 |
+| `sparse` | draw LASSO | 20 | 2 | 0.845 | 0.293 | 0.000 |
+| `sparse` | draw AALASSO (PsN rule) | 20 | 2 | 0.835 | 0.164 | 0.050 |
+| `sparse` | draw AALASSO (one-SE) | 20 | 2 | 0.785 | 0.082 | 0.050 |
+| `sparse` | draw projpred (CV Gaussian) | 20 | 2 | 0.565 | 0.007 | 0.000 |
+| `sparse` | draw projpred (CV Gaussian, best size) | 20 | 2 | 0.680 | 0.025 | 0.100 |
+| `sparse` | stepwise, every structure refitted | 20 | 2 | 0.710 | 0.021 | 0.100 |
+| `missing` | draw stepwise | 20 | 0 | 0.785 | 0.018 | 0.000 |
+| `missing` | draw SCM+ | 20 | 0 | 0.785 | 0.018 | 0.000 |
+| `missing` | draw COSSAC-like | 20 | 0 | 0.845 | 0.046 | 0.050 |
+| `missing` | draw SAMBA-like | 20 | 0 | 0.830 | 0.039 | 0.050 |
+| `missing` | draw LASSO | 20 | 0 | 0.960 | 0.507 | 0.000 |
+| `missing` | draw AALASSO (PsN rule) | 20 | 0 | 0.960 | 0.293 | 0.000 |
+| `missing` | draw AALASSO (one-SE) | 20 | 0 | 0.890 | 0.175 | 0.000 |
+| `missing` | draw projpred (CV Gaussian) | 20 | 0 | 0.665 | 0.057 | 0.000 |
+| `missing` | draw projpred (CV Gaussian, best size) | 20 | 0 | 0.815 | 0.118 | 0.000 |
 <!-- selection:end -->
 
 Seconds per replicate by method:
 
 <!-- cost:start -->
+| stage or method | replicates | median (s) | max (s) | median structure fits |
+|---|---:|---:|---:|---:|
+| base model fit | 60 | 0.80 | 2.48 |  |
+| draw bank build | 58 | 0.34 | 0.70 |  |
+| full model on the bank (FFEM) | 58 | 1.22 | 2.17 |  |
+| FREM on the bank | 58 | 3.76 | 16.82 |  |
+| full model, refitted (FFEM) | 38 | 3.57 | 7.42 |  |
+| FREM, refitted | 58 | 49.66 | 81.23 |  |
+| draw stepwise | 58 | 49.33 | 142.61 | 214 |
+| draw SCM+ | 58 | 40.38 | 106.48 | 159 |
+| draw COSSAC-like | 58 | 5.74 | 11.72 | 14 |
+| draw SAMBA-like | 58 | 1.04 | 2.70 | 2 |
+| draw LASSO | 58 | 25.92 | 36.91 |  |
+| draw AALASSO (PsN rule) | 58 | 29.55 | 63.26 |  |
+| draw AALASSO (one-SE) | 58 | 30.21 | 66.16 |  |
+| draw projpred (CV Gaussian) | 58 | 75.88 | 103.43 |  |
+| draw projpred (CV Gaussian, best size) | 58 | 75.88 | 103.43 |  |
+| stepwise, every structure refitted | 38 | 166.94 | 268.59 | 209 |
 <!-- cost:end -->
 
 Each bank method beside its counterpart by model refits:
 
 <!-- cost_ratio:start -->
+| scenario | on the bank | by model refits | bank method (s) | bank build + method (s) | refits (s) | refits / (bank build + method) |
+|---|---|---|---:|---:|---:|---:|
+| `rich` | full model on the bank (FFEM) | full model, refitted (FFEM) | 1.12 | 1.48 | 3.70 | 2.5 |
+| `rich` | FREM on the bank | FREM, refitted | 2.43 | 2.79 | 49.67 | 17.8 |
+| `rich` | draw stepwise | stepwise, every structure refitted | 55.66 | 56.02 | 175.79 | 3.1 |
+| `sparse` | full model on the bank (FFEM) | full model, refitted (FFEM) | 1.23 | 1.56 | 3.55 | 2.3 |
+| `sparse` | FREM on the bank | FREM, refitted | 2.56 | 2.89 | 48.14 | 16.6 |
+| `sparse` | draw stepwise | stepwise, every structure refitted | 40.92 | 41.24 | 163.94 | 4.0 |
+| `missing` | full model on the bank (FFEM) | full model, refitted (FFEM) | 1.32 | 1.71 |  |  |
+| `missing` | FREM on the bank | FREM, refitted | 8.22 | 8.60 | 53.34 | 6.2 |
+| `missing` | draw stepwise | stepwise, every structure refitted | 61.19 | 61.57 |  |  |
 <!-- cost_ratio:end -->
 
 A method that fails stays in its denominator:
 
 <!-- failures:start -->
+| scenario | stage | replicates | count | named failure |
+|---|---|---|---:|---:|
+| `sparse` | bank | 0 | 1 | mantra postre bank: Error: validation error: a bank needs a qualified base fit (docs/postre.md section 5): its uncertainty report is not qualified |
+| `sparse` | bank | 18 | 1 | mantra postre bank: Error: validation error: a bank needs a qualified base fit (docs/postre.md section 5): it did not converge; its conditional-Hessian audit na |
+| `missing` | exact_stepwise | all | 20 | mantra postre stepwise: Error: validation error: covariate 'X09' is read by the model but declared with non-forbidden missingness; a model cannot yet branch on  |
 <!-- failures:end -->
 
 <!-- figures:start -->
+![Estimated against true effects, by effect-size estimator](assets/effects.png)
+
+![RMSE of each method's effects by the truth's size](assets/error.png)
+
+![Coverage of the 95% intervals](assets/coverage.png)
+
+![Pair selection by method](assets/selection.png)
+
+![Run time by method, on the bank and by model refits](assets/cost.png)
 <!-- figures:end -->
 
 Run `just on-demand postre-many`.
+
+<!-- evidence-tier: full -->

@@ -28,6 +28,7 @@ denominator as a failure.
 import argparse
 import concurrent.futures
 import copy
+import hashlib
 import json
 import os
 import sys
@@ -234,6 +235,10 @@ def replicate(scenario, k):
     if attempt("base_fit", lambda: out["seconds"].update(
             base_fit=mantra(["fit", str(model), str(events), "--output", str(fit)]))) is None and "base_fit" in out["failures"]:
         return out
+    # What a later run that adds arms checks before merging into this report: the same simulated
+    # population and the same base fit.
+    out["base_fit"] = {key: read(fit)[key] for key in ("objective", "converged")}
+    out["events_sha256"] = hashlib.sha256(Path(events).read_bytes()).hexdigest()
     base_request = request(spec)
     path = work / "request.json"
     write_json(path, base_request)

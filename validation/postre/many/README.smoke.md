@@ -61,34 +61,34 @@
 |---|---:|---:|---:|---:|
 | base model fit | 1 | 0.08 | 0.08 |  |
 | draw bank build | 1 | 0.05 | 0.05 |  |
-| full model on the bank (FFEM) | 1 | 0.08 | 0.08 |  |
+| full model on the bank (FFEM) | 1 | 0.09 | 0.09 |  |
 | FREM on the bank | 1 | 0.05 | 0.05 |  |
 | full model, refitted (FFEM) | 1 | 0.20 | 0.20 |  |
-| FREM, refitted | 1 | 0.35 | 0.35 |  |
-| draw stepwise | 1 | 0.36 | 0.36 | 28 |
-| draw SCM+ | 1 | 0.35 | 0.35 | 22 |
+| FREM, refitted | 1 | 0.34 | 0.34 |  |
+| draw stepwise | 1 | 0.39 | 0.39 | 28 |
+| draw SCM+ | 1 | 0.31 | 0.31 | 22 |
 | draw COSSAC-like | 1 | 0.12 | 0.12 | 6 |
-| draw SAMBA-like | 1 | 0.08 | 0.08 | 2 |
-| draw LASSO | 1 | 1.16 | 1.16 |  |
-| draw AALASSO (PsN rule) | 1 | 1.19 | 1.19 |  |
-| draw AALASSO (one-SE) | 1 | 1.26 | 1.26 |  |
-| draw projpred (CV Gaussian) | 1 | 2.20 | 2.20 |  |
-| draw projpred (CV Gaussian, best size) | 1 | 2.20 | 2.20 |  |
-| stepwise, every structure refitted | 1 | 0.90 | 0.90 | 28 |
+| draw SAMBA-like | 1 | 0.07 | 0.07 | 2 |
+| draw LASSO | 1 | 1.09 | 1.09 |  |
+| draw AALASSO (PsN rule) | 1 | 1.26 | 1.26 |  |
+| draw AALASSO (one-SE) | 1 | 1.21 | 1.21 |  |
+| draw projpred (CV Gaussian) | 1 | 2.40 | 2.40 |  |
+| draw projpred (CV Gaussian, best size) | 1 | 2.40 | 2.40 |  |
+| stepwise, every structure refitted | 1 | 0.92 | 0.92 | 28 |
 <!-- cost:end -->
 
 <!-- cost_ratio:start -->
 | scenario | on the bank | by model refits | bank method (s) | bank build + method (s) | refits (s) | refits / (bank build + method) |
 |---|---|---|---:|---:|---:|---:|
-| `smoke` | full model on the bank (FFEM) | full model, refitted (FFEM) | 0.08 | 0.13 | 0.20 | 1.6 |
-| `smoke` | FREM on the bank | FREM, refitted | 0.05 | 0.10 | 0.35 | 3.6 |
-| `smoke` | draw stepwise | stepwise, every structure refitted | 0.36 | 0.40 | 0.90 | 2.2 |
+| `smoke` | full model on the bank (FFEM) | full model, refitted (FFEM) | 0.09 | 0.14 | 0.20 | 1.5 |
+| `smoke` | FREM on the bank | FREM, refitted | 0.05 | 0.11 | 0.34 | 3.2 |
+| `smoke` | draw stepwise | stepwise, every structure refitted | 0.39 | 0.45 | 0.92 | 2.1 |
 <!-- cost_ratio:end -->
 
 <!-- failures:start -->
-| scenario | replicate | stage | named failure |
-|---|---|---:|---:|
-|  |  |  | none |
+| scenario | stage | replicates | count | named failure |
+|---|---|---|---:|---:|
+|  |  |  | 0 | none |
 <!-- failures:end -->
 
 <!-- figures:start -->

@@ -103,8 +103,15 @@ def main():
                                fmt(pair["bank_method_seconds"], ".2f"), fmt(pair["bank_plus_method_seconds"], ".2f"),
                                fmt(pair["refit_method_seconds"], ".2f"),
                                fmt(pair["refit_over_bank_seconds_ratio"], ".1f")])
-    failures = [[f"`{row['scenario']}`", str(row["replicate"]), stage, message.splitlines()[-1][:120].replace("|", "/")]
-                for row in rows for stage, message in sorted(row["failures"].items())]
+    # One row per (scenario, stage, failure): the replicates that share it are listed together.
+    grouped = {}
+    for row in rows:
+        for stage, message in sorted(row["failures"].items()):
+            text = message.splitlines()[-1][:160].replace("|", "/")
+            grouped.setdefault((row["scenario"], stage, text), []).append(row["replicate"])
+    failures = [[f"`{scenario}`", stage, "all" if len(replicates) == study["replicates"] else
+                 ", ".join(str(k) for k in replicates), str(len(replicates)), text]
+                for (scenario, stage, text), replicates in grouped.items()]
     figures = {"effects": "Estimated against true effects, by effect-size estimator",
                "error": "RMSE of each method's effects by the truth's size",
                "coverage": "Coverage of the 95% intervals",
@@ -123,7 +130,8 @@ def main():
         "cost_ratio": table(["scenario", "on the bank", "by model refits", "bank method (s)",
                              "bank build + method (s)", "refits (s)", "refits / (bank build + method)"],
                             ratio_rows, left=3),
-        "failures": table(["scenario", "replicate", "stage", "named failure"], failures or [["", "", "", "none"]]),
+        "failures": table(["scenario", "stage", "replicates", "count", "named failure"],
+                          failures or [["", "", "", "0", "none"]], left=3),
         "figures": "\n\n".join(f"![{caption}](assets/{asset_name(name, 'png', args.mode)})"
                                for name, caption in figures.items()),
     }

@@ -193,23 +193,30 @@ def cost(study, path):
                              sharey=True, squeeze=False)
     for ax, scenario in zip(axes[0], scenarios):
         rows = [r for r in study["rows"] if r["scenario"] == scenario]
-        labels, values, colors = [], [], []
-        for key, label in stages + order:
-            seconds = sorted(r["seconds"][key] for r in rows if key in r["seconds"])
+        # One row per stage or method in every panel, so the shared labels name the same bars; a
+        # method with no completed replicate in a scenario leaves its row empty and says so.
+        keys = stages + order
+        values = []
+        for y, (key, _) in enumerate(keys):
+            seconds = sorted(r["seconds"][key] for r in rows if key in r["seconds"] and key not in r["failures"])
             if not seconds:
+                values.append(None)
                 continue
-            labels.append(label)
             values.append(seconds[len(seconds) // 2])
-            colors.append(style.TEXT_MUTED if key in dict(stages) else
-                          style.TEAL if key in ON_BANK else style.ORANGE)
-        ys = range(len(labels))
-        ax.barh(ys, values, color=colors, zorder=3)
-        for y, value in zip(ys, values):
-            ax.text(value * 1.12, y, f"{value:.2g} s", va="center", fontsize=8, color=style.TEXT_LIGHT)
+            color = (style.TEXT_MUTED if key in dict(stages) else style.TEAL if key in ON_BANK else style.ORANGE)
+            ax.barh([y], [values[-1]], color=color, zorder=3)
+        present = [v for v in values if v is not None]
+        low = min(present) / 2.5
+        for y, value in enumerate(values):
+            if value is None:
+                ax.text(low * 1.15, y, "no completed replicate", va="center", fontsize=8, color=style.TEXT_MUTED)
+            else:
+                text = f"{value:.0f} s" if value >= 10 else f"{value:.2g} s"
+                ax.text(value * 1.12, y, text, va="center", fontsize=8, color=style.TEXT_LIGHT)
         ax.set_xscale("log")
-        ax.set_xlim(min(values) / 2.5, max(values) * 6)
-        ax.set_yticks(list(ys))
-        ax.set_yticklabels(labels, fontsize=9)
+        ax.set_xlim(low, max(present) * 6)
+        ax.set_yticks(range(len(keys)))
+        ax.set_yticklabels([label for _, label in keys], fontsize=9)
         ax.invert_yaxis()
         ax.set_axisbelow(True)
         ax.grid(True, axis="x")
