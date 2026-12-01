@@ -609,6 +609,13 @@
       "additionalProperties": false,
       "description": "FREM on the bank (`mantra postre frem`).",
       "properties": {
+        "categorical": {
+          "description": "Categorical covariates under the general location model, as `mantra frem construct`\ndeclares them: each cell of their levels has its probability and shifts the means of the\nindividual parameters and of the numeric covariates, the covariance shared.",
+          "items": {
+            "$ref": "#/$defs/FremCategoricalRequest"
+          },
+          "type": "array"
+        },
         "covariates": {
           "description": "The modelled covariates, as `mantra frem construct` declares them.",
           "items": {
@@ -622,12 +629,60 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "minimum_cell_subjects": {
+          "default": 5,
+          "description": "A cell with fewer subjects is refused by name, never pooled.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
         "covariates"
       ],
       "type": "object"
+    },
+    "FremCategoricalRequest": {
+      "additionalProperties": false,
+      "description": "One categorical covariate (issue #302).",
+      "properties": {
+        "covariate": {
+          "description": "The event document's time-invariant categorical covariate; its levels are the\ndeclaration's.",
+          "type": "string"
+        },
+        "model": {
+          "$ref": "#/$defs/FremCategoricalRequestModel",
+          "description": "`general_location` (the default) or, for an ordinal covariate whose declared levels are in\ntheir order, `threshold`."
+        },
+        "reference": {
+          "description": "The level every shift is measured from. Declared, never chosen from the data.",
+          "type": "string"
+        },
+        "shifts": {
+          "description": "What each level shifts: response effects and continuous covariates (by covariate or\ncoordinate id). Omitted, the response targets and every continuous covariate. The general\nlocation model only.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "covariate",
+        "reference"
+      ],
+      "type": "object"
+    },
+    "FremCategoricalRequestModel": {
+      "description": "How a requested categorical covariate enters the joint block (issue #302).",
+      "enum": [
+        "general_location",
+        "threshold"
+      ],
+      "type": "string"
     },
     "FremCovariateRequest": {
       "additionalProperties": false,

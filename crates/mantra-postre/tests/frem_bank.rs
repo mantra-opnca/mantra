@@ -282,3 +282,151 @@ fn the_banks_coefficients_are_the_native_frem_models_within_the_estimands_distan
         }
     }
 }
+
+fn sex_of(i: usize) -> Option<&'static str> {
+    Some(["F", "M", "M", "F", "M", "F", "F", "M"][i % 8])
+}
+
+fn categorical_request() -> PostreRequest {
+    let group = |parameter: &str, covariate: &str, form: serde_json::Value| {
+        let mut spec = json!({"individual_parameter": parameter, "covariate": covariate,
+                              "entry": "multiplicative", "forms": [form]});
+        if covariate == "WT" {
+            spec["chart"] = json!({"kind": "log"});
+        }
+        spec
+    };
+    let linear = json!({"kind": "linear", "reference": 70.0});
+    let contrasts = json!({"kind": "treatment_contrasts", "reference_level": "F"});
+    serde_json::from_value(json!({
+        "schema_version": "mantra.postre-request/v1alpha1",
+        "bank": {"axes": ["CL", "V", "Ka"],
+                 "design": {"kind": "importance_draws", "draws": 2000},
+                 "seed": 318},
+        "candidates": {"groups": [
+            group("CL_i", "WT", linear.clone()), group("V_i", "WT", linear.clone()),
+            group("Ka_i", "WT", linear),
+            group("CL_i", "SEX", contrasts.clone()), group("V_i", "SEX", contrasts.clone()),
+            group("Ka_i", "SEX", contrasts)
+        ]},
+        "frem": {"covariates": [{"covariate": "WT", "transform": {"kind": "log", "reference": 70.0}}],
+                 "categorical": [{"covariate": "SEX", "reference": "F"}],
+                 "minimum_cell_subjects": 2}
+    }))
+    .unwrap()
+}
+
+fn categorical_bank(population: &mantra_data::SegmentedPopulation) -> IndividualBank {
+    let base = base();
+    build_individual_bank(
+        &BankInputs {
+            package: &base.package,
+            fit: &base.fit,
+            population,
+            policy: &RuntimePolicy::default(),
+            parent: None,
+        },
+        &categorical_request(),
+    )
+    .unwrap()
+}
+
+/// Categorical covariates under the general location model: the joint objective's derivatives
+/// are its value's, and at any point it is the full fixed-effects model's draw objective (the
+/// numeric coefficient `B`, each cell's contrast `delta_phi - B delta_z`, Omega the remaining
+/// covariance) plus the covariates' own density and the cells' multinomial term.
+#[test]
+fn categorical_covariates_shift_each_cells_means_under_a_shared_covariance() {
+    let population = support::population_with_sex(&sex_of);
+    let bank = categorical_bank(&population);
+    let settings = categorical_request().frem.unwrap();
+    let data = frem_data(&bank, &population, &settings).unwrap();
+    assert_eq!(
+        data.cells,
+        vec![vec!["F".to_string()], vec!["M".to_string()]]
+    );
+    let objective = FremObjective::new(&bank, &data);
+    // Locations (3), the mean (1), a four-by-four factor (10), one cell's shifts (3 + 1), a logit.
+    assert_eq!(objective.dimension(), 19);
+    let x = perturbed(&objective);
+    check_derivatives(&objective, &x);
+    // With a numeric value missing on two subjects as well.
+    let mut missing = frem_data(&bank, &population, &settings).unwrap();
+    missing.z[2][0] = None;
+    missing.z[5][0] = None;
+    let with_missing = FremObjective::new(&bank, &missing);
+    check_derivatives(&with_missing, &perturbed(&with_missing));
+    // The identity with the full fixed-effects model at this point.
+    let sigma = objective.covariance(&x).unwrap();
+    let b: Vec<f64> = (0..3).map(|a| sigma[a][3] / sigma[3][3]).collect();
+    let remaining: Vec<Vec<f64>> = (0..3)
+        .map(|a| (0..3).map(|c| sigma[a][c] - b[a] * sigma[3][c]).collect())
+        .collect();
+    let factor = mantra_model::cholesky(&remaining).unwrap();
+    let (mean, shift_z, logit) = (x[3], x[17], x[18]);
+    let base = base();
+    let order = mantra_types::ReductionOrder::OrderedLeftFold;
+    let prepared = prepare_individual(
+        &bank,
+        &base.fit.model,
+        &population,
+        &categorical_request(),
+        "x",
+        order,
+    )
+    .unwrap();
+    assert_eq!(
+        prepared.dictionary.groups.len(),
+        6,
+        "{:?}",
+        prepared.dictionary.refused
+    );
+    let full = vec![1; 6];
+    let ffem = IndividualObjective::new(&bank, &prepared.dictionary, &full, order);
+    // [WT on CL, V, Ka; SEX on CL, V, Ka; locations; Omega's coordinates].
+    let mut y: Vec<f64> = b.clone();
+    y.extend((0..3).map(|a| x[14 + a] - b[a] * shift_z));
+    y.extend((0..3).map(|a| x[a] - b[a] * mean));
+    for &(a, c) in &bank.omega.entries {
+        y.push(if a == c {
+            mantra_types::math::ln(factor[a][a])
+        } else {
+            factor[a][c]
+        });
+    }
+    let draws = ffem.evaluate(&y).unwrap().value;
+    let variance = sigma[3][3];
+    let mut density = 0.0;
+    let mut counts = [0.0_f64; 2];
+    for (i, row) in data.z.iter().enumerate() {
+        let cell = data.cell_of[i];
+        counts[cell] += 1.0;
+        let d = row[0].unwrap() - mean - if cell > 0 { shift_z } else { 0.0 };
+        density += 0.5 * mantra_types::math::ln(2.0 * std::f64::consts::PI * variance)
+            + d * d / (2.0 * variance);
+    }
+    let normalizer = mantra_types::math::ln(1.0 + mantra_types::math::exp(logit));
+    let multinomial = -(counts[1] * logit - (counts[0] + counts[1]) * normalizer);
+    let value = objective.evaluate(&x).unwrap().value;
+    assert!(
+        (value - (draws + density + multinomial)).abs() < 1e-9 * value.abs().max(1.0),
+        "{value} against {}",
+        draws + density + multinomial
+    );
+    // What is refused, by name.
+    let refused = |population: &mantra_data::SegmentedPopulation, request: serde_json::Value| {
+        let request: FremBankRequest = serde_json::from_value(request).unwrap();
+        frem_data(&bank, population, &request)
+            .err()
+            .unwrap()
+            .to_string()
+    };
+    let cat = |reference: &str, minimum: usize| {
+        json!({"covariates": [], "categorical": [{"covariate": "SEX", "reference": reference}],
+               "minimum_cell_subjects": minimum})
+    };
+    assert!(refused(&population, cat("F", 5)).contains("fewer than `minimum_cell_subjects`"));
+    assert!(refused(&population, cat("X", 2)).contains("reference cell"));
+    let lacking = support::population_with_sex(&|i| if i == 3 { None } else { sex_of(i) });
+    assert!(refused(&lacking, cat("F", 2)).contains("has no value of the categorical covariate"));
+}

@@ -25,8 +25,17 @@
 //!
 //! The estimand is the exact joint observed-data likelihood by importance sampling
 //! (`ImportanceRecycledFremJointContinuous`), which the native model reads under
-//! `LaplaceContinuous`; it is never ranked against a response-only objective. Categorical
-//! covariates are not modelled here yet and are refused by name.
+//! `LaplaceContinuous`; it is never ranked against a response-only objective.
+//!
+//! Categorical covariates take the native model's general location model (`categorical`): each
+//! occupied cell of their levels has a probability (logits against the reference cell) and shifts
+//! the means of the individual parameters and of the numeric covariates, the covariance shared.
+//! A subject's cell is read, so the cells' term is the multinomial likelihood of the counts and
+//! each subject's Gaussian is its cell's; a subject with no value of a categorical covariate is
+//! refused by name (the native model's mixture over its cells is not on the bank). A cell with
+//! fewer than `minimum_cell_subjects` subjects is refused, never pooled. The report gives each
+//! cell's probability and its shift of every individual parameter given no numeric covariate and
+//! given all of them, `delta_phi - B_S delta_z,S`.
 
 // The dual arithmetic indexes several matrices by one counter.
 #![allow(clippy::needless_range_loop)]
@@ -62,6 +71,14 @@ const HALF_LN_TWO_PI: f64 = 0.918_938_533_204_672_7;
 pub struct FremBankRequest {
     /// The modelled covariates, as `mantra frem construct` declares them.
     pub covariates: Vec<FremCovariateRequest>,
+    /// Categorical covariates under the general location model, as `mantra frem construct`
+    /// declares them: each cell of their levels has its probability and shifts the means of the
+    /// individual parameters and of the numeric covariates, the covariance shared.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub categorical: Vec<mantra_frem::FremCategoricalRequest>,
+    /// A cell with fewer subjects is refused by name, never pooled.
+    #[serde(default = "default_minimum_cell_subjects")]
+    pub minimum_cell_subjects: usize,
     /// The trust region's iteration budget.
     #[serde(default = "default_iterations")]
     pub max_iterations: usize,
@@ -69,6 +86,10 @@ pub struct FremBankRequest {
 
 fn default_iterations() -> usize {
     crate::aalasso::FULL_FIT_ITERATIONS
+}
+
+fn default_minimum_cell_subjects() -> usize {
+    mantra_frem::DEFAULT_MINIMUM_CELL_SUBJECTS
 }
 
 /// One covariate as the bank read it.
@@ -83,6 +104,38 @@ pub struct FremBankCovariate {
     pub observed: usize,
     /// The coordinate's estimated mean.
     pub mean: FremEstimate,
+}
+
+/// One occupied cell of the categorical covariates' levels.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremBankCell {
+    /// One level per categorical covariate; the first cell is the reference.
+    pub levels: Vec<String>,
+    pub subjects: usize,
+    pub probability: FremEstimate,
+}
+
+/// A cell's shift of each individual parameter against the reference cell, given a subset of
+/// the numeric covariates: `delta_phi - B_S delta_z,S`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremBankCellShift {
+    pub levels: Vec<String>,
+    /// The numeric covariates conditioned on.
+    pub subset: Vec<String>,
+    /// One per response effect, in the bank's order.
+    pub effects: Vec<FremEstimate>,
+}
+
+/// The categorical covariates as the bank read them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremBankCategorical {
+    pub covariates: Vec<String>,
+    pub cells: Vec<FremBankCell>,
+    /// Every non-reference cell, given no numeric covariate and given all of them.
+    pub shifts: Vec<FremBankCellShift>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -104,6 +157,9 @@ pub struct FremBankReport {
     pub locations: Vec<FremEstimate>,
     /// No covariate, each alone, and all, in the native report's shape.
     pub subsets: Vec<FremSubsetReport>,
+    /// The categorical covariates' cells and their shifts, where any is declared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub categorical: Option<FremBankCategorical>,
     /// The missingness patterns and how many subjects have each.
     pub patterns: Vec<(Vec<String>, usize)>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -122,6 +178,12 @@ pub struct FremData {
     pub names: Vec<String>,
     /// `[subject][covariate]`, none where the subject lacks the covariate.
     pub z: Vec<Vec<Option<f64>>>,
+    /// The categorical covariates, and the cells of their levels the subjects occupy: the
+    /// reference cell first (one empty cell where there is no categorical covariate).
+    pub categorical: Vec<String>,
+    pub cells: Vec<Vec<String>>,
+    /// Each subject's cell.
+    pub cell_of: Vec<usize>,
 }
 
 /// Reads the request's covariates for the bank's subjects.
@@ -131,7 +193,7 @@ pub fn frem_data(
     request: &FremBankRequest,
 ) -> Result<FremData> {
     let refuse = |message: String| Err(MantraError::Validation(message));
-    if request.covariates.is_empty() {
+    if request.covariates.is_empty() && request.categorical.is_empty() {
         return refuse("FREM on the bank needs at least one covariate".into());
     }
     let mut names = Vec::new();
@@ -160,8 +222,7 @@ pub fn frem_data(
                 Some(SeriesValue::Number(value)) => Some(covariate.transform.coordinate(*value)?),
                 Some(SeriesValue::Level(_)) => {
                     return refuse(format!(
-                        "`{}` is categorical: FREM on the bank models numeric covariates (the \
-                         native model's general location model is not on the bank yet)",
+                        "`{}` is categorical: declare it under `categorical`",
                         covariate.covariate
                     ))
                 }
@@ -176,8 +237,88 @@ pub fn frem_data(
             return refuse(format!("fewer than two subjects carry `{name}`"));
         }
     }
-    Ok(FremData { names, z })
+    // The categorical covariates' cells.
+    let mut categorical = Vec::new();
+    let mut levels: Vec<Vec<String>> = vec![Vec::new(); bank.subjects.len()];
+    let mut reference = Vec::new();
+    for covariate in &request.categorical {
+        let name = &covariate.covariate;
+        if categorical.contains(name) || names.contains(name) {
+            return refuse(format!("covariate `{name}` is declared twice"));
+        }
+        if covariate.model != Default::default() || covariate.shifts.is_some() {
+            return refuse(format!(
+                "`{name}`: FREM on the bank models a categorical covariate by the general \
+                 location model with every mean shifted (no threshold model, no `shifts` list)"
+            ));
+        }
+        let Some(facts) = CovariateFacts::of(population, name) else {
+            return refuse(format!("the events declare no covariate `{name}`"));
+        };
+        if !facts.time_invariant {
+            return refuse(format!("`{name}` is a series"));
+        }
+        for (i, subject) in bank.subjects.iter().enumerate() {
+            match facts.values.get(&subject.subject).and_then(|v| v.first()) {
+                Some(SeriesValue::Level(level)) => levels[i].push(level.clone()),
+                Some(SeriesValue::Number(_)) => {
+                    return refuse(format!(
+                        "`{name}` is numeric: declare it under `covariates`"
+                    ))
+                }
+                None => {
+                    return refuse(format!(
+                        "subject `{}` has no value of the categorical covariate `{name}`: the \
+                         mixture over its cells is not on the bank yet (the native model \
+                         marginalizes it)",
+                        subject.subject
+                    ))
+                }
+            }
+        }
+        categorical.push(name.clone());
+        reference.push(covariate.reference.clone());
+    }
+    let mut cells: Vec<Vec<String>> = levels.clone();
+    cells.sort();
+    cells.dedup();
+    if !categorical.is_empty() {
+        let Some(position) = cells.iter().position(|cell| *cell == reference) else {
+            return refuse(format!("no subject is in the reference cell {reference:?}"));
+        };
+        let first = cells.remove(position);
+        cells.insert(0, first);
+    }
+    let cell_of: Vec<usize> = levels
+        .iter()
+        .map(|cell| {
+            cells
+                .iter()
+                .position(|c| c == cell)
+                .expect("an occupied cell")
+        })
+        .collect();
+    for (c, cell) in cells.iter().enumerate() {
+        let count = cell_of.iter().filter(|&&k| k == c).count();
+        if !categorical.is_empty() && count < request.minimum_cell_subjects {
+            return refuse(format!(
+                "the cell {cell:?} holds {count} subject(s), fewer than `minimum_cell_subjects` \
+                 ({}); a sparse cell is refused, never pooled",
+                request.minimum_cell_subjects
+            ));
+        }
+    }
+    Ok(FremData {
+        names,
+        z,
+        categorical,
+        cells,
+        cell_of,
+    })
 }
+
+/// A pattern: the observed covariates and the cell, with the subjects (bank order) that have it.
+type Pattern = ((Vec<usize>, usize), Vec<usize>);
 
 /// The joint objective over one bank.
 pub struct FremObjective<'a> {
@@ -188,8 +329,9 @@ pub struct FremObjective<'a> {
     entries: Vec<(usize, usize)>,
     /// The response block's dense coordinates `(row, column)`.
     response_entries: Vec<(usize, usize)>,
-    /// Subjects (bank order) per pattern of observed covariates, patterns by first subject.
-    patterns: Vec<(Vec<usize>, Vec<usize>)>,
+    /// Subjects (bank order) per pattern of observed covariates and cell, patterns by first
+    /// subject.
+    patterns: Vec<Pattern>,
 }
 
 fn dense_entries(n: usize) -> Vec<(usize, usize)> {
@@ -209,12 +351,13 @@ fn variable(value: f64, index: usize, n: usize) -> SecondOrderDual {
 impl<'a> FremObjective<'a> {
     pub fn new(bank: &'a IndividualBank, data: &'a FremData) -> Self {
         let (q, k) = (bank.axes.len(), data.names.len());
-        let mut patterns: Vec<(Vec<usize>, Vec<usize>)> = Vec::new();
+        let mut patterns: Vec<Pattern> = Vec::new();
         for (i, row) in data.z.iter().enumerate() {
             let observed: Vec<usize> = (0..k).filter(|&c| row[c].is_some()).collect();
-            match patterns.iter_mut().find(|(o, _)| *o == observed) {
+            let key = (observed, data.cell_of[i]);
+            match patterns.iter_mut().find(|(o, _)| *o == key) {
                 Some((_, subjects)) => subjects.push(i),
-                None => patterns.push((observed, vec![i])),
+                None => patterns.push((key, vec![i])),
             }
         }
         Self {
@@ -236,7 +379,28 @@ impl<'a> FremObjective<'a> {
     }
 
     pub fn dimension(&self) -> usize {
+        let extra = self.data.cells.len() - 1;
+        self.shifts_from() + extra * (self.q() + self.k()) + extra
+    }
+
+    /// The first coordinate after the locations, means and joint factor.
+    fn shifts_from(&self) -> usize {
         self.q() + self.k() + self.entries.len()
+    }
+
+    /// The coordinate of cell `cell`'s shift of individual parameter `a` (`cell > 0`).
+    fn shift_parameter(&self, cell: usize, a: usize) -> usize {
+        self.shifts_from() + (cell - 1) * (self.q() + self.k()) + a
+    }
+
+    /// The coordinate of cell `cell`'s shift of covariate `c`'s mean (`cell > 0`).
+    fn shift_covariate(&self, cell: usize, c: usize) -> usize {
+        self.shift_parameter(cell, self.q()) + c
+    }
+
+    /// The coordinate of cell `cell`'s logit against the reference cell (`cell > 0`).
+    fn logit(&self, cell: usize) -> usize {
+        self.shifts_from() + (self.data.cells.len() - 1) * (self.q() + self.k()) + cell - 1
     }
 
     /// The coordinate labels: locations, covariate means, the joint factor.
@@ -257,6 +421,27 @@ impl<'a> FremObjective<'a> {
             self.entries
                 .iter()
                 .map(|(a, b)| format!("frem_joint_log_cholesky_{a}_{b}")),
+        );
+        let cells = &self.data.cells;
+        for cell in &cells[1..] {
+            let name = cell.join("_");
+            labels.extend(
+                self.bank
+                    .axes
+                    .iter()
+                    .map(|a| format!("frem_shift_{name}_{}", a.coordinate)),
+            );
+            labels.extend(
+                self.data
+                    .names
+                    .iter()
+                    .map(|c| format!("frem_shift_{name}_{c}")),
+            );
+        }
+        labels.extend(
+            cells[1..]
+                .iter()
+                .map(|cell| format!("frem_cell_logit_{}", cell.join("_"))),
         );
         labels
     }
@@ -289,6 +474,11 @@ impl<'a> FremObjective<'a> {
                 0.0
             });
         }
+        // No shift, and each cell's observed share.
+        let cells = self.data.cells.len();
+        x.extend(std::iter::repeat_n(0.0, (cells - 1) * (q + k)));
+        let count = |cell: usize| self.data.cell_of.iter().filter(|&&c| c == cell).count() as f64;
+        x.extend((1..cells).map(|cell| mantra_types::math::ln(count(cell) / count(0))));
         x
     }
 
@@ -371,13 +561,21 @@ impl<'a> FremObjective<'a> {
         )?;
         let observed: Vec<usize> = (0..k).filter(|&c| self.data.z[i][c].is_some()).collect();
         let (b, _, factor) = self.conditional(&sigma, &observed)?;
+        let cell = self.data.cell_of[i];
+        let shift = |index: usize| if cell > 0 { x[index] } else { 0.0 };
         let mu = (0..q)
             .map(|a| {
-                x[a] + observed
-                    .iter()
-                    .enumerate()
-                    .map(|(j, &c)| b[a][j].value * (self.data.z[i][c].unwrap() - x[q + c]))
-                    .sum::<f64>()
+                x[a] + shift(self.shift_parameter(cell.max(1), a))
+                    + observed
+                        .iter()
+                        .enumerate()
+                        .map(|(j, &c)| {
+                            b[a][j].value
+                                * (self.data.z[i][c].unwrap()
+                                    - x[q + c]
+                                    - shift(self.shift_covariate(cell.max(1), c)))
+                        })
+                        .sum::<f64>()
             })
             .collect();
         let lower = (0..q)
@@ -400,8 +598,35 @@ impl<'a> FremObjective<'a> {
         let mut gradient = vec![0.0; n];
         let mut hessian = vec![vec![0.0; n]; n];
         let mut blocked: Vec<(usize, bool)> = Vec::new();
-        for (observed, subjects) in &self.patterns {
+        // The cells' multinomial term, in the logits against the reference cell.
+        let cells = self.data.cells.len();
+        if cells > 1 {
+            let total = self.data.cell_of.len() as f64;
+            let logits: Vec<f64> = (0..cells)
+                .map(|cell| if cell == 0 { 0.0 } else { x[self.logit(cell)] })
+                .collect();
+            let normalizer = mantra_types::math::log_sum_exp(&logits);
+            let share: Vec<f64> = logits
+                .iter()
+                .map(|a| mantra_types::math::exp(a - normalizer))
+                .collect();
+            for cell in 0..cells {
+                let count = self.data.cell_of.iter().filter(|&&c| c == cell).count() as f64;
+                value -= count * (logits[cell] - normalizer);
+                if cell > 0 {
+                    gradient[self.logit(cell)] += total * share[cell] - count;
+                    for other in 1..cells {
+                        hessian[self.logit(cell)][self.logit(other)] += total
+                            * (f64::from(cell == other) * share[cell] - share[cell] * share[other]);
+                    }
+                }
+            }
+        }
+        for ((observed, cell), subjects) in &self.patterns {
+            let cell = *cell;
             let s = observed.len();
+            // A cell's shift of a mean: the reference cell's is zero and has no coordinate.
+            let shift = |index: usize| if cell > 0 { x[index] } else { 0.0 };
             let (b, coordinates, factor) = self.conditional(&sigma, observed).map_err(numerical)?;
             // The covariates' own density over the pattern's subjects, from their moments about
             // the means.
@@ -409,7 +634,15 @@ impl<'a> FremObjective<'a> {
                 let count = subjects.len() as f64;
                 let means: Vec<SecondOrderDual> = observed
                     .iter()
-                    .map(|&c| variable(x[q + c], q + c, n))
+                    .map(|&c| {
+                        let mean = variable(x[q + c], q + c, n);
+                        if cell > 0 {
+                            let index = self.shift_covariate(cell, c);
+                            mean.add(&variable(x[index], index, n))
+                        } else {
+                            mean
+                        }
+                    })
                     .collect();
                 let block: Vec<Vec<SecondOrderDual>> = observed
                     .iter()
@@ -457,10 +690,17 @@ impl<'a> FremObjective<'a> {
                 let subject = &self.bank.subjects[i];
                 let d: Vec<f64> = observed
                     .iter()
-                    .map(|&c| self.data.z[i][c].expect("observed") - x[q + c])
+                    .map(|&c| {
+                        self.data.z[i][c].expect("observed")
+                            - x[q + c]
+                            - shift(self.shift_covariate(cell.max(1), c))
+                    })
                     .collect();
                 let mu: Vec<f64> = (0..q)
-                    .map(|a| x[a] + (0..s).map(|j| b[a][j].value * d[j]).sum::<f64>())
+                    .map(|a| {
+                        x[a] + shift(self.shift_parameter(cell.max(1), a))
+                            + (0..s).map(|j| b[a][j].value * d[j]).sum::<f64>()
+                    })
                     .collect();
                 if !subject.failed.is_empty() {
                     return (d, Err(NoTerm::Failed));
@@ -494,11 +734,17 @@ impl<'a> FremObjective<'a> {
                 let mut jacobian = vec![vec![0.0; n]; dy];
                 for a in 0..q {
                     jacobian[a][a] = 1.0;
+                    if cell > 0 {
+                        jacobian[a][self.shift_parameter(cell, a)] = 1.0;
+                    }
                     for j in 0..s {
                         for t in 0..n {
                             jacobian[a][t] += d[j] * b[a][j].gradient[t];
                         }
                         jacobian[a][q + observed[j]] -= b[a][j].value;
+                        if cell > 0 {
+                            jacobian[a][self.shift_covariate(cell, observed[j])] -= b[a][j].value;
+                        }
                     }
                 }
                 for e in 0..dy - q {
@@ -540,9 +786,15 @@ impl<'a> FremObjective<'a> {
                         for u in 0..n {
                             hessian[t][u] += weight_b[a][j] * b[a][j].hessian[t][u];
                         }
-                        // d m_a = ... - B_aj d mu_j: the cross term of B's gradient with mu_j.
+                        // d m_a = ... - B_aj d mu_j: the cross term of B's gradient with mu_j, and
+                        // with the cell's shift of that mean.
                         hessian[t][mean] -= weight_mu[a] * b[a][j].gradient[t];
                         hessian[mean][t] -= weight_mu[a] * b[a][j].gradient[t];
+                        if cell > 0 {
+                            let moved = self.shift_covariate(cell, observed[j]);
+                            hessian[t][moved] -= weight_mu[a] * b[a][j].gradient[t];
+                            hessian[moved][t] -= weight_mu[a] * b[a][j].gradient[t];
+                        }
                     }
                 }
             }
@@ -792,8 +1044,76 @@ pub fn frem_report(
             mean: estimate(&seed(x[q + c], q + c)),
         })
         .collect();
+    // The cells: each one's probability, and its shift of every individual parameter given no
+    // numeric covariate and given all of them.
+    let cells = objective.data.cells.len();
+    let categorical = if cells > 1 {
+        let logit = |cell: usize| -> ForwardValue {
+            if cell == 0 {
+                ForwardValue::constant(0.0, n)
+            } else {
+                seed(x[objective.logit(cell)], objective.logit(cell))
+            }
+        };
+        let mut total = ForwardValue::constant(0.0, n);
+        for cell in 0..cells {
+            total = total.add(&logit(cell).exp());
+        }
+        let cell_reports = (0..cells)
+            .map(|cell| FremBankCell {
+                levels: objective.data.cells[cell].clone(),
+                subjects: objective
+                    .data
+                    .cell_of
+                    .iter()
+                    .filter(|&&c| c == cell)
+                    .count(),
+                probability: estimate(&logit(cell).exp().divide(&total)),
+            })
+            .collect();
+        let mut shifts = Vec::new();
+        let subsets: Vec<Vec<usize>> = if k > 0 {
+            vec![Vec::new(), (0..k).collect()]
+        } else {
+            vec![Vec::new()]
+        };
+        for cell in 1..cells {
+            for subset in &subsets {
+                let conditional = conditional_coefficients(&omega, q, subset)?;
+                let effects = (0..q)
+                    .map(|r| {
+                        let index = objective.shift_parameter(cell, r);
+                        let mut value = seed(x[index], index);
+                        for (position, &c) in subset.iter().enumerate() {
+                            let moved = objective.shift_covariate(cell, c);
+                            value = value.subtract(
+                                &conditional.coefficients[r][position]
+                                    .multiply(&seed(x[moved], moved)),
+                            );
+                        }
+                        estimate(&value)
+                    })
+                    .collect();
+                shifts.push(FremBankCellShift {
+                    levels: objective.data.cells[cell].clone(),
+                    subset: subset
+                        .iter()
+                        .map(|&c| objective.data.names[c].clone())
+                        .collect(),
+                    effects,
+                });
+            }
+        }
+        Some(FremBankCategorical {
+            covariates: objective.data.categorical.clone(),
+            cells: cell_reports,
+            shifts,
+        })
+    } else {
+        None
+    };
     let mut patterns: BTreeMap<Vec<String>, usize> = BTreeMap::new();
-    for (observed, subjects) in &objective.patterns {
+    for ((observed, _), subjects) in &objective.patterns {
         let names = observed
             .iter()
             .map(|&c| objective.data.names[c].clone())
@@ -813,6 +1133,7 @@ pub fn frem_report(
         joint_covariance: objective.covariance(x)?,
         locations: (0..q).map(|a| estimate(&seed(x[a], a))).collect(),
         subsets: reports,
+        categorical,
         patterns: patterns.into_iter().collect(),
         redraws: Vec::new(),
         note: NOTE.into(),
@@ -887,6 +1208,8 @@ pub fn native_frem(
         serde_json::from_value(serde_json::json!({
             "schema_version": mantra_frem::request::FREM_CONSTRUCTION_REQUEST_SCHEMA,
             "covariates": request.covariates,
+            "categorical": request.categorical,
+            "minimum_cell_subjects": request.minimum_cell_subjects,
         }))
         .map_err(serialization)?;
     let mut fitted = inputs.package.clone();

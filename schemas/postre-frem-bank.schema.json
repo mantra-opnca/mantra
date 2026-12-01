@@ -1,5 +1,95 @@
 {
   "$defs": {
+    "FremBankCategorical": {
+      "additionalProperties": false,
+      "description": "The categorical covariates as the bank read them.",
+      "properties": {
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/FremBankCell"
+          },
+          "type": "array"
+        },
+        "covariates": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "shifts": {
+          "description": "Every non-reference cell, given no numeric covariate and given all of them.",
+          "items": {
+            "$ref": "#/$defs/FremBankCellShift"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "covariates",
+        "cells",
+        "shifts"
+      ],
+      "type": "object"
+    },
+    "FremBankCell": {
+      "additionalProperties": false,
+      "description": "One occupied cell of the categorical covariates' levels.",
+      "properties": {
+        "levels": {
+          "description": "One level per categorical covariate; the first cell is the reference.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "probability": {
+          "$ref": "#/$defs/FremEstimate"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "levels",
+        "subjects",
+        "probability"
+      ],
+      "type": "object"
+    },
+    "FremBankCellShift": {
+      "additionalProperties": false,
+      "description": "A cell's shift of each individual parameter against the reference cell, given a subset of\nthe numeric covariates: `delta_phi - B_S delta_z,S`.",
+      "properties": {
+        "effects": {
+          "description": "One per response effect, in the bank's order.",
+          "items": {
+            "$ref": "#/$defs/FremEstimate"
+          },
+          "type": "array"
+        },
+        "levels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "subset": {
+          "description": "The numeric covariates conditioned on.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "levels",
+        "subset",
+        "effects"
+      ],
+      "type": "object"
+    },
     "FremBankCovariate": {
       "additionalProperties": false,
       "description": "One covariate as the bank read it.",
@@ -39,6 +129,13 @@
       "additionalProperties": false,
       "description": "FREM on the bank (`mantra postre frem`).",
       "properties": {
+        "categorical": {
+          "description": "Categorical covariates under the general location model, as `mantra frem construct`\ndeclares them: each cell of their levels has its probability and shifts the means of the\nindividual parameters and of the numeric covariates, the covariance shared.",
+          "items": {
+            "$ref": "#/$defs/FremCategoricalRequest"
+          },
+          "type": "array"
+        },
         "covariates": {
           "description": "The modelled covariates, as `mantra frem construct` declares them.",
           "items": {
@@ -52,12 +149,60 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "minimum_cell_subjects": {
+          "default": 5,
+          "description": "A cell with fewer subjects is refused by name, never pooled.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
         "covariates"
       ],
       "type": "object"
+    },
+    "FremCategoricalRequest": {
+      "additionalProperties": false,
+      "description": "One categorical covariate (issue #302).",
+      "properties": {
+        "covariate": {
+          "description": "The event document's time-invariant categorical covariate; its levels are the\ndeclaration's.",
+          "type": "string"
+        },
+        "model": {
+          "$ref": "#/$defs/FremCategoricalRequestModel",
+          "description": "`general_location` (the default) or, for an ordinal covariate whose declared levels are in\ntheir order, `threshold`."
+        },
+        "reference": {
+          "description": "The level every shift is measured from. Declared, never chosen from the data.",
+          "type": "string"
+        },
+        "shifts": {
+          "description": "What each level shifts: response effects and continuous covariates (by covariate or\ncoordinate id). Omitted, the response targets and every continuous covariate. The general\nlocation model only.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "covariate",
+        "reference"
+      ],
+      "type": "object"
+    },
+    "FremCategoricalRequestModel": {
+      "description": "How a requested categorical covariate enters the joint block (issue #302).",
+      "enum": [
+        "general_location",
+        "threshold"
+      ],
+      "type": "string"
     },
     "FremContrast": {
       "additionalProperties": false,
@@ -413,6 +558,17 @@
   "properties": {
     "bank_digest": {
       "type": "string"
+    },
+    "categorical": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FremBankCategorical"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The categorical covariates' cells and their shifts, where any is declared."
     },
     "covariates": {
       "items": {

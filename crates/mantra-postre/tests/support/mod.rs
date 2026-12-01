@@ -174,3 +174,55 @@ pub fn two_axis_bank() -> SurfaceBank {
         None,
     )
 }
+
+/// The simple population with weight, age and a declared categorical covariate `SEX` (levels
+/// `F` and `M`), each subject's level given by `sex` (sorted subject order; none: no record).
+#[allow(dead_code)]
+pub fn population_with_sex(sex: &dyn Fn(usize) -> Option<&'static str>) -> SegmentedPopulation {
+    let mut document: serde_json::Value = serde_json::from_slice(EVENTS).unwrap();
+    let mut subjects: Vec<String> = document["records"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["subject"].as_str().unwrap().to_owned())
+        .collect();
+    subjects.sort();
+    subjects.dedup();
+    // A declaration admits a missing state only where a subject has one.
+    let sex_missingness = if (0..subjects.len()).any(|i| sex(i).is_none()) {
+        serde_json::json!({"policy": "explicit_states", "states": ["not_recorded"]})
+    } else {
+        serde_json::json!({"policy": "forbidden"})
+    };
+    let records = document["records"].as_array_mut().unwrap();
+    for (i, subject) in subjects.iter().enumerate() {
+        let (weight, age) = covariates(i);
+        for (k, (id, value)) in [("WT", weight), ("AGE", age)].into_iter().enumerate() {
+            records.push(serde_json::json!({
+                "subject": subject, "time": 0.0, "order": null,
+                "source_row": 10_000 + 3 * i + k, "kind": "covariate_value",
+                "covariate": id, "value": value
+            }));
+        }
+        let mut record = serde_json::json!({
+            "subject": subject, "time": 0.0, "order": null,
+            "source_row": 10_000 + 3 * i + 2, "kind": "covariate_value", "covariate": "SEX"
+        });
+        match sex(i) {
+            Some(level) => record["value"] = serde_json::json!(level),
+            None => record["missing"] = serde_json::json!("not_recorded"),
+        }
+        records.push(record);
+    }
+    document["covariates"] = serde_json::json!([
+        {"id": "WT", "value": {"type": "numeric", "unit": "kg", "lower": 30.0, "upper": 150.0},
+         "missingness": {"policy": "forbidden"}},
+        {"id": "AGE", "value": {"type": "numeric", "unit": "a", "lower": 18.0, "upper": 90.0},
+         "missingness": {"policy": "forbidden"}},
+        {"id": "SEX", "value": {"type": "categorical", "levels": ["F", "M"]},
+         "missingness": sex_missingness}
+    ]);
+    let bytes = serde_json::to_vec(&document).unwrap();
+    let document = load_event_document(&bytes).unwrap().document;
+    compile_event_document(&document).unwrap()
+}

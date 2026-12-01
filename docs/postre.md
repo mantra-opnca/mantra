@@ -805,9 +805,22 @@ model refit. It is the bank counterpart of `mantra frem construct`, `fit` and `r
   covariance, the covariate means and the missingness patterns.
 - **What it is not.** It is the joint observed-data likelihood by importance sampling, where the
   native model reads `LaplaceContinuous`. It is never ranked against a response-only objective.
-  Categorical covariates are refused by name (the native general location model is not on the
-  bank yet). The standard errors carry neither the held parameters' uncertainty nor the
-  importance estimate's Monte Carlo error.
+  The standard errors carry neither the held parameters' uncertainty nor the importance
+  estimate's Monte Carlo error.
+- **Categorical covariates** (`frem.categorical`, declared as for `mantra frem construct`) take
+  the native model's general location model.
+  - Each occupied cell of their levels has a probability (logits against the reference cell) and
+    shifts the means of the individual parameters and of the numeric covariates. The covariance
+    is shared.
+  - A subject's cell is read: the cells' term is the multinomial likelihood of the counts, and
+    each subject's Gaussian is its cell's.
+  - The report gives each cell's probability, and its shift of every individual parameter given no
+    numeric covariate and given all of them, `delta_phi - B_S delta_z,S`: the contrast a full
+    fixed-effects model estimates.
+  - Refused by name: a subject with no value of a categorical covariate (the native model's
+    mixture over its cells is not on the bank), a cell with fewer than `minimum_cell_subjects`
+    subjects (5, never pooled), an unoccupied reference cell, the threshold model and a `shifts`
+    list.
 - **Cost.** The duals have one derivative per coordinate, and the coordinates grow with the
   square of the number of covariates (252 for three parameters and 18 covariates).
 
@@ -818,6 +831,10 @@ The tests (`tests/frem_bank.rs`):
 - On complete data the coefficients given the covariate are the bank's full fixed-effects
   model's (to `2e-4`), the covariate's mean and variance are its sample moments, and the joint
   value is the two parts' sum.
+- With a categorical covariate: the derivatives are the value's (with a numeric value missing
+  too); at any point the joint objective equals the bank's full fixed-effects draw objective (the
+  numeric coefficient `B`, each cell's contrast, Omega the remaining covariance) plus the
+  covariate's density and the cells' multinomial term, to `1e-9`; and each refusal is named.
 - Against the native model fitted under `LaplaceContinuous` (`frem_bank::native_frem`): the three
   coefficients are -0.0372, -0.4531 and -0.0582 on the bank against -0.0372, -0.4547 and
   -0.0592, each within 0.05 standard errors, and the standard errors agree within 5%.
