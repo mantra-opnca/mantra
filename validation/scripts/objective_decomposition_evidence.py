@@ -40,6 +40,7 @@ from scipy.linalg import expm
 from scipy.stats import norm, poisson
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import evidence_platform  # noqa: E402
 from render_parallel_readmes import replace_block, table  # noqa: E402
 
 LAYER = Path("validation/multi_endpoint_likelihood_contributions")
@@ -779,9 +780,9 @@ def main():
         raise SystemExit("objective decomposition checks failed:\n" + "\n".join(agreement["failures"]))
     if args.check:
         committed = json.loads((root / AGREEMENT).read_text())
-        if committed != json.loads(json.dumps(agreement)):
+        if not evidence_platform.agrees(root, committed, json.loads(json.dumps(agreement))):
             raise SystemExit(f"{AGREEMENT} is not what the reports give; run objective_decomposition_evidence.py")
-        if rendered != text:
+        if not evidence_platform.agrees(root, text, rendered):
             raise SystemExit(f"{readme} is not what its reports render to; run objective_decomposition_evidence.py")
         return
     (root / AGREEMENT).write_bytes((json.dumps(agreement, indent=2) + "\n").encode())

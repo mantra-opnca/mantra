@@ -16,6 +16,8 @@ dependencies = [
     "numpy==1.26.4",
     "scipy==1.13.1",
     "sympy==1.14.0",
+    # Windows ships no time zone database for `zoneinfo` (clocks_evidence.py).
+    "tzdata==2025.2; sys_platform == 'win32'",
 ]
 
 [tool.uv]

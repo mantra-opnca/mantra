@@ -3,6 +3,9 @@
 //! job's state, `sync` brings it back and `retrieve` opens its verified result. The site is
 //! this machine behind the stand-in transport and manager of `mantra-cli`'s contract tests.
 
+// Off Unix the tests that use some of these are compiled out (issue #294).
+#![cfg_attr(not(unix), allow(dead_code, unused_imports))]
+
 use mantra_tui::theme::Theme;
 use mantra_tui::{App, MainView};
 use serde_json::json;

@@ -6,6 +6,9 @@
 //! which `just check` builds with the workspace); a lost acknowledgement is a shell script that
 //! runs it and then fails.
 
+// Off Unix the tests that use some of these are compiled out (issue #294).
+#![cfg_attr(not(unix), allow(dead_code, unused_imports))]
+
 use mantra_tui::action::Action;
 use mantra_tui::agent::{parse_response, AgentConfig, ProposalStatus};
 use mantra_tui::draft::{run_cli, Capture, Draft};

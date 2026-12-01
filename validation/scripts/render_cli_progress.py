@@ -126,9 +126,8 @@ def main():
               "reproduce": reproduce_block(report)}
     if args.check:
         check_readme_blocks(layer, "full", blocks, TITLE, "cli-progress", "render_cli_progress.py")
-    else:
-        splice_readme_blocks(layer, "full", blocks, TITLE, "cli-progress")
         return
+    splice_readme_blocks(layer, "full", blocks, TITLE, "cli-progress")
     figure(report, layer / "assets")
 
 
