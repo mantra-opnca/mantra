@@ -365,7 +365,8 @@ beside it), and `decision_surface` takes a third grid axis as the frames (`--fra
 
 **The page.** `mantra plot render --format html` writes a scene as one self-contained HTML file (no
 script, style, font or image fetched from anywhere): the poster frame's SVG exactly as `plot render`
-writes it, the top-down view, a summary per frame (ranges, lowest and highest finite heights with
+writes it, the top-down view (inline, its ids prefixed so the two SVGs share one document, and
+named with the frame it shows: it is drawn once, at the poster frame), a summary per frame (ranges, lowest and highest finite heights with
 their ids, rows by state), the data as a table and a CSV, and MANTRA's own viewer
 (`mantra-surface-viewer`, recorded by name, version and digest as the rendering's `viewer`). Every
 camera-independent fact is computed by the renderer's scene model and carried in the page
@@ -373,7 +374,7 @@ camera-independent fact is computed by the renderer's scene model and carried in
 and its normal, each axis's ticks, the notes, the colour bar); the script only turns the camera,
 projects and paints by the same painter's order and side rule. It starts paused on the poster, steps,
 scrubs, plays at a chosen speed and loops on request, keeps the camera across frames, resets the
-camera without changing the frame, answers keys only while the scene has focus, and under reduced
+camera or turns it straight down ("View from above", x to the right) without changing the frame, answers keys only while the scene has focus, and under reduced
 motion shows the next frame where it would play. A figure without a scene is refused, as is
 `--view top-down`. A page carries `<meta name="mantra:figure">` where it is a project figure, so a
 copy traces back to its manifest, and a plotset may list `html` among its formats.

@@ -406,6 +406,11 @@
     syncCamera();
     paint();
   }
+  // Straight down, x to the right and y up, as the top-down view is drawn; the frame, roll and
+  // projection are kept.
+  function cameraAbove() {
+    setCamera({ azimuth_deg: -90, elevation_deg: 90 });
+  }
   function resetCamera() {
     state.camera = copy(P.camera);
     syncCamera();
@@ -479,6 +484,7 @@
     byId("mantra-scrub").addEventListener("input", (e) => { pause(); show(Number(e.target.value)); });
   }
   byId("mantra-reset").addEventListener("click", resetCamera);
+  byId("mantra-above").addEventListener("click", cameraAbove);
   byId("mantra-azimuth").addEventListener("input", (e) =>
     setCamera(Object.assign(copy(state.camera), { azimuth_deg: Number(e.target.value) })));
   byId("mantra-elevation").addEventListener("input", (e) =>

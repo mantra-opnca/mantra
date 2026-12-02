@@ -454,6 +454,17 @@ pub fn render_html(
         ),
         _ => "the scene".into(),
     };
+    // The top-down view is drawn once, at the poster frame: it says which, since the viewer's
+    // frame moves and it does not ("View from above" turns the viewer's own camera).
+    let top_frame = match &poster.frame {
+        Some(id) => figure
+            .select_frame(id)
+            .ok()
+            .and_then(|f| f.notes.first().cloned())
+            .map(|ticker| format!(" of {}", escape(&ticker)))
+            .unwrap_or_default(),
+        None => String::new(),
+    };
     let svg_body = |svg: &str| {
         svg.strip_prefix("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
             .unwrap_or(svg)
@@ -516,6 +527,7 @@ pub fn render_html(
         "<div class=\"camera\" role=\"group\" aria-label=\"Camera\">\n\
 <label>Azimuth <input id=\"mantra-azimuth\" type=\"range\" min=\"-180\" max=\"180\" step=\"1\"></label>\n\
 <label>Elevation <input id=\"mantra-elevation\" type=\"range\" min=\"-90\" max=\"90\" step=\"1\"></label>\n\
+<button id=\"mantra-above\" type=\"button\">View from above</button>\n\
 <button id=\"mantra-reset\" type=\"button\">Reset camera</button>\n\
 </div>\n<p id=\"mantra-underside\" class=\"notes\" hidden></p>\n<ul id=\"mantra-notes\" class=\"notes\"></ul>\n</section>\n",
     );
@@ -525,7 +537,8 @@ pub fn render_html(
         svg_body(&poster.svg)
     ));
     html.push_str(&format!(
-        "<details id=\"mantra-top-down\"><summary>Top-down view</summary>\n{}</details>\n",
+        "<details id=\"mantra-top-down\"><summary>Top-down view{}</summary>\n{}</details>\n",
+        top_frame,
         svg_body(&top.svg)
     ));
     html.push_str(

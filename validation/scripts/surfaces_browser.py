@@ -9,8 +9,8 @@ written here with NumPy from the page's own payload and camera, sharing no code 
 - **Projection.** Every painted triangle's camera-plane points must be the oracle's projection of
   its box points, to 1e-9.
 - **Order and sides.** At the declared camera the painted order must be the poster SVG's, triangle
-  for triangle, with the same fills. At two turned cameras (one from below, one through a
-  perspective), at a lattice of points the triangle painted last of those covering a point must be
+  for triangle, with the same fills. At three turned cameras (one from below, one from
+  straight above, and through a perspective where the page declares one), at a lattice of points the triangle painted last of those covering a point must be
   the one nearest the eye, and every fill must be the top's colour where the oracle's normal faces
   the eye and the underside's where it does not.
 - **Pixels.** Canvas pixels well inside the top triangle must be its fill.
@@ -39,7 +39,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_provenance  # noqa: E402
 
 PAGES = ["frames.global", "frames.per_frame", "levels.global", "ellipsoid.below", "saddle.perspective"]
-TURNED = [{"azimuth_deg": 30.0, "elevation_deg": -25.0}, {"azimuth_deg": -140.0, "elevation_deg": 40.0}]
+# One from below, one from behind, and straight down as "View from above" sets it.
+TURNED = [{"azimuth_deg": 30.0, "elevation_deg": -25.0}, {"azimuth_deg": -140.0, "elevation_deg": 40.0},
+          {"azimuth_deg": -90.0, "elevation_deg": 90.0}]
 
 
 def run(binary, *args, cwd=None):
@@ -255,6 +257,14 @@ def behaviour(browser, url, payload, label, failures):
             seen.add(state()["frame"])
         page.click("#mantra-play")
         out["loops"] = seen == set(range(n)) and not state()["playing"]
+    # "View from above" turns the camera straight down, x to the right, and keeps the frame.
+    before = state()
+    page.click("#mantra-above")
+    above = state()
+    out["view_from_above_keeps_frame"] = (above["camera"]["azimuth_deg"] == -90 and above["camera"]["elevation_deg"] == 90
+                                          and above["camera"].get("roll_deg") == before["camera"].get("roll_deg")
+                                          and above["frame"] == before["frame"])
+    page.click("#mantra-reset")
     out["script_errors"] = errors
     page.close()
     # Reduced motion: play shows the next frame and never runs.

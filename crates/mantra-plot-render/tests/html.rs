@@ -366,8 +366,11 @@ fn every_id_in_a_page_is_its_own_and_every_reference_finds_its_element() {
     let html = page(&figure, &settings);
     // The top-down view stands inline, as the poster does: no image of it.
     assert!(html
-        .contains("<details id=\"mantra-top-down\"><summary>Top-down view</summary>\n<svg xmlns="));
+        .contains("<details id=\"mantra-top-down\"><summary>Top-down view of depth = 2 m (2 of 3)</summary>\n<svg xmlns="));
     assert!(!html.contains("<img"));
+    // Drawn once, at the poster frame, it says which; the viewer's own camera turns straight down.
+    assert!(html.contains("<summary>Top-down view of depth = 2 m (2 of 3)</summary>"));
+    assert!(html.contains("<button id=\"mantra-above\" type=\"button\">View from above</button>"));
     assert!(!html.contains("image/svg+xml"));
     // It is the top-down SVG with its ids prefixed, and the prefix changes nothing else.
     let top = |prefix: &str| {
