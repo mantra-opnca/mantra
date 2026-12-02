@@ -2168,11 +2168,11 @@
     "frames.per_frame",
     "real.objective_frames"
   ],
-  "head": "6618445401bc7b36cf64a7c1171851ee8df84635",
+  "head": "ccd312ecc8ec77f37668df899a1765d49546af84",
   "pages": [
     {
       "box_coordinate_difference": 5.551115123125783e-17,
-      "bytes": 646640,
+      "bytes": 646789,
       "cells": 296,
       "colour_max_channel_difference": 0,
       "controls": 11,
@@ -2188,14 +2188,14 @@
       "table_rows": 363,
       "unnamed_controls": [],
       "viewer": {
-        "digest": "sha256:2ddc053d38037be58ff406cc0e7a20cd5fa9aef7971583e494b2acc0493dc31f",
+        "digest": "sha256:140ccfb883684e52294e89fb079cbca428e5ecbb203f911a2d721e358db2b160",
         "name": "mantra-surface-viewer",
         "version": "0.1.0"
       }
     },
     {
       "box_coordinate_difference": 5.551115123125783e-17,
-      "bytes": 626541,
+      "bytes": 626690,
       "cells": 296,
       "colour_max_channel_difference": 0,
       "controls": 11,
@@ -2211,14 +2211,14 @@
       "table_rows": 363,
       "unnamed_controls": [],
       "viewer": {
-        "digest": "sha256:2ddc053d38037be58ff406cc0e7a20cd5fa9aef7971583e494b2acc0493dc31f",
+        "digest": "sha256:140ccfb883684e52294e89fb079cbca428e5ecbb203f911a2d721e358db2b160",
         "name": "mantra-surface-viewer",
         "version": "0.1.0"
       }
     },
     {
       "box_coordinate_difference": 5.551115123125783e-17,
-      "bytes": 628623,
+      "bytes": 628772,
       "cells": 200,
       "colour_max_channel_difference": 0,
       "controls": 11,
@@ -2234,14 +2234,14 @@
       "table_rows": 242,
       "unnamed_controls": [],
       "viewer": {
-        "digest": "sha256:2ddc053d38037be58ff406cc0e7a20cd5fa9aef7971583e494b2acc0493dc31f",
+        "digest": "sha256:140ccfb883684e52294e89fb079cbca428e5ecbb203f911a2d721e358db2b160",
         "name": "mantra-surface-viewer",
         "version": "0.1.0"
       }
     },
     {
       "box_coordinate_difference": 5.551115123125783e-17,
-      "bytes": 667676,
+      "bytes": 667825,
       "cells": 196,
       "colour_max_channel_difference": 0,
       "controls": 5,
@@ -2257,14 +2257,14 @@
       "table_rows": 225,
       "unnamed_controls": [],
       "viewer": {
-        "digest": "sha256:2ddc053d38037be58ff406cc0e7a20cd5fa9aef7971583e494b2acc0493dc31f",
+        "digest": "sha256:140ccfb883684e52294e89fb079cbca428e5ecbb203f911a2d721e358db2b160",
         "name": "mantra-surface-viewer",
         "version": "0.1.0"
       }
     },
     {
       "box_coordinate_difference": 5.551115123125783e-17,
-      "bytes": 2320319,
+      "bytes": 2320468,
       "cells": 1764,
       "colour_max_channel_difference": 0,
       "controls": 11,
@@ -2280,7 +2280,7 @@
       "table_rows": 2025,
       "unnamed_controls": [],
       "viewer": {
-        "digest": "sha256:2ddc053d38037be58ff406cc0e7a20cd5fa9aef7971583e494b2acc0493dc31f",
+        "digest": "sha256:140ccfb883684e52294e89fb079cbca428e5ecbb203f911a2d721e358db2b160",
         "name": "mantra-surface-viewer",
         "version": "0.1.0"
       }

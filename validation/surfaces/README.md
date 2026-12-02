@@ -71,7 +71,7 @@ depth oracle of its own, and a probe that a wrong column or triangle order fails
 | Hole cells recorded as the oracle finds them | 43 / 43 |
 | Renders the same bytes twice (SVG and PNG) | 48 / 48 |
 | Refusals named | 6 / 6 |
-| MANTRA revision | a working tree based at `6618445401` with uncommitted changes to the code |
+| MANTRA revision | a working tree based at `ccd312ecc8` with uncommitted changes to the code |
 <!-- summary:end -->
 
 ## Fixtures
@@ -212,11 +212,11 @@ data below the scene. Without scripts, it shows the poster, summary and data.
 <!-- pages:start -->
 | Page | Frames | Bytes | Cells | Box coordinates against the oracle | Colour difference | Rows (table / CSV) | Controls, all named | Outside references | Poster is the SVG | Per-frame warning | Same bytes twice |
 |---|---:|---:|---:|---:|---:|---|---:|---:|---|---|---|
-| `frames.global` | 3 | 646,640 | 296 | 5.6e-17 | 0 | 363 / 363 | 11 | 0 | yes |  | yes |
-| `frames.per_frame` | 3 | 626,541 | 296 | 5.6e-17 | 0 | 363 / 363 | 11 | 0 | yes | yes | yes |
-| `levels.global` | 2 | 628,623 | 200 | 5.6e-17 | 0 | 242 / 242 | 11 | 0 | yes |  | yes |
-| `real.objective` | 1 | 667,676 | 196 | 5.6e-17 | 0 | 225 / 225 | 5 | 0 | yes |  | yes |
-| `real.objective_frames` | 9 | 2,320,319 | 1764 | 5.6e-17 | 0 | 2025 / 2025 | 11 | 0 | yes |  | yes |
+| `frames.global` | 3 | 646,789 | 296 | 5.6e-17 | 0 | 363 / 363 | 11 | 0 | yes |  | yes |
+| `frames.per_frame` | 3 | 626,690 | 296 | 5.6e-17 | 0 | 363 / 363 | 11 | 0 | yes | yes | yes |
+| `levels.global` | 2 | 628,772 | 200 | 5.6e-17 | 0 | 242 / 242 | 11 | 0 | yes |  | yes |
+| `real.objective` | 1 | 667,825 | 196 | 5.6e-17 | 0 | 225 / 225 | 5 | 0 | yes |  | yes |
+| `real.objective_frames` | 9 | 2,320,468 | 1764 | 5.6e-17 | 0 | 2025 / 2025 | 11 | 0 | yes |  | yes |
 <!-- pages:end -->
 
 ## The viewer in a browser

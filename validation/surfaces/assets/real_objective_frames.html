@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="mantra-plot-render 0.1.0">
 <meta name="mantra:figure-digest" content="sha256:6c6d61b20e26b8288a059c3d4dab05198ee853983f2dc8de23d4ead60a810b97">
-<meta name="mantra:viewer" content="mantra-surface-viewer sha256:2ddc053d38037be58ff406cc0e7a20cd5fa9aef7971583e494b2acc0493dc31f">
+<meta name="mantra:viewer" content="mantra-surface-viewer sha256:140ccfb883684e52294e89fb079cbca428e5ecbb203f911a2d721e358db2b160">
 <title>The laplace continuous observed nll over log_CL and log_V</title>
 <style>
 /* mantra-surface-viewer (issue #361): the page around one scene. */
@@ -7817,7 +7817,7 @@ caption { text-align: left; font-weight: bold; padding: 4px 0; }
       const glyph = glyphs[g], shaft = shafts[g], st = glyph.style;
       const p = glyph.shape.pieces[k];
       const a = toPage([p[4], p[5], p[6]]), b = toPage([p[7], p[8], p[9]]);
-      glyphsPainted.push({ layer: glyph.layer, id: glyph.id, part: "piece", piece: k, page: [a, b] });
+      glyphsPainted.push({ layer: glyph.layer, id: glyph.id, part: "piece", piece: k, page: [a, b], after: painted.length });
       if (shaft.reach !== null) {
         const along = (q) => (q[0] - shaft.start[0]) * shaft.dir[0] + (q[1] - shaft.start[1]) * shaft.dir[1];
         const sa = along(a), sb = along(b);
@@ -7849,7 +7849,7 @@ caption { text-align: left; font-weight: bold; padding: 4px 0; }
           ctx.stroke();
         }
         ctx.globalAlpha = 1;
-        glyphsPainted.push({ layer: glyph.layer, id: glyph.id, part: "head", page: shaft.head });
+        glyphsPainted.push({ layer: glyph.layer, id: glyph.id, part: "head", page: shaft.head, after: painted.length });
       }
     }
     function drawMark(g) {
@@ -7868,7 +7868,7 @@ caption { text-align: left; font-weight: bold; padding: 4px 0; }
         ctx.stroke(shape);
       }
       ctx.restore();
-      glyphsPainted.push({ layer: glyph.layer, id: glyph.id, part: "mark", page: [p] });
+      glyphsPainted.push({ layer: glyph.layer, id: glyph.id, part: "mark", page: [p], after: painted.length });
     }
     function extended(b, h) {
       const lo = Math.min(...b), hi = Math.max(...b);
@@ -8253,7 +8253,8 @@ caption { text-align: left; font-weight: bold; padding: 4px 0; }
     e.preventDefault();
   });
 
-  // For tests: what is shown and where every painted triangle went.
+  // For tests: what is shown, where every painted triangle went, and every lifted glyph's part with
+  // the number of triangles painted before it.
   window.mantraViewer = {
     state: () => ({
       frame: state.frame,

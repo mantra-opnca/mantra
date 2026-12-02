@@ -254,7 +254,7 @@
       const glyph = glyphs[g], shaft = shafts[g], st = glyph.style;
       const p = glyph.shape.pieces[k];
       const a = toPage([p[4], p[5], p[6]]), b = toPage([p[7], p[8], p[9]]);
-      glyphsPainted.push({ layer: glyph.layer, id: glyph.id, part: "piece", piece: k, page: [a, b] });
+      glyphsPainted.push({ layer: glyph.layer, id: glyph.id, part: "piece", piece: k, page: [a, b], after: painted.length });
       if (shaft.reach !== null) {
         const along = (q) => (q[0] - shaft.start[0]) * shaft.dir[0] + (q[1] - shaft.start[1]) * shaft.dir[1];
         const sa = along(a), sb = along(b);
@@ -286,7 +286,7 @@
           ctx.stroke();
         }
         ctx.globalAlpha = 1;
-        glyphsPainted.push({ layer: glyph.layer, id: glyph.id, part: "head", page: shaft.head });
+        glyphsPainted.push({ layer: glyph.layer, id: glyph.id, part: "head", page: shaft.head, after: painted.length });
       }
     }
     function drawMark(g) {
@@ -305,7 +305,7 @@
         ctx.stroke(shape);
       }
       ctx.restore();
-      glyphsPainted.push({ layer: glyph.layer, id: glyph.id, part: "mark", page: [p] });
+      glyphsPainted.push({ layer: glyph.layer, id: glyph.id, part: "mark", page: [p], after: painted.length });
     }
     function extended(b, h) {
       const lo = Math.min(...b), hi = Math.max(...b);
@@ -690,7 +690,8 @@
     e.preventDefault();
   });
 
-  // For tests: what is shown and where every painted triangle went.
+  // For tests: what is shown, where every painted triangle went, and every lifted glyph's part with
+  // the number of triangles painted before it.
   window.mantraViewer = {
     state: () => ({
       frame: state.frame,
