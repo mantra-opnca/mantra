@@ -299,7 +299,8 @@ triangle touching it is left undrawn, nothing is filled, smoothed or interpolate
 and reason stay in the table.
 
 The figure carries a `z` scale and a `scene` (`Scene3d`), present exactly when a layer is a surface;
-a figure with a scene draws surface layers only, on continuous scales, with no facet or panel aspect:
+a figure with a scene draws surface layers and the vector and point layers lifted onto them (below),
+on continuous scales, with no facet or panel aspect:
 
 - `camera`: azimuth (from +x toward +y), elevation (above the grid's plane, `[-90, 90]`), roll, and a
   projection, `orthographic` or `perspective` from a `distance` in box units that must exceed the
@@ -379,6 +380,40 @@ camera or turns it straight down ("View from above", x to the right) without cha
 motion shows the next frame where it would play. A figure without a scene is refused, as is
 `--view top-down`. A page carries `<meta name="mantra:figure">` where it is a project figure, so a
 copy traces back to its manifest, and a plotset may list `html` among its formats.
+
+**On the surface** (issue #361). A vector or point layer is drawn in a scene only lifted onto one of
+its surfaces (`Layer.graph_lift`: the surface layer's id, and for a vector layer `height_derivative`,
+what its `w` is). Each row maps its vertex's id, x, y and height (`z`), and a vector's `u`, `v` and `w`,
+`w` the height's change along `(u, v)` from the producer's own derivative: for an exploration's
+differential `g` drawn as itself, `w = g . g`. The renderer never differences the mesh for it. Every
+row is joined to its vertex by id and must repeat its x, y, height and frame to the bit, or the figure
+is refused naming the row; a displacement is not lifted (its end's height would be the surface's).
+An arrow's direction in the box is the display map's derivative at its vertex applied to `(u, v, w)`
+(each axis's extent over its domain, times its transform's derivative, signed by its reversal): the
+graph's tangent, under log, reversed and unequal axes alike. Its length is `signed_raw` times that,
+or a `direction_only` / `fixed_length` number of pixels at the page's scale where the declared camera
+draws the box, so it is foreshortened as the box is. The segment is cut by the box, then at every
+grid line, cell diagonal and triangle plane it crosses (`lift.rs`), so each piece lies in one
+triangle's vertical prism on one side of its plane; none of that depends on the camera. The vertical
+planes that make the painter's order exact separate anything in the cells' prisms, so each piece is
+painted next to its triangle: before it where it lies on the side of the plane the eye does not see,
+after it otherwise (a piece within rounding of the plane, a tangent of a plane, is on it and after
+it). Pieces beyond the grid, inside a box with declared limits, take one of the extra columns and
+rows the order gains on each side; a mark is painted after the last of its vertex's cells. The head
+is drawn on the page after the tip's piece, the shaft trimmed to its base along the projected line,
+and only where the tip is in the box. An arrow coloured by its role is inked with a halo over the
+surface's colours, as over a colour field.
+
+What the page shows of each row is its display outcome (`glyphs`, `data-id`, `data-part`): `drawn`;
+`partly_hidden` (more than half a pixel of its shaft under triangles painted after it, read by
+clipping the shaft's page segment to each later triangle, a thousandth of a pixel inside its edges);
+`hidden` (less than half a pixel uncovered, or a mark under a later triangle); `clipped` (cut by the
+box); `outside_view`, `zero_pixels`, `zero_vector`, `not_placed`; each count but `drawn` a rendered
+note per layer. A tangent of a convex surface lies under the mesh's chords, so seen from above it is
+honestly drawn hidden. `graph_lift.bias_px` declares the one way out: every glyph of the layer is
+lifted that many pixels (at the declared camera's scale) along the box's z axis, off the graph, and
+the figure says so. Seen from above (`--view top-down`) a lifted layer is its 2-D layer: an arrow is
+its `(u, v)`, and the figure says the change in height is in its table.
 
 Decisions taken for the first version: no depth buffer, so the static SVG holds no embedded raster;
 contours on the surface or a pane, several surfaces in one scene, irregular meshes and lighting are

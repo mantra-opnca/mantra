@@ -485,7 +485,7 @@ fn dash_pixels(dash: Dash, width: f64) -> Vec<f64> {
 }
 
 /// The path of a marker of `shape` centred at (x, y), and whether it is filled.
-fn marker(shape: MarkerShape, x: f64, y: f64, size: f64) -> (String, bool) {
+pub(crate) fn marker(shape: MarkerShape, x: f64, y: f64, size: f64) -> (String, bool) {
     let r = size / 2.0;
     let circle = |r: f64| {
         format!(
@@ -624,6 +624,55 @@ fn vector_ink(figure: &Figure, layer: &Layer) -> bool {
     layer.geom == Geom::Vector
         && layer.mapping.fill.is_none()
         && matches!(figure.fill, Some(ColorScale::Continuous { .. }))
+}
+
+/// How a layer lifted onto a surface is drawn in its scene, by the rules its 2-D layer is: its
+/// role's colour and mark, dashed where its rows are not qualified, an arrow inked with a halo
+/// over a surface coloured by value ([`vector_ink`]).
+fn glyph_style(
+    figure: &Figure,
+    theme: &Theme,
+    styles: &BTreeMap<String, LayerStyle>,
+    layer: &Layer,
+) -> crate::surface::GlyphStyle {
+    let style = styles.get(&layer.id).cloned().unwrap_or(LayerStyle {
+        color: theme.colors.text.clone(),
+        shape: MarkerShape::Disc,
+        dash: Dash::Solid,
+        opacity: 1.0,
+    });
+    let vector = layer.geom == Geom::Vector;
+    let inked = vector_ink(figure, layer);
+    let width = if vector {
+        theme.lines.data
+    } else {
+        theme.lines.interval
+    };
+    let dash = match layer.vector.as_ref().map(|v| &v.qualification) {
+        Some(Qualification::Qualified) | None => style.dash,
+        Some(_) => Dash::Dashed,
+    };
+    crate::surface::GlyphStyle {
+        color: if inked {
+            theme.colors.text.clone()
+        } else {
+            style.color.clone()
+        },
+        inked,
+        width,
+        dash: if vector {
+            dash_pixels(dash, width)
+        } else {
+            Vec::new()
+        },
+        opacity: style.opacity,
+        shape: if style.shape == MarkerShape::None {
+            MarkerShape::Disc
+        } else {
+            style.shape
+        },
+        size: theme.spacing.marker_size,
+    }
 }
 
 /// The halo under an inked arrow's shaft (see [`vector_ink`]).
@@ -2962,7 +3011,11 @@ pub fn layout(
     rendered.extend(unlabelled_note(&unlabelled));
     // A scene's facts (holes, cells cut by the box) depend on its data and box, never on where it
     // is placed: found before the notes' space is reserved, so each is printed.
+    // Its lifted glyphs' outcomes depend on the panel's scale: counted here to reserve their
+    // lines, and replaced by the panel's own when the scene is drawn.
+    let mut glyph_notes = 0..0;
     if let Some(scene) = &figure.scene {
+        let styles = layer_styles(figure, theme);
         let drawn = crate::surface::draw(
             figure,
             scene,
@@ -2970,9 +3023,12 @@ pub fn layout(
             &fills,
             (0.0, 0.0, width, height),
             "#000000",
+            &|layer| glyph_style(figure, theme, &styles, layer),
         )
         .map_err(|m| RenderError::Invalid(vec![m]))?;
         rendered.extend(drawn.notes);
+        glyph_notes = rendered.len()..rendered.len() + drawn.glyph_notes.len();
+        rendered.extend(drawn.glyph_notes);
     }
     let notes_preview = figure_notes(figure, &rendered);
     let note_lines = printed_notes(theme.notes, &notes_preview, ty.note, inner_w);
@@ -3181,9 +3237,12 @@ pub fn layout(
                 &fills,
                 (panel.x, panel.y, panel.w, panel.h),
                 &fallback,
+                &|layer| glyph_style(figure, theme, &styles, layer),
             )
             .map_err(|m| RenderError::Invalid(vec![m]))?;
             scenes.extend(drawn.outcomes);
+            rendered.splice(glyph_notes.clone(), drawn.glyph_notes);
+            glyphs.extend(drawn.glyphs);
             elements.push(Element::Group {
                 id: Some(format!("panel-{}", panel_slug(&panel.key))),
                 class: Some("panel scene".into()),

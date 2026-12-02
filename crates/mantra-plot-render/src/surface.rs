@@ -4,13 +4,15 @@
 //! labels. Everything a page shows is placed here; nothing is evaluated, interpolated or filled.
 
 use crate::fill::Fills;
+use crate::lift::{Lifted, Shape, Side, Tri};
 use crate::scene::{polygon, polyline, Anchor, Element, Fill, Stroke};
 use crate::text;
-use mantra_plot_spec::theme::Theme;
+use mantra_plot_spec::theme::{MarkerShape, Theme};
 use mantra_plot_spec::{
-    DataTable, Figure, Geom, Layer, OutOfRange, Projection, Scale, Scene3d, SceneOutcome, Shading,
-    Transform, UNDERSIDE_SHADE,
+    DataTable, Figure, Geom, GlyphDisplay, GlyphOutcome, Layer, OutOfRange, Projection, Scale,
+    Scene3d, SceneOutcome, Shading, Transform, UNDERSIDE_SHADE,
 };
+use std::collections::BTreeMap;
 
 pub(crate) type V3 = [f64; 3];
 
@@ -399,6 +401,69 @@ pub(crate) struct Drawn {
     pub elements: Vec<Element>,
     pub outcomes: Vec<SceneOutcome>,
     pub notes: Vec<String>,
+    /// Every row of every layer lifted onto a surface, with what the page shows of it.
+    pub glyphs: Vec<GlyphOutcome>,
+    /// Those outcomes' counts in words, per layer: they depend on the page's scale.
+    pub glyph_notes: Vec<String>,
+}
+
+/// How a lifted layer is drawn, from the layout's styles: its colour, whether it is inked with a
+/// halo (an arrow over a surface coloured by value, issue #363), its stroke, and its mark.
+pub(crate) struct GlyphStyle {
+    pub color: String,
+    pub inked: bool,
+    pub width: f64,
+    pub dash: Vec<f64>,
+    pub opacity: f64,
+    pub shape: MarkerShape,
+    pub size: f64,
+}
+
+/// A thing painted in a scene, in order, as its page shows it: what a lifted glyph's coverage is
+/// read from.
+enum Painted {
+    Triangle(Vec<(f64, f64)>),
+    Piece {
+        glyph: usize,
+        a: (f64, f64),
+        b: (f64, f64),
+    },
+    Mark {
+        glyph: usize,
+        at: (f64, f64),
+    },
+}
+
+/// Whether `p` is strictly inside a convex polygon (either orientation).
+fn strictly_inside(p: (f64, f64), polygon: &[(f64, f64)]) -> bool {
+    let n = polygon.len();
+    if n < 3 {
+        return false;
+    }
+    let mut sign = 0.0_f64;
+    for k in 0..n {
+        let (a, b) = (polygon[k], polygon[(k + 1) % n]);
+        let length = ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt();
+        let c =
+            ((b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0)) / length.max(f64::MIN_POSITIVE);
+        if c.abs() <= crate::lift::COVER_MARGIN_PX || (sign != 0.0 && c.signum() != sign) {
+            return false;
+        }
+        sign = c.signum();
+    }
+    true
+}
+
+fn bbox(points: &[(f64, f64)]) -> (f64, f64, f64, f64) {
+    points.iter().fold(
+        (
+            f64::INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NEG_INFINITY,
+        ),
+        |(x0, y0, x1, y1), p| (x0.min(p.0), y0.min(p.1), x1.max(p.0), y1.max(p.1)),
+    )
 }
 
 /// One triangle of a cell, as it is coloured and cut to the box (both independent of the camera).
@@ -457,6 +522,8 @@ impl Cell {
 /// (indexed `[i][j]`, `None` for a hole) and its counts.
 pub(crate) struct SurfaceModel<'a> {
     pub layer: &'a Layer,
+    /// The box's half-diagonal: the unit a distance from a triangle's plane is judged in.
+    pub reach: f64,
     pub xb: Vec<f64>,
     pub yb: Vec<f64>,
     pub cells: Vec<Vec<Option<Cell>>>,
@@ -494,20 +561,6 @@ impl SurfaceModel<'_> {
             }
         }
         notes
-    }
-
-    /// The cells' order along x and y from `view`.
-    pub fn order(&self, view: &View) -> (Vec<usize>, Vec<usize>) {
-        let bounds = |b: &[f64]| -> Vec<(f64, f64)> {
-            b.windows(2)
-                .map(|w| (w[0].min(w[1]), w[0].max(w[1])))
-                .collect()
-        };
-        let eye = view.eye();
-        (
-            axis_order(&bounds(&self.xb), view.toward_eye[0], eye.map(|e| e[0])),
-            axis_order(&bounds(&self.yb), view.toward_eye[1], eye.map(|e| e[1])),
-        )
     }
 }
 
@@ -687,6 +740,7 @@ pub(crate) fn model<'a>(
         }
         surfaces.push(SurfaceModel {
             layer,
+            reach: (half[0] * half[0] + half[1] * half[1] + half[2] * half[2]).sqrt(),
             xb,
             yb,
             cells,
@@ -722,6 +776,7 @@ pub(crate) fn draw(
     fills: &Fills,
     rect: (f64, f64, f64, f64),
     fallback_color: &str,
+    style_of: &dyn Fn(&Layer) -> GlyphStyle,
 ) -> Result<Drawn, String> {
     let colors = &theme.colors;
     let ty = &theme.typography;
@@ -815,25 +870,169 @@ pub(crate) fn draw(
         children: faces,
     });
 
-    // The surfaces, in the height-field painter's order.
+    // The rows lifted onto the surfaces, decomposed where the camera does not matter; a length
+    // in pixels is the page's at the declared camera.
+    let lifted = crate::lift::decompose(figure, &model, 1.0 / page.scale);
+    let styles: Vec<GlyphStyle> = lifted.iter().map(|g| style_of(g.layer)).collect();
+    // Each arrow's shaft and head on the page: the shaft runs from where the box lets it start to
+    // the head's base, which `arrow_v1` places along the projected line.
+    let shafts: Vec<Option<ShaftOnPage>> =
+        lifted.iter().map(|g| shaft_on_page(g, &to_page)).collect();
+    let mut sequence: Vec<Painted> = Vec::new();
+
+    // The surfaces, in the height-field painter's order, each lifted piece next to its triangle.
     let mut outcomes = Vec::new();
-    for surface in &model.surfaces {
+    for (s_index, surface) in model.surfaces.iter().enumerate() {
         let layer = surface.layer;
         let mut outcome = surface.outcome.clone();
-        let (columns, rows) = surface.order(&view);
+        let (nx, ny) = (
+            surface.xb.len().saturating_sub(1),
+            surface.yb.len().saturating_sub(1),
+        );
+        let (xbounds, ybounds) = surface.extended_bounds(half);
+        let eye = view.eye();
+        let columns = axis_order(&xbounds, view.toward_eye[0], eye.map(|e| e[0]));
+        let rows = axis_order(&ybounds, view.toward_eye[1], eye.map(|e| e[1]));
+        // Where each lifted piece and mark of this surface is painted.
+        let mut pieces_at: BTreeMap<(usize, usize), Vec<(usize, usize)>> = BTreeMap::new();
+        let mut marks_at: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
+        let rank = |order: &[usize]| {
+            let mut r = vec![0; order.len()];
+            for (k, &c) in order.iter().enumerate() {
+                r[c] = k;
+            }
+            r
+        };
+        let (rank_c, rank_r) = (rank(&columns), rank(&rows));
+        for (g, glyph) in lifted.iter().enumerate() {
+            if glyph.surface != s_index || shafts[g].as_ref().is_some_and(|s| s.too_short) {
+                continue;
+            }
+            match &glyph.shape {
+                Ok(Shape::Arrow { pieces, .. }) => {
+                    for (k, piece) in pieces.iter().enumerate() {
+                        pieces_at
+                            .entry((piece.slot.column, piece.slot.row))
+                            .or_default()
+                            .push((g, k));
+                    }
+                }
+                Ok(Shape::Mark { vertex, .. }) => {
+                    // After the last of the vertex's cells the order paints.
+                    let mut last: Option<(usize, usize)> = None;
+                    for i in vertex[0].saturating_sub(1)..=vertex[0].min(nx.saturating_sub(1)) {
+                        for j in vertex[1].saturating_sub(1)..=vertex[1].min(ny.saturating_sub(1)) {
+                            let key = (i + 1, j + 1);
+                            if last.is_none_or(|l| {
+                                (rank_c[key.0], rank_r[key.1]) > (rank_c[l.0], rank_r[l.1])
+                            }) {
+                                last = Some(key);
+                            }
+                        }
+                    }
+                    if let Some(key) = last {
+                        marks_at.entry(key).or_default().push(g);
+                    }
+                }
+                Err(_) => {}
+            }
+        }
         let mut children = Vec::new();
-        for &i in &columns {
-            for &j in &rows {
-                let Some(cell) = &surface.cells[i][j] else {
+        let emit_pieces = |children: &mut Vec<Element>,
+                           sequence: &mut Vec<Painted>,
+                           key: (usize, usize),
+                           keep: &dyn Fn(Option<Tri>, Side) -> bool| {
+            let Some(list) = pieces_at.get(&key) else {
+                return;
+            };
+            for &(g, k) in list {
+                let Ok(Shape::Arrow { pieces, .. }) = &lifted[g].shape else {
                     continue;
                 };
+                let piece = &pieces[k];
+                if !keep(piece.slot.tri, piece.slot.side) {
+                    continue;
+                }
+                let (a, b) = (to_page(piece.a), to_page(piece.b));
+                sequence.push(Painted::Piece { glyph: g, a, b });
+                let (shaft, style) = (
+                    shafts[g].as_ref().expect("an arrow has a shaft"),
+                    &styles[g],
+                );
+                if let Some((p, q)) = shaft.trim(a, b) {
+                    let data = glyph_data(&lifted[g], "shaft", Some(k));
+                    if style.inked {
+                        children.push(Element::Path {
+                            d: polyline(&[p, q]),
+                            fill: None,
+                            stroke: Some(Stroke {
+                                opacity: 0.85,
+                                ..Stroke::solid(&colors.panel, style.width + 2.4)
+                            }),
+                            data: vec![("halo".into(), "true".into())],
+                        });
+                    }
+                    children.push(Element::Path {
+                        d: polyline(&[p, q]),
+                        fill: None,
+                        stroke: Some(Stroke {
+                            dash: style.dash.clone(),
+                            opacity: style.opacity,
+                            ..Stroke::solid(&style.color, style.width)
+                        }),
+                        data,
+                    });
+                }
+                if k + 1 == pieces.len() {
+                    if let Some(head) = &shaft.head {
+                        children.push(Element::Path {
+                            d: polygon(head),
+                            fill: Some(Fill {
+                                color: style.color.clone(),
+                                opacity: style.opacity,
+                            }),
+                            stroke: style.inked.then(|| Stroke {
+                                opacity: 0.85,
+                                ..Stroke::solid(&colors.panel, 1.2)
+                            }),
+                            data: glyph_data(&lifted[g], "head", None),
+                        });
+                    }
+                }
+            }
+        };
+        for &c in &columns {
+            for &r in &rows {
+                let real = (1..=nx).contains(&c) && (1..=ny).contains(&r);
+                let cell = if real {
+                    surface.cells[c - 1][r - 1].as_ref()
+                } else {
+                    None
+                };
+                let Some(cell) = cell else {
+                    // A hole, or the box beyond the grid: its pieces, in their place.
+                    emit_pieces(&mut children, &mut sequence, (c, r), &|_, _| true);
+                    continue;
+                };
+                let (i, j) = (cell.i, cell.j);
                 for (name, triangle) in cell.painted(&view) {
+                    let tri = if name == "lower" {
+                        Tri::Lower
+                    } else {
+                        Tri::Upper
+                    };
                     let Some(triangle) = triangle else {
+                        emit_pieces(&mut children, &mut sequence, (c, r), &|t, _| t == Some(tri));
                         continue;
                     };
+                    let top = triangle.top_seen(&view);
+                    // A piece on the side of the plane the eye does not see goes under it.
+                    let hidden_side = if top { Side::Below } else { Side::Above };
+                    emit_pieces(&mut children, &mut sequence, (c, r), &|t, side| {
+                        t == Some(tri) && side == hidden_side
+                    });
                     let points: Vec<(f64, f64)> =
                         triangle.piece.iter().map(|p| to_page(*p)).collect();
-                    let top = triangle.top_seen(&view);
                     let colour = if top {
                         &triangle.colour
                     } else {
@@ -853,7 +1052,13 @@ pub(crate) fn draw(
                         stroke: Some(Stroke::solid(colour, 0.5)),
                         data,
                     });
+                    sequence.push(Painted::Triangle(points));
+                    emit_pieces(&mut children, &mut sequence, (c, r), &|t, side| {
+                        t == Some(tri) && side != hidden_side
+                    });
                 }
+                // Pieces over the cell's footprint with no triangle of their own.
+                emit_pieces(&mut children, &mut sequence, (c, r), &|t, _| t.is_none());
                 if scene.mesh_lines && !cell.cut {
                     let [p00, p10, p11, p01] = cell.quad;
                     children.push(Element::Path {
@@ -864,6 +1069,27 @@ pub(crate) fn draw(
                             ..Stroke::solid(&colors.axis, 0.4)
                         }),
                         data: vec![("mesh".into(), format!("{i},{j}"))],
+                    });
+                }
+                for &g in marks_at.get(&(c, r)).into_iter().flatten() {
+                    let Ok(Shape::Mark { at, .. }) = &lifted[g].shape else {
+                        continue;
+                    };
+                    let p = to_page(*at);
+                    sequence.push(Painted::Mark { glyph: g, at: p });
+                    let style = &styles[g];
+                    let (d, filled) = crate::layout::marker(style.shape, p.0, p.1, style.size);
+                    children.push(Element::Path {
+                        d,
+                        fill: filled.then(|| Fill {
+                            color: style.color.clone(),
+                            opacity: style.opacity,
+                        }),
+                        stroke: (!filled).then(|| Stroke {
+                            opacity: style.opacity,
+                            ..Stroke::solid(&style.color, style.width)
+                        }),
+                        data: glyph_data(&lifted[g], "mark", None),
                     });
                 }
             }
@@ -892,6 +1118,7 @@ pub(crate) fn draw(
         });
         outcomes.push(outcome);
     }
+    let (glyphs, glyph_notes) = glyph_outcomes(&lifted, &shafts, &sequence);
 
     // The axes, each on an edge of the box's outline on the page (an edge between a face toward
     // the eye and a face away from it), so no axis line or label crosses the surface: x and y on
@@ -1033,5 +1260,235 @@ pub(crate) fn draw(
         elements,
         outcomes,
         notes,
+        glyphs,
+        glyph_notes,
     })
+}
+
+/// An arrow on the page: where its shaft may be stroked along the projected line (from its
+/// first piece's start to the head's base), its head, and whether it is too short to draw.
+pub(crate) struct ShaftOnPage {
+    start: (f64, f64),
+    direction: (f64, f64),
+    /// The shaft's extent along `direction` from `start`, in pixels; absent with no shaft.
+    reach: Option<f64>,
+    head: Option<[(f64, f64); 3]>,
+    too_short: bool,
+}
+
+impl ShaftOnPage {
+    /// The part of a piece's page segment the shaft strokes.
+    fn trim(&self, a: (f64, f64), b: (f64, f64)) -> Option<((f64, f64), (f64, f64))> {
+        let reach = self.reach?;
+        let along = |p: (f64, f64)| {
+            (p.0 - self.start.0) * self.direction.0 + (p.1 - self.start.1) * self.direction.1
+        };
+        let (sa, sb) = (along(a), along(b));
+        if sb <= sa {
+            return None;
+        }
+        let hi = sb.min(reach);
+        if hi <= sa {
+            return None;
+        }
+        let t = (hi - sa) / (sb - sa);
+        Some((a, (a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1))))
+    }
+}
+
+fn shaft_on_page(glyph: &Lifted, to_page: &dyn Fn(V3) -> (f64, f64)) -> Option<ShaftOnPage> {
+    let Ok(Shape::Arrow {
+        pieces,
+        tip,
+        tip_inside,
+        headed,
+        head_px,
+        ..
+    }) = &glyph.shape
+    else {
+        return None;
+    };
+    let start = to_page(pieces.first()?.a);
+    let end = to_page(if *tip_inside { *tip } else { pieces.last()?.b });
+    let (dx, dy) = (end.0 - start.0, end.1 - start.1);
+    let length = (dx * dx + dy * dy).sqrt();
+    if !(length.is_finite() && length >= crate::arrow::SHORTEST_DRAWN) {
+        return Some(ShaftOnPage {
+            start,
+            direction: (0.0, 0.0),
+            reach: None,
+            head: None,
+            too_short: true,
+        });
+    }
+    let arrow = crate::arrow::arrow_v1(start, end, *head_px, *headed && *tip_inside);
+    Some(ShaftOnPage {
+        start,
+        direction: (dx / length, dy / length),
+        reach: arrow
+            .shaft
+            .map(|[_, b]| ((b.0 - start.0).powi(2) + (b.1 - start.1).powi(2)).sqrt()),
+        head: arrow.head,
+        too_short: false,
+    })
+}
+
+fn glyph_data(glyph: &Lifted, part: &str, piece: Option<usize>) -> Vec<(String, String)> {
+    let mut data = vec![
+        ("glyph".into(), glyph.layer.id.clone()),
+        ("row".into(), glyph.row.to_string()),
+    ];
+    if let Some(id) = &glyph.id {
+        data.push(("id".into(), id.clone()));
+    }
+    data.push(("part".into(), part.into()));
+    if let Some(k) = piece {
+        data.push(("piece".into(), k.to_string()));
+    }
+    data
+}
+
+/// What the page shows of each lifted row: its shaft's (or mark's) coverage by the triangles
+/// painted after it, and the counts per layer in words.
+fn glyph_outcomes(
+    lifted: &[Lifted],
+    shafts: &[Option<ShaftOnPage>],
+    sequence: &[Painted],
+) -> (Vec<GlyphOutcome>, Vec<String>) {
+    // Each piece's covered length and full length, and each mark's cover, by glyph.
+    let mut length = vec![0.0; lifted.len()];
+    let mut hidden = vec![0.0; lifted.len()];
+    let mut mark_hidden = vec![false; lifted.len()];
+    /// A painted triangle: its place in the sequence, its page points and their bounding box.
+    struct Later<'p> {
+        at: usize,
+        points: &'p [(f64, f64)],
+        bounds: (f64, f64, f64, f64),
+    }
+    let triangles: Vec<Later> = sequence
+        .iter()
+        .enumerate()
+        .filter_map(|(k, p)| match p {
+            Painted::Triangle(points) => Some(Later {
+                at: k,
+                points,
+                bounds: bbox(points),
+            }),
+            _ => None,
+        })
+        .collect();
+    let later = |k: usize| {
+        let from = triangles.partition_point(|t| t.at <= k);
+        &triangles[from..]
+    };
+    for (k, painted) in sequence.iter().enumerate() {
+        match painted {
+            Painted::Piece { glyph, a, b } => {
+                let l = ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt();
+                length[*glyph] += l;
+                let (x0, y0, x1, y1) = bbox(&[*a, *b]);
+                let ranges: Vec<(f64, f64)> = later(k)
+                    .iter()
+                    .filter(|t| {
+                        let bb = t.bounds;
+                        !(bb.2 < x0 || bb.0 > x1 || bb.3 < y0 || bb.1 > y1)
+                    })
+                    .filter_map(|t| crate::lift::inside_convex(*a, *b, t.points))
+                    .collect();
+                hidden[*glyph] += l * crate::lift::covered(ranges);
+            }
+            Painted::Mark { glyph, at } => {
+                mark_hidden[*glyph] = later(k).iter().any(|t| {
+                    let bb = t.bounds;
+                    at.0 >= bb.0
+                        && at.0 <= bb.2
+                        && at.1 >= bb.1
+                        && at.1 <= bb.3
+                        && strictly_inside(*at, t.points)
+                });
+            }
+            Painted::Triangle(_) => {}
+        }
+    }
+    let mut out = Vec::new();
+    let mut counts: BTreeMap<(&str, GlyphDisplay), usize> = BTreeMap::new();
+    let mut totals: BTreeMap<&str, (String, usize, bool)> = BTreeMap::new();
+    for (g, glyph) in lifted.iter().enumerate() {
+        let outcome = match &glyph.shape {
+            Err(outcome) => *outcome,
+            Ok(Shape::Mark { .. }) => {
+                if mark_hidden[g] {
+                    GlyphDisplay::Hidden
+                } else {
+                    GlyphDisplay::Drawn
+                }
+            }
+            Ok(Shape::Arrow { clipped, .. }) => {
+                if shafts[g].as_ref().is_some_and(|s| s.too_short) {
+                    GlyphDisplay::ZeroPixels
+                } else if length[g] - hidden[g] < crate::lift::HIDDEN_PX {
+                    GlyphDisplay::Hidden
+                } else if hidden[g] > crate::lift::HIDDEN_PX {
+                    GlyphDisplay::PartlyHidden
+                } else if *clipped {
+                    GlyphDisplay::Clipped
+                } else {
+                    GlyphDisplay::Drawn
+                }
+            }
+        };
+        let layer = glyph.layer.id.as_str();
+        *counts.entry((layer, outcome)).or_default() += 1;
+        let entry = totals.entry(layer).or_insert((
+            glyph.layer.name.clone(),
+            0,
+            glyph.layer.geom == Geom::Point,
+        ));
+        entry.1 += 1;
+        out.push(GlyphOutcome {
+            layer: glyph.layer.id.clone(),
+            panel: None,
+            row: glyph.row,
+            id: glyph.id.clone(),
+            outcome,
+        });
+    }
+    let mut notes = Vec::new();
+    // A declared bias is said once per layer: its glyphs are off the graph by that much.
+    let mut biased: Vec<&str> = Vec::new();
+    for glyph in lifted {
+        if let Some(bias) = glyph.layer.graph_lift.as_ref().and_then(|l| l.bias_px) {
+            if !biased.contains(&glyph.layer.id.as_str()) {
+                biased.push(&glyph.layer.id);
+                notes.push(format!(
+                    "{}: drawn {} px above the surface along its height axis, as declared: off the graph by that much",
+                    glyph.layer.name,
+                    crate::scene::num(bias)
+                ));
+            }
+        }
+    }
+    for (layer, (name, total, marks)) in &totals {
+        let what = if *marks { "marks" } else { "vectors" };
+        for (outcome, words) in [
+            (GlyphDisplay::Hidden, "hidden behind the surface"),
+            (
+                GlyphDisplay::PartlyHidden,
+                "partly hidden behind the surface",
+            ),
+            (GlyphDisplay::Clipped, "cut by the box"),
+            (GlyphDisplay::OutsideView, "outside the box"),
+            (GlyphDisplay::ZeroPixels, "too short to draw"),
+            (
+                GlyphDisplay::ZeroVector,
+                "exactly zero, with no direction to draw",
+            ),
+            (GlyphDisplay::NotPlaced, "not placed by the scales"),
+        ] {
+            if let Some(n) = counts.get(&(*layer, outcome)) {
+                notes.push(format!("{name}: {n} of {total} {what} {words}"));
+            }
+        }
+    }
+    (out, notes)
 }

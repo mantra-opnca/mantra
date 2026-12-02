@@ -11,6 +11,7 @@ mod arrow;
 mod fill;
 mod html;
 mod layout;
+mod lift;
 pub mod raster;
 pub mod scene;
 mod surface;
