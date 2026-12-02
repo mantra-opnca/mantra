@@ -15,6 +15,7 @@ mantra-explore = { path = "../mantra-explore" }
 mantra-fit = { path = "../mantra-fit" }
 mantra-geometry = { path = "../mantra-geometry" }
 mantra-information = { path = "../mantra-information" }
+mantra-model = { path = "../mantra-model" }
 mantra-plot-spec = { path = "../mantra-plot-spec" }
 mantra-predictive-check = { path = "../mantra-predictive-check" }
 mantra-project = { path = "../mantra-project" }
@@ -26,6 +27,5 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-mantra-model = { path = "../mantra-model" }
 mantra-plot-spec = { path = "../mantra-plot-spec" }
 mantra-plot-render = { path = "../mantra-plot-render" }
