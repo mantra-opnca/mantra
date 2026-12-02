@@ -390,6 +390,12 @@ pub enum SummarySpec {
     /// per-cell point, failure and evaluated counts with the minimum and mean objective. Any
     /// box design (grid, Sobol', Saltelli); a radial design has no box.
     Projections { evaluand: String, bins: usize },
+    /// Keeps the exact chart gradient of the objective at every point of a tensor grid (issue
+    /// #363), restricted to the scanned axes, for drawing over the grid's own surface: the same
+    /// gradient `gradient_activity` reads, with no statistic formed from it. Requires a
+    /// `tensor_grid` design; the one summary a frame axis takes. A point whose gradient fails
+    /// keeps its row and its reason.
+    GridDifferential { evaluand: String },
 }
 
 impl SummarySpec {
@@ -399,7 +405,8 @@ impl SummarySpec {
             | Self::SobolIndices { evaluand, .. }
             | Self::GradientActivity { evaluand }
             | Self::FisherRadialAudit { evaluand }
-            | Self::Projections { evaluand, .. } => evaluand,
+            | Self::Projections { evaluand, .. }
+            | Self::GridDifferential { evaluand } => evaluand,
         }
     }
 }
@@ -594,9 +601,10 @@ impl ExplorationRequest {
                     SummarySpec::ProfileConfidenceSet { .. }
                         | SummarySpec::GradientActivity { .. }
                         | SummarySpec::FisherRadialAudit { .. }
+                        | SummarySpec::GridDifferential { .. }
                 ) {
                     return Err(
-                        "profile_confidence_set, gradient_activity and fisher_radial_audit are defined for the negative log likelihood evaluand only"
+                        "profile_confidence_set, gradient_activity, grid_differential and fisher_radial_audit are defined for the negative log likelihood evaluand only"
                             .into(),
                     );
                 }
@@ -647,9 +655,13 @@ impl ExplorationRequest {
                             frame.coordinate
                         ));
                     }
-                    if !self.summaries.is_empty() {
+                    if self
+                        .summaries
+                        .iter()
+                        .any(|s| !matches!(s, SummarySpec::GridDifferential { .. }))
+                    {
                         return Err(
-                            "a frame axis repeats the grid for drawing; its summaries are not defined over frames: request none".into(),
+                            "a frame axis repeats the grid for drawing; its summaries are not defined over frames: request none, or grid_differential".into(),
                         );
                     }
                 }
@@ -783,6 +795,11 @@ impl ExplorationRequest {
                 SummarySpec::FisherRadialAudit { .. } => {
                     if !radial {
                         return Err("fisher_radial_audit requires a fisher_radial design".into());
+                    }
+                }
+                SummarySpec::GridDifferential { .. } => {
+                    if !matches!(self.design, DesignSpec::TensorGrid { .. }) {
+                        return Err("grid_differential requires a tensor_grid design".into());
                     }
                 }
                 SummarySpec::GradientActivity { .. } => {

@@ -1166,6 +1166,70 @@
             "pairs"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "What a `grid_differential` summary kept (issue #363): each point's gradient is its\n`axis_gradient` in the point table, over `coordinates`; this says what it is and counts the\npoints that have none.",
+          "properties": {
+            "coordinates": {
+              "description": "The scanned axes the gradient is restricted to, in the point table's order (a frame\ncoordinate is not among them).",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "evaluand": {
+              "type": "string"
+            },
+            "gradient": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "grid_differential",
+              "type": "string"
+            },
+            "points_failed": {
+              "description": "Points whose evaluation failed: no value, so no gradient was asked for.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "points_gradient_failed": {
+              "description": "Points with an objective value whose gradient failed; each keeps its reason.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "points_not_converged": {
+              "default": 0,
+              "description": "Profiled surfaces only: points whose nuisance optimization did not converge. Their\ngradient is kept but is not the profile's (the envelope theorem does not apply there).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "points_total": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "points_with_gradient": {
+              "description": "Points with an objective value and a gradient.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "evaluand",
+            "gradient",
+            "coordinates",
+            "points_total",
+            "points_with_gradient",
+            "points_gradient_failed",
+            "points_failed"
+          ],
+          "type": "object"
         }
       ]
     }

@@ -130,13 +130,13 @@ definition. Evidence and its limits: [`validation/explore/README.md`](../validat
 * **Failures.** Objective indices use complete rows only and say so (`rows_complete`/`rows_total`);
   the indicator `1[evaluation failed]` has its own indices over all rows. A selection-conditioned index
   is never presented as an unconditional one.
-* **Gradient activity** (`gradient_activity`, `scrambled_sobol` design, `held_at_anchor`): `C =
+* **Gradient activity** (`gradient_activity`, `scrambled_sobol` design, any nuisance treatment): `C =
   mean(g g^T)` over the scanned axes with eigenpairs and the DGSM bound on `ST_i`. Gradients are the
   exact implicit-adjoint chart gradient (`population_laplace_nll_implicit_adjoint_gradient_cached`),
   cross-checked against central finite differences in `validation/explore/sensitivity.md`; it rejects
   `population_mixture` plans through the adjoint itself. A point whose gradient fails stays in the
-  table with `gradient_failure` and is counted, not dropped. A profiled surface is rejected: its
-  gradient is an envelope quantity that is not computed.
+  table with `gradient_failure` and is counted, not dropped. On a profiled surface it is the envelope
+  gradient (see "Follow-ups" below).
 
 ## Stage 4 decisions (implemented)
 
@@ -284,3 +284,19 @@ the choice of the complement's basis, because the constraint set does not.
   attaches `profile_probes` to the report (`mantra_api::geometry_probes`). `mantra-geometry` cannot
   call it itself (explore depends on geometry through `mantra-fit`), so plain `analyze_geometry`
   refuses a request that asks for profile probes. Evidence: `validation/weak_direction_probes/`.
+
+## Grid differentials (issue #363)
+
+* `grid_differential` (`tensor_grid` design, a negative log likelihood evaluand) keeps the same exact chart
+  gradient `gradient_activity` reads at every point of the grid, restricted to the scanned axes, and forms no
+  statistic from it: each point's `axis_gradient` is in the point table, and the summary says what the gradient
+  is and counts the points with one, the points whose gradient failed (each keeps `gradient_failure`), the
+  points whose evaluation failed and, on a profiled surface, the points whose profile did not converge (kept:
+  their gradient is not the profile's, and a plot marks them unqualified).
+* It is the one summary a frame axis takes: each point's gradient is read at its own frame value, and the
+  frame coordinate's component is not kept. Without the summary no gradient is computed and the point table
+  is byte-identical.
+* `mantra plot vectors --from gradients` reads it as `gradient_activity`'s, and `mantra plot slice --vectors`
+  draws it over the grid's own tiles or contour view, each arrow joined to its grid point by point id
+  (`docs/plotting.md`).
+

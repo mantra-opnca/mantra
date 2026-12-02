@@ -884,14 +884,17 @@ pub fn explore_surface_with(
         }
     };
     let total = planned.len();
-    let want_gradient = request
-        .summaries
-        .iter()
-        .any(|s| matches!(s, SummarySpec::GradientActivity { .. }));
+    let want_gradient = request.summaries.iter().any(|s| {
+        matches!(
+            s,
+            SummarySpec::GradientActivity { .. } | SummarySpec::GridDifferential { .. }
+        )
+    });
     if want_gradient && ctx.gradient.is_none() {
         return Err(
-            "gradient_activity needs a surface that provides a gradient; the adjoint chart \
-             gradient exists only for a plan without occasion/period or group random-effect levels"
+            "gradient_activity and grid_differential need a surface that provides a gradient; the \
+             adjoint chart gradient exists only for a plan without occasion/period or group \
+             random-effect levels"
                 .into(),
         );
     }
@@ -1368,6 +1371,18 @@ pub fn explore_surface_with(
                     ctx.gradient_objective.as_deref(),
                 )?));
             }
+            SummarySpec::GridDifferential { evaluand } => {
+                // A frame coordinate is stepped, not scanned: the gradient is kept over the
+                // scanned axes, as the point table writes it.
+                let scanned = &axes[usize::from(framed)..];
+                summaries.push(SummaryResult::GridDifferential(grid_differential(
+                    evaluand,
+                    scanned,
+                    &points,
+                    profile.is_some(),
+                    ctx.gradient_objective.as_deref(),
+                )));
+            }
             SummarySpec::Projections { evaluand, bins } => {
                 summaries.push(SummaryResult::Projections(crate::projections::projections(
                     evaluand,
@@ -1420,6 +1435,9 @@ pub fn explore_surface_with(
         for point in points.iter_mut().filter(|p| p.frame_index.is_none()) {
             point.frame_index = Some(point.grid_index.remove(0));
             point.axis_values.remove(0);
+            if let Some(g) = point.axis_gradient.as_mut() {
+                g.remove(0);
+            }
         }
         Some(axes.remove(0))
     } else {
@@ -1573,6 +1591,69 @@ fn sobol_indices(
     }
 }
 
+/// What the retained gradient is, in words: the objective it differentiates and where;
+/// `unconverged` says, on a profiled surface, what the summary does with a point whose nuisance
+/// optimization did not converge.
+fn gradient_description(objective: Option<&str>, profiled: bool, unconverged: &str) -> String {
+    match (objective, profiled) {
+        (None, true) => format!(
+            "axis components of the exact implicit-adjoint chart gradient of the observed \
+             LaplaceContinuous objective at each point's profiled nuisance optimum: by the \
+             envelope theorem the gradient of the profile ({unconverged})"
+        ),
+        (None, false) => "exact implicit-adjoint chart gradient of the observed LaplaceContinuous \
+         objective at held-at-anchor nuisance coordinates, restricted to the scanned axes"
+            .to_string(),
+        (Some(name), true) => format!(
+            "axis components of the exact chart gradient of the observed {name} objective \
+             (the implicit closure through the adaptive node map) at each point's profiled \
+             nuisance optimum: by the envelope theorem the gradient of the profile \
+             ({unconverged})"
+        ),
+        (Some(name), false) => format!(
+            "exact chart gradient of the observed {name} objective (the implicit closure \
+             through the adaptive node map) at held-at-anchor nuisance coordinates, \
+             restricted to the scanned axes"
+        ),
+    }
+}
+
+/// The `grid_differential` summary: what each point's retained gradient is, and the counts of
+/// the points that have none.
+fn grid_differential(
+    evaluand: &str,
+    scanned: &[ResolvedAxis],
+    points: &[PointRecord],
+    profiled: bool,
+    objective: Option<&str>,
+) -> GridDifferentialResult {
+    let failed = |p: &&PointRecord| p.status == PointStatus::EvaluationFailed || p.value.is_none();
+    GridDifferentialResult {
+        evaluand: evaluand.into(),
+        gradient: gradient_description(
+            objective,
+            profiled,
+            "a point whose nuisance optimization did not converge keeps its gradient, which is \
+             not the profile's",
+        ),
+        coordinates: scanned.iter().map(|a| a.coordinate.clone()).collect(),
+        points_total: points.len(),
+        points_with_gradient: points
+            .iter()
+            .filter(|p| !failed(p) && p.axis_gradient.is_some())
+            .count(),
+        points_gradient_failed: points
+            .iter()
+            .filter(|p| !failed(p) && p.axis_gradient.is_none())
+            .count(),
+        points_failed: points.iter().filter(failed).count(),
+        points_not_converged: points
+            .iter()
+            .filter(|p| p.status == PointStatus::ProfileNotConverged)
+            .count(),
+    }
+}
+
 fn gradient_activity(
     evaluand: &str,
     axes: &[ResolvedAxis],
@@ -1617,27 +1698,11 @@ fn gradient_activity(
     Ok(GradientActivityResult {
         evaluand: evaluand.into(),
         measure: "scrambled Sobol' points, independent uniform on the chart box".into(),
-        gradient: match (objective, profiled) {
-            (None, true) => "axis components of the exact implicit-adjoint chart gradient of the observed \
-             LaplaceContinuous objective at each point's profiled nuisance optimum: by the envelope \
-             theorem the gradient of the profile (a point whose nuisance optimization did not \
-             converge is excluded)"
-                .to_string(),
-            (None, false) => "exact implicit-adjoint chart gradient of the observed LaplaceContinuous \
-             objective at held-at-anchor nuisance coordinates, restricted to the scanned axes"
-                .to_string(),
-            (Some(name), true) => format!(
-                "axis components of the exact chart gradient of the observed {name} objective \
-                 (the implicit closure through the adaptive node map) at each point's profiled \
-                 nuisance optimum: by the envelope theorem the gradient of the profile (a point \
-                 whose nuisance optimization did not converge is excluded)"
-            ),
-            (Some(name), false) => format!(
-                "exact chart gradient of the observed {name} objective (the implicit closure \
-                 through the adaptive node map) at held-at-anchor nuisance coordinates, \
-                 restricted to the scanned axes"
-            ),
-        },
+        gradient: gradient_description(
+            objective,
+            profiled,
+            "a point whose nuisance optimization did not converge is excluded",
+        ),
         points_not_converged: not_converged,
         coordinates: axes.iter().map(|a| a.coordinate.clone()).collect(),
         points_total: points.len(),
@@ -1654,10 +1719,7 @@ fn gradient_activity(
             .map(|i| (0..d).map(|j| c[(i, j)]).collect())
             .collect(),
         eigenvalues: order.iter().map(|&k| eig.values[k]).collect(),
-        eigenvectors: order
-            .iter()
-            .map(|&k| eig.vectors[k].clone())
-            .collect(),
+        eigenvectors: order.iter().map(|&k| eig.vectors[k].clone()).collect(),
         dgsm: axes
             .iter()
             .enumerate()

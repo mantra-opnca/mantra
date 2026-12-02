@@ -2867,6 +2867,24 @@
             "bins"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Keeps the exact chart gradient of the objective at every point of a tensor grid (issue\n#363), restricted to the scanned axes, for drawing over the grid's own surface: the same\ngradient `gradient_activity` reads, with no statistic formed from it. Requires a\n`tensor_grid` design; the one summary a frame axis takes. A point whose gradient fails\nkeeps its row and its reason.",
+          "properties": {
+            "evaluand": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "grid_differential",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "evaluand"
+          ],
+          "type": "object"
         }
       ]
     },

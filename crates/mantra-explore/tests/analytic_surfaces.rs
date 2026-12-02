@@ -1251,3 +1251,222 @@ fn a_frame_coordinate_is_refused_where_it_is_ambiguous_or_scanned() {
         .unwrap_err()
         .starts_with("frame coordinate \"w\" is not a model chart coordinate"));
 }
+
+// The correlated quadratic plus an x-z coupling, so a gradient read at the wrong frame value of z
+// (or with z's component left in) would miss: df/dx = 2x + 1.8y + 0.7z, df/dy = 1.8x + 2y.
+fn coupled(c: &[f64]) -> Result<f64, String> {
+    if c[0] < -0.9 && c[1] < -0.9 {
+        return Err("objective fails in the corner".into());
+    }
+    Ok(quad(c)? + 0.7 * c[0] * c[2])
+}
+
+fn coupled_gradient(c: &[f64]) -> Result<Vec<f64>, String> {
+    if c[0] > 0.9 && c[1] > 0.9 {
+        return Err("gradient fails in the corner".into());
+    }
+    let mut g = quad_gradient(c)?;
+    g[0] += 0.7 * c[2];
+    g[2] += 0.7 * c[0];
+    Ok(g)
+}
+
+fn run_with_gradient(
+    request: &ExplorationRequest,
+    threads: Option<usize>,
+) -> Result<Exploration, String> {
+    let natural = |c: &[f64]| Ok(c.to_vec());
+    let ctx = SurfaceContext {
+        anchor_kind: "model".into(),
+        coordinate_labels: vec!["x".into(), "y".into(), "z".into()],
+        natural_parameter_names: vec!["x".into(), "y".into(), "z".into()],
+        anchor: vec![0.0, 0.0, 0.25],
+        charts: vec!["identity".into(); 3],
+        evaluand_description: "analytic".into(),
+        gradient_objective: None,
+        random_effect_treatment: "none".into(),
+        objective: &coupled,
+        blocks: None,
+        natural: &natural,
+        gradient: Some(&coupled_gradient),
+        metric: None,
+        metric_description: String::new(),
+    };
+    explore_surface_with(
+        request,
+        &ctx,
+        lineage(),
+        &ExploreOptions {
+            threads,
+            ..ExploreOptions::default()
+        },
+    )
+}
+
+fn differential() -> Vec<SummarySpec> {
+    vec![SummarySpec::GridDifferential {
+        evaluand: "nll".into(),
+    }]
+}
+
+/// The closed-form differential on the scanned axes at a point held at `z`.
+fn closed_form(x: f64, y: f64, z: f64) -> [f64; 2] {
+    [2.0 * x + 1.8 * y + 0.7 * z, 1.8 * x + 2.0 * y]
+}
+
+#[test]
+fn a_grid_differential_keeps_the_exact_gradient_at_every_grid_point() {
+    // Unframed: z held at the anchor's 0.25.
+    let mut req = framed(vec![1.0]);
+    req.design = DesignSpec::TensorGrid {
+        points_per_axis: 3,
+        max_candidates: 1000,
+        frame: None,
+    };
+    req.summaries = differential();
+    let out = run_with_gradient(&req, None).unwrap();
+    let mut seen = (0, 0, 0);
+    for p in &out.points {
+        let (x, y) = (p.axis_values[0], p.axis_values[1]);
+        match (&p.axis_gradient, &p.gradient_failure, p.value) {
+            (Some(g), None, Some(_)) => {
+                assert_eq!(g.len(), 2, "the gradient is over the scanned axes");
+                let want = closed_form(x, y, 0.25);
+                for k in 0..2 {
+                    assert!((g[k] - want[k]).abs() <= 1e-15 * (1.0 + want[k].abs()));
+                }
+                seen.0 += 1;
+            }
+            (None, Some(reason), Some(_)) => {
+                assert!(x > 0.9 && y > 0.9);
+                assert_eq!(reason, "gradient fails in the corner");
+                seen.1 += 1;
+            }
+            (None, None, None) => {
+                assert!(x < -0.9 && y < -0.9);
+                assert_eq!(p.status, PointStatus::EvaluationFailed);
+                seen.2 += 1;
+            }
+            other => panic!("point {}: {other:?}", p.point_id),
+        }
+    }
+    assert_eq!(seen, (7, 1, 1));
+    let [SummaryResult::GridDifferential(summary)] = out.report.summaries.as_slice() else {
+        panic!("{:?}", out.report.summaries);
+    };
+    assert_eq!(summary.coordinates, ["x", "y"]);
+    assert_eq!(
+        (
+            summary.points_total,
+            summary.points_with_gradient,
+            summary.points_gradient_failed,
+            summary.points_failed,
+            summary.points_not_converged
+        ),
+        (9, 7, 1, 1, 0)
+    );
+    assert!(summary.gradient.contains("held-at-anchor"));
+
+    // The same grid without the summary keeps no gradient: its table is unchanged by the option.
+    req.summaries = vec![];
+    let plain = run_with_gradient(&req, None).unwrap();
+    assert!(plain
+        .points
+        .iter()
+        .all(|p| p.axis_gradient.is_none() && p.gradient_failure.is_none()));
+    let text = serde_json::to_string(&plain.points).unwrap();
+    assert!(!text.contains("axis_gradient") && !text.contains("gradient_failure"));
+}
+
+#[test]
+fn a_framed_grid_differential_is_read_at_each_frame_and_keeps_the_scanned_axes_only() {
+    let values = vec![2.0, -1.0, 0.5];
+    let mut req = framed(values.clone());
+    req.summaries = differential();
+    let one = run_with_gradient(&req, Some(1)).unwrap();
+    for p in one.points.iter().filter(|p| p.axis_gradient.is_some()) {
+        let g = p.axis_gradient.as_ref().unwrap();
+        assert_eq!(g.len(), 2, "the frame coordinate's component is not kept");
+        let z = values[p.frame_index.unwrap()];
+        let want = closed_form(p.axis_values[0], p.axis_values[1], z);
+        for k in 0..2 {
+            assert!((g[k] - want[k]).abs() <= 1e-15 * (1.0 + want[k].abs()));
+        }
+    }
+    let [SummaryResult::GridDifferential(summary)] = one.report.summaries.as_slice() else {
+        panic!("{:?}", one.report.summaries);
+    };
+    assert_eq!(summary.coordinates, ["x", "y"]);
+    assert_eq!(
+        (summary.points_total, summary.points_with_gradient),
+        (27, 21)
+    );
+    // Thread-invariant to the bit, table and report alike.
+    for threads in [2, 8] {
+        let other = run_with_gradient(&req, Some(threads)).unwrap();
+        assert_eq!(other.points, one.points);
+        assert_eq!(
+            serde_json::to_string(&other.report).unwrap(),
+            serde_json::to_string(&one.report).unwrap()
+        );
+    }
+    // Resumed from its first ten points (already split by frame), the same table.
+    let natural = |c: &[f64]| Ok(c.to_vec());
+    let ctx = SurfaceContext {
+        anchor_kind: "model".into(),
+        coordinate_labels: vec!["x".into(), "y".into(), "z".into()],
+        natural_parameter_names: vec!["x".into(), "y".into(), "z".into()],
+        anchor: vec![0.0, 0.0, 0.25],
+        charts: vec!["identity".into(); 3],
+        evaluand_description: "analytic".into(),
+        gradient_objective: None,
+        random_effect_treatment: "none".into(),
+        objective: &coupled,
+        blocks: None,
+        natural: &natural,
+        gradient: Some(&coupled_gradient),
+        metric: None,
+        metric_description: String::new(),
+    };
+    let resumed = explore_surface_with(
+        &req,
+        &ctx,
+        lineage(),
+        &ExploreOptions {
+            threads: None,
+            resume: one.points[..10].to_vec(),
+            resume_header: Some(one.header.clone()),
+        },
+    )
+    .unwrap();
+    assert_eq!(resumed.points, one.points);
+}
+
+#[test]
+fn a_grid_differential_is_refused_off_a_tensor_grid_or_off_the_likelihood() {
+    let mut sobol = sobol_request(4, 1, 5, 1);
+    sobol.summaries = differential();
+    assert_eq!(
+        sobol.validate().unwrap_err(),
+        "grid_differential requires a tensor_grid design"
+    );
+    let mut metric = framed(vec![1.0]);
+    metric.summaries = differential();
+    assert!(metric.validate().is_ok(), "a frame takes grid_differential");
+    metric.evaluands = vec![metric_evaluand(
+        EvaluandKind::MetricLogDeterminant,
+        Some(RadialMetric::ExpectedBlockProduct),
+    )];
+    metric.summaries = vec![SummarySpec::GridDifferential {
+        evaluand: metric.evaluands[0].id.clone(),
+    }];
+    assert!(metric.validate().unwrap_err().contains("grid_differential"));
+    // Without a gradient provider, the summary is refused before any point is evaluated.
+    let mut req = framed(vec![1.0]);
+    req.summaries = differential();
+    assert!(run_with(&req, &quad, &ExploreOptions::default())
+        .unwrap_err()
+        .starts_with(
+            "gradient_activity and grid_differential need a surface that provides a gradient"
+        ));
+}

@@ -332,6 +332,31 @@ pub enum SummaryResult {
     GradientActivity(GradientActivityResult),
     FisherRadialAudit(FisherRadialAuditResult),
     Projections(ProjectionsResult),
+    GridDifferential(GridDifferentialResult),
+}
+
+/// What a `grid_differential` summary kept (issue #363): each point's gradient is its
+/// `axis_gradient` in the point table, over `coordinates`; this says what it is and counts the
+/// points that have none.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GridDifferentialResult {
+    pub evaluand: String,
+    pub gradient: String,
+    /// The scanned axes the gradient is restricted to, in the point table's order (a frame
+    /// coordinate is not among them).
+    pub coordinates: Vec<String>,
+    pub points_total: usize,
+    /// Points with an objective value and a gradient.
+    pub points_with_gradient: usize,
+    /// Points with an objective value whose gradient failed; each keeps its reason.
+    pub points_gradient_failed: usize,
+    /// Points whose evaluation failed: no value, so no gradient was asked for.
+    pub points_failed: usize,
+    /// Profiled surfaces only: points whose nuisance optimization did not converge. Their
+    /// gradient is kept but is not the profile's (the envelope theorem does not apply there).
+    #[serde(default)]
+    pub points_not_converged: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
