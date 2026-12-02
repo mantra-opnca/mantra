@@ -24,6 +24,7 @@ pub mod source;
 pub mod stat;
 pub mod timeline;
 pub mod uncertainty;
+pub mod vector_sources;
 pub mod vectors;
 pub mod vpc;
 pub mod vpc_derived;

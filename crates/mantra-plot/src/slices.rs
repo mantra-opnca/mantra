@@ -18,7 +18,7 @@ use mantra_geometry::profile_probes::ProfileProbePointStatus;
 use mantra_geometry::GeometryReport;
 
 /// An information kind as its report writes it.
-fn kind_word<K: serde::Serialize + std::fmt::Debug>(kind: &K) -> String {
+pub(crate) fn kind_word<K: serde::Serialize + std::fmt::Debug>(kind: &K) -> String {
     serde_json::to_value(kind)
         .ok()
         .and_then(|v| v.as_str().map(str::to_string))
