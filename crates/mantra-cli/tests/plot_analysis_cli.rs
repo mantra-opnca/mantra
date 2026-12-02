@@ -928,7 +928,7 @@ fn an_exploration_s_objective_and_a_decision_criterion_are_drawn_as_surfaces() {
         "frame 1",
         "--interval-ms",
         "500",
-        "--repeat",
+        "--loop",
     ]);
     assert_eq!(framed["frame"]["label"], "heavy");
     assert_eq!(framed["frame"]["poster"], "frame 1");
@@ -1002,7 +1002,7 @@ fn an_exploration_s_objective_and_a_decision_criterion_are_drawn_as_surfaces() {
             "--frame-axis",
         ),
         (
-            vec!["plot", "surface", &bundle, "--repeat"],
+            vec!["plot", "surface", &bundle, "--loop"],
             "this surface has none",
         ),
         (

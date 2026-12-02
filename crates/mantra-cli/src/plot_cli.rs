@@ -387,9 +387,9 @@ pub struct SurfaceArgs {
     /// Milliseconds each frame is shown while a viewer plays them.
     #[arg(long, default_value_t = 800)]
     interval_ms: u32,
-    /// A viewer starts again from the first frame after the last.
-    #[arg(long)]
-    repeat: bool,
+    /// A viewer starts again from the first frame after the last (the figure's `repeat`).
+    #[arg(long = "loop")]
+    looping: bool,
     /// The camera's azimuth in degrees, from +x toward +y.
     #[arg(long, default_value_t = -60.0, allow_hyphen_values = true)]
     azimuth: f64,
@@ -1779,7 +1779,7 @@ fn surface_figure(args: SurfaceArgs) -> Result<(Figure, Option<PathBuf>)> {
         },
         playback: plot::Playback {
             interval_ms: args.interval_ms,
-            repeat: args.repeat,
+            repeat: args.looping,
         },
     };
     let framed = source.frame.is_some();
@@ -1787,9 +1787,9 @@ fn surface_figure(args: SurfaceArgs) -> Result<(Figure, Option<PathBuf>)> {
         && (args.poster.is_some()
             || args.axes_domain != DomainArg::Global
             || args.color_domain != DomainArg::Global
-            || args.repeat)
+            || args.looping)
     {
-        bail!("--poster, --axes-domain, --color-domain and --repeat set a frame axis; this surface has none");
+        bail!("--poster, --axes-domain, --color-domain and --loop set a frame axis; this surface has none");
     }
     let mut figure = surface(&source.title, &source, &request).map_err(anyhow::Error::msg)?;
     let problems = figure.problems(plot_render::SUPPORTED_CAPABILITIES);
