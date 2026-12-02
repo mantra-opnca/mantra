@@ -89,6 +89,16 @@
           "const": "not_placed",
           "description": "The row has no position, component or end the scales can place.",
           "type": "string"
+        },
+        {
+          "const": "partly_hidden",
+          "description": "Drawn on a surface in a 3-D scene, and partly hidden behind it: more than half a pixel\nof its shaft lies under triangles painted after it.",
+          "type": "string"
+        },
+        {
+          "const": "hidden",
+          "description": "Drawn on a surface in a 3-D scene, and hidden behind it: less than half a pixel of its\nshaft (or none of its mark) is uncovered.",
+          "type": "string"
         }
       ]
     },

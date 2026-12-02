@@ -387,6 +387,10 @@ pub struct Mapping {
     pub u: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub v: Option<String>,
+    /// A lifted vector's change in height along `(u, v)`, on the z scale's units: the
+    /// producer's derivative, read only on a layer with a [`crate::GraphLift`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub w: Option<String>,
     /// The column holding each row's stable id in its source: what a rendering's per-row
     /// outcomes are keyed by.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -404,7 +408,7 @@ impl Mapping {
 
     /// Every mapped column name with the aesthetic it serves.
     pub fn columns(&self) -> Vec<(&'static str, &str)> {
-        let pairs: [(&'static str, &Option<String>); 18] = [
+        let pairs: [(&'static str, &Option<String>); 19] = [
             ("x", &self.x),
             ("y", &self.y),
             ("xmin", &self.xmin),
@@ -422,6 +426,7 @@ impl Mapping {
             ("frame", &self.frame),
             ("u", &self.u),
             ("v", &self.v),
+            ("w", &self.w),
             ("id", &self.id),
         ];
         pairs
@@ -570,6 +575,9 @@ pub struct Layer {
     /// What a vector layer's rows are; present exactly on a [`Geom::Vector`] layer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vector: Option<crate::VectorSemantics>,
+    /// The surface a vector or point layer is drawn on, in a 3-D scene.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub graph_lift: Option<crate::GraphLift>,
 }
 
 /// A position adjustment: how a layer's offsets were made. Never a statistic.
@@ -688,6 +696,7 @@ impl Layer {
             outline_opacity: None,
             tiled: false,
             vector: None,
+            graph_lift: None,
         }
     }
 }

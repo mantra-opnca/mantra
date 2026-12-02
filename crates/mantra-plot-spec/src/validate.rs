@@ -1,7 +1,7 @@
 //! What a figure must satisfy before anything draws it. Every problem names the field it is in.
 
 use crate::{ColumnValues, Figure, Geom, Scale, PLOT_SPEC_SCHEMA};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// One way a figure is not well formed, with the path of the field it is in.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -315,10 +315,19 @@ fn scene_problems(figure: &Figure) -> Vec<FigureProblem> {
     }
     out.extend(frame_problems(figure));
     for (l, layer) in figure.layers.iter().enumerate() {
-        if layer.geom != Geom::Surface {
+        let lifted = layer.graph_lift.is_some() && matches!(layer.geom, Geom::Vector | Geom::Point);
+        if layer.geom != Geom::Surface && !lifted {
             out.push(problem(
                 format!("layers[{l}].geom"),
-                format!("a {} layer is not drawn in a 3-D scene", layer.geom.name()),
+                format!(
+                    "a {} layer is not drawn in a 3-D scene{}",
+                    layer.geom.name(),
+                    if matches!(layer.geom, Geom::Vector | Geom::Point) {
+                        " unless it declares the surface it is lifted onto (`graph_lift`)"
+                    } else {
+                        ""
+                    }
+                ),
             ));
         }
     }
@@ -435,6 +444,178 @@ fn scene_problems(figure: &Figure) -> Vec<FigureProblem> {
                     scene.max_cells
                 ),
             ));
+        }
+    }
+    out
+}
+
+/// What a layer lifted onto a surface's graph must agree on (issue #361): it is a vector or point
+/// layer of a scene, names a surface layer, maps what the lift reads, and every row sits exactly
+/// on a vertex of that surface, by id, at its x, y, height and frame. A row that does not is
+/// refused by name: a glyph is never moved onto the mesh, nor drawn at a height of its own.
+fn graph_lift_problems(figure: &Figure) -> Vec<FigureProblem> {
+    let mut out = Vec::new();
+    for (l, layer) in figure.layers.iter().enumerate() {
+        let Some(lift) = &layer.graph_lift else {
+            for (aesthetic, column) in [("w", &layer.mapping.w)] {
+                if column.is_some() && layer.geom != Geom::Surface {
+                    out.push(problem(
+                        format!("layers[{l}].mapping.{aesthetic}"),
+                        "`w` is a lifted vector's change in height: the layer declares no `graph_lift`",
+                    ));
+                }
+            }
+            continue;
+        };
+        let path = format!("layers[{l}]");
+        if figure.scene.is_none() {
+            out.push(problem(
+                format!("{path}.graph_lift"),
+                "a graph lift draws on a scene's surface; the figure has no scene",
+            ));
+            continue;
+        }
+        if !matches!(layer.geom, Geom::Vector | Geom::Point) {
+            out.push(problem(
+                format!("{path}.graph_lift"),
+                format!(
+                    "a {} layer is not lifted onto a surface: vectors and points are",
+                    layer.geom.name()
+                ),
+            ));
+            continue;
+        }
+        let Some(surface) = figure
+            .layers
+            .iter()
+            .find(|s| s.id == lift.surface && s.geom == Geom::Surface)
+        else {
+            out.push(problem(
+                format!("{path}.graph_lift.surface"),
+                format!("`{}` is not a surface layer of the figure", lift.surface),
+            ));
+            continue;
+        };
+        let m = &layer.mapping;
+        let mut required = vec![("z", &m.z), ("id", &m.id)];
+        if layer.geom == Geom::Vector {
+            required.push(("w", &m.w));
+            if layer
+                .vector
+                .as_ref()
+                .is_some_and(|v| v.kind == crate::VectorKind::Displacement)
+            {
+                out.push(problem(
+                    format!("{path}.graph_lift"),
+                    "a displacement ends at another point, whose height the surface's samples would have to supply: it is not lifted as a tangent",
+                ));
+            }
+            if lift.height_derivative.is_none() {
+                out.push(problem(
+                    format!("{path}.graph_lift.height_derivative"),
+                    "a lifted vector says what its height change `w` is",
+                ));
+            }
+        } else if m.w.is_some() {
+            out.push(problem(
+                format!("{path}.mapping.w"),
+                "a lifted point has no change in height to read",
+            ));
+        }
+        if figure.frame.is_some() && m.frame.is_none() {
+            required.push(("frame", &m.frame));
+        }
+        let mut complete = true;
+        for (aesthetic, column) in required {
+            if column.is_none() {
+                complete = false;
+                out.push(problem(
+                    format!("{path}.mapping.{aesthetic}"),
+                    format!("a layer lifted onto a surface maps `{aesthetic}`"),
+                ));
+            }
+        }
+        let (Some(table), Some(surface_table)) = (
+            layer.table.as_ref().and_then(|t| figure.table(t)),
+            surface.table.as_ref().and_then(|t| figure.table(t)),
+        ) else {
+            continue;
+        };
+        if !complete || surface.mapping.id.is_none() {
+            if surface.mapping.id.is_none() {
+                out.push(problem(
+                    format!("{path}.graph_lift.surface"),
+                    format!(
+                        "the surface `{}` maps no id: a lifted row is joined to its vertex by id",
+                        surface.id
+                    ),
+                ));
+            }
+            continue;
+        }
+        let column = |t: &'_ crate::DataTable, name: &Option<String>| -> Option<crate::Column> {
+            name.as_ref().and_then(|n| t.column(n)).cloned()
+        };
+        let sm = &surface.mapping;
+        let (Some(sid), Some(sx), Some(sy), Some(sz)) = (
+            column(surface_table, &sm.id),
+            column(surface_table, &sm.x),
+            column(surface_table, &sm.y),
+            column(surface_table, &sm.z),
+        ) else {
+            continue;
+        };
+        let sframe = column(surface_table, &sm.frame);
+        let (Some(id), Some(x), Some(y), Some(z)) = (
+            column(table, &m.id),
+            column(table, &m.x),
+            column(table, &m.y),
+            column(table, &m.z),
+        ) else {
+            continue;
+        };
+        let frame = column(table, &m.frame);
+        let mut vertex: BTreeMap<&str, usize> = BTreeMap::new();
+        for r in 0..surface_table.rows() {
+            if let Some(v) = sid.values.text_at(r) {
+                vertex.insert(v, r);
+            }
+        }
+        let bits = |c: &crate::Column, r: usize| c.values.number_at(r).map(f64::to_bits);
+        for r in 0..table.rows() {
+            let name = id.values.text_at(r).unwrap_or("(none)");
+            let Some(&s_row) = vertex.get(name) else {
+                out.push(problem(
+                    format!("{path}.table"),
+                    format!(
+                        "row `{name}` names no vertex of the surface `{}`",
+                        surface.id
+                    ),
+                ));
+                continue;
+            };
+            let mut differs = Vec::new();
+            if bits(&x, r) != bits(&sx, s_row) || bits(&y, r) != bits(&sy, s_row) {
+                differs.push("x, y");
+            }
+            if bits(&z, r) != bits(&sz, s_row) {
+                differs.push("height");
+            }
+            if let (Some(f), Some(sf)) = (&frame, &sframe) {
+                if f.values.text_at(r) != sf.values.text_at(s_row) {
+                    differs.push("frame");
+                }
+            }
+            if !differs.is_empty() {
+                out.push(problem(
+                    format!("{path}.table"),
+                    format!(
+                        "row `{name}` is not at its vertex of the surface `{}`: it differs in {}",
+                        surface.id,
+                        differs.join(" and ")
+                    ),
+                ));
+            }
         }
     }
     out
@@ -1113,6 +1294,7 @@ impl Figure {
             }
         }
         out.extend(scene_problems(self));
+        out.extend(graph_lift_problems(self));
         for capability in self.unsupported_extensions(supported) {
             out.push(problem(
                 "extensions",

@@ -284,6 +284,23 @@ impl VectorSemantics {
     }
 }
 
+/// A vector or point layer drawn on a surface's graph in a 3-D scene (issue #361): each row sits
+/// at a vertex of the named surface, at that vertex's height, and a vector's tangent is lifted
+/// onto the graph as `(u, v, w)`, where `w` (the mapping's) is the height's change along `(u, v)`
+/// from the producer's own derivative. A renderer never differences the mesh for it: a surface's
+/// triangles are a picture of its samples, not of its derivative.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GraphLift {
+    /// The surface layer whose graph the rows lie on, by id. Every row names one of its vertices
+    /// by id and repeats its x, y and height (and frame) exactly.
+    pub surface: String,
+    /// What a vector layer's `w` is, in words (`the directional derivative of the observed NLL
+    /// along each arrow, from the exploration's retained gradient`). Required on a vector layer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_derivative: Option<String>,
+}
+
 /// What a rendering did with one row of a vector layer. A display outcome, kept apart from the
 /// row's scientific state: a vector that is exactly zero, one whose arrow is shorter than the
 /// page can show and one cut by the panel's edge are three different facts.
@@ -304,6 +321,12 @@ pub enum GlyphDisplay {
     ZeroVector,
     /// The row has no position, component or end the scales can place.
     NotPlaced,
+    /// Drawn on a surface in a 3-D scene, and partly hidden behind it: more than half a pixel
+    /// of its shaft lies under triangles painted after it.
+    PartlyHidden,
+    /// Drawn on a surface in a 3-D scene, and hidden behind it: less than half a pixel of its
+    /// shaft (or none of its mark) is uncovered.
+    Hidden,
 }
 
 impl GlyphDisplay {
@@ -315,6 +338,8 @@ impl GlyphDisplay {
             Self::ZeroPixels => "zero_pixels",
             Self::ZeroVector => "zero_vector",
             Self::NotPlaced => "not_placed",
+            Self::PartlyHidden => "partly_hidden",
+            Self::Hidden => "hidden",
         }
     }
 }

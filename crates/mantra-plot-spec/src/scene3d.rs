@@ -206,7 +206,16 @@ impl crate::Figure {
         let mut flat = self.clone();
         flat.scene = None;
         let z = flat.z.take();
+        let mut lifted = false;
         for layer in &mut flat.layers {
+            // A layer lifted onto the surface is seen from above at its base points: an arrow's
+            // (u, v), its change in height not drawn.
+            if layer.graph_lift.take().is_some() {
+                lifted |= layer.mapping.w.is_some();
+                layer.mapping.z = None;
+                layer.mapping.w = None;
+                continue;
+            }
             if layer.geom != crate::Geom::Surface {
                 continue;
             }
@@ -247,6 +256,13 @@ impl crate::Figure {
             "top-down view of a 3-D surface: each cell coloured by the bilinear interpolant of its vertices' values, a cell with a vertex without a value left undrawn"
                 .into(),
         );
+        if lifted {
+            flat.notes.insert(
+                1,
+                "seen from above, each arrow lifted onto the surface is its (u, v): its change in height is in the figure's table"
+                    .into(),
+            );
+        }
         Some(flat)
     }
 }
@@ -523,18 +539,33 @@ impl crate::Figure {
                 }
             }
         }
-        // Then this frame's rows of every table a surface reads through its frame column.
-        for layer in &surfaces {
-            let (Some(table_id), Some(column)) = (&layer.table, &layer.mapping.frame) else {
+        // Then this frame's rows of every table a layer reads through its frame column (a
+        // surface, and a layer lifted onto it), and of the table of every row a layer's marks
+        // were selected from.
+        let mut framed: Vec<(&String, &String)> = Vec::new();
+        for layer in &self.layers {
+            let Some(column) = &layer.mapping.frame else {
                 continue;
             };
+            for table_id in [&layer.table, &layer.stat.source_table]
+                .into_iter()
+                .flatten()
+            {
+                if !framed.iter().any(|(t, _)| *t == table_id) {
+                    framed.push((table_id, column));
+                }
+            }
+        }
+        for (table_id, column) in framed {
             if let Some(table) = out.tables.iter_mut().find(|t| &t.id == table_id) {
-                let keep: Vec<usize> = match table.column(column) {
-                    Some(c) => (0..table.rows())
-                        .filter(|&r| c.values.text_at(r) == Some(id))
-                        .collect(),
-                    None => Vec::new(),
+                // A table without the column is not split by frame (validation requires it of
+                // every table a framed layer draws).
+                let Some(c) = table.column(column) else {
+                    continue;
                 };
+                let keep: Vec<usize> = (0..table.rows())
+                    .filter(|&r| c.values.text_at(r) == Some(id))
+                    .collect();
                 for c in &mut table.columns {
                     c.values = match &c.values {
                         crate::ColumnValues::Number { data } => crate::ColumnValues::Number {

@@ -926,6 +926,27 @@
         }
       ]
     },
+    "GraphLift": {
+      "additionalProperties": false,
+      "description": "A vector or point layer drawn on a surface's graph in a 3-D scene (issue #361): each row sits\nat a vertex of the named surface, at that vertex's height, and a vector's tangent is lifted\nonto the graph as `(u, v, w)`, where `w` (the mapping's) is the height's change along `(u, v)`\nfrom the producer's own derivative. A renderer never differences the mesh for it: a surface's\ntriangles are a picture of its samples, not of its derivative.",
+      "properties": {
+        "height_derivative": {
+          "description": "What a vector layer's `w` is, in words (`the directional derivative of the observed NLL\nalong each arrow, from the exploration's retained gradient`). Required on a vector layer.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "surface": {
+          "description": "The surface layer whose graph the rows lie on, by id. Every row names one of its vertices\nby id and repeats its x, y and height (and frame) exactly.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "surface"
+      ],
+      "type": "object"
+    },
     "IntervalDefinition": {
       "additionalProperties": false,
       "description": "What an interval is: never a bare pair of numbers.",
@@ -978,6 +999,17 @@
         },
         "geom": {
           "$ref": "#/$defs/Geom"
+        },
+        "graph_lift": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GraphLift"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The surface a vector or point layer is drawn on, in a 3-D scene."
         },
         "id": {
           "type": "string"
@@ -1138,6 +1170,13 @@
           ]
         },
         "v": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "w": {
+          "description": "A lifted vector's change in height along `(u, v)`, on the z scale's units: the\nproducer's derivative, read only on a layer with a [`crate::GraphLift`].",
           "type": [
             "string",
             "null"

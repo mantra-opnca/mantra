@@ -128,7 +128,7 @@ fn a_surface_needs_its_scene_and_a_scene_its_surfaces_and_height_scale() {
         messages(&f),
         [
             "scene: a scene draws surface layers; the figure has none",
-            "layers[0].geom: a point layer is not drawn in a 3-D scene",
+            "layers[0].geom: a point layer is not drawn in a 3-D scene unless it declares the surface it is lifted onto (`graph_lift`)",
         ]
     );
     let mut f = surface();
