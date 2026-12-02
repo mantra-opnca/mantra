@@ -521,8 +521,9 @@ id, its lifecycle state and title); a plot not drawn yet says so. `plotset NAME 
 first through the same function `mantra project render-plotset` runs, recording the figures that
 changed, and reports how many were written, unchanged and failed. `figure ID` opens one figure by ref,
 id or the short id its footer prints. The panel draws the figure's recorded specification, so the cursor
-and inspector read its own values, and `export PATH` writes the shown figure's export (`.svg` or
-`.png`), its bytes verified against the manifest. The figure view is on the `v` ring once a figure is
+and inspector read its own values, and `export PATH` writes the shown figure's export (`.svg`, `.png`,
+or `.html` for a figure with a 3-D scene whose plotset records the page), its bytes verified against the
+manifest. The terminal does not draw a 3-D scene: its panel says so, and the export is how to see one. The figure view is on the `v` ring once a figure is
 shown.
 
 ## Keys and commands
