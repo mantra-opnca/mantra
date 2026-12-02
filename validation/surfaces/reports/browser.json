@@ -1,0 +1,358 @@
+{
+  "chromium": "148.0.7778.96",
+  "head": "2f317a151d8f0be9854fc654d65efdc073622f8a",
+  "pages": [
+    {
+      "behaviour": {
+        "camera_kept_across_frames": true,
+        "key_steps_frame": true,
+        "keys_ignored_without_focus": true,
+        "keys_turn_with_focus": true,
+        "loops": true,
+        "paused_on_poster": true,
+        "plays_to_the_end_and_stops": true,
+        "poster_hidden_with_script": true,
+        "reduced_motion_steps": true,
+        "reset_keeps_frame": true,
+        "script_errors": [],
+        "scrub": true,
+        "ticker": true,
+        "without_script": true
+      },
+      "declared": {
+        "lattice": {
+          "overlapping": 43,
+          "points": 2447,
+          "wrong": 0
+        },
+        "pixels": {
+          "max_channel_difference": 0,
+          "samples": 22
+        },
+        "plane_difference": 5.551115123125783e-17,
+        "same_order_and_fills_as_the_svg": true,
+        "sides_wrong": 0,
+        "triangles": 200
+      },
+      "frames": 3,
+      "id": "frames.global",
+      "turned": [
+        {
+          "camera": {
+            "azimuth_deg": 30.0,
+            "elevation_deg": -25.0
+          },
+          "lattice": {
+            "overlapping": 111,
+            "points": 2354,
+            "wrong": 0
+          },
+          "pixels": {
+            "max_channel_difference": 0,
+            "samples": 24
+          },
+          "plane_difference": 5.551115123125783e-17,
+          "sides_wrong": 0,
+          "triangles": 200
+        },
+        {
+          "camera": {
+            "azimuth_deg": -140.0,
+            "elevation_deg": 40.0
+          },
+          "lattice": {
+            "overlapping": 2,
+            "points": 2449,
+            "wrong": 0
+          },
+          "pixels": {
+            "max_channel_difference": 0,
+            "samples": 50
+          },
+          "plane_difference": 1.1102230246251565e-16,
+          "sides_wrong": 0,
+          "triangles": 200
+        }
+      ]
+    },
+    {
+      "behaviour": {
+        "camera_kept_across_frames": true,
+        "key_steps_frame": true,
+        "keys_ignored_without_focus": true,
+        "keys_turn_with_focus": true,
+        "loops": true,
+        "paused_on_poster": true,
+        "plays_to_the_end_and_stops": true,
+        "poster_hidden_with_script": true,
+        "reduced_motion_steps": true,
+        "reset_keeps_frame": true,
+        "script_errors": [],
+        "scrub": true,
+        "ticker": true,
+        "without_script": true
+      },
+      "declared": {
+        "lattice": {
+          "overlapping": 359,
+          "points": 2153,
+          "wrong": 0
+        },
+        "pixels": {
+          "max_channel_difference": 0,
+          "samples": 22
+        },
+        "plane_difference": 1.1102230246251565e-16,
+        "same_order_and_fills_as_the_svg": true,
+        "sides_wrong": 0,
+        "triangles": 200
+      },
+      "frames": 3,
+      "id": "frames.per_frame",
+      "turned": [
+        {
+          "camera": {
+            "azimuth_deg": 30.0,
+            "elevation_deg": -25.0
+          },
+          "lattice": {
+            "overlapping": 501,
+            "points": 2089,
+            "wrong": 0
+          },
+          "pixels": {
+            "max_channel_difference": 0,
+            "samples": 24
+          },
+          "plane_difference": 1.1102230246251565e-16,
+          "sides_wrong": 0,
+          "triangles": 200
+        },
+        {
+          "camera": {
+            "azimuth_deg": -140.0,
+            "elevation_deg": 40.0
+          },
+          "lattice": {
+            "overlapping": 151,
+            "points": 2213,
+            "wrong": 0
+          },
+          "pixels": {
+            "max_channel_difference": 0,
+            "samples": 39
+          },
+          "plane_difference": 5.551115123125783e-17,
+          "sides_wrong": 0,
+          "triangles": 200
+        }
+      ]
+    },
+    {
+      "behaviour": {
+        "camera_kept_across_frames": true,
+        "key_steps_frame": true,
+        "keys_ignored_without_focus": true,
+        "keys_turn_with_focus": true,
+        "loops": true,
+        "paused_on_poster": true,
+        "plays_to_the_end_and_stops": true,
+        "poster_hidden_with_script": true,
+        "reduced_motion_steps": true,
+        "reset_keeps_frame": true,
+        "script_errors": [],
+        "scrub": true,
+        "ticker": true,
+        "without_script": true
+      },
+      "declared": {
+        "lattice": {
+          "overlapping": 4,
+          "points": 2064,
+          "wrong": 0
+        },
+        "pixels": {
+          "max_channel_difference": 0,
+          "samples": 13
+        },
+        "plane_difference": 1.1102230246251565e-16,
+        "same_order_and_fills_as_the_svg": true,
+        "sides_wrong": 0,
+        "triangles": 200
+      },
+      "frames": 2,
+      "id": "levels.global",
+      "turned": [
+        {
+          "camera": {
+            "azimuth_deg": 30.0,
+            "elevation_deg": -25.0
+          },
+          "lattice": {
+            "overlapping": 559,
+            "points": 2387,
+            "wrong": 0
+          },
+          "pixels": {
+            "max_channel_difference": 0,
+            "samples": 41
+          },
+          "plane_difference": 1.1102230246251565e-16,
+          "sides_wrong": 0,
+          "triangles": 200
+        },
+        {
+          "camera": {
+            "azimuth_deg": -140.0,
+            "elevation_deg": 40.0
+          },
+          "lattice": {
+            "overlapping": 84,
+            "points": 2174,
+            "wrong": 0
+          },
+          "pixels": {
+            "max_channel_difference": 0,
+            "samples": 58
+          },
+          "plane_difference": 1.1102230246251565e-16,
+          "sides_wrong": 0,
+          "triangles": 200
+        }
+      ]
+    },
+    {
+      "behaviour": {
+        "keys_ignored_without_focus": true,
+        "keys_turn_with_focus": true,
+        "paused_on_poster": true,
+        "poster_hidden_with_script": true,
+        "script_errors": [],
+        "without_script": true
+      },
+      "declared": {
+        "lattice": {
+          "overlapping": 978,
+          "points": 2714,
+          "wrong": 0
+        },
+        "pixels": {
+          "max_channel_difference": 0,
+          "samples": 20
+        },
+        "plane_difference": 5.551115123125783e-17,
+        "same_order_and_fills_as_the_svg": true,
+        "sides_wrong": 0,
+        "triangles": 280
+      },
+      "frames": 1,
+      "id": "ellipsoid.below",
+      "turned": [
+        {
+          "camera": {
+            "azimuth_deg": 30.0,
+            "elevation_deg": -25.0
+          },
+          "lattice": {
+            "overlapping": 1169,
+            "points": 2674,
+            "wrong": 0
+          },
+          "pixels": {
+            "max_channel_difference": 0,
+            "samples": 20
+          },
+          "plane_difference": 5.551115123125783e-17,
+          "sides_wrong": 0,
+          "triangles": 280
+        },
+        {
+          "camera": {
+            "azimuth_deg": -140.0,
+            "elevation_deg": 40.0
+          },
+          "lattice": {
+            "overlapping": 658,
+            "points": 2825,
+            "wrong": 0
+          },
+          "pixels": {
+            "max_channel_difference": 0,
+            "samples": 23
+          },
+          "plane_difference": 5.551115123125783e-17,
+          "sides_wrong": 0,
+          "triangles": 280
+        }
+      ]
+    },
+    {
+      "behaviour": {
+        "keys_ignored_without_focus": true,
+        "keys_turn_with_focus": true,
+        "paused_on_poster": true,
+        "poster_hidden_with_script": true,
+        "script_errors": [],
+        "without_script": true
+      },
+      "declared": {
+        "lattice": {
+          "overlapping": 106,
+          "points": 2725,
+          "wrong": 0
+        },
+        "pixels": {
+          "max_channel_difference": 0,
+          "samples": 12
+        },
+        "plane_difference": 2.220446049250313e-16,
+        "same_order_and_fills_as_the_svg": true,
+        "sides_wrong": 0,
+        "triangles": 392
+      },
+      "frames": 1,
+      "id": "saddle.perspective",
+      "turned": [
+        {
+          "camera": {
+            "azimuth_deg": 30.0,
+            "elevation_deg": -25.0
+          },
+          "lattice": {
+            "overlapping": 353,
+            "points": 2902,
+            "wrong": 0
+          },
+          "pixels": {
+            "max_channel_difference": 0,
+            "samples": 60
+          },
+          "plane_difference": 1.1102230246251565e-16,
+          "sides_wrong": 0,
+          "triangles": 392
+        },
+        {
+          "camera": {
+            "azimuth_deg": -140.0,
+            "elevation_deg": 40.0
+          },
+          "lattice": {
+            "overlapping": 8,
+            "points": 2222,
+            "wrong": 0
+          },
+          "pixels": {
+            "max_channel_difference": 0,
+            "samples": 31
+          },
+          "plane_difference": 2.220446049250313e-16,
+          "sides_wrong": 0,
+          "triangles": 392
+        }
+      ]
+    }
+  ],
+  "playwright": "1.60.0",
+  "schema": "mantra.surfaces-browser-evidence/v1alpha1",
+  "working_tree_dirty": false
+}

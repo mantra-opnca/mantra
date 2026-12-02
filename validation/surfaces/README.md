@@ -217,7 +217,15 @@ cover these:
 - without scripts, the page shows the poster, summary and data.
 
 <!-- browser:start -->
-Not run at this revision: `just on-demand surface-browser`.
+Chromium 148.0.7778.96 through Playwright 1.60.0; `2f317a151d`.
+
+| Page | Frames | Cameras | Plane against the oracle | Nearest painted last | Wrong side's colour | Declared camera is the SVG's order | Canvas pixels | Behaviour checks |
+|---|---:|---:|---:|---|---:|---|---|---|
+| `frames.global` | 3 | 3 | 1.1e-16 | 7250 / 7250 | 0 | yes | 96 (max 0) | 13 / 13 |
+| `frames.per_frame` | 3 | 3 | 1.1e-16 | 6455 / 6455 | 0 | yes | 85 (max 0) | 13 / 13 |
+| `levels.global` | 2 | 3 | 1.1e-16 | 6625 / 6625 | 0 | yes | 112 (max 0) | 13 / 13 |
+| `ellipsoid.below` | 1 | 3 | 5.6e-17 | 8213 / 8213 | 0 | yes | 63 (max 0) | 5 / 5 |
+| `saddle.perspective` | 1 | 3 | 2.2e-16 | 7849 / 7849 | 0 | yes | 103 (max 0) | 5 / 5 |
 <!-- browser:end -->
 
 ## Refusals
