@@ -448,7 +448,10 @@ fn a_natural_scale_tangent_is_an_approximation_with_its_own_unavailable_state() 
     let mut old = geometry_json();
     for probe in old["geodesic_probes"]["probes"].as_array_mut().unwrap() {
         for branch in probe["branches"].as_array_mut().unwrap() {
-            branch.as_object_mut().unwrap().remove("initial_natural_values");
+            branch
+                .as_object_mut()
+                .unwrap()
+                .remove("initial_natural_values");
         }
     }
     let old = geometry(old);
