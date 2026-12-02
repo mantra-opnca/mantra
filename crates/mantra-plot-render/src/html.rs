@@ -131,6 +131,7 @@ fn frame_payload(
     id: Option<&str>,
     rescaled: Option<&str>,
     theme: &ResolvedTheme,
+    settings: &RenderSettings,
 ) -> Result<Value, RenderError> {
     let scene = figure.scene.as_ref().expect("a scene is checked first");
     let fills = Fills::new(figure, &theme.theme);
@@ -193,6 +194,83 @@ fn frame_payload(
             .count();
         outcomes.push(serde_json::to_value(&outcome).expect("outcomes serialize"));
     }
+    // The rows lifted onto the surfaces, decomposed as the SVG's are, a length in pixels taken
+    // at the scale the viewer opens on (the declared camera on the whole canvas).
+    let t = &theme.theme;
+    let margin = 4.0 * t.typography.tick + 2.0 * t.typography.axis_title;
+    let page = surface::fit(
+        &view,
+        model.half,
+        (0.0, 0.0, settings.width, settings.height),
+        margin,
+    );
+    let styles = layout::layer_styles(figure, t);
+    let mut glyphs = Vec::new();
+    for g in crate::lift::decompose(figure, &model, 1.0 / page.scale) {
+        let style = layout::glyph_style(figure, t, &styles, g.layer);
+        let shape = match &g.shape {
+            Ok(crate::lift::Shape::Arrow {
+                pieces,
+                tip,
+                tip_inside,
+                headed,
+                head_px,
+                ..
+            }) => json!({
+                "kind": "arrow",
+                // [column, row, triangle (0 lower, 1 upper, -1 none), side (1 above, -1 below,
+                // 0 on), a (3), b (3)].
+                "pieces": pieces.iter().map(|p| {
+                    let mut v = vec![
+                        json!(p.slot.column),
+                        json!(p.slot.row),
+                        json!(match p.slot.tri {
+                            Some(crate::lift::Tri::Lower) => 0,
+                            Some(crate::lift::Tri::Upper) => 1,
+                            None => -1,
+                        }),
+                        json!(match p.slot.side {
+                            crate::lift::Side::Above => 1,
+                            crate::lift::Side::Below => -1,
+                            crate::lift::Side::On => 0,
+                        }),
+                    ];
+                    v.extend(p.a.iter().chain(p.b.iter()).map(|x| json!(x)));
+                    Value::Array(v)
+                }).collect::<Vec<_>>(),
+                "tip": tip,
+                "tip_inside": tip_inside,
+                "headed": headed,
+                "head_px": head_px,
+            }),
+            Ok(crate::lift::Shape::Mark { at, vertex }) => {
+                let (d, filled) = layout::marker(style.shape, 0.0, 0.0, style.size);
+                json!({
+                    "kind": "mark",
+                    "at": at,
+                    "vertex": vertex,
+                    "d": d,
+                    "filled": filled,
+                })
+            }
+            // Nothing of it is drawn: its outcome is the poster's.
+            Err(_) => continue,
+        };
+        glyphs.push(json!({
+            "layer": g.layer.id,
+            "id": g.id,
+            "row": g.row,
+            "surface": g.surface,
+            "shape": shape,
+            "style": {
+                "color": style.color,
+                "inked": style.inked,
+                "width": style.width,
+                "dash": style.dash,
+                "opacity": style.opacity,
+            },
+        }));
+    }
     let ticks: Vec<Vec<Value>> = (0..3)
         .map(|k| {
             model.ticks[k]
@@ -201,7 +279,7 @@ fn frame_payload(
                 .collect()
         })
         .collect();
-    Ok(json!({
+    let mut payload = json!({
         "id": id,
         "ticker": id.and_then(|_| figure.notes.first()),
         "notes": notes,
@@ -211,7 +289,12 @@ fn frame_payload(
         "titles": model.titles,
         "surfaces": surfaces,
         "outcomes": outcomes,
-    }))
+    });
+    // Written only where there are some, so a page without them keeps its bytes.
+    if !glyphs.is_empty() {
+        payload["glyphs"] = Value::Array(glyphs);
+    }
+    Ok(payload)
 }
 
 /// A frame's facts for a reader without the scene: per surface layer, the ranges of x and y,
@@ -344,6 +427,7 @@ pub fn render_html(
             id.as_deref(),
             warning.as_deref(),
             theme,
+            settings,
         )?);
         summary.push_str(&summary_rows(
             &selected,

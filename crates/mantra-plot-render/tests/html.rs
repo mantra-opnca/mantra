@@ -417,3 +417,168 @@ fn every_id_in_a_page_is_its_own_and_every_reference_finds_its_element() {
         }
     }
 }
+
+/// The deepening bowl with, in each frame, its gradient lifted at `k{k}-1-1` (`w = 2 k (x u + y
+/// v)`), and in the last frame a mark at `k3-3-2`.
+fn lifted() -> Figure {
+    let mut figure = framed(FrameDomains::default());
+    let (x, y) = (-0.5, -1.0 + 2.0 / 3.0);
+    let rows: Vec<(String, f64, String)> = (1..=3)
+        .map(|k| (format!("k{k}-1-1"), k as f64, format!("k{k}")))
+        .collect();
+    figure.tables.push(
+        DataTable::new("arrows")
+            .with(Column::text(
+                "id",
+                ColumnRole::SourceRow,
+                rows.iter().map(|r| Some(r.0.clone())).collect(),
+            ))
+            .with(Column::finite("x", rows.iter().map(|_| x)))
+            .with(Column::finite("y", rows.iter().map(|_| y)))
+            .with(Column::finite(
+                "z",
+                rows.iter().map(|r| r.1 * (x * x + y * y)),
+            ))
+            .with(Column::finite("u", rows.iter().map(|_| 1.0)))
+            .with(Column::finite("v", rows.iter().map(|_| 0.0)))
+            .with(Column::finite("w", rows.iter().map(|r| 2.0 * r.1 * x)))
+            .with(Column::text(
+                "frame",
+                ColumnRole::Value,
+                rows.iter().map(|r| Some(r.2.clone())).collect(),
+            )),
+    );
+    let mut layer = Layer::new("vector", "tangent", SeriesRole::Estimate, Geom::Vector);
+    layer.table = Some("arrows".into());
+    layer.mapping = Mapping {
+        z: Some("z".into()),
+        u: Some("u".into()),
+        v: Some("v".into()),
+        w: Some("w".into()),
+        id: Some("id".into()),
+        frame: Some("frame".into()),
+        ..Mapping::xy("x", "y")
+    };
+    layer.vector = Some(VectorSemantics {
+        kind: VectorKind::PointTangent,
+        sense: Sense::Signed,
+        quantity: "a tangent of the bowl".into(),
+        objective: None,
+        chart: "identity".into(),
+        axes: vec!["x".into(), "y".into()],
+        omitted_axes: Vec::new(),
+        reference_scales: None,
+        metric: None,
+        restriction: Restriction::FullChart,
+        representation: Representation::Tangent,
+        sampled_field: false,
+        approximate: None,
+        magnitude: None,
+        qualification: Qualification::Qualified,
+        display: VectorDisplay {
+            length: VectorLength::FixedLength { length_px: 120.0 },
+            anchor: VectorAnchor::Tail,
+            head: VectorHead::Arrow,
+            head_px: 7.0,
+            geometry: ArrowGeometry::ArrowV1,
+        },
+    });
+    layer.graph_lift = Some(GraphLift {
+        surface: "bowl".into(),
+        height_derivative: Some("the bowl's change along the arrow".into()),
+        bias_px: Some(4.0),
+    });
+    figure.layers.push(layer);
+    let (mx, my) = (0.5, -1.0 + 4.0 / 3.0);
+    figure.tables.push(
+        DataTable::new("failed")
+            .with(Column::text(
+                "id",
+                ColumnRole::SourceRow,
+                vec![Some("k3-3-2".into())],
+            ))
+            .with(Column::finite("x", [mx]))
+            .with(Column::finite("y", [my]))
+            .with(Column::finite("z", [3.0 * (mx * mx + my * my)]))
+            .with(Column::text(
+                "frame",
+                ColumnRole::Value,
+                vec![Some("k3".into())],
+            )),
+    );
+    let mut marks = Layer::new(
+        "failed",
+        "derivative failed",
+        SeriesRole::Failed,
+        Geom::Point,
+    );
+    marks.table = Some("failed".into());
+    marks.mapping = Mapping {
+        z: Some("z".into()),
+        id: Some("id".into()),
+        frame: Some("frame".into()),
+        ..Mapping::xy("x", "y")
+    };
+    marks.graph_lift = Some(GraphLift {
+        surface: "bowl".into(),
+        height_derivative: None,
+        bias_px: None,
+    });
+    figure.layers.push(marks);
+    figure
+}
+
+#[test]
+fn a_page_carries_each_frame_s_lifted_glyphs_in_pieces_and_none_where_there_are_none() {
+    let html = page(&lifted(), &RenderSettings::default());
+    let p = payload(&html);
+    let frames = p["frames"].as_array().unwrap();
+    for (k, frame) in frames.iter().enumerate() {
+        let glyphs = frame["glyphs"].as_array().unwrap();
+        let ids: Vec<&str> = glyphs.iter().map(|g| g["id"].as_str().unwrap()).collect();
+        let mut expected = vec![format!("k{}-1-1", k + 1)];
+        if k == 2 {
+            expected.push("k3-3-2".into());
+        }
+        assert_eq!(ids, expected, "frame {k}");
+        let arrow = &glyphs[0]["shape"];
+        assert_eq!(arrow["kind"], "arrow");
+        let pieces = arrow["pieces"].as_array().unwrap();
+        // In the first two frames it starts above its triangle (the bias) and the bowl's
+        // curvature takes it below: cut at the plane. In the last, it lies over a hole.
+        let sides: Vec<i64> = pieces.iter().map(|q| q[3].as_i64().unwrap()).collect();
+        if k < 2 {
+            assert_eq!(sides, [1, -1], "frame {k}");
+        } else {
+            assert_eq!(
+                (sides.as_slice(), pieces[0][2].as_i64()),
+                (&[0][..], Some(1))
+            );
+        }
+        // Each piece starts where the last ended, the first at the vertex (lifted by the bias),
+        // the last at the tip; every piece names its slot.
+        for w in pieces.windows(2) {
+            for c in 0..3 {
+                assert_eq!(w[0][7 + c], w[1][4 + c]);
+            }
+        }
+        if arrow["tip_inside"] == true {
+            assert_eq!(pieces.last().unwrap()[7], arrow["tip"][0]);
+        }
+        assert!(pieces.iter().all(|q| {
+            let (tri, side) = (q[2].as_i64().unwrap(), q[3].as_i64().unwrap());
+            (-1..=1).contains(&tri) && (-1..=1).contains(&side)
+        }));
+        assert_eq!(glyphs[0]["style"]["inked"], true);
+        if k == 2 {
+            let mark = &glyphs[1]["shape"];
+            assert_eq!(mark["kind"], "mark");
+            assert_eq!(mark["vertex"], serde_json::json!([3, 2]));
+            assert!(mark["d"].as_str().unwrap().starts_with('M'));
+        }
+    }
+    // The poster draws the same glyphs; a page without them carries no `glyphs`.
+    assert!(html.contains("data-part=\"head\""));
+    let plain = page(&framed(FrameDomains::default()), &RenderSettings::default());
+    assert!(!payload_text(&plain).contains("\"glyphs\""));
+}

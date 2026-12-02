@@ -132,14 +132,14 @@ impl Panel {
 /// How a layer is drawn: its role's style with the layer's own colour and shape where several
 /// layers share a role.
 #[derive(Debug, Clone)]
-struct LayerStyle {
+pub(crate) struct LayerStyle {
     color: String,
     shape: MarkerShape,
     dash: Dash,
     opacity: f64,
 }
 
-fn layer_styles(figure: &Figure, theme: &Theme) -> BTreeMap<String, LayerStyle> {
+pub(crate) fn layer_styles(figure: &Figure, theme: &Theme) -> BTreeMap<String, LayerStyle> {
     // Counted apart for marks and for connected geometries (issue #327): a role's points and its
     // line are told apart by their geometry already, so each keeps the role's own colour (a
     // curve and the predictions at its records in one hue), and only a second layer of the
@@ -629,7 +629,7 @@ fn vector_ink(figure: &Figure, layer: &Layer) -> bool {
 /// How a layer lifted onto a surface is drawn in its scene, by the rules its 2-D layer is: its
 /// role's colour and mark, dashed where its rows are not qualified, an arrow inked with a halo
 /// over a surface coloured by value ([`vector_ink`]).
-fn glyph_style(
+pub(crate) fn glyph_style(
     figure: &Figure,
     theme: &Theme,
     styles: &BTreeMap<String, LayerStyle>,
