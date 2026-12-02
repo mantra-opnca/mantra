@@ -249,7 +249,8 @@ pub struct VectorsArgs {
     output: Option<PathBuf>,
 }
 
-/// How vectors are represented, sized and selected: `plot vectors`, and `plot slice --vectors`.
+/// How vectors are represented, sized and selected: `plot vectors`, `plot slice --vectors` and
+/// `plot surface --vectors`.
 #[derive(Debug, Clone, Default, clap::Args)]
 pub struct VectorDrawArgs {
     /// Draw a differential's covectors under this declared representation.
@@ -273,7 +274,8 @@ pub struct VectorDrawArgs {
     /// The arrows' length in CSS pixels under `--length direction` or `fixed` (default 28).
     #[arg(long)]
     length_px: Option<f64>,
-    /// Where each arrow sits on its point (default tail; middle over a `plot slice` surface).
+    /// Where each arrow sits on its point (default tail; middle over a `plot slice` or `plot
+    /// surface` surface).
     #[arg(long, value_enum)]
     anchor: Option<VectorAnchorArg>,
     /// The head's length in CSS pixels (default 7).
@@ -456,6 +458,19 @@ pub struct SurfaceArgs {
     /// A diverging palette's middle value.
     #[arg(long, allow_hyphen_values = true)]
     midpoint: Option<f64>,
+    /// Draw the differentials the exploration retained (its `grid_differential` summary) on the
+    /// surface, each at its point's vertex, joined by point id, climbing the surface by the
+    /// exploration's own derivative along it; shown under `--representation` or raised by
+    /// `--metric`, sized and selected as `plot vectors` does (default `--length direction`,
+    /// `--anchor middle`). A tangent of a convex surface lies under the mesh and is drawn hidden.
+    #[arg(long)]
+    vectors: bool,
+    #[command(flatten)]
+    draw: VectorDrawArgs,
+    /// Lift every arrow and mark this many pixels above the surface (at the declared camera's
+    /// scale), off the graph: declared on the figure and said in its notes.
+    #[arg(long)]
+    bias_px: Option<f64>,
     #[arg(long)]
     output: Option<PathBuf>,
 }
@@ -1586,6 +1601,19 @@ fn exploration_differentials(
     draw: &VectorDrawArgs,
     extra: &mut Vec<SourceRef>,
 ) -> Result<plot::vector_sources::ReportVectors> {
+    differentials_shown(report, rows, axes, draw, extra, false)
+}
+
+/// The differentials of [`exploration_differentials`], or with `lifted` each with its frame,
+/// height and height change, to be drawn on the exploration's own surface.
+fn differentials_shown(
+    report: &mantra_api::explore::ExplorationReport,
+    rows: &[mantra_api::explore::PointRecord],
+    axes: Option<&[String; 2]>,
+    draw: &VectorDrawArgs,
+    extra: &mut Vec<SourceRef>,
+    lifted: bool,
+) -> Result<plot::vector_sources::ReportVectors> {
     use plot::vector_sources as sources;
     let metric = differential_display(draw, extra)?;
     let display = match &metric {
@@ -1600,7 +1628,12 @@ fn exploration_differentials(
             },
         },
     };
-    sources::exploration_gradients(report, rows, axes, &display).map_err(anyhow::Error::msg)
+    if lifted {
+        sources::exploration_differentials_lifted(report, rows, &display)
+    } else {
+        sources::exploration_gradients(report, rows, axes, &display)
+    }
+    .map_err(anyhow::Error::msg)
 }
 
 /// The length, anchor, head and selection `draw` declares, `default` the length where it
@@ -1770,7 +1803,22 @@ fn surface_figure(args: SurfaceArgs) -> Result<(Figure, Option<PathBuf>)> {
         "surface exploration or decision report",
     )?;
     let decision = schema_of(&read.bytes) == mantra_api::design::DECISION_REPORT_SCHEMA;
+    if !args.vectors {
+        let mut given = args.draw.given();
+        if args.bias_px.is_some() {
+            given.push("--bias-px");
+        }
+        if !given.is_empty() {
+            bail!(
+                "{} draws the exploration's differentials: give --vectors",
+                given.join(", ")
+            );
+        }
+    } else if decision {
+        bail!("--vectors draws the differentials a surface exploration retained; a decision report holds none");
+    }
     let mut extra = Vec::new();
+    let mut exploration = None;
     let source = if decision {
         if args.points.is_some() {
             bail!("--points is an exploration's point table; a decision report holds its candidates");
@@ -1806,7 +1854,9 @@ fn surface_figure(args: SurfaceArgs) -> Result<(Figure, Option<PathBuf>)> {
         }
         let (report, rows, table) = exploration_points(&args.source, &read, args.points.as_ref())?;
         extra.push(table);
-        sources::exploration_surface(&report, &rows)
+        let source = sources::exploration_surface(&report, &rows);
+        exploration = Some((report, rows));
+        source
     }
     .map_err(anyhow::Error::msg)?;
     let projection = match (args.projection, args.distance) {
@@ -1877,6 +1927,17 @@ fn surface_figure(args: SurfaceArgs) -> Result<(Figure, Option<PathBuf>)> {
         bail!("--poster, --axes-domain, --color-domain and --loop set a frame axis; this surface has none");
     }
     let mut figure = surface(&source.title, &source, &request).map_err(anyhow::Error::msg)?;
+    if let (true, Some((report, rows))) = (args.vectors, &exploration) {
+        let vectors = differentials_shown(report, rows, None, &args.draw, &mut extra, true)?;
+        let request = vector_request(
+            &args.draw,
+            &vectors.name,
+            VectorLengthArg::Direction,
+            VectorAnchorArg::Middle,
+        )?;
+        sources::lift_differentials(&mut figure, report, &vectors, &request, args.bias_px)
+            .map_err(anyhow::Error::msg)?;
+    }
     let problems = figure.problems(plot_render::SUPPORTED_CAPABILITIES);
     if let Some(first) = problems.first() {
         bail!("{first}");

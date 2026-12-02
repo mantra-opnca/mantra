@@ -573,3 +573,76 @@ fn a_grid_s_differentials_are_drawn_over_its_surface_and_their_flags_need_vector
     .contains("`gradient_activity` or `grid_differential` summary"));
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_grid_s_differentials_are_lifted_onto_its_surface_and_their_flags_need_vectors() {
+    let grid = "validation/vectors/fixtures/grid.bundle";
+    let figure = ok(&[
+        "plot",
+        "surface",
+        grid,
+        "--vectors",
+        "--representation",
+        "identity-chart-euclidean",
+        "--stride",
+        "2,2",
+        "--offset",
+        "1,1",
+        "--bias-px",
+        "8",
+    ]);
+    let layers = figure["layers"].as_array().unwrap();
+    let vector = layers
+        .iter()
+        .find(|l| l["geom"]["kind"] == "vector")
+        .unwrap();
+    assert_eq!(vector["graph_lift"]["surface"], "surface");
+    assert_eq!(vector["graph_lift"]["bias_px"], 8.0);
+    assert!(vector["graph_lift"]["height_derivative"]
+        .as_str()
+        .unwrap()
+        .contains("never the mesh's"));
+    assert_eq!(vector["mapping"]["w"], "w");
+    assert_eq!(vector["vector"]["display"]["anchor"], "middle");
+    assert_eq!(
+        vector["stat"]["parameters"]["selected"],
+        serde_json::json!(16)
+    );
+    // Each arrow's height change is its own gradient times its drawn components: |g|^2.
+    let arrows = figure["tables"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["id"] == vector["table"])
+        .unwrap();
+    let column = |name: &str| -> Vec<f64> {
+        arrows["columns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == name)
+            .unwrap()["values"]["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect()
+    };
+    let (u, v, w) = (column("u"), column("v"), column("w"));
+    for k in 0..u.len() {
+        assert_eq!(w[k], u[k] * u[k] + v[k] * v[k]);
+    }
+    // A vector flag alone is refused; a decision report holds no differentials.
+    assert!(refused(&["plot", "surface", grid, "--bias-px", "8"])
+        .contains("--bias-px draws the exploration's differentials: give --vectors"));
+    let dir = scratch("lifted");
+    let decision = dir.join("decision.json");
+    fs::write(
+        &decision,
+        br#"{"schema_version": "mantra.decision-report/v1alpha1"}"#,
+    )
+    .unwrap();
+    assert!(refused(&["plot", "surface", &s(&decision), "--vectors"])
+        .contains("a decision report holds none"));
+    let _ = fs::remove_dir_all(dir);
+}

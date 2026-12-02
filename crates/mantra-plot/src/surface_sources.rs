@@ -402,3 +402,63 @@ pub fn decision_surface(
         }),
     })
 }
+
+/// Lifts an exploration's retained differentials onto its own surface (issue #361): `figure` is
+/// `exploration_surface`'s figure of the same report, `source` the report's
+/// [`exploration_differentials_lifted`](crate::vector_sources::exploration_differentials_lifted).
+/// Each arrow sits on its point's vertex, joined by point id (the figure's validation holds it
+/// there to the bit, by x, y, height and frame), and climbs the surface by the exploration's own
+/// derivative along it. `bias_px` declares a lift off the graph. The surface's notes are not
+/// repeated.
+pub fn lift_differentials(
+    figure: &mut crate::Figure,
+    report: &ExplorationReport,
+    source: &crate::vector_sources::ReportVectors,
+    request: &crate::vectors::VectorRequest,
+    bias_px: Option<f64>,
+) -> Result<(), String> {
+    let surface = figure
+        .layers
+        .iter()
+        .find(|l| l.geom == crate::Geom::Surface)
+        .ok_or("differentials are lifted onto a surface; the figure has none")?
+        .id
+        .clone();
+    if figure.x.label() != source.axes.x.label() || figure.y.label() != source.axes.y.label() {
+        return Err(format!(
+            "the surface's axes ({}, {}) are not the differentials' ({}, {})",
+            figure.x.label(),
+            figure.y.label(),
+            source.axes.x.label(),
+            source.axes.y.label()
+        ));
+    }
+    let evaluand = report
+        .evaluands
+        .first()
+        .map_or("surface's quantity", |e| e.kind.as_str());
+    let lift = crate::vectors::LiftRequest {
+        surface,
+        height_derivative: format!(
+            "the {evaluand}'s change along each arrow: the point's retained gradient times the arrow's components (the exploration's own derivative, never the mesh's)"
+        ),
+        bias_px,
+    };
+    let before = figure.notes.len();
+    crate::vectors::add_lifted_vector_layer(figure, source, request, &lift)?;
+    let added: Vec<String> = figure.notes.split_off(before);
+    for note in added {
+        if !figure.notes.contains(&note) {
+            figure.notes.push(note);
+        }
+    }
+    let problems = figure.problems(&[]);
+    if !problems.is_empty() {
+        return Err(problems
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("; "));
+    }
+    Ok(())
+}

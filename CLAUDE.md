@@ -1122,7 +1122,10 @@ crates/
                        (`validation/plotting`); a 3-D scene (#361, `surface.rs`): the declared display map
                        and camera, clipping to the box in 3-D, the height-field painter's order (exact,
                        no depth buffer), the underside shaded (`two_sided_v1`), axes on the box's outline,
-                       `--view top-down`, a frame drawn alone (`--frame`, `mantra plot frames`); and the
+                       `--view top-down`, a frame drawn alone (`--frame`, `mantra plot frames`); vector and
+                       point layers lifted onto a surface (`lift.rs`: pieces cut at grid lines, diagonals
+                       and triangle planes, painted beside their triangles, hiding read from later
+                       triangles' coverage; `plot surface --vectors`); and the
                        self-contained HTML page (`html.rs`, `viewer/`): poster SVG, top-down view, summary,
                        data and CSV, and MANTRA's own viewer painting the scene model's triangles by the
                        same rules (`--format html`; browser tests on demand)

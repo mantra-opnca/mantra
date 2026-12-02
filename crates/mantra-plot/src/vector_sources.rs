@@ -118,6 +118,29 @@ pub fn exploration_gradients(
     axes: Option<&[String; 2]>,
     display: &DifferentialDisplay,
 ) -> Result<ReportVectors, String> {
+    differentials(report, points, axes, display, false)
+}
+
+/// An exploration's retained differentials to be lifted onto its own surface (issue #361): the
+/// rows of [`exploration_gradients`], each with its point's frame (where the grid repeats over
+/// frames, named as `surface_sources::exploration_surface` names them), its height (the point's
+/// value, the surface's own) and its height change along the drawn components, `g . (u, v)` for
+/// `g` the point's retained gradient on the scanned axes: the exploration's own derivative.
+pub fn exploration_differentials_lifted(
+    report: &ExplorationReport,
+    points: &[PointRecord],
+    display: &DifferentialDisplay,
+) -> Result<ReportVectors, String> {
+    differentials(report, points, None, display, true)
+}
+
+fn differentials(
+    report: &ExplorationReport,
+    points: &[PointRecord],
+    axes: Option<&[String; 2]>,
+    display: &DifferentialDisplay,
+    lifted: bool,
+) -> Result<ReportVectors, String> {
     let Some(gradient) = report.summaries.iter().find_map(|s| match s {
         SummaryResult::GradientActivity(g) => Some(&g.gradient),
         SummaryResult::GridDifferential(g) => Some(&g.gradient),
@@ -128,7 +151,7 @@ pub fn exploration_gradients(
                 .into(),
         );
     };
-    if let Some(frame) = &report.frame_axis {
+    if let Some(frame) = report.frame_axis.as_ref().filter(|_| !lifted) {
         return Err(format!(
             "the exploration repeats its grid over {} frames of `{}`: a plane holds one frame's differentials, so they are drawn on its surface, a frame at a time",
             frame.values.len(),
@@ -149,6 +172,7 @@ pub fn exploration_gradients(
     let objective = report.evaluands.first().map(|e| e.kind.clone());
     let largest = points.iter().map(|p| p.point_id).max().unwrap_or(0);
     let mut rows = Vec::with_capacity(points.len());
+    let mut raw: Vec<Option<[f64; 2]>> = Vec::with_capacity(points.len());
     for point in points {
         let id = padded(point.point_id, largest);
         let (Some(x), Some(y)) = (point.axis_values.get(at[0]), point.axis_values.get(at[1]))
@@ -210,6 +234,12 @@ pub fn exploration_gradients(
             }
         };
         row.magnitude = point.value;
+        if lifted {
+            row.height = point.value;
+            row.frame = point.frame_index.map(|k| format!("frame {k}"));
+        }
+        // The differential itself, kept to read the height change once the components are drawn.
+        raw.push(components);
         // A tensor grid's point keeps its place on the grid, so a stride can thin it.
         if point.grid_index.len() == names.len() {
             row.grid_index = Some([point.grid_index[at[0]], point.grid_index[at[1]]]);
@@ -349,6 +379,14 @@ pub fn exploration_gradients(
                 "raised on the plotted slice by the {kind} block over ({}, {}), evaluated at {point} and used unchanged at every row: a metric gradient under that frozen operator, not the metric at each row's own point",
                 a.coordinate, b.coordinate
             ));
+        }
+    }
+    if lifted {
+        for (row, g) in rows.iter_mut().zip(&raw) {
+            row.height_change = match (row.components, g) {
+                (Some(c), Some(g)) => Some(g[0] * c[0] + g[1] * c[1]),
+                _ => None,
+            };
         }
     }
     Ok(ReportVectors {

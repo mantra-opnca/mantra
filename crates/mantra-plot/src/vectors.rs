@@ -11,10 +11,10 @@
 
 use crate::source::Axes;
 use crate::{
-    builder, bytes_digest, ArrowGeometry, Column, ColumnRole, DataTable, Figure, Geom, Layer,
-    MagnitudeDeclaration, Mapping, MetricDeclaration, Qualification, Representation, Restriction,
-    Sense, SeriesRole, SourceRef, StatRecord, VectorAnchor, VectorDisplay, VectorHead, VectorKind,
-    VectorLength, VectorSemantics,
+    builder, bytes_digest, ArrowGeometry, Column, ColumnRole, DataTable, Figure, Geom, GraphLift,
+    Layer, MagnitudeDeclaration, Mapping, MetricDeclaration, Qualification, Representation,
+    Restriction, Sense, SeriesRole, SourceRef, StatRecord, VectorAnchor, VectorDisplay, VectorHead,
+    VectorKind, VectorLength, VectorSemantics,
 };
 use std::collections::BTreeMap;
 
@@ -118,6 +118,12 @@ pub struct VectorRow {
     /// The row's index on a regular grid, where the source has one.
     pub grid_index: Option<[usize; 2]>,
     pub state: VectorState,
+    /// The frame the row belongs to, where its source repeats over frames (issue #361).
+    pub frame: Option<String>,
+    /// The surface's height at the row's base, where the row is lifted onto a surface.
+    pub height: Option<f64>,
+    /// The height's change along the drawn components, from the source's own derivative.
+    pub height_change: Option<f64>,
 }
 
 impl VectorRow {
@@ -131,6 +137,9 @@ impl VectorRow {
             full_norm: None,
             magnitude: None,
             grid_index: None,
+            frame: None,
+            height: None,
+            height_change: None,
             state: if components == [0.0, 0.0] {
                 VectorState::ExactZero
             } else {
@@ -149,6 +158,9 @@ impl VectorRow {
             full_norm: None,
             magnitude: None,
             grid_index: None,
+            frame: None,
+            height: None,
+            height_change: None,
             state,
         }
     }
@@ -318,6 +330,15 @@ pub fn vectors(
     Ok(figure)
 }
 
+/// What a vector layer lifted onto a surface of a 3-D scene declares (issue #361): the surface
+/// layer it is drawn on, what each row's height change is, and an optional bias off the graph.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LiftRequest {
+    pub surface: String,
+    pub height_derivative: String,
+    pub bias_px: Option<f64>,
+}
+
 /// Adds the source's rows to `figure` (whose axes are the source's): the table of every row, the
 /// arrows of the valid rows the request selects, a layer of marks for each other state, and the
 /// counts as notes.
@@ -325,6 +346,28 @@ pub fn add_vector_layer(
     figure: &mut Figure,
     source: &dyn VectorLayerSource,
     request: &VectorRequest,
+) -> Result<(), String> {
+    add_layer(figure, source, request, None)
+}
+
+/// [`add_vector_layer`] onto a surface of `figure`'s scene: every table also holds each row's
+/// height (and frame, where the rows have frames), the arrows their height change, and the
+/// arrow and mark layers declare the lift. A valid row without a height change is refused: its
+/// arrow could not be lifted.
+pub fn add_lifted_vector_layer(
+    figure: &mut Figure,
+    source: &dyn VectorLayerSource,
+    request: &VectorRequest,
+    lift: &LiftRequest,
+) -> Result<(), String> {
+    add_layer(figure, source, request, Some(lift))
+}
+
+fn add_layer(
+    figure: &mut Figure,
+    source: &dyn VectorLayerSource,
+    request: &VectorRequest,
+    lift: Option<&LiftRequest>,
 ) -> Result<(), String> {
     let declaration = source.declaration();
     let mut rows = source.rows();
@@ -362,6 +405,64 @@ pub fn add_vector_layer(
             ));
         }
     }
+    if lift.is_some() {
+        if declaration.kind == VectorKind::Displacement {
+            return Err(
+                "a displacement ends at another point, whose height the surface's samples would have to supply: it is not lifted onto a surface"
+                    .into(),
+            );
+        }
+        if let Some(row) = rows
+            .iter()
+            .find(|r| r.state == VectorState::Valid && !r.height_change.is_some_and(f64::is_finite))
+        {
+            return Err(format!(
+                "the vector `{}` has no change in height along it: it cannot be lifted onto the surface",
+                row.id
+            ));
+        }
+    }
+    let framed = lift.is_some() && rows.iter().any(|r| r.frame.is_some());
+    // The columns a lift adds to a table of `of`: the heights (and the height changes), and the
+    // frames.
+    let lifted = |table: DataTable, of: &[&VectorRow], change: bool| {
+        if lift.is_none() {
+            return table;
+        }
+        let mut table = table.with(Column::number(
+            "z",
+            of.iter()
+                .map(|r| r.height.filter(|v| v.is_finite()))
+                .collect(),
+        ));
+        if change {
+            table = table.with(Column::number(
+                "w",
+                of.iter()
+                    .map(|r| r.height_change.filter(|v| v.is_finite()))
+                    .collect(),
+            ));
+        }
+        if framed {
+            table = table.with(Column::text(
+                "frame",
+                ColumnRole::Value,
+                of.iter().map(|r| r.frame.clone()).collect(),
+            ));
+        }
+        table
+    };
+    let lift_mapping = |mapping: &mut Mapping, change: bool| {
+        if lift.is_some() {
+            mapping.z = Some("z".into());
+            if change {
+                mapping.w = Some("w".into());
+            }
+            if framed {
+                mapping.frame = Some("frame".into());
+            }
+        }
+    };
     let kept = request.selection.keep(&rows)?;
     let headless = declaration.sense == Sense::Unsigned;
     let k = figure
@@ -431,6 +532,8 @@ pub fn add_vector_layer(
                 .collect(),
         ));
     }
+    let every: Vec<&VectorRow> = rows.iter().collect();
+    table = lifted(table, &every, false);
     for (column, of) in [
         (
             "full_norm",
@@ -501,6 +604,8 @@ pub fn add_vector_layer(
                 .collect(),
         ));
     }
+    table = lifted(table, &drawn, true);
+    lift_mapping(&mut mapping, true);
     figure.tables.push(table);
 
     let mut counts: BTreeMap<&'static str, usize> = BTreeMap::new();
@@ -590,6 +695,11 @@ pub fn add_vector_layer(
             geometry: ArrowGeometry::ArrowV1,
         },
     });
+    layer.graph_lift = lift.map(|l| GraphLift {
+        surface: l.surface.clone(),
+        height_derivative: Some(l.height_derivative.clone()),
+        bias_px: l.bias_px,
+    });
     figure.layers.push(layer);
 
     // Every other state at its base points, a layer each: never a short arrow, never dropped.
@@ -601,7 +711,7 @@ pub fn add_vector_layer(
         let Some(first) = of.first() else { continue };
         let (words, role) = first.state.words();
         let id = format!("{state}{suffix}");
-        figure.tables.push(
+        figure.tables.push(lifted(
             DataTable::new(&id)
                 .with(Column::text(
                     "id",
@@ -617,7 +727,9 @@ pub fn add_vector_layer(
                         .map(|r| r.state.reason().map(ToString::to_string))
                         .collect(),
                 )),
-        );
+            &of,
+            false,
+        ));
         // With one vector layer the legend names the state alone; beside another, its layer too.
         let label = if suffix.is_empty() {
             words.to_string()
@@ -630,6 +742,12 @@ pub fn add_vector_layer(
             id: Some("id".into()),
             ..Mapping::xy("x", "y")
         };
+        lift_mapping(&mut marks.mapping, false);
+        marks.graph_lift = lift.map(|l| GraphLift {
+            surface: l.surface.clone(),
+            height_derivative: None,
+            bias_px: l.bias_px,
+        });
         marks.stat.source_table = Some(all.clone());
         figure.layers.push(marks);
     }

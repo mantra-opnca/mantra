@@ -858,3 +858,154 @@ fn a_framed_exploration_has_no_plane_of_differentials() {
     .unwrap_err()
     .starts_with("the exploration repeats its grid over 2 frames of `log_Ka`: a slice holds one"));
 }
+
+/// The 9 x 9 grid repeated over two frames of a third coordinate, the second frame's values and
+/// gradients its own (the first's plus one, and doubled).
+fn framed_grid() -> (ExplorationReport, Vec<PointRecord>) {
+    let bundle = root().join("validation/vectors/fixtures/grid.bundle");
+    let mut report: Value =
+        serde_json::from_slice(&std::fs::read(bundle.join("report.json")).unwrap()).unwrap();
+    let mut frame = report["axes"][0].clone();
+    frame["coordinate"] = "log_KA".into();
+    frame["values"] = serde_json::json!([0.0, 1.0]);
+    report["frame_axis"] = frame;
+    let first: Vec<Value> = std::fs::read_to_string(bundle.join("points.ndjson"))
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str::<Value>(l).unwrap())
+        .filter(|v| v.get("stream_header").is_none())
+        .collect();
+    let mut points = Vec::new();
+    for k in 0..2_u64 {
+        for p in &first {
+            let mut p = p.clone();
+            p["point_id"] = (p["point_id"].as_u64().unwrap() + 81 * k).into();
+            p["frame_index"] = k.into();
+            if k == 1 {
+                p["value"] = (p["value"].as_f64().unwrap() + 1.0).into();
+                let g: Vec<f64> = p["axis_gradient"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| 2.0 * v.as_f64().unwrap())
+                    .collect();
+                p["axis_gradient"] = serde_json::json!(g);
+            }
+            points.push(p);
+        }
+    }
+    typed(report, &points)
+}
+
+#[test]
+fn a_framed_grid_s_differentials_are_lifted_onto_its_surface_a_frame_at_a_time() {
+    use mantra_plot::surface::{surface, SurfaceRequest};
+    use mantra_plot::surface_sources::{exploration_surface, lift_differentials};
+    use mantra_plot::vector_sources::exploration_differentials_lifted;
+    let (report, mut points) = framed_grid();
+    // A failed gradient in the second frame is kept, as a mark on the surface.
+    points[81 + 40].axis_gradient = None;
+    points[81 + 40].gradient_failure = Some("the adjoint solve failed".into());
+    // A plane holds one frame: the 2-D reader still refuses it.
+    assert!(exploration_gradients(
+        &report,
+        &points,
+        None,
+        &DifferentialDisplay::IdentityChartEuclidean
+    )
+    .unwrap_err()
+    .contains("frames"));
+    let source = exploration_differentials_lifted(
+        &report,
+        &points,
+        &DifferentialDisplay::IdentityChartEuclidean,
+    )
+    .unwrap();
+    for (row, point) in source.rows.iter().zip(&points) {
+        assert_eq!(row.frame, point.frame_index.map(|k| format!("frame {k}")));
+        assert_eq!(row.height, point.value);
+        match (&point.axis_gradient, row.components) {
+            (Some(g), Some(c)) => assert_eq!(row.height_change, Some(g[0] * c[0] + g[1] * c[1])),
+            _ => assert_eq!(row.height_change, None),
+        }
+    }
+    let grid = exploration_surface(&report, &points).unwrap();
+    let mut figure = surface(&grid.title, &grid, &SurfaceRequest::default()).unwrap();
+    let mut request = fixed();
+    request.anchor = VectorAnchor::Middle;
+    lift_differentials(&mut figure, &report, &source, &request, Some(6.0)).unwrap();
+    assert_eq!(figure.problems(&[]), Vec::new());
+    let vector = figure
+        .layers
+        .iter()
+        .find(|l| l.geom == Geom::Vector)
+        .unwrap();
+    let lift = vector.graph_lift.as_ref().unwrap();
+    assert_eq!(
+        (lift.surface.as_str(), lift.bias_px),
+        ("surface", Some(6.0))
+    );
+    assert_eq!(vector.mapping.frame.as_deref(), Some("frame"));
+    let marks = figure
+        .layers
+        .iter()
+        .find(|l| l.geom == Geom::Point)
+        .unwrap();
+    assert!(marks.graph_lift.is_some() && marks.mapping.z.is_some());
+    // A frame drawn alone keeps its own rows: 81 arrows in the first, 80 and a mark in the second.
+    let rows = |f: &Figure, table: &str| f.tables.iter().find(|t| t.id == table).unwrap().rows();
+    let a = figure.select_frame("frame 0").unwrap();
+    let b = figure.select_frame("frame 1").unwrap();
+    assert_eq!((rows(&a, "arrows"), rows(&a, "vectors")), (81, 81));
+    assert_eq!((rows(&b, "arrows"), rows(&b, "vectors")), (80, 81));
+    assert_eq!(rows(&b, marks.table.as_ref().unwrap()), 1);
+    assert_eq!(a.problems(&[]), Vec::new());
+    assert_eq!(b.problems(&[]), Vec::new());
+}
+
+#[test]
+fn a_row_without_a_height_change_or_a_displacement_is_not_lifted() {
+    use mantra_plot::surface::{surface, SurfaceRequest};
+    use mantra_plot::surface_sources::{exploration_surface, lift_differentials};
+    let (report, points) = grid();
+    let grid_surface = exploration_surface(&report, &points).unwrap();
+    let mut figure = surface(
+        &grid_surface.title,
+        &grid_surface,
+        &SurfaceRequest::default(),
+    )
+    .unwrap();
+    // The 2-D reader's rows carry no height change: nothing to lift them by.
+    let flat = exploration_gradients(
+        &report,
+        &points,
+        None,
+        &DifferentialDisplay::IdentityChartEuclidean,
+    )
+    .unwrap();
+    assert!(
+        lift_differentials(&mut figure, &report, &flat, &fixed(), None)
+            .unwrap_err()
+            .contains("has no change in height along it")
+    );
+    let mut moved = flat.clone();
+    moved.declaration.kind = VectorKind::Displacement;
+    assert!(
+        lift_differentials(&mut figure, &report, &moved, &fixed(), None)
+            .unwrap_err()
+            .contains("a displacement ends at another point")
+    );
+    // Onto a figure with no surface, or of other axes.
+    let mut plain = Figure::new("p", Scale::continuous("a"), Scale::continuous("b"));
+    assert!(
+        lift_differentials(&mut plain, &report, &flat, &fixed(), None)
+            .unwrap_err()
+            .contains("the figure has none")
+    );
+    figure.x = Scale::continuous("other");
+    assert!(
+        lift_differentials(&mut figure, &report, &flat, &fixed(), None)
+            .unwrap_err()
+            .contains("are not the differentials'")
+    );
+}

@@ -406,7 +406,7 @@ surface's colours, as over a colour field.
 
 What the page shows of each row is its display outcome (`glyphs`, `data-id`, `data-part`): `drawn`;
 `partly_hidden` (more than half a pixel of its shaft under triangles painted after it, read by
-clipping the shaft's page segment to each later triangle, a thousandth of a pixel inside its edges);
+clipping the shaft's page segment to each later triangle, a millionth of a pixel inside its edges);
 `hidden` (less than half a pixel uncovered, or a mark under a later triangle); `clipped` (cut by the
 box); `outside_view`, `zero_pixels`, `zero_vector`, `not_placed`; each count but `drawn` a rendered
 note per layer. A tangent of a convex surface lies under the mesh's chords, so seen from above it is
@@ -414,6 +414,16 @@ honestly drawn hidden. `graph_lift.bias_px` declares the one way out: every glyp
 lifted that many pixels (at the declared camera's scale) along the box's z axis, off the graph, and
 the figure says so. Seen from above (`--view top-down`) a lifted layer is its 2-D layer: an arrow is
 its `(u, v)`, and the figure says the change in height is in its table.
+
+`mantra plot surface BUNDLE --vectors` (`surface_sources::lift_differentials`, the rows from
+`vector_sources::exploration_differentials_lifted`) lifts a tensor grid's retained differentials
+(`grid_differential`) onto its own surface, a framed grid's a frame at a time: each row's height is
+its point's value, its `w` the point's retained gradient times the drawn components (`|g|^2` for the
+differential drawn as itself), its frame its point's. It takes `plot vectors`' flags (default
+`--length direction`, `--anchor middle`) and `--bias-px`; a vector flag without `--vectors` is
+refused, as is `--vectors` on a decision report, which holds no differentials. The box stays the
+data's: an arrow leaving it is cut and counted. `validation/surfaces/README.md` ("On the surface")
+is the evidence.
 
 Decisions taken for the first version: no depth buffer, so the static SVG holds no embedded raster;
 contours on the surface or a pane, several surfaces in one scene, irregular meshes and lighting are

@@ -838,6 +838,13 @@ parity_cases <- function() {
       function(out) mantra::mantra_plot_surface(
         "validation/surfaces/fixtures/objective.bundle"),
       function(out) c("plot", "surface", "validation/surfaces/fixtures/objective.bundle")),
+    case("plot surface vectors", "plot surface",
+      function(out) mantra::mantra_plot_surface("validation/vectors/fixtures/grid.bundle",
+        vectors = TRUE, representation = "identity-chart-euclidean", stride = "2,2", offset = "1,1",
+        bias_px = 8),
+      function(out) c("plot", "surface", "validation/vectors/fixtures/grid.bundle", "--vectors",
+        "--representation", "identity-chart-euclidean", "--stride", "2,2", "--offset", "1,1",
+        "--bias-px", "8")),
     case("plot frames", "plot frames",
       function(out) mantra::mantra_plot_frames("validation/surfaces/figures/frames.global.figure.json",
         format = "svg", output_dir = file.path(out, "frames")),
