@@ -44,6 +44,242 @@ fn required(geom: &Geom) -> &'static [&'static str] {
     }
 }
 
+/// The rows of `table` whose `column` names `id`, as a table of their own.
+fn rows_named(table: &crate::DataTable, column: &str, id: &str) -> crate::DataTable {
+    let keep: Vec<usize> = match table.column(column) {
+        Some(c) => (0..table.rows())
+            .filter(|&r| c.values.text_at(r) == Some(id))
+            .collect(),
+        None => Vec::new(),
+    };
+    let mut out = crate::DataTable::new(&table.id);
+    for c in &table.columns {
+        let values = match &c.values {
+            ColumnValues::Number { data } => ColumnValues::Number {
+                data: keep.iter().map(|&r| data[r]).collect(),
+            },
+            ColumnValues::Text { data } => ColumnValues::Text {
+                data: keep.iter().map(|&r| data[r].clone()).collect(),
+            },
+            ColumnValues::Category { levels, codes } => ColumnValues::Category {
+                levels: levels.clone(),
+                codes: keep.iter().map(|&r| codes[r]).collect(),
+            },
+        };
+        out.columns.push(crate::Column {
+            values,
+            ..c.clone()
+        });
+    }
+    out
+}
+
+/// What a frame axis needs (issue #361): declared frames with distinct ids and values of one kind,
+/// a poster among them, a frame column on every surface naming only declared frames, each frame's
+/// rows one complete grid with the first frame's positions, and no per-frame rescaling of a scale
+/// whose limits are declared.
+fn frame_problems(figure: &Figure) -> Vec<FigureProblem> {
+    let mut out = Vec::new();
+    let Some(axis) = &figure.frame else {
+        for (l, layer) in figure.layers.iter().enumerate() {
+            if layer.mapping.frame.is_some() {
+                out.push(problem(
+                    format!("layers[{l}].mapping.frame"),
+                    "a frame column names frames of the figure's frame axis; it has none",
+                ));
+            }
+        }
+        return out;
+    };
+    if axis.frames.is_empty() {
+        out.push(problem(
+            "frame.frames",
+            "a frame axis declares at least one frame",
+        ));
+        return out;
+    }
+    let mut ids = BTreeSet::new();
+    for (k, frame) in axis.frames.iter().enumerate() {
+        if !ids.insert(frame.id.as_str()) {
+            out.push(problem(
+                format!("frame.frames[{k}].id"),
+                format!("the frame id `{}` is declared twice", frame.id),
+            ));
+        }
+    }
+    let numbers: Vec<f64> = axis
+        .frames
+        .iter()
+        .filter_map(|f| match f.value {
+            crate::FrameValue::Number { value } => Some(value),
+            crate::FrameValue::Level { .. } => None,
+        })
+        .collect();
+    if !numbers.is_empty() && numbers.len() != axis.frames.len() {
+        out.push(problem(
+            "frame.frames",
+            "the frames' values are all numbers or all levels",
+        ));
+    }
+    if let Some(v) = numbers.iter().find(|v| !v.is_finite()) {
+        out.push(problem(
+            "frame.frames",
+            format!("{v} is not a finite frame value"),
+        ));
+    }
+    let mut values = BTreeSet::new();
+    for frame in &axis.frames {
+        let key = match &frame.value {
+            crate::FrameValue::Number { value } => format!("n{}", value.to_bits()),
+            crate::FrameValue::Level { value } => format!("l{value}"),
+        };
+        if !values.insert(key) {
+            out.push(problem(
+                "frame.frames",
+                format!(
+                    "the value {} names two frames: a frame is ambiguous",
+                    frame.value.words()
+                ),
+            ));
+        }
+    }
+    if let Some(poster) = &axis.poster {
+        if !ids.contains(poster.as_str()) {
+            out.push(problem(
+                "frame.poster",
+                format!("the poster `{poster}` is not a declared frame"),
+            ));
+        }
+    }
+    if axis.playback.interval_ms == 0 {
+        out.push(problem(
+            "frame.playback.interval_ms",
+            "a frame is shown for at least a millisecond",
+        ));
+    }
+    let limited = |scale: &Scale| {
+        matches!(
+            scale,
+            Scale::Continuous {
+                limits: Some(_),
+                ..
+            }
+        )
+    };
+    if axis.domains.axes == crate::DomainPolicy::PerFrame
+        && (limited(&figure.x) || limited(&figure.y) || figure.z.as_ref().is_some_and(limited))
+    {
+        out.push(problem(
+            "frame.domains.axes",
+            "a scale's declared limits hold in every frame: `per_frame` axes would not rescale it",
+        ));
+    }
+    if axis.domains.color == crate::DomainPolicy::PerFrame
+        && matches!(
+            figure.fill,
+            Some(crate::ColorScale::Continuous {
+                limits: Some(_),
+                ..
+            })
+        )
+    {
+        out.push(problem(
+            "frame.domains.color",
+            "the colour scale's declared limits hold in every frame: a `per_frame` colour would not rescale it",
+        ));
+    }
+    let cap = figure.scene.as_ref().map_or(usize::MAX, |s| s.max_cells);
+    for (l, layer) in figure.layers.iter().enumerate() {
+        if layer.geom != Geom::Surface {
+            continue;
+        }
+        let Some(column) = &layer.mapping.frame else {
+            out.push(problem(
+                format!("layers[{l}].mapping.frame"),
+                "a surface of a figure with a frame axis maps the frame each row belongs to",
+            ));
+            continue;
+        };
+        let (Some(table), Some(x), Some(y)) = (
+            layer.table.as_ref().and_then(|t| figure.table(t)),
+            &layer.mapping.x,
+            &layer.mapping.y,
+        ) else {
+            continue;
+        };
+        let Some(c) = table.column(column) else {
+            continue;
+        };
+        if let Some(row) =
+            (0..table.rows()).find(|&r| c.values.text_at(r).is_none_or(|v| !ids.contains(v)))
+        {
+            out.push(problem(
+                format!("layers[{l}].mapping.frame"),
+                format!(
+                    "row {row} names the frame `{}`, which the axis does not declare",
+                    c.values.text_at(row).unwrap_or("(none)")
+                ),
+            ));
+            continue;
+        }
+        let positions = |t: &crate::DataTable| {
+            let mut p: Vec<(u64, u64)> = (0..t.rows())
+                .filter_map(|r| {
+                    Some((
+                        t.column(x)?.values.number_at(r)?.to_bits(),
+                        t.column(y)?.values.number_at(r)?.to_bits(),
+                    ))
+                })
+                .collect();
+            p.sort_unstable();
+            p
+        };
+        let mut first: Option<Vec<(u64, u64)>> = None;
+        for frame in &axis.frames {
+            let rows = rows_named(table, column, &frame.id);
+            if let Some(message) = field_grid_problem(&rows, x, y) {
+                out.push(problem(
+                    format!("layers[{l}].table"),
+                    format!("frame `{}`: {message}", frame.id),
+                ));
+                continue;
+            }
+            let here = positions(&rows);
+            let count = |k: usize| {
+                let mut v: Vec<u64> = here
+                    .iter()
+                    .map(|p| if k == 0 { p.0 } else { p.1 })
+                    .collect();
+                v.sort_unstable();
+                v.dedup();
+                v.len()
+            };
+            let cells = (count(0) - 1) * (count(1) - 1);
+            if cells > cap {
+                out.push(problem(
+                    format!("layers[{l}].table"),
+                    format!(
+                        "frame `{}`: {cells} cells where the scene draws at most {cap}: a surface is refused, never decimated",
+                        frame.id
+                    ),
+                ));
+            }
+            match &first {
+                None => first = Some(here),
+                Some(grid) if *grid != here => out.push(problem(
+                    format!("layers[{l}].table"),
+                    format!(
+                        "frame `{}` is not on the first frame's grid: every frame has the same positions",
+                        frame.id
+                    ),
+                )),
+                Some(_) => {}
+            }
+        }
+    }
+    out
+}
+
 /// What a 3-D scene needs (issue #361): surface layers and only those, continuous x, y and z
 /// scales, no facet or aspect, a camera that sees the whole box, and each surface one complete
 /// rectilinear grid no larger than the scene's declared cap.
@@ -63,6 +299,12 @@ fn scene_problems(figure: &Figure) -> Vec<FigureProblem> {
                 "`z` is a scene's height scale; the figure has no scene",
             ));
         }
+        if figure.frame.is_some() {
+            out.push(problem(
+                "frame",
+                "a frame axis steps a scene; the figure has no scene",
+            ));
+        }
         return out;
     };
     if !surfaces {
@@ -71,6 +313,7 @@ fn scene_problems(figure: &Figure) -> Vec<FigureProblem> {
             "a scene draws surface layers; the figure has none",
         ));
     }
+    out.extend(frame_problems(figure));
     for (l, layer) in figure.layers.iter().enumerate() {
         if layer.geom != Geom::Surface {
             out.push(problem(
@@ -161,6 +404,10 @@ fn scene_problems(figure: &Figure) -> Vec<FigureProblem> {
         ) else {
             continue;
         };
+        // With a frame axis, each frame's rows are the grid (`frame_problems`).
+        if figure.frame.is_some() && layer.mapping.frame.is_some() {
+            continue;
+        }
         if let Some(message) = field_grid_problem(table, x, y) {
             out.push(problem(format!("layers[{l}].table"), message));
             continue;

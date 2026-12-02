@@ -40,6 +40,23 @@
       ],
       "type": "object"
     },
+    "FrameDigest": {
+      "additionalProperties": false,
+      "description": "A frame's id and the digest of the figure of that frame alone.",
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "digest"
+      ],
+      "type": "object"
+    },
     "GlyphDisplay": {
       "description": "What a rendering did with one row of a vector layer. A display outcome, kept apart from the\nrow's scientific state: a vector that is exactly zero, one whose arrow is shorter than the\npage can show and one cut by the panel's edge are three different facts.",
       "oneOf": [
@@ -221,6 +238,20 @@
     },
     "format": {
       "$ref": "#/$defs/RenderFormat"
+    },
+    "frame": {
+      "description": "The frame drawn, where the figure has a frame axis.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "frames": {
+      "description": "Each frame's digest drawn alone, in the declared order: what a rendering of any frame, or\nof the sequence, is of.",
+      "items": {
+        "$ref": "#/$defs/FrameDigest"
+      },
+      "type": "array"
     },
     "glyphs": {
       "description": "What became of each row of each vector layer in this drawing, by the row's id.",

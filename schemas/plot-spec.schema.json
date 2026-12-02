@@ -372,6 +372,21 @@
         }
       ]
     },
+    "DomainPolicy": {
+      "description": "How an axis's or the colour scale's domain is set across frames.",
+      "oneOf": [
+        {
+          "const": "global_data",
+          "description": "The union over every frame (or the scale's declared limits): the same in every frame, so a\nchange between frames is a change in the data.",
+          "type": "string"
+        },
+        {
+          "const": "per_frame",
+          "description": "Each frame's own range: said on every frame, never implied.",
+          "type": "string"
+        }
+      ]
+    },
     "EmptyPanels": {
       "oneOf": [
         {
@@ -525,6 +540,125 @@
           "const": "bilinear_v1",
           "description": "Within each cell, the bilinear interpolant of its four vertices' values (on the fill\nscale's transformed values) in the axes' plotted coordinates: equal to every vertex's value\nat the vertex, linear along every cell edge, so adjacent cells agree on their shared edge.",
           "type": "string"
+        }
+      ]
+    },
+    "Frame": {
+      "additionalProperties": false,
+      "description": "One frame: a stable id the frame column names, its exact value and an optional label.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/FrameValue"
+        }
+      },
+      "required": [
+        "id",
+        "value"
+      ],
+      "type": "object"
+    },
+    "FrameAxis": {
+      "additionalProperties": false,
+      "description": "A fourth coordinate (issue #361): the scene drawn once per declared frame, each frame exactly\nthe rows its frame column names, in the declared order; nothing is drawn between frames.",
+      "properties": {
+        "domains": {
+          "$ref": "#/$defs/FrameDomains"
+        },
+        "frames": {
+          "items": {
+            "$ref": "#/$defs/Frame"
+          },
+          "type": "array"
+        },
+        "label": {
+          "description": "The quantity the frames step through (`clearance`).",
+          "type": "string"
+        },
+        "playback": {
+          "$ref": "#/$defs/Playback",
+          "default": {
+            "interval_ms": 800
+          }
+        },
+        "poster": {
+          "description": "The frame a static rendering shows and an interactive view opens on; absent is the first.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "label",
+        "frames"
+      ],
+      "type": "object"
+    },
+    "FrameDomains": {
+      "additionalProperties": false,
+      "description": "How a frame axis's domains are set.",
+      "properties": {
+        "axes": {
+          "$ref": "#/$defs/DomainPolicy"
+        },
+        "color": {
+          "$ref": "#/$defs/DomainPolicy"
+        }
+      },
+      "type": "object"
+    },
+    "FrameValue": {
+      "description": "A frame's exact value on the frame axis.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "number",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "level",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -969,6 +1103,13 @@
             "null"
           ]
         },
+        "frame": {
+          "description": "The id of the frame a row belongs to, on the figure's frame axis.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "group": {
           "description": "Rows with the same group value form one line, step or ribbon.",
           "type": [
@@ -1212,6 +1353,26 @@
       "required": [
         "panel",
         "text"
+      ],
+      "type": "object"
+    },
+    "Playback": {
+      "additionalProperties": false,
+      "description": "How an interactive view steps through the frames. There is no autoplay: a view opens paused\non its poster frame, and plays only when asked.",
+      "properties": {
+        "interval_ms": {
+          "description": "Milliseconds each frame is shown while playing, at speed 1.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "repeat": {
+          "description": "Start again from the first frame after the last.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "interval_ms"
       ],
       "type": "object"
     },
@@ -2208,6 +2369,17 @@
         }
       ],
       "description": "The scale of any layer's `fill` aesthetic."
+    },
+    "frame": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FrameAxis"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A fourth coordinate of a scene (issue #361): the frames its surfaces are drawn in."
     },
     "layers": {
       "items": {

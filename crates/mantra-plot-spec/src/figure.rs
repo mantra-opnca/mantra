@@ -379,6 +379,9 @@ pub struct Mapping {
     /// A surface vertex's height, on the figure's z scale.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub z: Option<String>,
+    /// The id of the frame a row belongs to, on the figure's frame axis.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<String>,
     /// A vector's components along x and y, in the axes' own coordinates.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub u: Option<String>,
@@ -401,7 +404,7 @@ impl Mapping {
 
     /// Every mapped column name with the aesthetic it serves.
     pub fn columns(&self) -> Vec<(&'static str, &str)> {
-        let pairs: [(&'static str, &Option<String>); 17] = [
+        let pairs: [(&'static str, &Option<String>); 18] = [
             ("x", &self.x),
             ("y", &self.y),
             ("xmin", &self.xmin),
@@ -416,6 +419,7 @@ impl Mapping {
             ("y_offset", &self.y_offset),
             ("fill", &self.fill),
             ("z", &self.z),
+            ("frame", &self.frame),
             ("u", &self.u),
             ("v", &self.v),
             ("id", &self.id),
@@ -1051,6 +1055,9 @@ pub struct Figure {
     /// where a layer is a [`Geom::Surface`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scene: Option<crate::Scene3d>,
+    /// A fourth coordinate of a scene (issue #361): the frames its surfaces are drawn in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<crate::FrameAxis>,
 }
 
 /// A declared proportion between a panel's axes.
@@ -1091,6 +1098,7 @@ impl Figure {
             aspect: None,
             z: None,
             scene: None,
+            frame: None,
         }
     }
 
@@ -1215,4 +1223,19 @@ pub struct RenderRecord {
     /// What each surface layer of a scene drew (issue #361).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scenes: Vec<crate::SceneOutcome>,
+    /// The frame drawn, where the figure has a frame axis.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<String>,
+    /// Each frame's digest drawn alone, in the declared order: what a rendering of any frame, or
+    /// of the sequence, is of.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub frames: Vec<FrameDigest>,
+}
+
+/// A frame's id and the digest of the figure of that frame alone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FrameDigest {
+    pub id: String,
+    pub digest: String,
 }
