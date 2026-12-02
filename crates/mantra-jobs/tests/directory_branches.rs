@@ -2,6 +2,9 @@
 //! the status report's accessors, the listing and creation refusals, a foreign host's liveness,
 //! the process environment, a completed phase that names none, and two jobs created at one instant.
 
+// Off Unix the tests that use some of these are compiled out (issue #294).
+#![cfg_attr(not(unix), allow(dead_code, unused_imports))]
+
 use mantra_jobs::progress_event::{EventKind, Level, ProgressEvent, Status};
 use mantra_jobs::record::REQUEST_FILE;
 use mantra_jobs::root::process_env;

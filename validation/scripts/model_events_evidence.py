@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import evidence_platform  # noqa: E402
 from render_parallel_readmes import replace_block, table  # noqa: E402
 
 LAYER = Path("validation/model_events")
@@ -829,9 +830,9 @@ def main():
         rendered = replace_block(rendered, name, block(engine, agreement), readme)
     if args.check:
         committed = json.loads((root / AGREEMENT).read_text())
-        if committed != json.loads(json.dumps(agreement)):
+        if not evidence_platform.agrees(root, committed, json.loads(json.dumps(agreement))):
             raise SystemExit(f"{AGREEMENT} is not what {ENGINE} compares to; run model_events_evidence.py")
-        if rendered != text:
+        if not evidence_platform.agrees(root, text, rendered):
             raise SystemExit(f"{readme} is not what its reports render to; run model_events_evidence.py")
         return
     (root / AGREEMENT).write_bytes((json.dumps(agreement, indent=2) + "\n").encode())

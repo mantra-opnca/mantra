@@ -2,6 +2,9 @@
 //! the derivation vocabulary and the registrar's checks, each exercised by the wrong input it
 //! guards against.
 
+// Off Unix the tests that use some of these are compiled out (issue #294).
+#![cfg_attr(not(unix), allow(dead_code, unused_imports))]
+
 use mantra_jobs::{JobId, JobState};
 use mantra_project::fixtures::{EVENTS_INPUT, GOLDEN_BUNDLE, MODEL_INPUT};
 use mantra_project::provenance::{ComposedSource, Derivation, ParameterTransfer, ProvenanceError};

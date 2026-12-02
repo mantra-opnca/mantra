@@ -315,8 +315,10 @@ fn mantra_ui_names_the_executable_it_could_not_run() {
         .output()
         .unwrap();
     let message = refusal_of(output, &["ui"]);
+    // Unix replaces this process; Windows runs a child (issue #294).
+    let verb = if cfg!(windows) { "run" } else { "exec" };
     assert!(
-        message.contains(&format!("exec {}", fake.display())),
+        message.contains(&format!("{verb} {}", fake.display())),
         "{message}"
     );
     let _ = fs::remove_dir_all(&dir);
@@ -494,7 +496,13 @@ fn views_are_made_from_a_dataset_a_filtered_view_and_as_a_correction_of_another(
 #[test]
 fn a_step_named_by_a_relative_path_is_resolved_against_the_working_directory() {
     let dir = scratch("relative-step");
-    let canonical = dir.canonicalize().unwrap();
+    // The working directory as the process reports it: macOS resolves its temp symlink, while
+    // Windows would gain a verbatim prefix from `canonicalize` that `current_dir` never has.
+    let canonical = if cfg!(windows) {
+        dir.clone()
+    } else {
+        dir.canonicalize().unwrap()
+    };
     let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
         .current_dir(&dir)
         .args(["project", "submit", "--step", "no-such-step"])

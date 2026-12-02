@@ -582,7 +582,7 @@ def script_optimizer_lists(root):
             # A study's arm label `optimizer@setting` is held to the optimizer it names.
             unknown = [v for v in values if v.split("@", 1)[0] not in spellings]
             if unknown:
-                stale.append({"file": str(path.relative_to(root)), "line": node.lineno, "unknown": unknown})
+                stale.append({"file": path.relative_to(root).as_posix(), "line": node.lineno, "unknown": unknown})
     return stale
 
 

@@ -321,7 +321,10 @@ def design_request(candidates, truths, replicates, arms, seed=2370):
     }
 
 
-def main(root):
+def main(root, simulated_study=True):
+    """Write every fixture. `simulated_study=False` leaves the one simulated study alone: it is the one
+    fixture computed with the platform's libm (`math.exp`), so a run that does not read it (the
+    calibration) must not rewrite it, or on another platform its tree reads dirty (issue #354)."""
     base = Path(root) / "validation/mie_bioequivalence/fixtures"
     write(base / "analysis.model.json", model("low", {}))
     write(base / "independent_iiv.held-request.json", held_request())
@@ -358,8 +361,9 @@ def main(root):
     for pairing in ("zero", "shared", "independent"):
         write(base / f"population_{pairing}.mie-request.json",
               mie_request({"kind": "population", "virtual_subjects": 50}, pairing))
-    observed = simulate(12, RICH, "low", 0.9, seed=20261120)
-    write(base / "study_n24_rich.events.json", events(study_records(12, RICH, observed)))
+    if simulated_study:
+        observed = simulate(12, RICH, "low", 0.9, seed=20261120)
+        write(base / "study_n24_rich.events.json", events(study_records(12, RICH, observed)))
     for label, schedule in (("rich", RICH), ("sparse", SPARSE), ("very_sparse", VERY_SPARSE)):
         write(base / f"template_{label}.events.json", events(study_records(1, schedule)))
     print(f"wrote MIE bioequivalence fixtures under {base}")

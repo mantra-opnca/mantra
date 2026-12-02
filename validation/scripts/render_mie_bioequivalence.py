@@ -202,7 +202,9 @@ def calibration_section(layer):
                  "which shows the method end to end but is too few studies to calibrate it; the "
                  f"full grid is `just mie-be-calibration-{arm}`. " if reduced else
                  f"{report['request']['replicates']} studies a cell. ")
-        hours = f" It ran in {report['seconds'] / 3600:.1f} h here." if report.get("seconds") else ""
+        # `seconds` times the invocation that wrote the report, so a resumed run counts only its part.
+        hours = (f" The invocation that wrote the report took {report['seconds'] / 3600:.1f} h (a run "
+                 "resumed from its checkpoint counts only that part).") if report.get("seconds") else ""
         parts.append(
             f"### Arm `{arm}`\n\n{scope}Every failed study is in its denominator.{region_text} "
             f"Selection: {selections}.{hours}\n\n"
@@ -337,7 +339,7 @@ def sir_section(layer):
     rich = rows[("n24_rich", "high_080")]
     sparse_lower = rows[("n40_very_sparse", "high_080")]
     sparse_upper = rows[("n40_very_sparse", "high_125")]
-    return f"""### SIR: the per-study seeds, and its unqualified studies
+    return f"""### SIR, reduced run: the per-study seeds, and its unqualified studies
 
 **Before and after the per-study seeds.** The run before the fix (`reports/{SIR_BEFORE}`) reused
 the declared seeds in every study, so every study drew the same SIR candidates. The run after it
@@ -383,6 +385,116 @@ the high-variability rich design the type-I error at 0.80 rises from {rich['sir'
 """ + table(["design", "variability"] + [f"{label}, {which}" for label in truths.values()
                                          for which in ("all studies", "qualified studies")],
             third) + "\n"
+
+
+CODES = {"080": "type-I at 0.80", "125": "type-I at 1.25", "090": "power at 0.90"}
+
+
+def study_key(outcome):
+    return outcome["candidate"], outcome["truth"], outcome["replicate"]
+
+
+def full_diagnosis(layer):
+    """Each full arm that has a reduced run, against that run on the studies they share and against
+    the full geometric arm on the same studies; None until all of those reports exist."""
+    reports = layer / "reports"
+    arms = ("sir", "population")
+    names = ["calibration_geometric"] + [f"calibration_{a}{s}" for a in arms for s in ("", "_reduced")]
+    if not all((reports / f"{name}.json").exists() for name in names):
+        return None
+    loaded = {name: json.loads((reports / f"{name}.json").read_text()) for name in names}
+    keyed = {name: {study_key(o): o for o in r["outcomes"]} for name, r in loaded.items()}
+    geometric = keyed["calibration_geometric"]
+    result = {}
+    for arm in arms:
+        full, reduced = keyed[f"calibration_{arm}"], keyed[f"calibration_{arm}_reduced"]
+        record = lambda o: (o["status"], o.get("verdict"), o.get("estimates"))  # noqa: E731
+        cells = {}
+        for cell in sorted({k[:2] for k in full}):
+            keys = [k for k in full if k[:2] == cell]
+            shared = [k for k in keys if k in reduced]
+            qualified = [k for k in keys if full[k]["status"] != "uncertainty_unqualified"]
+            passes = lambda table, ks: sum(table[k].get("verdict") == "pass" for k in ks)  # noqa: E731
+            reasons, fractions = {}, []
+            for k in keys:
+                if arm != "sir" or full[k]["status"] != "uncertainty_unqualified":
+                    continue
+                reason = unqualified_reason(full[k]["qualification"])
+                reasons[reason] = reasons.get(reason, 0) + 1
+                if reason == "failed evaluations":
+                    fractions.append(full[k]["qualification"]["draws"]["failure_fraction"])
+            cells[cell] = dict(
+                studies=len(keys), passes=passes(full, keys),
+                qualified=len(qualified), qualified_passes=passes(full, qualified),
+                geometric=passes(geometric, keys), geometric_qualified=passes(geometric, qualified),
+                shared=len(shared), shared_passes=passes(reduced, shared),
+                reasons=reasons, fractions=fractions)
+        result[arm] = dict(
+            cells=cells, reduced_studies=len(reduced),
+            reproduced=sum(k in full and record(full[k]) == record(o) for k, o in reduced.items()),
+            studies=len(full),
+            same_estimates=sum(o.get("estimates") == geometric.get(k, {}).get("estimates")
+                               for k, o in full.items()))
+    return result
+
+
+def full_section(layer):
+    """What the full SIR and population grids show against their reduced runs (issue #354)."""
+    diagnosis = full_diagnosis(layer)
+    if diagnosis is None:
+        return ""
+    parts = ["""### SIR and population: the full grids against the reduced runs
+
+Each reduced run is the first replicates of two of the full grid's designs. The table gives how many
+of its studies the full run reproduced (status, verdict and fitted effects, all equal), and how many
+of the full run's studies have the same fitted effects as the geometric arm's study of that replicate.
+""", table(["arm", "reduced studies reproduced", "full studies with the geometric arm's fitted effects"],
+           [[f"`{arm}`", f"{d['reproduced']}/{d['reduced_studies']}",
+             f"{d['same_estimates']}/{d['studies']}"] for arm, d in diagnosis.items()])]
+    rows = []
+    for arm, d in diagnosis.items():
+        for design, variability in sorted({(c[0], c[1].split("_")[0]) for c, v in d["cells"].items()
+                                           if v["shared"]}):
+            for code, label in CODES.items():
+                c = d["cells"][(design, f"{variability}_{code}")]
+                rows.append([f"`{arm}`", design, variability, label,
+                             f"{c['shared_passes'] / c['shared']:.3f}",
+                             f"{c['passes'] / c['studies']:.3f}",
+                             f"{c['geometric'] / c['studies']:.3f}"])
+    parts += [f"""
+**Rates on the designs the reduced runs covered.** The two runs differ only in the number of studies.
+The geometric column is the full geometric arm on the full run's studies; the population arm's target
+differs from its typical-subject target.
+""", table(["arm", "design", "variability", "rate", "reduced", "full", "geometric, full"], rows)]
+    sir = diagnosis["sir"]["cells"]
+    found = {reason for c in sir.values() for reason in c["reasons"]}
+    totals = {r: sum(c["reasons"].get(r, 0) for c in sir.values()) for r in found}
+    reasons = sorted(found, key=lambda r: (-totals[r], r))
+    counts = [[f"{reason}"] + [str(sum(c["reasons"].get(reason, 0) for k, c in sir.items()
+                                       if k[1].startswith(v))) for v in ("low", "high")]
+              + [str(totals[reason])] for reason in reasons]
+    fractions = sorted(f for c in sir.values() for f in c["fractions"])
+    steps = ", ".join(f"{sum(f <= step for f in fractions)} at {step:.1%} or less"
+                      for step in FAILED_FRACTION_STEPS)
+    parts += [f"""
+**Why the full SIR run's studies were unqualified** ({sum(totals.values())} of {diagnosis['sir']['studies']}).
+""", table(["condition failed", "low variability", "high variability", "all"], counts), f"""
+Among the {len(fractions)} studies unqualified only for failed evaluations, the failed fraction of SIR's
+candidates is small: {steps}. The run allows none (`maximum_failure_fraction` 0). A study within SIR's
+default of 1% and meeting every other condition would have been qualified under it; what it would have
+concluded is not recorded, so no rate under that rule is given here.
+
+**The SIR rates with the unqualified studies left out of the denominator**, beside the geometric arm
+on all of a cell's studies and on the same qualified ones.
+""", table(["design", "variability", "rate", "SIR, all studies", "SIR, qualified studies",
+             "geometric, all studies", "geometric, SIR's qualified studies"],
+            [[design, truth.split("_")[0], CODES[truth.split("_")[1]],
+              f"{c['passes'] / c['studies']:.3f} ({c['studies']})",
+              f"{c['qualified_passes'] / c['qualified']:.3f} ({c['qualified']})",
+              f"{c['geometric'] / c['studies']:.3f}",
+              f"{c['geometric_qualified'] / c['qualified']:.3f}"]
+             for (design, truth), c in sir.items()])]
+    return "\n".join(parts) + "\n"
 
 
 def nca_section(layer):
@@ -439,8 +551,8 @@ def main():
     study = json.loads(report.read_text())
     text = page(study, args.mode)
     if args.mode == "full":
-        text += "\n" + calibration_section(layer) + "\n" + sir_section(layer) + "\n" + \
-            nca_section(layer)
+        text += "\n" + calibration_section(layer) + "\n" + full_section(layer) + "\n" + \
+            sir_section(layer) + "\n" + nca_section(layer)
     target = evidence_tier.readme_path(layer, args.mode)
     if args.check:
         # What `evidence_tier.write_readme` writes: the smoke notice under the heading, the stamp.

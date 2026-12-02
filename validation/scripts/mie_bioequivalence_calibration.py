@@ -102,7 +102,7 @@ def main():
     replicates = args.replicates or (REDUCED_REPLICATES if args.reduced else 500)
     stem = f"calibration_{args.arm}{'_reduced' if args.reduced else ''}"
     root = Path(args.root).resolve()
-    fixtures.main(root)
+    fixtures.main(root, simulated_study=False)
     layer = root / "validation/mie_bioequivalence"
     request = arm_request(args.arm, replicates, args.reduced)
     request_path = layer / "fixtures" / f"{stem}.request.json"
