@@ -1084,7 +1084,11 @@ crates/
                        `mantra_types::quantile`, Hyndman–Fan 1-9), the catalog from general geometries
                        (`distribution.rs`), forest/correlation/spectrum of an uncertainty report with its
                        qualification on every interval, and the capability traits + `ExtensionDrawer`
-                       extension fixtures (`source.rs`, `tests/extension.rs`)
+                       extension fixtures (`source.rs`, `tests/extension.rs`); typed vector layers (#363,
+                       `vectors.rs`: `VectorLayerSource`, every row's state kept, id-only selection, `raise`
+                       through `mantra_model::cholesky` restricted-then-raised or projected; `vector_sources.rs`:
+                       an exploration's differentials, a geometry report's tangents, steps and eigenaxes;
+                       `mantra plot vectors`, `validation/vectors`)
   mantra-predictive-check  predictive checks (#87, docs/vpc.md): `mantra vpc` reads a fit, the observed events and
                        a simulation of the fitted model (`simulate --fit`, model hash checked, grid records left
                        out) and summarizes each replicate first, then across replicates: binned (edges, equal count,

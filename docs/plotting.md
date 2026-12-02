@@ -32,9 +32,9 @@ A figure is:
   identity: `subject`, `source_row`, `replicate`, `endpoint`, or a `label` an inspector prints. Every
   value a figure shows is in a table, so exporting the tables exports exactly what was drawn.
 - **layers**: each draws one table with a geometry (`point`, `line`, `step`, `bar`, `tick`, `ribbon`,
-  `error_bar`, `area`, `rect`, `segment`, `text`, `polygon`, `field`, `reference`), a `mapping` from aesthetics
+  `error_bar`, `area`, `rect`, `segment`, `text`, `polygon`, `field`, `vector`, `reference`), a `mapping` from aesthetics
   (`x`, `y`, `xmin`/`xmax`, `ymin`/`ymax`, `xend`/`yend`, `group`, `label`, the position offsets
-  `x_offset`/`y_offset`, and `fill`) to columns, a `role` (what the marks
+  `x_offset`/`y_offset`, `fill`, and a vector layer's components `u`/`v` and row `id`) to columns, a `role` (what the marks
   stand for: `observed`, `censored`, `predicted`, `simulated_statistic`, ...; one glyph, colour and dash
   per role everywhere), a `stat` record (the transform a builder computed, with its algorithm and
   parameters; `identity` for data as it is), a `position` record where its offsets come from a
@@ -132,6 +132,9 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `slices::exploration_slice`, `exploration_surface` | a surface exploration (`mantra explore`) | `slice BUNDLE` or `slice REPORT --points POINTS`, `[--view tiles\|contours\|filled-contours\|tiles-contours\|gradient-contours]` |
 | `contour::grid_figure` | any declared complete rectilinear grid (issue #351) | through `slice --view` |
 | `slices::profile_probe_slices`, `geometry_spectrum` | a geometry report (`mantra geometry`) | `slice GEOMETRY`, `spectrum GEOMETRY` |
+| `vectors::vectors`, `add_vector_layer` | any `VectorLayerSource` (issue #363, "Vector layers") | through `vectors` |
+| `vector_sources::exploration_gradients`, `radial_directions` | a surface exploration's retained differentials (`gradient_activity`) or Fisher-radial audit | `vectors BUNDLE --from gradients\|radial` |
+| `vector_sources::geodesic_tangents`, `weak_direction_displacements`, `eigenaxes` | a geometry report's geodesic probes, weak-direction probes or spectrum | `vectors GEOMETRY --from tangents\|natural-tangents\|displacements\|eigenaxes --axes A,B` |
 | `sensitivity::trajectory_figure`, `tornado_figure` | a local sensitivity report (`mantra explore-sensitivity`) | `sensitivity S [--view trajectory\|tornado]` |
 | `model_map::figure` | a model package's map, or a map or tables document of either version (`docs/model-map.md`, issue #334) | `model-map MODEL [--tile-columns N --tile K]` |
 
@@ -275,6 +278,108 @@ isolines carry no inline labels (`labels: none` is recorded), the levels being r
 bar's ticks; out-of-range values default to `extend`; only `mantra plot slice` of a two-axis
 exploration builds a contour view from the CLI, and `contour::grid_figure` does so for any declared
 grid. `validation/contours/README.md` is the evidence.
+
+### Vector layers
+
+A `vector` layer (issue #363) draws one arrow per row, and says what the rows are. An arrow is not
+a pair of numbers: a differential is a covector, which becomes a tangent only when a declared
+metric raises it; a finite step is a displacement, not a tangent at a point; an eigenvector is an
+axis with no sign; and restricting a differential and a metric to a slice before raising is not
+raising in the full space and dropping coordinates. The layer's `vector` declaration
+(`VectorSemantics`) therefore carries:
+
+- `kind`: `covector`, `raised_direction`, `point_tangent`, `displacement`, `eigenaxis` or
+  `supplied_vector`; and `sense`: `ascent`, `descent`, `signed` or `unsigned`;
+- `quantity` and `objective`: the exact quantity the rows are of and the objective, law or
+  criterion behind it, by its own name;
+- `chart`, the two plotted `axes`, the `omitted_axes` the vector also has components on, and
+  `reference_scales` where a norm across coordinates in different units is taken (none is formed
+  without them);
+- `metric`: the operator's own name, chart, expectation, random-effect treatment, regularization,
+  the digest of the artifact it was read from, and its `base` (`per_point`, or `frozen_at` one named
+  point and used unchanged at every row). "Natural gradient" is said only of a declared Fisher
+  information of the named law; anything else is a metric gradient under the operator named;
+- `restriction`: `restricted` (a differential's components on the slice, `J^T b`, nothing raised),
+  `restricted_then_raised` (`G_s v_s = J^T b` with `G_s = J^T G J`: the slice's own direction),
+  `projected_ambient` (raised in the full space, the plotted components shown, the omitted ones and
+  the full norm in the table), `g_orthogonal_projection` and `component_view` (supplied by the
+  source, never formed here) or `full_chart`;
+- `representation`: `tangent`, or `identity_chart_euclidean`, the one way a covector is drawn (its
+  components read in the chart as if it were Euclidean: a picture valid in that chart only);
+- `sampled_field` (the source declares the rows samples of one field; rows drawn in one chart are
+  otherwise separate vectors, and no transport between them or average of them is implied),
+  `approximate`, a declared `magnitude` column and a `qualification`;
+- `display`: the `length` (`signed_raw` with one declared `scale`, in the axes' units, so lengths
+  compare and the factor never depends on the rows drawn; `direction_only` or `fixed_length` at a
+  length in pixels), the `anchor` (`tail` by default, `middle`, `tip`), the `head` (`arrow`, or
+  `headless` for an unsigned axis) with its size in pixels, and the versioned construction
+  (`arrow_v1`: a straight shaft and an isosceles head 0.7 as wide as long, the shaft ending at the
+  head's base; an arrow shorter than its head is the head alone at the arrow's length).
+
+Validation refuses, by the field: a covector without `identity_chart_euclidean` (and that
+representation on anything else); a raised direction without its metric or its ascent/descent
+sense; an eigenaxis with a sign or a head, and a signed vector without one; a tangent that maps an
+end or a displacement that maps components; a displacement not drawn from its start to its end; a
+discrete axis; and a vector declaration on any other geometry.
+
+**The builder** (`vectors::add_vector_layer`) reads a `VectorLayerSource`: its declaration, its axes
+and its rows, each with a stable id, a base point, components, and a state (`valid`, `exact_zero`,
+`missing`, `failed_derivative`, `failed_metric`, `unsupported`, `unqualified`, `excluded`,
+`out_of_bounds`, `masked_by_source`, each but the first three with its reason). It writes every row
+to one table (`vectors`: id, base, components, state, reason, omitted components, norms, and
+whether the selection kept it), draws the valid rows the selection keeps (`arrows`), and gives every
+other state a layer of marks at its base points: an exact zero is a mark, never a tiny arrow, and a
+row the source does not qualify (a gradient at a point whose profile did not converge) keeps its
+components in the table and is not an arrow. The counts are a note.
+
+**Selection** thins the display, never the denominator: `all`, a list of ids, a stride over grid
+indices, or `seeded_rank_v1` (the `budget` rows ranked first by the digest of the seed and each
+row's id). Every rule reads ids alone and is applied to the rows supplied, so the anchors drawn do
+not move when a value, a neighbour's magnitude or a mask changes, and comparable panels keep the
+same anchors; a selected row that is not valid is a mark, and its place is not refilled. The layer's
+`stat` (`glyph_selection`) records the algorithm, the seed or stride, the ids selected and the
+counts supplied, eligible, selected and drawn, and by state.
+
+**Raising** is one function (`vectors::raise`, through `mantra_model::cholesky`), called by an
+adapter that names its metric. `restricted_then_raised` restricts the differential and the metric
+to the selected coordinates and solves there; `projected_ambient` solves in the full space. With
+`b = (0, 0, 1)` and `G = [[2, 0, 1], [0, 3, 0], [1, 0, 2]]` the first gives zero on the first two
+coordinates and the second `(-1/3, 0)`. A metric that is not numerically positive definite is a
+`failed_metric` row: nothing is ridged, pseudo-inverted or replaced by the identity.
+
+**Sources** (`vector_sources`, `mantra plot vectors SOURCE --from ...`):
+
+| `--from` | Rows | Kind |
+|---|---|---|
+| `gradients` | the differentials a surface exploration retained at its points (`gradient_activity`), on two of its scanned axes; a failed point, a failed gradient and a point whose profile or conditional modes did not converge keep their rows | `covector`, drawn only with `--representation identity-chart-euclidean`; or, with `--metric GEOMETRY --sense ascent\|descent`, a `raised_direction` on the slice by that report's information block, frozen at that report's point (a held complement only: a profiled one has its own differential and pullback metric, and is refused) |
+| `radial` | a Fisher-radial audit's unit-norm directions at the anchor | `point_tangent` |
+| `tangents` | each geodesic branch's `initial_tangent` (unit norm in the declared information), drawn whatever became of the path integrated from it, which is noted | `point_tangent`, `projected_ambient` onto `--axes` |
+| `natural-tangents` | each branch's `natural_scale_tangent` at its natural-scale base point: the report's central difference (`eps = 1e-6`), declared `approximate`, with `failed_derivative` or `missing` where it has none (never a zero) | `point_tangent`, approximate |
+| `displacements` | each weak-direction probe branch's `chart_delta` from the report's point | `displacement` |
+| `eigenaxes` | the declared information's eigendirections (their loadings); two eigenvalues within the report's own tolerances are a tied subspace, and their rows are not qualified | `eigenaxis`, headless |
+
+A report's `ebe_sensitivity` covectors stay data, and a fit's iteration trace holds no full point
+and direction, so neither is a source. `--length signed --scale F`, `direction` or `fixed
+[--length-px P]`, `--anchor`, `--head-px`, and one of `--ids`, `--budget N [--seed S]` or
+`--stride I,J [--offset I,J]` set the request.
+
+**The renderer** places every arrow with one construction. A tangent's pixel vector is its
+components times the derivative of each axis's transform at its base (`1/(x ln 10)` on a log axis),
+so reversed, log, square-root and unequal axes all carry the direction the axes show; a
+displacement's is the difference of its two mapped ends, and the two differ on any nonlinear axis.
+A signed tangent's other end is counted in the axes' range. Over a continuous colour scale each
+arrow keeps an ink casing and its head an ink edge (the rule for strokes coloured by value); a
+vector layer whose source does not qualify it is dashed; the legend says how the length is read.
+What the panel did with each row is a display outcome, kept apart from its state and written per
+row id in the rendering record (`glyphs`) and on the SVG (`data-id`, `data-outcome`): `drawn`,
+`clipped` (cut by the panel's edge), `outside_view`, `zero_pixels` (not zero, shorter than a
+hundredth of a pixel), `zero_vector` and `not_placed`; each count but the first is a rendered note.
+**The terminal** says a vector layer is not drawn there, and never draws it as an undirected line.
+
+Decisions taken for the first version: no streamlines, no differentiation of plotted values, no
+metric chosen for the caller, no transport between rows, no arrows inferred from optimizer steps;
+value-coloured arrows share the figure's one fill scale, so they are not drawn over a colour field.
+`validation/vectors/README.md` is the evidence.
 
 ### Random effects
 
@@ -534,11 +639,12 @@ counted on the figure; a reference line outside the scale is named; a figure tha
 specification, a required extension it does not know (it knows none yet), or a size too small for its
 panels is refused by name. Each rendering prints a **rendering record** (`mantra.plot-render/v1alpha1`):
 format, output, size, DPI, the byte digest of the file written, the figure digest, the theme's name and
-digest, the renderer and font, and the rendered-view notes. The byte digest is kept apart from the
+digest, the renderer and font, the rendered-view notes, and each vector row's display outcome. The byte digest is kept apart from the
 figure digest: a DPI or theme change moves the first and not the second.
 
 **The terminal** (`mantra ui`, `docs/tui.md`) draws each panel's flat view on its braille canvas; a
-contour view has none and is refused by name ("Contour and field views").
+contour view has none and is refused by name ("Contour and field views"), and a vector layer is
+named as not drawn there ("Vector layers").
 `crates/mantra-plot/tests/parity.rs` holds the two renderers to the same marks per layer, the same
 whiskers and the same notes for every builder.
 

@@ -304,3 +304,424 @@ fn group_kappas_are_drawn_from_the_groups_detail_and_a_report_of_rollups_only_is
     assert!(error.contains("include_subject_detail"), "{error}");
     let _ = fs::remove_dir_all(dir);
 }
+
+const VECTORS: &str = "validation/vectors/fixtures/activity.bundle";
+const CURVATURE: &str = "validation/curvature_geometry/reports/oral_curvature_report.json";
+
+fn layer<'a>(figure: &'a Value, id: &str) -> &'a Value {
+    figure["layers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["id"] == id)
+        .unwrap()
+}
+
+#[test]
+fn a_differential_is_drawn_only_under_a_declared_reading_or_raised_by_a_named_metric() {
+    // A bare covector is refused, with both ways out named.
+    let error = refused(&[
+        "plot",
+        "vectors",
+        VECTORS,
+        "--from",
+        "gradients",
+        "--axes",
+        "log_CL,log_V",
+    ]);
+    assert!(error.contains("a differential is not a tangent"), "{error}");
+    assert!(
+        error.contains("--representation identity-chart-euclidean") && error.contains("--metric"),
+        "{error}"
+    );
+    let figure = ok(&[
+        "plot",
+        "vectors",
+        VECTORS,
+        "--from",
+        "gradients",
+        "--axes",
+        "log_CL,log_V",
+        "--representation",
+        "identity-chart-euclidean",
+        "--budget",
+        "10",
+        "--seed",
+        "3",
+    ]);
+    let vector = layer(&figure, "vector");
+    assert_eq!(vector["geom"]["kind"], "vector");
+    assert_eq!(vector["name"], "differential");
+    assert_eq!(vector["vector"]["kind"], "covector");
+    assert_eq!(
+        vector["vector"]["representation"],
+        "identity_chart_euclidean"
+    );
+    assert_eq!(vector["vector"]["restriction"], "restricted");
+    assert_eq!(
+        vector["vector"]["display"]["length"]["kind"],
+        "direction_only"
+    );
+    assert_eq!(vector["stat"]["algorithm"], "seeded_rank_v1");
+    assert_eq!(vector["stat"]["parameters"]["supplied"], 32);
+    assert_eq!(vector["stat"]["parameters"]["selected"], 10);
+    assert_eq!(numbers(&figure, "arrows", "u").len(), 10);
+    assert_eq!(numbers(&figure, "vectors", "x").len(), 32);
+    // The bundle, its report and its point table are the figure's sources.
+    let kinds: Vec<&str> = figure["provenance"]["sources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "run_bundle:surface_exploration_report",
+            "surface_exploration_points"
+        ]
+    );
+    assert_eq!(
+        figure["provenance"]["objective"],
+        "laplace_continuous_observed_nll"
+    );
+    // Raised by a geometry report's information, with the sense said.
+    let raised = ok(&[
+        "plot",
+        "vectors",
+        VECTORS,
+        "--from",
+        "gradients",
+        "--axes",
+        "log_CL,log_V",
+        "--metric",
+        CURVATURE,
+        "--sense",
+        "descent",
+        "--length",
+        "signed",
+        "--scale",
+        "0.5",
+    ]);
+    let vector = layer(&raised, "vector");
+    assert_eq!(vector["name"], "descent direction");
+    assert_eq!(vector["vector"]["kind"], "raised_direction");
+    assert_eq!(vector["vector"]["sense"], "descent");
+    assert_eq!(vector["vector"]["restriction"], "restricted_then_raised");
+    assert_eq!(
+        vector["vector"]["metric"]["kind"],
+        "individual_expected_fim_at_eta_zero"
+    );
+    assert_eq!(vector["vector"]["metric"]["base"]["kind"], "frozen_at");
+    assert_eq!(
+        vector["vector"]["display"]["length"],
+        serde_json::json!({"kind": "signed_raw", "scale": 0.5})
+    );
+    assert_eq!(raised["provenance"]["sources"].as_array().unwrap().len(), 3);
+    for (args, expected) in [
+        (
+            vec!["--metric", CURVATURE],
+            "say which way with --sense ascent|descent",
+        ),
+        (
+            vec![
+                "--representation",
+                "identity-chart-euclidean",
+                "--metric",
+                CURVATURE,
+            ],
+            "give one",
+        ),
+        (
+            vec![
+                "--representation",
+                "identity-chart-euclidean",
+                "--sense",
+                "ascent",
+            ],
+            "--sense is a raised direction's",
+        ),
+        (
+            vec![
+                "--representation",
+                "identity-chart-euclidean",
+                "--length",
+                "signed",
+            ],
+            "give --scale",
+        ),
+        (
+            vec![
+                "--representation",
+                "identity-chart-euclidean",
+                "--scale",
+                "2",
+            ],
+            "--scale is the factor of `--length signed`",
+        ),
+        (
+            vec![
+                "--representation",
+                "identity-chart-euclidean",
+                "--length",
+                "signed",
+                "--scale",
+                "1",
+                "--length-px",
+                "9",
+            ],
+            "--length-px is a fixed or direction-only length",
+        ),
+        (
+            vec![
+                "--representation",
+                "identity-chart-euclidean",
+                "--ids",
+                "nope",
+            ],
+            "the source supplies no vector `nope`",
+        ),
+        (
+            vec![
+                "--representation",
+                "identity-chart-euclidean",
+                "--stride",
+                "2,2",
+            ],
+            "a grid stride selects by grid index",
+        ),
+        (
+            vec![
+                "--representation",
+                "identity-chart-euclidean",
+                "--stride",
+                "2",
+            ],
+            "--stride takes two values `A,B`",
+        ),
+    ] {
+        let mut all = vec![
+            "plot",
+            "vectors",
+            VECTORS,
+            "--from",
+            "gradients",
+            "--axes",
+            "log_CL,log_V",
+        ];
+        all.extend(args);
+        let error = refused(&all);
+        assert!(error.contains(expected), "{expected}: {error}");
+    }
+    let error = refused(&[
+        "plot",
+        "vectors",
+        VECTORS,
+        "--from",
+        "gradients",
+        "--axes",
+        "log_CL",
+        "--representation",
+        "identity-chart-euclidean",
+    ]);
+    assert!(error.contains("--axes takes two values `A,B`"), "{error}");
+    // The report alone needs its own point table.
+    let report = format!("{VECTORS}/report.json");
+    let error = refused(&[
+        "plot",
+        "vectors",
+        &report,
+        "--from",
+        "gradients",
+        "--axes",
+        "log_CL,log_V",
+        "--representation",
+        "identity-chart-euclidean",
+    ]);
+    assert!(error.contains("--points"), "{error}");
+    let dir = scratch("vectors");
+    let other = dir.join("other.ndjson");
+    let text = fs::read_to_string(root().join(VECTORS).join("points.ndjson")).unwrap();
+    fs::write(&other, text.replace("\"point_id\":0,", "\"point_id\":99,")).unwrap();
+    let error = refused(&[
+        "plot",
+        "vectors",
+        &report,
+        "--from",
+        "gradients",
+        "--axes",
+        "log_CL,log_V",
+        "--representation",
+        "identity-chart-euclidean",
+        "--points",
+        &other.display().to_string(),
+    ]);
+    assert!(error.contains("is not the report's point table"), "{error}");
+    let points = format!("{VECTORS}/points.ndjson");
+    let ids = ok(&[
+        "plot",
+        "vectors",
+        &report,
+        "--from",
+        "gradients",
+        "--axes",
+        "log_CL,log_V",
+        "--representation",
+        "identity-chart-euclidean",
+        "--points",
+        &points,
+        "--ids",
+        "03, 17",
+    ]);
+    assert_eq!(numbers(&ids, "arrows", "x").len(), 2);
+    // No Fisher-radial audit in this exploration.
+    let error = refused(&["plot", "vectors", VECTORS, "--from", "radial"]);
+    assert!(error.contains("holds no Fisher-radial audit"), "{error}");
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_geometry_report_s_tangents_steps_and_axes_are_each_drawn_as_what_they_are() {
+    let tangents = ok(&[
+        "plot",
+        "vectors",
+        CURVATURE,
+        "--from",
+        "tangents",
+        "--axes",
+        "log_CL,log_V",
+    ]);
+    let vector = layer(&tangents, "vector");
+    assert_eq!(vector["vector"]["kind"], "point_tangent");
+    assert_eq!(vector["vector"]["restriction"], "projected_ambient");
+    assert_eq!(
+        vector["vector"]["omitted_axes"],
+        serde_json::json!(["log_Ka"])
+    );
+    assert_eq!(
+        vector["vector"]["display"]["length"]["kind"],
+        "fixed_length"
+    );
+    assert_eq!(vector["vector"]["display"]["head"], "arrow");
+    assert_eq!(numbers(&tangents, "arrows", "u").len(), 4);
+    assert_eq!(
+        tangents["provenance"]["sources"][0]["kind"],
+        "geometry_report"
+    );
+    let steps = ok(&[
+        "plot",
+        "vectors",
+        CURVATURE,
+        "--from",
+        "displacements",
+        "--axes",
+        "log_V,log_Ka",
+        "--anchor",
+        "middle",
+    ]);
+    let vector = layer(&steps, "vector");
+    assert_eq!(vector["vector"]["kind"], "displacement");
+    assert_eq!(
+        vector["vector"]["display"]["length"],
+        serde_json::json!({"kind": "signed_raw", "scale": 1.0})
+    );
+    assert!(vector["vector"]["display"].get("anchor").is_none());
+    assert_eq!(numbers(&steps, "arrows", "xend").len(), 8);
+    let axes = ok(&[
+        "plot",
+        "vectors",
+        CURVATURE,
+        "--from",
+        "eigenaxes",
+        "--axes",
+        "log_CL,log_V",
+        "--anchor",
+        "middle",
+        "--length-px",
+        "40",
+    ]);
+    let vector = layer(&axes, "vector");
+    assert_eq!(vector["vector"]["kind"], "eigenaxis");
+    assert_eq!(vector["vector"]["display"]["head"], "headless");
+    assert_eq!(vector["vector"]["display"]["anchor"], "middle");
+    assert_eq!(
+        vector["vector"]["display"]["length"],
+        serde_json::json!({"kind": "fixed_length", "length_px": 40.0})
+    );
+    // The committed report predates the natural-scale base point.
+    let error = refused(&["plot", "vectors", CURVATURE, "--from", "natural-tangents"]);
+    assert!(
+        error.contains("records no natural-scale base point"),
+        "{error}"
+    );
+    // What belongs to a differential is refused elsewhere, and a wrong kind of report by name.
+    for flag in [
+        vec!["--representation", "identity-chart-euclidean"],
+        vec!["--metric", CURVATURE],
+        vec!["--sense", "ascent"],
+        vec!["--points", "x"],
+    ] {
+        let mut all = vec![
+            "plot",
+            "vectors",
+            CURVATURE,
+            "--from",
+            "tangents",
+            "--axes",
+            "log_CL,log_V",
+        ];
+        all.extend(flag.clone());
+        let error = refused(&all);
+        assert!(
+            error.contains(&format!("{} applies to `--from gradients`", flag[0])),
+            "{error}"
+        );
+    }
+    let error = refused(&["plot", "vectors", CURVATURE, "--from", "tangents"]);
+    assert!(error.contains("name the two to plot"), "{error}");
+    let error = refused(&[
+        "plot",
+        "vectors",
+        &format!("{VECTORS}/report.json"),
+        "--from",
+        "tangents",
+        "--axes",
+        "a,b",
+    ]);
+    assert!(error.contains("is not a geometry report"), "{error}");
+    let error = refused(&["plot", "vectors", CURVATURE, "--from", "radial"]);
+    assert!(
+        error.contains("is not a surface exploration report"),
+        "{error}"
+    );
+    // The figure renders, and its record carries each row's outcome by id.
+    let dir = scratch("vector-render");
+    let spec = dir.join("tangents.figure.json");
+    ok(&[
+        "plot",
+        "vectors",
+        CURVATURE,
+        "--from",
+        "tangents",
+        "--axes",
+        "log_CL,log_V",
+        "--output",
+        &spec.display().to_string(),
+    ]);
+    let record = ok(&[
+        "plot",
+        "render",
+        &spec.display().to_string(),
+        "--format",
+        "svg",
+        "--output",
+        &dir.join("tangents.svg").display().to_string(),
+    ]);
+    let glyphs = record["glyphs"].as_array().unwrap();
+    assert_eq!(glyphs.len(), 4);
+    assert!(glyphs
+        .iter()
+        .all(|g| g["outcome"] == "drawn" && g["layer"] == "vector"));
+    assert_eq!(glyphs[0]["id"], "direction 1+");
+    let _ = fs::remove_dir_all(dir);
+}

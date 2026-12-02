@@ -823,6 +823,12 @@ parity_cases <- function() {
     case("plot slice", "plot slice",
       function(out) mantra::mantra_plot_slice("validation/plotting/fixtures/cl_held.bundle"),
       function(out) c("plot", "slice", "validation/plotting/fixtures/cl_held.bundle")),
+    case("plot vectors", "plot vectors",
+      function(out) mantra::mantra_plot_vectors(
+        "validation/curvature_geometry/reports/oral_curvature_report.json",
+        from = "tangents", axes = "log_CL,log_V"),
+      function(out) c("plot", "vectors", "validation/curvature_geometry/reports/oral_curvature_report.json",
+        "--from", "tangents", "--axes", "log_CL,log_V")),
     case("plot sensitivity", "plot sensitivity",
       function(out) mantra::mantra_plot_sensitivity("validation/plotting/fixtures/sensitivity_metrics.json",
         view = "tornado", metric = "cmax"),
