@@ -365,9 +365,8 @@ fn every_id_in_a_page_is_its_own_and_every_reference_finds_its_element() {
     let settings = RenderSettings::default();
     let html = page(&figure, &settings);
     // The top-down view stands inline, as the poster does: no image of it.
-    assert!(html.contains(
-        "<details id=\"mantra-top-down\"><summary>Top-down view</summary>\n<svg xmlns="
-    ));
+    assert!(html
+        .contains("<details id=\"mantra-top-down\"><summary>Top-down view</summary>\n<svg xmlns="));
     assert!(!html.contains("<img"));
     assert!(!html.contains("image/svg+xml"));
     // It is the top-down SVG with its ids prefixed, and the prefix changes nothing else.
