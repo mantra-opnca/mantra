@@ -35,8 +35,8 @@ It reads two real artifacts the same way: a held-at-anchor `LaplaceContinuous` e
 15 x 15 tensor grid (the frozen bundle `fixtures/objective.bundle`, held to a run of its request
 now), and a decision report of dose amount x dosing interval x a second group's dose, enumerated with
 its declared grid (run here by `mantra design`), and the same exploration repeated over `log_Ka` held
-at three values, one of them the anchor's, whose frame at the anchor must be the frozen bundle's
-points bit for bit. Writes `validation/surfaces/reports/surfaces.json`,
+at three values (frozen too, `fixtures/objective_frames.bundle`, and held to a run now), one of them
+the anchor's, whose frame at the anchor must be the unframed frozen bundle's points bit for bit. Writes `validation/surfaces/reports/surfaces.json`,
 the figures and the gallery, and fails on any claim the run does not hold.
 
     python3 validation/scripts/surfaces_evidence.py [ROOT] [--binary <path>] [--example <path>]
@@ -66,6 +66,9 @@ GALLERY = [
     "ellipsoid.below_two_sided", "axes.log_reversed", "holes.orthographic", "real.objective", "real.objective_top_down",
     "real.decision", "frames.global", "frames.per_frame", "real.objective_frames",
 ]
+# The pages kept as assets, to open in a browser: a synthetic scene with frames and the real framed
+# exploration. Each is the page `plot render --format html` writes, byte for byte.
+PAGE_ASSETS = ["frames.global", "real.objective_frames"]
 
 
 def run(binary, *args, cwd=None):
@@ -825,6 +828,8 @@ def html_of(binary, root, spec, scratch, label, *extra):
     a, b = scratch / f"{label}-1.html", scratch / f"{label}-2.html"
     for target in (a, b):
         record = json.loads(run(binary, "plot", "render", rel, "--format", "html", "--output", target, *extra, cwd=root))
+    if label in PAGE_ASSETS:
+        (root / "validation" / "surfaces" / "assets" / f"{label.replace('.', '_')}.html").write_bytes(a.read_bytes())
     return a.read_text(), a.read_bytes() == b.read_bytes(), record
 
 
@@ -957,23 +962,33 @@ def main():
         page.update({"identical_on_rerun": repeats, "viewer": record["viewer"]})
         pages.append(page)
         # The same exploration over log_Ka held at three values, the anchor's among them.
-        framed_bundle = scratch / "objective_frames.bundle"
+        # Frozen as the unframed one is, so its run id is the same at every rerun, and held to a run
+        # of its request now.
+        framed_bundle = fixtures_dir / "objective_frames.bundle"
+        framed_live = scratch / "objective_frames.bundle"
         run(binary, "explore", fixtures_dir / "simple.model.json", fixtures_dir / "simple.events.json",
-            fixtures_dir / "objective_frames.request.json", "--bundle", framed_bundle, "--overwrite", cwd=root)
+            fixtures_dir / "objective_frames.request.json", "--bundle", framed_live, "--overwrite", cwd=root)
+        run(binary, "verify-bundle", framed_bundle.relative_to(root), cwd=root)
         framed_points = points(framed_bundle)
+        live_points = points(framed_live)
+        framed_drift = max(abs(a["value"] - b["value"]) / max(1.0, abs(a["value"]))
+                           for a, b in zip(framed_points, live_points))
+        if len(live_points) != len(framed_points) or framed_drift > 1e-9:
+            failures.append(f"real frames: the frozen exploration is not what its request gives now ({framed_drift:.2e})")
         framed_report = json.loads((framed_bundle / "report.json").read_text())
         values = framed_report["frame_axis"]["values"]
         anchor_frame = values.index(framed_report["anchor"]["coordinates"][framed_report["frame_axis"]["coordinate_index"]])
         at_anchor = [p for p in framed_points if p["frame_index"] == anchor_frame]
         same = [(a["axis_values"], a["value"]) for a in at_anchor] == [(b["axis_values"], b["value"]) for b in points(frozen)]
         spec = layer / "figures" / "real.objective_frames.figure.json"
-        run(binary, "plot", "surface", framed_bundle, "--azimuth", "-55", "--elevation", "28",
+        run(binary, "plot", "surface", framed_bundle.relative_to(root), "--azimuth", "-55", "--elevation", "28",
             "--output", spec.relative_to(root), cwd=root)
         figure = json.loads(spec.read_text())
         renders, record = render(spec, "real.objective_frames")
         rec = check_frames(binary, root, spec, figure, theme, scratch, failures, "real.objective_frames")
         rec.update({"renders": renders, "coordinate": framed_report["frame_axis"]["coordinate"], "values": values,
                     "points": len(framed_points), "anchor_frame": anchor_frame,
+                    "largest_relative_difference_from_a_run_now": framed_drift,
                     "anchor_frame_is_the_unframed_exploration": same,
                     "design": framed_report["design"]})
         if not same:

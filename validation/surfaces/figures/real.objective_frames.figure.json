@@ -5518,8 +5518,8 @@
   "provenance": {
     "model_id": "simple-population-initial",
     "model_semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
-    "bundle_id": "run-20261202125525-84a4",
-    "run_id": "run-20261202125525-84a4",
+    "bundle_id": "run-20261202141522-1423",
+    "run_id": "run-20261202141522-1423",
     "objective": "laplace_continuous_observed_nll",
     "builder": {
       "name": "mantra-plot::surface",
@@ -5528,7 +5528,7 @@
     "sources": [
       {
         "kind": "run_bundle:surface_exploration_report",
-        "id": "run-20261202125525-84a4",
+        "id": "run-20261202141522-1423",
         "digest": "sha256:2357b0434bcf5d943f84063c1d2b78266d55fd2e4d4b2722679f12b6056426c1"
       },
       {

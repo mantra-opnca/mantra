@@ -49,6 +49,8 @@ def main():
           "two-sided shading changes colours, never what is drawn")
     check(all(r["refused_by_name"] for r in report["refusals"]) and len(report["refusals"]) == 6, "six refusals named")
     check(real["frozen_bundle"]["largest_relative_difference_from_a_run_now"] <= 1e-9, "the frozen exploration is current")
+    check(real["objective_frames"]["largest_relative_difference_from_a_run_now"] <= 1e-9,
+          "the frozen framed exploration is current")
     check(real["objective"]["values_are_the_point_table"], "the exploration's heights are its point table")
     check(real["objective"]["quantity"] == "laplace_continuous_observed_nll", "the objective is named exactly")
     check(real["top_down"]["field"] and real["top_down"]["no_scene_record"], "the top-down view is a field")

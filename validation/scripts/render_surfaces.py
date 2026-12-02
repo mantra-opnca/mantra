@@ -97,7 +97,7 @@ def real_block(report):
         ["The same figure from above (`--view top-down`)",
          f"a bilinear field: {'yes' if t['field'] else 'NO'}; no scene record: {'yes' if t['no_scene_record'] else 'NO'}"],
         ["The exploration repeated over a frame coordinate",
-         f"`{real['objective_frames']['coordinate']}` at {len(real['objective_frames']['values'])} values ({real['objective_frames']['points']} points, `{real['objective_frames']['design']}`); the frame at the anchor is the unframed exploration bit for bit: {'yes' if real['objective_frames']['anchor_frame_is_the_unframed_exploration'] else 'NO'}"],
+         f"`{real['objective_frames']['coordinate']}` at {len(real['objective_frames']['values'])} values ({real['objective_frames']['points']} points, `{real['objective_frames']['design']}`); the frame at the anchor is the unframed exploration bit for bit: {'yes' if real['objective_frames']['anchor_frame_is_the_unframed_exploration'] else 'NO'}; the frozen bundle against a run now, largest relative difference {real['objective_frames']['largest_relative_difference_from_a_run_now']:.1e}"],
         ["The decision report's declared grid",
          f"{', '.join(f'`{a}` ({n})' for a, n in d['grid'])}, `{d['order']}`; {d['candidates']} candidates, {d['mismatches']} not at their coordinates or criterion"],
     ]

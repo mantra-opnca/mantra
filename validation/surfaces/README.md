@@ -40,8 +40,9 @@ and time, held to a run of `fixtures/objective.request.json` made now) and a dec
 amount x dosing interval x the heavy group's dose (`fixtures/dose_interval.decision-request.json`, an
 `enumerate` with `declare_grid`), run by `mantra design` and drawn as its criterion over dose and
 interval with the third axis held. The same exploration is run again over `log_Ka` held at three
-values, the anchor's among them (`fixtures/objective_frames.request.json`, a frame coordinate); its
-frame at the anchor must be the frozen bundle's points bit for bit. The issue's dose x sampling-time surface needs a producer that
+values, the anchor's among them (`fixtures/objective_frames.request.json`, a frame coordinate; frozen
+as `fixtures/objective_frames.bundle` and held to a run made now, so its run id does not change between
+reruns); its frame at the anchor must be the unframed frozen bundle's points bit for bit. The issue's dose x sampling-time surface needs a producer that
 keeps a sampling design's candidate grid; that, and a `scan`'s grid, are #372.
 
 `just validation` runs it (`just surfaces-evidence` alone); the Rust tests are
@@ -70,7 +71,7 @@ depth oracle of its own, and a probe that a wrong column or triangle order fails
 | Hole cells recorded as the oracle finds them | 37 / 37 |
 | Renders the same bytes twice (SVG and PNG) | 48 / 48 |
 | Refusals named | 6 / 6 |
-| MANTRA revision | a working tree based at `86ac20e55c` with uncommitted changes to the code |
+| MANTRA revision | a working tree based at `ea80702a84` with uncommitted changes to the code |
 <!-- summary:end -->
 
 ## Fixtures
@@ -151,7 +152,7 @@ a hole, so its triangles are not counted as cut or dropped.
 | The frozen exploration against a run of its request now | 225 points, largest relative difference 0.0e+00 |
 | The exploration's surface | `laplace_continuous_observed_nll` over a 15 x 15 grid; heights are the point table's values: yes; sources `run_bundle:surface_exploration_report`, `surface_exploration_points` |
 | The same figure from above (`--view top-down`) | a bilinear field: yes; no scene record: yes |
-| The exploration repeated over a frame coordinate | `log_Ka` at 3 values (675 points, `tensor_grid:15_per_axis_by_3_frames`); the frame at the anchor is the unframed exploration bit for bit: yes |
+| The exploration repeated over a frame coordinate | `log_Ka` at 3 values (675 points, `tensor_grid:15_per_axis_by_3_frames`); the frame at the anchor is the unframed exploration bit for bit: yes; the frozen bundle against a run now, largest relative difference 0.0e+00 |
 | The decision report's declared grid | `dose` (3), `interval` (3), `heavy` (2), `row_major_last_axis_fastest`; 18 candidates, 0 not at their coordinates or criterion |
 <!-- real:end -->
 
@@ -189,14 +190,21 @@ accessible name, and no `src` or `href` may leave the page. The viewer's behavio
 (paused on load, stepping, keys only with focus, reduced motion, the camera kept across frames, the
 painted order against a depth oracle) is the on-demand browser tier.
 
+Two of the pages are kept, byte for byte, to open in a browser from a checkout:
+[`frames.global`](assets/frames_global.html), a bowl that deepens over three frames, and
+[`real.objective_frames`](assets/real_objective_frames.html), the real exploration's objective over
+`log_CL` and `log_V` in three frames of `log_Ka`. Each is one file with no outside references: play,
+step or scrub the frames, turn the camera with the sliders or the arrow keys, and read the summary and
+data below the scene. Without scripts, it shows the poster, summary and data.
+
 <!-- pages:start -->
 | Page | Frames | Bytes | Cells | Box coordinates against the oracle | Colour difference | Rows (table / CSV) | Controls, all named | Outside references | Poster is the SVG | Per-frame warning | Same bytes twice |
 |---|---:|---:|---:|---:|---:|---|---:|---:|---|---|---|
-| `frames.global` | 3 | 726,687 | 296 | 5.6e-17 | 0 | 363 / 363 | 10 | 0 | yes |  | yes |
-| `frames.per_frame` | 3 | 705,321 | 296 | 5.6e-17 | 0 | 363 / 363 | 10 | 0 | yes | yes | yes |
-| `levels.global` | 2 | 734,288 | 200 | 5.6e-17 | 0 | 242 / 242 | 10 | 0 | yes |  | yes |
-| `real.objective` | 1 | 755,645 | 196 | 5.6e-17 | 0 | 225 / 225 | 4 | 0 | yes |  | yes |
-| `real.objective_frames` | 3 | 1,157,059 | 588 | 5.6e-17 | 0 | 675 / 675 | 10 | 0 | yes |  | yes |
+| `frames.global` | 3 | 639,936 | 296 | 5.6e-17 | 0 | 363 / 363 | 10 | 0 | yes |  | yes |
+| `frames.per_frame` | 3 | 619,835 | 296 | 5.6e-17 | 0 | 363 / 363 | 10 | 0 | yes | yes | yes |
+| `levels.global` | 2 | 621,917 | 200 | 5.6e-17 | 0 | 242 / 242 | 10 | 0 | yes |  | yes |
+| `real.objective` | 1 | 661,007 | 196 | 5.6e-17 | 0 | 225 / 225 | 4 | 0 | yes |  | yes |
+| `real.objective_frames` | 3 | 1,058,589 | 588 | 5.6e-17 | 0 | 675 / 675 | 10 | 0 | yes |  | yes |
 <!-- pages:end -->
 
 ## The viewer in a browser
