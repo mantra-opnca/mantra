@@ -181,7 +181,7 @@ def pixels(page, painted, label, failures):
     got = page.evaluate("""(samples) => {
         const canvas = document.getElementById('mantra-canvas');
         const ctx = canvas.getContext('2d');
-        const dpr = canvas.width / parseFloat(canvas.style.width);
+        const dpr = window.devicePixelRatio || 1;
         return samples.map(([x, y]) => Array.from(ctx.getImageData(Math.floor(x * dpr), Math.floor(y * dpr), 1, 1).data.slice(0, 3)));
     }""", samples)
     worst = 0
