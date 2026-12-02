@@ -1,0 +1,336 @@
+//! The reports that hold a quantity on a complete rectilinear grid, read as
+//! [`SurfaceGridSource`]s (issue #361): a surface exploration's tensor grid over two coordinates,
+//! and a decision report's declared grid of candidates. Each adapter names the exact quantity and
+//! keeps every grid point with its state; none evaluates, interpolates or fills anything.
+
+use crate::surface::{SampleState, SurfaceAxes, SurfaceGridSource, SurfaceSample};
+use crate::{Scale, SourceRef};
+use mantra_design::{CandidateStatus, DecisionReport};
+use mantra_explore::{ExplorationReport, PointRecord, PointStatus};
+
+/// A source assembled by one of this module's adapters.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GridSurface {
+    pub axes: SurfaceAxes,
+    pub samples: Vec<SurfaceSample>,
+    pub notes: Vec<String>,
+    pub source: Option<SourceRef>,
+    /// The figure's title.
+    pub title: String,
+}
+
+impl SurfaceGridSource for GridSurface {
+    fn axes(&self) -> SurfaceAxes {
+        self.axes.clone()
+    }
+    fn samples(&self) -> Vec<SurfaceSample> {
+        self.samples.clone()
+    }
+    fn notes(&self) -> Vec<String> {
+        self.notes.clone()
+    }
+    fn source(&self) -> Option<SourceRef> {
+        self.source.clone()
+    }
+}
+
+/// A surface exploration's evaluand over its tensor grid of two coordinates: one sample per
+/// point at its axis values, a failed evaluation a hole with its reason, and a profile that did
+/// not converge or stopped at a bound drawn with its value and its own state named.
+pub fn exploration_surface(
+    report: &ExplorationReport,
+    points: &[PointRecord],
+) -> Result<GridSurface, String> {
+    if !report.design.starts_with("tensor_grid") {
+        return Err(format!(
+            "a `{}` design is not a grid: a surface is a tensor grid over two coordinates",
+            report.design
+        ));
+    }
+    let [a, b] = report.axes.as_slice() else {
+        return Err(format!(
+            "a surface is over two coordinates; this exploration scanned {}",
+            report.axes.len()
+        ));
+    };
+    let evaluand = report
+        .evaluands
+        .first()
+        .ok_or("the exploration names no evaluand")?;
+    let width = points
+        .iter()
+        .map(|p| p.point_id)
+        .max()
+        .unwrap_or(0)
+        .to_string()
+        .len();
+    let mut samples = Vec::with_capacity(points.len());
+    let mut flagged = [0usize; 3];
+    for point in points {
+        let (Some(x), Some(y)) = (point.axis_values.first(), point.axis_values.get(1)) else {
+            return Err(format!(
+                "point {} has {} axis values for 2 axes",
+                point.point_id,
+                point.axis_values.len()
+            ));
+        };
+        let (state, producer) = match (point.status, point.value) {
+            (PointStatus::EvaluationFailed, _) => (
+                SampleState::Failed(
+                    point
+                        .failure
+                        .clone()
+                        .unwrap_or_else(|| "no reason recorded".into()),
+                ),
+                Some("evaluation_failed"),
+            ),
+            (_, None) => (SampleState::Missing, None),
+            (PointStatus::Evaluated, Some(v)) => (SampleState::Finite(v), None),
+            (PointStatus::ProfileNotConverged, Some(v)) => {
+                flagged[0] += 1;
+                (SampleState::Finite(v), Some("profile_not_converged"))
+            }
+            (PointStatus::ProfileAtBound, Some(v)) => {
+                flagged[1] += 1;
+                (SampleState::Finite(v), Some("profile_at_bound"))
+            }
+        };
+        let producer = match (producer, point.unconverged_blocks.is_empty()) {
+            (None, false) => {
+                flagged[2] += 1;
+                Some("unconverged_blocks")
+            }
+            (p, _) => p,
+        };
+        samples.push(SurfaceSample {
+            id: format!("{:0width$}", point.point_id),
+            x: *x,
+            y: *y,
+            state,
+            producer_state: producer.map(str::to_string),
+        });
+    }
+    let mut notes = vec![
+        format!(
+            "{} nuisance coordinates; {}",
+            report.nuisance_treatment, report.random_effect_treatment
+        ),
+        evaluand.description.clone(),
+    ];
+    for (count, words) in [
+        (
+            flagged[0],
+            "profiles that did not converge, drawn at the value they reached",
+        ),
+        (
+            flagged[1],
+            "profiles at a declared bound, drawn at their bounded minimum",
+        ),
+        (
+            flagged[2],
+            "points read where a conditional-mode search stopped short",
+        ),
+    ] {
+        if count > 0 {
+            notes.push(format!("{count} {words}"));
+        }
+    }
+    let quantity = evaluand.kind.clone();
+    Ok(GridSurface {
+        axes: SurfaceAxes {
+            x: Scale::continuous(format!("{} ({})", a.coordinate, a.chart)),
+            y: Scale::continuous(format!("{} ({})", b.coordinate, b.chart)),
+            z: Scale::continuous(quantity.replace('_', " ")),
+            quantity: quantity.clone(),
+            objective: Some(quantity),
+        },
+        samples,
+        notes,
+        source: None,
+        title: format!(
+            "The {} over {} and {}",
+            evaluand.kind.replace('_', " "),
+            a.coordinate,
+            b.coordinate
+        ),
+    })
+}
+
+/// One axis of a decision grid, by its decision and slot (`dose` or `dose[1]`).
+fn axis_index(report: &DecisionReport, name: &str) -> Result<usize, String> {
+    let grid = report.grid.as_ref().ok_or(
+        "the decision report declares no grid: run the `enumerate` request with `declare_grid`",
+    )?;
+    let (decision, slot) = match name.split_once('[') {
+        Some((d, rest)) => (
+            d,
+            rest.trim_end_matches(']')
+                .parse::<usize>()
+                .map_err(|_| format!("`{name}` is not `decision` or `decision[slot]`"))?,
+        ),
+        None => (name, 0),
+    };
+    grid.axes
+        .iter()
+        .position(|a| a.decision == decision && a.slot == slot)
+        .ok_or_else(|| {
+            format!(
+                "the grid has no axis `{name}` (it has {})",
+                grid.axes
+                    .iter()
+                    .map(|a| format!("{}[{}]", a.decision, a.slot))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        })
+}
+
+/// A criterion of a decision report over two axes of its declared grid, every other axis held at
+/// the value `fixed` names for it: a failed candidate or an unevaluable criterion is a hole with
+/// its reason, and an infeasible candidate is drawn with its value and named.
+pub fn decision_surface(
+    report: &DecisionReport,
+    criterion: &str,
+    x: &str,
+    y: &str,
+    fixed: &[(String, f64)],
+) -> Result<GridSurface, String> {
+    let (ix, iy) = (axis_index(report, x)?, axis_index(report, y)?);
+    if ix == iy {
+        return Err(format!("`{x}` is named for both axes"));
+    }
+    let grid = report.grid.as_ref().expect("checked by axis_index");
+    let mut held = vec![None; grid.axes.len()];
+    for (name, value) in fixed {
+        let k = axis_index(report, name)?;
+        if k == ix || k == iy {
+            return Err(format!("`{name}` is a plotted axis; it is not held"));
+        }
+        let position = grid.axes[k]
+            .values
+            .iter()
+            .position(|v| v == value)
+            .ok_or_else(|| {
+                format!(
+                    "{value} is not a value of `{name}` ({:?})",
+                    grid.axes[k].values
+                )
+            })?;
+        held[k] = Some(position);
+    }
+    for (k, axis) in grid.axes.iter().enumerate() {
+        if k != ix && k != iy && held[k].is_none() {
+            return Err(format!(
+                "the grid's axis `{}[{}]` is neither plotted nor held: hold it at one of {:?}",
+                axis.decision, axis.slot, axis.values
+            ));
+        }
+    }
+    let declared = report
+        .request
+        .criteria
+        .iter()
+        .find(|c| c.id == criterion)
+        .ok_or_else(|| {
+            format!(
+                "the request has no criterion `{criterion}` (it has {})",
+                report
+                    .request
+                    .criteria
+                    .iter()
+                    .map(|c| c.id.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        })?;
+    let mut samples = Vec::new();
+    let mut infeasible = 0;
+    for candidate in &report.candidates {
+        let at = grid.coordinates(candidate.index);
+        if held
+            .iter()
+            .enumerate()
+            .any(|(k, h)| h.is_some_and(|p| at[k] != p))
+        {
+            continue;
+        }
+        let result = candidate.criteria.iter().find(|c| c.id == criterion);
+        let state = match (candidate.status, result.and_then(|r| r.value)) {
+            (CandidateStatus::Failed, _) => SampleState::Failed(
+                candidate
+                    .failure
+                    .clone()
+                    .unwrap_or_else(|| "the candidate failed".into()),
+            ),
+            (_, Some(v)) if v.is_finite() => SampleState::Finite(v),
+            (_, _) => match result.and_then(|r| r.not_evaluable.clone()) {
+                Some(reason) => SampleState::Failed(reason),
+                None => SampleState::Missing,
+            },
+        };
+        let producer =
+            (!candidate.feasible && matches!(state, SampleState::Finite(_))).then(|| {
+                infeasible += 1;
+                "infeasible".to_string()
+            });
+        samples.push(SurfaceSample {
+            id: format!("candidate {}", candidate.index),
+            x: grid.axes[ix].values[at[ix]],
+            y: grid.axes[iy].values[at[iy]],
+            state,
+            producer_state: producer,
+        });
+    }
+    let label = |k: usize| {
+        let a = &grid.axes[k];
+        let name = if report
+            .grid
+            .as_ref()
+            .is_some_and(|g| g.axes.iter().filter(|b| b.decision == a.decision).count() > 1)
+        {
+            format!("{}[{}]", a.decision, a.slot)
+        } else {
+            a.decision.clone()
+        };
+        Scale::continuous(name).with_unit(a.unit.clone())
+    };
+    let mut notes = vec![format!(
+        "criterion `{criterion}` ({}) of the decision request {}",
+        serde_json::to_value(declared.role)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_string))
+            .unwrap_or_default(),
+        report.request_hash
+    )];
+    if !fixed.is_empty() {
+        notes.push(format!(
+            "held: {}",
+            fixed
+                .iter()
+                .map(|(n, v)| format!("{n} = {v}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    if infeasible > 0 {
+        notes.push(format!(
+            "{infeasible} candidates break a hard constraint, drawn at their value"
+        ));
+    }
+    Ok(GridSurface {
+        axes: SurfaceAxes {
+            x: label(ix),
+            y: label(iy),
+            z: Scale::continuous(criterion.to_string()),
+            quantity: criterion.to_string(),
+            objective: None,
+        },
+        samples,
+        notes,
+        source: None,
+        title: format!(
+            "Criterion {criterion} over {} and {}",
+            grid.axes[ix].decision, grid.axes[iy].decision
+        ),
+    })
+}

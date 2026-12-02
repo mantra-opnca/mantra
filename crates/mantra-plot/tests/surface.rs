@@ -1,0 +1,415 @@
+//! Surfaces (issue #361): one regular-grid contract and one builder draw a named objective over an
+//! exploration's tensor grid, with a failed evaluation left as a hole and every state kept, and a
+//! decision criterion over a declared grid of candidates, with no change to the renderer. The
+//! builder refuses a scattered or oversized grid, a duplicated id and a disguised non-finite value
+//! by name.
+
+use mantra_explore::{ExplorationReport, PointRecord};
+use mantra_plot::surface::{
+    surface, SampleState, SurfaceAxes, SurfaceGridSource, SurfaceRequest, SurfaceSample,
+};
+use mantra_plot::surface_sources::{decision_surface, exploration_surface};
+use mantra_plot::*;
+use mantra_plot_render::{render_svg, RenderSettings};
+use mantra_plot_spec::theme::resolve;
+use serde_json::{json, Value};
+use std::path::Path;
+
+struct Samples(Vec<SurfaceSample>);
+
+impl SurfaceGridSource for Samples {
+    fn axes(&self) -> SurfaceAxes {
+        SurfaceAxes {
+            x: Scale::continuous("dose").with_unit(Some("mg".into())),
+            y: Scale::continuous("time").with_unit(Some("h".into())),
+            z: Scale::continuous("criterion"),
+            quantity: "a declared criterion".into(),
+            objective: Some("criterion".into()),
+        }
+    }
+    fn samples(&self) -> Vec<SurfaceSample> {
+        self.0.clone()
+    }
+    fn notes(&self) -> Vec<String> {
+        vec!["the source's own note".into()]
+    }
+    fn source(&self) -> Option<SourceRef> {
+        Some(SourceRef {
+            kind: "fixture".into(),
+            id: None,
+            digest: None,
+        })
+    }
+}
+
+fn sample(id: &str, x: f64, y: f64, state: SampleState) -> SurfaceSample {
+    SurfaceSample {
+        id: id.into(),
+        x,
+        y,
+        state,
+        producer_state: None,
+    }
+}
+
+/// A 3 x 3 grid of `x y`, one sample failed, one missing, one excluded, one out of bounds.
+fn grid() -> Vec<SurfaceSample> {
+    let mut out = Vec::new();
+    for (j, y) in [1.0, 2.0, 3.0].iter().enumerate() {
+        for (i, x) in [10.0, 20.0, 30.0].iter().enumerate() {
+            let k = j * 3 + i;
+            let state = match k {
+                1 => SampleState::Failed("the simulation failed".into()),
+                3 => SampleState::Missing,
+                5 => SampleState::Excluded("outside the declared region".into()),
+                7 => SampleState::OutOfBounds("past a declared bound".into()),
+                _ => SampleState::Finite(x * y),
+            };
+            out.push(sample(&format!("s{k}"), *x, *y, state));
+        }
+    }
+    out
+}
+
+#[test]
+fn every_sample_is_kept_with_its_state_and_the_finite_heights_are_the_surface() {
+    let mut samples = grid();
+    samples.reverse();
+    let figure = surface("surface", &Samples(samples), &SurfaceRequest::default()).unwrap();
+    assert!(
+        figure.problems(&[]).is_empty(),
+        "{:?}",
+        figure.problems(&[])
+    );
+    // The same figure whatever order the samples come in.
+    assert_eq!(
+        to_json(&figure),
+        to_json(&surface("surface", &Samples(grid()), &SurfaceRequest::default()).unwrap())
+    );
+    let table = figure.table("samples").unwrap();
+    assert_eq!(table.rows(), 9);
+    let state = table.column("state").unwrap();
+    let words: Vec<&str> = (0..9).map(|r| state.values.text_at(r).unwrap()).collect();
+    assert_eq!(
+        words,
+        [
+            "finite",
+            "failed",
+            "finite",
+            "missing",
+            "finite",
+            "excluded",
+            "finite",
+            "out_of_bounds",
+            "finite"
+        ]
+    );
+    let z = table.column("z").unwrap();
+    assert_eq!(z.values.number_at(0), Some(10.0));
+    assert_eq!(z.values.number_at(1), None);
+    assert_eq!(
+        table.column("reason").unwrap().values.text_at(1),
+        Some("the simulation failed")
+    );
+    assert_eq!(figure.layers.len(), 1);
+    assert_eq!(figure.layers[0].geom, Geom::Surface);
+    assert_eq!(figure.layers[0].name, "a declared criterion");
+    assert!(figure.scene.is_some());
+    assert_eq!(figure.z.as_ref().unwrap().label(), "criterion");
+    assert_eq!(figure.provenance.objective.as_deref(), Some("criterion"));
+    assert_eq!(
+        figure.notes,
+        [
+            "a declared criterion: 9 samples on a 3 x 3 grid (4 cells), 5 finite; 1 missing; 1 failed; 1 excluded; 1 out of bounds",
+            "a sample without a finite value is a hole: every triangle touching it is left undrawn, and nothing is filled in",
+            "`s1` failed: the simulation failed",
+            "`s5` excluded: outside the declared region",
+            "`s7` out of bounds: past a declared bound",
+            "the source's own note",
+        ]
+    );
+    // It draws, every cell touching a sample without a value a hole.
+    let theme = resolve(&Theme::light(), &[]).unwrap();
+    let rendered = render_svg(&figure, &theme, &RenderSettings::default()).unwrap();
+    assert_eq!(rendered.scenes[0].cells, 4);
+    assert_eq!(rendered.scenes[0].hole_cells, 4);
+}
+
+#[test]
+fn a_scattered_oversized_or_disguised_set_of_samples_is_refused_by_name() {
+    let refuse = |samples: Vec<SurfaceSample>, request: &SurfaceRequest| {
+        surface("s", &Samples(samples), request).unwrap_err()
+    };
+    let mut scattered = grid();
+    scattered[8].x = 31.0;
+    assert_eq!(
+        refuse(scattered, &SurfaceRequest::default()),
+        "the samples are not one complete grid: 9 vertices on 4 x and 3 y: an irregular or scattered table is not a rectilinear grid"
+    );
+    let mut twice = grid();
+    twice[2].id = "s0".into();
+    assert_eq!(
+        refuse(twice, &SurfaceRequest::default()),
+        "the sample id `s0` is supplied twice"
+    );
+    let mut disguised = grid();
+    disguised[0].state = SampleState::Finite(f64::NAN);
+    assert_eq!(
+        refuse(disguised, &SurfaceRequest::default()),
+        "the sample `s0` is `finite` with the value NaN: a non-finite value is a state, not a number"
+    );
+    let mut small = SurfaceRequest::default();
+    small.scene.max_cells = 3;
+    assert_eq!(
+        refuse(grid(), &small),
+        "the surface has 4 cells; the scene draws at most 3 (`max_cells`): a surface is never decimated"
+    );
+    let mut line = grid();
+    line.truncate(3);
+    assert!(refuse(line, &SurfaceRequest::default())
+        .starts_with("the samples are not one complete grid: 3 distinct x and 1 distinct y"));
+}
+
+fn bundle(name: &str) -> Vec<u8> {
+    std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../validation/plotting/fixtures/cl_held.bundle")
+            .join(name),
+    )
+    .unwrap()
+}
+
+/// A 3 x 3 tensor grid over log_CL and log_V, its centre failed and a corner's profile stopped.
+fn exploration() -> (ExplorationReport, Vec<PointRecord>) {
+    let mut raw: Value = serde_json::from_slice(&bundle("report.json")).unwrap();
+    let template: Value = String::from_utf8(bundle("points.ndjson"))
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str::<Value>(l).unwrap())
+        .find(|v| v.get("stream_header").is_none())
+        .unwrap();
+    let mut a = raw["axes"][0].clone();
+    a["values"] = json!([1.0, 1.5, 2.5]);
+    raw["axes"] = json!([a, {
+        "coordinate": "log_V", "coordinate_index": 1, "chart": "log_positive",
+        "anchor_value": 3.0, "min": 2.0, "max": 4.0, "values": [2.0, 3.0, 4.0]
+    }]);
+    let mut points = Vec::new();
+    for i in 0..3 {
+        for j in 0..3 {
+            let mut p = template.clone();
+            let (x, y) = ([1.0, 1.5, 2.5][i], [2.0, 3.0, 4.0][j]);
+            p["point_id"] = json!(i * 3 + j);
+            p["grid_index"] = json!([i, j]);
+            p["axis_values"] = json!([x, y]);
+            p["value"] = json!((x - 1.5f64).powi(2) + (y - 3.0f64).powi(2));
+            points.push(p);
+        }
+    }
+    points[4]["status"] = json!("evaluation_failed");
+    points[4]["value"] = Value::Null;
+    points[4]["failure"] = json!("a mode search failed");
+    points[8]["status"] = json!("profile_at_bound");
+    (
+        serde_json::from_value(raw).unwrap(),
+        points
+            .iter()
+            .map(|p| serde_json::from_value(p.clone()).unwrap())
+            .collect(),
+    )
+}
+
+#[test]
+fn an_exploration_s_objective_is_a_surface_named_exactly_with_its_failure_a_hole() {
+    let (report, points) = exploration();
+    let source = exploration_surface(&report, &points).unwrap();
+    assert_eq!(source.axes.quantity, "laplace_continuous_observed_nll");
+    assert_eq!(source.axes.x.label(), "log_CL (log_positive)");
+    assert_eq!(source.axes.y.label(), "log_V (log_positive)");
+    assert_eq!(
+        source.samples[4].state,
+        SampleState::Failed("a mode search failed".into())
+    );
+    assert_eq!(
+        source.samples[4].producer_state.as_deref(),
+        Some("evaluation_failed")
+    );
+    assert!(matches!(source.samples[8].state, SampleState::Finite(_)));
+    assert_eq!(
+        source.samples[8].producer_state.as_deref(),
+        Some("profile_at_bound")
+    );
+    let figure = surface(&source.title, &source, &SurfaceRequest::default()).unwrap();
+    assert!(
+        figure.problems(&[]).is_empty(),
+        "{:?}",
+        figure.problems(&[])
+    );
+    assert_eq!(
+        figure.title,
+        "The laplace continuous observed nll over log_CL and log_V"
+    );
+    // Never a bare "likelihood": the layer, the scale and the provenance name the evaluand.
+    assert_eq!(figure.layers[0].name, "laplace_continuous_observed_nll");
+    assert_eq!(
+        figure.provenance.objective.as_deref(),
+        Some("laplace_continuous_observed_nll")
+    );
+    assert!(figure
+        .notes
+        .iter()
+        .any(|n| n == "1 profiles at a declared bound, drawn at their bounded minimum"));
+    assert!(figure
+        .notes
+        .iter()
+        .any(|n| n.starts_with("held_at_anchor nuisance coordinates")));
+    let producer = figure
+        .table("samples")
+        .unwrap()
+        .column("producer_state")
+        .unwrap();
+    assert_eq!(producer.values.text_at(8), Some("profile_at_bound"));
+    // A design that is not a grid, or a grid of another dimension, is refused.
+    let mut sobol = report.clone();
+    sobol.design = "scrambled_sobol:2^4x2".into();
+    assert!(exploration_surface(&sobol, &points)
+        .unwrap_err()
+        .starts_with("a `scrambled_sobol:2^4x2` design is not a grid"));
+    let mut one = report;
+    one.axes.truncate(1);
+    assert_eq!(
+        exploration_surface(&one, &points).unwrap_err(),
+        "a surface is over two coordinates; this exploration scanned 1"
+    );
+}
+
+fn decision() -> mantra_design::DecisionReport {
+    let root = format!(
+        "{}/../../validation/decision/fixtures",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let package = mantra_model::load_model_package(
+        &std::fs::read(format!("{root}/decision_oral.model.json")).unwrap(),
+    )
+    .unwrap()
+    .package;
+    let hash = package.semantic_hash().unwrap();
+    let events = mantra_data::load_event_document(
+        &std::fs::read(format!("{root}/decision_oral.events.json")).unwrap(),
+    )
+    .unwrap()
+    .document;
+    let request: mantra_design::DecisionRequest = serde_json::from_value(json!({
+        "schema_version": "mantra.decision-request/v1alpha1",
+        "decisions": [
+            {"id": "dose", "kind": "event_amount",
+             "selector": {"kind": "dose_tag", "tag": "GROUP", "level": "LIGHT"},
+             "domain": {"kind": "discrete", "values": [25.0, 50.0, 100.0]}, "unit": "mg"},
+            {"id": "interval", "kind": "dose_interval",
+             "selector": {"kind": "dose_tag", "tag": "GROUP", "level": "LIGHT"},
+             "domain": {"kind": "discrete", "values": [6.0, 8.0, 12.0]}, "unit": "h"},
+            {"id": "heavy", "kind": "event_amount",
+             "selector": {"kind": "dose_tag", "tag": "GROUP", "level": "HEAVY"},
+             "domain": {"kind": "discrete", "values": [50.0, 200.0]}, "unit": "mg"}
+        ],
+        "criteria": [{"id": "auc", "role": "objective",
+            "statistic": {"kind": "target_loss",
+                "metric": {"target": {"endpoint": "DV"},
+                           "trajectory": {"kind": "continuous_prediction",
+                                          "window": {"start": 0.0, "end": 24.0},
+                                          "event_side": "after"},
+                           "metric": {"kind": "integral"}},
+                "error": "log_ratio", "target": 12.0, "reduction": "rmse"}}],
+        "strategy": {"kind": "enumerate", "declare_grid": true}
+    }))
+    .unwrap();
+    mantra_design::run_decision(
+        &package.compile().unwrap(),
+        &events,
+        &request,
+        &mantra_model::RuntimePolicy::default(),
+        &hash,
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_decision_criterion_over_its_declared_grid_is_the_same_kind_of_surface() {
+    let report = decision();
+    let source = decision_surface(
+        &report,
+        "auc",
+        "dose",
+        "interval",
+        &[("heavy".into(), 200.0)],
+    )
+    .unwrap();
+    assert_eq!(source.samples.len(), 9);
+    assert_eq!(source.axes.x.label(), "dose");
+    assert_eq!(source.axes.x.unit(), Some("mg"));
+    assert_eq!(source.axes.y.unit(), Some("h"));
+    // Each sample is its candidate's criterion value at its grid coordinates.
+    let grid = report.grid.as_ref().unwrap();
+    for s in &source.samples {
+        let index: usize = s.id.trim_start_matches("candidate ").parse().unwrap();
+        let candidate = &report.candidates[index];
+        assert_eq!(candidate.assignment["dose"][0], s.x);
+        assert_eq!(candidate.assignment["interval"][0], s.y);
+        assert_eq!(candidate.assignment["heavy"][0], 200.0);
+        let at = grid.coordinates(index);
+        assert_eq!(grid.axes[2].values[at[2]], 200.0);
+        let value = candidate
+            .criteria
+            .iter()
+            .find(|c| c.id == "auc")
+            .unwrap()
+            .value;
+        assert_eq!(s.state.value(), value);
+    }
+    let figure = surface(&source.title, &source, &SurfaceRequest::default()).unwrap();
+    assert!(
+        figure.problems(&[]).is_empty(),
+        "{:?}",
+        figure.problems(&[])
+    );
+    assert_eq!(figure.title, "Criterion auc over dose and interval");
+    assert!(figure.notes.iter().any(|n| n == "held: heavy = 200"));
+    // The same renderer, unchanged, draws it.
+    let theme = resolve(&Theme::light(), &[]).unwrap();
+    let rendered = render_svg(&figure, &theme, &RenderSettings::default()).unwrap();
+    assert_eq!(rendered.scenes[0].cells, 4);
+    // Every refusal names what it needs.
+    let refuse = |c: &str, x: &str, y: &str, fixed: &[(String, f64)]| {
+        decision_surface(&report, c, x, y, fixed).unwrap_err()
+    };
+    assert_eq!(
+        refuse("auc", "dose", "interval", &[]),
+        "the grid's axis `heavy[0]` is neither plotted nor held: hold it at one of [50.0, 200.0]"
+    );
+    assert_eq!(
+        refuse("auc", "dose", "dose", &[]),
+        "`dose` is named for both axes"
+    );
+    assert_eq!(
+        refuse("auc", "dose", "lag", &[]),
+        "the grid has no axis `lag` (it has dose[0], interval[0], heavy[0])"
+    );
+    assert_eq!(
+        refuse("auc", "dose", "interval", &[("heavy".into(), 75.0)]),
+        "75 is not a value of `heavy` ([50.0, 200.0])"
+    );
+    assert_eq!(
+        refuse("auc", "dose", "interval", &[("dose".into(), 25.0)]),
+        "`dose` is a plotted axis; it is not held"
+    );
+    assert_eq!(
+        refuse("cmax", "dose", "interval", &[("heavy".into(), 200.0)]),
+        "the request has no criterion `cmax` (it has auc)"
+    );
+    let mut bare = report.clone();
+    bare.grid = None;
+    assert_eq!(
+        decision_surface(&bare, "auc", "dose", "interval", &[]).unwrap_err(),
+        "the decision report declares no grid: run the `enumerate` request with `declare_grid`"
+    );
+}

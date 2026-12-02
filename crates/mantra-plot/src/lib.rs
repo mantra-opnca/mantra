@@ -22,6 +22,8 @@ pub mod simulation;
 pub mod slices;
 pub mod source;
 pub mod stat;
+pub mod surface;
+pub mod surface_sources;
 pub mod timeline;
 pub mod uncertainty;
 pub mod vector_sources;
