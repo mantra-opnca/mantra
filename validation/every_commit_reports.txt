@@ -808,6 +808,8 @@ validation/vectors/figures/real.eigenaxes.figure.json
 validation/vectors/figures/real.gradients.figure.json
 validation/vectors/figures/real.gradients_raised.figure.json
 validation/vectors/figures/real.gradients_states.figure.json
+validation/vectors/figures/real.grid_failed_gradient.figure.json
+validation/vectors/figures/real.grid_overlay.figure.json
 validation/vectors/figures/real.natural_tangents.figure.json
 validation/vectors/figures/real.natural_tangents_unavailable.figure.json
 validation/vectors/figures/real.tangents.figure.json
