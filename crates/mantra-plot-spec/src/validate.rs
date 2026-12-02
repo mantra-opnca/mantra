@@ -40,7 +40,157 @@ fn required(geom: &Geom) -> &'static [&'static str] {
         Geom::Field { .. } => &["x", "y", "fill"],
         // Its components or its end are asked by its kind (`vector_problems`).
         Geom::Vector => &["x", "y"],
+        Geom::Surface => &["x", "y", "z"],
     }
+}
+
+/// What a 3-D scene needs (issue #361): surface layers and only those, continuous x, y and z
+/// scales, no facet or aspect, a camera that sees the whole box, and each surface one complete
+/// rectilinear grid no larger than the scene's declared cap.
+fn scene_problems(figure: &Figure) -> Vec<FigureProblem> {
+    let mut out = Vec::new();
+    let surfaces = figure.layers.iter().any(|l| l.geom == Geom::Surface);
+    let Some(scene) = &figure.scene else {
+        if surfaces {
+            out.push(problem(
+                "scene",
+                "a surface is drawn in a declared scene: the figure's `scene` says how",
+            ));
+        }
+        if figure.z.is_some() {
+            out.push(problem(
+                "z",
+                "`z` is a scene's height scale; the figure has no scene",
+            ));
+        }
+        return out;
+    };
+    if !surfaces {
+        out.push(problem(
+            "scene",
+            "a scene draws surface layers; the figure has none",
+        ));
+    }
+    for (l, layer) in figure.layers.iter().enumerate() {
+        if layer.geom != Geom::Surface {
+            out.push(problem(
+                format!("layers[{l}].geom"),
+                format!("a {} layer is not drawn in a 3-D scene", layer.geom.name()),
+            ));
+        }
+    }
+    match &figure.z {
+        Some(Scale::Continuous { .. }) => {}
+        Some(Scale::Discrete { .. }) => {
+            out.push(problem("z", "a scene's height scale is continuous"))
+        }
+        None => out.push(problem(
+            "z",
+            "a scene draws its heights on the figure's `z` scale",
+        )),
+    }
+    for (axis, scale) in [("x", &figure.x), ("y", &figure.y)] {
+        if matches!(scale, Scale::Discrete { .. }) {
+            out.push(problem(
+                axis,
+                format!("a scene's {axis} scale is continuous"),
+            ));
+        }
+    }
+    if figure.facet.is_some() {
+        out.push(problem("facet", "a scene is one panel: it takes no facet"));
+    }
+    if figure.aspect.is_some() {
+        out.push(problem(
+            "aspect",
+            "a scene's proportions are its `box_aspect`, not a panel aspect",
+        ));
+    }
+    let camera = &scene.camera;
+    for (field, value) in [
+        ("azimuth_deg", camera.azimuth_deg),
+        ("roll_deg", camera.roll_deg),
+    ] {
+        if !value.is_finite() {
+            out.push(problem(
+                format!("scene.camera.{field}"),
+                format!("{value} is not a finite angle"),
+            ));
+        }
+    }
+    if !(camera.elevation_deg.is_finite() && (-90.0..=90.0).contains(&camera.elevation_deg)) {
+        out.push(problem(
+            "scene.camera.elevation_deg",
+            format!("{} is not in [-90, 90]", camera.elevation_deg),
+        ));
+    }
+    if scene
+        .box_aspect
+        .iter()
+        .any(|a| !(a.is_finite() && *a > 0.0))
+    {
+        out.push(problem(
+            "scene.box_aspect",
+            "each of the box's extents is a positive finite number",
+        ));
+    } else if let crate::Projection::Perspective { distance } = camera.projection {
+        let reach = scene.half_diagonal();
+        if !(distance.is_finite() && distance > reach) {
+            out.push(problem(
+                "scene.camera.projection.distance",
+                format!(
+                    "{distance} box units from the centre puts part of the box behind the eye: it must exceed the box's half-diagonal, {reach}"
+                ),
+            ));
+        }
+    }
+    if scene.max_cells == 0 {
+        out.push(problem(
+            "scene.max_cells",
+            "a scene draws at least one cell",
+        ));
+    }
+    for (l, layer) in figure.layers.iter().enumerate() {
+        if layer.geom != Geom::Surface {
+            continue;
+        }
+        let (Some(table), Some(x), Some(y)) = (
+            layer.table.as_ref().and_then(|t| figure.table(t)),
+            &layer.mapping.x,
+            &layer.mapping.y,
+        ) else {
+            continue;
+        };
+        if let Some(message) = field_grid_problem(table, x, y) {
+            out.push(problem(format!("layers[{l}].table"), message));
+            continue;
+        }
+        let distinct = |name: &str| {
+            let mut v: Vec<u64> = table
+                .column(name)
+                .map(|c| {
+                    (0..table.rows())
+                        .filter_map(|r| c.values.number_at(r))
+                        .map(f64::to_bits)
+                        .collect()
+                })
+                .unwrap_or_default();
+            v.sort_unstable();
+            v.dedup();
+            v.len()
+        };
+        let cells = (distinct(x) - 1) * (distinct(y) - 1);
+        if cells > scene.max_cells {
+            out.push(problem(
+                format!("layers[{l}].table"),
+                format!(
+                    "{cells} cells where the scene draws at most {}: a surface is refused, never decimated",
+                    scene.max_cells
+                ),
+            ));
+        }
+    }
+    out
 }
 
 /// What a vector layer's declaration and mapping must agree on (issue #363): the columns its
@@ -519,6 +669,15 @@ impl Figure {
                         )),
                     }
                 }
+                if aesthetic == "z" && !matches!(c.values, ColumnValues::Number { .. }) {
+                    out.push(problem(
+                        format!("{path}.mapping.z"),
+                        format!(
+                            "`{column}` is a {} column; a height is a number",
+                            c.values.kind_name()
+                        ),
+                    ));
+                }
                 let scale = match aesthetic {
                     "x" | "xmin" | "xmax" | "xend" => Some(&self.x),
                     "y" | "ymin" | "ymax" | "yend" => Some(&self.y),
@@ -702,8 +861,11 @@ impl Figure {
             out.extend(color_scale_problems(scale));
         }
         if let Some(aspect) = self.aspect {
-            out.extend(aspect_problems(self, aspect));
+            if self.scene.is_none() {
+                out.extend(aspect_problems(self, aspect));
+            }
         }
+        out.extend(scene_problems(self));
         for capability in self.unsupported_extensions(supported) {
             out.push(problem(
                 "extensions",

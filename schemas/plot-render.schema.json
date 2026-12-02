@@ -119,6 +119,71 @@
         "png"
       ],
       "type": "string"
+    },
+    "SceneOutcome": {
+      "additionalProperties": false,
+      "description": "What a rendering of a scene drew, for its record.",
+      "properties": {
+        "cells": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "grid": {
+          "description": "The grid's vertices on x and y.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "hole_cells": {
+          "description": "Cells with a vertex without a height, or one off the z scale: left undrawn.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "layer": {
+          "type": "string"
+        },
+        "triangles_clipped": {
+          "description": "Triangles cut by the box's declared limits.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "triangles_drawn": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "triangles_outside": {
+          "description": "Triangles wholly outside the box's declared limits.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "triangles_unfilled": {
+          "description": "Triangles left unfilled by a fill scale's `clip` rule or a vertex without a fill value.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "layer",
+        "grid",
+        "cells",
+        "hole_cells",
+        "triangles_drawn",
+        "triangles_outside",
+        "triangles_clipped",
+        "triangles_unfilled"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.plot-render/v1alpha1",
@@ -181,6 +246,13 @@
     },
     "renderer": {
       "$ref": "#/$defs/BuilderId"
+    },
+    "scenes": {
+      "description": "What each surface layer of a scene drew (issue #361).",
+      "items": {
+        "$ref": "#/$defs/SceneOutcome"
+      },
+      "type": "array"
     },
     "schema_version": {
       "const": "mantra.plot-render/v1alpha1"

@@ -266,6 +266,8 @@ fn settings_of(figure: &FigureManifest) -> RenderSettings {
         watermark: None,
         software: figure.render.software.clone(),
         aliases: figure.aliases.clone(),
+        // A project figure is drawn as its scene: a top-down view is a request of `plot render`.
+        view: plot_render::View::Scene,
     }
 }
 

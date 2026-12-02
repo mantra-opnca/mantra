@@ -1421,6 +1421,8 @@ fn draw_layer(
                 }
             }
         }
+        // A surface is drawn by its scene (`crate::surface`), never as a 2-D layer.
+        Geom::Surface => return None,
         Geom::Reference { .. } => unreachable!("drawn above"),
     }
     if layer.geom.is_region() {
@@ -2550,7 +2552,8 @@ struct LegendEntry {
 fn legend_entries(figure: &Figure) -> Vec<LegendEntry> {
     let mut out: Vec<LegendEntry> = Vec::new();
     for layer in &figure.layers {
-        if !layer.in_legend || layer.attached_to.is_some() {
+        // A surface's colours are its colour bar's; it has no swatch of its own.
+        if !layer.in_legend || layer.attached_to.is_some() || layer.geom == Geom::Surface {
             continue;
         }
         if out.iter().any(|e| e.name == layer.name) {
@@ -2594,6 +2597,7 @@ pub type Laid = (
     Vec<String>,
     Vec<mantra_plot_spec::AppliedLabel>,
     Vec<GlyphOutcome>,
+    Vec<mantra_plot_spec::SceneOutcome>,
 );
 
 pub fn layout(
@@ -2776,9 +2780,15 @@ pub fn layout(
         .flatten()
         .map(|(_, l)| text::width(l, ty.tick, false))
         .fold(0.0, f64::max);
-    let x_label_h = ty.tick * 1.3;
-    let y_title = axis_title(&figure.y);
-    let x_title = axis_title(&figure.x);
+    // A scene draws its own axes inside its panel: no 2-D tick labels or titles are laid out.
+    let in_scene = figure.scene.is_some();
+    let y_label_w = if in_scene { 0.0 } else { y_label_w };
+    let x_label_h = if in_scene { 0.0 } else { ty.tick * 1.3 };
+    let (y_title, x_title) = if in_scene {
+        (String::new(), String::new())
+    } else {
+        (axis_title(&figure.y), axis_title(&figure.x))
+    };
     let y_title_w = if y_title.is_empty() {
         0.0
     } else {
@@ -2849,6 +2859,20 @@ pub fn layout(
         LegendPosition::Hidden => Vec::new(),
     };
     rendered.extend(unlabelled_note(&unlabelled));
+    // A scene's facts (holes, cells cut by the box) depend on its data and box, never on where it
+    // is placed: found before the notes' space is reserved, so each is printed.
+    if let Some(scene) = &figure.scene {
+        let drawn = crate::surface::draw(
+            figure,
+            scene,
+            theme,
+            &fills,
+            (0.0, 0.0, width, height),
+            "#000000",
+        )
+        .map_err(|m| RenderError::Invalid(vec![m]))?;
+        rendered.extend(drawn.notes);
+    }
     let notes_preview = figure_notes(figure, &rendered);
     let note_lines = printed_notes(theme.notes, &notes_preview, ty.note, inner_w);
     let notes_h = if note_lines.is_empty() {
@@ -3044,7 +3068,37 @@ pub fn layout(
         });
     }
     let mut clips = Vec::new();
+    let mut scenes = Vec::new();
     for (i, panel) in placed.iter().enumerate() {
+        // A 3-D scene fills its panel with its own box, axes and surfaces.
+        if let Some(scene) = &figure.scene {
+            let fallback = theme.palette.qualitative
+                [theme.role(SeriesRole::Distribution).color % theme.palette.qualitative.len()]
+            .clone();
+            let drawn = crate::surface::draw(
+                figure,
+                scene,
+                theme,
+                &fills,
+                (panel.x, panel.y, panel.w, panel.h),
+                &fallback,
+            )
+            .map_err(|m| RenderError::Invalid(vec![m]))?;
+            scenes.extend(drawn.outcomes);
+            elements.push(Element::Group {
+                id: Some(format!("panel-{}", panel_slug(&panel.key))),
+                class: Some("panel scene".into()),
+                title: None,
+                clip: None,
+                data: vec![
+                    ("projection".into(), scene.camera.projection.name().into()),
+                    ("azimuth".into(), num(scene.camera.azimuth_deg)),
+                    ("elevation".into(), num(scene.camera.elevation_deg)),
+                ],
+                children: drawn.elements,
+            });
+            continue;
+        }
         let mut panel_children = vec![Element::Rect {
             x: panel.x,
             y: panel.y,
@@ -3605,6 +3659,7 @@ pub fn layout(
         rendered,
         applied,
         glyphs,
+        scenes,
     ))
 }
 

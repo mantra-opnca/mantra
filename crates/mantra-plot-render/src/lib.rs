@@ -12,6 +12,7 @@ mod fill;
 mod layout;
 pub mod raster;
 pub mod scene;
+mod surface;
 pub mod text;
 mod ticks;
 
@@ -45,6 +46,19 @@ pub struct RenderSettings {
     pub software: String,
     /// Display aliases for ids printed in the footer (a public figure's run id).
     pub aliases: BTreeMap<String, String>,
+    /// How a figure with a 3-D scene is drawn (issue #361); any other figure takes `Scene`.
+    pub view: View,
+}
+
+/// How a figure with a 3-D scene is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum View {
+    /// The scene, through its declared camera.
+    #[default]
+    Scene,
+    /// From straight above, in two dimensions: the surface as a bilinear colour field
+    /// ([`mantra_plot_spec::Figure::top_down`]).
+    TopDown,
 }
 
 impl Default for RenderSettings {
@@ -58,6 +72,7 @@ impl Default for RenderSettings {
             watermark: None,
             software: format!("mantra {VERSION}"),
             aliases: BTreeMap::new(),
+            view: View::Scene,
         }
     }
 }
@@ -98,6 +113,8 @@ pub struct Rendered {
     pub display_labels: Vec<mantra_plot_spec::AppliedLabel>,
     /// What became of each row of each vector layer (issue #363), by the row's id.
     pub glyphs: Vec<mantra_plot_spec::GlyphOutcome>,
+    /// What each surface layer of a scene drew (issue #361).
+    pub scenes: Vec<mantra_plot_spec::SceneOutcome>,
     pub figure_digest: String,
     pub theme_digest: String,
 }
@@ -128,13 +145,27 @@ pub fn render_svg_with(
             settings.width, settings.height
         )));
     }
-    let (scene, rendered_notes, display_labels, glyphs) =
+    // The top-down view is the scene's figure in two dimensions (issue #361).
+    let flat;
+    let figure = match settings.view {
+        View::Scene => figure,
+        View::TopDown => {
+            flat = figure.top_down().ok_or_else(|| {
+                RenderError::Settings(
+                    "the top-down view is of a figure with a 3-D scene; this one has none".into(),
+                )
+            })?;
+            &flat
+        }
+    };
+    let (scene, rendered_notes, display_labels, glyphs, scenes) =
         layout::layout(figure, theme, settings, drawers)?;
     Ok(Rendered {
         svg: scene.to_svg(),
         rendered_notes,
         display_labels,
         glyphs,
+        scenes,
         figure_digest: figure.digest(),
         theme_digest: theme.digest.clone(),
     })

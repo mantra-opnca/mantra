@@ -71,6 +71,33 @@
       ],
       "type": "object"
     },
+    "Camera": {
+      "additionalProperties": false,
+      "description": "Where the camera looks from. The box is centred on the origin; the eye's direction is\n`(cos e cos a, cos e sin a, sin e)` for azimuth `a` (from +x toward +y) and elevation `e` (from\nthe grid's plane, positive above it), and the page's vertical is the box's +z turned by `roll`.",
+      "properties": {
+        "azimuth_deg": {
+          "format": "double",
+          "type": "number"
+        },
+        "elevation_deg": {
+          "format": "double",
+          "type": "number"
+        },
+        "projection": {
+          "$ref": "#/$defs/Projection"
+        },
+        "roll_deg": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "azimuth_deg",
+        "elevation_deg",
+        "projection"
+      ],
+      "type": "object"
+    },
     "ColorScale": {
       "description": "The scale a `fill` aesthetic is read on: continuous values through a sequential or diverging\npalette (a colour bar), or categories through the qualitative palette.",
       "oneOf": [
@@ -334,6 +361,16 @@
         "columns"
       ],
       "type": "object"
+    },
+    "DepthRule": {
+      "description": "How hidden parts of a surface are resolved.",
+      "oneOf": [
+        {
+          "const": "height_field_painter_v1",
+          "description": "The height-field painter's order: a surface over a grid whose display map is separable and\nmonotone on each axis is a height field in the box, and a point can hide another only if its\nfootprint lies between the other's and the eye's in the grid's plane. Cells are painted far\nto near by grid column, then by grid row within a column (under perspective, outward-in\ntoward the eye's footprint from each side, the cell holding it last), and the triangle of a\ncell on the far side of its diagonal first. Exact for both projections; the box's back faces\nare painted before the surface, and its front edges not at all.",
+          "type": "string"
+        }
+      ]
     },
     "EmptyPanels": {
       "oneOf": [
@@ -738,6 +775,20 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A height surface over a complete rectilinear grid (issue #361; `docs/plotting.md`,\n\"Surfaces\"): one vertex per row at (`x`, `y`) with its height `z`, drawn in the figure's\ndeclared [`Scene3d`](crate::Scene3d) and coloured by its `fill`. A vertex without a height is\na hole: every triangle touching it is left undrawn.",
+          "properties": {
+            "kind": {
+              "const": "surface",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1011,6 +1062,13 @@
             "string",
             "null"
           ]
+        },
+        "z": {
+          "description": "A surface vertex's height, on the figure's z scale.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "type": "object"
@@ -1174,6 +1232,44 @@
         "kind"
       ],
       "type": "object"
+    },
+    "Projection": {
+      "description": "How the box is projected onto the page.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Parallel lines stay parallel; the box's size on the page does not depend on depth.",
+          "properties": {
+            "kind": {
+              "const": "orthographic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "From an eye `distance` box units from the box's centre along the camera's direction. The\nwhole box must be in front of the eye: `distance` exceeds the box's half-diagonal.",
+          "properties": {
+            "distance": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "perspective",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "distance"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Provenance": {
       "additionalProperties": false,
@@ -1552,6 +1648,50 @@
         }
       ]
     },
+    "Scene3d": {
+      "additionalProperties": false,
+      "description": "The declared 3-D presentation of a figure whose layers are surfaces.",
+      "properties": {
+        "box_aspect": {
+          "description": "The box's extent along x, y and z in box units: each axis's plotted domain is mapped onto\nit, so the third entry is the height's exaggeration against the grid.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "camera": {
+          "$ref": "#/$defs/Camera"
+        },
+        "depth": {
+          "$ref": "#/$defs/DepthRule"
+        },
+        "max_cells": {
+          "description": "The most grid cells a surface layer may have; more is refused, never decimated.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mesh_lines": {
+          "description": "Each grid cell's outline drawn over its triangles.",
+          "type": "boolean"
+        },
+        "shading": {
+          "$ref": "#/$defs/Shading"
+        },
+        "tessellation": {
+          "$ref": "#/$defs/Tessellation"
+        }
+      },
+      "required": [
+        "camera",
+        "box_aspect",
+        "max_cells"
+      ],
+      "type": "object"
+    },
     "Sense": {
       "description": "What the arrow's direction means for the quantity it is of.",
       "oneOf": [
@@ -1657,6 +1797,16 @@
         }
       ]
     },
+    "Shading": {
+      "description": "How a triangle is coloured.",
+      "oneOf": [
+        {
+          "const": "flat_v1",
+          "description": "One colour per triangle: the fill scale's colour at the mean of its three vertices' values\non the scale's transformed axis. No lighting. A triangle is edged in its own colour, half a\npixel wide, so no seam shows between neighbours.",
+          "type": "string"
+        }
+      ]
+    },
     "SourceRef": {
       "additionalProperties": false,
       "description": "A source artifact a figure was built from.",
@@ -1724,6 +1874,16 @@
         {
           "const": "vh",
           "description": "Vertical then horizontal.",
+          "type": "string"
+        }
+      ]
+    },
+    "Tessellation": {
+      "description": "How a surface's grid cells are cut into triangles.",
+      "oneOf": [
+        {
+          "const": "quad_split_v1",
+          "description": "Each cell between grid lines `i, i+1` and `j, j+1` (in increasing order of the data values)\nis cut along the diagonal from `(i, j)` to `(i+1, j+1)`: a fixed diagonal, never one chosen\nby the camera, the heights or a backend.",
           "type": "string"
         }
       ]
@@ -2072,6 +2232,17 @@
       "$ref": "#/$defs/Provenance",
       "default": {}
     },
+    "scene": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Scene3d"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The declared 3-D presentation of a figure whose layers are surfaces: present exactly\nwhere a layer is a [`Geom::Surface`]."
+    },
     "schema_version": {
       "const": "mantra.plot-spec/v1alpha2"
     },
@@ -2089,6 +2260,17 @@
     },
     "y": {
       "$ref": "#/$defs/Scale"
+    },
+    "z": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Scale"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The height scale of a figure whose layers are surfaces (issue #361)."
     }
   },
   "required": [

@@ -283,6 +283,17 @@ impl Figure {
             );
             return spec;
         }
+        // A 3-D scene has no flat form: refused by name, never drawn as its grid's points.
+        if self.scene.is_some() {
+            spec.notes.insert(
+                0,
+                format!(
+                    "this view is not drawn here: `{}` is a 3-D surface, whose heights, camera and hidden parts the terminal cannot show; render it as SVG or PNG, or its top-down view",
+                    self.analysis.as_deref().unwrap_or("figure")
+                ),
+            );
+            return spec;
+        }
         // A character grid cannot hold a declared aspect: said, never implied.
         if let Some(aspect) = self.aspect {
             spec.notes.push(format!(

@@ -239,6 +239,11 @@ pub enum Geom {
     /// how long they are drawn. A tangent is carried through an axis transform by the transform's
     /// derivative at (x, y); a displacement by its two ends.
     Vector,
+    /// A height surface over a complete rectilinear grid (issue #361; `docs/plotting.md`,
+    /// "Surfaces"): one vertex per row at (`x`, `y`) with its height `z`, drawn in the figure's
+    /// declared [`Scene3d`](crate::Scene3d) and coloured by its `fill`. A vertex without a height is
+    /// a hole: every triangle touching it is left undrawn.
+    Surface,
 }
 
 /// How a [`Geom::Field`] is coloured between its grid vertices: a display interpolation, never
@@ -271,6 +276,7 @@ impl Geom {
                 | Self::Bar { .. }
                 | Self::Rect
                 | Self::Field { .. }
+                | Self::Surface
         )
     }
 
@@ -291,6 +297,7 @@ impl Geom {
             Self::Polygon => "polygon",
             Self::Field { .. } => "field",
             Self::Vector => "vector",
+            Self::Surface => "surface",
         }
     }
 
@@ -369,6 +376,9 @@ pub struct Mapping {
     /// The column a mark's fill colour is read from, on the figure's `fill` scale.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill: Option<String>,
+    /// A surface vertex's height, on the figure's z scale.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z: Option<String>,
     /// A vector's components along x and y, in the axes' own coordinates.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub u: Option<String>,
@@ -391,7 +401,7 @@ impl Mapping {
 
     /// Every mapped column name with the aesthetic it serves.
     pub fn columns(&self) -> Vec<(&'static str, &str)> {
-        let pairs: [(&'static str, &Option<String>); 16] = [
+        let pairs: [(&'static str, &Option<String>); 17] = [
             ("x", &self.x),
             ("y", &self.y),
             ("xmin", &self.xmin),
@@ -405,6 +415,7 @@ impl Mapping {
             ("x_offset", &self.x_offset),
             ("y_offset", &self.y_offset),
             ("fill", &self.fill),
+            ("z", &self.z),
             ("u", &self.u),
             ("v", &self.v),
             ("id", &self.id),
@@ -1033,6 +1044,13 @@ pub struct Figure {
     /// space they have.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aspect: Option<Aspect>,
+    /// The height scale of a figure whose layers are surfaces (issue #361).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z: Option<Scale>,
+    /// The declared 3-D presentation of a figure whose layers are surfaces: present exactly
+    /// where a layer is a [`Geom::Surface`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene: Option<crate::Scene3d>,
 }
 
 /// A declared proportion between a panel's axes.
@@ -1071,6 +1089,8 @@ impl Figure {
             extensions: Vec::new(),
             fill: None,
             aspect: None,
+            z: None,
+            scene: None,
         }
     }
 
@@ -1192,4 +1212,7 @@ pub struct RenderRecord {
     /// What became of each row of each vector layer in this drawing, by the row's id.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub glyphs: Vec<crate::GlyphOutcome>,
+    /// What each surface layer of a scene drew (issue #361).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scenes: Vec<crate::SceneOutcome>,
 }
