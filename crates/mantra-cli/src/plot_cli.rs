@@ -289,6 +289,78 @@ pub struct VectorsArgs {
     output: Option<PathBuf>,
 }
 
+/// How a scene's box is projected (issue #361).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ProjectionArg {
+    Orthographic,
+    /// From `--distance` box units away; the distance must exceed the box's half-diagonal.
+    Perspective,
+}
+
+/// How `plot render` draws a figure with a 3-D scene (issue #361).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ViewArg {
+    /// The scene through its declared camera.
+    Scene,
+    /// From straight above, the surface as a bilinear colour field.
+    TopDown,
+}
+
+/// The arguments of `plot surface`.
+#[derive(Debug, Clone, clap::Args)]
+pub struct SurfaceArgs {
+    /// A surface exploration's run bundle (or its report, with `--points`) over a tensor grid of
+    /// two coordinates, or a decision report whose `enumerate` request declared its grid.
+    source: PathBuf,
+    /// The exploration's point table (`points.ndjson`), where SOURCE is its report.
+    #[arg(long)]
+    points: Option<PathBuf>,
+    /// A decision report's criterion drawn as the height.
+    #[arg(long)]
+    criterion: Option<String>,
+    /// A decision grid's axis on x: `decision` or `decision[slot]`.
+    #[arg(long)]
+    x: Option<String>,
+    /// A decision grid's axis on y.
+    #[arg(long)]
+    y: Option<String>,
+    /// Hold a decision grid's other axis at one of its values: `decision=value` (repeatable).
+    #[arg(long)]
+    hold: Vec<String>,
+    /// The camera's azimuth in degrees, from +x toward +y.
+    #[arg(long, default_value_t = -60.0, allow_hyphen_values = true)]
+    azimuth: f64,
+    /// The camera's elevation in degrees above the grid's plane, in [-90, 90].
+    #[arg(long, default_value_t = 30.0, allow_hyphen_values = true)]
+    elevation: f64,
+    #[arg(long, value_enum, default_value_t = ProjectionArg::Orthographic)]
+    projection: ProjectionArg,
+    /// The eye's distance from the box's centre in box units, for `--projection perspective`.
+    #[arg(long)]
+    distance: Option<f64>,
+    /// The box's extents along x, y and z, `X,Y,Z` (default `1,1,0.7`): the third is the
+    /// height's exaggeration.
+    #[arg(long)]
+    box_aspect: Option<String>,
+    /// Each grid cell's outline over its triangles.
+    #[arg(long)]
+    mesh_lines: bool,
+    /// The most cells drawn; a larger surface is refused, never decimated.
+    #[arg(long, default_value_t = mantra_api::plot::DEFAULT_MAX_CELLS)]
+    max_cells: usize,
+    /// The colour scale's palette (default sequential).
+    #[arg(long, value_enum)]
+    palette: Option<PaletteArg>,
+    /// The colour scale's limits, `LOW,HIGH` (default: the finite heights' range).
+    #[arg(long, allow_hyphen_values = true)]
+    limits: Option<String>,
+    /// A diverging palette's middle value.
+    #[arg(long, allow_hyphen_values = true)]
+    midpoint: Option<f64>,
+    #[arg(long)]
+    output: Option<PathBuf>,
+}
+
 /// A declared proportion between a panel's axes (issue #360).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum AspectArg {
@@ -749,6 +821,12 @@ pub enum PlotCommand {
     /// a step is never called a tangent, an eigendirection has no head, and every row the
     /// report holds keeps its state and its place in the counts.
     Vectors(VectorsArgs),
+    /// A quantity over one complete rectilinear grid as a 3-D surface (issue #361): a surface
+    /// exploration's evaluand over its tensor grid of two coordinates, or a decision report's
+    /// criterion over two axes of its declared grid. A grid point without a finite value is a
+    /// hole, every state is kept in the figure's table, and the camera, box and rules are declared
+    /// in the figure; `plot render --view top-down` draws it from straight above.
+    Surface(SurfaceArgs),
     /// A local sensitivity report (`mantra explore-sensitivity`): each parameter's sensitivity of
     /// a subject's prediction against time, or a one-at-a-time tornado of a subject's derived
     /// metric; the report's statement of what every number is printed with it.
@@ -936,6 +1014,9 @@ pub enum PlotCommand {
         /// A watermark's text.
         #[arg(long)]
         watermark: Option<String>,
+        /// How a figure with a 3-D scene is drawn; any other figure takes `scene`.
+        #[arg(long, value_enum, default_value_t = ViewArg::Scene)]
+        view: ViewArg,
     },
     /// Check a figure against the specification and print what was found.
     Validate { spec: PathBuf },
@@ -972,6 +1053,7 @@ impl PlotCommand {
             Self::Comparison { .. } => "plot-comparison",
             Self::Slice { .. } => "plot-slice",
             Self::Vectors(_) => "plot-vectors",
+            Self::Surface(_) => "plot-surface",
             Self::Sensitivity { .. } => "plot-sensitivity",
             Self::Trajectories { .. } => "plot-trajectories",
             Self::Envelope { .. } => "plot-envelope",
@@ -1506,6 +1588,109 @@ fn vectors_figure(args: VectorsArgs) -> Result<(Figure, Option<PathBuf>)> {
     };
     let mut figure =
         plot::vectors::vectors(&source.title, &source, &request).map_err(anyhow::Error::msg)?;
+    let problems = figure.problems(plot_render::SUPPORTED_CAPABILITIES);
+    if let Some(first) = problems.first() {
+        bail!("{first}");
+    }
+    stamp_source(&mut figure, &read);
+    figure.provenance.sources.extend(extra);
+    Ok((figure, args.output))
+}
+
+/// The figure of `plot surface` and where it is written.
+fn surface_figure(args: SurfaceArgs) -> Result<(Figure, Option<PathBuf>)> {
+    use plot::surface::{surface, SurfaceRequest};
+    use plot::surface_sources as sources;
+    let read = read_source(
+        &args.source,
+        &["surface_exploration_report", "decision_report"],
+        "surface exploration or decision report",
+    )?;
+    let decision = schema_of(&read.bytes) == mantra_api::design::DECISION_REPORT_SCHEMA;
+    let mut extra = Vec::new();
+    let source = if decision {
+        if args.points.is_some() {
+            bail!("--points is an exploration's point table; a decision report holds its candidates");
+        }
+        let report: mantra_api::design::DecisionReport = serde_json::from_slice(&read.bytes)
+            .with_context(|| format!("{} is not a decision report", args.source.display()))?;
+        let (Some(criterion), Some(x), Some(y)) = (&args.criterion, &args.x, &args.y) else {
+            bail!("a decision report's surface is a criterion over two axes of its grid: give --criterion, --x and --y");
+        };
+        let mut held = Vec::new();
+        for hold in &args.hold {
+            let (name, value) = hold
+                .split_once('=')
+                .ok_or_else(|| anyhow!("--hold takes `decision=value`; `{hold}` is not that"))?;
+            let value: f64 = value
+                .trim()
+                .parse()
+                .map_err(|_| anyhow!("--hold takes `decision=value`; `{hold}` is not that"))?;
+            held.push((name.trim().to_string(), value));
+        }
+        sources::decision_surface(&report, criterion, x, y, &held)
+    } else {
+        for (given, flag) in [
+            (args.criterion.is_some(), "--criterion"),
+            (args.x.is_some(), "--x"),
+            (args.y.is_some(), "--y"),
+            (!args.hold.is_empty(), "--hold"),
+        ] {
+            if given {
+                bail!("{flag} chooses a decision report's criterion and axes; an exploration's surface is its evaluand over its two coordinates");
+            }
+        }
+        let (report, rows, table) = exploration_points(&args.source, &read, args.points.as_ref())?;
+        extra.push(table);
+        sources::exploration_surface(&report, &rows)
+    }
+    .map_err(anyhow::Error::msg)?;
+    let projection = match (args.projection, args.distance) {
+        (ProjectionArg::Orthographic, None) => plot::Projection::Orthographic,
+        (ProjectionArg::Orthographic, Some(_)) => {
+            bail!("--distance is a perspective camera's; give --projection perspective")
+        }
+        (ProjectionArg::Perspective, Some(distance)) => plot::Projection::Perspective { distance },
+        (ProjectionArg::Perspective, None) => {
+            bail!("a perspective camera stands --distance box units from the box's centre: give it")
+        }
+    };
+    let mut scene = plot::Scene3d {
+        camera: plot::Camera {
+            azimuth_deg: args.azimuth,
+            elevation_deg: args.elevation,
+            roll_deg: 0.0,
+            projection,
+        },
+        mesh_lines: args.mesh_lines,
+        max_cells: args.max_cells,
+        ..plot::Scene3d::default()
+    };
+    if let Some(text) = &args.box_aspect {
+        let parts: Vec<f64> = text
+            .split(',')
+            .map(|p| p.trim().parse::<f64>())
+            .collect::<std::result::Result<_, _>>()
+            .map_err(|_| anyhow!("--box-aspect takes `X,Y,Z`; `{text}` is not that"))?;
+        let [a, b, c] = parts.as_slice() else {
+            bail!("--box-aspect takes `X,Y,Z`; `{text}` is not that");
+        };
+        scene.box_aspect = [*a, *b, *c];
+    }
+    let request = SurfaceRequest {
+        scene,
+        palette: match args.palette {
+            Some(PaletteArg::Diverging) => plot::PaletteKind::Diverging,
+            _ => plot::PaletteKind::Sequential,
+        },
+        color_limits: args
+            .limits
+            .as_deref()
+            .map(|l| pair::<f64>(l, "--limits"))
+            .transpose()?,
+        midpoint: args.midpoint,
+    };
+    let mut figure = surface(&source.title, &source, &request).map_err(anyhow::Error::msg)?;
     let problems = figure.problems(plot_render::SUPPORTED_CAPABILITIES);
     if let Some(first) = problems.first() {
         bail!("{first}");
@@ -2158,6 +2343,10 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             let (figure, output) = vectors_figure(args)?;
             write_figure(ctx, &figure, output.as_deref())?;
         }
+        PlotCommand::Surface(args) => {
+            let (figure, output) = surface_figure(args)?;
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
         PlotCommand::Sensitivity {
             source,
             view,
@@ -2487,6 +2676,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             theme_patch,
             status,
             watermark,
+            view,
         } => {
             let figure = read_spec(&spec)?;
             let base = read_theme(&theme)?;
@@ -2506,6 +2696,10 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 dpi,
                 status,
                 watermark,
+                view: match view {
+                    ViewArg::Scene => plot_render::View::Scene,
+                    ViewArg::TopDown => plot_render::View::TopDown,
+                },
                 ..RenderSettings::default()
             };
             let (bytes, rendered) = match format {
@@ -2540,6 +2734,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 rendered_notes: rendered.rendered_notes,
                 display_labels: rendered.display_labels,
                 glyphs: rendered.glyphs,
+                scenes: rendered.scenes,
             };
             ctx.write_json(&record, None)?;
         }

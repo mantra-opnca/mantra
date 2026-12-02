@@ -1088,7 +1088,10 @@ crates/
                        `vectors.rs`: `VectorLayerSource`, every row's state kept, id-only selection, `raise`
                        through `mantra_model::cholesky` restricted-then-raised or projected; `vector_sources.rs`:
                        an exploration's differentials, a geometry report's tangents, steps and eigenaxes;
-                       `mantra plot vectors`, `validation/vectors`)
+                       `mantra plot vectors`, `validation/vectors`); surfaces (#361, `surface.rs`:
+                       `SurfaceGridSource` with typed sample states, a hole never filled; `surface_sources.rs`:
+                       an exploration's tensor grid, a decision report's declared grid; `mantra plot surface`,
+                       `validation/surfaces`)
   mantra-predictive-check  predictive checks (#87, docs/vpc.md): `mantra vpc` reads a fit, the observed events and
                        a simulation of the fitted model (`simulate --fit`, model hash checked, grid records left
                        out) and summarizes each replicate first, then across replicates: binned (edges, equal count,
@@ -1115,7 +1118,9 @@ crates/
                        Sans (#87): one drawing path, byte-reproducible, provenance in `<metadata>`, footer and
                        watermark (a lifecycle state's mark from the theme), a project figure's id in the SVG
                        metadata and a PNG `tEXt` chunk; `mantra plot`; plotters measured, not used
-                       (`validation/plotting`)
+                       (`validation/plotting`); a 3-D scene (#361, `surface.rs`): the declared display map
+                       and camera, clipping to the box in 3-D, the height-field painter's order (exact,
+                       no depth buffer), axes on the box's outline, `--view top-down`
   mantra-tuning        tuning sweeps (#176, docs/tuning.md): the request and its closed target list
                        (`request.rs`, `targets.rs`), the in-memory plan and the freeze (`plan.rs`),
                        scoring through the comparison's own loader (`scoring.rs`), the pure selection

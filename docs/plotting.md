@@ -32,9 +32,10 @@ A figure is:
   identity: `subject`, `source_row`, `replicate`, `endpoint`, or a `label` an inspector prints. Every
   value a figure shows is in a table, so exporting the tables exports exactly what was drawn.
 - **layers**: each draws one table with a geometry (`point`, `line`, `step`, `bar`, `tick`, `ribbon`,
-  `error_bar`, `area`, `rect`, `segment`, `text`, `polygon`, `field`, `vector`, `reference`), a `mapping` from aesthetics
+  `error_bar`, `area`, `rect`, `segment`, `text`, `polygon`, `field`, `vector`, `surface`, `reference`), a `mapping` from aesthetics
   (`x`, `y`, `xmin`/`xmax`, `ymin`/`ymax`, `xend`/`yend`, `group`, `label`, the position offsets
-  `x_offset`/`y_offset`, `fill`, and a vector layer's components `u`/`v` and row `id`) to columns, a `role` (what the marks
+  `x_offset`/`y_offset`, `fill`, a vector layer's components `u`/`v` and row `id`, and a surface's
+  height `z`) to columns, a `role` (what the marks
   stand for: `observed`, `censored`, `predicted`, `simulated_statistic`, ...; one glyph, colour and dash
   per role everywhere), a `stat` record (the transform a builder computed, with its algorithm and
   parameters; `identity` for data as it is), a `position` record where its offsets come from a
@@ -135,6 +136,9 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `vectors::vectors`, `add_vector_layer` | any `VectorLayerSource` (issue #363, "Vector layers") | through `vectors` |
 | `vector_sources::exploration_gradients`, `radial_directions` | a surface exploration's retained differentials (`gradient_activity`) or Fisher-radial audit | `vectors BUNDLE --from gradients\|radial` |
 | `vector_sources::geodesic_tangents`, `weak_direction_displacements`, `eigenaxes` | a geometry report's geodesic probes, weak-direction probes or spectrum | `vectors GEOMETRY --from tangents\|natural-tangents\|displacements\|eigenaxes --axes A,B` |
+| `surface::surface` | any `SurfaceGridSource` (issue #361, "Surfaces") | through `surface` |
+| `surface_sources::exploration_surface` | a surface exploration over a tensor grid of two coordinates | `surface BUNDLE` or `surface REPORT --points POINTS` |
+| `surface_sources::decision_surface` | a decision report whose `enumerate` request declared its grid (`declare_grid`) | `surface REPORT --criterion C --x A --y B [--hold D=V]` |
 | `sensitivity::trajectory_figure`, `tornado_figure` | a local sensitivity report (`mantra explore-sensitivity`) | `sensitivity S [--view trajectory\|tornado]` |
 | `model_map::figure` | a model package's map, or a map or tables document of either version (`docs/model-map.md`, issue #334) | `model-map MODEL [--tile-columns N --tile K]` |
 
@@ -278,6 +282,70 @@ isolines carry no inline labels (`labels: none` is recorded), the levels being r
 bar's ticks; out-of-range values default to `extend`; only `mantra plot slice` of a two-axis
 exploration builds a contour view from the CLI, and `contour::grid_figure` does so for any declared
 grid. `validation/contours/README.md` is the evidence.
+
+### Surfaces
+
+A `surface` layer (issue #361) draws a quantity over one complete rectilinear grid as a height in a
+declared 3-D box. One contract serves every producer: a `SurfaceGridSource` offers the grid's
+samples, each with a stable id and a typed state (`finite(value)`, `missing`, `failed(reason)`,
+`excluded(reason)`, `out_of_bounds(reason)`, and the producer's own finer word where it has one, such
+as `profile_at_bound` or `infeasible`), the axes, and the exact quantity the height is (an evaluand
+or criterion by its own name, never a bare "likelihood"). `surface::surface` writes every sample to
+one table, the finite values as the surface's heights, the counts and the first reasons as notes,
+and refuses by name a scattered or irregular set of samples (the spec's complete-grid rule), a
+duplicated id, a "finite" sample whose value is not, and a grid larger than the scene's `max_cells`
+(a surface is refused, never decimated). A sample without a finite value is a **hole**: every
+triangle touching it is left undrawn, nothing is filled, smoothed or interpolated in, and its state
+and reason stay in the table.
+
+The figure carries a `z` scale and a `scene` (`Scene3d`), present exactly when a layer is a surface;
+a figure with a scene draws surface layers only, on continuous scales, with no facet or panel aspect:
+
+- `camera`: azimuth (from +x toward +y), elevation (above the grid's plane, `[-90, 90]`), roll, and a
+  projection, `orthographic` or `perspective` from a `distance` in box units that must exceed the
+  box's half-diagonal (no part of the box behind the eye);
+- `box_aspect`: the box's extents along x, y and z, each axis's plotted domain mapped onto its
+  extent (declared limits, or the values' range unpadded; reversed and log axes as declared), the
+  third the height's exaggeration;
+- the versioned rules, each written only where it is not the default: `tessellation`
+  (`quad_split_v1`: each cell cut along the diagonal from `(i, j)` to `(i+1, j+1)` in increasing data
+  order, never a diagonal the camera or the heights choose), `depth` (`height_field_painter_v1`, below)
+  and `shading` (`flat_v1`: one colour per triangle, the fill scale's colour at the mean of its three
+  vertices' transformed values, edged half a pixel in its own colour so no seam shows; no lighting);
+- `mesh_lines` (each cell's outline over its triangles) and `max_cells`.
+
+**Hidden surfaces.** A surface over a grid whose display map is separable and monotone on each axis is
+a height field in the box, and a point can hide another only if its footprint in the grid's plane
+lies between the other's and the eye's. Cells are therefore painted far to near: by grid column, then
+by row within a column, ordered along the eye's direction (orthographic) or toward the eye's
+footprint from each side, the cell holding it last (perspective), and within a cell the triangle on
+the far side of its diagonal first. The order is exact for both projections, with no depth buffer:
+the SVG is vector geometry with every triangle tagged by its cell and half (`data-cell`, `data-tri`),
+and the PNG is that SVG rasterized. Triangles are cut to the box's declared limits in 3-D before
+projection (Sutherland-Hodgman); a piece stays inside its cell's footprint, so the order holds. The
+box's back faces are painted first with the grid of the two axes in their plane, and its front edges
+not at all; x and y are labelled along the near floor edges and z up the leftmost vertical edge, its
+title above the box.
+
+What a rendering drew is in its record (`scenes`): the grid, cells, hole cells, triangles drawn,
+outside the declared limits, cut by them and left unfilled by the colour scale, each count but the
+first two a rendered note. `mantra plot render --view top-down` (`RenderSettings::view`,
+`Figure::top_down`) draws the same figure from straight above, in two dimensions: each surface as the
+bilinear colour field of its fill, its holes undrawn cells. **The terminal** refuses a scene by
+name.
+
+**Producers.** `exploration_surface` reads a surface exploration over a tensor grid of two
+coordinates (any evaluand; a failed point a hole, a profile that did not converge or stopped at a
+bound drawn at its value and named). `decision_surface` reads a decision report whose `enumerate`
+request declared its grid (`declare_grid: true` writes `DecisionReport::grid`, one axis per decision
+slot, candidates row-major with the last axis fastest; refused with `separable`): a criterion over
+two axes, every other axis held at a declared value, a failed candidate or unevaluable criterion a
+hole, an infeasible candidate drawn and named. A `scan`'s grid and a sampling design's candidate grid are not declared yet (#372).
+
+Decisions taken for the first version: no depth buffer, so the static SVG holds no embedded raster;
+contours on the surface or a pane, several surfaces in one scene, irregular meshes, lighting and
+camera animation are not drawn; a frame axis (a fourth coordinate) and the interactive viewer are
+the next stage. `validation/surfaces/README.md` is the evidence.
 
 ### Vector layers
 

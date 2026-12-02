@@ -829,6 +829,10 @@ parity_cases <- function() {
         from = "tangents", axes = "log_CL,log_V"),
       function(out) c("plot", "vectors", "validation/curvature_geometry/reports/oral_curvature_report.json",
         "--from", "tangents", "--axes", "log_CL,log_V")),
+    case("plot surface", "plot surface",
+      function(out) mantra::mantra_plot_surface(
+        "validation/surfaces/fixtures/objective.bundle"),
+      function(out) c("plot", "surface", "validation/surfaces/fixtures/objective.bundle")),
     case("plot sensitivity", "plot sensitivity",
       function(out) mantra::mantra_plot_sensitivity("validation/plotting/fixtures/sensitivity_metrics.json",
         view = "tornado", metric = "cmax"),

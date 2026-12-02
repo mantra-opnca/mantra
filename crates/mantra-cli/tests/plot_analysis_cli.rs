@@ -735,3 +735,176 @@ fn a_geometry_report_s_tangents_steps_and_axes_are_each_drawn_as_what_they_are()
     assert_eq!(glyphs[0]["id"], "direction 1+");
     let _ = fs::remove_dir_all(dir);
 }
+
+const SURFACES: &str = "validation/surfaces/fixtures";
+
+#[test]
+fn an_exploration_s_objective_and_a_decision_criterion_are_drawn_as_surfaces() {
+    let dir = scratch("surface");
+    let bundle = dir.join("objective.bundle").display().to_string();
+    ok(&[
+        "explore",
+        &format!("{SURFACES}/simple.model.json"),
+        &format!("{SURFACES}/simple.events.json"),
+        &format!("{SURFACES}/objective.request.json"),
+        "--bundle",
+        &bundle,
+    ]);
+    let figure = ok(&[
+        "plot",
+        "surface",
+        &bundle,
+        "--azimuth",
+        "-35",
+        "--elevation",
+        "25",
+        "--projection",
+        "perspective",
+        "--distance",
+        "3",
+        "--box-aspect",
+        "1,1,0.5",
+        "--mesh-lines",
+    ]);
+    assert_eq!(figure["layers"][0]["geom"]["kind"], "surface");
+    assert_eq!(
+        figure["layers"][0]["name"],
+        "laplace_continuous_observed_nll"
+    );
+    assert_eq!(
+        figure["scene"]["camera"]["projection"]["kind"],
+        "perspective"
+    );
+    assert_eq!(figure["scene"]["camera"]["azimuth_deg"], -35.0);
+    assert_eq!(
+        figure["scene"]["box_aspect"],
+        serde_json::json!([1.0, 1.0, 0.5])
+    );
+    assert_eq!(figure["scene"]["mesh_lines"], true);
+    assert_eq!(numbers(&figure, "samples", "x").len(), 225);
+    let kinds: Vec<&str> = figure["provenance"]["sources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "run_bundle:surface_exploration_report",
+            "surface_exploration_points"
+        ]
+    );
+    // It renders, as the scene and from above.
+    let spec = dir.join("objective.figure.json");
+    fs::write(&spec, serde_json::to_vec(&figure).unwrap()).unwrap();
+    let spec = spec.display().to_string();
+    let record = ok(&[
+        "plot",
+        "render",
+        &spec,
+        "--format",
+        "svg",
+        "--output",
+        &dir.join("objective.svg").display().to_string(),
+    ]);
+    assert_eq!(record["scenes"][0]["cells"], 196);
+    assert_eq!(record["scenes"][0]["triangles_drawn"], 392);
+    let top = ok(&[
+        "plot",
+        "render",
+        &spec,
+        "--format",
+        "svg",
+        "--view",
+        "top-down",
+        "--output",
+        &dir.join("top.svg").display().to_string(),
+    ]);
+    assert!(top.get("scenes").is_none());
+    let svg = fs::read_to_string(dir.join("top.svg")).unwrap();
+    assert!(svg.contains("url(#field-"));
+    // The flags that choose a decision's axes are refused for an exploration, and a camera's.
+    for (args, expected) in [
+        (
+            vec!["--criterion", "auc"],
+            "--criterion chooses a decision report's criterion",
+        ),
+        (
+            vec!["--distance", "3"],
+            "--distance is a perspective camera's",
+        ),
+        (vec!["--projection", "perspective"], "give it"),
+        (vec!["--box-aspect", "1,1"], "--box-aspect takes `X,Y,Z`"),
+        (
+            vec!["--elevation", "95"],
+            "scene.camera.elevation_deg: 95 is not in [-90, 90]",
+        ),
+        (vec!["--max-cells", "100"], "the scene draws at most 100"),
+    ] {
+        let mut all = vec!["plot", "surface", bundle.as_str()];
+        all.extend(args);
+        let error = refused(&all);
+        assert!(error.contains(expected), "{expected}: {error}");
+    }
+    // A decision report whose enumeration declared its grid.
+    let report = dir.join("decision.json").display().to_string();
+    let request = dir.join("grid.decision-request.json");
+    let mut grid: Value = serde_json::from_slice(
+        &fs::read(root().join(format!("{SURFACES}/dose_interval.decision-request.json"))).unwrap(),
+    )
+    .unwrap();
+    grid["strategy"]["declare_grid"] = Value::Bool(true);
+    fs::write(&request, serde_json::to_vec(&grid).unwrap()).unwrap();
+    ok(&[
+        "design",
+        "validation/decision/fixtures/decision_oral.model.json",
+        "validation/decision/fixtures/decision_oral.events.json",
+        &request.display().to_string(),
+        "--output",
+        &report,
+    ]);
+    let figure = ok(&[
+        "plot",
+        "surface",
+        &report,
+        "--criterion",
+        "auc",
+        "--x",
+        "dose",
+        "--y",
+        "interval",
+        "--hold",
+        "heavy=200",
+    ]);
+    assert_eq!(figure["title"], "Criterion auc over dose and interval");
+    assert_eq!(figure["x"]["unit"], "mg");
+    assert_eq!(figure["y"]["unit"], "h");
+    assert_eq!(numbers(&figure, "samples", "x").len(), 9);
+    for (args, expected) in [
+        (vec!["--criterion", "auc"], "give --criterion, --x and --y"),
+        (
+            vec!["--criterion", "auc", "--x", "dose", "--y", "interval"],
+            "the grid's axis `heavy[0]` is neither plotted nor held",
+        ),
+        (
+            vec![
+                "--criterion",
+                "auc",
+                "--x",
+                "dose",
+                "--y",
+                "interval",
+                "--hold",
+                "heavy",
+            ],
+            "--hold takes `decision=value`",
+        ),
+    ] {
+        let mut all = vec!["plot", "surface", report.as_str()];
+        all.extend(args);
+        let error = refused(&all);
+        assert!(error.contains(expected), "{expected}: {error}");
+    }
+    let _ = fs::remove_dir_all(dir);
+}
