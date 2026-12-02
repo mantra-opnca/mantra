@@ -226,8 +226,12 @@ below is opened in headless Chromium, and what the viewer painted is held to a N
 from the page's own payload. Every painted point must be the oracle's projection. At the declared
 camera, the painted order and fills must be the poster SVG's. At three turned cameras (one from
 below, one straight down), the triangle painted last at a lattice of points must be the nearest, and every fill must be
-the side the oracle's normal faces. Canvas pixels must be their triangle's fill. The behaviour checks
-cover these:
+the side the oracle's normal faces. Canvas pixels clear of every lifted glyph must be their
+triangle's fill. On the three pages with glyphs lifted onto the surface (`lift.*`), every piece the
+payload carries must be painted once, at the oracle's projection of its box points at every camera;
+at the declared camera every piece, head and mark of an arrow drawn `signed_raw` (cut into the same
+pieces as on the poster) must be painted between the same triangles as in the poster SVG. The
+behaviour checks cover these:
 
 - the page is paused on the poster;
 - keys act only with focus;
@@ -237,15 +241,18 @@ cover these:
 - without scripts, the page shows the poster, summary and data.
 
 <!-- browser:start -->
-Chromium 148.0.7778.96 through Playwright 1.60.0; `42b1d1dfdd`.
+Chromium 148.0.7778.96 through Playwright 1.60.0; `9b9b9d7da3`.
 
-| Page | Frames | Cameras | Plane against the oracle | Nearest painted last | Wrong side's colour | Declared camera is the SVG's order | Canvas pixels | Behaviour checks |
-|---|---:|---:|---:|---|---:|---|---|---|
-| `frames.global` | 3 | 4 | 1.1e-16 | 11450 / 11450 | 0 | yes | 196 (max 0) | 14 / 14 |
-| `frames.per_frame` | 3 | 4 | 1.1e-16 | 10655 / 10655 | 0 | yes | 185 (max 0) | 14 / 14 |
-| `levels.global` | 2 | 4 | 1.1e-16 | 10825 / 10825 | 0 | yes | 212 (max 0) | 14 / 14 |
-| `ellipsoid.below` | 1 | 4 | 5.6e-17 | 11013 / 11013 | 0 | yes | 203 (max 0) | 6 / 6 |
-| `saddle.perspective` | 1 | 4 | 2.2e-16 | 11893 / 11893 | 0 | yes | 243 (max 0) | 6 / 6 |
+| Page | Frames | Cameras | Plane against the oracle | Nearest painted last | Wrong side's colour | Declared camera is the SVG's order | Canvas pixels | Behaviour checks | Lifted glyphs |
+|---|---:|---:|---:|---|---:|---|---|---|---|
+| `frames.global` | 3 | 4 | 1.1e-16 | 11450 / 11450 | 0 | yes | 196 (max 0) | 14 / 14 |  |
+| `frames.per_frame` | 3 | 4 | 1.1e-16 | 10655 / 10655 | 0 | yes | 185 (max 0) | 14 / 14 |  |
+| `levels.global` | 2 | 4 | 1.1e-16 | 10825 / 10825 | 0 | yes | 212 (max 0) | 14 / 14 |  |
+| `ellipsoid.below` | 1 | 4 | 5.6e-17 | 11013 / 11013 | 0 | yes | 203 (max 0) | 6 / 6 |  |
+| `saddle.perspective` | 1 | 4 | 2.2e-16 | 11893 / 11893 | 0 | yes | 243 (max 0) | 6 / 6 |  |
+| `lift.frames` | 2 | 4 | 1.1e-16 | 12164 / 12164 | 0 | yes | 135 (max 0) | 14 / 14 | 2 / 2 pieces, 1e-12 px |
+| `lift.hill_perspective` | 1 | 4 | 2.2e-16 | 11652 / 11652 | 0 | yes | 165 (max 0) | 6 / 6 | 47 / 47 pieces, 2e-12 px; 49 / 49 parts as the poster |
+| `lift.hill_low` | 1 | 4 | 1.1e-16 | 11179 / 11179 | 0 | yes | 205 (max 0) | 6 / 6 | 47 / 47 pieces, 2e-12 px; 48 / 48 parts as the poster |
 <!-- browser:end -->
 
 ## On the surface

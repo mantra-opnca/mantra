@@ -146,13 +146,28 @@ def browser_block(layer):
             "yes" if p["declared"]["same_order_and_fills_as_the_svg"] else "NO",
             f"{sum(v['pixels']['samples'] for v in views)} (max {max(v['pixels']['max_channel_difference'] for v in views)})",
             f"{sum(1 for k, v in p['behaviour'].items() if v is True)} / {sum(1 for k, v in p['behaviour'].items() if isinstance(v, bool))}",
+            glyphs_cell(p, views),
         ])
     head = (f"Chromium {b['chromium']} through Playwright {b['playwright']}; "
             f"{describe(b)}.\n\n")
     return head + table(["Page", "Frames", "Cameras", "Plane against the oracle", "Nearest painted last",
                          "Wrong side's colour", "Declared camera is the SVG's order", "Canvas pixels",
-                         "Behaviour checks"],
-                        ["---", "---:", "---:", "---:", "---", "---:", "---", "---", "---"], rows)
+                         "Behaviour checks", "Lifted glyphs"],
+                        ["---", "---:", "---:", "---:", "---", "---:", "---", "---", "---", "---"], rows)
+
+
+def glyphs_cell(page, views):
+    """Pieces painted against the payload, their largest distance from the oracle's projection over
+    every camera, and (where the poster cuts the same pieces) parts placed between the poster's triangles."""
+    if "glyphs" not in page:
+        return ""
+    first = page["glyphs"]
+    held = [first] + [v["glyphs"] for v in views if "glyphs" in v]
+    cell = (f"{first['pieces']} / {first['payload_pieces']} pieces, "
+            f"{max(h['page_difference'] for h in held):.0e} px")
+    if "placed_as_the_poster" in first:
+        cell += f"; {first['placed_as_the_poster'] - first['placed_otherwise']} / {first['placed_as_the_poster']} parts as the poster"
+    return cell
 
 
 def refusals_block(report):
