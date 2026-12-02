@@ -237,15 +237,15 @@ cover these:
 - without scripts, the page shows the poster, summary and data.
 
 <!-- browser:start -->
-Chromium 148.0.7778.96 through Playwright 1.60.0; `73c5c504ac`.
+Chromium 148.0.7778.96 through Playwright 1.60.0; `eeba379b6e`.
 
 | Page | Frames | Cameras | Plane against the oracle | Nearest painted last | Wrong side's colour | Declared camera is the SVG's order | Canvas pixels | Behaviour checks |
 |---|---:|---:|---:|---|---:|---|---|---|
-| `frames.global` | 3 | 3 | 1.1e-16 | 7250 / 7250 | 0 | yes | 96 (max 0) | 13 / 13 |
-| `frames.per_frame` | 3 | 3 | 1.1e-16 | 6455 / 6455 | 0 | yes | 85 (max 0) | 13 / 13 |
-| `levels.global` | 2 | 3 | 1.1e-16 | 6625 / 6625 | 0 | yes | 112 (max 0) | 13 / 13 |
-| `ellipsoid.below` | 1 | 3 | 5.6e-17 | 8213 / 8213 | 0 | yes | 63 (max 0) | 5 / 5 |
-| `saddle.perspective` | 1 | 3 | 2.2e-16 | 7849 / 7849 | 0 | yes | 103 (max 0) | 5 / 5 |
+| `frames.global` | 3 | 4 | 1.1e-16 | 11450 / 11450 | 0 | yes | 196 (max 0) | 14 / 14 |
+| `frames.per_frame` | 3 | 4 | 1.1e-16 | 10655 / 10655 | 0 | yes | 185 (max 0) | 14 / 14 |
+| `levels.global` | 2 | 4 | 1.1e-16 | 10825 / 10825 | 0 | yes | 212 (max 0) | 14 / 14 |
+| `ellipsoid.below` | 1 | 4 | 5.6e-17 | 11013 / 11013 | 0 | yes | 203 (max 0) | 6 / 6 |
+| `saddle.perspective` | 1 | 4 | 2.2e-16 | 11893 / 11893 | 0 | yes | 243 (max 0) | 6 / 6 |
 <!-- browser:end -->
 
 ## Refusals
