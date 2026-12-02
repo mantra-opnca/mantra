@@ -9837,7 +9837,10 @@ fn argument_spec(arg: &clap::Arg) -> Value {
         "path"
     } else if parser == TypeId::of::<bool>() {
         "logical"
-    } else if parser == TypeId::of::<usize>() || parser == TypeId::of::<u64>() {
+    } else if parser == TypeId::of::<usize>()
+        || parser == TypeId::of::<u64>()
+        || parser == TypeId::of::<u32>()
+    {
         "integer"
     } else if parser == TypeId::of::<f64>() {
         "number"

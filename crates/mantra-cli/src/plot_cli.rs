@@ -388,7 +388,7 @@ pub struct SurfaceArgs {
     #[arg(long, default_value_t = 800)]
     interval_ms: u32,
     /// A viewer starts again from the first frame after the last (the figure's `repeat`).
-    #[arg(long = "loop")]
+    #[arg(id = "loop", long = "loop")]
     looping: bool,
     /// The camera's azimuth in degrees, from +x toward +y.
     #[arg(long, default_value_t = -60.0, allow_hyphen_values = true)]
