@@ -225,7 +225,7 @@ cover these:
 - without scripts, the page shows the poster, summary and data.
 
 <!-- browser:start -->
-Chromium 148.0.7778.96 through Playwright 1.60.0; `2f317a151d`.
+Chromium 148.0.7778.96 through Playwright 1.60.0; `73c5c504ac`.
 
 | Page | Frames | Cameras | Plane against the oracle | Nearest painted last | Wrong side's colour | Declared camera is the SVG's order | Canvas pixels | Behaviour checks |
 |---|---:|---:|---:|---|---:|---|---|---|
