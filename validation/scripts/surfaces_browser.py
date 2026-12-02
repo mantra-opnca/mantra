@@ -14,6 +14,10 @@ written here with NumPy from the page's own payload and camera, sharing no code 
   the one nearest the eye, and every fill must be the top's colour where the oracle's normal faces
   the eye and the underside's where it does not.
 - **Pixels.** Canvas pixels well inside the top triangle must be its fill.
+- **Lifted glyphs.** On pages with glyphs on the surface, every piece the payload carries is painted
+  once, at the oracle's projection of its box points (through the page map the painted triangles
+  fix) at every camera; at the declared camera each piece, head and mark of an arrow drawn
+  `signed_raw` falls between the same triangles as in the poster SVG.
 - **Behaviour.** Paused on the poster when loaded; the step, scrub, play and loop controls; keys only
   while the scene has focus; under reduced motion, play shows the next frame and never runs; the
   camera kept across frames and reset without changing the frame; with scripts disabled, the poster,
@@ -38,7 +42,11 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_provenance  # noqa: E402
 
-PAGES = ["frames.global", "frames.per_frame", "levels.global", "ellipsoid.below", "saddle.perspective"]
+PAGES = ["frames.global", "frames.per_frame", "levels.global", "ellipsoid.below", "saddle.perspective",
+         "lift.frames", "lift.hill_perspective", "lift.hill_low"]
+# Glyphs drawn `signed_raw` are cut into the same pieces on the poster and in the viewer (a length in
+# pixels is each rendering's own page scale): their order among the triangles is the poster's.
+SAME_PIECES = {"lift.hill_perspective", "lift.hill_low"}
 # One from below, one from behind, and straight down as "View from above" sets it.
 TURNED = [{"azimuth_deg": 30.0, "elevation_deg": -25.0}, {"azimuth_deg": -140.0, "elevation_deg": 40.0},
           {"azimuth_deg": -90.0, "elevation_deg": 90.0}]
@@ -205,6 +213,68 @@ def svg_order(svg):
     return out
 
 
+def svg_glyph_order(svg):
+    """(id, part, piece) -> how many triangles the poster paints before it."""
+    import re
+    out, triangles = {}, 0
+    for line in svg.splitlines():
+        if "data-cell=" in line and "data-tri=" in line:
+            triangles += 1
+        elif "data-glyph=" in line:
+            gid = re.search(r'data-id="([^"]+)"', line).group(1)
+            part = re.search(r'data-part="(\w+)"', line).group(1)
+            piece = re.search(r'data-piece="(\d+)"', line)
+            out[(gid, part, int(piece.group(1)) if piece else None)] = triangles
+    return out
+
+
+def hold_glyphs(glyphs, painted, frame, camera, svg, label, failures):
+    """The viewer's lifted glyphs: each piece once, at the oracle's projection of its box points through
+    the page map the painted triangles fix, and (where the poster cuts the same pieces) between the
+    same triangles as the poster."""
+    rows, rhs = [], []
+    for t in painted:
+        for (x, y), (px, py) in zip(t["plane"], t["page"]):
+            rows += [[x, 1.0, 0.0], [-y, 0.0, 1.0]]
+            rhs += [px, py]
+    (s, cx, cy), *_ = np.linalg.lstsq(np.array(rows), np.array(rhs), rcond=None)
+
+    def page(p):
+        x, y = camera.plane(np.array(p))
+        return np.array([cx + s * x, cy - s * y])
+    want = {}
+    for g in frame.get("glyphs", []):
+        if g["shape"]["kind"] == "arrow":
+            for k, q in enumerate(g["shape"]["pieces"]):
+                want[(g["id"], k)] = (page(q[4:7]), page(q[7:10]))
+    drawn = [g for g in glyphs if g["part"] == "piece"]
+    worst = 0.0
+    for g in drawn:
+        a, b = want[(g["id"], g["piece"])]
+        worst = max(worst, float(np.abs(np.array(g["page"][0]) - a).max()),
+                    float(np.abs(np.array(g["page"][1]) - b).max()))
+    out = {"pieces": len(drawn), "payload_pieces": len(want), "page_difference": worst,
+           "marks": sum(g["part"] == "mark" for g in glyphs), "heads": sum(g["part"] == "head" for g in glyphs)}
+    if len(drawn) != len(want) or len({(g["id"], g["piece"]) for g in drawn}) != len(drawn):
+        failures.append(f"{label}: {len(drawn)} pieces painted for {len(want)} in the payload")
+    if worst > 1e-6:
+        failures.append(f"{label}: a piece is {worst:.1e} px from the oracle's projection")
+    if svg is not None:
+        poster = svg_glyph_order(svg)
+        wrong = 0
+        for g in glyphs:
+            key = (g["id"], {"piece": "shaft"}.get(g["part"], g["part"]), g.get("piece"))
+            if key in poster and poster[key] != g["after"]:
+                wrong += 1
+        out["placed_as_the_poster"] = sum(1 for g in glyphs
+                                          if ({"piece": "shaft"}.get(g["part"], g["part"]) in ("shaft", "head", "mark"))
+                                          and (g["id"], {"piece": "shaft"}.get(g["part"], g["part"]), g.get("piece")) in poster)
+        out["placed_otherwise"] = wrong
+        if wrong or not out["placed_as_the_poster"]:
+            failures.append(f"{label}: {wrong} glyph parts painted between other triangles than the poster's")
+    return out
+
+
 def behaviour(browser, url, payload, label, failures):
     """The controls, keys, reduced motion, camera and the page without scripts."""
     out = {}
@@ -325,6 +395,10 @@ def main():
             if not rec["declared"]["same_order_and_fills_as_the_svg"]:
                 failures.append(f"{fid}: the viewer's order or fills are not the poster SVG's")
             rec["declared"]["pixels"] = pixels(page, painted, f"{fid} declared", failures)
+            if frame.get("glyphs"):
+                rec["glyphs"] = hold_glyphs(page.evaluate("window.mantraViewer.glyphs()"), painted, frame, camera,
+                                            svg.read_text() if fid in SAME_PIECES else None,
+                                            f"{fid} declared", failures)
             page.screenshot(path=str(layer / "assets" / f"viewer_{fid.replace('.', '_')}.png"))
             rec["turned"] = []
             for c in TURNED:
@@ -334,6 +408,9 @@ def main():
                 held = hold_geometry(painted, frame, Camera(dict(payload["camera"], **c)), label, failures)
                 held["camera"] = c
                 held["pixels"] = pixels(page, painted, label, failures)
+                if frame.get("glyphs"):
+                    held["glyphs"] = hold_glyphs(page.evaluate("window.mantraViewer.glyphs()"), painted, frame,
+                                                 Camera(dict(payload["camera"], **c)), None, label, failures)
                 rec["turned"].append(held)
             page.close()
             rec["behaviour"] = behaviour(browser, url, payload, fid, failures)
