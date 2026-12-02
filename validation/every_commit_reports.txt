@@ -758,6 +758,19 @@ validation/surfaces/figures/frames.per_frame.figure.json
 validation/surfaces/figures/holes.diverging.figure.json
 validation/surfaces/figures/holes.orthographic.figure.json
 validation/surfaces/figures/levels.global.figure.json
+validation/surfaces/figures/lift.bowl_biased.figure.json
+validation/surfaces/figures/lift.bowl_hidden.figure.json
+validation/surfaces/figures/lift.frames.figure.json
+validation/surfaces/figures/lift.hill_low.figure.json
+validation/surfaces/figures/lift.hill_perspective.figure.json
+validation/surfaces/figures/lift.hill_perspective_side.figure.json
+validation/surfaces/figures/lift.hill_side.figure.json
+validation/surfaces/figures/lift.log_axes.figure.json
+validation/surfaces/figures/lift.plane.figure.json
+validation/surfaces/figures/lift.plane_perspective.figure.json
+validation/surfaces/figures/lift.real_grid.figure.json
+validation/surfaces/figures/lift.real_grid_failed.figure.json
+validation/surfaces/figures/lift.real_grid_plain.figure.json
 validation/surfaces/figures/paraboloid.low.figure.json
 validation/surfaces/figures/paraboloid.orthographic.figure.json
 validation/surfaces/figures/paraboloid.perspective.figure.json
@@ -773,6 +786,7 @@ validation/surfaces/figures/saddle.azimuth_30.figure.json
 validation/surfaces/figures/saddle.perspective.figure.json
 validation/surfaces/figures/saddle.perspective_far.figure.json
 validation/surfaces/figures/units.orthographic.figure.json
+validation/surfaces/reports/lifts.json
 validation/surfaces/reports/surfaces.json
 validation/tbs_likelihoods/reports/box_cox_laplace_objective.json
 validation/tbs_likelihoods/reports/box_cox_predictions.json
