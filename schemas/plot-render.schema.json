@@ -131,11 +131,20 @@
       "type": "object"
     },
     "RenderFormat": {
-      "enum": [
-        "svg",
-        "png"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "svg",
+            "png"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "html",
+          "description": "One self-contained page with an interactive 3-D scene (issue #361).",
+          "type": "string"
+        }
+      ]
     },
     "SceneOutcome": {
       "additionalProperties": false,
@@ -183,6 +192,13 @@
           "minimum": 0,
           "type": "integer"
         },
+        "triangles_underside": {
+          "default": 0,
+          "description": "Triangles drawn whose underside the eye sees (shaded as such under `two_sided_v1`).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
         "triangles_unfilled": {
           "description": "Triangles left unfilled by a fill scale's `clip` rule or a vertex without a fill value.",
           "format": "uint",
@@ -199,6 +215,27 @@
         "triangles_outside",
         "triangles_clipped",
         "triangles_unfilled"
+      ],
+      "type": "object"
+    },
+    "ViewerRecord": {
+      "additionalProperties": false,
+      "description": "The interactive viewer a page carries: its name, version and the digest of its script and\nstyle.",
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "digest"
       ],
       "type": "object"
     }
@@ -293,6 +330,17 @@
     },
     "theme_name": {
       "type": "string"
+    },
+    "viewer": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ViewerRecord"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The viewer an HTML rendering carries (issue #361)."
     },
     "width": {
       "description": "CSS pixels.",

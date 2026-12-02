@@ -310,8 +310,13 @@ a figure with a scene draws surface layers only, on continuous scales, with no f
 - the versioned rules, each written only where it is not the default: `tessellation`
   (`quad_split_v1`: each cell cut along the diagonal from `(i, j)` to `(i+1, j+1)` in increasing data
   order, never a diagonal the camera or the heights choose), `depth` (`height_field_painter_v1`, below)
-  and `shading` (`flat_v1`: one colour per triangle, the fill scale's colour at the mean of its three
-  vertices' transformed values, edged half a pixel in its own colour so no seam shows; no lighting);
+  and `shading`: `flat_v1` by default (one colour per triangle, the fill scale's colour at the mean of
+  its three vertices' transformed values, edged half a pixel in its own colour so no seam shows; both
+  sides alike), or on request `two_sided_v1` (`plot surface --shading two-sided`: where the eye sees
+  the triangle's **underside**, the side facing down the box's z axis, that colour mixed 40% toward
+  the theme's text colour, `UNDERSIDE_SHADE`, and the figure says how many it shaded). No lighting. A
+  surface seen from below or folded over itself shows undersides however it is shaded, and the record
+  counts them (`triangles_underside`);
 - `mesh_lines` (each cell's outline over its triangles) and `max_cells`.
 
 **Hidden surfaces.** A surface over a grid whose display map is separable and monotone on each axis is
@@ -328,8 +333,8 @@ not at all; x and y are labelled along the near floor edges and z up the leftmos
 title above the box.
 
 What a rendering drew is in its record (`scenes`): the grid, cells, hole cells, triangles drawn,
-outside the declared limits, cut by them and left unfilled by the colour scale, each count but the
-first two a rendered note. `mantra plot render --view top-down` (`RenderSettings::view`,
+outside the declared limits, cut by them, left unfilled by the colour scale and showing their
+underside, each count but the first two a rendered note. `mantra plot render --view top-down` (`RenderSettings::view`,
 `Figure::top_down`) draws the same figure from straight above, in two dimensions: each surface as the
 bilinear colour field of its fill, its holes undrawn cells. **The terminal** refuses a scene by
 name.
@@ -342,10 +347,40 @@ slot, candidates row-major with the last axis fastest; refused with `separable`)
 two axes, every other axis held at a declared value, a failed candidate or unevaluable criterion a
 hole, an infeasible candidate drawn and named. A `scan`'s grid and a sampling design's candidate grid are not declared yet (#372).
 
+**Frames.** A figure may declare a `frame` axis (`FrameAxis`): a fourth coordinate as ordered frames,
+each with a stable id and an exact value (a number with the axis's unit, or a level), an optional
+`poster` (the frame a static rendering shows and a viewer opens on; the first by default), the
+`domains` of the axes and of the colour across frames (`global_data`, the union over every frame, by
+default; `per_frame`, each frame's own, said on every frame and refused against declared limits) and
+`playback` (`interval_ms`, `repeat`; there is no autoplay). The surface layer maps each row's frame
+(`mapping.frame`); every frame is one complete grid on the first frame's positions, and the cap is per
+frame. `Figure::select_frame` is a frame drawn alone: its rows, every global domain written as limits,
+and the ticker (`depth = 2 m (3 of 3)`) as its first note, so a frame drawn alone is the frame inside
+the sequence. `mantra plot render --frame ID` draws one; `mantra plot frames SPEC --format svg|png
+--output-dir DIR` draws each, `1.svg`, `2.svg`, ... in declared order, and records every frame's
+digest. A rendering's `figure_digest` is always the figure's as given. `exploration_surface` reads a
+tensor grid repeated over one more coordinate (`design.frame: {coordinate, values}`, the frame
+slowest, written as `frame_axis` on the report and `frame_index` on each point; summaries refused
+beside it), and `decision_surface` takes a third grid axis as the frames (`--frame-axis`).
+
+**The page.** `mantra plot render --format html` writes a scene as one self-contained HTML file (no
+script, style, font or image fetched from anywhere): the poster frame's SVG exactly as `plot render`
+writes it, the top-down view, a summary per frame (ranges, lowest and highest finite heights with
+their ids, rows by state), the data as a table and a CSV, and MANTRA's own viewer
+(`mantra-surface-viewer`, recorded by name, version and digest as the rendering's `viewer`). Every
+camera-independent fact is computed by the renderer's scene model and carried in the page
+(`mantra.surface-viewer/v1alpha1`: each triangle cut to the box with its top and underside colours
+and its normal, each axis's ticks, the notes, the colour bar); the script only turns the camera,
+projects and paints by the same painter's order and side rule. It starts paused on the poster, steps,
+scrubs, plays at a chosen speed and loops on request, keeps the camera across frames, resets the
+camera without changing the frame, answers keys only while the scene has focus, and under reduced
+motion shows the next frame where it would play. A figure without a scene is refused, as is
+`--view top-down`. A page carries `<meta name="mantra:figure">` where it is a project figure, so a
+copy traces back to its manifest, and a plotset may list `html` among its formats.
+
 Decisions taken for the first version: no depth buffer, so the static SVG holds no embedded raster;
-contours on the surface or a pane, several surfaces in one scene, irregular meshes, lighting and
-camera animation are not drawn; a frame axis (a fourth coordinate) and the interactive viewer are
-the next stage. `validation/surfaces/README.md` is the evidence.
+contours on the surface or a pane, several surfaces in one scene, irregular meshes and lighting are
+not drawn. `validation/surfaces/README.md` is the evidence.
 
 ### Vector layers
 

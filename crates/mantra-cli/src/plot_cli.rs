@@ -297,6 +297,13 @@ pub enum ProjectionArg {
     Perspective,
 }
 
+/// How a surface's triangles are coloured (issue #361).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ShadingArg {
+    Flat,
+    TwoSided,
+}
+
 /// How `plot render` draws a figure with a 3-D scene (issue #361).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum ViewArg {
@@ -401,6 +408,10 @@ pub struct SurfaceArgs {
     /// Each grid cell's outline over its triangles.
     #[arg(long)]
     mesh_lines: bool,
+    /// How a triangle is coloured: `flat` (both sides alike), or `two-sided` (where the camera
+    /// sees the surface's underside, its colour darkened toward the theme's ink, and said).
+    #[arg(long, value_enum, default_value_t = ShadingArg::Flat)]
+    shading: ShadingArg,
     /// The most cells drawn; a larger surface is refused, never decimated.
     #[arg(long, default_value_t = mantra_api::plot::DEFAULT_MAX_CELLS)]
     max_cells: usize,
@@ -558,6 +569,9 @@ pub enum MetricQuantity {
 pub enum Format {
     Svg,
     Png,
+    /// One self-contained page with the scene to turn and step through (a figure with a 3-D
+    /// scene only).
+    Html,
 }
 
 #[derive(Debug, Subcommand)]
@@ -1729,6 +1743,10 @@ fn surface_figure(args: SurfaceArgs) -> Result<(Figure, Option<PathBuf>)> {
         },
         mesh_lines: args.mesh_lines,
         max_cells: args.max_cells,
+        shading: match args.shading {
+            ShadingArg::Flat => plot::Shading::FlatV1,
+            ShadingArg::TwoSided => plot::Shading::TwoSidedV1,
+        },
         ..plot::Scene3d::default()
     };
     if let Some(text) = &args.box_aspect {
@@ -1791,12 +1809,22 @@ fn draw_to(
     format: Format,
     output: &Path,
 ) -> Result<RenderRecord> {
+    let mut viewer = None;
     let (bytes, rendered) = match format {
         Format::Svg => {
             let rendered = plot_render::render_svg(figure, resolved, settings)?;
             (rendered.svg.clone().into_bytes(), rendered)
         }
         Format::Png => plot_render::render_png(figure, resolved, settings)?,
+        Format::Html => {
+            let page = plot_render::render_html(figure, resolved, settings)?;
+            viewer = Some(plot::ViewerRecord {
+                name: plot_render::VIEWER_NAME.into(),
+                version: plot_render::VERSION.into(),
+                digest: page.viewer_digest.clone(),
+            });
+            (page.html.into_bytes(), page.poster)
+        }
     };
     mantra_api::jobs::write_file_atomically(output, &bytes)
         .with_context(|| format!("write {}", output.display()))?;
@@ -1805,6 +1833,7 @@ fn draw_to(
         format: match format {
             Format::Svg => RenderFormat::Svg,
             Format::Png => RenderFormat::Png,
+            Format::Html => RenderFormat::Html,
         },
         output: output.display().to_string(),
         width: settings.width,
@@ -1830,6 +1859,7 @@ fn draw_to(
             .into_iter()
             .map(|(id, digest)| plot::FrameDigest { id, digest })
             .collect(),
+        viewer,
     })
 }
 
@@ -2495,6 +2525,9 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             let extension = match args.format {
                 Format::Svg => "svg",
                 Format::Png => "png",
+                Format::Html => bail!(
+                    "one HTML page holds every frame: draw it with `plot render --format html`"
+                ),
             };
             let ids: Vec<String> = figure.frame_ids().iter().map(|s| s.to_string()).collect();
             let width = ids.len().to_string().len();

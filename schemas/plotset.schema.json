@@ -197,11 +197,20 @@
       "type": "object"
     },
     "RenderFormat": {
-      "enum": [
-        "svg",
-        "png"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "svg",
+            "png"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "html",
+          "description": "One self-contained page with an interactive 3-D scene (issue #361).",
+          "type": "string"
+        }
+      ]
     },
     "SourcePart": {
       "description": "Which file of a source's run an argument is: the bundle directory (which every builder reads),\nor the model or events file it holds (what `mantra vpc` and `mantra nca-check` take first).",

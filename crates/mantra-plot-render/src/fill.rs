@@ -21,6 +21,15 @@ pub struct Fills {
     qualitative: Vec<String>,
 }
 
+/// `colour` mixed a fraction `t` of the way toward `toward` (both `#rrggbb`); `colour` itself
+/// where either is not one.
+pub(crate) fn shade(colour: &str, toward: &str, t: f64) -> String {
+    match (parse_hex(colour), parse_hex(toward)) {
+        (Some(a), Some(b)) => hex(mix(a, b, t)),
+        _ => colour.to_string(),
+    }
+}
+
 fn hex(c: [u8; 3]) -> String {
     format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2])
 }

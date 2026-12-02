@@ -240,11 +240,20 @@
       "type": "string"
     },
     "RenderFormat": {
-      "enum": [
-        "svg",
-        "png"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "svg",
+            "png"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "html",
+          "description": "One self-contained page with an interactive 3-D scene (issue #361).",
+          "type": "string"
+        }
+      ]
     },
     "ResolvedSource": {
       "additionalProperties": false,

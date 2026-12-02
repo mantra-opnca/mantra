@@ -708,3 +708,71 @@ fn a_frame_drawn_alone_is_the_frame_inside_the_sequence_and_the_poster_is_the_de
         "render settings: the frame `low` was asked for; the figure has no frame axis"
     );
 }
+
+/// The colour `a` mixed a fraction `t` of the way toward `b`, each channel rounded.
+fn mixed(a: &str, b: &str, t: f64) -> String {
+    let c =
+        |h: &str, k: usize| f64::from(u8::from_str_radix(&h[1 + 2 * k..3 + 2 * k], 16).unwrap());
+    let channel = |k: usize| (c(a, k) + (c(b, k) - c(a, k)) * t).round() as u8;
+    format!("#{:02X}{:02X}{:02X}", channel(0), channel(1), channel(2))
+}
+
+#[test]
+fn the_underside_seen_is_drawn_darker_counted_and_said_and_flat_shading_keeps_one_colour() {
+    let xs = grid(7, -1.0, 1.0);
+    // A gently tilted plane: from above the eye sees its top everywhere, from below its underside.
+    let plane = |elevation: f64, shading: Shading| {
+        let mut f = figure(
+            &xs,
+            &xs,
+            |x, y| Some(0.2 * x + 0.1 * y),
+            Scale::continuous("x"),
+            Scale::continuous("y"),
+            Scale::continuous("z"),
+            Camera {
+                elevation_deg: elevation,
+                ..Camera::default()
+            },
+        );
+        f.scene.as_mut().unwrap().shading = shading;
+        f
+    };
+    let above = render(&plane(30.0, Shading::TwoSidedV1));
+    let below = render(&plane(-30.0, Shading::TwoSidedV1));
+    let flat = render(&plane(-30.0, Shading::FlatV1));
+    assert_eq!(above.scenes[0].triangles_underside, 0);
+    assert_eq!(below.scenes[0].triangles_underside, 72);
+    assert_eq!(flat.scenes[0].triangles_underside, 72);
+    assert!(!above.svg.contains("data-side=\"under\""));
+    assert!(below.svg.contains("data-shading=\"two_sided_v1\""));
+    assert!(below
+        .rendered_notes
+        .iter()
+        .any(|n| n == "height: 72 of 72 triangles show the surface's underside, drawn darker than the colour scale"));
+    assert!(!flat.rendered_notes.iter().any(|n| n.contains("underside")));
+    // Each underside is its flat colour mixed 40% toward the theme's ink; the flat drawing is the
+    // colour scale's own, and the top seen from above is the same colour.
+    let ink = Theme::light().colors.text;
+    let fills = |svg: &str| -> Vec<(String, String)> {
+        svg.lines()
+            .filter(|l| l.contains("data-cell=") && l.contains("data-tri="))
+            .map(|l| {
+                (
+                    format!(
+                        "{} {}",
+                        attr(l, "data-cell").unwrap(),
+                        attr(l, "data-tri").unwrap()
+                    ),
+                    attr(l, "fill").unwrap().to_string(),
+                )
+            })
+            .collect()
+    };
+    let (under, flat_fills, top) = (fills(&below.svg), fills(&flat.svg), fills(&above.svg));
+    assert_eq!(under.len(), 72);
+    for (cell, colour) in &under {
+        let base = &flat_fills.iter().find(|(c, _)| c == cell).unwrap().1;
+        assert_eq!(*colour, mixed(base, &ink, UNDERSIDE_SHADE));
+        assert!(top.iter().any(|(c, f)| c == cell && f == base));
+    }
+}

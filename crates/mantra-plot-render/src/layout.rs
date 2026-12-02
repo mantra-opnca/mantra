@@ -2257,6 +2257,54 @@ fn fill_legend(fills: &Fills, theme: &Theme, x: f64, top: f64) -> (Vec<Element>,
     (out, Vec::new())
 }
 
+/// The colour a surface without a fill mapping is drawn in: its role's qualitative colour.
+pub(crate) fn surface_fallback_colour(theme: &Theme) -> String {
+    theme.palette.qualitative
+        [theme.role(SeriesRole::Distribution).color % theme.palette.qualitative.len()]
+    .clone()
+}
+
+/// The fill scale's key alone, as a small SVG: the colour bar a figure draws on its right (the
+/// HTML viewer's legend, issue #361). `None` without a fill scale.
+pub(crate) fn fill_legend_svg(figure: &Figure, theme: &Theme) -> Option<String> {
+    let fills = Fills::new(figure, theme);
+    fills.scale()?;
+    let pad = 4.0;
+    let (elements, _) = fill_legend(&fills, theme, pad, pad);
+    let (mut right, mut bottom) = (0.0f64, 0.0f64);
+    for element in &elements {
+        match element {
+            Element::Rect { x, y, w, h, .. } => {
+                right = right.max(x + w);
+                bottom = bottom.max(y + h);
+            }
+            Element::Text {
+                x,
+                y,
+                text,
+                size,
+                bold,
+                ..
+            } => {
+                right = right.max(x + text::width(text, *size, *bold));
+                bottom = bottom.max(y + 0.3 * size);
+            }
+            _ => {}
+        }
+    }
+    let scene = Scene {
+        width: (right + pad).ceil(),
+        height: (bottom + pad).ceil(),
+        title: "Colour scale".into(),
+        description: "The colour scale of the surface's fill.".into(),
+        metadata: serde_json::Value::Null,
+        font_family: text::FAMILY.into(),
+        clips: Vec::new(),
+        elements,
+    };
+    Some(scene.to_svg())
+}
+
 /// The fill scale's key laid out under the panels, and the height it takes: the scale's title,
 /// then its levels in a row (wrapped to `width`), or a horizontal colour bar, low on the left,
 /// with its end and middle values beneath.
@@ -3078,9 +3126,7 @@ pub fn layout(
     for (i, panel) in placed.iter().enumerate() {
         // A 3-D scene fills its panel with its own box, axes and surfaces.
         if let Some(scene) = &figure.scene {
-            let fallback = theme.palette.qualitative
-                [theme.role(SeriesRole::Distribution).color % theme.palette.qualitative.len()]
-            .clone();
+            let fallback = surface_fallback_colour(theme);
             let drawn = crate::surface::draw(
                 figure,
                 scene,

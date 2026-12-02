@@ -9,6 +9,7 @@
 
 mod arrow;
 mod fill;
+mod html;
 mod layout;
 pub mod raster;
 pub mod scene;
@@ -16,6 +17,7 @@ mod surface;
 pub mod text;
 mod ticks;
 
+pub use html::{render_html, viewer_digest, RenderedHtml, VIEWER_NAME, VIEWER_PAYLOAD_SCHEMA};
 pub use layout::{footer_text, ExtensionDrawer, PanelGeometry, SUPPORTED_CAPABILITIES};
 pub use mantra_plot_spec::{short_figure_id, SHORT_FIGURE_ID_HEX};
 
@@ -252,6 +254,14 @@ pub fn embedded_figure_id(bytes: &[u8]) -> Option<String> {
             .map(|(_, text)| text);
     }
     let text = std::str::from_utf8(bytes).ok()?;
+    // A page names its figure in its head; its poster SVG may carry the id too, but the head is
+    // what a page is read by.
+    if text.starts_with("<!doctype html") {
+        let marker = "<meta name=\"mantra:figure\" content=\"";
+        let head = &text[..text.find("</head>")?];
+        let rest = &head[head.find(marker)? + marker.len()..];
+        return Some(rest[..rest.find('"')?].to_string());
+    }
     let start = text.find("<metadata id=\"mantra-provenance\"><![CDATA[")?;
     let rest = &text[start + "<metadata id=\"mantra-provenance\"><![CDATA[".len()..];
     let end = rest.find("]]></metadata>")?;

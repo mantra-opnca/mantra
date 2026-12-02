@@ -443,3 +443,157 @@ fn a_plotset_that_names_no_builder_an_unknown_input_or_a_backward_source_is_refu
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// A scene in a plotset (issue #361): its HTML page recorded beside its SVG, verified by drawing
+/// it again, exported, and traced back from a detached copy by its bytes or by the id in its head.
+#[test]
+fn a_surface_plotset_records_its_html_page_and_a_copy_traces_back_to_it() {
+    let dir = scratch("surface");
+    let project = dir.join("project");
+    let p = s(&project);
+    json_of(&["project", "init", &p, "--name", "surfaces"]);
+    json_of(&[
+        "project",
+        "record-attempt",
+        "--project",
+        &p,
+        "--bundle",
+        &s(&root().join("validation/surfaces/fixtures/objective.bundle")),
+        "--name",
+        "objective",
+    ]);
+    let plotset = dir.join("surfaces.plotset.json");
+    fs::write(
+        &plotset,
+        json!({
+            "schema_version": "mantra.plotset/v1alpha1",
+            "name": "surfaces",
+            "theme": {"base": "light"},
+            "size": {"width": 720.0, "height": 480.0, "dpi": 96.0},
+            "formats": ["svg", "html"],
+            "sources": {"exploration": {"kind": "ref", "name": "objective"}},
+            "plots": [{
+                "name": "objective",
+                "builder": "surface",
+                "arguments": [{"source": "exploration"}, "--elevation", "35"]
+            }]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let checked = json_of(&["project", "validate-plotset", "--project", &p, &s(&plotset)]);
+    assert_eq!(checked["valid"], true, "{checked}");
+    json_of(&[
+        "project",
+        "add-plotset",
+        "--project",
+        &p,
+        &s(&plotset),
+        "--name",
+        "surfaces",
+    ]);
+    let exports = dir.join("exports");
+    let rendered = json_of(&[
+        "project",
+        "render-plotset",
+        "--project",
+        &p,
+        "surfaces",
+        "--export-dir",
+        &s(&exports),
+    ]);
+    assert_eq!(rendered["failed"], 0, "{rendered}");
+    let figure_id = rendered["plots"][0]["figure_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let page = fs::read_to_string(exports.join("objective.html")).unwrap();
+    assert!(page.contains(&format!(
+        "<meta name=\"mantra:figure\" content=\"{figure_id}\">"
+    )));
+    let svg = fs::read_to_string(exports.join("objective.svg")).unwrap();
+    assert!(page.contains(svg.trim_start_matches("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")));
+    let manifest = json_of(&["project", "show", "--project", &p, &figure_id]);
+    let formats: Vec<&str> = manifest["exports"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["format"].as_str().unwrap())
+        .collect();
+    assert_eq!(formats, ["svg", "html"]);
+    // Drawn again, the page is its own bytes; a copy is traced by them, an altered one by its id.
+    let verified = json_of(&["project", "verify-figure", "--project", &p]);
+    assert_eq!(verified["valid"], true, "{verified}");
+    let copy = dir.join("detached.html");
+    json_of(&[
+        "project",
+        "export-figure",
+        "--project",
+        &p,
+        &figure_id,
+        "--format",
+        "html",
+        "--output",
+        &s(&copy),
+    ]);
+    assert_eq!(fs::read(&copy).unwrap(), page.as_bytes());
+    let resolved = json_of(&[
+        "project",
+        "resolve-figure",
+        "--project",
+        &p,
+        "--file",
+        &s(&copy),
+    ]);
+    assert_eq!(resolved["by"], "bytes");
+    let altered = dir.join("altered.html");
+    fs::write(&altered, page.replace("<h1>", "<h1>Draft: ")).unwrap();
+    let traced = json_of(&[
+        "project",
+        "resolve-figure",
+        "--project",
+        &p,
+        "--file",
+        &s(&altered),
+    ]);
+    assert_eq!(traced["by"], "embedded id");
+    assert_eq!(traced["figure_id"], figure_id.as_str());
+    assert_eq!(traced["file_matches"], false);
+    // A figure without a scene has no page: the plotset's rendering names it.
+    let flat = dir.join("flat.plotset.json");
+    fs::write(
+        &flat,
+        json!({
+            "schema_version": "mantra.plotset/v1alpha1",
+            "name": "flat",
+            "theme": {"base": "light"},
+            "size": {"width": 720.0, "height": 480.0, "dpi": 96.0},
+            "formats": ["html"],
+            "sources": {"exploration": {"kind": "ref", "name": "objective"}},
+            "plots": [{
+                "name": "objective-top",
+                "builder": "slice",
+                "arguments": [{"source": "exploration"}]
+            }]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    json_of(&[
+        "project",
+        "add-plotset",
+        "--project",
+        &p,
+        &s(&flat),
+        "--name",
+        "flat",
+    ]);
+    let output = mantra(&["project", "render-plotset", "--project", &p, "flat"]);
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(text.contains("this figure has no scene"), "{text}");
+    let _ = fs::remove_dir_all(&dir);
+}

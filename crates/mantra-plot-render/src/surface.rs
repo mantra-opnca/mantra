@@ -8,7 +8,8 @@ use crate::scene::{polygon, polyline, Anchor, Element, Fill, Stroke};
 use crate::text;
 use mantra_plot_spec::theme::Theme;
 use mantra_plot_spec::{
-    DataTable, Figure, Geom, Layer, OutOfRange, Projection, Scale, Scene3d, SceneOutcome, Transform,
+    DataTable, Figure, Geom, Layer, OutOfRange, Projection, Scale, Scene3d, SceneOutcome, Shading,
+    Transform, UNDERSIDE_SHADE,
 };
 
 pub(crate) type V3 = [f64; 3];
@@ -131,6 +132,14 @@ impl View {
                 let k = d / w;
                 (k * dot(p, self.right), k * dot(p, self.up), -w)
             }
+        }
+    }
+
+    /// Whether the eye sees the side of a plane through `point` that `normal` points to.
+    pub fn sees_side(&self, normal: V3, point: V3) -> bool {
+        match self.eye() {
+            None => dot(normal, self.toward_eye) >= 0.0,
+            Some(e) => dot(normal, [e[0] - point[0], e[1] - point[1], e[2] - point[2]]) >= 0.0,
         }
     }
 
@@ -392,18 +401,136 @@ pub(crate) struct Drawn {
     pub notes: Vec<String>,
 }
 
-/// Draws the figure's surface layers in `rect` (CSS pixels), with the box's back faces, grid,
-/// axes and labels.
-pub(crate) fn draw(
-    figure: &Figure,
+/// One triangle of a cell, as it is coloured and cut to the box (both independent of the camera).
+pub(crate) struct Triangle {
+    /// Box coordinates: three points, or more where the box cut it.
+    pub piece: Vec<V3>,
+    /// The colour of its top (the side facing up the box's z axis) and of its underside.
+    pub colour: String,
+    pub underside: String,
+    /// Its normal on the top's side.
+    pub normal: V3,
+}
+
+impl Triangle {
+    /// Whether `view` sees its top.
+    pub fn top_seen(&self, view: &View) -> bool {
+        view.sees_side(self.normal, self.piece[0])
+    }
+}
+
+/// One cell of the grid with every vertex height: its corners `p00, p10, p11, p01` and what of
+/// its two triangles is drawn (`lower` = `p00 p10 p11`, `upper` = `p00 p01 p11`).
+pub(crate) struct Cell {
+    pub i: usize,
+    pub j: usize,
+    pub quad: [V3; 4],
+    pub lower: Option<Triangle>,
+    pub upper: Option<Triangle>,
+    /// Whether the box cut either triangle (a cut cell draws no mesh outline).
+    pub cut: bool,
+}
+
+impl Cell {
+    /// The cell's triangles in the order they are painted from `view`: the one on the eye's far
+    /// side of the diagonal `(i, j)`-`(i+1, j+1)` first.
+    pub fn painted(&self, view: &View) -> [(&'static str, Option<&Triangle>); 2] {
+        let [p00, p10, p11, _] = self.quad;
+        let (ax, ay) = (p11[0] - p00[0], p11[1] - p00[1]);
+        let side = |q: [f64; 2]| ax * q[1] - ay * q[0];
+        let toward = match view.eye() {
+            None => side([view.toward_eye[0], view.toward_eye[1]]),
+            Some(e) => side([e[0] - p00[0], e[1] - p00[1]]),
+        };
+        let lower_side = side([p10[0] - p00[0], p10[1] - p00[1]]);
+        let lower = ("lower", self.lower.as_ref());
+        let upper = ("upper", self.upper.as_ref());
+        if toward != 0.0 && lower_side * toward > 0.0 {
+            [upper, lower]
+        } else {
+            [lower, upper]
+        }
+    }
+}
+
+/// One surface layer in box coordinates: its grid's positions on the box, its drawable cells
+/// (indexed `[i][j]`, `None` for a hole) and its counts.
+pub(crate) struct SurfaceModel<'a> {
+    pub layer: &'a Layer,
+    pub xb: Vec<f64>,
+    pub yb: Vec<f64>,
+    pub cells: Vec<Vec<Option<Cell>>>,
+    pub outcome: SceneOutcome,
+}
+
+impl SurfaceModel<'_> {
+    /// What the drawing left out, as the figure says it: holes, and triangles outside, cut by or
+    /// left unfilled by the box and the colour scale.
+    pub fn notes(&self) -> Vec<String> {
+        let (layer, outcome) = (self.layer, &self.outcome);
+        let mut notes = Vec::new();
+        if outcome.hole_cells > 0 {
+            notes.push(format!(
+                "{}: {} of {} cells have a vertex without a height (or off the z scale) and are left undrawn",
+                layer.name, outcome.hole_cells, outcome.cells
+            ));
+        }
+        for (count, words) in [
+            (
+                outcome.triangles_outside,
+                "outside the box's declared limits",
+            ),
+            (
+                outcome.triangles_clipped,
+                "cut by the box's declared limits",
+            ),
+            (
+                outcome.triangles_unfilled,
+                "left unfilled by the colour scale",
+            ),
+        ] {
+            if count > 0 {
+                notes.push(format!("{}: {count} triangles {words}", layer.name));
+            }
+        }
+        notes
+    }
+
+    /// The cells' order along x and y from `view`.
+    pub fn order(&self, view: &View) -> (Vec<usize>, Vec<usize>) {
+        let bounds = |b: &[f64]| -> Vec<(f64, f64)> {
+            b.windows(2)
+                .map(|w| (w[0].min(w[1]), w[0].max(w[1])))
+                .collect()
+        };
+        let eye = view.eye();
+        (
+            axis_order(&bounds(&self.xb), view.toward_eye[0], eye.map(|e| e[0])),
+            axis_order(&bounds(&self.yb), view.toward_eye[1], eye.map(|e| e[1])),
+        )
+    }
+}
+
+/// Everything of a scene that does not depend on its camera: the display map, the box, each
+/// axis's ticks and title, and every surface's cells, coloured and cut to the box.
+pub(crate) struct Model<'a> {
+    pub maps: Vec<AxisMap>,
+    pub half: V3,
+    /// Per axis: (transformed value, label).
+    pub ticks: Vec<Vec<(f64, String)>>,
+    pub titles: [String; 3],
+    pub surfaces: Vec<SurfaceModel<'a>>,
+}
+
+/// The scene's model: every surface layer's triangles coloured at the mean of their transformed
+/// vertex values and cut to the box's declared limits, counted.
+pub(crate) fn model<'a>(
+    figure: &'a Figure,
     scene: &Scene3d,
-    theme: &Theme,
     fills: &Fills,
-    rect: (f64, f64, f64, f64),
     fallback_color: &str,
-) -> Result<Drawn, String> {
-    let colors = &theme.colors;
-    let ty = &theme.typography;
+    ink: &str,
+) -> Result<Model<'a>, String> {
     let z_scale = figure
         .z
         .as_ref()
@@ -447,6 +574,159 @@ pub(crate) fn draw(
         0.5 * scene.box_aspect[1],
         0.5 * scene.box_aspect[2],
     ];
+    let ticks: Vec<Vec<(f64, String)>> = (0..3)
+        .map(|k| axis_ticks(scales[k], maps[k].lo, maps[k].hi, 5))
+        .collect();
+    let mut surfaces = Vec::new();
+    for (layer, grid) in layers {
+        let xb: Vec<f64> = grid
+            .xs
+            .iter()
+            .map(|v| maps[0].of(*v).unwrap_or(f64::NAN))
+            .collect();
+        let yb: Vec<f64> = grid
+            .ys
+            .iter()
+            .map(|v| maps[1].of(*v).unwrap_or(f64::NAN))
+            .collect();
+        let (nx, ny) = (xb.len().saturating_sub(1), yb.len().saturating_sub(1));
+        let mut outcome = SceneOutcome {
+            layer: layer.id.clone(),
+            grid: [grid.xs.len(), grid.ys.len()],
+            cells: nx * ny,
+            ..SceneOutcome::default()
+        };
+        let mut cells: Vec<Vec<Option<Cell>>> = Vec::with_capacity(nx);
+        for i in 0..nx {
+            let mut column = Vec::with_capacity(ny);
+            for j in 0..ny {
+                let height =
+                    |di: usize, dj: usize| grid.z[j + dj][i + di].and_then(|v| maps[2].of(v));
+                let (Some(z00), Some(z10), Some(z01), Some(z11)) =
+                    (height(0, 0), height(1, 0), height(0, 1), height(1, 1))
+                else {
+                    outcome.hole_cells += 1;
+                    column.push(None);
+                    continue;
+                };
+                let p00 = [xb[i], yb[j], z00];
+                let p10 = [xb[i + 1], yb[j], z10];
+                let p01 = [xb[i], yb[j + 1], z01];
+                let p11 = [xb[i + 1], yb[j + 1], z11];
+                let mut cut = false;
+                let mut triangle = |corners: [V3; 3],
+                                    vertices: [(usize, usize); 3]|
+                 -> Option<Triangle> {
+                    let colour = if layer.mapping.fill.is_some() {
+                        let values: Vec<f64> = vertices
+                            .iter()
+                            .filter_map(|(di, dj)| grid.fill[j + dj][i + di])
+                            .filter_map(|v| fills.transform().apply(v))
+                            .collect();
+                        if values.len() < 3 {
+                            outcome.triangles_unfilled += 1;
+                            return None;
+                        }
+                        let mean = values.iter().sum::<f64>() / 3.0;
+                        let (lo, _, hi) = fills.transformed_range();
+                        if fills.out_of_range() == Some(OutOfRange::Clip)
+                            && !(mean >= lo.min(hi) && mean <= lo.max(hi))
+                        {
+                            outcome.triangles_unfilled += 1;
+                            return None;
+                        }
+                        fills.transformed_color(mean)
+                    } else {
+                        fallback_color.to_string()
+                    };
+                    let (piece, clipped) = clip_to_box(corners, half);
+                    if piece.len() < 3 {
+                        outcome.triangles_outside += 1;
+                        return None;
+                    }
+                    if clipped {
+                        outcome.triangles_clipped += 1;
+                        cut = true;
+                    }
+                    outcome.triangles_drawn += 1;
+                    let [a, b, c] = corners;
+                    let (u, v) = (
+                        [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+                        [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+                    );
+                    let n = [
+                        u[1] * v[2] - u[2] * v[1],
+                        u[2] * v[0] - u[0] * v[2],
+                        u[0] * v[1] - u[1] * v[0],
+                    ];
+                    // A height field's triangle has a footprint: its normal is never level.
+                    let up = if n[2] < 0.0 { -1.0 } else { 1.0 };
+                    let underside = match scene.shading {
+                        Shading::FlatV1 => colour.clone(),
+                        Shading::TwoSidedV1 => crate::fill::shade(&colour, ink, UNDERSIDE_SHADE),
+                    };
+                    Some(Triangle {
+                        piece,
+                        colour,
+                        underside,
+                        normal: [up * n[0], up * n[1], up * n[2]],
+                    })
+                };
+                let lower = triangle([p00, p10, p11], [(0, 0), (1, 0), (1, 1)]);
+                let upper = triangle([p00, p01, p11], [(0, 0), (0, 1), (1, 1)]);
+                column.push(Some(Cell {
+                    i,
+                    j,
+                    quad: [p00, p10, p11, p01],
+                    lower,
+                    upper,
+                    cut,
+                }));
+            }
+            cells.push(column);
+        }
+        surfaces.push(SurfaceModel {
+            layer,
+            xb,
+            yb,
+            cells,
+            outcome,
+        });
+    }
+    Ok(Model {
+        maps,
+        half,
+        ticks,
+        titles: [
+            axis_title(&figure.x),
+            axis_title(&figure.y),
+            axis_title(z_scale),
+        ],
+        surfaces,
+    })
+}
+
+/// What a drawing says where the eye sees a surface's underside.
+pub(crate) fn underside_note(layer: &str, underside: usize, drawn: usize) -> String {
+    format!(
+        "{layer}: {underside} of {drawn} triangles show the surface's underside, drawn darker than the colour scale"
+    )
+}
+
+/// Draws the figure's surface layers in `rect` (CSS pixels), with the box's back faces, grid,
+/// axes and labels.
+pub(crate) fn draw(
+    figure: &Figure,
+    scene: &Scene3d,
+    theme: &Theme,
+    fills: &Fills,
+    rect: (f64, f64, f64, f64),
+    fallback_color: &str,
+) -> Result<Drawn, String> {
+    let colors = &theme.colors;
+    let ty = &theme.typography;
+    let model = model(figure, scene, fills, fallback_color, &colors.text)?;
+    let (maps, half, ticks) = (&model.maps, model.half, &model.ticks);
     let view = View::of(scene);
     let margin = 4.0 * ty.tick + 2.0 * ty.axis_title;
     let page = fit(&view, half, rect, margin);
@@ -454,9 +734,6 @@ pub(crate) fn draw(
         let (x, y, _) = view.project(p);
         page.at((x, y))
     };
-    let ticks: Vec<Vec<(f64, String)>> = (0..3)
-        .map(|k| axis_ticks(scales[k], maps[k].lo, maps[k].hi, 5))
-        .collect();
     let mut elements = Vec::new();
     let mut notes = Vec::new();
 
@@ -539,108 +816,46 @@ pub(crate) fn draw(
     });
 
     // The surfaces, in the height-field painter's order.
-    let eye = view.eye();
     let mut outcomes = Vec::new();
-    for (layer, grid) in &layers {
-        let xb: Vec<f64> = grid
-            .xs
-            .iter()
-            .map(|v| maps[0].of(*v).unwrap_or(f64::NAN))
-            .collect();
-        let yb: Vec<f64> = grid
-            .ys
-            .iter()
-            .map(|v| maps[1].of(*v).unwrap_or(f64::NAN))
-            .collect();
-        let bounds = |b: &[f64]| -> Vec<(f64, f64)> {
-            b.windows(2)
-                .map(|w| (w[0].min(w[1]), w[0].max(w[1])))
-                .collect()
-        };
-        let columns = axis_order(&bounds(&xb), view.toward_eye[0], eye.map(|e| e[0]));
-        let rows = axis_order(&bounds(&yb), view.toward_eye[1], eye.map(|e| e[1]));
-        let mut outcome = SceneOutcome {
-            layer: layer.id.clone(),
-            grid: [grid.xs.len(), grid.ys.len()],
-            cells: columns.len() * rows.len(),
-            ..SceneOutcome::default()
-        };
+    for surface in &model.surfaces {
+        let layer = surface.layer;
+        let mut outcome = surface.outcome.clone();
+        let (columns, rows) = surface.order(&view);
         let mut children = Vec::new();
         for &i in &columns {
             for &j in &rows {
-                let height =
-                    |di: usize, dj: usize| grid.z[j + dj][i + di].and_then(|v| maps[2].of(v));
-                let (Some(z00), Some(z10), Some(z01), Some(z11)) =
-                    (height(0, 0), height(1, 0), height(0, 1), height(1, 1))
-                else {
-                    outcome.hole_cells += 1;
+                let Some(cell) = &surface.cells[i][j] else {
                     continue;
                 };
-                let p00 = [xb[i], yb[j], z00];
-                let p10 = [xb[i + 1], yb[j], z10];
-                let p01 = [xb[i], yb[j + 1], z01];
-                let p11 = [xb[i + 1], yb[j + 1], z11];
-                // The diagonal from (i, j) to (i+1, j+1); the triangle on the eye's far side first.
-                let (ax, ay) = (p11[0] - p00[0], p11[1] - p00[1]);
-                let side = |q: [f64; 2]| ax * q[1] - ay * q[0];
-                let toward = match eye {
-                    None => side([view.toward_eye[0], view.toward_eye[1]]),
-                    Some(e) => side([e[0] - p00[0], e[1] - p00[1]]),
-                };
-                let lower_side = side([p10[0] - p00[0], p10[1] - p00[1]]);
-                let lower = ("lower", [p00, p10, p11], [(0, 0), (1, 0), (1, 1)]);
-                let upper = ("upper", [p00, p01, p11], [(0, 0), (0, 1), (1, 1)]);
-                let order = if toward != 0.0 && lower_side * toward > 0.0 {
-                    [upper, lower]
-                } else {
-                    [lower, upper]
-                };
-                let mut cut = false;
-                for (name, triangle, vertices) in order {
-                    let colour = if layer.mapping.fill.is_some() {
-                        let values: Vec<f64> = vertices
-                            .iter()
-                            .filter_map(|(di, dj)| grid.fill[j + dj][i + di])
-                            .filter_map(|v| fills.transform().apply(v))
-                            .collect();
-                        if values.len() < 3 {
-                            outcome.triangles_unfilled += 1;
-                            continue;
-                        }
-                        let mean = values.iter().sum::<f64>() / 3.0;
-                        let (lo, _, hi) = fills.transformed_range();
-                        if fills.out_of_range() == Some(OutOfRange::Clip)
-                            && !(mean >= lo.min(hi) && mean <= lo.max(hi))
-                        {
-                            outcome.triangles_unfilled += 1;
-                            continue;
-                        }
-                        fills.transformed_color(mean)
-                    } else {
-                        fallback_color.to_string()
-                    };
-                    let (piece, clipped) = clip_to_box(triangle, half);
-                    if piece.len() < 3 {
-                        outcome.triangles_outside += 1;
+                for (name, triangle) in cell.painted(&view) {
+                    let Some(triangle) = triangle else {
                         continue;
+                    };
+                    let points: Vec<(f64, f64)> =
+                        triangle.piece.iter().map(|p| to_page(*p)).collect();
+                    let top = triangle.top_seen(&view);
+                    let colour = if top {
+                        &triangle.colour
+                    } else {
+                        outcome.triangles_underside += 1;
+                        &triangle.underside
+                    };
+                    let mut data = vec![
+                        ("cell".into(), format!("{i},{j}")),
+                        ("tri".into(), name.into()),
+                    ];
+                    if !top {
+                        data.push(("side".into(), "under".into()));
                     }
-                    if clipped {
-                        outcome.triangles_clipped += 1;
-                        cut = true;
-                    }
-                    let points: Vec<(f64, f64)> = piece.iter().map(|p| to_page(*p)).collect();
                     children.push(Element::Path {
                         d: polygon(&points),
-                        fill: Some(Fill::solid(&colour)),
-                        stroke: Some(Stroke::solid(&colour, 0.5)),
-                        data: vec![
-                            ("cell".into(), format!("{i},{j}")),
-                            ("tri".into(), name.into()),
-                        ],
+                        fill: Some(Fill::solid(colour)),
+                        stroke: Some(Stroke::solid(colour, 0.5)),
+                        data,
                     });
-                    outcome.triangles_drawn += 1;
                 }
-                if scene.mesh_lines && !cut {
+                if scene.mesh_lines && !cell.cut {
+                    let [p00, p10, p11, p01] = cell.quad;
                     children.push(Element::Path {
                         d: polygon(&[to_page(p00), to_page(p10), to_page(p11), to_page(p01)]),
                         fill: None,
@@ -653,29 +868,13 @@ pub(crate) fn draw(
                 }
             }
         }
-        if outcome.hole_cells > 0 {
-            notes.push(format!(
-                "{}: {} of {} cells have a vertex without a height (or off the z scale) and are left undrawn",
-                layer.name, outcome.hole_cells, outcome.cells
+        notes.extend(surface.notes());
+        if scene.shading == Shading::TwoSidedV1 && outcome.triangles_underside > 0 {
+            notes.push(underside_note(
+                &layer.name,
+                outcome.triangles_underside,
+                outcome.triangles_drawn,
             ));
-        }
-        for (count, words) in [
-            (
-                outcome.triangles_outside,
-                "outside the box's declared limits",
-            ),
-            (
-                outcome.triangles_clipped,
-                "cut by the box's declared limits",
-            ),
-            (
-                outcome.triangles_unfilled,
-                "left unfilled by the colour scale",
-            ),
-        ] {
-            if count > 0 {
-                notes.push(format!("{}: {count} triangles {words}", layer.name));
-            }
         }
         elements.push(Element::Group {
             id: Some(format!("surface-{}", layer.id)),
@@ -687,6 +886,7 @@ pub(crate) fn draw(
                 ("tessellation".into(), scene.tessellation.name().into()),
                 ("depth".into(), scene.depth.name().into()),
                 ("projection".into(), scene.camera.projection.name().into()),
+                ("shading".into(), scene.shading.name().into()),
             ],
             children,
         });
@@ -790,7 +990,7 @@ pub(crate) fn draw(
             labels.push(text_at(
                 mid.0 + reach * dir.0,
                 mid.1 + reach * dir.1 + lift(ty.axis_title),
-                &axis_title(scales[k]),
+                &model.titles[k],
                 ty.axis_title,
                 anchor,
                 &colors.text,
@@ -806,7 +1006,7 @@ pub(crate) fn draw(
         .into_iter()
         .map(|c| to_page(c).0)
         .fold(f64::INFINITY, f64::min);
-    let title = axis_title(z_scale);
+    let title = model.titles[2].clone();
     let half_width = 0.5 * text::width(&title, ty.axis_title, false);
     let (left, right) = (rect.0 + half_width, rect.0 + rect.2 - half_width);
     labels.push(text_at(

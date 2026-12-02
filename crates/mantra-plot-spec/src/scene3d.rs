@@ -58,15 +58,24 @@ impl DepthRule {
 pub enum Shading {
     /// One colour per triangle: the fill scale's colour at the mean of its three vertices' values
     /// on the scale's transformed axis. No lighting. A triangle is edged in its own colour, half a
-    /// pixel wide, so no seam shows between neighbours.
+    /// pixel wide, so no seam shows between neighbours. Both sides of the surface look alike; the
+    /// record still counts the triangles whose underside the eye sees.
     #[default]
     FlatV1,
+    /// On request: `flat_v1` where the eye sees the surface's top (the side facing up the box's z
+    /// axis); where it sees the underside, that colour mixed [`UNDERSIDE_SHADE`] of the way toward
+    /// the theme's text colour, and the drawing says how many triangles it shaded so.
+    TwoSidedV1,
 }
+
+/// How far an underside's colour is mixed toward the theme's text colour under `two_sided_v1`.
+pub const UNDERSIDE_SHADE: f64 = 0.4;
 
 impl Shading {
     pub fn name(self) -> &'static str {
         match self {
             Self::FlatV1 => "flat_v1",
+            Self::TwoSidedV1 => "two_sided_v1",
         }
     }
 }
@@ -177,6 +186,9 @@ pub struct SceneOutcome {
     pub triangles_clipped: usize,
     /// Triangles left unfilled by a fill scale's `clip` rule or a vertex without a fill value.
     pub triangles_unfilled: usize,
+    /// Triangles drawn whose underside the eye sees (shaded as such under `two_sided_v1`).
+    #[serde(default)]
+    pub triangles_underside: usize,
 }
 
 impl crate::Figure {
@@ -330,6 +342,25 @@ pub struct FrameAxis {
 }
 
 impl FrameAxis {
+    /// What a reader is told where a domain is the frame's own: absent where every domain is
+    /// global.
+    pub fn rescaled(&self) -> Option<String> {
+        let rescaled: Vec<&str> = [
+            (self.domains.axes == DomainPolicy::PerFrame, "axes"),
+            (self.domains.color == DomainPolicy::PerFrame, "colour"),
+        ]
+        .iter()
+        .filter(|(on, _)| *on)
+        .map(|(_, w)| *w)
+        .collect();
+        (!rescaled.is_empty()).then(|| {
+            format!(
+                "{} rescaled per frame: a change between frames may be a change of scale",
+                rescaled.join(" and ")
+            )
+        })
+    }
+
     /// The ticker's words for a frame: `clearance = 4.5 L/h (2 of 5)`.
     pub fn ticker(&self, frame: &Frame) -> String {
         let position = self
@@ -526,20 +557,7 @@ impl crate::Figure {
             layer.mapping.frame = None;
         }
         let mut notes = vec![axis.ticker(frame)];
-        let rescaled: Vec<&str> = [
-            (axis.domains.axes == DomainPolicy::PerFrame, "axes"),
-            (axis.domains.color == DomainPolicy::PerFrame, "colour"),
-        ]
-        .iter()
-        .filter(|(on, _)| *on)
-        .map(|(_, w)| *w)
-        .collect();
-        if !rescaled.is_empty() {
-            notes.push(format!(
-                "{} rescaled per frame: a change between frames may be a change of scale",
-                rescaled.join(" and ")
-            ));
-        }
+        notes.extend(axis.rescaled());
         notes.extend(out.notes);
         out.notes = notes;
         Ok(out)

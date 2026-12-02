@@ -750,6 +750,8 @@ pub enum LifecycleArg {
 pub enum FormatArg {
     Svg,
     Png,
+    /// A figure with a 3-D scene, as one self-contained page.
+    Html,
 }
 
 /// The subcommands a step may run: those that write a run bundle.
@@ -1622,6 +1624,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             let format = match format {
                 FormatArg::Svg => mantra_api::plot::RenderFormat::Svg,
                 FormatArg::Png => mantra_api::plot::RenderFormat::Png,
+                FormatArg::Html => mantra_api::plot::RenderFormat::Html,
             };
             let export = crate::figure_cli::export(&store, &id, format, &output)?;
             print(

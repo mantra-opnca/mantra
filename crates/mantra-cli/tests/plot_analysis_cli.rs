@@ -781,6 +781,10 @@ fn an_exploration_s_objective_and_a_decision_criterion_are_drawn_as_surfaces() {
         serde_json::json!([1.0, 1.0, 0.5])
     );
     assert_eq!(figure["scene"]["mesh_lines"], true);
+    // Flat shading unless asked: the default is not written.
+    assert!(figure["scene"].get("shading").is_none());
+    let two_sided = ok(&["plot", "surface", &bundle, "--shading", "two-sided"]);
+    assert_eq!(two_sided["scene"]["shading"], "two_sided_v1");
     assert_eq!(numbers(&figure, "samples", "x").len(), 225);
     let kinds: Vec<&str> = figure["provenance"]["sources"]
         .as_array()
@@ -1012,6 +1016,37 @@ fn an_exploration_s_objective_and_a_decision_criterion_are_drawn_as_surfaces() {
         let error = refused(&args);
         assert!(error.contains(expected), "{expected}: {error}");
     }
+    // One page holds every frame, opening on the poster.
+    let page = dir.join("framed.html");
+    let record = ok(&[
+        "plot",
+        "render",
+        &spec,
+        "--format",
+        "html",
+        "--output",
+        &page.display().to_string(),
+    ]);
+    assert_eq!(record["format"], "html");
+    assert_eq!(record["frame"], "frame 1");
+    assert_eq!(record["viewer"]["name"], "mantra-surface-viewer");
+    let html = fs::read_to_string(&page).unwrap();
+    assert!(html.contains(
+        &String::from_utf8(fs::read(dir.join("poster.svg")).unwrap())
+            .unwrap()
+            .trim_start_matches("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+            .to_string()
+    ));
+    let error = refused(&[
+        "plot",
+        "frames",
+        &spec,
+        "--format",
+        "html",
+        "--output-dir",
+        &frames_dir.display().to_string(),
+    ]);
+    assert!(error.contains("one HTML page holds every frame"), "{error}");
     let objective = dir.join("objective.figure.json").display().to_string();
     let error = refused(&[
         "plot",

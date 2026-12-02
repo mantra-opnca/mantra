@@ -1440,7 +1440,8 @@ impl App {
         let format = match path.extension().and_then(|e| e.to_str()) {
             Some("svg") => plot::RenderFormat::Svg,
             Some("png") => plot::RenderFormat::Png,
-            _ => return Err("export: give a path ending in .svg or .png".into()),
+            Some("html") => plot::RenderFormat::Html,
+            _ => return Err("export: give a path ending in .svg, .png or .html".into()),
         };
         let project_dir = self.figure_project()?;
         let store = Store::open(&project_dir).map_err(|e| format!("export: {e}"))?;

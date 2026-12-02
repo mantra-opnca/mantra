@@ -13,7 +13,8 @@ use mantra_plot::surface::{
     surface, SampleState, SurfaceAxes, SurfaceGridSource, SurfaceRequest, SurfaceSample,
 };
 use mantra_plot::{
-    Camera, FrameAxis, FrameDomains, PaletteKind, Playback, Projection, Scale, Scene3d, Transform,
+    Camera, FrameAxis, FrameDomains, PaletteKind, Playback, Projection, Scale, Scene3d, Shading,
+    Transform,
 };
 use serde_json::{json, Value};
 use std::path::Path;
@@ -93,6 +94,10 @@ fn request(view: &Value) -> SurfaceRequest {
             },
         },
         mesh_lines: view["mesh_lines"].as_bool().unwrap_or(false),
+        shading: match view["shading"].as_str() {
+            Some("two_sided_v1") => Shading::TwoSidedV1,
+            _ => Shading::FlatV1,
+        },
         ..Scene3d::default()
     };
     if let Some(a) = view["box_aspect"].as_array() {

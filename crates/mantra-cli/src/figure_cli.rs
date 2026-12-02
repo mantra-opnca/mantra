@@ -34,7 +34,7 @@ pub const FIGURE_VERIFICATION_SCHEMA: &str = "mantra.figure-verification/v1alpha
 pub const FIGURE_RESOLUTION_SCHEMA: &str = "mantra.figure-resolution/v1alpha1";
 
 /// The `mantra plot` subcommands that are not builders: a plotset never names them.
-const NOT_BUILDERS: [&str; 4] = ["render", "validate", "migrate", "theme"];
+const NOT_BUILDERS: [&str; 5] = ["render", "frames", "validate", "migrate", "theme"];
 
 /// A frontend for a command a rendering runs: its report goes to the file it is told to write,
 /// so stdout is dropped, and its warnings are kept for the rendering's report.
@@ -286,6 +286,9 @@ fn draw(
             .svg
             .into_bytes(),
         RenderFormat::Png => plot_render::render_png(spec, theme, &settings)?.0,
+        RenderFormat::Html => plot_render::render_html(spec, theme, &settings)?
+            .html
+            .into_bytes(),
     })
 }
 
@@ -313,6 +316,7 @@ fn extension(format: RenderFormat) -> &'static str {
     match format {
         RenderFormat::Svg => "svg",
         RenderFormat::Png => "png",
+        RenderFormat::Html => "html",
     }
 }
 

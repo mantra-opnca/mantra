@@ -1183,6 +1183,8 @@ pub const PLOT_RENDER_SCHEMA: &str = "mantra.plot-render/v1alpha1";
 pub enum RenderFormat {
     Svg,
     Png,
+    /// One self-contained page with an interactive 3-D scene (issue #361).
+    Html,
 }
 
 /// What one rendering of a figure was: the figure and theme it drew, the settings, and the
@@ -1230,6 +1232,19 @@ pub struct RenderRecord {
     /// of the sequence, is of.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub frames: Vec<FrameDigest>,
+    /// The viewer an HTML rendering carries (issue #361).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub viewer: Option<ViewerRecord>,
+}
+
+/// The interactive viewer a page carries: its name, version and the digest of its script and
+/// style.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ViewerRecord {
+    pub name: String,
+    pub version: String,
+    pub digest: String,
 }
 
 /// A frame's id and the digest of the figure of that frame alone.
