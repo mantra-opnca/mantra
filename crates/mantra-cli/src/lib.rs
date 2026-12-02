@@ -2040,7 +2040,8 @@ enum Command {
         #[command(subcommand)]
         action: frem_cli::FremCommand,
     },
-    /// Likelihood-surface covariate identification (issue #318, `docs/postre.md`; research):
+    /// Likelihood-surface covariate identification (issue #318, `docs/postre.md`; the draw bank
+    /// with stepwise, its full model and FREM are promoted, the other methods research):
     /// bank every subject's Laplace term at design points of a qualified base fit's population
     /// locations, with Omega and Sigma held, and check a bank from its file.
     Postre {
@@ -2898,7 +2899,7 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             "postre-request.schema.json",
             contract_schema::<mantra_api::postre::PostreRequest>(
                 mantra_api::postre::POSTRE_REQUEST_SCHEMA,
-                "MANTRA PostRe likelihood-surface request (research)",
+                "MANTRA PostRe likelihood-surface request",
             )?,
         ),
         (
@@ -2912,7 +2913,7 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             "postre-draw-bank.schema.json",
             contract_schema::<mantra_api::postre::individual::IndividualBank>(
                 mantra_api::postre::individual::POSTRE_DRAW_BANK_SCHEMA,
-                "MANTRA PostRe draw bank (research)",
+                "MANTRA PostRe draw bank",
             )?,
         ),
         (
@@ -2933,7 +2934,7 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             "postre-stepwise.schema.json",
             contract_schema::<mantra_api::postre::methods::StepwiseReport>(
                 mantra_api::postre::methods::POSTRE_STEPWISE_SCHEMA,
-                "MANTRA PostRe recycled stepwise selection (research)",
+                "MANTRA PostRe recycled stepwise selection",
             )?,
         ),
         (
@@ -2947,14 +2948,14 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             "postre-full-model.schema.json",
             contract_schema::<mantra_api::postre::full_model::FullModelReport>(
                 mantra_api::postre::full_model::POSTRE_FULL_MODEL_SCHEMA,
-                "MANTRA PostRe full model on the bank (research)",
+                "MANTRA PostRe full model on the bank",
             )?,
         ),
         (
             "postre-frem-bank.schema.json",
             contract_schema::<mantra_api::postre::frem_bank::FremBankReport>(
                 mantra_api::postre::frem_bank::POSTRE_FREM_BANK_SCHEMA,
-                "MANTRA PostRe FREM on the draw bank (research)",
+                "MANTRA PostRe FREM on the draw bank",
             )?,
         ),
         (
@@ -2982,7 +2983,7 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             "postre-bank-check.schema.json",
             contract_schema::<mantra_api::postre::BankCheckReport>(
                 mantra_api::postre::POSTRE_BANK_CHECK_SCHEMA,
-                "MANTRA PostRe bank check (research)",
+                "MANTRA PostRe bank check",
             )?,
         ),
         (

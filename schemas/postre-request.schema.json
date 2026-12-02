@@ -2326,6 +2326,6 @@
     "schema_version",
     "bank"
   ],
-  "title": "MANTRA PostRe likelihood-surface request (research)",
+  "title": "MANTRA PostRe likelihood-surface request",
   "type": "object"
 }

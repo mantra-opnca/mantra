@@ -1,4 +1,4 @@
-//! `mantra postre` (issue #318, `docs/postre.md`; maturity: research): likelihood-surface
+//! `mantra postre` (issue #318, `docs/postre.md`, which states each route's maturity): likelihood-surface
 //! covariate identification. `bank` evaluates every subject's Laplace term at design points of
 //! a qualified base fit's population locations; `check` re-derives a bank's checks from its file.
 //! The request, the bank and every report are separate from the model package, the binding and

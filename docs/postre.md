@@ -1,11 +1,22 @@
-# Likelihood-surface covariate identification (PostRe, research)
+# Likelihood-surface covariate identification (PostRe)
 
-Issue #318 (`gen:G3`, `type:research`). **Maturity: research.** This page is the decision record:
-it fixes the estimand, the names, the bank coordinates, the covariance treatment, the candidate
-scope, the regularizers, the projection loss, the selection rule and the exclusions before any of
-them is tuned. Whatever the evidence in `validation/postre/` and `validation/pmx_coveval/` shows,
-promotion out of research is a separate decision taken after independent reproduction (§10). A
-negative result is an acceptable outcome and is reported as one.
+Issue #318 (`gen:G3`). This page is the decision record: it fixes the estimand, the names, the bank
+coordinates, the covariance treatment, the candidate scope, the regularizers, the projection loss,
+the selection rule and the exclusions before any of them is tuned.
+
+**Maturity (owner, 2026-12-01, at Gate 2).** Promoted out of research on the evidence in
+`validation/pmx_coveval/` and `validation/postre/many/`:
+
+- the draw bank (`importance_draws`, `ImportanceRecycledMarginalContinuous`) read by draw stepwise
+  and draw SCM+, which selected direct stepwise fitting's sets at a fraction of its run time;
+- the full model and FREM on the draw bank (`postre full-model`, `postre frem`), which reproduce
+  the refitted models' effect sizes.
+
+Still research: the surface bank and `postre select`, the LASSO family (draw LASSO, AALASSO,
+ALASSO), the COSSAC-like and SAMBA-like searches, `postre projpred` and `postre refit`. They are
+built and tested, and did not recover the benchmark's sets as stepwise did, or are not the route
+past a handful of axes. The promotion is the owner's decision on MANTRA's own runs; no independent
+reproduction has been made, and a negative result on any arm is reported as one.
 
 The method follows the local PostRe projects (an R optimisation and selection package, a Python
 bank builder, and an assessment project with a PMX-CovEval runner) and their specification and

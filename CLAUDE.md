@@ -1161,7 +1161,8 @@ crates/
                        `rtr_core` fits), Monte Carlo with common random numbers (`gcomp.rs`), positivity
                        (`positivity.rs`) and the bootstrap (`run.rs`); `mantra-reference`'s `causal_er.rs` is the
                        exact nested Gauss-Hermite oracle
-  mantra-postre        likelihood-surface covariate identification (#318, docs/postre.md, research): the request
+  mantra-postre        likelihood-surface covariate identification (#318, docs/postre.md; the draw bank with
+                       stepwise/SCM+, its full model and FREM promoted 2026-12-01, the rest research): the request
                        (`request.rs`) and the subject-surface bank (`bank.rs`: each subject's Laplace NLL at design
                        points of a qualified fit's population locations (mu-referenced, or a parameter with no random
                        effect proved a fixed location), any number of axes (Sobol' to 20, Latin hypercube
