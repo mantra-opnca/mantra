@@ -15,28 +15,42 @@ NumPy that shares no code with the renderer:
   painted last must be the one nearest the eye, its depth from the oracle's own projection (linear
   on the page for an orthographic camera, its reciprocal for a perspective one).
 - **Colour.** Each triangle's fill must be the declared palette's colour at the mean of its vertices'
-  transformed values, computed here from the theme's stops; PNG pixels sampled well inside the
-  triangle painted on top must be that colour.
+  transformed values, computed here from the theme's stops, or, where the eye sees the triangle's
+  underside (its normal pointing up the box, away from the eye) and the scene declares
+  `two_sided_v1`, that colour mixed 40% toward the theme's text colour; PNG pixels sampled well inside the triangle painted on
+  top must be that colour, and the record's count of undersides must be the oracle's.
 - **Holes and clipping.** The cells drawn must be exactly those whose four vertices have a height the
   z scale can place, and the record's counts of triangles cut and dropped by declared limits must be
   the oracle's own classification of each triangle against the box.
 
+Frames (a fourth coordinate) are held to the same oracle one frame at a time, each frame selected
+here from the figure's rows with every frame's domains where they are global: each frame drawn alone
+(`plot render --frame`) must be the frame `plot frames` writes in the sequence, and each must pass
+every check above. The HTML page (`plot render --format html`) is parsed with `html.parser`: its
+poster is the SVG byte for byte, its payload holds exactly the oracle's cells of every frame in box
+coordinates and colours, its data table and CSV hold every row, every control has an accessible name,
+and nothing in it is fetched from outside the file.
+
 It reads two real artifacts the same way: a held-at-anchor `LaplaceContinuous` exploration over a
 15 x 15 tensor grid (the frozen bundle `fixtures/objective.bundle`, held to a run of its request
 now), and a decision report of dose amount x dosing interval x a second group's dose, enumerated with
-its declared grid (run here by `mantra design`). Writes `validation/surfaces/reports/surfaces.json`,
+its declared grid (run here by `mantra design`), and the same exploration repeated over `log_Ka` held
+at three values, one of them the anchor's, whose frame at the anchor must be the frozen bundle's
+points bit for bit. Writes `validation/surfaces/reports/surfaces.json`,
 the figures and the gallery, and fails on any claim the run does not hold.
 
     python3 validation/scripts/surfaces_evidence.py [ROOT] [--binary <path>] [--example <path>]
 """
 
 import argparse
+import base64
 import json
 import math
 import re
 import subprocess
 import sys
 import tempfile
+from html.parser import HTMLParser
 from pathlib import Path
 
 import numpy as np
@@ -49,8 +63,8 @@ DPI = 192.0
 SCALE = DPI / 96.0
 GALLERY = [
     "paraboloid.orthographic", "saddle.perspective", "ellipsoid.below", "clipped.limits",
-    "axes.log_reversed", "holes.orthographic", "real.objective", "real.objective_top_down",
-    "real.decision",
+    "ellipsoid.below_two_sided", "axes.log_reversed", "holes.orthographic", "real.objective", "real.objective_top_down",
+    "real.decision", "frames.global", "frames.per_frame", "real.objective_frames",
 ]
 
 
@@ -142,7 +156,8 @@ def fixtures():
         "x": axis("x"), "y": axis("y"), "z": axis("z"),
         "samples": samples(lin(-1.1, 1.1, 17), lin(-1.1, 1.1, 17), cap),
         "views": [{"id": "ellipsoid.above", "camera": camera(-60, 35)},
-                  {"id": "ellipsoid.below", "camera": camera(30, -30)}],
+                  {"id": "ellipsoid.below", "camera": camera(30, -30)},
+                  {"id": "ellipsoid.below_two_sided", "camera": camera(30, -30), "shading": "two_sided_v1"}],
     })
     out.append({
         "name": "clipped", "title": "A bowl cut by declared limits", "quantity": "bowl", "objective": None,
@@ -190,6 +205,46 @@ def fixtures():
         "views": [{"id": "holes.orthographic", "camera": camera(-60, 50)},
                   {"id": "holes.diverging", "camera": camera(-60, 50), "palette": "diverging", "midpoint": 0.0}],
     })
+    # Frames: one bowl deepening over three frames, the deepest with a failed sample.
+    fg = lin(-1.0, 1.0, 11)
+    depths = [("shallow", 0.5), ("middle", 1.0), ("deep", 2.0)]
+
+    def framed(frames, f):
+        out = []
+        for fid, k in frames:
+            for sample in samples(fg, fg, lambda x, y, fid=fid, k=k: f(fid, k, x, y)):
+                sample["id"] = f"{fid}_{sample['id']}"
+                sample["frame"] = fid
+                out.append(sample)
+        return out
+
+    def bowl(fid, k, x, y):
+        if fid == "deep" and abs(x - 0.2) < 1e-9 and abs(y + 0.4) < 1e-9:
+            return {"state": "failed", "reason": "the mode search failed"}
+        return k * (x * x + y * y)
+    out.append({
+        "name": "frames", "title": "A bowl that deepens", "quantity": "bowl", "objective": None,
+        "description": "z = k (x^2 + y^2) for k = 0.5, 1, 2 as three frames, the deepest with a failed sample: every frame on the union of the domains, or each on its own (said on the page)",
+        "x": axis("x"), "y": axis("y"), "z": axis("z"),
+        "frame_axis": {"label": "depth", "unit": "m",
+                       "frames": [{"id": fid, "value": {"kind": "number", "value": k}} for fid, k in depths]},
+        "samples": framed(depths, bowl),
+        "views": [{"id": "frames.global", "camera": camera(-60, 30), "poster": "middle", "mesh_lines": True},
+                  {"id": "frames.per_frame", "camera": camera(-60, 30),
+                   "domains": {"axes": "per_frame", "color": "per_frame"}}],
+    })
+    meals = [("fasted", 0.0), ("fed", 1.0)]
+    out.append({
+        "name": "levels", "title": "Exposure by meal", "quantity": "exposure", "objective": None,
+        "description": "two categorical frames (fasted, fed) of a ridge that shifts: a frame's value is a level, never a number",
+        "x": axis("x"), "y": axis("y"), "z": axis("z"),
+        "frame_axis": {"label": "meal", "frames": [{"id": m, "value": {"kind": "level", "value": m}} for m, _ in meals]},
+        "samples": framed(meals, lambda fid, k, x, y: math.exp(-((x - 0.4 * k) ** 2) * 3.0) * (1.0 + 0.3 * y)),
+        "views": [{"id": "levels.global", "camera": camera(-120, 35)}],
+    })
+    undeclared = framed(meals, lambda fid, k, x, y: x + y)
+    for sample in undeclared[:3]:
+        sample["frame"] = "snack"
     bad = samples(lin(0, 1, 3), lin(0, 1, 3), lambda x, y: x + y)
     scattered = json.loads(json.dumps(bad))
     scattered[8]["x"] = 1.1
@@ -214,6 +269,18 @@ def fixtures():
          "description": "more cells than the scene allows", "x": axis("x"), "y": axis("y"), "z": axis("z"),
          "samples": bad, "views": [{"id": "refused.cells", "camera": camera(-60, 30), "max_cells": 3,
                                     "expect_refusal": "never decimated"}]},
+        {"name": "refused_frame", "title": "undeclared frame", "quantity": "q", "objective": None,
+         "description": "samples naming a frame the axis does not declare", "x": axis("x"), "y": axis("y"),
+         "z": axis("z"), "frame_axis": {"label": "meal", "frames": [{"id": m, "value": {"kind": "level", "value": m}}
+                                                                    for m, _ in meals]},
+         "samples": undeclared, "views": [{"id": "refused.frame", "camera": camera(-60, 30),
+                                           "expect_refusal": "not a declared frame"}]},
+        {"name": "refused_frame_twice", "title": "a frame declared twice", "quantity": "q", "objective": None,
+         "description": "a frame axis declaring one id twice", "x": axis("x"), "y": axis("y"), "z": axis("z"),
+         "frame_axis": {"label": "meal", "frames": [{"id": "fed", "value": {"kind": "level", "value": v}}
+                                                    for v in ("fasted", "fed")]},
+         "samples": framed([("fed", 0.0)], lambda fid, k, x, y: x + y),
+         "views": [{"id": "refused.frame_twice", "camera": camera(-60, 30), "expect_refusal": "is declared twice"}]},
     ]
     return out
 
@@ -301,6 +368,15 @@ class Scene:
         w = self.distance - p @ self.toward
         return self.distance * (p @ self.right) / w, self.distance * (p @ self.up) / w
 
+    def top_seen(self, tri):
+        """Whether the eye sees the side of a triangle facing up the box."""
+        a, b, c = (np.array(p) for p in tri)
+        n = np.cross(b - a, c - a)
+        n = n if n[2] > 0 else -n
+        if self.distance is None:
+            return float(n @ self.toward) >= 0.0
+        return float(n @ (self.distance * self.toward - a)) >= 0.0
+
     def nearness(self, p):
         along = p @ self.toward
         return along if self.distance is None else 1.0 / (self.distance - along)
@@ -384,6 +460,11 @@ def expected_colour(figure, theme, scene, corners):
     else:
         t = (w - tlo) / (thi - tlo)
     return palette_colour(stops, t)
+
+
+def underside_colour(colour, ink):
+    ink = hex_rgb(ink)
+    return tuple(int(math.floor(a + (b - a) * 0.4 + 0.5)) for a, b in zip(colour, ink))
 
 
 def barycentric(p, t, margin):
@@ -471,13 +552,21 @@ def check(figure, svg, png_path, theme, record, failures, label):
         rec["projection_vertices"] = len(rows) // 2
         if residual > 0.01:
             failures.append(f"{label}: vertices are {residual:.4f} px from one projection")
-    # Colour of every triangle.
-    worst = 0
+    # Colour of every triangle, by the side the eye sees.
+    worst = undersides = 0
+    two_sided = figure["scene"].get("shading", "flat_v1") == "two_sided_v1"
     for t in drawn:
-        _, corners = scene.triangle(t["cell"], t["half"])
+        pts, corners = scene.triangle(t["cell"], t["half"])
         want = expected_colour(figure, theme, scene, corners)
+        if not scene.top_seen(pts):
+            undersides += 1
+            if two_sided:
+                want = underside_colour(want, theme["colors"]["text"])
         worst = max(worst, max(abs(a - b) for a, b in zip(want, hex_rgb(t["fill"]))))
     rec["fill_max_channel_difference"] = worst
+    rec["undersides"] = {"oracle": undersides, "recorded": outcome.get("triangles_underside", 0)}
+    if undersides != rec["undersides"]["recorded"]:
+        failures.append(f"{label}: {rec['undersides']['recorded']} undersides recorded, the oracle sees {undersides}")
     if worst > 1:
         failures.append(f"{label}: a fill is {worst} from the palette's colour")
     # Visibility on a lattice; PNG pixels where the top triangle is clear of every edge.
@@ -534,6 +623,211 @@ def check(figure, svg, png_path, theme, record, failures, label):
     return rec
 
 
+# ---- frames and pages ---------------------------------------------------------------------------
+
+
+def number_words(v):
+    """A number as the renderer writes it (Rust's shortest round-trip form)."""
+    text = repr(float(v))
+    return text[:-2] if text.endswith(".0") else text
+
+
+def ticker(axis, k):
+    frame = axis["frames"][k]
+    value = frame["value"]["value"]
+    words = frame.get("label") or (number_words(value) if frame["value"]["kind"] == "number" else value)
+    unit = f" {axis['unit']}" if axis.get("unit") and not frame.get("label") and frame["value"]["kind"] == "number" else ""
+    return f"{axis['label']} = {words}{unit} ({k + 1} of {len(axis['frames'])})"
+
+
+def select_frame(figure, fid):
+    """One frame's rows, every domain the frames share written as limits: read here from the
+    figure, never by the renderer's selection."""
+    f = json.loads(json.dumps(figure))
+    axis = f.pop("frame")
+    layer = f["layers"][0]
+    m = layer["mapping"]
+    frames = column(figure, layer["table"], m.pop("frame"))
+    keep = [r for r, v in enumerate(frames) if v == fid]
+    domains = axis.get("domains", {})
+
+    def finite(name):
+        return [v for v in column(figure, layer["table"], name) if v is not None and math.isfinite(v)]
+    if domains.get("axes", "global_data") == "global_data":
+        for key in ("x", "y", "z"):
+            if "limits" not in f[key]:
+                values = finite(m[key])
+                f[key]["limits"] = [min(values), max(values)]
+    if domains.get("color", "global_data") == "global_data" and "palette" in f.get("fill", {}) \
+            and "limits" not in f["fill"]:
+        values = finite(m["fill"])
+        f["fill"]["limits"] = [min(values), max(values)]
+    table = next(t for t in f["tables"] if t["id"] == layer["table"])
+    for c in table["columns"]:
+        key = "codes" if c["values"]["kind"] == "category" else "data"
+        c["values"][key] = [c["values"][key][r] for r in keep]
+    return f
+
+
+class Page(HTMLParser):
+    """Every element with its attributes, the text inside each id'd element, and the raw script
+    payload."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.elements, self.text, self.stack, self.scripts = [], {}, [], []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        self.elements.append((tag, a))
+        if tag not in ("meta", "input", "img", "br", "path", "rect", "line", "stop"):
+            self.stack.append((tag, a.get("id")))
+        if tag == "script":
+            self.scripts.append({"attrs": a, "text": ""})
+
+    def handle_endtag(self, tag):
+        while self.stack:
+            t, _ = self.stack.pop()
+            if t == tag:
+                break
+
+    def handle_data(self, data):
+        for _, i in self.stack:
+            if i is not None:
+                self.text[i] = self.text.get(i, "") + data
+        if self.stack and self.stack[-1][0] == "script" and self.scripts:
+            self.scripts[-1]["text"] += data
+
+
+def check_page(html, figure, selected, theme, digest, poster_svg, failures, label):
+    """An HTML page against the figure: its poster, payload, data, names and reach."""
+    page = Page()
+    page.feed(html)
+    out = {"id": label, "bytes": len(html.encode())}
+    tags = page.elements
+    problems = []
+
+    def need(ok, what):
+        if not ok:
+            problems.append(what)
+    need(tags[0] == ("html", {"lang": "en"}), "the page declares its language")
+    need(sum(1 for t, _ in tags if t == "h1") == 1, "one heading names the figure")
+    metas = {a.get("name"): a.get("content") for t, a in tags if t == "meta"}
+    need(metas.get("mantra:figure-digest") == digest, "the page names the figure's digest")
+    # The poster is the SVG `plot render` writes, byte for byte.
+    body = poster_svg.removeprefix('<?xml version="1.0" encoding="UTF-8"?>\n')
+    out["poster_is_the_svg"] = f'<figure id="mantra-poster" class="poster">\n{body}<figcaption>' in html
+    need(out["poster_is_the_svg"], "the poster is the SVG")
+    # Nothing is fetched from outside the page.
+    reach = [a[k] for _, a in tags for k in ("src", "href") if k in a and not a[k].startswith(("data:", "#"))]
+    out["outside_references"] = len(reach) + sum(1 for t, _ in tags if t in ("link", "iframe", "object", "embed"))
+    need(out["outside_references"] == 0, f"nothing outside the page is fetched: {reach}")
+    # Every control is named.
+    controls = [(t, a) for t, a in tags if t in ("button", "input", "select", "canvas")]
+    labelled = {a.get("id") for t, a in tags if t == "label"}
+    unnamed = [a.get("id") for t, a in controls
+               if not (a.get("aria-label") or page.text.get(a.get("id"), "").strip() or t in ("input", "select"))]
+    out["controls"] = len(controls)
+    out["unnamed_controls"] = unnamed
+    need(not unnamed, f"every control has a name: {unnamed}")
+    canvas = next(a for t, a in tags if t == "canvas")
+    need(canvas.get("role") == "img" and canvas.get("tabindex") == "0", "the scene is a focusable image")
+    # The payload: every frame's cells, in box coordinates, coloured as the oracle colours them.
+    payload = json.loads(next(sc["text"] for sc in page.scripts if sc["attrs"].get("id") == "mantra-figure"))
+    out["schema"] = payload["schema"]
+    ids = [f["id"] for f in payload["frames"]]
+    want_ids = [f["id"] for f in figure["frame"]["frames"]] if "frame" in figure else [None]
+    need(ids == want_ids, f"the frames in their order: {ids}")
+    worst_box, worst_colour, cells = 0.0, 0, 0
+    for fid, frame in zip(want_ids, payload["frames"]):
+        fig = selected[fid]
+        scene = Scene(fig)
+        nx, ny = len(scene.xs), len(scene.ys)
+        expected = {(i, j) for i in range(nx - 1) for j in range(ny - 1)
+                    if all(scene.point(i + a, j + b) is not None for a in (0, 1) for b in (0, 1))}
+        got = {(c[0], c[1]) for c in frame["surfaces"][0]["cells"]}
+        need(got == expected, f"{fid}: the cells are the oracle's ({len(got ^ expected)} differ)")
+        for c in frame["surfaces"][0]["cells"]:
+            i, j = c[0], c[1]
+            if (i, j) not in expected:
+                continue
+            cells += 1
+            corners = [scene.point(i, j), scene.point(i + 1, j), scene.point(i + 1, j + 1), scene.point(i, j + 1)]
+            worst_box = max(worst_box, float(np.max(np.abs(np.array(c[3]) - np.concatenate(corners)))))
+            for slot, half in ((4, "lower"), (5, "upper")):
+                if c[slot] is None:
+                    continue
+                _, keys = scene.triangle((i, j), half)
+                want = expected_colour(fig, theme, scene, keys)
+                two_sided = fig["scene"].get("shading", "flat_v1") == "two_sided_v1"
+                under = underside_colour(want, theme["colors"]["text"]) if two_sided else want
+                for w, got in ((want, c[slot][0]), (under, c[slot][1])):
+                    worst_colour = max(worst_colour, max(abs(a - b) for a, b in zip(w, hex_rgb(got))))
+        if fid is not None:
+            k = want_ids.index(fid)
+            need(frame["ticker"] == ticker(figure["frame"], k), f"{fid}: ticker {frame['ticker']!r}")
+    out["cells"] = cells
+    out["box_coordinate_difference"] = worst_box
+    out["colour_max_channel_difference"] = worst_colour
+    need(worst_box <= 1e-12, f"box coordinates {worst_box:.2e} from the oracle's")
+    need(worst_colour <= 1, f"a colour is {worst_colour} from the palette's")
+    # The data: every row, in the table and the CSV; a summary line per frame.
+    rows = len(column(figure, figure["layers"][0]["table"], "x"))
+    out["table_rows"] = sum(1 for t, _ in tags if t == "tr") - 1 - len(want_ids) - 1
+    csv_uri = next(a["href"] for t, a in tags if t == "a" and a.get("href", "").startswith("data:text/csv"))
+    csv_lines = [l for l in base64.b64decode(csv_uri.split(",", 1)[1]).decode().split("\r\n") if l]
+    out["csv_rows"] = len(csv_lines) - 1
+    need(out["table_rows"] == rows and out["csv_rows"] == rows, f"{rows} rows in the table and CSV: {out}")
+    out["frames"] = len(want_ids)
+    per_frame = "frame" in figure and "per_frame" in json.dumps(figure["frame"].get("domains", {}))
+    out["rescale_warning"] = 'id="mantra-rescaled"' in html
+    need(out["rescale_warning"] == per_frame, "a per-frame domain is said, and only then")
+    out["problems"] = problems
+    failures.extend(f"{label} page: {p}" for p in problems)
+    return out
+
+
+def check_frames(binary, root, spec, figure, theme, scratch, failures, label):
+    """Every frame drawn alone against the oracle and against the sequence `plot frames` writes."""
+    rel = spec.relative_to(root) if spec.is_relative_to(root) else spec
+    axis = figure["frame"]
+    ids = [f["id"] for f in axis["frames"]]
+    sequence = scratch / f"{label}-sequence"
+    records = json.loads(run(binary, "plot", "frames", rel, "--format", "png", "--dpi", int(DPI),
+                             "--output-dir", sequence, cwd=root))
+    width = len(str(len(ids)))
+    out = {"id": label, "frames": [], "poster": axis.get("poster", ids[0])}
+    digests = [d["digest"] for d in records[0]["frames"]]
+    out["distinct_frame_digests"] = len(set(digests)) == len(ids)
+    if not out["distinct_frame_digests"]:
+        failures.append(f"{label}: frames share a digest")
+    for k, fid in enumerate(ids):
+        svg, png = scratch / f"{label}-frame{k}.svg", scratch / f"{label}-frame{k}.png"
+        record = json.loads(run(binary, "plot", "render", rel, "--format", "svg", "--frame", fid, "--dpi", int(DPI),
+                                "--output", svg, cwd=root))
+        run(binary, "plot", "render", rel, "--format", "png", "--frame", fid, "--dpi", int(DPI), "--output", png,
+            cwd=root)
+        selected = select_frame(figure, fid)
+        rec = check(selected, svg.read_text(), png, theme, record, failures, f"{label}[{fid}]")
+        rec["frame"] = fid
+        rec["ticker_on_figure"] = ticker(axis, k) in svg.read_text()
+        rec["same_as_in_the_sequence"] = png.read_bytes() == (sequence / f"{k + 1:0{width}}.png").read_bytes()
+        rec["record_names_frame"] = record.get("frame") == fid and records[k]["frame"] == fid
+        for key in ("ticker_on_figure", "same_as_in_the_sequence", "record_names_frame"):
+            if not rec[key]:
+                failures.append(f"{label}[{fid}]: {key.replace('_', ' ')} fails")
+        out["frames"].append(rec)
+    return out
+
+
+def html_of(binary, root, spec, scratch, label, *extra):
+    rel = spec.relative_to(root) if spec.is_relative_to(root) else spec
+    a, b = scratch / f"{label}-1.html", scratch / f"{label}-2.html"
+    for target in (a, b):
+        record = json.loads(run(binary, "plot", "render", rel, "--format", "html", "--output", target, *extra, cwd=root))
+    return a.read_text(), a.read_bytes() == b.read_bytes(), record
+
+
 # ---- main ---------------------------------------------------------------------------------------
 
 
@@ -558,6 +852,7 @@ def main():
     (layer / "figures" / "builds.json").unlink()
     theme = json.loads(run(binary, "plot", "theme", "light"))
     failures, records, refusals = [], [], []
+    framed_specs, frames, pages = [], [], []
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(scratch)
 
@@ -594,8 +889,14 @@ def main():
                 validated = json.loads(run(binary, "plot", "validate", str(spec.relative_to(root)), cwd=root))
                 migrated = json.loads(run(binary, "plot", "migrate", str(spec.relative_to(root)), cwd=root))
                 renders, record = render(spec, view["id"])
-                rec = check(figure, (scratch / f"{view['id']}-1.svg").read_text(), scratch / f"{view['id']}-1.png",
+                poster = None
+                if "frame" in figure:
+                    poster = figure["frame"].get("poster", figure["frame"]["frames"][0]["id"])
+                rec = check(select_frame(figure, poster) if poster else figure,
+                            (scratch / f"{view['id']}-1.svg").read_text(), scratch / f"{view['id']}-1.png",
                             theme, record, failures, view["id"])
+                if poster:
+                    framed_specs.append((view["id"], spec, figure, validated["digest"]))
                 rec.update({"fixture": f["name"], "valid": validated["valid"], "round_trips": migrated == figure,
                             "row_order_invariant": b["digest"] == b["permuted_digest"] == validated["digest"],
                             "renders": renders})
@@ -604,6 +905,15 @@ def main():
                     if not rec[key]:
                         failures.append(f"{view['id']} {what}")
                 records.append(rec)
+        # Frames one at a time, and every framed scene and one plain one as a page.
+        for fid, spec, figure, digest in framed_specs:
+            frames.append(check_frames(binary, root, spec, figure, theme, scratch, failures, fid))
+            html, repeats, record = html_of(binary, root, spec, scratch, fid)
+            selected = {f["id"]: select_frame(figure, f["id"]) for f in figure["frame"]["frames"]}
+            page = check_page(html, figure, selected, theme, digest, (scratch / f"{fid}-1.svg").read_text(),
+                              failures, fid)
+            page.update({"identical_on_rerun": repeats, "viewer": record["viewer"]})
+            pages.append(page)
         # Real artifacts: the frozen exploration (and a run of its request now), and a decision report.
         real = {}
         fixtures_dir = layer / "fixtures"
@@ -640,6 +950,42 @@ def main():
         top_svg = (scratch / "real.objective_top_down-1.svg").read_text()
         real["top_down"] = {"field": "url(#field-" in top_svg, "no_scene_record": "scenes" not in top_record,
                             "renders": top_renders}
+        html, repeats, record = html_of(binary, root, spec, scratch, "real.objective")
+        page = check_page(html, figure, {None: figure}, theme,
+                          json.loads(run(binary, "plot", "validate", spec.relative_to(root), cwd=root))["digest"],
+                          (scratch / "real.objective-1.svg").read_text(), failures, "real.objective")
+        page.update({"identical_on_rerun": repeats, "viewer": record["viewer"]})
+        pages.append(page)
+        # The same exploration over log_Ka held at three values, the anchor's among them.
+        framed_bundle = scratch / "objective_frames.bundle"
+        run(binary, "explore", fixtures_dir / "simple.model.json", fixtures_dir / "simple.events.json",
+            fixtures_dir / "objective_frames.request.json", "--bundle", framed_bundle, "--overwrite", cwd=root)
+        framed_points = points(framed_bundle)
+        framed_report = json.loads((framed_bundle / "report.json").read_text())
+        values = framed_report["frame_axis"]["values"]
+        anchor_frame = values.index(framed_report["anchor"]["coordinates"][framed_report["frame_axis"]["coordinate_index"]])
+        at_anchor = [p for p in framed_points if p["frame_index"] == anchor_frame]
+        same = [(a["axis_values"], a["value"]) for a in at_anchor] == [(b["axis_values"], b["value"]) for b in points(frozen)]
+        spec = layer / "figures" / "real.objective_frames.figure.json"
+        run(binary, "plot", "surface", framed_bundle, "--azimuth", "-55", "--elevation", "28",
+            "--output", spec.relative_to(root), cwd=root)
+        figure = json.loads(spec.read_text())
+        renders, record = render(spec, "real.objective_frames")
+        rec = check_frames(binary, root, spec, figure, theme, scratch, failures, "real.objective_frames")
+        rec.update({"renders": renders, "coordinate": framed_report["frame_axis"]["coordinate"], "values": values,
+                    "points": len(framed_points), "anchor_frame": anchor_frame,
+                    "anchor_frame_is_the_unframed_exploration": same,
+                    "design": framed_report["design"]})
+        if not same:
+            failures.append("real frames: the anchor's frame is not the unframed exploration's points")
+        real["objective_frames"] = rec
+        html, repeats, page_record = html_of(binary, root, spec, scratch, "real.objective_frames")
+        selected = {f["id"]: select_frame(figure, f["id"]) for f in figure["frame"]["frames"]}
+        page = check_page(html, figure, selected, theme,
+                          json.loads(run(binary, "plot", "validate", spec.relative_to(root), cwd=root))["digest"],
+                          (scratch / "real.objective_frames-1.svg").read_text(), failures, "real.objective_frames")
+        page.update({"identical_on_rerun": repeats, "viewer": page_record["viewer"]})
+        pages.append(page)
         if not (real["top_down"]["field"] and real["top_down"]["no_scene_record"]):
             failures.append(f"real top-down: {real['top_down']}")
         report = scratch / "decision.json"
@@ -687,6 +1033,8 @@ def main():
         "figures": records,
         "refusals": refusals,
         "real": real,
+        "frames": frames,
+        "pages": pages,
         "gallery": GALLERY,
         "dpi": DPI,
     }
@@ -694,7 +1042,8 @@ def main():
     (layer / "reports" / "surfaces.json").write_bytes((json.dumps(report, indent=2, sort_keys=True) + "\n").encode())
     if failures:
         raise SystemExit("surface evidence:\n  " + "\n  ".join(failures))
-    print(f"surface evidence: {len(records)} figures, {len(refusals)} refusals, real objective and decision, all checks hold")
+    print(f"surface evidence: {len(records)} figures, {len(refusals)} refusals, {len(frames)} framed scenes, "
+          f"{len(pages)} pages, real objective, frames and decision, all checks hold")
 
 
 if __name__ == "__main__":

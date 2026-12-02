@@ -30,6 +30,7 @@ def main():
         check(f["fill_max_channel_difference"] <= 1, f"{fid}: fills are the palette's colour at the mean value")
         check(f["png"]["max_channel_difference"] <= 3, f"{fid}: PNG pixels are their triangle's colour")
         check(f["holes"]["expected_hole_cells"] == f["holes"]["recorded_hole_cells"], f"{fid}: holes as the oracle finds them")
+        check(f["undersides"]["oracle"] == f["undersides"]["recorded"], f"{fid}: undersides as the oracle sees them")
         c = f["clipping"]
         check(c["oracle"]["cut"] == c["recorded"]["cut"] and c["oracle"]["outside"] == c["recorded"]["outside"],
               f"{fid}: cut and dropped triangles as the oracle classifies them")
@@ -43,7 +44,10 @@ def main():
           "declared limits cut and drop triangles")
     check(figs["holes.orthographic"]["record"]["hole_cells"] == 12, "three interior holes make twelve hole cells")
     check(figs["ellipsoid.above"]["record"]["hole_cells"] > 0, "the cap's rim is holes")
-    check(all(r["refused_by_name"] for r in report["refusals"]) and len(report["refusals"]) == 4, "four refusals named")
+    check(figs["ellipsoid.below"]["undersides"]["recorded"] > 0, "the cap from below shows its underside")
+    check(figs["ellipsoid.below_two_sided"]["undersides"]["recorded"] == figs["ellipsoid.below"]["undersides"]["recorded"],
+          "two-sided shading changes colours, never what is drawn")
+    check(all(r["refused_by_name"] for r in report["refusals"]) and len(report["refusals"]) == 6, "six refusals named")
     check(real["frozen_bundle"]["largest_relative_difference_from_a_run_now"] <= 1e-9, "the frozen exploration is current")
     check(real["objective"]["values_are_the_point_table"], "the exploration's heights are its point table")
     check(real["objective"]["quantity"] == "laplace_continuous_observed_nll", "the objective is named exactly")

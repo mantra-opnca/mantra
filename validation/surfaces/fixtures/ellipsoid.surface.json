@@ -1891,6 +1891,15 @@
     "elevation_deg": -30,
     "roll_deg": 0.0
    }
+  },
+  {
+   "id": "ellipsoid.below_two_sided",
+   "camera": {
+    "azimuth_deg": 30,
+    "elevation_deg": -30,
+    "roll_deg": 0.0
+   },
+   "shading": "two_sided_v1"
   }
  ]
 }
