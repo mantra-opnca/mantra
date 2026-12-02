@@ -2240,6 +2240,8 @@ validation-serial:
     python3 validation/scripts/verify_contours.py .
     python3 validation/scripts/vectors_evidence.py .
     python3 validation/scripts/verify_vectors.py .
+    python3 validation/scripts/surfaces_evidence.py .
+    python3 validation/scripts/verify_surfaces.py .
     python3 validation/scripts/observation_profiles_evidence.py .
     python3 validation/scripts/verify_observation_profiles.py .
     python3 validation/scripts/render_all.py .
@@ -2274,6 +2276,18 @@ contours-evidence:
     python3 validation/scripts/contours_evidence.py .
     python3 validation/scripts/render_contours.py .
     python3 validation/scripts/verify_contours.py .
+
+# Surface evidence (issue #361, validation/surfaces/README.md): every scene of the analytical fixtures
+# (a plane, a bowl, a folded saddle from every quadrant, a cap seen from below, declared limits that cut,
+# log, reversed, nonuniform and extreme-unit axes, failed, missing and excluded samples) held to an
+# independent NumPy oracle of the projection, the visibility order, the colours and the holes, and a real
+# exploration and decision report drawn the same way. Seconds; part of `just validation`.
+surfaces-evidence:
+    cargo build -q --release -p mantra-cli
+    cargo build -q --release -p mantra-plot --example surface_evidence
+    python3 validation/scripts/surfaces_evidence.py .
+    python3 validation/scripts/render_surfaces.py .
+    python3 validation/scripts/verify_surfaces.py .
 
 # Vector-layer evidence (issue #363, validation/vectors/README.md): every arrow of the analytical fixtures
 # (linear, reversed, log and square-root axes, an equal aspect, every length mode and anchor, every row

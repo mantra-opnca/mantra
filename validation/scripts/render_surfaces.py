@@ -1,0 +1,124 @@
+"""Renders validation/surfaces/README.md's tables from reports/surfaces.json.
+
+`--check` writes nothing and fails when the page is out of date.
+
+    python3 validation/scripts/render_surfaces.py [ROOT] [--check]
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from evidence_provenance import describe  # noqa: E402
+from evidence_tier import check_readme_blocks, splice_readme_blocks  # noqa: E402
+from render_parallel_readmes import table  # noqa: E402
+
+TITLE = "Surfaces in a 3-D scene (issue #361)"
+
+
+def count(items, key):
+    return sum(1 for i in items if i.get(key))
+
+
+def all_checked(report):
+    real = report["real"]
+    return report["figures"] + [real["objective"], real["decision"]]
+
+
+def summary_block(report):
+    figs = report["figures"]
+    checked = all_checked(report)
+    vis = [f["visibility"] for f in checked]
+    rows = [
+        ["Analytical fixtures (refusals included)", str(len(report["fixtures"]))],
+        ["Scenes built from them", str(len(figs))],
+        ["Valid, and the same after `mantra plot migrate`", f"{sum(f['valid'] and f['round_trips'] for f in figs)} / {len(figs)}"],
+        ["The same figure from the samples in another order", f"{count(figs, 'row_order_invariant')} / {len(figs)}"],
+        ["Vertices on one projection of the data (largest residual, CSS pixels)",
+         f"{sum(f.get('projection_vertices', 0) for f in checked):,} vertices, {max(f.get('projection_residual_px', 0) for f in checked):.4f}"],
+        ["Lattice points where the triangle painted last is the nearest",
+         f"{sum(v['points'] - v['wrong'] for v in vis):,} of {sum(v['points'] for v in vis):,} ({sum(v['overlapping'] for v in vis):,} with surfaces overlapping)"],
+        ["Triangle fills against the palette at their mean value (largest channel difference)",
+         f"{sum(f['triangles'] for f in checked):,} triangles, {max(f['fill_max_channel_difference'] for f in checked)}"],
+        ["PNG pixels inside the top triangle (largest channel difference)",
+         f"{sum(f['png']['samples'] for f in checked):,} samples, {max(f['png']['max_channel_difference'] for f in checked)}"],
+        ["Hole cells recorded as the oracle finds them", f"{sum(f['holes']['expected_hole_cells'] == f['holes']['recorded_hole_cells'] for f in checked)} / {len(checked)}"],
+        ["Renders the same bytes twice (SVG and PNG)",
+         f"{sum(r['identical_on_rerun'] for f in figs for r in f['renders'].values())} / {2 * len(figs)}"],
+        ["Refusals named", f"{count(report['refusals'], 'refused_by_name')} / {len(report['refusals'])}"],
+        ["MANTRA revision", describe(report)],
+    ]
+    return table(["", ""], ["---", "---"], rows)
+
+
+def fixtures_block(report):
+    rows = [[f"`{f['name']}`", f["description"], str(f["samples"]), ", ".join(f"`{v}`" for v in f["views"])]
+            for f in report["fixtures"]]
+    return table(["Fixture", "What it states", "Samples", "Scenes"], ["---", "---", "---:", "---"], rows)
+
+
+def figures_block(report):
+    rows = []
+    for f in all_checked(report):
+        r, c, v = f["record"], f["clipping"], f["visibility"]
+        rows.append([
+            f"`{f['id']}`", f["projection"], f"{r['grid'][0]} x {r['grid'][1]}", str(r["cells"]),
+            f"{r['hole_cells']} / {f['holes']['expected_hole_cells']}",
+            f"{c['recorded']['cut']}, {c['recorded']['outside']} / {c['oracle']['cut']}, {c['oracle']['outside']}",
+            str(r["triangles_drawn"]), f"{f.get('projection_residual_px', 0):.4f}",
+            f"{v['points'] - v['wrong']} / {v['points']} ({v['overlapping']})",
+            str(f["fill_max_channel_difference"]), f"{f['png']['samples']} (max {f['png']['max_channel_difference']})",
+        ])
+    return table(["Scene", "Projection", "Grid", "Cells", "Holes (drawn / oracle)", "Cut, dropped (drawn / oracle)",
+                  "Triangles", "Projection residual (px)", "Nearest painted last (overlapping)", "Fill difference",
+                  "PNG samples"],
+                 ["---", "---", "---", "---:", "---", "---", "---:", "---:", "---", "---:", "---"], rows)
+
+
+def real_block(report):
+    real = report["real"]
+    o, d, t = real["objective"], real["decision"], real["top_down"]
+    rows = [
+        ["The frozen exploration against a run of its request now",
+         f"{real['frozen_bundle']['points']} points, largest relative difference {real['frozen_bundle']['largest_relative_difference_from_a_run_now']:.1e}"],
+        ["The exploration's surface",
+         f"`{o['quantity']}` over a {o['record']['grid'][0]} x {o['record']['grid'][1]} grid; heights are the point table's values: {'yes' if o['values_are_the_point_table'] else 'NO'}; sources {', '.join(f'`{s}`' for s in o['sources'])}"],
+        ["The same figure from above (`--view top-down`)",
+         f"a bilinear field: {'yes' if t['field'] else 'NO'}; no scene record: {'yes' if t['no_scene_record'] else 'NO'}"],
+        ["The decision report's declared grid",
+         f"{', '.join(f'`{a}` ({n})' for a, n in d['grid'])}, `{d['order']}`; {d['candidates']} candidates, {d['mismatches']} not at their coordinates or criterion"],
+    ]
+    return table(["Artifact", "What the run holds"], ["---", "---"], rows)
+
+
+def refusals_block(report):
+    rows = [[f"`{r['id']}`", f"`{r['expected']}`", r["refusal"]] for r in report["refusals"]]
+    return table(["Request", "Must name", "Refusal"], ["---", "---", "---"], rows)
+
+
+def gallery_block(report):
+    lines = []
+    for name in report["gallery"]:
+        lines += [f"**`{name}`**", "", f"![{name}](assets/{name.replace('.', '_')}.png)", ""]
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("root", nargs="?", default=".")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    layer = Path(args.root) / "validation" / "surfaces"
+    report = json.loads((layer / "reports" / "surfaces.json").read_text())
+    blocks = {"summary": summary_block(report), "fixtures": fixtures_block(report), "figures": figures_block(report),
+              "real": real_block(report), "refusals": refusals_block(report), "gallery": gallery_block(report)}
+    if args.check:
+        check_readme_blocks(layer, "full", blocks, TITLE, "surfaces-evidence", "render_surfaces.py")
+    else:
+        splice_readme_blocks(layer, "full", blocks, TITLE, "surfaces-evidence")
+
+
+if __name__ == "__main__":
+    main()

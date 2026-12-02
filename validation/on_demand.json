@@ -136,6 +136,9 @@
   "vectors-evidence": {
    "class": "core"
   },
+  "surfaces-evidence": {
+   "class": "core"
+  },
   "covariance-replication": {
    "class": "core"
   },

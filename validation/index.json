@@ -1056,6 +1056,12 @@
     "runs": "`just structured-optimizers`"
   },
   {
+    "dir": "surfaces",
+    "evidence": "Surfaces in a 3-D scene (issue #361): every scene of analytical fixtures (a tilted plane, a paraboloid bowl from three cameras, a folded saddle from every quadrant of azimuth and two perspective distances, a spherical cap whose rim is out of bounds seen from above and below, a bowl cut by declared limits, log, reversed, nonuniform and extreme-unit axes, failed, missing and excluded samples) held to an independent NumPy oracle: every vertex on one projection of the data within 0.01 px, the triangle painted last the nearest at every lattice point (orthographic and perspective), each fill the palette at its mean value and the PNG the same colour, holes and cut or dropped triangles as the oracle finds them, order-invariant and byte-identical renders, refusals named; a real held-at-anchor LaplaceContinuous exploration over a 15 x 15 grid and a decision report's declared dose x interval grid drawn the same way, and the top-down view.",
+    "tier": "every commit",
+    "runs": "`just validation` (`python3 validation/scripts/surfaces_evidence.py .`, `verify_surfaces.py`); alone, `just surfaces-evidence`; tests in `crates/mantra-plot-spec/tests/scene.rs`, `crates/mantra-plot-render/tests/surface.rs`, `crates/mantra-plot/tests/surface.rs`, `crates/mantra-design/tests/declared_grid.rs`"
+  },
+  {
     "dir": "tbs_likelihoods",
     "evidence": "Transform-both-sides (`transform_both_sides` kind, issue #188): `box_cox`, `tukey_gh` and `heavy_tail_t_dist` forward transforms on observation and prediction with any normal-family error, NLL and composed Fisher weight against an independent reference over a grid, every transform's Jacobian against finite differences; desugars into a `custom` likelihood at compile time; a CLI smoke fixture.",
     "tier": "every commit",

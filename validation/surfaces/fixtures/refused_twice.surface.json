@@ -1,0 +1,89 @@
+{
+ "name": "refused_twice",
+ "title": "twice",
+ "quantity": "q",
+ "objective": null,
+ "description": "an id supplied twice",
+ "x": {
+  "label": "x",
+  "transform": "linear",
+  "reverse": false
+ },
+ "y": {
+  "label": "y",
+  "transform": "linear",
+  "reverse": false
+ },
+ "z": {
+  "label": "z",
+  "transform": "linear",
+  "reverse": false
+ },
+ "samples": [
+  {
+   "id": "p00_00",
+   "x": 0.0,
+   "y": 0.0,
+   "z": 0.0
+  },
+  {
+   "id": "p00_01",
+   "x": 0.5,
+   "y": 0.0,
+   "z": 0.5
+  },
+  {
+   "id": "p00_02",
+   "x": 1.0,
+   "y": 0.0,
+   "z": 1.0
+  },
+  {
+   "id": "p00_00",
+   "x": 0.0,
+   "y": 0.5,
+   "z": 0.5
+  },
+  {
+   "id": "p01_01",
+   "x": 0.5,
+   "y": 0.5,
+   "z": 1.0
+  },
+  {
+   "id": "p01_02",
+   "x": 1.0,
+   "y": 0.5,
+   "z": 1.5
+  },
+  {
+   "id": "p02_00",
+   "x": 0.0,
+   "y": 1.0,
+   "z": 1.0
+  },
+  {
+   "id": "p02_01",
+   "x": 0.5,
+   "y": 1.0,
+   "z": 1.5
+  },
+  {
+   "id": "p02_02",
+   "x": 1.0,
+   "y": 1.0,
+   "z": 2.0
+  }
+ ],
+ "views": [
+  {
+   "id": "refused.duplicate",
+   "camera": {
+    "azimuth_deg": -60,
+    "elevation_deg": 30,
+    "roll_deg": 0.0
+   },
+   "expect_refusal": "is supplied twice"
+  }
+ ]
+}

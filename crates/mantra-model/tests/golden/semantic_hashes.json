@@ -514,6 +514,7 @@
   "validation/saddle_reset/fixtures/ode_truth.model.json": "1035257734d1e074edba6def97f556f68e65253f80bc6877c48c13f046016544",
   "validation/saddle_reset/fixtures/s3_tied_start.model.json": "52c5db1e2238d7d27a6efd43d908ec219df602bb86cc0de567c849ee41209f49",
   "validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.model.json": "147db681d496bec0f5aa81a2a3d72650b82adac3624fb96844a40a064afb2c25",
+  "validation/surfaces/fixtures/simple.model.json": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
   "validation/tbs_likelihoods/fixtures/one_compartment_tbs_box_cox.model.json": "1a3f6ccc1f4c434dd85af1b573faed493a039e86d9dceb7e0b2ef1cface510af",
   "validation/transit_absorption/fixtures/transit_population_control.model.json": "be19eeadf462cbe42784ce9e9f093fa9bbbfcae29f815f0816f95a20885ed98a",
   "validation/transit_absorption/fixtures/transit_population_initial.model.json": "0d7677f03a9a8d5df9f15f2b7e86bed779cb8ff755518d9e249792e39f3b1e27",

@@ -1,0 +1,90 @@
+{
+  "schema_version": "mantra.decision-request/v1alpha1",
+  "decisions": [
+    {
+      "id": "dose",
+      "kind": "event_amount",
+      "selector": {
+        "kind": "dose_tag",
+        "tag": "GROUP",
+        "level": "LIGHT"
+      },
+      "domain": {
+        "kind": "discrete",
+        "values": [
+          25.0,
+          50.0,
+          100.0
+        ]
+      },
+      "unit": "mg"
+    },
+    {
+      "id": "interval",
+      "kind": "dose_interval",
+      "selector": {
+        "kind": "dose_tag",
+        "tag": "GROUP",
+        "level": "LIGHT"
+      },
+      "domain": {
+        "kind": "discrete",
+        "values": [
+          6.0,
+          8.0,
+          12.0
+        ]
+      },
+      "unit": "h"
+    },
+    {
+      "id": "heavy",
+      "kind": "event_amount",
+      "selector": {
+        "kind": "dose_tag",
+        "tag": "GROUP",
+        "level": "HEAVY"
+      },
+      "domain": {
+        "kind": "discrete",
+        "values": [
+          50.0,
+          200.0
+        ]
+      },
+      "unit": "mg"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "auc",
+      "role": "objective",
+      "statistic": {
+        "kind": "target_loss",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 24.0
+            },
+            "event_side": "after"
+          },
+          "metric": {
+            "kind": "integral"
+          }
+        },
+        "error": "log_ratio",
+        "target": 12.0,
+        "reduction": "rmse"
+      }
+    }
+  ],
+  "strategy": {
+    "kind": "enumerate",
+    "declare_grid": true
+  }
+}

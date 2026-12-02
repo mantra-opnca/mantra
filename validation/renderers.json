@@ -1189,6 +1189,12 @@
   "needs": []
  },
  {
+  "script": "render_surfaces.py",
+  "args": [],
+  "write": true,
+  "needs": []
+ },
+ {
   "script": "render_pmx_coveval.py",
   "write": true,
   "needs": [

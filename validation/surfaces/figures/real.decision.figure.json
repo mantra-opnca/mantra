@@ -1,0 +1,210 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Criterion auc over dose and interval",
+  "analysis": "surface",
+  "tables": [
+    {
+      "id": "samples",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "candidate 1",
+              "candidate 7",
+              "candidate 13",
+              "candidate 3",
+              "candidate 9",
+              "candidate 15",
+              "candidate 5",
+              "candidate 11",
+              "candidate 17"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              25.0,
+              50.0,
+              100.0,
+              25.0,
+              50.0,
+              100.0,
+              25.0,
+              50.0,
+              100.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              6.0,
+              6.0,
+              6.0,
+              8.0,
+              8.0,
+              8.0,
+              12.0,
+              12.0,
+              12.0
+            ]
+          }
+        },
+        {
+          "name": "z",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.8793081560285347,
+              2.1560144087294897,
+              2.4990898603093834,
+              1.878541718716931,
+              2.1549198997339225,
+              2.4977777269998933,
+              1.8746001915578956,
+              2.149351715569687,
+              2.491134827779101
+            ]
+          }
+        },
+        {
+          "name": "state",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "finite",
+              "missing",
+              "failed",
+              "excluded",
+              "out_of_bounds"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "reason",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          }
+        },
+        {
+          "name": "producer_state",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "surface",
+      "name": "auc",
+      "role": "distribution",
+      "geom": {
+        "kind": "surface"
+      },
+      "table": "samples",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "fill": "z",
+        "z": "z",
+        "id": "id"
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "dose",
+    "unit": "mg"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "interval",
+    "unit": "h"
+  },
+  "notes": [
+    "auc: 9 samples on a 3 x 3 grid (4 cells), 9 finite",
+    "criterion `auc` (objective) of the decision request f489e05ea8905515823ff843f5d332921c4afe79e42237c17b556948157ad317",
+    "held: heavy = 200"
+  ],
+  "provenance": {
+    "builder": {
+      "name": "mantra-plot::surface",
+      "version": "0.1.0"
+    },
+    "sources": [
+      {
+        "kind": "surface_exploration_report",
+        "digest": "sha256:b6f3cdd841ee62cd34d8376a7f2ba8816090419267b5a7a0f3e1681d8c8e3445"
+      }
+    ]
+  },
+  "fill": {
+    "kind": "continuous",
+    "label": "auc",
+    "palette": "sequential"
+  },
+  "z": {
+    "kind": "continuous",
+    "label": "auc"
+  },
+  "scene": {
+    "camera": {
+      "azimuth_deg": -125.0,
+      "elevation_deg": 30.0,
+      "projection": {
+        "kind": "orthographic"
+      }
+    },
+    "box_aspect": [
+      1.0,
+      1.0,
+      0.7
+    ],
+    "max_cells": 40000
+  }
+}
