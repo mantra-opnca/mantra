@@ -49,6 +49,7 @@ fn sample(id: &str, x: f64, y: f64, state: SampleState) -> SurfaceSample {
         y,
         state,
         producer_state: None,
+        frame: None,
     }
 }
 
@@ -341,6 +342,7 @@ fn a_decision_criterion_over_its_declared_grid_is_the_same_kind_of_surface() {
         "auc",
         "dose",
         "interval",
+        None,
         &[("heavy".into(), 200.0)],
     )
     .unwrap();
@@ -380,11 +382,11 @@ fn a_decision_criterion_over_its_declared_grid_is_the_same_kind_of_surface() {
     assert_eq!(rendered.scenes[0].cells, 4);
     // Every refusal names what it needs.
     let refuse = |c: &str, x: &str, y: &str, fixed: &[(String, f64)]| {
-        decision_surface(&report, c, x, y, fixed).unwrap_err()
+        decision_surface(&report, c, x, y, None, fixed).unwrap_err()
     };
     assert_eq!(
         refuse("auc", "dose", "interval", &[]),
-        "the grid's axis `heavy[0]` is neither plotted nor held: hold it at one of [50.0, 200.0]"
+        "the grid's axis `heavy[0]` is neither plotted, the frames, nor held: hold it at one of [50.0, 200.0]"
     );
     assert_eq!(
         refuse("auc", "dose", "dose", &[]),
@@ -409,7 +411,112 @@ fn a_decision_criterion_over_its_declared_grid_is_the_same_kind_of_surface() {
     let mut bare = report.clone();
     bare.grid = None;
     assert_eq!(
-        decision_surface(&bare, "auc", "dose", "interval", &[]).unwrap_err(),
+        decision_surface(&bare, "auc", "dose", "interval", None, &[]).unwrap_err(),
         "the decision report declares no grid: run the `enumerate` request with `declare_grid`"
+    );
+}
+
+#[test]
+fn a_decision_grid_s_third_axis_is_the_frames_and_each_frame_is_its_candidates() {
+    let report = decision();
+    let source = decision_surface(&report, "auc", "dose", "interval", Some("heavy"), &[]).unwrap();
+    assert_eq!(source.samples.len(), 18);
+    let axis = source.frame.as_ref().unwrap();
+    assert_eq!(axis.label, "heavy");
+    assert_eq!(axis.unit.as_deref(), Some("mg"));
+    assert_eq!(axis.frames.len(), 2);
+    let figure = surface(&source.title, &source, &SurfaceRequest::default()).unwrap();
+    assert!(
+        figure.problems(&[]).is_empty(),
+        "{:?}",
+        figure.problems(&[])
+    );
+    assert_eq!(figure.frame_ids(), ["frame 0", "frame 1"]);
+    // Each frame is the candidates at that value of `heavy`, nothing else.
+    let grid = report.grid.as_ref().unwrap();
+    for (k, id) in figure.frame_ids().iter().enumerate() {
+        let frame = figure.select_frame(id).unwrap();
+        let table = frame.table("samples").unwrap();
+        let ids = table.column("id").unwrap();
+        assert_eq!(table.rows(), 9);
+        for r in 0..9 {
+            let index: usize = ids
+                .values
+                .text_at(r)
+                .unwrap()
+                .trim_start_matches("candidate ")
+                .parse()
+                .unwrap();
+            assert_eq!(grid.coordinates(index)[2], k);
+        }
+        assert_eq!(
+            frame.notes[0],
+            format!("heavy = {} mg ({} of 2)", grid.axes[2].values[k], k + 1)
+        );
+    }
+    let refuse = |frame: &str, fixed: &[(String, f64)]| {
+        decision_surface(&report, "auc", "dose", "interval", Some(frame), fixed).unwrap_err()
+    };
+    assert_eq!(
+        refuse("dose", &[]),
+        "`dose` is a plotted axis; the frames step another"
+    );
+    assert_eq!(
+        refuse("heavy", &[("heavy".into(), 50.0)]),
+        "`heavy` is the frame axis; it is not held"
+    );
+}
+
+#[test]
+fn an_exploration_s_frame_coordinate_is_the_figure_s_frame_axis() {
+    let (mut report, base) = exploration();
+    report.design = "tensor_grid:3_per_axis_by_2_frames".into();
+    report.frame_axis = Some(
+        serde_json::from_value(json!({
+            "coordinate": "log_KA", "coordinate_index": 2, "chart": "log_positive",
+            "anchor_value": 0.0, "min": -0.5, "max": 0.5, "values": [0.5, -0.5]
+        }))
+        .unwrap(),
+    );
+    let mut points = Vec::new();
+    for k in 0..2 {
+        for p in &base {
+            let mut p = p.clone();
+            p.point_id += 9 * k;
+            p.frame_index = Some(k);
+            p.value = p.value.map(|v| v + k as f64);
+            points.push(p);
+        }
+    }
+    let source = exploration_surface(&report, &points).unwrap();
+    let axis = source.frame.as_ref().unwrap();
+    assert_eq!(axis.label, "log_KA (log_positive)");
+    assert_eq!(axis.frames.len(), 2);
+    let figure = surface(&source.title, &source, &SurfaceRequest::default()).unwrap();
+    assert!(
+        figure.problems(&[]).is_empty(),
+        "{:?}",
+        figure.problems(&[])
+    );
+    // The second frame is its own nine points, the failed centre a hole there too, on the
+    // domain of both.
+    let second = figure.select_frame("frame 1").unwrap();
+    let table = second.table("samples").unwrap();
+    assert_eq!(table.rows(), 9);
+    assert_eq!(table.column("id").unwrap().values.text_at(4), Some("13"));
+    assert_eq!(table.column("z").unwrap().values.number_at(4), None);
+    assert_eq!(second.notes[0], "log_KA (log_positive) = -0.5 (2 of 2)");
+    assert!(matches!(
+        second.z,
+        Some(mantra_plot::Scale::Continuous {
+            limits: Some([0.25, 3.0]),
+            ..
+        })
+    ));
+    // A point that names no frame of a framed exploration is refused.
+    points[3].frame_index = None;
+    assert_eq!(
+        exploration_surface(&report, &points).unwrap_err(),
+        "point 3 names no frame of the exploration's frame axis"
     );
 }

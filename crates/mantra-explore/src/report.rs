@@ -144,6 +144,10 @@ pub struct ExplorationReport {
     /// searches (issue #283). Absent where every search converged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_evaluations: Option<mantra_information::BlockEvaluationReport>,
+    /// A tensor grid's frame coordinate (issue #361): held at each of its `values` in turn, the
+    /// grid over `axes` repeated per value. Absent without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_axis: Option<ResolvedAxis>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -232,6 +236,9 @@ pub struct PointRecord {
     pub point_id: usize,
     /// Tensor-grid design only; empty for a Sobol' design.
     pub grid_index: Vec<usize>,
+    /// The index of the point's value of the report's frame axis (issue #361); absent without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_index: Option<usize>,
     /// Sobol' design only: which independent scramble, and the index within it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replicate: Option<usize>,

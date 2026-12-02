@@ -1213,6 +1213,17 @@
       },
       "type": "array"
     },
+    "frame_axis": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResolvedAxis"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A tensor grid's frame coordinate (issue #361): held at each of its `values` in turn, the\ngrid over `axes` repeated per value. Absent without one."
+    },
     "lineage": {
       "$ref": "#/$defs/Lineage"
     },

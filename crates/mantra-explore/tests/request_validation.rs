@@ -236,6 +236,7 @@ fn exploration(axes: Vec<AxisSpec>, nuisance: NuisanceTreatment) -> ExplorationR
         design: DesignSpec::TensorGrid {
             points_per_axis: 3,
             max_candidates: 1000,
+            frame: None,
         },
         summaries: vec![],
     }

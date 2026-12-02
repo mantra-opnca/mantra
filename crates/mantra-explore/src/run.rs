@@ -470,10 +470,18 @@ pub fn explore_surface_with(
     request.validate()?;
     let (grid_points, design_label) = match request.design {
         DesignSpec::TensorGrid {
-            points_per_axis, ..
+            points_per_axis,
+            ref frame,
+            ..
         } => (
             Some(points_per_axis),
-            format!("tensor_grid:{points_per_axis}_per_axis"),
+            match frame {
+                None => format!("tensor_grid:{points_per_axis}_per_axis"),
+                Some(f) => format!(
+                    "tensor_grid:{points_per_axis}_per_axis_by_{}_frames",
+                    f.values.len()
+                ),
+            },
         ),
         DesignSpec::ScrambledSobol {
             log2_points,
@@ -543,6 +551,44 @@ pub fn explore_surface_with(
             values,
         });
     }
+    // A frame coordinate (issue #361) is planned and held as the slowest axis, so every rule for a
+    // scanned coordinate holds it; it is split back out of the points before they are written.
+    let framed = match &request.design {
+        DesignSpec::TensorGrid {
+            frame: Some(frame), ..
+        } => {
+            let index = ctx
+                .coordinate_labels
+                .iter()
+                .position(|l| l == &frame.coordinate)
+                .ok_or_else(|| {
+                    format!(
+                        "frame coordinate {:?} is not a model chart coordinate; available: {:?}",
+                        frame.coordinate, ctx.coordinate_labels
+                    )
+                })?;
+            let (lo, hi) = frame
+                .values
+                .iter()
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| {
+                    (a.min(*v), b.max(*v))
+                });
+            axes.insert(
+                0,
+                ResolvedAxis {
+                    coordinate: frame.coordinate.clone(),
+                    coordinate_index: index,
+                    chart: ctx.charts[index].clone(),
+                    anchor_value: ctx.anchor[index],
+                    min: lo,
+                    max: hi,
+                    values: frame.values.clone(),
+                },
+            );
+            true
+        }
+        _ => false,
+    };
     for (i, a) in axes.iter().enumerate() {
         if axes[..i]
             .iter()
@@ -685,18 +731,18 @@ pub fn explore_surface_with(
     // The design as a list of stable, independently regenerable points.
     let mut radial_plan: Option<crate::radial::RadialPlan> = None;
     let planned: Vec<Planned> = match request.design {
-        DesignSpec::TensorGrid {
-            points_per_axis, ..
-        } => {
-            let total = points_per_axis.pow(axes.len() as u32);
+        DesignSpec::TensorGrid { .. } => {
+            let total: usize = axes.iter().map(|a| a.values.len()).product();
             (0..total)
                 .map(|point_id| {
-                    // Row-major, last axis fastest: a stable id -> grid index map.
+                    // Row-major, last axis fastest: a stable id -> grid index map (a frame
+                    // coordinate, first, slowest).
                     let mut rem = point_id;
                     let mut grid_index = vec![0; axes.len()];
                     for a in (0..axes.len()).rev() {
-                        grid_index[a] = rem % points_per_axis;
-                        rem /= points_per_axis;
+                        let radix = axes[a].values.len();
+                        grid_index[a] = rem % radix;
+                        rem /= radix;
                     }
                     let axis_values = grid_index
                         .iter()
@@ -877,11 +923,18 @@ pub fn explore_surface_with(
                 record.point_id
             )
         })?;
-        let same = plan.axis_values.len() == record.axis_values.len()
+        // A written point carries its frame as an index, the planned one as a leading value.
+        let written: Vec<f64> = match (framed, record.frame_index) {
+            (true, Some(k)) => std::iter::once(axes[0].values.get(k).copied().unwrap_or(f64::NAN))
+                .chain(record.axis_values.iter().copied())
+                .collect(),
+            _ => record.axis_values.clone(),
+        };
+        let same = plan.axis_values.len() == written.len()
             && plan
                 .axis_values
                 .iter()
-                .zip(&record.axis_values)
+                .zip(&written)
                 .all(|(a, b)| a.to_bits() == b.to_bits());
         if !same || checkpoint.insert(record.point_id, record).is_some() {
             return Err(format!(
@@ -899,6 +952,7 @@ pub fn explore_surface_with(
                     PointRecord {
                         point_id: plan.point_id,
                         grid_index: plan.grid_index.clone(),
+                        frame_index: None,
                         replicate: plan.replicate,
                         sequence_index: plan.sequence_index,
                         role: plan.role.clone(),
@@ -1099,6 +1153,7 @@ pub fn explore_surface_with(
                 PointRecord {
                     point_id: plan.point_id,
                     grid_index: plan.grid_index.clone(),
+                    frame_index: None,
                     replicate: plan.replicate,
                     sequence_index: plan.sequence_index,
                     role: plan.role.clone(),
@@ -1357,6 +1412,19 @@ pub fn explore_surface_with(
         }
     }
 
+    // The frame coordinate leaves the points' axes for an index of its own, and the report's axes
+    // for `frame_axis`.
+    let mut points = points;
+    let frame_axis = if framed {
+        // A point resumed from a checkpoint was written split already.
+        for point in points.iter_mut().filter(|p| p.frame_index.is_none()) {
+            point.frame_index = Some(point.grid_index.remove(0));
+            point.axis_values.remove(0);
+        }
+        Some(axes.remove(0))
+    } else {
+        None
+    };
     let ndjson = point_table_ndjson(&header, &points)?;
     let report = ExplorationReport {
         schema_version: SURFACE_EXPLORATION_REPORT_SCHEMA.into(),
@@ -1400,6 +1468,7 @@ pub fn explore_surface_with(
             sha256: format!("{:x}", Sha256::digest(ndjson.as_bytes())),
         },
         block_evaluations,
+        frame_axis,
     };
     Ok(Exploration {
         report,

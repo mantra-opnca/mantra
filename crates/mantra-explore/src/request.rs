@@ -53,6 +53,16 @@ pub struct AxisSpec {
     pub range: Option<AxisRange>,
 }
 
+/// A tensor grid's frame coordinate (issue #361): a model chart coordinate that is not an axis,
+/// held at each declared chart value in turn.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FrameSpec {
+    pub coordinate: String,
+    /// Distinct finite chart values, in the order the frames are drawn.
+    pub values: Vec<f64>,
+}
+
 /// Ranges are declared in the axis's *chart* coordinates: the chart is the model's own declared
 /// domain chart (log for positive, identity for real, ...), never an implicit natural-scale grid.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -257,6 +267,10 @@ pub enum DesignSpec {
         points_per_axis: usize,
         #[serde(default = "default_max_candidates")]
         max_candidates: usize,
+        /// The grid repeated over one more coordinate held at each of declared values (issue
+        /// #361): a frame axis, slowest in the point order, never a scanned axis of the surface.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        frame: Option<FrameSpec>,
     },
     /// Owen-scrambled Sobol' points over the axes' chart box: `2^log2_points` points per
     /// replicate (a power of two, so the net property holds), `replicates` independent scrambles
@@ -592,16 +606,52 @@ impl ExplorationRequest {
             DesignSpec::TensorGrid {
                 points_per_axis,
                 max_candidates,
+                ref frame,
             } => {
                 if points_per_axis < 2 {
                     return Err("points_per_axis must be at least 2".into());
                 }
-                let total = points_per_axis.checked_pow(self.axes.len() as u32);
+                let frames = frame.as_ref().map_or(1, |f| f.values.len());
+                let total = points_per_axis
+                    .checked_pow(self.axes.len() as u32)
+                    .and_then(|n| n.checked_mul(frames));
                 if total.is_none_or(|n| n > max_candidates) {
+                    let by = match frame {
+                        Some(_) => format!(" x {frames} frames"),
+                        None => String::new(),
+                    };
                     return Err(format!(
-                        "tensor grid of {points_per_axis}^{} points exceeds max_candidates = {max_candidates}",
+                        "tensor grid of {points_per_axis}^{} points{by} exceeds max_candidates = {max_candidates}",
                         self.axes.len()
                     ));
+                }
+                if let Some(frame) = frame {
+                    if frame.values.is_empty() {
+                        return Err("a frame coordinate declares at least one value".into());
+                    }
+                    if frame.values.iter().any(|v| !v.is_finite()) {
+                        return Err("a frame coordinate's values are finite".into());
+                    }
+                    let mut seen: Vec<u64> = frame.values.iter().map(|v| v.to_bits()).collect();
+                    seen.sort_unstable();
+                    seen.dedup();
+                    if seen.len() != frame.values.len() {
+                        return Err(
+                            "a frame coordinate's values are distinct: a frame is never ambiguous"
+                                .into(),
+                        );
+                    }
+                    if self.axes.iter().any(|a| a.coordinate == frame.coordinate) {
+                        return Err(format!(
+                            "the frame coordinate {:?} is a scanned axis; a frame steps another coordinate",
+                            frame.coordinate
+                        ));
+                    }
+                    if !self.summaries.is_empty() {
+                        return Err(
+                            "a frame axis repeats the grid for drawing; its summaries are not defined over frames: request none".into(),
+                        );
+                    }
                 }
             }
             DesignSpec::SaltelliSobol {

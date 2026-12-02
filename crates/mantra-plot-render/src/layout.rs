@@ -2600,14 +2600,20 @@ pub type Laid = (
     Vec<mantra_plot_spec::SceneOutcome>,
 );
 
+/// The capabilities a layout knows: its own and the drawers'.
+pub(crate) fn supported_with<'a>(drawers: &'a [&'a dyn ExtensionDrawer]) -> Vec<&'a str> {
+    let mut supported: Vec<&str> = SUPPORTED_CAPABILITIES.to_vec();
+    supported.extend(drawers.iter().map(|d| d.capability()));
+    supported
+}
+
 pub fn layout(
     exact: &Figure,
     resolved: &ResolvedTheme,
     settings: &RenderSettings,
     drawers: &[&dyn ExtensionDrawer],
 ) -> Result<Laid, RenderError> {
-    let mut supported: Vec<&str> = SUPPORTED_CAPABILITIES.to_vec();
-    supported.extend(drawers.iter().map(|d| d.capability()));
+    let supported = supported_with(drawers);
     let problems = exact.problems(&supported);
     if !problems.is_empty() {
         return Err(RenderError::Invalid(

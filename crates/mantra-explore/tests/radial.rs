@@ -385,12 +385,14 @@ fn request_validation_rejects_ambiguous_radial_requests() {
     tensor.design = DesignSpec::TensorGrid {
         points_per_axis: 3,
         max_candidates: 100,
+        frame: None,
     };
     assert!(tensor.validate().unwrap_err().contains("range is required"));
     let mut no_design = base;
     no_design.design = DesignSpec::TensorGrid {
         points_per_axis: 3,
         max_candidates: 100,
+        frame: None,
     };
     no_design.axes[0].range = Some(AxisRange::ChartAbsolute {
         min: -1.0,

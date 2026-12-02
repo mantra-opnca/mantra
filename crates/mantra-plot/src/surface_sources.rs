@@ -4,7 +4,7 @@
 //! keeps every grid point with its state; none evaluates, interpolates or fills anything.
 
 use crate::surface::{SampleState, SurfaceAxes, SurfaceGridSource, SurfaceSample};
-use crate::{Scale, SourceRef};
+use crate::{Frame, FrameAxis, FrameValue, Scale, SourceRef};
 use mantra_design::{CandidateStatus, DecisionReport};
 use mantra_explore::{ExplorationReport, PointRecord, PointStatus};
 
@@ -17,6 +17,8 @@ pub struct GridSurface {
     pub source: Option<SourceRef>,
     /// The figure's title.
     pub title: String,
+    /// The frames the samples are repeated over, where the report has them.
+    pub frame: Option<FrameAxis>,
 }
 
 impl SurfaceGridSource for GridSurface {
@@ -31,6 +33,9 @@ impl SurfaceGridSource for GridSurface {
     }
     fn source(&self) -> Option<SourceRef> {
         self.source.clone()
+    }
+    fn frame(&self) -> Option<FrameAxis> {
+        self.frame.clone()
     }
 }
 
@@ -64,6 +69,25 @@ pub fn exploration_surface(
         .unwrap_or(0)
         .to_string()
         .len();
+    // A frame coordinate's values are the frames, in the report's order (issue #361).
+    let frame_id = |k: usize| format!("frame {k}");
+    let frame_axis = report.frame_axis.as_ref().map(|f| FrameAxis {
+        label: format!("{} ({})", f.coordinate, f.chart),
+        unit: None,
+        frames: f
+            .values
+            .iter()
+            .enumerate()
+            .map(|(k, v)| Frame {
+                id: frame_id(k),
+                value: FrameValue::Number { value: *v },
+                label: None,
+            })
+            .collect(),
+        poster: None,
+        domains: Default::default(),
+        playback: Default::default(),
+    });
     let mut samples = Vec::with_capacity(points.len());
     let mut flagged = [0usize; 3];
     for point in points {
@@ -108,6 +132,16 @@ pub fn exploration_surface(
             y: *y,
             state,
             producer_state: producer.map(str::to_string),
+            frame: match (&frame_axis, point.frame_index) {
+                (Some(_), Some(k)) => Some(frame_id(k)),
+                (Some(_), None) => {
+                    return Err(format!(
+                        "point {} names no frame of the exploration's frame axis",
+                        point.point_id
+                    ))
+                }
+                (None, _) => None,
+            },
         });
     }
     let mut notes = vec![
@@ -153,6 +187,7 @@ pub fn exploration_surface(
             a.coordinate,
             b.coordinate
         ),
+        frame: frame_axis,
     })
 }
 
@@ -185,19 +220,28 @@ fn axis_index(report: &DecisionReport, name: &str) -> Result<usize, String> {
         })
 }
 
-/// A criterion of a decision report over two axes of its declared grid, every other axis held at
-/// the value `fixed` names for it: a failed candidate or an unevaluable criterion is a hole with
-/// its reason, and an infeasible candidate is drawn with its value and named.
+/// A criterion of a decision report over two axes of its declared grid, a third axis the frames
+/// where `frame` names one, every other axis held at the value `fixed` names for it: a failed
+/// candidate or an unevaluable criterion is a hole with its reason, and an infeasible candidate is
+/// drawn with its value and named.
 pub fn decision_surface(
     report: &DecisionReport,
     criterion: &str,
     x: &str,
     y: &str,
+    frame: Option<&str>,
     fixed: &[(String, f64)],
 ) -> Result<GridSurface, String> {
     let (ix, iy) = (axis_index(report, x)?, axis_index(report, y)?);
     if ix == iy {
         return Err(format!("`{x}` is named for both axes"));
+    }
+    let iframe = frame.map(|f| axis_index(report, f)).transpose()?;
+    if iframe.is_some_and(|k| k == ix || k == iy) {
+        return Err(format!(
+            "`{}` is a plotted axis; the frames step another",
+            frame.unwrap_or_default()
+        ));
     }
     let grid = report.grid.as_ref().expect("checked by axis_index");
     let mut held = vec![None; grid.axes.len()];
@@ -205,6 +249,9 @@ pub fn decision_surface(
         let k = axis_index(report, name)?;
         if k == ix || k == iy {
             return Err(format!("`{name}` is a plotted axis; it is not held"));
+        }
+        if Some(k) == iframe {
+            return Err(format!("`{name}` is the frame axis; it is not held"));
         }
         let position = grid.axes[k]
             .values
@@ -219,9 +266,9 @@ pub fn decision_surface(
         held[k] = Some(position);
     }
     for (k, axis) in grid.axes.iter().enumerate() {
-        if k != ix && k != iy && held[k].is_none() {
+        if k != ix && k != iy && Some(k) != iframe && held[k].is_none() {
             return Err(format!(
-                "the grid's axis `{}[{}]` is neither plotted nor held: hold it at one of {:?}",
+                "the grid's axis `{}[{}]` is neither plotted, the frames, nor held: hold it at one of {:?}",
                 axis.decision, axis.slot, axis.values
             ));
         }
@@ -279,6 +326,7 @@ pub fn decision_surface(
             y: grid.axes[iy].values[at[iy]],
             state,
             producer_state: producer,
+            frame: iframe.map(|k| format!("frame {}", at[k])),
         });
     }
     let label = |k: usize| {
@@ -332,5 +380,25 @@ pub fn decision_surface(
             "Criterion {criterion} over {} and {}",
             grid.axes[ix].decision, grid.axes[iy].decision
         ),
+        frame: iframe.map(|k| {
+            let axis = &grid.axes[k];
+            FrameAxis {
+                label: axis.decision.clone(),
+                unit: axis.unit.clone(),
+                frames: axis
+                    .values
+                    .iter()
+                    .enumerate()
+                    .map(|(n, v)| Frame {
+                        id: format!("frame {n}"),
+                        value: FrameValue::Number { value: *v },
+                        label: None,
+                    })
+                    .collect(),
+                poster: None,
+                domains: Default::default(),
+                playback: Default::default(),
+            }
+        }),
     })
 }

@@ -885,7 +885,7 @@ fn an_exploration_s_objective_and_a_decision_criterion_are_drawn_as_surfaces() {
         (vec!["--criterion", "auc"], "give --criterion, --x and --y"),
         (
             vec!["--criterion", "auc", "--x", "dose", "--y", "interval"],
-            "the grid's axis `heavy[0]` is neither plotted nor held",
+            "the grid's axis `heavy[0]` is neither plotted, the frames, nor held",
         ),
         (
             vec![
@@ -906,5 +906,122 @@ fn an_exploration_s_objective_and_a_decision_criterion_are_drawn_as_surfaces() {
         let error = refused(&all);
         assert!(error.contains(expected), "{expected}: {error}");
     }
+    // The held axis as the frames instead (issue #361): every frame on the union of the domains,
+    // drawn alone or in order, each the frame inside the sequence.
+    let framed = ok(&[
+        "plot",
+        "surface",
+        &report,
+        "--criterion",
+        "auc",
+        "--x",
+        "dose",
+        "--y",
+        "interval",
+        "--frame-axis",
+        "heavy",
+        "--poster",
+        "frame 1",
+        "--interval-ms",
+        "500",
+        "--repeat",
+    ]);
+    assert_eq!(framed["frame"]["label"], "heavy");
+    assert_eq!(framed["frame"]["poster"], "frame 1");
+    assert_eq!(framed["frame"]["playback"]["interval_ms"], 500);
+    assert_eq!(numbers(&framed, "samples", "x").len(), 18);
+    let spec = dir.join("framed.figure.json");
+    fs::write(&spec, serde_json::to_vec(&framed).unwrap()).unwrap();
+    let spec = spec.display().to_string();
+    let poster = ok(&[
+        "plot",
+        "render",
+        &spec,
+        "--format",
+        "svg",
+        "--output",
+        &dir.join("poster.svg").display().to_string(),
+    ]);
+    assert_eq!(poster["frame"], "frame 1");
+    assert_eq!(poster["frames"].as_array().unwrap().len(), 2);
+    let first = ok(&[
+        "plot",
+        "render",
+        &spec,
+        "--format",
+        "svg",
+        "--frame",
+        "frame 0",
+        "--output",
+        &dir.join("first.svg").display().to_string(),
+    ]);
+    assert_eq!(first["frame"], "frame 0");
+    assert_eq!(first["frames"][0]["digest"], poster["frames"][0]["digest"]);
+    let frames_dir = dir.join("frames");
+    let records = ok(&[
+        "plot",
+        "frames",
+        &spec,
+        "--format",
+        "svg",
+        "--output-dir",
+        &frames_dir.display().to_string(),
+    ]);
+    assert_eq!(records.as_array().unwrap().len(), 2);
+    assert_eq!(
+        fs::read(frames_dir.join("1.svg")).unwrap(),
+        fs::read(dir.join("first.svg")).unwrap()
+    );
+    assert_eq!(
+        fs::read(frames_dir.join("2.svg")).unwrap(),
+        fs::read(dir.join("poster.svg")).unwrap()
+    );
+    for (args, expected) in [
+        (
+            vec![
+                "plot",
+                "surface",
+                &report,
+                "--criterion",
+                "auc",
+                "--x",
+                "dose",
+                "--y",
+                "interval",
+                "--frame-axis",
+                "dose",
+            ],
+            "`dose` is a plotted axis; the frames step another",
+        ),
+        (
+            vec!["plot", "surface", &bundle, "--frame-axis", "heavy"],
+            "--frame-axis",
+        ),
+        (
+            vec!["plot", "surface", &bundle, "--repeat"],
+            "this surface has none",
+        ),
+        (
+            vec![
+                "plot", "render", &spec, "--format", "svg", "--frame", "frame 7", "--output",
+                "x.svg",
+            ],
+            "the figure has no frame `frame 7` (it has frame 0, frame 1)",
+        ),
+    ] {
+        let error = refused(&args);
+        assert!(error.contains(expected), "{expected}: {error}");
+    }
+    let objective = dir.join("objective.figure.json").display().to_string();
+    let error = refused(&[
+        "plot",
+        "frames",
+        &objective,
+        "--format",
+        "svg",
+        "--output-dir",
+        &frames_dir.display().to_string(),
+    ]);
+    assert!(error.contains("has no frame axis"), "{error}");
     let _ = fs::remove_dir_all(dir);
 }

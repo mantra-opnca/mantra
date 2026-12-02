@@ -133,6 +133,7 @@ fn projection_requests_are_validated() {
     let grid = DesignSpec::TensorGrid {
         points_per_axis: 3,
         max_candidates: 100,
+        frame: None,
     };
     request(5, grid.clone()).validate().unwrap();
     assert!(request(0, grid.clone()).validate().is_err());

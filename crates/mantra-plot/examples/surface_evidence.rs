@@ -12,7 +12,9 @@
 use mantra_plot::surface::{
     surface, SampleState, SurfaceAxes, SurfaceGridSource, SurfaceRequest, SurfaceSample,
 };
-use mantra_plot::{Camera, PaletteKind, Projection, Scale, Scene3d, Transform};
+use mantra_plot::{
+    Camera, FrameAxis, FrameDomains, PaletteKind, Playback, Projection, Scale, Scene3d, Transform,
+};
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -37,6 +39,7 @@ fn scale(spec: &Value) -> Scale {
 struct Fixture {
     axes: SurfaceAxes,
     samples: Vec<SurfaceSample>,
+    frame: Option<FrameAxis>,
 }
 
 impl SurfaceGridSource for Fixture {
@@ -45,6 +48,9 @@ impl SurfaceGridSource for Fixture {
     }
     fn samples(&self) -> Vec<SurfaceSample> {
         self.samples.clone()
+    }
+    fn frame(&self) -> Option<FrameAxis> {
+        self.frame.clone()
     }
 }
 
@@ -68,6 +74,7 @@ fn samples(fixture: &Value) -> Vec<SurfaceSample> {
                     other => panic!("unknown state {other}"),
                 },
                 producer_state: s["producer_state"].as_str().map(str::to_string),
+                frame: s["frame"].as_str().map(str::to_string),
             }
         })
         .collect()
@@ -105,6 +112,12 @@ fn request(view: &Value) -> SurfaceRequest {
             .as_array()
             .map(|l| [l[0].as_f64().unwrap(), l[1].as_f64().unwrap()]),
         midpoint: view["midpoint"].as_f64(),
+        poster: view["poster"].as_str().map(str::to_string),
+        domains: view
+            .get("domains")
+            .map(|d| serde_json::from_value::<FrameDomains>(d.clone()).expect("domains"))
+            .unwrap_or_default(),
+        playback: Playback::default(),
     }
 }
 
@@ -145,6 +158,9 @@ fn main() {
                     &Fixture {
                         axes: axes.clone(),
                         samples: s.to_vec(),
+                        frame: fixture
+                            .get("frame_axis")
+                            .map(|a| serde_json::from_value(a.clone()).expect("frame axis")),
                     },
                     &request(view),
                 )

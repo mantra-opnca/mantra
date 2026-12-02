@@ -600,3 +600,111 @@ fn the_top_down_view_and_the_png_are_the_same_figure_and_bytes_repeat() {
         .to_string()
         .contains("the top-down view is of a figure with a 3-D scene"));
 }
+
+/// Two frames of a paraboloid, the second raised by 2 and one of its vertices a hole.
+fn framed() -> Figure {
+    let xs = grid(5, -1.0, 1.0);
+    let one = figure(
+        &xs,
+        &xs,
+        |x, y| Some(x * x + y * y),
+        Scale::continuous("x"),
+        Scale::continuous("y"),
+        Scale::continuous("z"),
+        Camera::default(),
+    );
+    let two = figure(
+        &xs,
+        &xs,
+        |x, y| (x != 0.0 || y != 0.5).then_some(x * x + y * y + 2.0),
+        Scale::continuous("x"),
+        Scale::continuous("y"),
+        Scale::continuous("z"),
+        Camera::default(),
+    );
+    let column = |f: &Figure, name: &str| -> Vec<Option<f64>> {
+        let t = &f.tables[0];
+        let c = t.column(name).unwrap();
+        (0..t.rows()).map(|r| c.values.number_at(r)).collect()
+    };
+    let joined = |name: &str| [column(&one, name), column(&two, name)].concat();
+    let mut figure = one.clone();
+    figure.tables[0] = DataTable::new("g")
+        .with(Column::finite("x", joined("x").into_iter().flatten()))
+        .with(Column::finite("y", joined("y").into_iter().flatten()))
+        .with(Column::number("z", joined("z")))
+        .with(Column::text(
+            "frame",
+            ColumnRole::Value,
+            (0..50)
+                .map(|r| Some(if r < 25 { "low" } else { "high" }.to_string()))
+                .collect(),
+        ));
+    figure.layers[0].mapping.frame = Some("frame".into());
+    figure.frame = Some(FrameAxis {
+        label: "offset".into(),
+        unit: None,
+        frames: [("low", 0.0), ("high", 2.0)]
+            .map(|(id, value)| Frame {
+                id: id.into(),
+                value: FrameValue::Number { value },
+                label: None,
+            })
+            .to_vec(),
+        poster: None,
+        domains: FrameDomains::default(),
+        playback: Playback::default(),
+    });
+    figure
+}
+
+#[test]
+fn a_frame_drawn_alone_is_the_frame_inside_the_sequence_and_the_poster_is_the_default() {
+    let figure = framed();
+    let at = |frame: Option<&str>| {
+        render_svg(
+            &figure,
+            &light(),
+            &RenderSettings {
+                frame: frame.map(str::to_string),
+                ..RenderSettings::default()
+            },
+        )
+    };
+    let high = at(Some("high")).unwrap();
+    let selected = render(&figure.select_frame("high").unwrap());
+    assert_eq!(high.svg, selected.svg);
+    assert_eq!(high.frame.as_deref(), Some("high"));
+    // The digest recorded is the figure's as given, not the frame's.
+    assert_eq!(high.figure_digest, figure.digest());
+    assert!(high.svg.contains("offset = 2 (2 of 2)"));
+    // Both frames on one domain: the same axes and colour limits in each.
+    let low = at(None).unwrap();
+    assert_eq!(low.frame.as_deref(), Some("low"));
+    assert_eq!(low.svg, render(&figure.select_frame("low").unwrap()).svg);
+    let mut poster = figure.clone();
+    poster.frame.as_mut().unwrap().poster = Some("high".into());
+    let drawn = render_svg(&poster, &light(), &RenderSettings::default()).unwrap();
+    assert_eq!(drawn.frame.as_deref(), Some("high"));
+    // The hole in the second frame is counted there only.
+    assert_eq!(low.scenes[0].hole_cells, 0);
+    assert!(high.scenes[0].hole_cells > 0);
+    // A frame that is not declared, or a frame of a figure without a frame axis, is refused.
+    assert_eq!(
+        at(Some("mid")).unwrap_err().to_string(),
+        "render settings: the figure has no frame `mid` (it has low, high)"
+    );
+    let plain = render_svg(
+        &figure.select_frame("low").unwrap(),
+        &light(),
+        &RenderSettings {
+            frame: Some("low".into()),
+            ..RenderSettings::default()
+        },
+    )
+    .unwrap_err();
+    assert_eq!(
+        plain.to_string(),
+        "render settings: the frame `low` was asked for; the figure has no frame axis"
+    );
+}

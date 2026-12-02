@@ -306,6 +306,44 @@ pub enum ViewArg {
     TopDown,
 }
 
+/// How a domain is set across a frame axis's frames (issue #361).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum DomainArg {
+    /// The union over every frame: the same in every frame.
+    Global,
+    /// Each frame's own range, said on every frame.
+    PerFrame,
+}
+
+impl From<DomainArg> for plot::DomainPolicy {
+    fn from(arg: DomainArg) -> Self {
+        match arg {
+            DomainArg::Global => Self::GlobalData,
+            DomainArg::PerFrame => Self::PerFrame,
+        }
+    }
+}
+
+/// The arguments of `plot frames`.
+#[derive(Debug, Clone, clap::Args)]
+pub struct FramesArgs {
+    /// A `mantra.plot-spec` figure with a frame axis.
+    spec: PathBuf,
+    #[arg(long, value_enum)]
+    format: Format,
+    /// The directory each frame is written into, as `<position>.<format>` in declared order.
+    #[arg(long)]
+    output_dir: PathBuf,
+    #[arg(long, default_value_t = 720.0)]
+    width: f64,
+    #[arg(long, default_value_t = 480.0)]
+    height: f64,
+    #[arg(long, default_value_t = 192.0)]
+    dpi: f64,
+    #[arg(long, default_value = "light")]
+    theme: String,
+}
+
 /// The arguments of `plot surface`.
 #[derive(Debug, Clone, clap::Args)]
 pub struct SurfaceArgs {
@@ -327,6 +365,24 @@ pub struct SurfaceArgs {
     /// Hold a decision grid's other axis at one of its values: `decision=value` (repeatable).
     #[arg(long)]
     hold: Vec<String>,
+    /// A decision grid's axis drawn as the frames (a fourth coordinate) rather than held.
+    #[arg(long)]
+    frame_axis: Option<String>,
+    /// The frame a static rendering shows and a viewer opens on (default: the first).
+    #[arg(long)]
+    poster: Option<String>,
+    /// How the x, y and z domains are set across frames (default global: the union).
+    #[arg(long, value_enum, default_value_t = DomainArg::Global)]
+    axes_domain: DomainArg,
+    /// How the colour scale's domain is set across frames (default global: the union).
+    #[arg(long, value_enum, default_value_t = DomainArg::Global)]
+    color_domain: DomainArg,
+    /// Milliseconds each frame is shown while a viewer plays them.
+    #[arg(long, default_value_t = 800)]
+    interval_ms: u32,
+    /// A viewer starts again from the first frame after the last.
+    #[arg(long)]
+    repeat: bool,
     /// The camera's azimuth in degrees, from +x toward +y.
     #[arg(long, default_value_t = -60.0, allow_hyphen_values = true)]
     azimuth: f64,
@@ -827,6 +883,10 @@ pub enum PlotCommand {
     /// hole, every state is kept in the figure's table, and the camera, box and rules are declared
     /// in the figure; `plot render --view top-down` draws it from straight above.
     Surface(SurfaceArgs),
+    /// Each frame of a figure with a frame axis drawn alone, in the declared order (issue #361):
+    /// every frame with every frame's domains, so a frame written here is the frame inside the
+    /// sequence. Prints the rendering record of each.
+    Frames(FramesArgs),
     /// A local sensitivity report (`mantra explore-sensitivity`): each parameter's sensitivity of
     /// a subject's prediction against time, or a one-at-a-time tornado of a subject's derived
     /// metric; the report's statement of what every number is printed with it.
@@ -1017,6 +1077,9 @@ pub enum PlotCommand {
         /// How a figure with a 3-D scene is drawn; any other figure takes `scene`.
         #[arg(long, value_enum, default_value_t = ViewArg::Scene)]
         view: ViewArg,
+        /// The frame of a figure with a frame axis to draw (default: its poster).
+        #[arg(long)]
+        frame: Option<String>,
     },
     /// Check a figure against the specification and print what was found.
     Validate { spec: PathBuf },
@@ -1054,6 +1117,7 @@ impl PlotCommand {
             Self::Slice { .. } => "plot-slice",
             Self::Vectors(_) => "plot-vectors",
             Self::Surface(_) => "plot-surface",
+            Self::Frames(_) => "plot-frames",
             Self::Sensitivity { .. } => "plot-sensitivity",
             Self::Trajectories { .. } => "plot-trajectories",
             Self::Envelope { .. } => "plot-envelope",
@@ -1628,13 +1692,14 @@ fn surface_figure(args: SurfaceArgs) -> Result<(Figure, Option<PathBuf>)> {
                 .map_err(|_| anyhow!("--hold takes `decision=value`; `{hold}` is not that"))?;
             held.push((name.trim().to_string(), value));
         }
-        sources::decision_surface(&report, criterion, x, y, &held)
+        sources::decision_surface(&report, criterion, x, y, args.frame_axis.as_deref(), &held)
     } else {
         for (given, flag) in [
             (args.criterion.is_some(), "--criterion"),
             (args.x.is_some(), "--x"),
             (args.y.is_some(), "--y"),
             (!args.hold.is_empty(), "--hold"),
+            (args.frame_axis.is_some(), "--frame-axis"),
         ] {
             if given {
                 bail!("{flag} chooses a decision report's criterion and axes; an exploration's surface is its evaluand over its two coordinates");
@@ -1689,7 +1754,25 @@ fn surface_figure(args: SurfaceArgs) -> Result<(Figure, Option<PathBuf>)> {
             .map(|l| pair::<f64>(l, "--limits"))
             .transpose()?,
         midpoint: args.midpoint,
+        poster: args.poster.clone(),
+        domains: plot::FrameDomains {
+            axes: args.axes_domain.into(),
+            color: args.color_domain.into(),
+        },
+        playback: plot::Playback {
+            interval_ms: args.interval_ms,
+            repeat: args.repeat,
+        },
     };
+    let framed = source.frame.is_some();
+    if !framed
+        && (args.poster.is_some()
+            || args.axes_domain != DomainArg::Global
+            || args.color_domain != DomainArg::Global
+            || args.repeat)
+    {
+        bail!("--poster, --axes-domain, --color-domain and --repeat set a frame axis; this surface has none");
+    }
     let mut figure = surface(&source.title, &source, &request).map_err(anyhow::Error::msg)?;
     let problems = figure.problems(plot_render::SUPPORTED_CAPABILITIES);
     if let Some(first) = problems.first() {
@@ -1698,6 +1781,56 @@ fn surface_figure(args: SurfaceArgs) -> Result<(Figure, Option<PathBuf>)> {
     stamp_source(&mut figure, &read);
     figure.provenance.sources.extend(extra);
     Ok((figure, args.output))
+}
+
+/// Draws `figure` in `format` to `output` and returns what the rendering was.
+fn draw_to(
+    figure: &Figure,
+    resolved: &plot::theme::ResolvedTheme,
+    settings: &RenderSettings,
+    format: Format,
+    output: &Path,
+) -> Result<RenderRecord> {
+    let (bytes, rendered) = match format {
+        Format::Svg => {
+            let rendered = plot_render::render_svg(figure, resolved, settings)?;
+            (rendered.svg.clone().into_bytes(), rendered)
+        }
+        Format::Png => plot_render::render_png(figure, resolved, settings)?,
+    };
+    mantra_api::jobs::write_file_atomically(output, &bytes)
+        .with_context(|| format!("write {}", output.display()))?;
+    Ok(RenderRecord {
+        schema_version: plot::PLOT_RENDER_SCHEMA.into(),
+        format: match format {
+            Format::Svg => RenderFormat::Svg,
+            Format::Png => RenderFormat::Png,
+        },
+        output: output.display().to_string(),
+        width: settings.width,
+        height: settings.height,
+        dpi: settings.dpi,
+        byte_size: bytes.len() as u64,
+        byte_digest: plot::bytes_digest(&bytes),
+        figure_digest: rendered.figure_digest,
+        theme_name: resolved.theme.name.clone(),
+        theme_digest: resolved.digest.clone(),
+        renderer: BuilderId {
+            name: "mantra-plot-render".into(),
+            version: plot_render::VERSION.into(),
+        },
+        font: plot_render::text::FAMILY.into(),
+        rendered_notes: rendered.rendered_notes,
+        display_labels: rendered.display_labels,
+        glyphs: rendered.glyphs,
+        scenes: rendered.scenes,
+        frame: rendered.frame,
+        frames: figure
+            .frame_digests()
+            .into_iter()
+            .map(|(id, digest)| plot::FrameDigest { id, digest })
+            .collect(),
+    })
 }
 
 fn schema_of(bytes: &[u8]) -> String {
@@ -2347,6 +2480,46 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             let (figure, output) = surface_figure(args)?;
             write_figure(ctx, &figure, output.as_deref())?;
         }
+        PlotCommand::Frames(args) => {
+            let figure = read_spec(&args.spec)?;
+            if figure.frame.is_none() {
+                bail!(
+                    "{} has no frame axis: draw it with `plot render`",
+                    args.spec.display()
+                );
+            }
+            let resolved = resolve(&read_theme(&args.theme)?, &[])
+                .map_err(|problems| anyhow!("the theme is invalid: {}", problems.join("; ")))?;
+            fs::create_dir_all(&args.output_dir)
+                .with_context(|| format!("create {}", args.output_dir.display()))?;
+            let extension = match args.format {
+                Format::Svg => "svg",
+                Format::Png => "png",
+            };
+            let ids: Vec<String> = figure.frame_ids().iter().map(|s| s.to_string()).collect();
+            let width = ids.len().to_string().len();
+            let mut records = Vec::new();
+            for (k, id) in ids.iter().enumerate() {
+                let settings = RenderSettings {
+                    width: args.width,
+                    height: args.height,
+                    dpi: args.dpi,
+                    frame: Some(id.clone()),
+                    ..RenderSettings::default()
+                };
+                let output = args
+                    .output_dir
+                    .join(format!("{:0width$}.{extension}", k + 1));
+                records.push(draw_to(
+                    &figure,
+                    &resolved,
+                    &settings,
+                    args.format,
+                    &output,
+                )?);
+            }
+            ctx.write_json(&records, None)?;
+        }
         PlotCommand::Sensitivity {
             source,
             view,
@@ -2677,6 +2850,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             status,
             watermark,
             view,
+            frame,
         } => {
             let figure = read_spec(&spec)?;
             let base = read_theme(&theme)?;
@@ -2700,42 +2874,10 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                     ViewArg::Scene => plot_render::View::Scene,
                     ViewArg::TopDown => plot_render::View::TopDown,
                 },
+                frame,
                 ..RenderSettings::default()
             };
-            let (bytes, rendered) = match format {
-                Format::Svg => {
-                    let rendered = plot_render::render_svg(&figure, &resolved, &settings)?;
-                    (rendered.svg.clone().into_bytes(), rendered)
-                }
-                Format::Png => plot_render::render_png(&figure, &resolved, &settings)?,
-            };
-            mantra_api::jobs::write_file_atomically(&output, &bytes)
-                .with_context(|| format!("write {}", output.display()))?;
-            let record = RenderRecord {
-                schema_version: plot::PLOT_RENDER_SCHEMA.into(),
-                format: match format {
-                    Format::Svg => RenderFormat::Svg,
-                    Format::Png => RenderFormat::Png,
-                },
-                output: output.display().to_string(),
-                width,
-                height,
-                dpi,
-                byte_size: bytes.len() as u64,
-                byte_digest: plot::bytes_digest(&bytes),
-                figure_digest: rendered.figure_digest,
-                theme_name: resolved.theme.name.clone(),
-                theme_digest: resolved.digest.clone(),
-                renderer: BuilderId {
-                    name: "mantra-plot-render".into(),
-                    version: plot_render::VERSION.into(),
-                },
-                font: plot_render::text::FAMILY.into(),
-                rendered_notes: rendered.rendered_notes,
-                display_labels: rendered.display_labels,
-                glyphs: rendered.glyphs,
-                scenes: rendered.scenes,
-            };
+            let record = draw_to(&figure, &resolved, &settings, format, &output)?;
             ctx.write_json(&record, None)?;
         }
         PlotCommand::Validate { spec } => {

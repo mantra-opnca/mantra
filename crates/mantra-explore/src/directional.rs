@@ -277,6 +277,7 @@ pub fn directional_profile_on(
         design: DesignSpec::TensorGrid {
             points_per_axis: 2 * request.points_per_side + 1,
             max_candidates: 2 * request.points_per_side + 1,
+            frame: None,
         },
         summaries: Vec::new(),
         marginal_approximation: request.marginal_approximation,
@@ -392,6 +393,7 @@ pub fn run_directional_profile(
         design: DesignSpec::TensorGrid {
             points_per_axis: 2,
             max_candidates: 2,
+            frame: None,
         },
         summaries: Vec::new(),
         marginal_approximation: request.marginal_approximation,

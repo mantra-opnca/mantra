@@ -151,6 +151,15 @@
         "null"
       ]
     },
+    "frame_index": {
+      "description": "The index of the point's value of the report's frame axis (issue #361); absent without one.",
+      "format": "uint",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
     "gradient_failure": {
       "description": "Why the gradient is missing at an otherwise evaluated point; never silently dropped.",
       "type": [

@@ -79,6 +79,7 @@ fn request(
         design: DesignSpec::TensorGrid {
             points_per_axis: n,
             max_candidates: 1000,
+            frame: None,
         },
         summaries,
     }
@@ -254,6 +255,7 @@ fn point_table_hash_matches_the_table_and_requests_are_validated() {
     bad.design = DesignSpec::TensorGrid {
         points_per_axis: 200,
         max_candidates: 100,
+        frame: None,
     };
     bad.axes.push(bad.axes[0].clone());
     assert!(bad.validate().is_err());
@@ -1120,4 +1122,132 @@ fn confidence_set_on_a_sobol_design_is_the_fraction_of_the_box_inside_the_region
     assert!((got - expected).abs() < 0.01, "{got} vs {expected}");
     // The fraction is not trivially 0 or 1: it discriminates a wrong threshold.
     assert!(expected > 0.1 && expected < 0.9);
+}
+
+/// A two-axis grid repeated over `z` held at three values (issue #361).
+fn framed(values: Vec<f64>) -> ExplorationRequest {
+    let mut req = request(NuisanceTreatment::HeldAtAnchor, 3, vec![]);
+    req.axes.push(AxisSpec {
+        coordinate: "y".into(),
+        range: Some(AxisRange::ChartAbsolute {
+            min: -1.0,
+            max: 1.0,
+        }),
+    });
+    req.design = DesignSpec::TensorGrid {
+        points_per_axis: 3,
+        max_candidates: 1000,
+        frame: Some(FrameSpec {
+            coordinate: "z".into(),
+            values,
+        }),
+    };
+    req
+}
+
+#[test]
+fn a_frame_coordinate_repeats_the_grid_held_at_each_value_and_resumes() {
+    let values = vec![2.0, -1.0, 0.5];
+    let req = framed(values.clone());
+    let full = run_with(&req, &quad, &ExploreOptions::default()).unwrap();
+    assert_eq!(full.points.len(), 27);
+    assert_eq!(full.report.design, "tensor_grid:3_per_axis_by_3_frames");
+    assert_eq!(full.report.axes.len(), 2);
+    let frame = full.report.frame_axis.as_ref().unwrap();
+    assert_eq!((frame.coordinate.as_str(), &frame.values), ("z", &values));
+    for (k, point) in full.points.iter().enumerate() {
+        // The frame is slowest: nine points per frame, in the declared order.
+        assert_eq!(point.frame_index, Some(k / 9));
+        assert_eq!(point.axis_values.len(), 2);
+        assert_eq!(point.grid_index.len(), 2);
+        let (x, y, z) = (point.axis_values[0], point.axis_values[1], values[k / 9]);
+        assert_eq!(point.value.unwrap(), quad(&[x, y, z]).unwrap());
+    }
+    // Resumed from its first ten points, the same table; the rest evaluated afresh.
+    let resumed = run_with(
+        &req,
+        &quad,
+        &ExploreOptions {
+            threads: None,
+            resume: full.points[..10].to_vec(),
+            resume_header: Some(full.header.clone()),
+        },
+    )
+    .unwrap();
+    assert_eq!(resumed.points, full.points);
+    assert_eq!(
+        resumed.report.point_table.sha256,
+        full.report.point_table.sha256
+    );
+    // A point recorded under another frame is not this request's.
+    let mut foreign = full.points[..1].to_vec();
+    foreign[0].frame_index = Some(1);
+    assert!(run_with(
+        &req,
+        &quad,
+        &ExploreOptions {
+            threads: None,
+            resume: foreign,
+            resume_header: Some(full.header.clone()),
+        },
+    )
+    .unwrap_err()
+    .contains("does not match"));
+    // Without a frame, nothing of it is written.
+    let mut plain = framed(values);
+    plain.design = DesignSpec::TensorGrid {
+        points_per_axis: 3,
+        max_candidates: 1000,
+        frame: None,
+    };
+    let plain = run_with(&plain, &quad, &ExploreOptions::default()).unwrap();
+    let report = serde_json::to_string(&plain.report).unwrap();
+    let points = serde_json::to_string(&plain.points).unwrap();
+    assert!(!report.contains("frame") && !points.contains("frame"));
+}
+
+#[test]
+fn a_frame_coordinate_is_refused_where_it_is_ambiguous_or_scanned() {
+    let refused = |req: ExplorationRequest| req.validate().unwrap_err();
+    assert_eq!(
+        refused(framed(vec![1.0, 1.0])),
+        "a frame coordinate's values are distinct: a frame is never ambiguous"
+    );
+    assert_eq!(
+        refused(framed(vec![])),
+        "a frame coordinate declares at least one value"
+    );
+    assert_eq!(
+        refused(framed(vec![f64::NAN])),
+        "a frame coordinate's values are finite"
+    );
+    let mut scanned = framed(vec![1.0]);
+    if let DesignSpec::TensorGrid { frame: Some(f), .. } = &mut scanned.design {
+        f.coordinate = "x".into();
+    }
+    assert_eq!(
+        refused(scanned),
+        "the frame coordinate \"x\" is a scanned axis; a frame steps another coordinate"
+    );
+    let mut summarized = framed(vec![1.0]);
+    summarized.summaries = vec![SummarySpec::Projections {
+        evaluand: "nll".into(),
+        bins: 4,
+    }];
+    assert!(refused(summarized).starts_with("a frame axis repeats the grid"));
+    let mut big = framed(vec![1.0, 2.0]);
+    if let DesignSpec::TensorGrid { max_candidates, .. } = &mut big.design {
+        *max_candidates = 10;
+    }
+    assert_eq!(
+        refused(big),
+        "tensor grid of 3^2 points x 2 frames exceeds max_candidates = 10"
+    );
+    let mut unknown = framed(vec![1.0]);
+    if let DesignSpec::TensorGrid { frame: Some(f), .. } = &mut unknown.design {
+        f.coordinate = "w".into();
+    }
+    assert!(run_with(&unknown, &quad, &ExploreOptions::default())
+        .unwrap_err()
+        .starts_with("frame coordinate \"w\" is not a model chart coordinate"));
 }

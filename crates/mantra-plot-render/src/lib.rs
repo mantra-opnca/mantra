@@ -48,6 +48,8 @@ pub struct RenderSettings {
     pub aliases: BTreeMap<String, String>,
     /// How a figure with a 3-D scene is drawn (issue #361); any other figure takes `Scene`.
     pub view: View,
+    /// The frame of a figure with a frame axis to draw; absent is its poster.
+    pub frame: Option<String>,
 }
 
 /// How a figure with a 3-D scene is drawn.
@@ -73,6 +75,7 @@ impl Default for RenderSettings {
             software: format!("mantra {VERSION}"),
             aliases: BTreeMap::new(),
             view: View::Scene,
+            frame: None,
         }
     }
 }
@@ -115,6 +118,8 @@ pub struct Rendered {
     pub glyphs: Vec<mantra_plot_spec::GlyphOutcome>,
     /// What each surface layer of a scene drew (issue #361).
     pub scenes: Vec<mantra_plot_spec::SceneOutcome>,
+    /// The frame drawn, where the figure has a frame axis.
+    pub frame: Option<String>,
     pub figure_digest: String,
     pub theme_digest: String,
 }
@@ -145,6 +150,39 @@ pub fn render_svg_with(
             settings.width, settings.height
         )));
     }
+    // A figure with a frame axis is drawn one frame at a time: the one asked for, or its poster
+    // (issue #361). The frame alone carries every frame's domains, so it is drawn as it is in the
+    // sequence.
+    // The digest is always the figure's as given: a frame is a view of it.
+    let figure_digest = figure.digest();
+    let selected;
+    let frame = match (&figure.frame, &settings.frame) {
+        (None, None) => None,
+        (None, Some(id)) => {
+            return Err(RenderError::Settings(format!(
+                "the frame `{id}` was asked for; the figure has no frame axis"
+            )))
+        }
+        (Some(axis), asked) => Some(
+            asked
+                .clone()
+                .or_else(|| axis.poster_id().map(str::to_string))
+                .ok_or_else(|| RenderError::Invalid(vec!["the frame axis has no frame".into()]))?,
+        ),
+    };
+    let figure = match &frame {
+        Some(id) => {
+            let problems = figure.problems(&layout::supported_with(drawers));
+            if !problems.is_empty() {
+                return Err(RenderError::Invalid(
+                    problems.iter().map(ToString::to_string).collect(),
+                ));
+            }
+            selected = figure.select_frame(id).map_err(RenderError::Settings)?;
+            &selected
+        }
+        None => figure,
+    };
     // The top-down view is the scene's figure in two dimensions (issue #361).
     let flat;
     let figure = match settings.view {
@@ -166,7 +204,8 @@ pub fn render_svg_with(
         display_labels,
         glyphs,
         scenes,
-        figure_digest: figure.digest(),
+        frame,
+        figure_digest,
         theme_digest: theme.digest.clone(),
     })
 }

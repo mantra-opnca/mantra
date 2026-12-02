@@ -422,6 +422,17 @@
           "additionalProperties": false,
           "description": "Endpoint-inclusive tensor grid in chart coordinates.",
           "properties": {
+            "frame": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FrameSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The grid repeated over one more coordinate held at each of declared values (issue\n#361): a frame axis, slowest in the point order, never a scanned axis of the surface."
+            },
             "kind": {
               "const": "tensor_grid",
               "type": "string"
@@ -721,6 +732,28 @@
         "after"
       ],
       "type": "string"
+    },
+    "FrameSpec": {
+      "additionalProperties": false,
+      "description": "A tensor grid's frame coordinate (issue #361): a model chart coordinate that is not an axis,\nheld at each declared chart value in turn.",
+      "properties": {
+        "coordinate": {
+          "type": "string"
+        },
+        "values": {
+          "description": "Distinct finite chart values, in the order the frames are drawn.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "coordinate",
+        "values"
+      ],
+      "type": "object"
     },
     "GridFactor": {
       "description": "Which factor `A` with `A A^T = H^-1` scales the adaptive grid, `eta_k = eta_hat + sqrt(2) A x_k`.\n\nA tensor Gauss-Hermite grid is not rotation-invariant, so two factors of the same `H^-1` give\ndifferent finite-`n` objectives (they agree at `n = 1` and in the limit). Both depend on the\norder of the random effects. The choice is part of the analysis request and of every number's\ndeclaration: compare values, likelihood-ratio statistics and differences of objective values only\nat the same `(n, grid factor, eta order)`.",

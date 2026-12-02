@@ -8,8 +8,9 @@
 //! name, and computes no extremum, interpolates nothing and evaluates nothing.
 
 use crate::{
-    builder, field_grid_problem, ColorScale, Column, ColumnRole, DataTable, Figure, Geom, Layer,
-    Mapping, PaletteKind, Scale, Scene3d, SeriesRole, SourceRef,
+    builder, field_grid_problem, ColorScale, Column, ColumnRole, DataTable, Figure, FrameAxis,
+    FrameDomains, Geom, Layer, Mapping, PaletteKind, Playback, Scale, Scene3d, SeriesRole,
+    SourceRef,
 };
 use std::collections::BTreeMap;
 
@@ -63,6 +64,8 @@ pub struct SurfaceSample {
     pub state: SampleState,
     /// The source's own word for the sample's state, where it has a finer one (`profile_at_bound`).
     pub producer_state: Option<String>,
+    /// The frame the sample belongs to, where the source has a frame axis.
+    pub frame: Option<String>,
 }
 
 /// The axes of a surface and what its height is.
@@ -88,6 +91,11 @@ pub trait SurfaceGridSource {
     fn source(&self) -> Option<SourceRef> {
         None
     }
+    /// A fourth coordinate the samples are repeated over (issue #361): its declared, ordered
+    /// frames, each sample naming its own.
+    fn frame(&self) -> Option<FrameAxis> {
+        None
+    }
 }
 
 /// How a surface is drawn.
@@ -98,6 +106,11 @@ pub struct SurfaceRequest {
     /// The colour scale's limits; absent is the finite heights' range.
     pub color_limits: Option<[f64; 2]>,
     pub midpoint: Option<f64>,
+    /// Where the source has a frame axis: the frame shown first and statically (absent: the
+    /// first), how the domains are set across frames, and how a view plays them.
+    pub poster: Option<String>,
+    pub domains: FrameDomains,
+    pub playback: Playback,
 }
 
 impl Default for SurfaceRequest {
@@ -107,6 +120,9 @@ impl Default for SurfaceRequest {
             palette: PaletteKind::Sequential,
             color_limits: None,
             midpoint: None,
+            poster: None,
+            domains: FrameDomains::default(),
+            playback: Playback::default(),
         }
     }
 }
@@ -118,8 +134,48 @@ pub fn surface(
     request: &SurfaceRequest,
 ) -> Result<Figure, String> {
     let axes = source.axes();
+    let frame_axis = source.frame();
     let mut samples = source.samples();
-    samples.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
+    // In the frames' declared order, then by position.
+    let order = |s: &SurfaceSample| {
+        frame_axis.as_ref().map_or(0, |axis| {
+            axis.frames
+                .iter()
+                .position(|f| Some(&f.id) == s.frame.as_ref())
+                .unwrap_or(usize::MAX)
+        })
+    };
+    samples.sort_by(|a, b| {
+        order(a)
+            .cmp(&order(b))
+            .then(a.y.total_cmp(&b.y))
+            .then(a.x.total_cmp(&b.x))
+    });
+    match &frame_axis {
+        Some(axis) => {
+            if let Some(s) = samples.iter().find(|s| {
+                s.frame
+                    .as_ref()
+                    .is_none_or(|f| !axis.frames.iter().any(|d| &d.id == f))
+            }) {
+                return Err(format!(
+                    "the sample `{}` names {}, not a declared frame",
+                    s.id,
+                    s.frame
+                        .as_ref()
+                        .map_or("no frame".to_string(), |f| format!("the frame `{f}`"))
+                ));
+            }
+        }
+        None => {
+            if let Some(s) = samples.iter().find(|s| s.frame.is_some()) {
+                return Err(format!(
+                    "the sample `{}` names a frame; the source declares no frame axis",
+                    s.id
+                ));
+            }
+        }
+    }
     let mut ids: Vec<&str> = samples.iter().map(|s| s.id.as_str()).collect();
     ids.sort_unstable();
     if let Some(pair) = ids.windows(2).find(|w| w[0] == w[1]) {
@@ -173,9 +229,20 @@ pub fn surface(
             ColumnRole::Label,
             samples.iter().map(|s| s.producer_state.clone()).collect(),
         ));
-    // One complete rectilinear grid, or refused by name: never a scattered set drawn as one.
-    if let Some(problem) = field_grid_problem(&table, "x", "y") {
-        return Err(format!("the samples are not one complete grid: {problem}"));
+    let table = match &frame_axis {
+        Some(_) => table.with(Column::text(
+            "frame",
+            ColumnRole::Value,
+            samples.iter().map(|s| s.frame.clone()).collect(),
+        )),
+        None => table,
+    };
+    // One complete rectilinear grid, or refused by name: never a scattered set drawn as one. With
+    // a frame axis, each frame's (checked below with the figure).
+    if frame_axis.is_none() {
+        if let Some(problem) = field_grid_problem(&table, "x", "y") {
+            return Err(format!("the samples are not one complete grid: {problem}"));
+        }
     }
     let distinct = |v: Vec<f64>| {
         let mut v: Vec<u64> = v.into_iter().map(f64::to_bits).collect();
@@ -185,8 +252,8 @@ pub fn surface(
     };
     let nx = distinct(samples.iter().map(|s| s.x).collect());
     let ny = distinct(samples.iter().map(|s| s.y).collect());
-    let cells = (nx - 1) * (ny - 1);
-    if cells > request.scene.max_cells {
+    let cells = nx.saturating_sub(1) * ny.saturating_sub(1);
+    if frame_axis.is_none() && cells > request.scene.max_cells {
         return Err(format!(
             "the surface has {cells} cells; the scene draws at most {} (`max_cells`): a surface is never decimated",
             request.scene.max_cells
@@ -206,6 +273,7 @@ pub fn surface(
         z: Some("z".into()),
         fill: Some("z".into()),
         id: Some("id".into()),
+        frame: frame_axis.as_ref().map(|_| "frame".to_string()),
         ..Mapping::xy("x", "y")
     };
     figure.layers.push(layer);
@@ -227,11 +295,20 @@ pub fn surface(
         *counts.entry(s.state.name()).or_default() += 1;
     }
     let finite = counts.get("finite").copied().unwrap_or(0);
-    let mut line = format!(
-        "{}: {} samples on a {nx} x {ny} grid ({cells} cells), {finite} finite",
-        axes.quantity,
-        samples.len(),
-    );
+    let mut line = match &frame_axis {
+        None => format!(
+            "{}: {} samples on a {nx} x {ny} grid ({cells} cells), {finite} finite",
+            axes.quantity,
+            samples.len(),
+        ),
+        Some(axis) => format!(
+            "{}: {} samples in {} frames of {}, {finite} finite",
+            axes.quantity,
+            samples.len(),
+            axis.frames.len(),
+            axis.label,
+        ),
+    };
     for state in STATES.iter().skip(1) {
         if let Some(n) = counts.get(state) {
             line.push_str(&format!("; {n} {}", state.replace('_', " ")));
@@ -259,5 +336,21 @@ pub fn surface(
     figure.notes.extend(source.notes());
     figure.provenance.sources.extend(source.source());
     figure.provenance.objective = axes.objective;
+    if let Some(mut axis) = frame_axis {
+        axis.poster = request.poster.clone();
+        axis.domains = request.domains;
+        axis.playback = request.playback;
+        figure.frame = Some(axis);
+        // Each frame one complete grid on the first frame's positions, within the cap: the
+        // figure's own rules, refused by name.
+        let problems = figure.problems(&[]);
+        if !problems.is_empty() {
+            return Err(problems
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("; "));
+        }
+    }
     Ok(figure)
 }
