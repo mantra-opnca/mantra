@@ -13,7 +13,8 @@ written here with NumPy from the page's own payload and camera, sharing no code 
   straight above, and through a perspective where the page declares one), at a lattice of points the triangle painted last of those covering a point must be
   the one nearest the eye, and every fill must be the top's colour where the oracle's normal faces
   the eye and the underside's where it does not.
-- **Pixels.** Canvas pixels well inside the top triangle must be its fill.
+- **Pixels.** Canvas pixels well inside the top triangle, and clear of every lifted glyph, must be
+  its fill.
 - **Lifted glyphs.** On pages with glyphs on the surface, every piece the payload carries is painted
   once, at the oracle's projection of its box points (through the page map the painted triangles
   fix) at every camera; at the declared camera each piece, head and mark of an arrow drawn
@@ -166,8 +167,12 @@ def hold_geometry(painted, frame, camera, label, failures):
 
 
 def pixels(page, painted, label, failures):
-    """Canvas pixels well inside a triangle no later triangle reaches must be its fill."""
+    """Canvas pixels well inside a triangle no later triangle reaches, and clear of every lifted glyph's
+    ink, must be its fill."""
     samples = []
+    ink = [np.array(g["page"]) for g in page.evaluate("window.mantraViewer.glyphs ? window.mantraViewer.glyphs() : []")]
+    ink_boxes = np.array([[q[:, 0].min() - 8, q[:, 1].min() - 8, q[:, 0].max() + 8, q[:, 1].max() + 8] for q in ink]) \
+        if ink else np.zeros((0, 4))
     pages = [np.array(p["page"]) for p in painted]
     boxes = np.array([[q[:, 0].min(), q[:, 1].min(), q[:, 0].max(), q[:, 1].max()] for q in pages])
     for k, q in enumerate(pages):
@@ -186,6 +191,8 @@ def pixels(page, painted, label, failures):
             continue
         later = boxes[k + 1:]
         if np.any((later[:, 0] - 3 <= c[0]) & (later[:, 2] + 3 >= c[0]) & (later[:, 1] - 3 <= c[1]) & (later[:, 3] + 3 >= c[1])):
+            continue
+        if np.any((ink_boxes[:, 0] <= c[0]) & (ink_boxes[:, 2] >= c[0]) & (ink_boxes[:, 1] <= c[1]) & (ink_boxes[:, 3] >= c[1])):
             continue
         samples.append([float(c[0]), float(c[1]), painted[k]["fill"]])
     got = page.evaluate("""(samples) => {
