@@ -878,8 +878,8 @@
               "value": 1.0987535513473614
             }
           ],
-          "population_objective": 2.4611954461676113,
-          "objective_change": 0.07621741801622495,
+          "population_objective": 2.461195446167611,
+          "objective_change": 0.07621741801622672,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1002,8 +1002,8 @@
               "value": 1.3105759687731435
             }
           ],
-          "population_objective": 2.4003778370923303,
-          "objective_change": 0.015399808940943949,
+          "population_objective": 2.400377837092332,
+          "objective_change": 0.015399808940947946,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1107,9 +1107,9 @@
       ],
       "quadratic_check": {
         "predicted_objective_change": 0.15040606101458537,
-        "symmetric_mean_objective_change": 0.04580861347858445,
-        "antisymmetric_objective_change": -0.0304088045376405,
-        "ratio": 0.3045662732577129,
+        "symmetric_mean_objective_change": 0.045808613478587334,
+        "antisymmetric_objective_change": -0.03040880453763939,
+        "ratio": 0.3045662732577321,
         "metric_is_objective_curvature": false
       }
     },
@@ -1144,8 +1144,8 @@
               "value": 1.0218437996865954
             }
           ],
-          "population_objective": 2.591036521294792,
-          "objective_change": 0.20605849314340574,
+          "population_objective": 2.591036521294794,
+          "objective_change": 0.20605849314340974,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1268,8 +1268,8 @@
               "value": 1.4092173387377356
             }
           ],
-          "population_objective": 2.4832028736038794,
-          "objective_change": 0.09822484545249299,
+          "population_objective": 2.483202873603876,
+          "objective_change": 0.09822484545249166,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1373,9 +1373,9 @@
       ],
       "quadratic_check": {
         "predicted_objective_change": 0.5,
-        "symmetric_mean_objective_change": 0.15214166929794937,
-        "antisymmetric_objective_change": -0.053916823845456374,
-        "ratio": 0.30428333859589873,
+        "symmetric_mean_objective_change": 0.1521416692979507,
+        "antisymmetric_objective_change": -0.05391682384545904,
+        "ratio": 0.3042833385959014,
         "metric_is_objective_curvature": false
       }
     },
@@ -1411,7 +1411,7 @@
             }
           ],
           "population_objective": 2.5523569483421387,
-          "objective_change": 0.1673789201907523,
+          "objective_change": 0.1673789201907545,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1534,8 +1534,8 @@
               "value": 1.2035136821335393
             }
           ],
-          "population_objective": 2.425069466936915,
-          "objective_change": 0.04009143878552868,
+          "population_objective": 2.4250694669369115,
+          "objective_change": 0.040091438785527345,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1639,9 +1639,9 @@
       ],
       "quadratic_check": {
         "predicted_objective_change": 2.2700467845396015,
-        "symmetric_mean_objective_change": 0.10373517948814048,
-        "antisymmetric_objective_change": -0.0636437407026118,
-        "ratio": 0.04569737513545541,
+        "symmetric_mean_objective_change": 0.10373517948814093,
+        "antisymmetric_objective_change": -0.06364374070261358,
+        "ratio": 0.045697375135455603,
         "metric_is_objective_curvature": false
       }
     },
@@ -1676,8 +1676,8 @@
               "value": 1.1983545030256746
             }
           ],
-          "population_objective": 2.437721073819036,
-          "objective_change": 0.052743045667649646,
+          "population_objective": 2.4377210738190347,
+          "objective_change": 0.052743045667650534,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1800,8 +1800,8 @@
               "value": 1.2016477564562114
             }
           ],
-          "population_objective": 2.3779329214713325,
-          "objective_change": -0.00704510668005387,
+          "population_objective": 2.37793292147133,
+          "objective_change": -0.007045106680054314,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1905,9 +1905,9 @@
       ],
       "quadratic_check": {
         "predicted_objective_change": 0.4999999999999999,
-        "symmetric_mean_objective_change": 0.022848969493797888,
-        "antisymmetric_objective_change": -0.029894076173851758,
-        "ratio": 0.04569793898759578,
+        "symmetric_mean_objective_change": 0.02284896949379811,
+        "antisymmetric_objective_change": -0.029894076173852424,
+        "ratio": 0.04569793898759623,
         "metric_is_objective_curvature": false
       }
     }
@@ -2127,6 +2127,20 @@
                 "value": -0.19285549746062003
               }
             ],
+            "initial_natural_values": [
+              {
+                "parameter": "CL",
+                "value": 4.0
+              },
+              {
+                "parameter": "V",
+                "value": 19.999999999999996
+              },
+              {
+                "parameter": "Ka",
+                "value": 1.2
+              }
+            ],
             "requested_affine_time": 0.5,
             "achieved_affine_time": 0.5,
             "requested_metric_length": 0.5,
@@ -2228,8 +2242,8 @@
                   "value": 1.1063915434256233
                 }
               ],
-              "population_objective": 2.4545093272976874,
-              "objective_change": 0.06953129914630107,
+              "population_objective": 2.4545093272976883,
+              "objective_change": 0.06953129914630418,
               "predictions": [
                 {
                   "subject": "subject-1",
@@ -2358,6 +2372,20 @@
                 "value": 0.19285549746062003
               }
             ],
+            "initial_natural_values": [
+              {
+                "parameter": "CL",
+                "value": 4.0
+              },
+              {
+                "parameter": "V",
+                "value": 19.999999999999996
+              },
+              {
+                "parameter": "Ka",
+                "value": 1.2
+              }
+            ],
             "requested_affine_time": 0.5,
             "achieved_affine_time": 0.5,
             "requested_metric_length": 0.5,
@@ -2459,8 +2487,8 @@
                   "value": 1.2996118527901173
                 }
               ],
-              "population_objective": 2.395960140862783,
-              "objective_change": 0.010982112711396486,
+              "population_objective": 2.395960140862782,
+              "objective_change": 0.010982112711397818,
               "predictions": [
                 {
                   "subject": "subject-1",
@@ -2596,6 +2624,20 @@
                 "value": -0.0016466261687497763
               }
             ],
+            "initial_natural_values": [
+              {
+                "parameter": "CL",
+                "value": 4.0
+              },
+              {
+                "parameter": "V",
+                "value": 19.999999999999996
+              },
+              {
+                "parameter": "Ka",
+                "value": 1.2
+              }
+            ],
             "requested_affine_time": 0.5,
             "achieved_affine_time": 0.5,
             "requested_metric_length": 0.5,
@@ -2698,7 +2740,7 @@
                 }
               ],
               "population_objective": 2.405904679429228,
-              "objective_change": 0.020926651277841657,
+              "objective_change": 0.020926651277843877,
               "predictions": [
                 {
                   "subject": "subject-1",
@@ -2827,6 +2869,20 @@
                 "value": 0.0016466261687497763
               }
             ],
+            "initial_natural_values": [
+              {
+                "parameter": "CL",
+                "value": 4.0
+              },
+              {
+                "parameter": "V",
+                "value": 19.999999999999996
+              },
+              {
+                "parameter": "Ka",
+                "value": 1.2
+              }
+            ],
             "requested_affine_time": 0.5,
             "achieved_affine_time": 0.5,
             "requested_metric_length": 0.5,
@@ -2928,8 +2984,8 @@
                   "value": 1.2005107831380153
                 }
               ],
-              "population_objective": 2.3758839530420555,
-              "objective_change": -0.009094075109330912,
+              "population_objective": 2.3758839530420537,
+              "objective_change": -0.009094075109330468,
               "predictions": [
                 {
                   "subject": "subject-1",

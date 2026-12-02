@@ -770,8 +770,8 @@
               "value": 49.76603215736246
             }
           ],
-          "population_objective": 25.729625127642503,
-          "objective_change": -0.012795916706746624,
+          "population_objective": 25.72962512764253,
+          "objective_change": -0.012795916706718202,
           "predictions": [
             {
               "subject": "subject-1",
@@ -843,9 +843,9 @@
       ],
       "quadratic_check": {
         "predicted_objective_change": 0.011621107952507027,
-        "symmetric_mean_objective_change": 0.005433956335648915,
-        "antisymmetric_objective_change": -0.01822987304239554,
-        "ratio": 0.4675936543964937,
+        "symmetric_mean_objective_change": 0.005433956335663126,
+        "antisymmetric_objective_change": -0.018229873042381328,
+        "ratio": 0.46759365439771655,
         "metric_is_objective_curvature": false
       }
     },
@@ -1671,6 +1671,20 @@
                 "value": 1.5382803937313838
               }
             ],
+            "initial_natural_values": [
+              {
+                "parameter": "VMAX",
+                "value": 40.0
+              },
+              {
+                "parameter": "KM",
+                "value": 79.99999999999997
+              },
+              {
+                "parameter": "V",
+                "value": 49.99999999999999
+              }
+            ],
             "requested_affine_time": 1.0,
             "achieved_affine_time": 1.0,
             "requested_metric_length": 1.0,
@@ -1868,6 +1882,20 @@
               {
                 "parameter": "V",
                 "value": -1.5382803937313838
+              }
+            ],
+            "initial_natural_values": [
+              {
+                "parameter": "VMAX",
+                "value": 40.0
+              },
+              {
+                "parameter": "KM",
+                "value": 79.99999999999997
+              },
+              {
+                "parameter": "V",
+                "value": 49.99999999999999
               }
             ],
             "requested_affine_time": 1.0,
@@ -2076,6 +2104,20 @@
                 "value": -1.5255483987175467
               }
             ],
+            "initial_natural_values": [
+              {
+                "parameter": "VMAX",
+                "value": 40.0
+              },
+              {
+                "parameter": "KM",
+                "value": 79.99999999999997
+              },
+              {
+                "parameter": "V",
+                "value": 49.99999999999999
+              }
+            ],
             "requested_affine_time": 1.0,
             "achieved_affine_time": 1.0,
             "requested_metric_length": 1.0,
@@ -2273,6 +2315,20 @@
               {
                 "parameter": "V",
                 "value": 1.5255483987175467
+              }
+            ],
+            "initial_natural_values": [
+              {
+                "parameter": "VMAX",
+                "value": 40.0
+              },
+              {
+                "parameter": "KM",
+                "value": 79.99999999999997
+              },
+              {
+                "parameter": "V",
+                "value": 49.99999999999999
               }
             ],
             "requested_affine_time": 1.0,
