@@ -4742,6 +4742,32 @@
         "depot"
       ],
       "concentration_output": "central_concentration",
+      "fixture": "validation/surfaces/fixtures/simple.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": -2.4398059136015844,
+        "generic_ode": -2.439805913601572,
+        "relative_gap": 3.614883568469258e-15
+      },
+      "max_relative_gap": {
+        "conditional_nll": 1.1916166667982294e-15,
+        "gradient": 1.7285655165195623e-15,
+        "hessian": 2.4218308995168996e-15,
+        "prediction": 6.407123902125105e-16
+      },
+      "smallest_prediction_at_modes": 0.21984527454717892,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "validation/tbs_likelihoods/fixtures/one_compartment_tbs_box_cox.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
