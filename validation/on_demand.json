@@ -133,6 +133,9 @@
   "contours-evidence": {
    "class": "core"
   },
+  "vectors-evidence": {
+   "class": "core"
+  },
   "covariance-replication": {
    "class": "core"
   },

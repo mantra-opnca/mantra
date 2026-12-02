@@ -1,0 +1,259 @@
+{
+ "name": "states",
+ "title": "Every state a row can be in",
+ "description": "twelve rows, three valid and one in each other state: only valid rows are arrows, every other state keeps its rows, its marks and its count",
+ "x": {
+  "label": "a",
+  "transform": "linear",
+  "reverse": false,
+  "limits": [
+   0.0,
+   5.0
+  ]
+ },
+ "y": {
+  "label": "b",
+  "transform": "linear",
+  "reverse": false,
+  "limits": [
+   0.0,
+   4.0
+  ]
+ },
+ "declaration": {
+  "kind": "supplied_vector",
+  "sense": "signed",
+  "quantity": "a supplied direction",
+  "sampled_field": true
+ },
+ "rows": [
+  {
+   "id": "g00",
+   "base": [
+    1.0,
+    1.0
+   ],
+   "components": [
+    0.3,
+    -0.1
+   ],
+   "grid_index": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "g01",
+   "base": [
+    2.0,
+    1.0
+   ],
+   "components": [
+    0.0,
+    0.0
+   ],
+   "grid_index": [
+    1,
+    0
+   ],
+   "state": "exact_zero"
+  },
+  {
+   "id": "g02",
+   "base": [
+    3.0,
+    1.0
+   ],
+   "components": null,
+   "grid_index": [
+    2,
+    0
+   ],
+   "state": "missing"
+  },
+  {
+   "id": "g03",
+   "base": [
+    4.0,
+    1.0
+   ],
+   "components": [
+    0.3,
+    -0.1
+   ],
+   "grid_index": [
+    3,
+    0
+   ]
+  },
+  {
+   "id": "g10",
+   "base": [
+    1.0,
+    2.0
+   ],
+   "components": null,
+   "grid_index": [
+    0,
+    1
+   ],
+   "state": "failed_derivative",
+   "reason": "the adjoint solve failed"
+  },
+  {
+   "id": "g11",
+   "base": [
+    2.0,
+    2.0
+   ],
+   "components": null,
+   "grid_index": [
+    1,
+    1
+   ],
+   "state": "failed_metric",
+   "reason": "the metric is not numerically positive definite"
+  },
+  {
+   "id": "g12",
+   "base": [
+    3.0,
+    2.0
+   ],
+   "components": null,
+   "grid_index": [
+    2,
+    1
+   ],
+   "state": "unsupported",
+   "reason": "no derivative on this structure"
+  },
+  {
+   "id": "g13",
+   "base": [
+    4.0,
+    2.0
+   ],
+   "components": [
+    0.3,
+    0.1
+   ],
+   "grid_index": [
+    3,
+    1
+   ],
+   "state": "unqualified",
+   "reason": "the profile did not converge"
+  },
+  {
+   "id": "g20",
+   "base": [
+    1.0,
+    3.0
+   ],
+   "components": [
+    0.3,
+    0.30000000000000004
+   ],
+   "grid_index": [
+    0,
+    2
+   ]
+  },
+  {
+   "id": "g21",
+   "base": [
+    2.0,
+    3.0
+   ],
+   "components": null,
+   "grid_index": [
+    1,
+    2
+   ],
+   "state": "excluded",
+   "reason": "outside the declared region"
+  },
+  {
+   "id": "g22",
+   "base": [
+    3.0,
+    3.0
+   ],
+   "components": null,
+   "grid_index": [
+    2,
+    2
+   ],
+   "state": "out_of_bounds",
+   "reason": "past a declared bound"
+  },
+  {
+   "id": "g23",
+   "base": [
+    4.0,
+    3.0
+   ],
+   "components": null,
+   "grid_index": [
+    3,
+    2
+   ],
+   "state": "masked_by_source",
+   "reason": "masked by its source"
+  }
+ ],
+ "views": [
+  {
+   "id": "states.all",
+   "length": {
+    "kind": "fixed_length",
+    "length_px": 24.0
+   }
+  },
+  {
+   "id": "states.stride",
+   "length": {
+    "kind": "fixed_length",
+    "length_px": 24.0
+   },
+   "selection": {
+    "kind": "grid_stride",
+    "stride": [
+     2,
+     1
+    ],
+    "offset": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "id": "states.ranked",
+   "length": {
+    "kind": "fixed_length",
+    "length_px": 24.0
+   },
+   "selection": {
+    "kind": "seeded_rank_v1",
+    "seed": 11,
+    "budget": 6
+   }
+  },
+  {
+   "id": "states.unknown_id",
+   "length": {
+    "kind": "signed_raw",
+    "scale": 1.0
+   },
+   "selection": {
+    "kind": "ids",
+    "ids": [
+     "nope"
+    ]
+   },
+   "expect_refusal": "supplies no vector `nope`"
+  }
+ ]
+}

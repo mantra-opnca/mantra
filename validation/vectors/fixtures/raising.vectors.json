@@ -1,0 +1,285 @@
+{
+ "name": "raising",
+ "title": "Raising a differential with a metric",
+ "description": "the cross-term metric of the issue (restricting first gives zero, projecting after gives (-1/3, 0)), a change of chart x = A y (the tangent, its norm and its pairing are one object in both charts), and metrics that do not factor",
+ "raise": [
+  {
+   "id": "cross.restricted",
+   "b": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "g": [
+    [
+     2.0,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     3.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0,
+     2.0
+    ]
+   ],
+   "selected": [
+    0,
+    1
+   ],
+   "how": "restricted_then_raised",
+   "sense": "ascent"
+  },
+  {
+   "id": "cross.projected",
+   "b": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "g": [
+    [
+     2.0,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     3.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0,
+     2.0
+    ]
+   ],
+   "selected": [
+    0,
+    1
+   ],
+   "how": "projected_ambient",
+   "sense": "ascent"
+  },
+  {
+   "id": "cross.descent",
+   "b": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "g": [
+    [
+     2.0,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     3.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0,
+     2.0
+    ]
+   ],
+   "selected": [
+    0,
+    1
+   ],
+   "how": "projected_ambient",
+   "sense": "descent"
+  },
+  {
+   "id": "chart.x",
+   "b": [
+    0.75,
+    -2.0,
+    1.25
+   ],
+   "g": [
+    [
+     5.0,
+     1.5,
+     0.5
+    ],
+    [
+     1.5,
+     2.0,
+     -0.25
+    ],
+    [
+     0.5,
+     -0.25,
+     3.0
+    ]
+   ],
+   "selected": [
+    0,
+    1,
+    2
+   ],
+   "how": "full_chart",
+   "sense": "ascent"
+  },
+  {
+   "id": "chart.y",
+   "b": [
+    -4.2250000000000005,
+    -0.9,
+    2.225
+   ],
+   "g": [
+    [
+     72.83,
+     -3.8025,
+     4.3475
+    ],
+    [
+     -3.8025,
+     0.6200000000000001,
+     -0.7225000000000001
+    ],
+    [
+     4.3475,
+     -0.7225000000000001,
+     7.285
+    ]
+   ],
+   "selected": [
+    0,
+    1,
+    2
+   ],
+   "how": "full_chart",
+   "sense": "ascent",
+   "chart_of": "chart.x",
+   "a": [
+    [
+     2.4,
+     -0.4,
+     0.2
+    ],
+    [
+     3.2,
+     0.3,
+     -0.1
+    ],
+    [
+     0.3,
+     0.0,
+     1.5
+    ]
+   ]
+  },
+  {
+   "id": "chart.x_slice",
+   "b": [
+    0.75,
+    -2.0,
+    1.25
+   ],
+   "g": [
+    [
+     5.0,
+     1.5,
+     0.5
+    ],
+    [
+     1.5,
+     2.0,
+     -0.25
+    ],
+    [
+     0.5,
+     -0.25,
+     3.0
+    ]
+   ],
+   "selected": [
+    2,
+    0
+   ],
+   "how": "restricted_then_raised",
+   "sense": "descent"
+  },
+  {
+   "id": "indefinite",
+   "b": [
+    1.0,
+    1.0
+   ],
+   "g": [
+    [
+     1.0,
+     2.0
+    ],
+    [
+     2.0,
+     1.0
+    ]
+   ],
+   "selected": [
+    0,
+    1
+   ],
+   "how": "full_chart",
+   "sense": "ascent",
+   "expect_refusal": "not numerically positive definite"
+  },
+  {
+   "id": "singular",
+   "b": [
+    1.0,
+    1.0
+   ],
+   "g": [
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "selected": [
+    0,
+    1
+   ],
+   "how": "full_chart",
+   "sense": "ascent",
+   "expect_refusal": "not numerically positive definite"
+  },
+  {
+   "id": "unsigned",
+   "b": [
+    1.0,
+    1.0
+   ],
+   "g": [
+    [
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0
+    ]
+   ],
+   "selected": [
+    0,
+    1
+   ],
+   "how": "full_chart",
+   "sense": "signed",
+   "expect_refusal": "an ascent or a descent direction"
+  }
+ ]
+}

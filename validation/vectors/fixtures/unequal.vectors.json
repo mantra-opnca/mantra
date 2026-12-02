@@ -1,0 +1,438 @@
+{
+ "name": "unequal",
+ "title": "Magnitudes over a factor of 64",
+ "description": "a radial field of size r^4 / 16 for r from 1 to 2.83 (a factor of 64): lengths compare under a declared factor, and are all one length when only direction is drawn",
+ "x": {
+  "label": "a",
+  "transform": "linear",
+  "reverse": false,
+  "limits": [
+   0.0,
+   6.0
+  ]
+ },
+ "y": {
+  "label": "b",
+  "transform": "linear",
+  "reverse": false,
+  "limits": [
+   0.0,
+   6.0
+  ]
+ },
+ "declaration": {
+  "kind": "supplied_vector",
+  "sense": "signed",
+  "quantity": "a supplied direction",
+  "sampled_field": true
+ },
+ "rows": [
+  {
+   "id": "g00",
+   "base": [
+    1.0,
+    1.0
+   ],
+   "components": [
+    -2.8284271247461903,
+    -2.8284271247461903
+   ],
+   "grid_index": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "g01",
+   "base": [
+    2.0,
+    1.0
+   ],
+   "components": [
+    -0.6987712429686843,
+    -1.3975424859373686
+   ],
+   "grid_index": [
+    1,
+    0
+   ]
+  },
+  {
+   "id": "g02",
+   "base": [
+    3.0,
+    1.0
+   ],
+   "components": [
+    0.0,
+    -1.0
+   ],
+   "grid_index": [
+    2,
+    0
+   ]
+  },
+  {
+   "id": "g03",
+   "base": [
+    4.0,
+    1.0
+   ],
+   "components": [
+    0.6987712429686843,
+    -1.3975424859373686
+   ],
+   "grid_index": [
+    3,
+    0
+   ]
+  },
+  {
+   "id": "g04",
+   "base": [
+    5.0,
+    1.0
+   ],
+   "components": [
+    2.8284271247461903,
+    -2.8284271247461903
+   ],
+   "grid_index": [
+    4,
+    0
+   ]
+  },
+  {
+   "id": "g10",
+   "base": [
+    1.0,
+    2.0
+   ],
+   "components": [
+    -1.3975424859373686,
+    -0.6987712429686843
+   ],
+   "grid_index": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "g11",
+   "base": [
+    2.0,
+    2.0
+   ],
+   "components": [
+    -0.1767766952966369,
+    -0.1767766952966369
+   ],
+   "grid_index": [
+    1,
+    1
+   ]
+  },
+  {
+   "id": "g12",
+   "base": [
+    3.0,
+    2.0
+   ],
+   "components": [
+    0.0,
+    -0.0625
+   ],
+   "grid_index": [
+    2,
+    1
+   ]
+  },
+  {
+   "id": "g13",
+   "base": [
+    4.0,
+    2.0
+   ],
+   "components": [
+    0.1767766952966369,
+    -0.1767766952966369
+   ],
+   "grid_index": [
+    3,
+    1
+   ]
+  },
+  {
+   "id": "g14",
+   "base": [
+    5.0,
+    2.0
+   ],
+   "components": [
+    1.3975424859373686,
+    -0.6987712429686843
+   ],
+   "grid_index": [
+    4,
+    1
+   ]
+  },
+  {
+   "id": "g20",
+   "base": [
+    1.0,
+    3.0
+   ],
+   "components": [
+    -1.0,
+    0.0
+   ],
+   "grid_index": [
+    0,
+    2
+   ]
+  },
+  {
+   "id": "g21",
+   "base": [
+    2.0,
+    3.0
+   ],
+   "components": [
+    -0.0625,
+    0.0
+   ],
+   "grid_index": [
+    1,
+    2
+   ]
+  },
+  {
+   "id": "g22",
+   "base": [
+    3.0,
+    3.0
+   ],
+   "components": [
+    0.0,
+    0.0
+   ],
+   "grid_index": [
+    2,
+    2
+   ]
+  },
+  {
+   "id": "g23",
+   "base": [
+    4.0,
+    3.0
+   ],
+   "components": [
+    0.0625,
+    0.0
+   ],
+   "grid_index": [
+    3,
+    2
+   ]
+  },
+  {
+   "id": "g24",
+   "base": [
+    5.0,
+    3.0
+   ],
+   "components": [
+    1.0,
+    0.0
+   ],
+   "grid_index": [
+    4,
+    2
+   ]
+  },
+  {
+   "id": "g30",
+   "base": [
+    1.0,
+    4.0
+   ],
+   "components": [
+    -1.3975424859373686,
+    0.6987712429686843
+   ],
+   "grid_index": [
+    0,
+    3
+   ]
+  },
+  {
+   "id": "g31",
+   "base": [
+    2.0,
+    4.0
+   ],
+   "components": [
+    -0.1767766952966369,
+    0.1767766952966369
+   ],
+   "grid_index": [
+    1,
+    3
+   ]
+  },
+  {
+   "id": "g32",
+   "base": [
+    3.0,
+    4.0
+   ],
+   "components": [
+    0.0,
+    0.0625
+   ],
+   "grid_index": [
+    2,
+    3
+   ]
+  },
+  {
+   "id": "g33",
+   "base": [
+    4.0,
+    4.0
+   ],
+   "components": [
+    0.1767766952966369,
+    0.1767766952966369
+   ],
+   "grid_index": [
+    3,
+    3
+   ]
+  },
+  {
+   "id": "g34",
+   "base": [
+    5.0,
+    4.0
+   ],
+   "components": [
+    1.3975424859373686,
+    0.6987712429686843
+   ],
+   "grid_index": [
+    4,
+    3
+   ]
+  },
+  {
+   "id": "g40",
+   "base": [
+    1.0,
+    5.0
+   ],
+   "components": [
+    -2.8284271247461903,
+    2.8284271247461903
+   ],
+   "grid_index": [
+    0,
+    4
+   ]
+  },
+  {
+   "id": "g41",
+   "base": [
+    2.0,
+    5.0
+   ],
+   "components": [
+    -0.6987712429686843,
+    1.3975424859373686
+   ],
+   "grid_index": [
+    1,
+    4
+   ]
+  },
+  {
+   "id": "g42",
+   "base": [
+    3.0,
+    5.0
+   ],
+   "components": [
+    0.0,
+    1.0
+   ],
+   "grid_index": [
+    2,
+    4
+   ]
+  },
+  {
+   "id": "g43",
+   "base": [
+    4.0,
+    5.0
+   ],
+   "components": [
+    0.6987712429686843,
+    1.3975424859373686
+   ],
+   "grid_index": [
+    3,
+    4
+   ]
+  },
+  {
+   "id": "g44",
+   "base": [
+    5.0,
+    5.0
+   ],
+   "components": [
+    2.8284271247461903,
+    2.8284271247461903
+   ],
+   "grid_index": [
+    4,
+    4
+   ]
+  }
+ ],
+ "views": [
+  {
+   "id": "unequal.signed",
+   "length": {
+    "kind": "signed_raw",
+    "scale": 0.5
+   }
+  },
+  {
+   "id": "unequal.direction",
+   "length": {
+    "kind": "direction_only",
+    "length_px": 22.0
+   }
+  },
+  {
+   "id": "unequal.middle",
+   "length": {
+    "kind": "fixed_length",
+    "length_px": 22.0
+   },
+   "anchor": "middle"
+  },
+  {
+   "id": "unequal.tip",
+   "length": {
+    "kind": "signed_raw",
+    "scale": 0.5
+   },
+   "anchor": "tip"
+  }
+ ]
+}

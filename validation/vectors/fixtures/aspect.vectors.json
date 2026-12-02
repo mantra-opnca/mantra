@@ -1,0 +1,182 @@
+{
+ "name": "aspect",
+ "title": "Axes of unequal range",
+ "description": "(0.1, 100) where a spans 1 and b spans 1000: the arrow's direction on the page is the axes', not the components' ratio",
+ "x": {
+  "label": "a",
+  "transform": "linear",
+  "reverse": false,
+  "limits": [
+   0.0,
+   1.0
+  ]
+ },
+ "y": {
+  "label": "b",
+  "transform": "linear",
+  "reverse": false,
+  "limits": [
+   0.0,
+   1000.0
+  ]
+ },
+ "declaration": {
+  "kind": "supplied_vector",
+  "sense": "signed",
+  "quantity": "a supplied direction",
+  "sampled_field": true
+ },
+ "rows": [
+  {
+   "id": "g00",
+   "base": [
+    0.2,
+    200.0
+   ],
+   "components": [
+    0.1,
+    100.0
+   ],
+   "grid_index": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "g01",
+   "base": [
+    0.5,
+    200.0
+   ],
+   "components": [
+    0.1,
+    100.0
+   ],
+   "grid_index": [
+    1,
+    0
+   ]
+  },
+  {
+   "id": "g02",
+   "base": [
+    0.8,
+    200.0
+   ],
+   "components": [
+    0.1,
+    100.0
+   ],
+   "grid_index": [
+    2,
+    0
+   ]
+  },
+  {
+   "id": "g10",
+   "base": [
+    0.2,
+    500.0
+   ],
+   "components": [
+    0.1,
+    100.0
+   ],
+   "grid_index": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "g11",
+   "base": [
+    0.5,
+    500.0
+   ],
+   "components": [
+    0.1,
+    100.0
+   ],
+   "grid_index": [
+    1,
+    1
+   ]
+  },
+  {
+   "id": "g12",
+   "base": [
+    0.8,
+    500.0
+   ],
+   "components": [
+    0.1,
+    100.0
+   ],
+   "grid_index": [
+    2,
+    1
+   ]
+  },
+  {
+   "id": "g20",
+   "base": [
+    0.2,
+    800.0
+   ],
+   "components": [
+    0.1,
+    100.0
+   ],
+   "grid_index": [
+    0,
+    2
+   ]
+  },
+  {
+   "id": "g21",
+   "base": [
+    0.5,
+    800.0
+   ],
+   "components": [
+    0.1,
+    100.0
+   ],
+   "grid_index": [
+    1,
+    2
+   ]
+  },
+  {
+   "id": "g22",
+   "base": [
+    0.8,
+    800.0
+   ],
+   "components": [
+    0.1,
+    100.0
+   ],
+   "grid_index": [
+    2,
+    2
+   ]
+  }
+ ],
+ "views": [
+  {
+   "id": "aspect.signed",
+   "length": {
+    "kind": "signed_raw",
+    "scale": 1.0
+   }
+  },
+  {
+   "id": "aspect.direction",
+   "length": {
+    "kind": "direction_only",
+    "length_px": 30.0
+   }
+  }
+ ]
+}

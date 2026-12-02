@@ -1,0 +1,220 @@
+{
+ "name": "log",
+ "title": "A tangent on log and square-root axes",
+ "description": "(a, 0.2 b) with a on log10 and b on sqrt: each tangent crosses its axis by the transform's derivative at its base (1/ln 10 decades along a), not by mapping an endpoint",
+ "x": {
+  "label": "a",
+  "transform": "log10",
+  "reverse": false,
+  "limits": [
+   1.0,
+   1000.0
+  ]
+ },
+ "y": {
+  "label": "b",
+  "transform": "sqrt",
+  "reverse": false,
+  "limits": [
+   0.0,
+   100.0
+  ]
+ },
+ "declaration": {
+  "kind": "supplied_vector",
+  "sense": "signed",
+  "quantity": "a supplied direction",
+  "sampled_field": true
+ },
+ "rows": [
+  {
+   "id": "g00",
+   "base": [
+    2.0,
+    4.0
+   ],
+   "components": [
+    2.0,
+    0.8
+   ],
+   "grid_index": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "g01",
+   "base": [
+    10.0,
+    4.0
+   ],
+   "components": [
+    10.0,
+    0.8
+   ],
+   "grid_index": [
+    1,
+    0
+   ]
+  },
+  {
+   "id": "g02",
+   "base": [
+    50.0,
+    4.0
+   ],
+   "components": [
+    50.0,
+    0.8
+   ],
+   "grid_index": [
+    2,
+    0
+   ]
+  },
+  {
+   "id": "g03",
+   "base": [
+    250.0,
+    4.0
+   ],
+   "components": [
+    250.0,
+    0.8
+   ],
+   "grid_index": [
+    3,
+    0
+   ]
+  },
+  {
+   "id": "g10",
+   "base": [
+    2.0,
+    25.0
+   ],
+   "components": [
+    2.0,
+    5.0
+   ],
+   "grid_index": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "g11",
+   "base": [
+    10.0,
+    25.0
+   ],
+   "components": [
+    10.0,
+    5.0
+   ],
+   "grid_index": [
+    1,
+    1
+   ]
+  },
+  {
+   "id": "g12",
+   "base": [
+    50.0,
+    25.0
+   ],
+   "components": [
+    50.0,
+    5.0
+   ],
+   "grid_index": [
+    2,
+    1
+   ]
+  },
+  {
+   "id": "g13",
+   "base": [
+    250.0,
+    25.0
+   ],
+   "components": [
+    250.0,
+    5.0
+   ],
+   "grid_index": [
+    3,
+    1
+   ]
+  },
+  {
+   "id": "g20",
+   "base": [
+    2.0,
+    64.0
+   ],
+   "components": [
+    2.0,
+    12.8
+   ],
+   "grid_index": [
+    0,
+    2
+   ]
+  },
+  {
+   "id": "g21",
+   "base": [
+    10.0,
+    64.0
+   ],
+   "components": [
+    10.0,
+    12.8
+   ],
+   "grid_index": [
+    1,
+    2
+   ]
+  },
+  {
+   "id": "g22",
+   "base": [
+    50.0,
+    64.0
+   ],
+   "components": [
+    50.0,
+    12.8
+   ],
+   "grid_index": [
+    2,
+    2
+   ]
+  },
+  {
+   "id": "g23",
+   "base": [
+    250.0,
+    64.0
+   ],
+   "components": [
+    250.0,
+    12.8
+   ],
+   "grid_index": [
+    3,
+    2
+   ]
+  }
+ ],
+ "views": [
+  {
+   "id": "log.tangent",
+   "length": {
+    "kind": "signed_raw",
+    "scale": 0.5
+   }
+  }
+ ]
+}

@@ -1,0 +1,67 @@
+{
+  "schema_version": "mantra.run-bundle/v1alpha1",
+  "bundle_id": "run-20261202022632-2dcd",
+  "created_at": "2026-12-02T02:26:32Z",
+  "engine_version": "0.1.0",
+  "command": "surface-exploration",
+  "status": "success",
+  "environment": {
+    "os": "macos",
+    "arch": "aarch64",
+    "rustc_version": "rustc 1.98.0",
+    "cli_args": [
+      "./target/release/mantra",
+      "explore",
+      "validation/vectors/fixtures/simple.model.json",
+      "validation/vectors/fixtures/simple.events.json",
+      "validation/vectors/fixtures/activity.request.json",
+      "--bundle",
+      "validation/vectors/fixtures/activity.bundle",
+      "--overwrite"
+    ]
+  },
+  "model": {
+    "path": "model/package.json",
+    "model_id": "simple-population-initial",
+    "semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
+    "sha256": "5cb22e4caa296baf543bf11abb608111ec7c843ac77777fb0abe0a239ae6dbc2",
+    "size_bytes": 3536
+  },
+  "events": {
+    "path": "events.json",
+    "sha256": "4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf",
+    "size_bytes": 12042,
+    "record_count": 72,
+    "subject_count": 8
+  },
+  "runtime_policy": {
+    "path": "runtime-policy.json",
+    "sha256": "50271b81bc4ab969ebeb79ed0715bf3da3667b138a4ba9d8d40157942da7ba4a",
+    "size_bytes": 591
+  },
+  "artifacts": [
+    {
+      "name": "request",
+      "path": "request.json",
+      "kind": "surface_exploration_request",
+      "sha256": "719a99d1f10fa864ed4f51c1df70538b7e76b6db434f4b847bb97513b2611893",
+      "size_bytes": 976
+    },
+    {
+      "name": "report",
+      "path": "report.json",
+      "kind": "surface_exploration_report",
+      "sha256": "5b05ed46fd27723f33e84cd005b444012b8e42f3cb7cd8a5dc5ce714fd1c5171",
+      "size_bytes": 5260
+    },
+    {
+      "name": "points",
+      "path": "points.ndjson",
+      "kind": "surface_exploration_points",
+      "sha256": "4ba11d631b4c229763a1279f3197cd1997fdc363877f23a23126fb0fc7eaad32",
+      "size_bytes": 22988
+    }
+  ],
+  "warnings_count": 0,
+  "failures_count": 0
+}

@@ -1,0 +1,392 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "The same numbers as finite steps",
+  "analysis": "vectors",
+  "tables": [
+    {
+      "id": "vectors",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "g00",
+              "g01",
+              "g02",
+              "g03",
+              "g10",
+              "g11",
+              "g12",
+              "g13",
+              "g20",
+              "g21",
+              "g22",
+              "g23"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.0,
+              10.0,
+              50.0,
+              250.0,
+              2.0,
+              10.0,
+              50.0,
+              250.0,
+              2.0,
+              10.0,
+              50.0,
+              250.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              25.0,
+              25.0,
+              25.0,
+              25.0,
+              64.0,
+              64.0,
+              64.0,
+              64.0
+            ]
+          }
+        },
+        {
+          "name": "u",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0,
+              5.0,
+              25.0,
+              125.0,
+              1.0,
+              5.0,
+              25.0,
+              125.0,
+              1.0,
+              5.0,
+              25.0,
+              125.0
+            ]
+          }
+        },
+        {
+          "name": "v",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.4,
+              0.4,
+              0.4,
+              0.4,
+              2.5,
+              2.5,
+              2.5,
+              2.5,
+              6.4,
+              6.4,
+              6.4,
+              6.4
+            ]
+          }
+        },
+        {
+          "name": "state",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "valid",
+              "exact_zero",
+              "missing",
+              "failed_derivative",
+              "failed_metric",
+              "unsupported",
+              "unqualified",
+              "excluded",
+              "out_of_bounds",
+              "masked_by_source"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "reason",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          }
+        },
+        {
+          "name": "selection",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "selected",
+              "thinned"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "arrows",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "g00",
+              "g01",
+              "g02",
+              "g03",
+              "g10",
+              "g11",
+              "g12",
+              "g13",
+              "g20",
+              "g21",
+              "g22",
+              "g23"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.0,
+              10.0,
+              50.0,
+              250.0,
+              2.0,
+              10.0,
+              50.0,
+              250.0,
+              2.0,
+              10.0,
+              50.0,
+              250.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              4.0,
+              4.0,
+              4.0,
+              4.0,
+              25.0,
+              25.0,
+              25.0,
+              25.0,
+              64.0,
+              64.0,
+              64.0,
+              64.0
+            ]
+          }
+        },
+        {
+          "name": "xend",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.0,
+              15.0,
+              75.0,
+              375.0,
+              3.0,
+              15.0,
+              75.0,
+              375.0,
+              3.0,
+              15.0,
+              75.0,
+              375.0
+            ]
+          }
+        },
+        {
+          "name": "yend",
+          "values": {
+            "kind": "number",
+            "data": [
+              4.4,
+              4.4,
+              4.4,
+              4.4,
+              27.5,
+              27.5,
+              27.5,
+              27.5,
+              70.4,
+              70.4,
+              70.4,
+              70.4
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "vector",
+      "name": "a finite step",
+      "role": "estimate",
+      "geom": {
+        "kind": "vector"
+      },
+      "table": "arrows",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "xend": "xend",
+        "yend": "yend",
+        "id": "id"
+      },
+      "stat": {
+        "transform": "glyph_selection",
+        "algorithm": "all_v1",
+        "parameters": {
+          "drawn": 12,
+          "eligible": 12,
+          "selected": 12,
+          "selected_ids": [
+            "g00",
+            "g01",
+            "g02",
+            "g03",
+            "g10",
+            "g11",
+            "g12",
+            "g13",
+            "g20",
+            "g21",
+            "g22",
+            "g23"
+          ],
+          "states": {
+            "valid": 12
+          },
+          "supplied": 12
+        },
+        "source_table": "vectors"
+      },
+      "vector": {
+        "kind": "displacement",
+        "sense": "signed",
+        "quantity": "a finite step",
+        "chart": "identity",
+        "axes": [
+          "a",
+          "b"
+        ],
+        "restriction": "full_chart",
+        "qualification": {
+          "state": "qualified"
+        },
+        "display": {
+          "length": {
+            "kind": "signed_raw",
+            "scale": 1.0
+          },
+          "head": "arrow",
+          "head_px": 7.0,
+          "geometry": "arrow_v1"
+        }
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "a",
+    "transform": "log10",
+    "limits": [
+      1.0,
+      1000.0
+    ]
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "b",
+    "transform": "sqrt",
+    "limits": [
+      0.0,
+      100.0
+    ]
+  },
+  "notes": [
+    "a finite step: 12 vectors supplied, 12 valid, 12 drawn"
+  ],
+  "provenance": {
+    "builder": {
+      "name": "mantra-plot::vectors",
+      "version": "0.1.0"
+    }
+  }
+}

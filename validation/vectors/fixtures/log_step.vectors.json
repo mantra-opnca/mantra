@@ -1,0 +1,223 @@
+{
+ "name": "log_step",
+ "title": "The same numbers as finite steps",
+ "description": "the log fixture's components as displacements: each runs to the mapped point base + step, which is not where the tangent of the same components points",
+ "x": {
+  "label": "a",
+  "transform": "log10",
+  "reverse": false,
+  "limits": [
+   1.0,
+   1000.0
+  ]
+ },
+ "y": {
+  "label": "b",
+  "transform": "sqrt",
+  "reverse": false,
+  "limits": [
+   0.0,
+   100.0
+  ]
+ },
+ "declaration": {
+  "kind": "displacement",
+  "sense": "signed",
+  "quantity": "a finite step",
+  "sampled_field": false
+ },
+ "rows": [
+  {
+   "id": "g00",
+   "base": [
+    2.0,
+    4.0
+   ],
+   "components": [
+    1.0,
+    0.4
+   ],
+   "grid_index": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "g01",
+   "base": [
+    10.0,
+    4.0
+   ],
+   "components": [
+    5.0,
+    0.4
+   ],
+   "grid_index": [
+    1,
+    0
+   ]
+  },
+  {
+   "id": "g02",
+   "base": [
+    50.0,
+    4.0
+   ],
+   "components": [
+    25.0,
+    0.4
+   ],
+   "grid_index": [
+    2,
+    0
+   ]
+  },
+  {
+   "id": "g03",
+   "base": [
+    250.0,
+    4.0
+   ],
+   "components": [
+    125.0,
+    0.4
+   ],
+   "grid_index": [
+    3,
+    0
+   ]
+  },
+  {
+   "id": "g10",
+   "base": [
+    2.0,
+    25.0
+   ],
+   "components": [
+    1.0,
+    2.5
+   ],
+   "grid_index": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "g11",
+   "base": [
+    10.0,
+    25.0
+   ],
+   "components": [
+    5.0,
+    2.5
+   ],
+   "grid_index": [
+    1,
+    1
+   ]
+  },
+  {
+   "id": "g12",
+   "base": [
+    50.0,
+    25.0
+   ],
+   "components": [
+    25.0,
+    2.5
+   ],
+   "grid_index": [
+    2,
+    1
+   ]
+  },
+  {
+   "id": "g13",
+   "base": [
+    250.0,
+    25.0
+   ],
+   "components": [
+    125.0,
+    2.5
+   ],
+   "grid_index": [
+    3,
+    1
+   ]
+  },
+  {
+   "id": "g20",
+   "base": [
+    2.0,
+    64.0
+   ],
+   "components": [
+    1.0,
+    6.4
+   ],
+   "grid_index": [
+    0,
+    2
+   ]
+  },
+  {
+   "id": "g21",
+   "base": [
+    10.0,
+    64.0
+   ],
+   "components": [
+    5.0,
+    6.4
+   ],
+   "grid_index": [
+    1,
+    2
+   ]
+  },
+  {
+   "id": "g22",
+   "base": [
+    50.0,
+    64.0
+   ],
+   "components": [
+    25.0,
+    6.4
+   ],
+   "grid_index": [
+    2,
+    2
+   ]
+  },
+  {
+   "id": "g23",
+   "base": [
+    250.0,
+    64.0
+   ],
+   "components": [
+    125.0,
+    6.4
+   ],
+   "grid_index": [
+    3,
+    2
+   ]
+  }
+ ],
+ "views": [
+  {
+   "id": "log.displacement",
+   "length": {
+    "kind": "signed_raw",
+    "scale": 1.0
+   }
+  }
+ ],
+ "expect": {
+  "differs_from": "log.tangent"
+ }
+}

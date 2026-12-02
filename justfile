@@ -2238,6 +2238,8 @@ validation-serial:
     python3 validation/scripts/model_map_evidence.py .
     python3 validation/scripts/contours_evidence.py .
     python3 validation/scripts/verify_contours.py .
+    python3 validation/scripts/vectors_evidence.py .
+    python3 validation/scripts/verify_vectors.py .
     python3 validation/scripts/observation_profiles_evidence.py .
     python3 validation/scripts/verify_observation_profiles.py .
     python3 validation/scripts/render_all.py .
@@ -2272,6 +2274,18 @@ contours-evidence:
     python3 validation/scripts/contours_evidence.py .
     python3 validation/scripts/render_contours.py .
     python3 validation/scripts/verify_contours.py .
+
+# Vector-layer evidence (issue #363, validation/vectors/README.md): every arrow of the analytical fixtures
+# (linear, reversed, log and square-root axes, an equal aspect, every length mode and anchor, every row
+# state and display outcome) held to an independent oracle of the projection and the glyph, raising to
+# numpy.linalg.solve, the selection to the rows' ids, and a real exploration's differentials and a real
+# geometry report's tangents, steps and eigendirections to the artifacts. Seconds; part of `just validation`.
+vectors-evidence:
+    cargo build -q --release -p mantra-cli
+    cargo build -q --release -p mantra-plot --example vector_evidence
+    python3 validation/scripts/vectors_evidence.py .
+    python3 validation/scripts/render_vectors.py .
+    python3 validation/scripts/verify_vectors.py .
 
 # Plotset and figure evidence (issue #87, validation/plotsets/README.md): a project's plotset rendered
 # from its runs, figures moved through their lifecycle, traced from detached copies, tampered with, moved

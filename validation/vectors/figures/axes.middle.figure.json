@@ -1,0 +1,266 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Eigenaxes: lines with no direction",
+  "analysis": "vectors",
+  "tables": [
+    {
+      "id": "vectors",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "e0",
+              "e0_negated",
+              "e1"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.0,
+              4.0,
+              3.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.0,
+              3.0,
+              1.5
+            ]
+          }
+        },
+        {
+          "name": "u",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.6,
+              -0.6,
+              0.8
+            ]
+          }
+        },
+        {
+          "name": "v",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.8,
+              -0.8,
+              -0.6
+            ]
+          }
+        },
+        {
+          "name": "state",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "valid",
+              "exact_zero",
+              "missing",
+              "failed_derivative",
+              "failed_metric",
+              "unsupported",
+              "unqualified",
+              "excluded",
+              "out_of_bounds",
+              "masked_by_source"
+            ],
+            "codes": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "reason",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              null,
+              null,
+              null
+            ]
+          }
+        },
+        {
+          "name": "selection",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "selected",
+              "thinned"
+            ],
+            "codes": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "arrows",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "e0",
+              "e0_negated",
+              "e1"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.0,
+              4.0,
+              3.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.0,
+              3.0,
+              1.5
+            ]
+          }
+        },
+        {
+          "name": "u",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.6,
+              -0.6,
+              0.8
+            ]
+          }
+        },
+        {
+          "name": "v",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.8,
+              -0.8,
+              -0.6
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "vector",
+      "name": "an eigendirection",
+      "role": "estimate",
+      "geom": {
+        "kind": "vector"
+      },
+      "table": "arrows",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "u": "u",
+        "v": "v",
+        "id": "id"
+      },
+      "stat": {
+        "transform": "glyph_selection",
+        "algorithm": "all_v1",
+        "parameters": {
+          "drawn": 3,
+          "eligible": 3,
+          "selected": 3,
+          "selected_ids": [
+            "e0",
+            "e0_negated",
+            "e1"
+          ],
+          "states": {
+            "valid": 3
+          },
+          "supplied": 3
+        },
+        "source_table": "vectors"
+      },
+      "vector": {
+        "kind": "eigenaxis",
+        "sense": "unsigned",
+        "quantity": "an eigendirection",
+        "chart": "identity",
+        "axes": [
+          "a",
+          "b"
+        ],
+        "restriction": "full_chart",
+        "qualification": {
+          "state": "qualified"
+        },
+        "display": {
+          "length": {
+            "kind": "fixed_length",
+            "length_px": 40.0
+          },
+          "anchor": "middle",
+          "head": "headless",
+          "head_px": 7.0,
+          "geometry": "arrow_v1"
+        }
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "a",
+    "limits": [
+      0.0,
+      6.0
+    ]
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "b",
+    "limits": [
+      0.0,
+      6.0
+    ]
+  },
+  "notes": [
+    "an eigendirection: 3 vectors supplied, 3 valid, 3 drawn",
+    "an eigendirection: every arrow drawn at one fixed length, which is not a quantity; the components are in the figure's table"
+  ],
+  "provenance": {
+    "builder": {
+      "name": "mantra-plot::vectors",
+      "version": "0.1.0"
+    }
+  }
+}

@@ -1,0 +1,175 @@
+{
+ "name": "reversed",
+ "title": "Both axes drawn high to low",
+ "description": "the linear fixture's field with a and b reversed: every arrow turned with its axes",
+ "x": {
+  "label": "a",
+  "transform": "linear",
+  "reverse": true,
+  "limits": [
+   0.0,
+   6.0
+  ]
+ },
+ "y": {
+  "label": "b",
+  "transform": "linear",
+  "reverse": true,
+  "limits": [
+   0.0,
+   6.0
+  ]
+ },
+ "declaration": {
+  "kind": "supplied_vector",
+  "sense": "signed",
+  "quantity": "a supplied direction",
+  "sampled_field": true
+ },
+ "rows": [
+  {
+   "id": "g00",
+   "base": [
+    1.0,
+    1.0
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "g01",
+   "base": [
+    2.5,
+    1.0
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    1,
+    0
+   ]
+  },
+  {
+   "id": "g02",
+   "base": [
+    4.0,
+    1.0
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    2,
+    0
+   ]
+  },
+  {
+   "id": "g10",
+   "base": [
+    1.0,
+    2.5
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "g11",
+   "base": [
+    2.5,
+    2.5
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    1,
+    1
+   ]
+  },
+  {
+   "id": "g12",
+   "base": [
+    4.0,
+    2.5
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    2,
+    1
+   ]
+  },
+  {
+   "id": "g20",
+   "base": [
+    1.0,
+    4.0
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    0,
+    2
+   ]
+  },
+  {
+   "id": "g21",
+   "base": [
+    2.5,
+    4.0
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    1,
+    2
+   ]
+  },
+  {
+   "id": "g22",
+   "base": [
+    4.0,
+    4.0
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    2,
+    2
+   ]
+  }
+ ],
+ "views": [
+  {
+   "id": "reversed.signed",
+   "length": {
+    "kind": "signed_raw",
+    "scale": 1.0
+   }
+  }
+ ]
+}

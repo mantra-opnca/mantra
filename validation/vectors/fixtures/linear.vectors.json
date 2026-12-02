@@ -1,0 +1,175 @@
+{
+ "name": "linear",
+ "title": "A constant field on linear axes",
+ "description": "(1, 0.5) at every point of a 3 x 3 grid: equal parallel arrows from each base to base + components",
+ "x": {
+  "label": "a",
+  "transform": "linear",
+  "reverse": false,
+  "limits": [
+   0.0,
+   6.0
+  ]
+ },
+ "y": {
+  "label": "b",
+  "transform": "linear",
+  "reverse": false,
+  "limits": [
+   0.0,
+   6.0
+  ]
+ },
+ "declaration": {
+  "kind": "supplied_vector",
+  "sense": "signed",
+  "quantity": "a supplied direction",
+  "sampled_field": true
+ },
+ "rows": [
+  {
+   "id": "g00",
+   "base": [
+    1.0,
+    1.0
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "g01",
+   "base": [
+    2.5,
+    1.0
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    1,
+    0
+   ]
+  },
+  {
+   "id": "g02",
+   "base": [
+    4.0,
+    1.0
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    2,
+    0
+   ]
+  },
+  {
+   "id": "g10",
+   "base": [
+    1.0,
+    2.5
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "g11",
+   "base": [
+    2.5,
+    2.5
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    1,
+    1
+   ]
+  },
+  {
+   "id": "g12",
+   "base": [
+    4.0,
+    2.5
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    2,
+    1
+   ]
+  },
+  {
+   "id": "g20",
+   "base": [
+    1.0,
+    4.0
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    0,
+    2
+   ]
+  },
+  {
+   "id": "g21",
+   "base": [
+    2.5,
+    4.0
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    1,
+    2
+   ]
+  },
+  {
+   "id": "g22",
+   "base": [
+    4.0,
+    4.0
+   ],
+   "components": [
+    1.0,
+    0.5
+   ],
+   "grid_index": [
+    2,
+    2
+   ]
+  }
+ ],
+ "views": [
+  {
+   "id": "linear.signed",
+   "length": {
+    "kind": "signed_raw",
+    "scale": 1.0
+   }
+  }
+ ]
+}

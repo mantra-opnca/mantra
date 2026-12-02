@@ -1183,6 +1183,12 @@
   "needs": []
  },
  {
+  "script": "render_vectors.py",
+  "args": [],
+  "write": true,
+  "needs": []
+ },
+ {
   "script": "render_pmx_coveval.py",
   "write": true,
   "needs": [

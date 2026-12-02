@@ -1,0 +1,600 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Every state a row can be in",
+  "analysis": "vectors",
+  "tables": [
+    {
+      "id": "vectors",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "g00",
+              "g01",
+              "g02",
+              "g03",
+              "g10",
+              "g11",
+              "g12",
+              "g13",
+              "g20",
+              "g21",
+              "g22",
+              "g23"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0,
+              2.0,
+              3.0,
+              4.0,
+              1.0,
+              2.0,
+              3.0,
+              4.0,
+              1.0,
+              2.0,
+              3.0,
+              4.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              3.0,
+              3.0,
+              3.0,
+              3.0
+            ]
+          }
+        },
+        {
+          "name": "u",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.3,
+              0.0,
+              null,
+              0.3,
+              null,
+              null,
+              null,
+              0.3,
+              0.3,
+              null,
+              null,
+              null
+            ]
+          }
+        },
+        {
+          "name": "v",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.1,
+              0.0,
+              null,
+              -0.1,
+              null,
+              null,
+              null,
+              0.1,
+              0.30000000000000004,
+              null,
+              null,
+              null
+            ]
+          }
+        },
+        {
+          "name": "state",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "valid",
+              "exact_zero",
+              "missing",
+              "failed_derivative",
+              "failed_metric",
+              "unsupported",
+              "unqualified",
+              "excluded",
+              "out_of_bounds",
+              "masked_by_source"
+            ],
+            "codes": [
+              0,
+              1,
+              2,
+              0,
+              3,
+              4,
+              5,
+              6,
+              0,
+              7,
+              8,
+              9
+            ]
+          }
+        },
+        {
+          "name": "reason",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              null,
+              null,
+              null,
+              null,
+              "the adjoint solve failed",
+              "the metric is not numerically positive definite",
+              "no derivative on this structure",
+              "the profile did not converge",
+              null,
+              "outside the declared region",
+              "past a declared bound",
+              "masked by its source"
+            ]
+          }
+        },
+        {
+          "name": "selection",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "selected",
+              "thinned"
+            ],
+            "codes": [
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "arrows",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "g00",
+              "g20"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0,
+              1.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0,
+              3.0
+            ]
+          }
+        },
+        {
+          "name": "u",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.3,
+              0.3
+            ]
+          }
+        },
+        {
+          "name": "v",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.1,
+              0.30000000000000004
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "missing",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "g02"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0
+            ]
+          }
+        },
+        {
+          "name": "reason",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              null
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "failed_derivative",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "g10"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.0
+            ]
+          }
+        },
+        {
+          "name": "reason",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "the adjoint solve failed"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "unsupported",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "g12"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.0
+            ]
+          }
+        },
+        {
+          "name": "reason",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "no derivative on this structure"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "out_of_bounds",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "g22"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.0
+            ]
+          }
+        },
+        {
+          "name": "reason",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "past a declared bound"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "vector",
+      "name": "a supplied direction",
+      "role": "estimate",
+      "geom": {
+        "kind": "vector"
+      },
+      "table": "arrows",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "u": "u",
+        "v": "v",
+        "id": "id"
+      },
+      "stat": {
+        "transform": "glyph_selection",
+        "algorithm": "grid_stride_v1",
+        "parameters": {
+          "drawn": 2,
+          "eligible": 3,
+          "offset": [
+            0,
+            0
+          ],
+          "selected": 6,
+          "selected_ids": [
+            "g00",
+            "g02",
+            "g10",
+            "g12",
+            "g20",
+            "g22"
+          ],
+          "states": {
+            "exact_zero": 1,
+            "excluded": 1,
+            "failed_derivative": 1,
+            "failed_metric": 1,
+            "masked_by_source": 1,
+            "missing": 1,
+            "out_of_bounds": 1,
+            "unqualified": 1,
+            "unsupported": 1,
+            "valid": 3
+          },
+          "stride": [
+            2,
+            1
+          ],
+          "supplied": 12
+        },
+        "source_table": "vectors"
+      },
+      "vector": {
+        "kind": "supplied_vector",
+        "sense": "signed",
+        "quantity": "a supplied direction",
+        "chart": "identity",
+        "axes": [
+          "a",
+          "b"
+        ],
+        "restriction": "full_chart",
+        "sampled_field": true,
+        "qualification": {
+          "state": "qualified"
+        },
+        "display": {
+          "length": {
+            "kind": "fixed_length",
+            "length_px": 24.0
+          },
+          "head": "arrow",
+          "head_px": 7.0,
+          "geometry": "arrow_v1"
+        }
+      }
+    },
+    {
+      "id": "missing",
+      "name": "no vector",
+      "role": "missing",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "missing",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "id": "id"
+      },
+      "stat": {
+        "transform": "identity",
+        "source_table": "vectors"
+      }
+    },
+    {
+      "id": "failed_derivative",
+      "name": "derivative failed",
+      "role": "failed",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "failed_derivative",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "id": "id"
+      },
+      "stat": {
+        "transform": "identity",
+        "source_table": "vectors"
+      }
+    },
+    {
+      "id": "unsupported",
+      "name": "not supported",
+      "role": "other",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "unsupported",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "id": "id"
+      },
+      "stat": {
+        "transform": "identity",
+        "source_table": "vectors"
+      }
+    },
+    {
+      "id": "out_of_bounds",
+      "name": "out of bounds",
+      "role": "other",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "out_of_bounds",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "id": "id"
+      },
+      "stat": {
+        "transform": "identity",
+        "source_table": "vectors"
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "a",
+    "limits": [
+      0.0,
+      5.0
+    ]
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "b",
+    "limits": [
+      0.0,
+      4.0
+    ]
+  },
+  "notes": [
+    "a supplied direction: 12 vectors supplied, 3 valid, 2 drawn (grid_stride_v1: 6 selected); 1 exact zero; 1 missing; 1 failed derivative; 1 failed metric; 1 unsupported; 1 unqualified; 1 excluded; 1 out of bounds; 1 masked by source",
+    "a supplied direction: every arrow drawn at one fixed length, which is not a quantity; the components are in the figure's table",
+    "a supplied direction: `g10` failed derivative: the adjoint solve failed",
+    "a supplied direction: `g11` failed metric: the metric is not numerically positive definite",
+    "a supplied direction: `g12` unsupported: no derivative on this structure"
+  ],
+  "provenance": {
+    "builder": {
+      "name": "mantra-plot::vectors",
+      "version": "0.1.0"
+    }
+  }
+}

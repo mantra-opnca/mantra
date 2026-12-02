@@ -1098,6 +1098,12 @@
     "runs": "`just units` (a few seconds, run by `just validation`)"
   },
   {
+    "dir": "vectors",
+    "evidence": "Typed vector and tangent-vector plots (issue #363): every arrow of analytical fixtures (a constant field, a rotation under an equal aspect, magnitudes over a factor of 64, reversed, log10 and square-root axes, axes of unequal range, every length mode and anchor, eigenaxes, a covector under its declared Euclidean reading, every row state and every display outcome) held to an independent oracle of the projection and the arrow_v1 glyph, the PNG to the same scene, raising to numpy.linalg.solve (the cross-term fixture's restricted zero against its projected (-1/3, 0), one tangent in two charts, metrics that do not factor refused), the selection to the rows' ids whatever their order, values or masks; and a real scrambled-Sobol' exploration's differentials (declared Euclidean, and raised on the slice by a geometry report's frozen information) and a real geometry report's geodesic tangents (kept when the path fails), approximate natural-scale tangents with their unavailable state, weak-direction steps as displacements and eigendirections as headless axes, each held to the artifact and to NumPy.",
+    "tier": "every commit",
+    "runs": "`just validation` (`python3 validation/scripts/vectors_evidence.py .`, `verify_vectors.py`); alone, `just vectors-evidence`; tests in `crates/mantra-plot-spec/tests/vector.rs`, `crates/mantra-plot-render/tests/vectors.rs`, `crates/mantra-plot/tests/vectors.rs` and `vector_sources.rs`"
+  },
+  {
     "dir": "vpc",
     "evidence": "Visual predictive checks (issue #87, slice 3): `mantra vpc` on a fitted model's simulation, binned (distinct times, equal count, declared edges, time after dose), stratified, prediction- and reference-corrected (with the variability correction), censored, and binless (kernel-weighted quantiles; additive quantile regression), every statistic against an independent NumPy oracle with scipy's HiGHS for the quantile regressions; categorical (count) checks, binned and binless (kernel proportions; a penalized multinomial logit against an independent scipy fit), and Kaplan-Meier (event time) checks with misspecified controls against a pure-Python oracle; against R's `vpc` and `quantreg::rqss`, and the penalized logit against `mgcv::gam`, on demand; a gallery.",
     "tier": "every commit",

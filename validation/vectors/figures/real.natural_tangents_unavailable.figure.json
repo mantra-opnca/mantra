@@ -1,0 +1,447 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Geodesic initial tangents over CL and V",
+  "analysis": "vectors",
+  "tables": [
+    {
+      "id": "vectors",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "direction 1+",
+              "direction 1-",
+              "direction 2+",
+              "direction 2-"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              4.2,
+              4.2,
+              4.2,
+              4.2
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              18.999999999999996,
+              18.999999999999996,
+              18.999999999999996,
+              18.999999999999996
+            ]
+          }
+        },
+        {
+          "name": "u",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.03584703334169603,
+              -0.03584703334169603,
+              null,
+              null
+            ]
+          }
+        },
+        {
+          "name": "v",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.060343559482589626,
+              -0.060343559482589626,
+              null,
+              null
+            ]
+          }
+        },
+        {
+          "name": "state",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "valid",
+              "exact_zero",
+              "missing",
+              "failed_derivative",
+              "failed_metric",
+              "unsupported",
+              "unqualified",
+              "excluded",
+              "out_of_bounds",
+              "masked_by_source"
+            ],
+            "codes": [
+              0,
+              0,
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "name": "reason",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              null,
+              null,
+              null,
+              "the chart map failed at the shifted point"
+            ]
+          }
+        },
+        {
+          "name": "selection",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "selected",
+              "thinned"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "omitted_Ka",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.002628073980659451,
+              0.002628073980659451,
+              null,
+              null
+            ]
+          }
+        },
+        {
+          "name": "magnitude",
+          "values": {
+            "kind": "number",
+            "data": [
+              11281.427258045214,
+              11281.427258045214,
+              863.3091141922719,
+              863.3091141922719
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "arrows",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "direction 1+",
+              "direction 1-"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              4.2,
+              4.2
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              18.999999999999996,
+              18.999999999999996
+            ]
+          }
+        },
+        {
+          "name": "u",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.03584703334169603,
+              -0.03584703334169603
+            ]
+          }
+        },
+        {
+          "name": "v",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.060343559482589626,
+              -0.060343559482589626
+            ]
+          }
+        },
+        {
+          "name": "magnitude",
+          "values": {
+            "kind": "number",
+            "data": [
+              11281.427258045214,
+              11281.427258045214
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "missing",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "direction 2+"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              4.2
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              18.999999999999996
+            ]
+          }
+        },
+        {
+          "name": "reason",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              null
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "failed_derivative",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "direction 2-"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              4.2
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              18.999999999999996
+            ]
+          }
+        },
+        {
+          "name": "reason",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              "the chart map failed at the shifted point"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "vector",
+      "name": "natural tangent (approx.)",
+      "role": "estimate",
+      "geom": {
+        "kind": "vector"
+      },
+      "table": "arrows",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "u": "u",
+        "v": "v",
+        "id": "id"
+      },
+      "stat": {
+        "transform": "glyph_selection",
+        "algorithm": "all_v1",
+        "parameters": {
+          "drawn": 2,
+          "eligible": 2,
+          "selected": 4,
+          "selected_ids": [
+            "direction 1+",
+            "direction 1-",
+            "direction 2+",
+            "direction 2-"
+          ],
+          "states": {
+            "failed_derivative": 1,
+            "missing": 1,
+            "valid": 2
+          },
+          "supplied": 4
+        },
+        "source_table": "vectors"
+      },
+      "vector": {
+        "kind": "point_tangent",
+        "sense": "signed",
+        "quantity": "geodesic initial tangent on the natural scale (approximate)",
+        "objective": "LaplaceContinuous",
+        "chart": "natural",
+        "axes": [
+          "CL",
+          "V"
+        ],
+        "omitted_axes": [
+          "Ka"
+        ],
+        "metric": {
+          "kind": "individual_expected_fim_at_eta_zero",
+          "chart": "log-positive (the tangent's norm is taken there)",
+          "expectation": "continuous observation model at eta=0",
+          "random_effect_treatment": "conditional point eta=0; no marginalization",
+          "regularization": "none",
+          "base": {
+            "kind": "per_point"
+          }
+        },
+        "restriction": "projected_ambient",
+        "approximate": "the chart tangent carried to the natural scale by a central difference of the chart map, eps = 1e-6: not an exact pushforward",
+        "magnitude": {
+          "column": "magnitude",
+          "definition": "eigenvalue of the individual_expected_fim_at_eta_zero along the probe's direction"
+        },
+        "qualification": {
+          "state": "qualified"
+        },
+        "display": {
+          "length": {
+            "kind": "fixed_length",
+            "length_px": 28.0
+          },
+          "head": "arrow",
+          "head_px": 7.0,
+          "geometry": "arrow_v1"
+        }
+      }
+    },
+    {
+      "id": "missing",
+      "name": "no vector",
+      "role": "missing",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "missing",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "id": "id"
+      },
+      "stat": {
+        "transform": "identity",
+        "source_table": "vectors"
+      }
+    },
+    {
+      "id": "failed_derivative",
+      "name": "derivative failed",
+      "role": "failed",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "failed_derivative",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "id": "id"
+      },
+      "stat": {
+        "transform": "identity",
+        "source_table": "vectors"
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "CL"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "V"
+  },
+  "notes": [
+    "natural tangent (approx.): 4 vectors supplied, 2 valid, 2 drawn; 1 missing; 1 failed derivative",
+    "natural tangent (approx.): every arrow drawn at one fixed length, which is not a quantity; the components are in the figure's table",
+    "natural tangent (approx.): `direction 2-` failed derivative: the chart map failed at the shifted point",
+    "continuous observation model at eta=0; conditional point eta=0; no marginalization; 4 of 4 branches' paths completed"
+  ],
+  "provenance": {
+    "objective": "LaplaceContinuous",
+    "builder": {
+      "name": "mantra-plot::vectors",
+      "version": "0.1.0"
+    },
+    "sources": [
+      {
+        "kind": "geometry_report",
+        "digest": "sha256:e889433a400befebe44380b654b800276d3642f0f7c37949fe1a57f17881ad49"
+      }
+    ]
+  }
+}

@@ -1,0 +1,177 @@
+{
+ "name": "covector",
+ "title": "A differential is not an arrow by default",
+ "description": "the same rows declared a covector: refused as a tangent, drawn only under the declared Euclidean reading of the chart",
+ "x": {
+  "label": "a",
+  "transform": "linear",
+  "reverse": false,
+  "limits": [
+   0.0,
+   6.0
+  ]
+ },
+ "y": {
+  "label": "b",
+  "transform": "linear",
+  "reverse": false,
+  "limits": [
+   0.0,
+   6.0
+  ]
+ },
+ "declaration": {
+  "kind": "covector",
+  "sense": "signed",
+  "quantity": "d(f)",
+  "restriction": "restricted",
+  "representation": "identity_chart_euclidean",
+  "sampled_field": true
+ },
+ "rows": [
+  {
+   "id": "g00",
+   "base": [
+    1.0,
+    1.0
+   ],
+   "components": [
+    -0.8,
+    -0.8
+   ],
+   "grid_index": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "g01",
+   "base": [
+    3.0,
+    1.0
+   ],
+   "components": [
+    0.0,
+    -0.8
+   ],
+   "grid_index": [
+    1,
+    0
+   ]
+  },
+  {
+   "id": "g02",
+   "base": [
+    5.0,
+    1.0
+   ],
+   "components": [
+    0.8,
+    -0.8
+   ],
+   "grid_index": [
+    2,
+    0
+   ]
+  },
+  {
+   "id": "g10",
+   "base": [
+    1.0,
+    3.0
+   ],
+   "components": [
+    -0.8,
+    0.0
+   ],
+   "grid_index": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "g11",
+   "base": [
+    3.0,
+    3.0
+   ],
+   "components": [
+    0.0,
+    0.0
+   ],
+   "grid_index": [
+    1,
+    1
+   ]
+  },
+  {
+   "id": "g12",
+   "base": [
+    5.0,
+    3.0
+   ],
+   "components": [
+    0.8,
+    0.0
+   ],
+   "grid_index": [
+    2,
+    1
+   ]
+  },
+  {
+   "id": "g20",
+   "base": [
+    1.0,
+    5.0
+   ],
+   "components": [
+    -0.8,
+    0.8
+   ],
+   "grid_index": [
+    0,
+    2
+   ]
+  },
+  {
+   "id": "g21",
+   "base": [
+    3.0,
+    5.0
+   ],
+   "components": [
+    0.0,
+    0.8
+   ],
+   "grid_index": [
+    1,
+    2
+   ]
+  },
+  {
+   "id": "g22",
+   "base": [
+    5.0,
+    5.0
+   ],
+   "components": [
+    0.8,
+    0.8
+   ],
+   "grid_index": [
+    2,
+    2
+   ]
+  }
+ ],
+ "views": [
+  {
+   "id": "covector.euclidean",
+   "length": {
+    "kind": "signed_raw",
+    "scale": 1.0
+   }
+  }
+ ]
+}

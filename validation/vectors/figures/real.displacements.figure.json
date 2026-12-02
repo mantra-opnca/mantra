@@ -1,0 +1,416 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Weak-direction probe steps over log_CL and log_V",
+  "analysis": "vectors",
+  "tables": [
+    {
+      "id": "vectors",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "direction 1 fixed_chart_radius+",
+              "direction 1 fixed_chart_radius-",
+              "direction 1 unit_information_distance+",
+              "direction 1 unit_information_distance-",
+              "direction 2 fixed_chart_radius+",
+              "direction 2 fixed_chart_radius-",
+              "direction 2 unit_information_distance+",
+              "direction 2 unit_information_distance-"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403
+            ]
+          }
+        },
+        {
+          "name": "u",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.09065378755071683,
+              -0.09065378755071683,
+              0.008535007952101187,
+              -0.008535007952101187,
+              0.004443767317346297,
+              -0.004443767317346297,
+              0.0015124051501037767,
+              -0.0015124051501037767
+            ]
+          }
+        },
+        {
+          "name": "v",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.03373334118456893,
+              -0.03373334118456893,
+              0.0031759769011323745,
+              -0.0031759769011323745,
+              0.05215512779364585,
+              -0.05215512779364585,
+              0.01775063324569737,
+              -0.01775063324569737
+            ]
+          }
+        },
+        {
+          "name": "state",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "valid",
+              "exact_zero",
+              "missing",
+              "failed_derivative",
+              "failed_metric",
+              "unsupported",
+              "unqualified",
+              "excluded",
+              "out_of_bounds",
+              "masked_by_source"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "reason",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          }
+        },
+        {
+          "name": "selection",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "selected",
+              "thinned"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "omitted_log_Ka",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.025376219088646075,
+              0.025376219088646075,
+              -0.0023891581098548767,
+              0.0023891581098548767,
+              0.08520619447468451,
+              -0.08520619447468451,
+              0.02899933280512365,
+              -0.02899933280512365
+            ]
+          }
+        },
+        {
+          "name": "full_norm",
+          "values": {
+            "kind": "number",
+            "data": [
+              10.621406337225412,
+              10.621406337225412,
+              1.0,
+              1.0,
+              2.9382122356839235,
+              2.9382122356839235,
+              1.0,
+              1.0
+            ]
+          }
+        },
+        {
+          "name": "magnitude",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.72703644303866,
+              -0.1716272266094947,
+              0.09626974888533013,
+              -0.08248240028492049,
+              1.761010984849591,
+              -0.4631172353944457,
+              0.4532951865364474,
+              -0.3029496336500159
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "arrows",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "direction 1 fixed_chart_radius+",
+              "direction 1 fixed_chart_radius-",
+              "direction 1 unit_information_distance+",
+              "direction 1 unit_information_distance-",
+              "direction 2 fixed_chart_radius+",
+              "direction 2 fixed_chart_radius-",
+              "direction 2 unit_information_distance+",
+              "direction 2 unit_information_distance-"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403
+            ]
+          }
+        },
+        {
+          "name": "xend",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.5257383128400395,
+              1.344430737738606,
+              1.443619533241424,
+              1.4265495173372216,
+              1.439528292606669,
+              1.4306407579719764,
+              1.4365969304394266,
+              1.4335721201392189
+            ]
+          }
+        },
+        {
+          "name": "yend",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.978172320351009,
+              2.9107056379818714,
+              2.947614956067573,
+              2.9412630022653077,
+              2.996594106960086,
+              2.8922838513727944,
+              2.962189612412138,
+              2.9266883459207427
+            ]
+          }
+        },
+        {
+          "name": "magnitude",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.72703644303866,
+              -0.1716272266094947,
+              0.09626974888533013,
+              -0.08248240028492049,
+              1.761010984849591,
+              -0.4631172353944457,
+              0.4532951865364474,
+              -0.3029496336500159
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "vector",
+      "name": "probe step",
+      "role": "estimate",
+      "geom": {
+        "kind": "vector"
+      },
+      "table": "arrows",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "xend": "xend",
+        "yend": "yend",
+        "id": "id"
+      },
+      "stat": {
+        "transform": "glyph_selection",
+        "algorithm": "all_v1",
+        "parameters": {
+          "drawn": 8,
+          "eligible": 8,
+          "selected": 8,
+          "selected_ids": [
+            "direction 1 fixed_chart_radius+",
+            "direction 1 fixed_chart_radius-",
+            "direction 1 unit_information_distance+",
+            "direction 1 unit_information_distance-",
+            "direction 2 fixed_chart_radius+",
+            "direction 2 fixed_chart_radius-",
+            "direction 2 unit_information_distance+",
+            "direction 2 unit_information_distance-"
+          ],
+          "states": {
+            "valid": 8
+          },
+          "supplied": 8
+        },
+        "source_table": "vectors"
+      },
+      "vector": {
+        "kind": "displacement",
+        "sense": "signed",
+        "quantity": "weak-direction probe step (a finite displacement in the chart)",
+        "objective": "LaplaceContinuous",
+        "chart": "log-positive",
+        "axes": [
+          "log_CL",
+          "log_V"
+        ],
+        "omitted_axes": [
+          "log_Ka"
+        ],
+        "metric": {
+          "kind": "individual_expected_fim_at_eta_zero",
+          "chart": "log-positive",
+          "expectation": "continuous observation model at eta=0",
+          "random_effect_treatment": "conditional point eta=0; no marginalization",
+          "regularization": "none",
+          "base": {
+            "kind": "per_point"
+          }
+        },
+        "restriction": "projected_ambient",
+        "magnitude": {
+          "column": "magnitude",
+          "definition": "the objective's change at the step's end"
+        },
+        "qualification": {
+          "state": "qualified"
+        },
+        "display": {
+          "length": {
+            "kind": "signed_raw",
+            "scale": 1.0
+          },
+          "head": "arrow",
+          "head_px": 7.0,
+          "geometry": "arrow_v1"
+        }
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "log_CL (log-positive)"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "log_V (log-positive)"
+  },
+  "notes": [
+    "probe step: 8 vectors supplied, 8 valid, 8 drawn",
+    "each step's full norm is the information distance it achieved; continuous observation model at eta=0; conditional point eta=0; no marginalization"
+  ],
+  "provenance": {
+    "objective": "LaplaceContinuous",
+    "builder": {
+      "name": "mantra-plot::vectors",
+      "version": "0.1.0"
+    },
+    "sources": [
+      {
+        "kind": "geometry_report",
+        "digest": "sha256:cc046b1af8d0b947cae39e54edfcef613798551f995649354c70812789101262"
+      }
+    ]
+  }
+}

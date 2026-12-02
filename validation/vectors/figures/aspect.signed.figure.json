@@ -1,0 +1,350 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Axes of unequal range",
+  "analysis": "vectors",
+  "tables": [
+    {
+      "id": "vectors",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "g00",
+              "g01",
+              "g02",
+              "g10",
+              "g11",
+              "g12",
+              "g20",
+              "g21",
+              "g22"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.2,
+              0.5,
+              0.8,
+              0.2,
+              0.5,
+              0.8,
+              0.2,
+              0.5,
+              0.8
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              200.0,
+              200.0,
+              200.0,
+              500.0,
+              500.0,
+              500.0,
+              800.0,
+              800.0,
+              800.0
+            ]
+          }
+        },
+        {
+          "name": "u",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.1,
+              0.1,
+              0.1,
+              0.1,
+              0.1,
+              0.1,
+              0.1,
+              0.1,
+              0.1
+            ]
+          }
+        },
+        {
+          "name": "v",
+          "values": {
+            "kind": "number",
+            "data": [
+              100.0,
+              100.0,
+              100.0,
+              100.0,
+              100.0,
+              100.0,
+              100.0,
+              100.0,
+              100.0
+            ]
+          }
+        },
+        {
+          "name": "state",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "valid",
+              "exact_zero",
+              "missing",
+              "failed_derivative",
+              "failed_metric",
+              "unsupported",
+              "unqualified",
+              "excluded",
+              "out_of_bounds",
+              "masked_by_source"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "reason",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          }
+        },
+        {
+          "name": "selection",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "selected",
+              "thinned"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "arrows",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "g00",
+              "g01",
+              "g02",
+              "g10",
+              "g11",
+              "g12",
+              "g20",
+              "g21",
+              "g22"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.2,
+              0.5,
+              0.8,
+              0.2,
+              0.5,
+              0.8,
+              0.2,
+              0.5,
+              0.8
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              200.0,
+              200.0,
+              200.0,
+              500.0,
+              500.0,
+              500.0,
+              800.0,
+              800.0,
+              800.0
+            ]
+          }
+        },
+        {
+          "name": "u",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.1,
+              0.1,
+              0.1,
+              0.1,
+              0.1,
+              0.1,
+              0.1,
+              0.1,
+              0.1
+            ]
+          }
+        },
+        {
+          "name": "v",
+          "values": {
+            "kind": "number",
+            "data": [
+              100.0,
+              100.0,
+              100.0,
+              100.0,
+              100.0,
+              100.0,
+              100.0,
+              100.0,
+              100.0
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "vector",
+      "name": "a supplied direction",
+      "role": "estimate",
+      "geom": {
+        "kind": "vector"
+      },
+      "table": "arrows",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "u": "u",
+        "v": "v",
+        "id": "id"
+      },
+      "stat": {
+        "transform": "glyph_selection",
+        "algorithm": "all_v1",
+        "parameters": {
+          "drawn": 9,
+          "eligible": 9,
+          "selected": 9,
+          "selected_ids": [
+            "g00",
+            "g01",
+            "g02",
+            "g10",
+            "g11",
+            "g12",
+            "g20",
+            "g21",
+            "g22"
+          ],
+          "states": {
+            "valid": 9
+          },
+          "supplied": 9
+        },
+        "source_table": "vectors"
+      },
+      "vector": {
+        "kind": "supplied_vector",
+        "sense": "signed",
+        "quantity": "a supplied direction",
+        "chart": "identity",
+        "axes": [
+          "a",
+          "b"
+        ],
+        "restriction": "full_chart",
+        "sampled_field": true,
+        "qualification": {
+          "state": "qualified"
+        },
+        "display": {
+          "length": {
+            "kind": "signed_raw",
+            "scale": 1.0
+          },
+          "head": "arrow",
+          "head_px": 7.0,
+          "geometry": "arrow_v1"
+        }
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "a",
+    "limits": [
+      0.0,
+      1.0
+    ]
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "b",
+    "limits": [
+      0.0,
+      1000.0
+    ]
+  },
+  "notes": [
+    "a supplied direction: 9 vectors supplied, 9 valid, 9 drawn",
+    "a supplied direction: each arrow is 1 x its components in the axes' units; lengths compare"
+  ],
+  "provenance": {
+    "builder": {
+      "name": "mantra-plot::vectors",
+      "version": "0.1.0"
+    }
+  }
+}

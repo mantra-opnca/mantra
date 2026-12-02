@@ -1,0 +1,346 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Geodesic initial tangents over log_CL and log_V",
+  "analysis": "vectors",
+  "tables": [
+    {
+      "id": "vectors",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "direction 1+",
+              "direction 1-",
+              "direction 2+",
+              "direction 2-"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403
+            ]
+          }
+        },
+        {
+          "name": "u",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.008535007952101187,
+              -0.008535007952101187,
+              0.0015124051501037765,
+              -0.0015124051501037765
+            ]
+          }
+        },
+        {
+          "name": "v",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0031759769011323745,
+              -0.0031759769011323745,
+              0.01775063324569737,
+              -0.01775063324569737
+            ]
+          }
+        },
+        {
+          "name": "state",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "valid",
+              "exact_zero",
+              "missing",
+              "failed_derivative",
+              "failed_metric",
+              "unsupported",
+              "unqualified",
+              "excluded",
+              "out_of_bounds",
+              "masked_by_source"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "reason",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              null,
+              null,
+              null,
+              null
+            ]
+          }
+        },
+        {
+          "name": "selection",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "selected",
+              "thinned"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "omitted_log_Ka",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.0023891581098548767,
+              0.0023891581098548767,
+              0.028999332805123647,
+              -0.028999332805123647
+            ]
+          }
+        },
+        {
+          "name": "full_norm",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        },
+        {
+          "name": "magnitude",
+          "values": {
+            "kind": "number",
+            "data": [
+              11281.427258045214,
+              11281.427258045214,
+              863.3091141922719,
+              863.3091141922719
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "arrows",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "direction 1+",
+              "direction 1-",
+              "direction 2+",
+              "direction 2-"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403
+            ]
+          }
+        },
+        {
+          "name": "u",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.008535007952101187,
+              -0.008535007952101187,
+              0.0015124051501037765,
+              -0.0015124051501037765
+            ]
+          }
+        },
+        {
+          "name": "v",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0031759769011323745,
+              -0.0031759769011323745,
+              0.01775063324569737,
+              -0.01775063324569737
+            ]
+          }
+        },
+        {
+          "name": "magnitude",
+          "values": {
+            "kind": "number",
+            "data": [
+              11281.427258045214,
+              11281.427258045214,
+              863.3091141922719,
+              863.3091141922719
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "vector",
+      "name": "initial tangent",
+      "role": "estimate",
+      "geom": {
+        "kind": "vector"
+      },
+      "table": "arrows",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "u": "u",
+        "v": "v",
+        "id": "id"
+      },
+      "stat": {
+        "transform": "glyph_selection",
+        "algorithm": "all_v1",
+        "parameters": {
+          "drawn": 4,
+          "eligible": 4,
+          "selected": 4,
+          "selected_ids": [
+            "direction 1+",
+            "direction 1-",
+            "direction 2+",
+            "direction 2-"
+          ],
+          "states": {
+            "valid": 4
+          },
+          "supplied": 4
+        },
+        "source_table": "vectors"
+      },
+      "vector": {
+        "kind": "point_tangent",
+        "sense": "signed",
+        "quantity": "geodesic initial tangent (unit norm in the declared information)",
+        "objective": "LaplaceContinuous",
+        "chart": "log-positive",
+        "axes": [
+          "log_CL",
+          "log_V"
+        ],
+        "omitted_axes": [
+          "log_Ka"
+        ],
+        "metric": {
+          "kind": "individual_expected_fim_at_eta_zero",
+          "chart": "log-positive",
+          "expectation": "continuous observation model at eta=0",
+          "random_effect_treatment": "conditional point eta=0; no marginalization",
+          "regularization": "none",
+          "base": {
+            "kind": "per_point"
+          }
+        },
+        "restriction": "projected_ambient",
+        "magnitude": {
+          "column": "magnitude",
+          "definition": "eigenvalue of the individual_expected_fim_at_eta_zero along the probe's direction"
+        },
+        "qualification": {
+          "state": "qualified"
+        },
+        "display": {
+          "length": {
+            "kind": "fixed_length",
+            "length_px": 28.0
+          },
+          "head": "arrow",
+          "head_px": 7.0,
+          "geometry": "arrow_v1"
+        }
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "log_CL (log-positive)"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "log_V (log-positive)"
+  },
+  "notes": [
+    "initial tangent: 4 vectors supplied, 4 valid, 4 drawn",
+    "initial tangent: every arrow drawn at one fixed length, which is not a quantity; the components are in the figure's table",
+    "continuous observation model at eta=0; conditional point eta=0; no marginalization; 4 of 4 branches' paths completed",
+    "`direction 2-`: the path integrated from this tangent ended as `metric_failure` (the metric lost positive definiteness); the tangent at the point is the report's own and is drawn"
+  ],
+  "provenance": {
+    "objective": "LaplaceContinuous",
+    "builder": {
+      "name": "mantra-plot::vectors",
+      "version": "0.1.0"
+    },
+    "sources": [
+      {
+        "kind": "geometry_report",
+        "digest": "sha256:bb08fd6b5018ecec6e60e4525f2b797595f9159724e6118072e1fffa85842853"
+      }
+    ]
+  }
+}

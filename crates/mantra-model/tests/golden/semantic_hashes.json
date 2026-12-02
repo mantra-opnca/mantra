@@ -575,6 +575,7 @@
   "validation/units/fixtures/equivalence/minutes_model_hours_events.model.json": "29ed7298d1b15b5ae7ce08302f2d0d9531d1043b7313e29d3493df08d6ac2cef",
   "validation/units/fixtures/fit/h_mg_per_L.model.json": "c7f67919509692142b352061bc74c091d88148c754254be77a4a85ba3ab91457",
   "validation/units/fixtures/fit/min_ng_per_mL.model.json": "dc411fb68bd2f94c8df2cd1e989a0f84b4573fd1a5564d85bf0e44c3ebb27b95",
+  "validation/vectors/fixtures/simple.model.json": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
   "validation/vpc/fixtures/counts_misspecified.model.json": "0e1f2fda42390d9ce4acb43619c27557764b3c1c822651a5d332267f5955055e",
   "validation/vpc/fixtures/derived_endpoints.model.json": "1548711db2a08f4030a7a540342837da7312854ff19902782949bf8513fbc1c3",
   "validation/vpc/fixtures/derived_endpoints_misspecified.model.json": "4643fff5cac00c6588327b8485be1ae1bf284f4e29e63e33b0e1fcd1c45cbb37",

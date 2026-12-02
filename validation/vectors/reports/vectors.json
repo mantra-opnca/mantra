@@ -1,0 +1,1738 @@
+{
+  "dpi": 192.0,
+  "figures": [
+    {
+      "algorithm": "all_v1",
+      "anchor": "tail",
+      "drawn_lengths": [
+        75.086382,
+        75.086382,
+        75.086382,
+        75.086382,
+        75.086382,
+        75.086382,
+        75.086382,
+        75.086382,
+        75.086382
+      ],
+      "fixture": "linear",
+      "id": "linear.signed",
+      "kind": "supplied_vector",
+      "largest_vertex_error": 0.005288,
+      "legend_says_length": false,
+      "length": "signed_raw",
+      "outcomes": {
+        "drawn": 9
+      },
+      "png_max_channel_difference": 0,
+      "png_samples": 9,
+      "rendered_notes": [],
+      "renders": {
+        "png": {
+          "bytes": 43249,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 8682,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "rows": 9,
+      "selected_ids": [
+        "g00",
+        "g01",
+        "g02",
+        "g10",
+        "g11",
+        "g12",
+        "g20",
+        "g21",
+        "g22"
+      ],
+      "selection_ignores_a_mask": true,
+      "selection_ignores_values": true,
+      "stat": {
+        "drawn": 9,
+        "eligible": 9,
+        "selected": 9,
+        "supplied": 9
+      },
+      "state_layers": [],
+      "states": {
+        "valid": 9
+      },
+      "valid": true,
+      "vertices_checked": 45
+    },
+    {
+      "algorithm": "all_v1",
+      "anchor": "tail",
+      "drawn_lengths": [
+        47.74385,
+        37.744827,
+        33.76,
+        37.744827,
+        47.74385,
+        37.744827,
+        23.871925,
+        16.88,
+        23.871925,
+        37.744827,
+        33.76,
+        16.88,
+        16.88,
+        33.76,
+        37.744827,
+        23.871925,
+        16.88,
+        23.871925,
+        37.744827,
+        47.74385,
+        37.744827,
+        33.76,
+        37.744827,
+        47.74385
+      ],
+      "fixture": "orthogonal",
+      "id": "orthogonal.signed",
+      "kind": "supplied_vector",
+      "largest_cosine_to_radius": 5.386405815660785e-16,
+      "largest_vertex_error": 0.005676,
+      "legend_says_length": false,
+      "length": "signed_raw",
+      "outcomes": {
+        "drawn": 24
+      },
+      "panel_unit_ratio": 1.0,
+      "png_max_channel_difference": 0,
+      "png_samples": 24,
+      "rendered_notes": [],
+      "renders": {
+        "png": {
+          "bytes": 52889,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 14298,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "rows": 24,
+      "selected_ids": [
+        "g00",
+        "g01",
+        "g02",
+        "g03",
+        "g04",
+        "g10",
+        "g11",
+        "g12",
+        "g13",
+        "g14",
+        "g20",
+        "g21",
+        "g22",
+        "g23",
+        "g24",
+        "g30",
+        "g31",
+        "g32",
+        "g33",
+        "g34",
+        "g40",
+        "g41",
+        "g42",
+        "g43",
+        "g44"
+      ],
+      "selection_ignores_a_mask": true,
+      "selection_ignores_values": true,
+      "stat": {
+        "drawn": 24,
+        "eligible": 24,
+        "selected": 25,
+        "supplied": 25
+      },
+      "state_layers": [
+        "exact_zero"
+      ],
+      "states": {
+        "exact_zero": 1,
+        "valid": 24
+      },
+      "valid": true,
+      "vertices_checked": 120
+    },
+    {
+      "algorithm": "all_v1",
+      "anchor": "tail",
+      "drawn_lengths": [
+        126.589242,
+        46.232882,
+        28.133333,
+        46.232882,
+        126.589242,
+        52.468204,
+        7.911828,
+        1.758333,
+        7.911828,
+        52.468204,
+        34.808333,
+        2.175521,
+        2.175521,
+        34.808333,
+        52.468204,
+        7.911828,
+        1.758333,
+        7.911828,
+        52.468204,
+        126.589242,
+        46.232882,
+        28.133333,
+        46.232882,
+        126.589242
+      ],
+      "fixture": "unequal",
+      "id": "unequal.signed",
+      "kind": "supplied_vector",
+      "largest_vertex_error": 0.005417,
+      "legend_says_length": false,
+      "length": "signed_raw",
+      "outcomes": {
+        "clipped": 4,
+        "drawn": 20
+      },
+      "png_max_channel_difference": 0,
+      "png_samples": 12,
+      "rendered_notes": [
+        "a supplied direction: 4 of 24 vectors cut by the panel's edge"
+      ],
+      "renders": {
+        "png": {
+          "bytes": 55534,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 13938,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "rows": 24,
+      "selected_ids": [
+        "g00",
+        "g01",
+        "g02",
+        "g03",
+        "g04",
+        "g10",
+        "g11",
+        "g12",
+        "g13",
+        "g14",
+        "g20",
+        "g21",
+        "g22",
+        "g23",
+        "g24",
+        "g30",
+        "g31",
+        "g32",
+        "g33",
+        "g34",
+        "g40",
+        "g41",
+        "g42",
+        "g43",
+        "g44"
+      ],
+      "selection_ignores_a_mask": true,
+      "selection_ignores_values": true,
+      "stat": {
+        "drawn": 24,
+        "eligible": 24,
+        "selected": 25,
+        "supplied": 25
+      },
+      "state_layers": [
+        "exact_zero"
+      ],
+      "states": {
+        "exact_zero": 1,
+        "valid": 24
+      },
+      "valid": true,
+      "vertices_checked": 112
+    },
+    {
+      "algorithm": "all_v1",
+      "anchor": "tail",
+      "drawn_lengths": [
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0
+      ],
+      "fixture": "unequal",
+      "id": "unequal.direction",
+      "kind": "supplied_vector",
+      "largest_vertex_error": 0.005389,
+      "legend_says_length": true,
+      "length": "direction_only",
+      "outcomes": {
+        "drawn": 24
+      },
+      "png_max_channel_difference": 0,
+      "png_samples": 24,
+      "rendered_notes": [],
+      "renders": {
+        "png": {
+          "bytes": 52070,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 14511,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "rows": 24,
+      "selected_ids": [
+        "g00",
+        "g01",
+        "g02",
+        "g03",
+        "g04",
+        "g10",
+        "g11",
+        "g12",
+        "g13",
+        "g14",
+        "g20",
+        "g21",
+        "g22",
+        "g23",
+        "g24",
+        "g30",
+        "g31",
+        "g32",
+        "g33",
+        "g34",
+        "g40",
+        "g41",
+        "g42",
+        "g43",
+        "g44"
+      ],
+      "selection_ignores_a_mask": true,
+      "selection_ignores_values": true,
+      "stat": {
+        "drawn": 24,
+        "eligible": 24,
+        "selected": 25,
+        "supplied": 25
+      },
+      "state_layers": [
+        "exact_zero"
+      ],
+      "states": {
+        "exact_zero": 1,
+        "valid": 24
+      },
+      "valid": true,
+      "vertices_checked": 120
+    },
+    {
+      "algorithm": "all_v1",
+      "anchor": "middle",
+      "drawn_lengths": [
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0,
+        22.0
+      ],
+      "fixture": "unequal",
+      "id": "unequal.middle",
+      "kind": "supplied_vector",
+      "largest_vertex_error": 0.006014,
+      "legend_says_length": true,
+      "length": "fixed_length",
+      "outcomes": {
+        "drawn": 24
+      },
+      "png_max_channel_difference": 0,
+      "png_samples": 24,
+      "rendered_notes": [],
+      "renders": {
+        "png": {
+          "bytes": 54234,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 14567,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "rows": 24,
+      "selected_ids": [
+        "g00",
+        "g01",
+        "g02",
+        "g03",
+        "g04",
+        "g10",
+        "g11",
+        "g12",
+        "g13",
+        "g14",
+        "g20",
+        "g21",
+        "g22",
+        "g23",
+        "g24",
+        "g30",
+        "g31",
+        "g32",
+        "g33",
+        "g34",
+        "g40",
+        "g41",
+        "g42",
+        "g43",
+        "g44"
+      ],
+      "selection_ignores_a_mask": true,
+      "selection_ignores_values": true,
+      "stat": {
+        "drawn": 24,
+        "eligible": 24,
+        "selected": 25,
+        "supplied": 25
+      },
+      "state_layers": [
+        "exact_zero"
+      ],
+      "states": {
+        "exact_zero": 1,
+        "valid": 24
+      },
+      "valid": true,
+      "vertices_checked": 120
+    },
+    {
+      "algorithm": "all_v1",
+      "anchor": "tip",
+      "drawn_lengths": [
+        126.589242,
+        46.232882,
+        28.133333,
+        46.232882,
+        126.589242,
+        52.468204,
+        7.911828,
+        1.758333,
+        7.911828,
+        52.468204,
+        34.808333,
+        2.175521,
+        2.175521,
+        34.808333,
+        52.468204,
+        7.911828,
+        1.758333,
+        7.911828,
+        52.468204,
+        126.589242,
+        46.232882,
+        28.133333,
+        46.232882,
+        126.589242
+      ],
+      "fixture": "unequal",
+      "id": "unequal.tip",
+      "kind": "supplied_vector",
+      "largest_vertex_error": 0.005417,
+      "legend_says_length": false,
+      "length": "signed_raw",
+      "outcomes": {
+        "drawn": 24
+      },
+      "png_max_channel_difference": 0,
+      "png_samples": 16,
+      "rendered_notes": [],
+      "renders": {
+        "png": {
+          "bytes": 61462,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 13830,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "rows": 24,
+      "selected_ids": [
+        "g00",
+        "g01",
+        "g02",
+        "g03",
+        "g04",
+        "g10",
+        "g11",
+        "g12",
+        "g13",
+        "g14",
+        "g20",
+        "g21",
+        "g22",
+        "g23",
+        "g24",
+        "g30",
+        "g31",
+        "g32",
+        "g33",
+        "g34",
+        "g40",
+        "g41",
+        "g42",
+        "g43",
+        "g44"
+      ],
+      "selection_ignores_a_mask": true,
+      "selection_ignores_values": true,
+      "stat": {
+        "drawn": 24,
+        "eligible": 24,
+        "selected": 25,
+        "supplied": 25
+      },
+      "state_layers": [
+        "exact_zero"
+      ],
+      "states": {
+        "exact_zero": 1,
+        "valid": 24
+      },
+      "valid": true,
+      "vertices_checked": 112
+    },
+    {
+      "algorithm": "all_v1",
+      "anchor": "tail",
+      "drawn_lengths": [
+        75.086382,
+        75.086382,
+        75.086382,
+        75.086382,
+        75.086382,
+        75.086382,
+        75.086382,
+        75.086382,
+        75.086382
+      ],
+      "fixture": "reversed",
+      "id": "reversed.signed",
+      "kind": "supplied_vector",
+      "largest_vertex_error": 0.004712,
+      "legend_says_length": false,
+      "length": "signed_raw",
+      "outcomes": {
+        "drawn": 9
+      },
+      "png_max_channel_difference": 0,
+      "png_samples": 9,
+      "rendered_notes": [],
+      "renders": {
+        "png": {
+          "bytes": 42613,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 8659,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "rows": 9,
+      "selected_ids": [
+        "g00",
+        "g01",
+        "g02",
+        "g10",
+        "g11",
+        "g12",
+        "g20",
+        "g21",
+        "g22"
+      ],
+      "selection_ignores_a_mask": true,
+      "selection_ignores_values": true,
+      "stat": {
+        "drawn": 9,
+        "eligible": 9,
+        "selected": 9,
+        "supplied": 9
+      },
+      "state_layers": [],
+      "states": {
+        "valid": 9
+      },
+      "valid": true,
+      "vertices_checked": 45
+    },
+    {
+      "algorithm": "all_v1",
+      "anchor": "tail",
+      "drawn_lengths": [
+        52.931724,
+        52.931724,
+        52.931724,
+        52.931724,
+        52.931724,
+        52.931724,
+        52.931724,
+        52.931724,
+        52.931724
+      ],
+      "fixture": "aspect",
+      "id": "aspect.signed",
+      "kind": "supplied_vector",
+      "largest_vertex_error": 0.006,
+      "legend_says_length": false,
+      "length": "signed_raw",
+      "outcomes": {
+        "drawn": 9
+      },
+      "png_max_channel_difference": 0,
+      "png_samples": 9,
+      "rendered_notes": [],
+      "renders": {
+        "png": {
+          "bytes": 50282,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 9117,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "rows": 9,
+      "selected_ids": [
+        "g00",
+        "g01",
+        "g02",
+        "g10",
+        "g11",
+        "g12",
+        "g20",
+        "g21",
+        "g22"
+      ],
+      "selection_ignores_a_mask": true,
+      "selection_ignores_values": true,
+      "stat": {
+        "drawn": 9,
+        "eligible": 9,
+        "selected": 9,
+        "supplied": 9
+      },
+      "state_layers": [],
+      "states": {
+        "valid": 9
+      },
+      "valid": true,
+      "vertices_checked": 45
+    },
+    {
+      "algorithm": "all_v1",
+      "anchor": "tail",
+      "drawn_lengths": [
+        30.0,
+        30.0,
+        30.0,
+        30.0,
+        30.0,
+        30.0,
+        30.0,
+        30.0,
+        30.0
+      ],
+      "fixture": "aspect",
+      "id": "aspect.direction",
+      "kind": "supplied_vector",
+      "largest_vertex_error": 0.005406,
+      "legend_says_length": true,
+      "length": "direction_only",
+      "outcomes": {
+        "drawn": 9
+      },
+      "png_max_channel_difference": 0,
+      "png_samples": 9,
+      "rendered_notes": [],
+      "renders": {
+        "png": {
+          "bytes": 48399,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 9198,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "rows": 9,
+      "selected_ids": [
+        "g00",
+        "g01",
+        "g02",
+        "g10",
+        "g11",
+        "g12",
+        "g20",
+        "g21",
+        "g22"
+      ],
+      "selection_ignores_a_mask": true,
+      "selection_ignores_values": true,
+      "stat": {
+        "drawn": 9,
+        "eligible": 9,
+        "selected": 9,
+        "supplied": 9
+      },
+      "state_layers": [],
+      "states": {
+        "valid": 9
+      },
+      "valid": true,
+      "vertices_checked": 45
+    },
+    {
+      "algorithm": "all_v1",
+      "anchor": "tail",
+      "drawn_lengths": [
+        30.181783,
+        30.181783,
+        30.181783,
+        30.181783,
+        31.157283,
+        31.157283,
+        31.157283,
+        31.157283,
+        32.892259,
+        32.892259,
+        32.892259,
+        32.892259
+      ],
+      "fixture": "log",
+      "id": "log.tangent",
+      "kind": "supplied_vector",
+      "largest_vertex_error": 0.005431,
+      "legend_says_length": false,
+      "length": "signed_raw",
+      "outcomes": {
+        "drawn": 12
+      },
+      "png_max_channel_difference": 0,
+      "png_samples": 12,
+      "rendered_notes": [],
+      "renders": {
+        "png": {
+          "bytes": 47913,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 9958,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "rows": 12,
+      "selected_ids": [
+        "g00",
+        "g01",
+        "g02",
+        "g03",
+        "g10",
+        "g11",
+        "g12",
+        "g13",
+        "g20",
+        "g21",
+        "g22",
+        "g23"
+      ],
+      "selection_ignores_a_mask": true,
+      "selection_ignores_values": true,
+      "stat": {
+        "drawn": 12,
+        "eligible": 12,
+        "selected": 12,
+        "supplied": 12
+      },
+      "state_layers": [],
+      "states": {
+        "valid": 12
+      },
+      "valid": true,
+      "vertices_checked": 60
+    },
+    {
+      "algorithm": "all_v1",
+      "anchor": "tail",
+      "drawn_lengths": [
+        25.462664,
+        25.462664,
+        25.462664,
+        25.462664,
+        26.64616,
+        26.64616,
+        26.64616,
+        26.64616,
+        28.71496,
+        28.71496,
+        28.71496,
+        28.71496
+      ],
+      "fixture": "log_step",
+      "id": "log.displacement",
+      "kind": "displacement",
+      "largest_vertex_error": 0.006699,
+      "legend_says_length": false,
+      "length": "signed_raw",
+      "outcomes": {
+        "drawn": 12
+      },
+      "png_max_channel_difference": 0,
+      "png_samples": 12,
+      "rendered_notes": [],
+      "renders": {
+        "png": {
+          "bytes": 37898,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 9580,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "rows": 12,
+      "selected_ids": [
+        "g00",
+        "g01",
+        "g02",
+        "g03",
+        "g10",
+        "g11",
+        "g12",
+        "g13",
+        "g20",
+        "g21",
+        "g22",
+        "g23"
+      ],
+      "selection_ignores_a_mask": true,
+      "selection_ignores_values": true,
+      "stat": {
+        "drawn": 12,
+        "eligible": 12,
+        "selected": 12,
+        "supplied": 12
+      },
+      "state_layers": [],
+      "states": {
+        "valid": 12
+      },
+      "valid": true,
+      "vertices_checked": 60
+    },
+    {
+      "algorithm": "all_v1",
+      "anchor": "tail",
+      "drawn_lengths": [
+        24.0,
+        24.0,
+        24.0
+      ],
+      "fixture": "states",
+      "id": "states.all",
+      "kind": "supplied_vector",
+      "largest_vertex_error": 0.005987,
+      "legend_says_length": true,
+      "length": "fixed_length",
+      "outcomes": {
+        "drawn": 3
+      },
+      "png_max_channel_difference": 0,
+      "png_samples": 3,
+      "rendered_notes": [],
+      "renders": {
+        "png": {
+          "bytes": 87971,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 12732,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "rows": 3,
+      "selected_ids": [
+        "g00",
+        "g01",
+        "g02",
+        "g03",
+        "g10",
+        "g11",
+        "g12",
+        "g13",
+        "g20",
+        "g21",
+        "g22",
+        "g23"
+      ],
+      "selection_ignores_a_mask": true,
+      "selection_ignores_values": true,
+      "stat": {
+        "drawn": 3,
+        "eligible": 3,
+        "selected": 12,
+        "supplied": 12
+      },
+      "state_layers": [
+        "exact_zero",
+        "excluded",
+        "failed_derivative",
+        "failed_metric",
+        "masked_by_source",
+        "missing",
+        "out_of_bounds",
+        "unqualified",
+        "unsupported"
+      ],
+      "states": {
+        "exact_zero": 1,
+        "excluded": 1,
+        "failed_derivative": 1,
+        "failed_metric": 1,
+        "masked_by_source": 1,
+        "missing": 1,
+        "out_of_bounds": 1,
+        "unqualified": 1,
+        "unsupported": 1,
+        "valid": 3
+      },
+      "valid": true,
+      "vertices_checked": 15
+    },
+    {
+      "algorithm": "grid_stride_v1",
+      "anchor": "tail",
+      "drawn_lengths": [
+        24.0,
+        24.0
+      ],
+      "fixture": "states",
+      "id": "states.stride",
+      "kind": "supplied_vector",
+      "largest_vertex_error": 0.005987,
+      "legend_says_length": true,
+      "length": "fixed_length",
+      "outcomes": {
+        "drawn": 2
+      },
+      "png_max_channel_difference": 0,
+      "png_samples": 2,
+      "rendered_notes": [],
+      "renders": {
+        "png": {
+          "bytes": 78677,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 10140,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "rows": 2,
+      "selected_ids": [
+        "g00",
+        "g02",
+        "g10",
+        "g12",
+        "g20",
+        "g22"
+      ],
+      "selection_ignores_a_mask": true,
+      "selection_ignores_values": true,
+      "stat": {
+        "drawn": 2,
+        "eligible": 3,
+        "selected": 6,
+        "supplied": 12
+      },
+      "state_layers": [
+        "failed_derivative",
+        "missing",
+        "out_of_bounds",
+        "unsupported"
+      ],
+      "states": {
+        "exact_zero": 1,
+        "excluded": 1,
+        "failed_derivative": 1,
+        "failed_metric": 1,
+        "masked_by_source": 1,
+        "missing": 1,
+        "out_of_bounds": 1,
+        "unqualified": 1,
+        "unsupported": 1,
+        "valid": 3
+      },
+      "valid": true,
+      "vertices_checked": 10
+    },
+    {
+      "algorithm": "seeded_rank_v1",
+      "anchor": "tail",
+      "drawn_lengths": [
+        24.0,
+        24.0
+      ],
+      "fixture": "states",
+      "id": "states.ranked",
+      "kind": "supplied_vector",
+      "largest_vertex_error": 0.005987,
+      "legend_says_length": true,
+      "length": "fixed_length",
+      "outcomes": {
+        "drawn": 2
+      },
+      "png_max_channel_difference": 0,
+      "png_samples": 2,
+      "rendered_notes": [],
+      "renders": {
+        "png": {
+          "bytes": 79664,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 10002,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "rows": 2,
+      "selected_ids": [
+        "g00",
+        "g01",
+        "g10",
+        "g20",
+        "g21",
+        "g23"
+      ],
+      "selection_ignores_a_mask": true,
+      "selection_ignores_values": true,
+      "stat": {
+        "drawn": 2,
+        "eligible": 3,
+        "selected": 6,
+        "supplied": 12
+      },
+      "state_layers": [
+        "exact_zero",
+        "excluded",
+        "failed_derivative",
+        "masked_by_source"
+      ],
+      "states": {
+        "exact_zero": 1,
+        "excluded": 1,
+        "failed_derivative": 1,
+        "failed_metric": 1,
+        "masked_by_source": 1,
+        "missing": 1,
+        "out_of_bounds": 1,
+        "unqualified": 1,
+        "unsupported": 1,
+        "valid": 3
+      },
+      "valid": true,
+      "vertices_checked": 10
+    },
+    {
+      "algorithm": "all_v1",
+      "anchor": "tail",
+      "drawn_lengths": [
+        575.428,
+        123.306,
+        53.189397
+      ],
+      "fixture": "edges",
+      "id": "edges.signed",
+      "kind": "supplied_vector",
+      "largest_vertex_error": 0.006,
+      "legend_says_length": false,
+      "length": "signed_raw",
+      "outcomes": {
+        "clipped": 2,
+        "drawn": 1,
+        "outside_view": 1,
+        "zero_pixels": 1
+      },
+      "png_max_channel_difference": 0,
+      "png_samples": 1,
+      "rendered_notes": [
+        "a supplied direction: 2 of 5 vectors cut by the panel's edge",
+        "a supplied direction: 1 of 5 vectors outside the panel",
+        "a supplied direction: 1 of 5 vectors too short to draw"
+      ],
+      "renders": {
+        "png": {
+          "bytes": 40893,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 7615,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "rows": 5,
+      "selected_ids": [
+        "across",
+        "beyond",
+        "cut",
+        "inside",
+        "tiny"
+      ],
+      "selection_ignores_a_mask": true,
+      "selection_ignores_values": true,
+      "stat": {
+        "drawn": 5,
+        "eligible": 5,
+        "selected": 5,
+        "supplied": 5
+      },
+      "state_layers": [],
+      "states": {
+        "valid": 5
+      },
+      "valid": true,
+      "vertices_checked": 15
+    },
+    {
+      "algorithm": "all_v1",
+      "anchor": "middle",
+      "drawn_lengths": [
+        40.0,
+        40.0,
+        40.0
+      ],
+      "fixture": "axes",
+      "heads_drawn": 0,
+      "id": "axes.middle",
+      "kind": "eigenaxis",
+      "largest_vertex_error": 0.00206,
+      "legend_says_length": true,
+      "length": "fixed_length",
+      "negated_axis_is_the_same_line": true,
+      "outcomes": {
+        "drawn": 3
+      },
+      "png_max_channel_difference": 0,
+      "png_samples": 3,
+      "rendered_notes": [],
+      "renders": {
+        "png": {
+          "bytes": 41758,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 6315,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "rows": 3,
+      "selected_ids": [
+        "e0",
+        "e0_negated",
+        "e1"
+      ],
+      "selection_ignores_a_mask": true,
+      "selection_ignores_values": true,
+      "stat": {
+        "drawn": 3,
+        "eligible": 3,
+        "selected": 3,
+        "supplied": 3
+      },
+      "state_layers": [],
+      "states": {
+        "valid": 3
+      },
+      "valid": true,
+      "vertices_checked": 6
+    },
+    {
+      "algorithm": "all_v1",
+      "anchor": "tail",
+      "drawn_lengths": [
+        78.170346,
+        45.013333,
+        78.170346,
+        63.909333,
+        63.909333,
+        78.170346,
+        45.013333,
+        78.170346
+      ],
+      "fixture": "covector",
+      "id": "covector.euclidean",
+      "kind": "covector",
+      "largest_vertex_error": 0.004188,
+      "legend_says_length": false,
+      "length": "signed_raw",
+      "outcomes": {
+        "drawn": 8
+      },
+      "png_max_channel_difference": 0,
+      "png_samples": 8,
+      "rendered_notes": [],
+      "renders": {
+        "png": {
+          "bytes": 48281,
+          "identical_on_rerun": true
+        },
+        "svg": {
+          "bytes": 8745,
+          "identical_on_rerun": true
+        }
+      },
+      "round_trips": true,
+      "row_order_invariant": true,
+      "rows": 8,
+      "selected_ids": [
+        "g00",
+        "g01",
+        "g02",
+        "g10",
+        "g11",
+        "g12",
+        "g20",
+        "g21",
+        "g22"
+      ],
+      "selection_ignores_a_mask": true,
+      "selection_ignores_values": true,
+      "stat": {
+        "drawn": 8,
+        "eligible": 8,
+        "selected": 9,
+        "supplied": 9
+      },
+      "state_layers": [
+        "exact_zero"
+      ],
+      "states": {
+        "exact_zero": 1,
+        "valid": 8
+      },
+      "valid": true,
+      "vertices_checked": 40
+    }
+  ],
+  "fixtures": [
+    {
+      "description": "(1, 0.5) at every point of a 3 x 3 grid: equal parallel arrows from each base to base + components",
+      "name": "linear",
+      "rows": 9,
+      "title": "A constant field on linear axes",
+      "views": [
+        "linear.signed"
+      ]
+    },
+    {
+      "description": "(-(b - 3), a - 3) on a 5 x 5 grid: every arrow at a right angle to its radius on the page, exactly zero at the centre",
+      "name": "orthogonal",
+      "rows": 25,
+      "title": "A rotation about the centre, a unit of a drawn as a unit of b",
+      "views": [
+        "orthogonal.signed"
+      ]
+    },
+    {
+      "description": "a radial field of size r^4 / 16 for r from 1 to 2.83 (a factor of 64): lengths compare under a declared factor, and are all one length when only direction is drawn",
+      "name": "unequal",
+      "rows": 25,
+      "title": "Magnitudes over a factor of 64",
+      "views": [
+        "unequal.signed",
+        "unequal.direction",
+        "unequal.middle",
+        "unequal.tip"
+      ]
+    },
+    {
+      "description": "the linear fixture's field with a and b reversed: every arrow turned with its axes",
+      "name": "reversed",
+      "rows": 9,
+      "title": "Both axes drawn high to low",
+      "views": [
+        "reversed.signed"
+      ]
+    },
+    {
+      "description": "(0.1, 100) where a spans 1 and b spans 1000: the arrow's direction on the page is the axes', not the components' ratio",
+      "name": "aspect",
+      "rows": 9,
+      "title": "Axes of unequal range",
+      "views": [
+        "aspect.signed",
+        "aspect.direction"
+      ]
+    },
+    {
+      "description": "(a, 0.2 b) with a on log10 and b on sqrt: each tangent crosses its axis by the transform's derivative at its base (1/ln 10 decades along a), not by mapping an endpoint",
+      "name": "log",
+      "rows": 12,
+      "title": "A tangent on log and square-root axes",
+      "views": [
+        "log.tangent"
+      ]
+    },
+    {
+      "description": "the log fixture's components as displacements: each runs to the mapped point base + step, which is not where the tangent of the same components points",
+      "name": "log_step",
+      "rows": 12,
+      "title": "The same numbers as finite steps",
+      "views": [
+        "log.displacement"
+      ]
+    },
+    {
+      "description": "twelve rows, three valid and one in each other state: only valid rows are arrows, every other state keeps its rows, its marks and its count",
+      "name": "states",
+      "rows": 12,
+      "title": "Every state a row can be in",
+      "views": [
+        "states.all",
+        "states.stride",
+        "states.ranked",
+        "states.unknown_id"
+      ]
+    },
+    {
+      "description": "one arrow inside, one crossing the edge, one beyond it, one a billionth of a unit long, one exactly zero: five display outcomes, kept apart",
+      "name": "edges",
+      "rows": 5,
+      "title": "Arrows the panel cuts, cannot see, or cannot show",
+      "views": [
+        "edges.signed"
+      ]
+    },
+    {
+      "description": "three unsigned axes through their base points: a headless line centred on the base, the same drawing for a vector and its negative",
+      "name": "axes",
+      "rows": 3,
+      "title": "Eigenaxes: lines with no direction",
+      "views": [
+        "axes.middle"
+      ]
+    },
+    {
+      "description": "the same rows declared a covector: refused as a tangent, drawn only under the declared Euclidean reading of the chart",
+      "name": "covector",
+      "rows": 9,
+      "title": "A differential is not an arrow by default",
+      "views": [
+        "covector.euclidean"
+      ]
+    },
+    {
+      "description": "the cross-term metric of the issue (restricting first gives zero, projecting after gives (-1/3, 0)), a change of chart x = A y (the tangent, its norm and its pairing are one object in both charts), and metrics that do not factor",
+      "name": "raising",
+      "rows": 0,
+      "title": "Raising a differential with a metric",
+      "views": []
+    }
+  ],
+  "gallery": [
+    "orthogonal.signed",
+    "unequal.direction",
+    "log.tangent",
+    "log.displacement",
+    "reversed.signed",
+    "states.all",
+    "real.gradients_raised",
+    "real.tangents",
+    "real.eigenaxes"
+  ],
+  "head": "8432991148f16117f774d753be6b31f354d87faf",
+  "raising": [
+    {
+      "components": [
+        0.0,
+        0.0
+      ],
+      "error_against_numpy": 0.0,
+      "how": "restricted_then_raised",
+      "id": "cross.restricted",
+      "norm": 0.0,
+      "omitted": [],
+      "refusal": null,
+      "sense": "ascent"
+    },
+    {
+      "components": [
+        -0.33333333333333337,
+        0.0
+      ],
+      "error_against_numpy": 2.220446049250313e-16,
+      "how": "projected_ambient",
+      "id": "cross.projected",
+      "norm": 0.8164965809277261,
+      "omitted": [
+        0.6666666666666669
+      ],
+      "refusal": null,
+      "sense": "ascent"
+    },
+    {
+      "components": [
+        0.33333333333333337,
+        -0.0
+      ],
+      "error_against_numpy": 2.220446049250313e-16,
+      "how": "projected_ambient",
+      "id": "cross.descent",
+      "norm": 0.8164965809277261,
+      "omitted": [
+        -0.6666666666666669
+      ],
+      "refusal": null,
+      "sense": "descent"
+    },
+    {
+      "components": [
+        0.543201133144476,
+        -1.381019830028329,
+        0.2110481586402266
+      ],
+      "error_against_numpy": 2.220446049250313e-16,
+      "how": "full_chart",
+      "id": "chart.x",
+      "norm": 1.8529033186368085,
+      "omitted": [],
+      "refusal": null,
+      "sense": "ascent"
+    },
+    {
+      "chart_change": {
+        "component_error": 1.1102230246251565e-16,
+        "norm_difference": 2.220446049250313e-16,
+        "pairing_difference": 4.440892098500626e-16
+      },
+      "components": [
+        -0.1965238314211048,
+        -2.4471440520322996,
+        0.18000353871103864
+      ],
+      "error_against_numpy": 1.3322676295501878e-15,
+      "how": "full_chart",
+      "id": "chart.y",
+      "norm": 1.8529033186368087,
+      "omitted": [],
+      "refusal": null,
+      "sense": "ascent"
+    },
+    {
+      "components": [
+        -0.39830508474576276,
+        -0.11016949152542371
+      ],
+      "error_against_numpy": 5.551115123125783e-17,
+      "how": "restricted_then_raised",
+      "id": "chart.x_slice",
+      "norm": 0.7619110673669671,
+      "omitted": [],
+      "refusal": null,
+      "sense": "descent"
+    },
+    {
+      "how": "full_chart",
+      "id": "indefinite",
+      "numpy_smallest_eigenvalue": -1.0,
+      "refusal": "numerical failure: matrix is not numerically positive definite",
+      "refused_by_name": true,
+      "sense": "ascent"
+    },
+    {
+      "how": "full_chart",
+      "id": "singular",
+      "numpy_smallest_eigenvalue": 0.0,
+      "refusal": "numerical failure: matrix is not numerically positive definite",
+      "refused_by_name": true,
+      "sense": "ascent"
+    },
+    {
+      "how": "full_chart",
+      "id": "unsigned",
+      "refusal": "a raised direction is an ascent or a descent direction, not `signed`",
+      "refused_by_name": true,
+      "sense": "signed"
+    }
+  ],
+  "real": {
+    "bare_covector_refused": true,
+    "displacements": {
+      "kind": "displacement",
+      "largest_difference_from_the_report": 0.0,
+      "length": {
+        "kind": "signed_raw",
+        "scale": 1.0
+      },
+      "steps": 8
+    },
+    "eigenaxes": {
+      "directions": 3,
+      "head": "headless",
+      "largest_difference_from_numpy_up_to_sign": 3.3306690738754696e-16,
+      "sense": "unsigned"
+    },
+    "frozen_bundle": {
+      "largest_relative_difference_from_a_run_now": 0.0,
+      "points": 32
+    },
+    "gradient_states": {
+      "arrows": 29,
+      "note": "differential: 32 vectors supplied, 29 valid, 29 drawn; 2 failed derivative; 1 unqualified",
+      "rows": 32,
+      "states": {
+        "failed_derivative": 2,
+        "unqualified": 1,
+        "valid": 29
+      }
+    },
+    "gradients": {
+      "chart": "log_positive",
+      "design": "scrambled_sobol:2^4x2_seed20260930",
+      "kind": "covector",
+      "largest_difference_from_the_point_table": 0.0,
+      "notes_name_the_treatments": true,
+      "objective": "laplace_continuous_observed_nll",
+      "points": 32,
+      "quantity": "d(laplace_continuous_observed_nll)",
+      "representation": "identity_chart_euclidean",
+      "restriction": "restricted",
+      "rows": 32,
+      "sources": [
+        "run_bundle:surface_exploration_report",
+        "surface_exploration_points"
+      ],
+      "stat": {
+        "drawn": 32,
+        "eligible": 32,
+        "selected": 32,
+        "supplied": 32
+      }
+    },
+    "natural_tangents": {
+      "approximate": "the chart tangent carried to the natural scale by a central difference of the chart map, eps = 1e-6: not an exact pushforward",
+      "largest_relative_difference_from_the_exact_pushforward": 2.7159906558040148e-08,
+      "states_when_unavailable": {
+        "failed_derivative": 1,
+        "missing": 1,
+        "valid": 2
+      },
+      "unavailable_rows_have_no_components": true
+    },
+    "raised": {
+      "kind": "raised_direction",
+      "largest_relative_difference_from_numpy": 1.734723475976807e-18,
+      "largest_relative_norm_difference": 1.1102230246251565e-16,
+      "metric": {
+        "base": {
+          "kind": "frozen_at",
+          "point": "the geometry report's evaluation point"
+        },
+        "chart": "log-positive",
+        "digest": "sha256:cc046b1af8d0b947cae39e54edfcef613798551f995649354c70812789101262",
+        "expectation": "continuous observation model at eta=0",
+        "kind": "individual_expected_fim_at_eta_zero",
+        "random_effect_treatment": "conditional point eta=0; no marginalization",
+        "regularization": "none"
+      },
+      "never_called_natural_gradient": true,
+      "quantity": "metric gradient of the laplace_continuous_observed_nll under individual_expected_fim_at_eta_zero frozen at the geometry report's evaluation point (descent)",
+      "restriction": "restricted_then_raised",
+      "sense": "descent",
+      "sources": [
+        "run_bundle:surface_exploration_report",
+        "surface_exploration_points",
+        "geometry_report"
+      ]
+    },
+    "renders": {
+      "real.displacements": {
+        "arrows": 8,
+        "identical_on_rerun": true,
+        "outcomes": [
+          "drawn"
+        ]
+      },
+      "real.eigenaxes": {
+        "arrows": 3,
+        "identical_on_rerun": true,
+        "outcomes": [
+          "drawn"
+        ]
+      },
+      "real.gradients": {
+        "arrows": 32,
+        "identical_on_rerun": true,
+        "outcomes": [
+          "clipped",
+          "drawn"
+        ]
+      },
+      "real.gradients_raised": {
+        "arrows": 32,
+        "identical_on_rerun": true,
+        "outcomes": [
+          "drawn"
+        ]
+      },
+      "real.gradients_states": {
+        "arrows": 29,
+        "identical_on_rerun": true,
+        "outcomes": [
+          "clipped",
+          "drawn"
+        ]
+      },
+      "real.natural_tangents": {
+        "arrows": 4,
+        "identical_on_rerun": true,
+        "outcomes": [
+          "drawn"
+        ]
+      },
+      "real.natural_tangents_unavailable": {
+        "arrows": 2,
+        "identical_on_rerun": true,
+        "outcomes": [
+          "drawn"
+        ]
+      },
+      "real.tangents": {
+        "arrows": 4,
+        "identical_on_rerun": true,
+        "outcomes": [
+          "drawn"
+        ]
+      },
+      "real.tangents_failed_path": {
+        "arrows": 4,
+        "identical_on_rerun": true,
+        "outcomes": [
+          "drawn"
+        ]
+      }
+    },
+    "tangents": {
+      "arrows_after_a_path_failed": 4,
+      "branches": 4,
+      "failed_path_is_noted": true,
+      "kind": "point_tangent",
+      "largest_departure_of_the_metric_norm_from_one": 2.220446049250313e-16,
+      "largest_difference_from_the_report": 0.0,
+      "omitted_axes": [
+        "log_Ka"
+      ],
+      "restriction": "projected_ambient"
+    }
+  },
+  "refusals": [
+    {
+      "expected": "supplies no vector `nope`",
+      "id": "states.unknown_id",
+      "refusal": "the source supplies no vector `nope`",
+      "refused_by_name": true
+    },
+    {
+      "expected": "a covector is not a tangent",
+      "id": "covector.bare",
+      "refusal": "layers[0].vector.representation: a covector is not a tangent: it is drawn as an arrow only under the declared `identity_chart_euclidean` representation, or raised by a declared metric into a `raised_direction`",
+      "refused_by_name": true
+    }
+  ],
+  "schema": "mantra.vectors-evidence/v1alpha1",
+  "tangent_and_displacement_lengths_differ": true,
+  "working_tree_dirty": true
+}

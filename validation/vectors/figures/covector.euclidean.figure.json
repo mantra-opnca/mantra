@@ -1,0 +1,408 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "A differential is not an arrow by default",
+  "analysis": "vectors",
+  "tables": [
+    {
+      "id": "vectors",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "g00",
+              "g01",
+              "g02",
+              "g10",
+              "g11",
+              "g12",
+              "g20",
+              "g21",
+              "g22"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0,
+              3.0,
+              5.0,
+              1.0,
+              3.0,
+              5.0,
+              1.0,
+              3.0,
+              5.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0,
+              1.0,
+              1.0,
+              3.0,
+              3.0,
+              3.0,
+              5.0,
+              5.0,
+              5.0
+            ]
+          }
+        },
+        {
+          "name": "u",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.8,
+              0.0,
+              0.8,
+              -0.8,
+              0.0,
+              0.8,
+              -0.8,
+              0.0,
+              0.8
+            ]
+          }
+        },
+        {
+          "name": "v",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.8,
+              -0.8,
+              -0.8,
+              0.0,
+              0.0,
+              0.0,
+              0.8,
+              0.8,
+              0.8
+            ]
+          }
+        },
+        {
+          "name": "state",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "valid",
+              "exact_zero",
+              "missing",
+              "failed_derivative",
+              "failed_metric",
+              "unsupported",
+              "unqualified",
+              "excluded",
+              "out_of_bounds",
+              "masked_by_source"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "reason",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          }
+        },
+        {
+          "name": "selection",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "selected",
+              "thinned"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "arrows",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "g00",
+              "g01",
+              "g02",
+              "g10",
+              "g12",
+              "g20",
+              "g21",
+              "g22"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0,
+              3.0,
+              5.0,
+              1.0,
+              5.0,
+              1.0,
+              3.0,
+              5.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0,
+              1.0,
+              1.0,
+              3.0,
+              3.0,
+              5.0,
+              5.0,
+              5.0
+            ]
+          }
+        },
+        {
+          "name": "u",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.8,
+              0.0,
+              0.8,
+              -0.8,
+              0.8,
+              -0.8,
+              0.0,
+              0.8
+            ]
+          }
+        },
+        {
+          "name": "v",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.8,
+              -0.8,
+              -0.8,
+              0.0,
+              0.0,
+              0.8,
+              0.8,
+              0.8
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "exact_zero",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "g11"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.0
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.0
+            ]
+          }
+        },
+        {
+          "name": "reason",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              null
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "vector",
+      "name": "d(f)",
+      "role": "estimate",
+      "geom": {
+        "kind": "vector"
+      },
+      "table": "arrows",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "u": "u",
+        "v": "v",
+        "id": "id"
+      },
+      "stat": {
+        "transform": "glyph_selection",
+        "algorithm": "all_v1",
+        "parameters": {
+          "drawn": 8,
+          "eligible": 8,
+          "selected": 9,
+          "selected_ids": [
+            "g00",
+            "g01",
+            "g02",
+            "g10",
+            "g11",
+            "g12",
+            "g20",
+            "g21",
+            "g22"
+          ],
+          "states": {
+            "exact_zero": 1,
+            "valid": 8
+          },
+          "supplied": 9
+        },
+        "source_table": "vectors"
+      },
+      "vector": {
+        "kind": "covector",
+        "sense": "signed",
+        "quantity": "d(f)",
+        "chart": "identity",
+        "axes": [
+          "a",
+          "b"
+        ],
+        "restriction": "restricted",
+        "representation": "identity_chart_euclidean",
+        "sampled_field": true,
+        "qualification": {
+          "state": "qualified"
+        },
+        "display": {
+          "length": {
+            "kind": "signed_raw",
+            "scale": 1.0
+          },
+          "head": "arrow",
+          "head_px": 7.0,
+          "geometry": "arrow_v1"
+        }
+      }
+    },
+    {
+      "id": "exact_zero",
+      "name": "exactly zero",
+      "role": "other",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "exact_zero",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "id": "id"
+      },
+      "stat": {
+        "transform": "identity",
+        "source_table": "vectors"
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "a",
+    "limits": [
+      0.0,
+      6.0
+    ]
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "b",
+    "limits": [
+      0.0,
+      6.0
+    ]
+  },
+  "notes": [
+    "d(f): 9 vectors supplied, 8 valid, 8 drawn; 1 exact zero",
+    "d(f): each arrow is 1 x its components in the axes' units; lengths compare"
+  ],
+  "provenance": {
+    "builder": {
+      "name": "mantra-plot::vectors",
+      "version": "0.1.0"
+    }
+  }
+}

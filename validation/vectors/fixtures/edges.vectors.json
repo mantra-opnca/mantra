@@ -1,0 +1,104 @@
+{
+ "name": "edges",
+ "title": "Arrows the panel cuts, cannot see, or cannot show",
+ "description": "one arrow inside, one crossing the edge, one beyond it, one a billionth of a unit long, one exactly zero: five display outcomes, kept apart",
+ "x": {
+  "label": "a",
+  "transform": "linear",
+  "reverse": false,
+  "limits": [
+   0.0,
+   10.0
+  ]
+ },
+ "y": {
+  "label": "b",
+  "transform": "linear",
+  "reverse": false,
+  "limits": [
+   0.0,
+   10.0
+  ]
+ },
+ "declaration": {
+  "kind": "supplied_vector",
+  "sense": "signed",
+  "quantity": "a supplied direction",
+  "sampled_field": false
+ },
+ "rows": [
+  {
+   "id": "inside",
+   "base": [
+    5.0,
+    5.0
+   ],
+   "components": [
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "id": "cut",
+   "base": [
+    9.0,
+    5.0
+   ],
+   "components": [
+    3.0,
+    0.0
+   ]
+  },
+  {
+   "id": "beyond",
+   "base": [
+    20.0,
+    5.0
+   ],
+   "components": [
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": "tiny",
+   "base": [
+    4.0,
+    4.0
+   ],
+   "components": [
+    1e-09,
+    0.0
+   ]
+  },
+  {
+   "id": "across",
+   "base": [
+    -2.0,
+    8.0
+   ],
+   "components": [
+    14.0,
+    0.0
+   ]
+  }
+ ],
+ "views": [
+  {
+   "id": "edges.signed",
+   "length": {
+    "kind": "signed_raw",
+    "scale": 1.0
+   }
+  }
+ ],
+ "expect": {
+  "outcomes": {
+   "inside": "drawn",
+   "cut": "clipped",
+   "beyond": "outside_view",
+   "tiny": "zero_pixels",
+   "across": "clipped"
+  }
+ }
+}

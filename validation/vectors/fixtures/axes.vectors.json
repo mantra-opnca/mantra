@@ -1,0 +1,80 @@
+{
+ "name": "axes",
+ "title": "Eigenaxes: lines with no direction",
+ "description": "three unsigned axes through their base points: a headless line centred on the base, the same drawing for a vector and its negative",
+ "x": {
+  "label": "a",
+  "transform": "linear",
+  "reverse": false,
+  "limits": [
+   0.0,
+   6.0
+  ]
+ },
+ "y": {
+  "label": "b",
+  "transform": "linear",
+  "reverse": false,
+  "limits": [
+   0.0,
+   6.0
+  ]
+ },
+ "declaration": {
+  "kind": "eigenaxis",
+  "sense": "unsigned",
+  "quantity": "an eigendirection"
+ },
+ "rows": [
+  {
+   "id": "e0",
+   "base": [
+    2.0,
+    3.0
+   ],
+   "components": [
+    0.6,
+    0.8
+   ]
+  },
+  {
+   "id": "e0_negated",
+   "base": [
+    4.0,
+    3.0
+   ],
+   "components": [
+    -0.6,
+    -0.8
+   ]
+  },
+  {
+   "id": "e1",
+   "base": [
+    3.0,
+    1.5
+   ],
+   "components": [
+    0.8,
+    -0.6
+   ]
+  }
+ ],
+ "views": [
+  {
+   "id": "axes.middle",
+   "length": {
+    "kind": "fixed_length",
+    "length_px": 40.0
+   },
+   "anchor": "middle"
+  }
+ ],
+ "expect": {
+  "headless": true,
+  "same_line": [
+   "e0",
+   "e0_negated"
+  ]
+ }
+}

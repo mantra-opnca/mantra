@@ -1,0 +1,330 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Eigendirections over log_CL and log_V",
+  "analysis": "vectors",
+  "tables": [
+    {
+      "id": "vectors",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "direction 0",
+              "direction 1",
+              "direction 2"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403
+            ]
+          }
+        },
+        {
+          "name": "u",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.4197789578741155,
+              0.9065378755071682,
+              0.04443767317346297
+            ]
+          }
+        },
+        {
+          "name": "v",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.7837030264937056,
+              0.33733341184568927,
+              0.5215512779364585
+            ]
+          }
+        },
+        {
+          "name": "state",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "valid",
+              "exact_zero",
+              "missing",
+              "failed_derivative",
+              "failed_metric",
+              "unsupported",
+              "unqualified",
+              "excluded",
+              "out_of_bounds",
+              "masked_by_source"
+            ],
+            "codes": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "reason",
+          "role": "label",
+          "values": {
+            "kind": "text",
+            "data": [
+              null,
+              null,
+              null
+            ]
+          }
+        },
+        {
+          "name": "selection",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "selected",
+              "thinned"
+            ],
+            "codes": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "omitted_log_Ka",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.4578156755624778,
+              -0.25376219088646074,
+              0.852061944746845
+            ]
+          }
+        },
+        {
+          "name": "full_norm",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        },
+        {
+          "name": "magnitude",
+          "values": {
+            "kind": "number",
+            "data": [
+              18623.294784081856,
+              11281.427258045214,
+              863.3091141922719
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "arrows",
+      "columns": [
+        {
+          "name": "id",
+          "role": "source_row",
+          "values": {
+            "kind": "text",
+            "data": [
+              "direction 0",
+              "direction 1",
+              "direction 2"
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              1.4350845252893227,
+              1.4350845252893227,
+              1.4350845252893227
+            ]
+          }
+        },
+        {
+          "name": "y",
+          "values": {
+            "kind": "number",
+            "data": [
+              2.9444389791664403,
+              2.9444389791664403,
+              2.9444389791664403
+            ]
+          }
+        },
+        {
+          "name": "u",
+          "values": {
+            "kind": "number",
+            "data": [
+              -0.4197789578741155,
+              0.9065378755071682,
+              0.04443767317346297
+            ]
+          }
+        },
+        {
+          "name": "v",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.7837030264937056,
+              0.33733341184568927,
+              0.5215512779364585
+            ]
+          }
+        },
+        {
+          "name": "magnitude",
+          "values": {
+            "kind": "number",
+            "data": [
+              18623.294784081856,
+              11281.427258045214,
+              863.3091141922719
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "vector",
+      "name": "eigenaxis",
+      "role": "estimate",
+      "geom": {
+        "kind": "vector"
+      },
+      "table": "arrows",
+      "mapping": {
+        "x": "x",
+        "y": "y",
+        "u": "u",
+        "v": "v",
+        "id": "id"
+      },
+      "stat": {
+        "transform": "glyph_selection",
+        "algorithm": "all_v1",
+        "parameters": {
+          "drawn": 3,
+          "eligible": 3,
+          "selected": 3,
+          "selected_ids": [
+            "direction 0",
+            "direction 1",
+            "direction 2"
+          ],
+          "states": {
+            "valid": 3
+          },
+          "supplied": 3
+        },
+        "source_table": "vectors"
+      },
+      "vector": {
+        "kind": "eigenaxis",
+        "sense": "unsigned",
+        "quantity": "eigendirection of the individual_expected_fim_at_eta_zero",
+        "objective": "LaplaceContinuous",
+        "chart": "log-positive",
+        "axes": [
+          "log_CL",
+          "log_V"
+        ],
+        "omitted_axes": [
+          "log_Ka"
+        ],
+        "metric": {
+          "kind": "individual_expected_fim_at_eta_zero",
+          "chart": "log-positive",
+          "expectation": "continuous observation model at eta=0",
+          "random_effect_treatment": "conditional point eta=0; no marginalization",
+          "regularization": "none",
+          "base": {
+            "kind": "per_point"
+          }
+        },
+        "restriction": "projected_ambient",
+        "magnitude": {
+          "column": "magnitude",
+          "definition": "eigenvalue of the individual_expected_fim_at_eta_zero"
+        },
+        "qualification": {
+          "state": "qualified"
+        },
+        "display": {
+          "length": {
+            "kind": "fixed_length",
+            "length_px": 44.0
+          },
+          "anchor": "middle",
+          "head": "headless",
+          "head_px": 7.0,
+          "geometry": "arrow_v1"
+        }
+      }
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "log_CL (log-positive)"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "log_V (log-positive)"
+  },
+  "notes": [
+    "eigenaxis: 3 vectors supplied, 3 valid, 3 drawn",
+    "eigenaxis: every arrow drawn at one fixed length, which is not a quantity; the components are in the figure's table",
+    "eigenvectors of the individual_expected_fim_at_eta_zero in the log-positive chart's coordinates, each of unit Euclidean length there; the sign of an eigenvector is arbitrary, so each is drawn as an axis",
+    "tie rule: two eigenvalues within max(1.862e-6, 1e-10 x the largest) = 1.862e-6 of each other (the report's eigenvalue tolerances)",
+    "continuous observation model at eta=0; conditional point eta=0; no marginalization"
+  ],
+  "provenance": {
+    "objective": "LaplaceContinuous",
+    "builder": {
+      "name": "mantra-plot::vectors",
+      "version": "0.1.0"
+    },
+    "sources": [
+      {
+        "kind": "geometry_report",
+        "digest": "sha256:cc046b1af8d0b947cae39e54edfcef613798551f995649354c70812789101262"
+      }
+    ]
+  }
+}
