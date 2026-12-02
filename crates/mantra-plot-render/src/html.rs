@@ -541,11 +541,16 @@ pub fn render_html(
         top_frame,
         svg_body(&top.svg)
     ));
-    html.push_str(
-        "<section id=\"mantra-summary\" class=\"summary\"><h2>Summary</h2>\n<table>\n<thead><tr><th scope=\"col\">Frame</th><th scope=\"col\">Surface</th><th scope=\"col\">Rows</th><th scope=\"col\">x</th><th scope=\"col\">y</th><th scope=\"col\">Lowest height</th><th scope=\"col\">Highest height</th><th scope=\"col\">Rows by state</th></tr></thead>\n<tbody>\n",
-    );
+    // Collapsed, as the data is: a row per frame and surface grows with the frames.
+    let summary_title = match axis {
+        Some(_) => format!("Summary ({} frames)", ids.len()),
+        None => "Summary".to_string(),
+    };
+    html.push_str(&format!(
+        "<details id=\"mantra-summary\" class=\"summary\"><summary>{summary_title}</summary>\n<table>\n<thead><tr><th scope=\"col\">Frame</th><th scope=\"col\">Surface</th><th scope=\"col\">Rows</th><th scope=\"col\">x</th><th scope=\"col\">y</th><th scope=\"col\">Lowest height</th><th scope=\"col\">Highest height</th><th scope=\"col\">Rows by state</th></tr></thead>\n<tbody>\n"
+    ));
     html.push_str(&summary);
-    html.push_str("</tbody></table>\n</section>\n");
+    html.push_str("</tbody></table>\n</details>\n");
     html.push_str(&format!(
         "<details id=\"mantra-data\"><summary>Data ({rows} rows)</summary>\n<p><a download=\"figure.csv\" href=\"{}\">The data as CSV</a></p>\n{table_html}</details>\n",
         data_uri("text/csv;charset=utf-8", csv.as_bytes())

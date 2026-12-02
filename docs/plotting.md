@@ -366,7 +366,8 @@ beside it), and `decision_surface` takes a third grid axis as the frames (`--fra
 **The page.** `mantra plot render --format html` writes a scene as one self-contained HTML file (no
 script, style, font or image fetched from anywhere): the poster frame's SVG exactly as `plot render`
 writes it, the top-down view (inline, its ids prefixed so the two SVGs share one document, and
-named with the frame it shows: it is drawn once, at the poster frame), a summary per frame (ranges, lowest and highest finite heights with
+named with the frame it shows: it is drawn once, at the poster frame), a summary per frame
+(collapsed, as the data is, since it grows with the frames) (ranges, lowest and highest finite heights with
 their ids, rows by state), the data as a table and a CSV, and MANTRA's own viewer
 (`mantra-surface-viewer`, recorded by name, version and digest as the rendering's `viewer`). Every
 camera-independent fact is computed by the renderer's scene model and carried in the page

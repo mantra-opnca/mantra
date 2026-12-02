@@ -230,7 +230,11 @@ fn a_page_holds_the_poster_svg_every_frame_s_triangles_and_repeats_its_bytes() {
     // Text is escaped where it is written; the payload cannot close its element.
     assert!(html.contains("height &lt;&amp;&gt; &quot;depth&quot;"));
     assert!(!payload_text(&html).contains('<'));
-    // The summary names every frame and each frame's extremes.
+    // The summary names every frame and each frame's extremes, collapsed as the data is.
+    assert!(html.contains(
+        "<details id=\"mantra-summary\" class=\"summary\"><summary>Summary (3 frames)</summary>"
+    ));
+    assert!(!html.contains("<details open"));
     assert!(html.contains("<th scope=\"row\">depth = 3 m (3 of 3)</th>"));
     assert!(html.contains("6 at k3-0-0"));
 }
