@@ -38,7 +38,191 @@ fn required(geom: &Geom) -> &'static [&'static str] {
         Geom::Text => &["x", "y", "label"],
         Geom::Polygon => &["x", "y"],
         Geom::Field { .. } => &["x", "y", "fill"],
+        // Its components or its end are asked by its kind (`vector_problems`).
+        Geom::Vector => &["x", "y"],
     }
+}
+
+/// What a vector layer's declaration and mapping must agree on (issue #363): the columns its
+/// kind reads, and that the arrow drawn claims no more than the rows are.
+fn vector_problems(
+    figure: &Figure,
+    layer: &crate::Layer,
+    table: &crate::DataTable,
+    path: &str,
+) -> Vec<FigureProblem> {
+    use crate::{Representation, Sense, VectorHead, VectorKind, VectorLength};
+    let mut out = Vec::new();
+    let Some(vector) = &layer.vector else {
+        out.push(problem(
+            format!("{path}.vector"),
+            "a vector layer says what its rows are",
+        ));
+        return out;
+    };
+    let at = format!("{path}.vector");
+    let kind = vector.kind.name();
+    for (axis, scale) in [("x", &figure.x), ("y", &figure.y)] {
+        if matches!(scale, Scale::Discrete { .. }) {
+            out.push(problem(
+                path,
+                format!("a vector layer needs continuous scales; {axis} is discrete"),
+            ));
+        }
+    }
+    let m = &layer.mapping;
+    let components = [("u", &m.u), ("v", &m.v)];
+    let ends = [("xend", &m.xend), ("yend", &m.yend)];
+    let (read, unread, what) = if vector.kind == VectorKind::Displacement {
+        (ends, components, "its end")
+    } else {
+        (components, ends, "its components")
+    };
+    for (aesthetic, column) in read {
+        match column {
+            None => out.push(problem(
+                format!("{path}.mapping.{aesthetic}"),
+                format!("a `{kind}` reads {what}: it maps `{aesthetic}`"),
+            )),
+            Some(column) => {
+                if let Some(c) = table.column(column) {
+                    if !matches!(c.values, ColumnValues::Number { .. }) {
+                        out.push(problem(
+                            format!("{path}.mapping.{aesthetic}"),
+                            format!(
+                                "`{column}` is a {} column; a vector's {aesthetic} is a number",
+                                c.values.kind_name()
+                            ),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    for (aesthetic, column) in unread {
+        if column.is_some() {
+            out.push(problem(
+                format!("{path}.mapping.{aesthetic}"),
+                format!("a `{kind}` reads {what}, never `{aesthetic}`"),
+            ));
+        }
+    }
+    if vector.kind == VectorKind::Displacement
+        && vector.display.length != (VectorLength::SignedRaw { scale: 1.0 })
+    {
+        out.push(problem(
+            format!("{at}.display.length"),
+            "a displacement is drawn from its start to its end: its length is `signed_raw` with scale 1",
+        ));
+    }
+    if vector.kind == VectorKind::Displacement && vector.display.anchor != crate::VectorAnchor::Tail
+    {
+        out.push(problem(
+            format!("{at}.display.anchor"),
+            "a displacement starts at its row's (x, y): its anchor is `tail`",
+        ));
+    }
+    match (vector.kind, vector.representation) {
+        (VectorKind::Covector, Representation::Tangent) => out.push(problem(
+            format!("{at}.representation"),
+            "a covector is not a tangent: it is drawn as an arrow only under the declared `identity_chart_euclidean` representation, or raised by a declared metric into a `raised_direction`",
+        )),
+        (k, Representation::IdentityChartEuclidean) if k != VectorKind::Covector => {
+            out.push(problem(
+                format!("{at}.representation"),
+                format!("`identity_chart_euclidean` is a covector's representation; the rows are a `{kind}`"),
+            ));
+        }
+        _ => {}
+    }
+    if vector.kind == VectorKind::RaisedDirection {
+        if vector.metric.is_none() {
+            out.push(problem(
+                format!("{at}.metric"),
+                "a raised direction names the metric that raised it",
+            ));
+        }
+        if !matches!(vector.sense, Sense::Ascent | Sense::Descent) {
+            out.push(problem(
+                format!("{at}.sense"),
+                "a raised direction is an ascent or a descent direction",
+            ));
+        }
+    }
+    if vector.kind == VectorKind::Eigenaxis && vector.sense != Sense::Unsigned {
+        out.push(problem(
+            format!("{at}.sense"),
+            "an eigenaxis has no sign: its sense is `unsigned`",
+        ));
+    }
+    match (vector.sense, vector.display.head) {
+        (Sense::Unsigned, VectorHead::Arrow) => out.push(problem(
+            format!("{at}.display.head"),
+            "an unsigned axis is drawn `headless`: a head would give it a direction",
+        )),
+        (s, VectorHead::Headless) if s != Sense::Unsigned => out.push(problem(
+            format!("{at}.display.head"),
+            format!(
+                "a `{}` vector is drawn with its head: `headless` is an unsigned axis's",
+                s.name()
+            ),
+        )),
+        _ => {}
+    }
+    if vector.axes.len() != 2 {
+        out.push(problem(
+            format!("{at}.axes"),
+            format!(
+                "{} coordinates named for the two plotted axes",
+                vector.axes.len()
+            ),
+        ));
+    }
+    if let Some(scales) = &vector.reference_scales {
+        if scales.len() != 2 || scales.iter().any(|s| !(s.is_finite() && *s > 0.0)) {
+            out.push(problem(
+                format!("{at}.reference_scales"),
+                "one positive finite scale for each plotted coordinate",
+            ));
+        }
+    }
+    let (field, length) = match &vector.display.length {
+        VectorLength::SignedRaw { scale } => ("scale", *scale),
+        VectorLength::DirectionOnly { length_px } | VectorLength::FixedLength { length_px } => {
+            ("length_px", *length_px)
+        }
+    };
+    if !(length.is_finite() && length > 0.0) {
+        out.push(problem(
+            format!("{at}.display.length.{field}"),
+            format!("{length} is not a positive finite number"),
+        ));
+    }
+    let head = vector.display.head_px;
+    if !(head.is_finite() && head >= 0.0) {
+        out.push(problem(
+            format!("{at}.display.head_px"),
+            format!("{head} is not a finite number of pixels"),
+        ));
+    }
+    if let Some(magnitude) = &vector.magnitude {
+        match table.column(&magnitude.column) {
+            None => out.push(problem(
+                format!("{at}.magnitude.column"),
+                format!("table `{}` has no column `{}`", table.id, magnitude.column),
+            )),
+            Some(c) if !matches!(c.values, ColumnValues::Number { .. }) => out.push(problem(
+                format!("{at}.magnitude.column"),
+                format!(
+                    "`{}` is a {} column; a magnitude is a number",
+                    magnitude.column,
+                    c.values.kind_name()
+                ),
+            )),
+            Some(_) => {}
+        }
+    }
+    out
 }
 
 /// Why the `x`/`y` columns of a field's table are not one complete rectilinear grid, if they are
@@ -391,14 +575,22 @@ impl Figure {
                     }
                 }
             }
+            if layer.geom == Geom::Vector {
+                out.extend(vector_problems(self, layer, table, &path));
+            } else if layer.vector.is_some() {
+                out.push(problem(
+                    format!("{path}.vector"),
+                    format!("a {} layer is not a vector layer", layer.geom.name()),
+                ));
+            }
             if layer.tiled && !(layer.geom == Geom::Polygon && layer.mapping.fill.is_some()) {
                 out.push(problem(
                     format!("{path}.tiled"),
                     "only a polygon layer with a mapped fill tiles regions",
                 ));
             }
-            let ranged =
-                layer.mapping.has_interval() && !matches!(layer.geom, Geom::Rect | Geom::Segment);
+            let ranged = layer.mapping.has_interval()
+                && !matches!(layer.geom, Geom::Rect | Geom::Segment | Geom::Vector);
             if layer.geom == Geom::ErrorBar
                 && !(layer.mapping.xmin.is_some() && layer.mapping.xmax.is_some()
                     || layer.mapping.ymin.is_some() && layer.mapping.ymax.is_some())

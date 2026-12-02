@@ -7,6 +7,7 @@
 //! could not place (a non-positive value on a log scale, a reference line outside the scale) is
 //! written on the figure as a note and in its metadata.
 
+mod arrow;
 mod fill;
 mod layout;
 pub mod raster;
@@ -95,6 +96,8 @@ pub struct Rendered {
     pub rendered_notes: Vec<String>,
     /// Each id the theme's display labels wrote otherwise (`mantra_plot_spec::labels`).
     pub display_labels: Vec<mantra_plot_spec::AppliedLabel>,
+    /// What became of each row of each vector layer (issue #363), by the row's id.
+    pub glyphs: Vec<mantra_plot_spec::GlyphOutcome>,
     pub figure_digest: String,
     pub theme_digest: String,
 }
@@ -125,11 +128,13 @@ pub fn render_svg_with(
             settings.width, settings.height
         )));
     }
-    let (scene, rendered_notes, display_labels) = layout::layout(figure, theme, settings, drawers)?;
+    let (scene, rendered_notes, display_labels, glyphs) =
+        layout::layout(figure, theme, settings, drawers)?;
     Ok(Rendered {
         svg: scene.to_svg(),
         rendered_notes,
         display_labels,
+        glyphs,
         figure_digest: figure.digest(),
         theme_digest: theme.digest.clone(),
     })

@@ -34,6 +34,16 @@
       ],
       "type": "object"
     },
+    "ArrowGeometry": {
+      "description": "A versioned arrow construction.",
+      "oneOf": [
+        {
+          "const": "arrow_v1",
+          "description": "A straight shaft from tail to tip and, with a head, an isosceles triangle whose apex is\nthe tip, `head_px` long along the shaft and `0.7 head_px` wide, the shaft ending at its\nbase. An arrow shorter than its head is drawn as the head alone, scaled to the arrow's\nlength.",
+          "type": "string"
+        }
+      ]
+    },
     "Aspect": {
       "description": "A declared proportion between a panel's axes.",
       "oneOf": [
@@ -714,6 +724,20 @@
             "strip_height"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A vector per row at (x, y) (issue #363; `docs/plotting.md`, \"Vector layers\"): a tangent\nwith components (`u`, `v`) in the axes' coordinates, or a displacement to (`xend`,\n`yend`). The layer's [`VectorSemantics`](crate::VectorSemantics) says what the rows are and\nhow long they are drawn. A tangent is carried through an axis transform by the transform's\nderivative at (x, y); a displacement by its two ends.",
+          "properties": {
+            "kind": {
+              "const": "vector",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -843,6 +867,17 @@
         "tiled": {
           "description": "The layer's polygon groups tile regions: non-overlapping simple pieces (a filled contour\nband cut along its grid cells), each region the union of the pieces sharing a fill. A\nrenderer draws the pieces of one fill as one path, so no seam shows where two pieces meet.",
           "type": "boolean"
+        },
+        "vector": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VectorSemantics"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a vector layer's rows are; present exactly on a [`Geom::Vector`] layer."
         }
       },
       "required": [
@@ -850,6 +885,25 @@
         "name",
         "role",
         "geom"
+      ],
+      "type": "object"
+    },
+    "MagnitudeDeclaration": {
+      "additionalProperties": false,
+      "description": "The scalar a row's `magnitude` column holds, where the table carries one.",
+      "properties": {
+        "column": {
+          "description": "The table column.",
+          "type": "string"
+        },
+        "definition": {
+          "description": "What it is (`metric norm under the restricted expected information`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "column",
+        "definition"
       ],
       "type": "object"
     },
@@ -871,7 +925,27 @@
             "null"
           ]
         },
+        "id": {
+          "description": "The column holding each row's stable id in its source: what a rendering's per-row\noutcomes are keyed by.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "u": {
+          "description": "A vector's components along x and y, in the axes' own coordinates.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "v": {
           "type": [
             "string",
             "null"
@@ -939,6 +1013,92 @@
           ]
         }
       },
+      "type": "object"
+    },
+    "MetricBase": {
+      "description": "Where a metric was evaluated for the rows it raised.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "At each row's own base point.",
+          "properties": {
+            "kind": {
+              "const": "per_point",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "At one named point, and used unchanged at every row: not the metric at the rows' points.",
+          "properties": {
+            "kind": {
+              "const": "frozen_at",
+              "type": "string"
+            },
+            "point": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "point"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MetricDeclaration": {
+      "additionalProperties": false,
+      "description": "The metric or operator a direction was raised with, or a norm taken in.",
+      "properties": {
+        "base": {
+          "$ref": "#/$defs/MetricBase"
+        },
+        "chart": {
+          "description": "The chart its entries are stated in.",
+          "type": "string"
+        },
+        "digest": {
+          "description": "`sha256:<hex>` of the artifact the operator was read from.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expectation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "The operator's own name (`expected_fisher_information`, `identity`).",
+          "type": "string"
+        },
+        "random_effect_treatment": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "regularization": {
+          "description": "Any regularization the source applied (`none` where it states so).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "chart",
+        "base"
+      ],
       "type": "object"
     },
     "OutOfRange": {
@@ -1259,6 +1419,51 @@
         }
       ]
     },
+    "Representation": {
+      "description": "Whether the rows are drawn as the tangents they are, or under a declared stand-in.",
+      "oneOf": [
+        {
+          "const": "tangent",
+          "description": "The rows are tangents (or displacements, or axes) and are drawn as such.",
+          "type": "string"
+        },
+        {
+          "const": "identity_chart_euclidean",
+          "description": "A covector's coordinates drawn as an arrow by reading the chart as Euclidean: a picture of\nthe differential's components, valid in this chart only and never a gradient.",
+          "type": "string"
+        }
+      ]
+    },
+    "Restriction": {
+      "description": "How a vector of the full chart became one over the plotted coordinates.",
+      "oneOf": [
+        {
+          "const": "restricted_then_raised",
+          "description": "The differential and the metric were restricted to the slice first (`J^T b`, `J^T G J`)\nand the tangent solved there: the slice's own direction under its pullback metric.",
+          "type": "string"
+        },
+        {
+          "const": "projected_ambient",
+          "description": "A direction raised in the full space, of which the plotted components are shown; the\nomitted components and the full norm are in the table.",
+          "type": "string"
+        },
+        {
+          "const": "g_orthogonal_projection",
+          "description": "A metric-orthogonal projection its source supplied.",
+          "type": "string"
+        },
+        {
+          "const": "component_view",
+          "description": "Selected components shown for inspection, with no restricted-direction claim.",
+          "type": "string"
+        },
+        {
+          "const": "full_chart",
+          "description": "The plotted coordinates are the whole chart: nothing was restricted.",
+          "type": "string"
+        }
+      ]
+    },
     "Scale": {
       "description": "A position scale. A continuous scale carries its unit and transform; a discrete one its\nlevel order (drawn from the origin: left to right on x, top to bottom on y).",
       "oneOf": [
@@ -1339,6 +1544,31 @@
             "levels"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "Sense": {
+      "description": "What the arrow's direction means for the quantity it is of.",
+      "oneOf": [
+        {
+          "const": "ascent",
+          "description": "The direction in which the quantity increases.",
+          "type": "string"
+        },
+        {
+          "const": "descent",
+          "description": "The direction in which it decreases.",
+          "type": "string"
+        },
+        {
+          "const": "signed",
+          "description": "A signed vector with no ascent or descent reading (a tangent, a displacement).",
+          "type": "string"
+        },
+        {
+          "const": "unsigned",
+          "description": "No direction along the line (an eigenaxis): drawn without a head.",
+          "type": "string"
         }
       ]
     },
@@ -1500,6 +1730,263 @@
         "sqrt"
       ],
       "type": "string"
+    },
+    "VectorAnchor": {
+      "description": "The point of an arrow that sits at its row's (x, y).",
+      "enum": [
+        "tail",
+        "middle",
+        "tip"
+      ],
+      "type": "string"
+    },
+    "VectorDisplay": {
+      "additionalProperties": false,
+      "description": "The arrow geometry a renderer derives; everything here is display, never data.",
+      "properties": {
+        "anchor": {
+          "$ref": "#/$defs/VectorAnchor"
+        },
+        "geometry": {
+          "$ref": "#/$defs/ArrowGeometry",
+          "description": "The versioned rule shaft and head are built by."
+        },
+        "head": {
+          "$ref": "#/$defs/VectorHead"
+        },
+        "head_px": {
+          "description": "The head's length in CSS pixels.",
+          "format": "double",
+          "type": "number"
+        },
+        "length": {
+          "$ref": "#/$defs/VectorLength"
+        }
+      },
+      "required": [
+        "length",
+        "head",
+        "head_px",
+        "geometry"
+      ],
+      "type": "object"
+    },
+    "VectorHead": {
+      "oneOf": [
+        {
+          "const": "arrow",
+          "description": "A head at the tip.",
+          "type": "string"
+        },
+        {
+          "const": "headless",
+          "description": "No head: an axis, read in both directions.",
+          "type": "string"
+        }
+      ]
+    },
+    "VectorKind": {
+      "description": "The mathematical kind of every row of a vector layer.",
+      "oneOf": [
+        {
+          "const": "covector",
+          "description": "The coordinates of a differential `dF`. Not a tangent: it is drawn as an arrow only under\nthe explicit [`Representation::IdentityChartEuclidean`].",
+          "type": "string"
+        },
+        {
+          "const": "raised_direction",
+          "description": "A tangent `G^-1 b` or `-G^-1 b` raised from a differential by the declared metric.",
+          "type": "string"
+        },
+        {
+          "const": "point_tangent",
+          "description": "A tangent at one declared base point (a geodesic's initial tangent).",
+          "type": "string"
+        },
+        {
+          "const": "displacement",
+          "description": "A finite step from (x, y) to (`xend`, `yend`): a delta, a secant, a trial. Never a tangent.",
+          "type": "string"
+        },
+        {
+          "const": "eigenaxis",
+          "description": "An eigenvector's axis: a line through its base point with no direction along it.",
+          "type": "string"
+        },
+        {
+          "const": "supplied_vector",
+          "description": "A vector whose meaning its author declares in `quantity`.",
+          "type": "string"
+        }
+      ]
+    },
+    "VectorLength": {
+      "description": "How long an arrow is drawn.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The components times one declared factor, in the axes' units: lengths compare between\narrows, and the factor never depends on the rows drawn.",
+          "properties": {
+            "kind": {
+              "const": "signed_raw",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Every arrow the same length on the page: direction only. The components and the declared\nmagnitude stay in the table.",
+          "properties": {
+            "kind": {
+              "const": "direction_only",
+              "type": "string"
+            },
+            "length_px": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "length_px"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A fixed length on the page for a sparse diagnostic, with no quantity read from it.",
+          "properties": {
+            "kind": {
+              "const": "fixed_length",
+              "type": "string"
+            },
+            "length_px": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "length_px"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "VectorSemantics": {
+      "additionalProperties": false,
+      "description": "What a vector layer's rows are and how they are drawn.",
+      "properties": {
+        "approximate": {
+          "description": "How the rows are approximate, where they are (`central difference, eps = 1e-6`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "axes": {
+          "description": "The plotted coordinates, x then y.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "chart": {
+          "description": "The chart and basis the components are stated in.",
+          "type": "string"
+        },
+        "display": {
+          "$ref": "#/$defs/VectorDisplay"
+        },
+        "kind": {
+          "$ref": "#/$defs/VectorKind"
+        },
+        "magnitude": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MagnitudeDeclaration"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "metric": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetricDeclaration"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "objective": {
+          "description": "The objective, law or criterion behind the quantity, by its own name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "omitted_axes": {
+          "description": "The chart's coordinates not plotted, where the vector has components on them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "qualification": {
+          "$ref": "#/$defs/Qualification"
+        },
+        "quantity": {
+          "description": "The exact quantity the rows are of (`d(LaplaceContinuous observed NLL)`, `geodesic initial\ntangent of direction 0`).",
+          "type": "string"
+        },
+        "reference_scales": {
+          "description": "A reference scale per plotted coordinate, where a norm across them is taken: without one,\nno Euclidean norm of components in different units is formed.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "representation": {
+          "$ref": "#/$defs/Representation"
+        },
+        "restriction": {
+          "$ref": "#/$defs/Restriction"
+        },
+        "sampled_field": {
+          "description": "The source declares the rows samples of one field. Rows drawn in one chart are otherwise\nseparate vectors: no transport between them, and no average of them, is implied.",
+          "type": "boolean"
+        },
+        "sense": {
+          "$ref": "#/$defs/Sense"
+        }
+      },
+      "required": [
+        "kind",
+        "sense",
+        "quantity",
+        "chart",
+        "axes",
+        "restriction",
+        "qualification",
+        "display"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.plot-spec/v1alpha2",

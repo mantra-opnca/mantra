@@ -18,6 +18,7 @@ mod series;
 pub mod theme;
 pub mod v1alpha1;
 mod validate;
+mod vector;
 
 /// The group column of a line drawn in segments (issue #327): each value is a polyline of its own,
 /// never joined to another, and a flat view names every segment by its layer alone, since the
@@ -30,6 +31,7 @@ pub use role::SeriesRole;
 pub use series::{Positions, RecordIdentity, SeriesData, SeriesInterval};
 pub use theme::{Theme, PLOT_THEME_SCHEMA};
 pub use validate::{field_grid_problem, FigureProblem};
+pub use vector::*;
 
 use sha2::{Digest, Sha256};
 

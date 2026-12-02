@@ -97,7 +97,7 @@ pub struct Column {
     pub values: ColumnValues,
 }
 
-fn is_default<T: Default + PartialEq>(value: &T) -> bool {
+pub(crate) fn is_default<T: Default + PartialEq>(value: &T) -> bool {
     *value == T::default()
 }
 
@@ -233,6 +233,12 @@ pub enum Geom {
         interpolation: FieldInterpolation,
         strip_height: f64,
     },
+    /// A vector per row at (x, y) (issue #363; `docs/plotting.md`, "Vector layers"): a tangent
+    /// with components (`u`, `v`) in the axes' coordinates, or a displacement to (`xend`,
+    /// `yend`). The layer's [`VectorSemantics`](crate::VectorSemantics) says what the rows are and
+    /// how long they are drawn. A tangent is carried through an axis transform by the transform's
+    /// derivative at (x, y); a displacement by its two ends.
+    Vector,
 }
 
 /// How a [`Geom::Field`] is coloured between its grid vertices: a display interpolation, never
@@ -284,6 +290,7 @@ impl Geom {
             Self::Reference { .. } => "reference",
             Self::Polygon => "polygon",
             Self::Field { .. } => "field",
+            Self::Vector => "vector",
         }
     }
 
@@ -362,6 +369,15 @@ pub struct Mapping {
     /// The column a mark's fill colour is read from, on the figure's `fill` scale.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill: Option<String>,
+    /// A vector's components along x and y, in the axes' own coordinates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub u: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v: Option<String>,
+    /// The column holding each row's stable id in its source: what a rendering's per-row
+    /// outcomes are keyed by.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
 }
 
 impl Mapping {
@@ -375,7 +391,7 @@ impl Mapping {
 
     /// Every mapped column name with the aesthetic it serves.
     pub fn columns(&self) -> Vec<(&'static str, &str)> {
-        let pairs: [(&'static str, &Option<String>); 13] = [
+        let pairs: [(&'static str, &Option<String>); 16] = [
             ("x", &self.x),
             ("y", &self.y),
             ("xmin", &self.xmin),
@@ -389,6 +405,9 @@ impl Mapping {
             ("x_offset", &self.x_offset),
             ("y_offset", &self.y_offset),
             ("fill", &self.fill),
+            ("u", &self.u),
+            ("v", &self.v),
+            ("id", &self.id),
         ];
         pairs
             .into_iter()
@@ -533,6 +552,9 @@ pub struct Layer {
     /// renderer draws the pieces of one fill as one path, so no seam shows where two pieces meet.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tiled: bool,
+    /// What a vector layer's rows are; present exactly on a [`Geom::Vector`] layer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vector: Option<crate::VectorSemantics>,
 }
 
 /// A position adjustment: how a layer's offsets were made. Never a statistic.
@@ -650,6 +672,7 @@ impl Layer {
             occlude: false,
             outline_opacity: None,
             tiled: false,
+            vector: None,
         }
     }
 }
@@ -670,6 +693,19 @@ impl Transform {
             Self::Linear => value.is_finite().then_some(value),
             Self::Log10 => (value.is_finite() && value > 0.0).then(|| libm::log10(value)),
             Self::Sqrt => (value.is_finite() && value >= 0.0).then(|| value.sqrt()),
+        }
+    }
+
+    /// The derivative of the transformed coordinate at `value`, where the transform is
+    /// differentiable there: what carries a tangent at a point through the transform (issue
+    /// #363). Mapping a finite step's two ends would give a displacement, not this.
+    pub fn derivative(self, value: f64) -> Option<f64> {
+        match self {
+            Self::Linear => value.is_finite().then_some(1.0),
+            Self::Log10 => {
+                (value.is_finite() && value > 0.0).then(|| 1.0 / (value * std::f64::consts::LN_10))
+            }
+            Self::Sqrt => (value.is_finite() && value > 0.0).then(|| 0.5 / value.sqrt()),
         }
     }
 
@@ -1153,4 +1189,7 @@ pub struct RenderRecord {
     /// Each id the theme's display labels wrote otherwise, and the rule that did.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub display_labels: Vec<crate::labels::AppliedLabel>,
+    /// What became of each row of each vector layer in this drawing, by the row's id.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub glyphs: Vec<crate::GlyphOutcome>,
 }

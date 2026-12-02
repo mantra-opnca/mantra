@@ -10,8 +10,9 @@ use mantra_plot_spec::theme::{
     Dash, FooterField, LegendPosition, MarkerShape, NotesDisplay, ResolvedTheme, Theme,
 };
 use mantra_plot_spec::{
-    Aspect, ColumnValues, DataTable, Facet, FacetScales, Figure, Geom, Layer, PanelKey,
-    Qualification, ReferenceLine, Scale, SeriesRole, StepDirection, Transform,
+    Aspect, ColorScale, ColumnValues, DataTable, Facet, FacetScales, Figure, Geom, GlyphDisplay,
+    GlyphOutcome, Layer, PanelKey, Qualification, ReferenceLine, Scale, SeriesRole, StepDirection,
+    Transform, VectorHead, VectorKind, VectorLength,
 };
 use std::collections::BTreeMap;
 
@@ -299,6 +300,34 @@ fn data_range(
                 }
             }
         }
+        // A tangent drawn at a declared factor of its components reaches its other end: the
+        // tangent's own, through the transform's derivative at its base, never a mapped endpoint.
+        if let Some((factor, back)) = signed_raw_reach(layer) {
+            let m = &layer.mapping;
+            let (at, along) = if vertical { (&m.y, &m.v) } else { (&m.x, &m.u) };
+            let columns = (
+                at.as_ref().and_then(|n| table.column(n)),
+                along.as_ref().and_then(|n| table.column(n)),
+            );
+            if let (Some(at), Some(along)) = columns {
+                for panel in panels {
+                    for row in rows_in(figure, table, panel) {
+                        let reach = (|| {
+                            let value = at.values.number_at(row)?;
+                            let t = scale.transform().apply(value)?;
+                            let d = scale.transform().derivative(value)?;
+                            let step = factor * d * along.values.number_at(row)?;
+                            step.is_finite()
+                                .then_some((t - back * step, t + (1.0 - back) * step))
+                        })();
+                        if let Some((a, b)) = reach {
+                            include(a + offset(table, layer, row, vertical));
+                            include(b + offset(table, layer, row, vertical));
+                        }
+                    }
+                }
+            }
+        }
         // A bar or area reaches its baseline.
         if vertical {
             if let Geom::Bar { baseline, .. } | Geom::Area { baseline } = layer.geom {
@@ -309,6 +338,24 @@ fn data_range(
         }
     }
     range
+}
+
+/// The factor of a tangent layer drawn at `signed_raw` length, and the share of the arrow behind
+/// its anchor; `None` for any other layer.
+fn signed_raw_reach(layer: &Layer) -> Option<(f64, f64)> {
+    let vector = layer.vector.as_ref()?;
+    match (&vector.display.length, vector.kind) {
+        (_, VectorKind::Displacement) => None,
+        (VectorLength::SignedRaw { scale }, _) => Some((
+            *scale,
+            match vector.display.anchor {
+                mantra_plot_spec::VectorAnchor::Tail => 0.0,
+                mantra_plot_spec::VectorAnchor::Middle => 0.5,
+                mantra_plot_spec::VectorAnchor::Tip => 1.0,
+            },
+        )),
+        _ => None,
+    }
 }
 
 fn domain(scale: &Scale, range: Option<(f64, f64)>) -> Domain {
@@ -649,6 +696,7 @@ fn runs<T>(rows: &[usize], mut at: impl FnMut(usize) -> Option<T>) -> Vec<Vec<T>
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_layer(
     figure: &Figure,
     theme: &Theme,
@@ -657,6 +705,7 @@ fn draw_layer(
     style: &LayerStyle,
     fills: &Fills,
     notes: &mut Vec<String>,
+    glyphs: &mut Vec<GlyphOutcome>,
 ) -> Option<Element> {
     let size = theme.spacing.marker_size;
     let data_width = theme.lines.data;
@@ -1233,6 +1282,142 @@ fn draw_layer(
                         stroke: region_stroke,
                         data: Vec::new(),
                     });
+                }
+            }
+        }
+        Geom::Vector => {
+            // Validation holds the declaration to the geometry.
+            let vector = layer.vector.as_ref()?;
+            // A unit of each plotted coordinate in pixels: the panel's maps are affine.
+            let unit = (panel.px(1.0) - panel.px(0.0), panel.py(1.0) - panel.py(0.0));
+            let number = |name: &Option<String>, r: usize| {
+                table
+                    .column(name.as_ref()?)
+                    .and_then(|c| c.values.number_at(r))
+            };
+            let ids = m.id.as_ref().and_then(|c| table.column(c));
+            let headed = vector.display.head == VectorHead::Arrow;
+            // Over anything coloured by a value the arrow keeps an ink edge (issue #360).
+            let cased = matches!(figure.fill, Some(ColorScale::Continuous { .. }));
+            let dash = match vector.qualification {
+                Qualification::Qualified => style.dash,
+                _ => Dash::Dashed,
+            };
+            let mut counts: BTreeMap<GlyphDisplay, usize> = BTreeMap::new();
+            for &r in &reader.rows {
+                // The pixel vector: a displacement's by its two ends, a tangent's by the
+                // derivative of each axis's transform at its base.
+                let placed = (|| {
+                    let base = xy(r)?;
+                    let p = if vector.kind == VectorKind::Displacement {
+                        let end = (
+                            panel.px(reader.get(&m.xend, r, false)?),
+                            panel.py(reader.get(&m.yend, r, true)?),
+                        );
+                        (end.0 - base.0, end.1 - base.1)
+                    } else {
+                        let (u, v) = (number(&m.u, r)?, number(&m.v, r)?);
+                        if u == 0.0 && v == 0.0 {
+                            return Some((base, None));
+                        }
+                        (
+                            unit.0 * figure.x.transform().derivative(number(&m.x, r)?)? * u,
+                            unit.1 * figure.y.transform().derivative(number(&m.y, r)?)? * v,
+                        )
+                    };
+                    (p.0.is_finite() && p.1.is_finite()).then_some((base, Some(p)))
+                })();
+                let mut outcome = GlyphDisplay::NotPlaced;
+                if let Some((base, p)) = placed {
+                    outcome = GlyphDisplay::ZeroVector;
+                    if let Some(p) = p.filter(|p| *p != (0.0, 0.0)) {
+                        let length = (p.0 * p.0 + p.1 * p.1).sqrt();
+                        let p = match vector.display.length {
+                            VectorLength::SignedRaw { scale } => (scale * p.0, scale * p.1),
+                            VectorLength::DirectionOnly { length_px }
+                            | VectorLength::FixedLength { length_px } => {
+                                (length_px * p.0 / length, length_px * p.1 / length)
+                            }
+                        };
+                        let [tail, tip] = crate::arrow::ends(base, p, vector.display.anchor);
+                        let drawn = (p.0 * p.0 + p.1 * p.1).sqrt();
+                        outcome = if !(drawn.is_finite() && drawn >= crate::arrow::SHORTEST_DRAWN) {
+                            GlyphDisplay::ZeroPixels
+                        } else {
+                            crate::arrow::view(tail, tip, (panel.x, panel.y, panel.w, panel.h))
+                        };
+                        if matches!(outcome, GlyphDisplay::Drawn | GlyphDisplay::Clipped) {
+                            let arrow =
+                                crate::arrow::arrow_v1(tail, tip, vector.display.head_px, headed);
+                            let color = fills
+                                .color(table, layer, r)
+                                .unwrap_or_else(|| style.color.clone());
+                            let mut parts = Vec::new();
+                            if cased {
+                                parts.push(value_casing(theme, &[tail, tip], data_width));
+                            }
+                            if let Some(shaft) = arrow.shaft {
+                                parts.push(Element::Path {
+                                    d: polyline(&shaft),
+                                    fill: None,
+                                    stroke: Some(Stroke {
+                                        color: color.clone(),
+                                        ..stroke(data_width, dash)
+                                    }),
+                                    data: vec![("part".into(), "shaft".into())],
+                                });
+                            }
+                            if let Some(head) = arrow.head {
+                                parts.push(Element::Path {
+                                    d: polygon(&head),
+                                    fill: Some(Fill {
+                                        color,
+                                        opacity: style.opacity,
+                                    }),
+                                    stroke: cased.then(|| Stroke::solid(&theme.colors.axis, 0.8)),
+                                    data: vec![("part".into(), "head".into())],
+                                });
+                            }
+                            let mut data = vec![("row".into(), r.to_string())];
+                            if let Some(id) = ids.and_then(|c| c.values.text_at(r)) {
+                                data.push(("id".into(), id.to_string()));
+                            }
+                            data.push(("outcome".into(), outcome.name().to_string()));
+                            children.push(Element::Group {
+                                id: None,
+                                class: Some("vector".into()),
+                                title: None,
+                                clip: None,
+                                data,
+                                children: parts,
+                            });
+                        }
+                    }
+                }
+                *counts.entry(outcome).or_default() += 1;
+                glyphs.push(GlyphOutcome {
+                    layer: layer.id.clone(),
+                    panel: (!panel.key.0.is_empty()).then(|| panel.key.describe()),
+                    row: r,
+                    id: ids
+                        .and_then(|c| c.values.text_at(r))
+                        .map(ToString::to_string),
+                    outcome,
+                });
+            }
+            let total = reader.rows.len();
+            for (outcome, words) in [
+                (GlyphDisplay::Clipped, "cut by the panel's edge"),
+                (GlyphDisplay::OutsideView, "outside the panel"),
+                (GlyphDisplay::ZeroPixels, "too short to draw"),
+                (
+                    GlyphDisplay::ZeroVector,
+                    "exactly zero, with no direction to draw",
+                ),
+                (GlyphDisplay::NotPlaced, "not placed by the scales"),
+            ] {
+                if let Some(n) = counts.get(&outcome) {
+                    notes.push(format!("{}: {n} of {total} vectors {words}", layer.name));
                 }
             }
         }
@@ -2358,6 +2543,8 @@ struct LegendEntry {
     name: String,
     layer: String,
     geom: Geom,
+    /// A vector layer drawn with its head.
+    headed: bool,
 }
 
 fn legend_entries(figure: &Figure) -> Vec<LegendEntry> {
@@ -2370,9 +2557,17 @@ fn legend_entries(figure: &Figure) -> Vec<LegendEntry> {
             continue;
         }
         out.push(LegendEntry {
-            name: layer.name.clone(),
+            // How a vector's length is to be read is said where its name is.
+            name: match &layer.vector {
+                Some(vector) => format!("{} ({})", layer.name, vector.length_words()),
+                None => layer.name.clone(),
+            },
             layer: layer.id.clone(),
             geom: layer.geom.clone(),
+            headed: layer
+                .vector
+                .as_ref()
+                .is_some_and(|v| v.display.head == VectorHead::Arrow),
         });
     }
     out
@@ -2394,7 +2589,12 @@ fn text_el(x: f64, y: f64, text: &str, size: f64, anchor: Anchor, color: &str) -
 
 /// What a layout made: the scene, the facts it printed about the drawing, and the display
 /// labels it wrote.
-pub type Laid = (Scene, Vec<String>, Vec<mantra_plot_spec::AppliedLabel>);
+pub type Laid = (
+    Scene,
+    Vec<String>,
+    Vec<mantra_plot_spec::AppliedLabel>,
+    Vec<GlyphOutcome>,
+);
 
 pub fn layout(
     exact: &Figure,
@@ -2429,6 +2629,7 @@ pub fn layout(
     let (width, height) = (settings.width, settings.height);
     let margin = theme.spacing.margin;
     let mut rendered: Vec<String> = Vec::new();
+    let mut glyphs: Vec<GlyphOutcome> = Vec::new();
 
     let panels = figure.panels();
     let grid = grid(figure, &panels);
@@ -2923,9 +3124,16 @@ pub fn layout(
             let Some(style) = styles.get(&layer.id) else {
                 continue;
             };
-            if let Some(element) =
-                draw_layer(figure, theme, panel, layer, style, &fills, &mut rendered)
-            {
+            if let Some(element) = draw_layer(
+                figure,
+                theme,
+                panel,
+                layer,
+                style,
+                &fills,
+                &mut rendered,
+                &mut glyphs,
+            ) {
                 data_children.push(element);
             }
         }
@@ -3165,6 +3373,36 @@ pub fn layout(
                     stroke: None,
                     data: Vec::new(),
                 }),
+                Geom::Vector => {
+                    let arrow = crate::arrow::arrow_v1(
+                        (x, cy),
+                        (x + swatch - 6.0, cy),
+                        ty.legend * 0.6,
+                        entry.headed,
+                    );
+                    if let Some(shaft) = arrow.shaft {
+                        legend.push(Element::Path {
+                            d: polyline(&shaft),
+                            fill: None,
+                            stroke: Some(Stroke {
+                                opacity: style.opacity,
+                                ..Stroke::solid(&style.color, theme.lines.data)
+                            }),
+                            data: Vec::new(),
+                        });
+                    }
+                    if let Some(head) = arrow.head {
+                        legend.push(Element::Path {
+                            d: polygon(&head),
+                            fill: Some(Fill {
+                                color: style.color.clone(),
+                                opacity: style.opacity,
+                            }),
+                            stroke: None,
+                            data: Vec::new(),
+                        });
+                    }
+                }
                 Geom::Line | Geom::Step { .. } | Geom::Segment | Geom::Reference { .. } => legend
                     .push(Element::Path {
                         d: polyline(&[(x, cy), (x + swatch - 6.0, cy)]),
@@ -3366,6 +3604,7 @@ pub fn layout(
         },
         rendered,
         applied,
+        glyphs,
     ))
 }
 

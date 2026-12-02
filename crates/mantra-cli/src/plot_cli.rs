@@ -2190,6 +2190,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 font: plot_render::text::FAMILY.into(),
                 rendered_notes: rendered.rendered_notes,
                 display_labels: rendered.display_labels,
+                glyphs: rendered.glyphs,
             };
             ctx.write_json(&record, None)?;
         }

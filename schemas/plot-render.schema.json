@@ -40,6 +40,79 @@
       ],
       "type": "object"
     },
+    "GlyphDisplay": {
+      "description": "What a rendering did with one row of a vector layer. A display outcome, kept apart from the\nrow's scientific state: a vector that is exactly zero, one whose arrow is shorter than the\npage can show and one cut by the panel's edge are three different facts.",
+      "oneOf": [
+        {
+          "const": "drawn",
+          "description": "Drawn whole inside the panel.",
+          "type": "string"
+        },
+        {
+          "const": "clipped",
+          "description": "Drawn, and cut by the panel's edge.",
+          "type": "string"
+        },
+        {
+          "const": "outside_view",
+          "description": "Wholly outside the panel: nothing of it shows.",
+          "type": "string"
+        },
+        {
+          "const": "zero_pixels",
+          "description": "A vector that is not zero whose arrow is shorter than a hundredth of a pixel.",
+          "type": "string"
+        },
+        {
+          "const": "zero_vector",
+          "description": "Both components exactly zero: there is no direction to draw.",
+          "type": "string"
+        },
+        {
+          "const": "not_placed",
+          "description": "The row has no position, component or end the scales can place.",
+          "type": "string"
+        }
+      ]
+    },
+    "GlyphOutcome": {
+      "additionalProperties": false,
+      "description": "One row of a vector layer in one rendering.",
+      "properties": {
+        "id": {
+          "description": "The row's id in its source, where the layer maps one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "layer": {
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/GlyphDisplay"
+        },
+        "panel": {
+          "description": "The panel, where the figure is faceted.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "row": {
+          "description": "The row of the layer's table.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "layer",
+        "row",
+        "outcome"
+      ],
+      "type": "object"
+    },
     "RenderFormat": {
       "enum": [
         "svg",
@@ -83,6 +156,13 @@
     },
     "format": {
       "$ref": "#/$defs/RenderFormat"
+    },
+    "glyphs": {
+      "description": "What became of each row of each vector layer in this drawing, by the row's id.",
+      "items": {
+        "$ref": "#/$defs/GlyphOutcome"
+      },
+      "type": "array"
     },
     "height": {
       "format": "double",
