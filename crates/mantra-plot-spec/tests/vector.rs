@@ -346,6 +346,7 @@ fn every_kind_sense_restriction_and_length_has_its_own_name() {
         assert_eq!(serde_json::to_value(s).unwrap(), s.name());
     }
     for r in [
+        Restriction::Restricted,
         Restriction::RestrictedThenRaised,
         Restriction::ProjectedAmbient,
         Restriction::GOrthogonalProjection,
@@ -362,6 +363,6 @@ fn every_kind_sense_restriction_and_length_has_its_own_name() {
     assert_eq!(declared.length_words(), "direction only");
     assert_eq!(declared.display.length.name(), "direction_only");
     declared.display.length = VectorLength::SignedRaw { scale: 0.5 };
-    assert_eq!(declared.length_words(), "length = 0.5 x components");
+    assert_eq!(declared.length_words(), "0.5 x components");
     assert_eq!(declared.display.length.name(), "signed_raw");
 }

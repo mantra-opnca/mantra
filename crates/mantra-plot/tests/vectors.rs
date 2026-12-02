@@ -353,21 +353,9 @@ fn every_row_is_kept_with_its_state_and_only_valid_rows_are_arrows() {
     assert_eq!(
         marks,
         [
-            (
-                "exact_zero",
-                "supplied direction: exactly zero",
-                SeriesRole::Other
-            ),
-            (
-                "failed_derivative",
-                "supplied direction: derivative failed",
-                SeriesRole::Failed
-            ),
-            (
-                "unqualified",
-                "supplied direction: not qualified",
-                SeriesRole::Other
-            ),
+            ("exact_zero", "exactly zero", SeriesRole::Other),
+            ("failed_derivative", "derivative failed", SeriesRole::Failed),
+            ("unqualified", "not qualified", SeriesRole::Other),
         ]
     );
     assert_eq!(
@@ -378,6 +366,7 @@ fn every_row_is_kept_with_its_state_and_only_valid_rows_are_arrows() {
         figure.notes,
         [
             "supplied direction: 12 vectors supplied, 9 valid, 9 drawn; 1 exact zero; 1 failed derivative; 1 unqualified",
+            "supplied direction: every arrow drawn at one fixed length, which is not a quantity; the components are in the figure's table",
             "supplied direction: `p05` failed derivative: the mode search did not converge",
             "supplied direction: `p07` unqualified: the profile stopped at a bound",
             "nuisance held at the anchor",
@@ -736,7 +725,8 @@ fn every_state_has_its_own_name_words_and_reason() {
     assert_eq!(figure.layers.len(), 10);
     let roles: Vec<SeriesRole> = figure.layers.iter().map(|l| l.role).collect();
     assert_eq!(roles[2], SeriesRole::Missing);
-    assert_eq!(roles[7], SeriesRole::Excluded);
+    // `excluded` is told apart from `failed`, which the theme draws alike.
+    assert_eq!(roles[7], SeriesRole::Other);
     assert_eq!(
         figure.notes[0],
         "supplied direction: 10 vectors supplied, 1 valid, 1 drawn; 1 exact zero; 1 missing; 1 failed derivative; 1 failed metric; 1 unsupported; 1 unqualified; 1 excluded; 1 out of bounds; 1 masked by source"

@@ -252,9 +252,7 @@ fn a_signed_arrow_runs_from_its_base_to_its_base_plus_its_components() {
     let shaft = vertices(part(&lines, "shaft").unwrap());
     close(shaft[1], (tip.0 - 6.0, tip.1));
     // The legend says how the length is read, and nothing is cased or dashed here.
-    assert!(rendered
-        .svg
-        .contains("directions (length = 1 x components)"));
+    assert!(rendered.svg.contains("directions (1 x components)"));
     assert!(!rendered.svg.contains("data-casing"));
     assert!(!part(&lines, "shaft").unwrap().contains("stroke-dasharray"));
     // The PNG is the same scene.

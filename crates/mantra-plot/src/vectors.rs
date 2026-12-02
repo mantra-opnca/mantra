@@ -77,7 +77,9 @@ impl VectorState {
             Self::FailedMetric(_) => ("metric failed", SeriesRole::Failed),
             Self::Unsupported(_) => ("not supported", SeriesRole::Other),
             Self::Unqualified(_) => ("not qualified", SeriesRole::Other),
-            Self::Excluded(_) => ("excluded", SeriesRole::Excluded),
+            // Not the `excluded` role: the theme draws it as it draws `failed`, and the two states
+            // are told apart here.
+            Self::Excluded(_) => ("excluded", SeriesRole::Other),
             Self::OutOfBounds(_) => ("out of bounds", SeriesRole::Other),
             Self::MaskedBySource(_) => ("masked by the source", SeriesRole::Other),
         }
@@ -616,7 +618,13 @@ pub fn add_vector_layer(
                         .collect(),
                 )),
         );
-        let mut marks = Layer::new(&id, format!("{name}: {words}"), role, Geom::Point);
+        // With one vector layer the legend names the state alone; beside another, its layer too.
+        let label = if suffix.is_empty() {
+            words.to_string()
+        } else {
+            format!("{name}: {words}")
+        };
+        let mut marks = Layer::new(&id, label, role, Geom::Point);
         marks.table = Some(id);
         marks.mapping = Mapping {
             id: Some("id".into()),
@@ -645,6 +653,19 @@ pub fn add_vector_layer(
         }
     }
     figure.notes.push(line);
+    if !displacement {
+        figure.notes.push(match &request.length {
+            VectorLength::SignedRaw { scale } => format!(
+                "{name}: each arrow is {scale} x its components in the axes' units; lengths compare"
+            ),
+            VectorLength::DirectionOnly { .. } => format!(
+                "{name}: direction only, every arrow drawn the same length; the components are in the figure's table"
+            ),
+            VectorLength::FixedLength { .. } => format!(
+                "{name}: every arrow drawn at one fixed length, which is not a quantity; the components are in the figure's table"
+            ),
+        });
+    }
     for row in rows.iter().filter(|r| r.state.reason().is_some()).take(3) {
         figure.notes.push(format!(
             "{name}: `{}` {}: {}",
@@ -751,6 +772,9 @@ pub fn raise(
                     .collect(),
                 norm,
             })
+        }
+        Restriction::Restricted => {
+            Err("`restricted` is a differential's restriction: nothing is raised under it".into())
         }
         Restriction::GOrthogonalProjection | Restriction::ComponentView => Err(format!(
             "`{}` is its source's own: it is supplied, never formed by raising here",

@@ -73,6 +73,9 @@ impl Sense {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Restriction {
+    /// A differential restricted to the plotted slice (`J^T b`): its components on the plotted
+    /// coordinates, with nothing raised.
+    Restricted,
     /// The differential and the metric were restricted to the slice first (`J^T b`, `J^T G J`)
     /// and the tangent solved there: the slice's own direction under its pullback metric.
     RestrictedThenRaised,
@@ -90,6 +93,7 @@ pub enum Restriction {
 impl Restriction {
     pub fn name(self) -> &'static str {
         match self {
+            Self::Restricted => "restricted",
             Self::RestrictedThenRaised => "restricted_then_raised",
             Self::ProjectedAmbient => "projected_ambient",
             Self::GOrthogonalProjection => "g_orthogonal_projection",
@@ -273,7 +277,7 @@ impl VectorSemantics {
     /// The words a legend adds to the layer's name: how its length is to be read.
     pub fn length_words(&self) -> String {
         match &self.display.length {
-            VectorLength::SignedRaw { scale } => format!("length = {scale} x components"),
+            VectorLength::SignedRaw { scale } => format!("{scale} x components"),
             VectorLength::DirectionOnly { .. } => "direction only".to_string(),
             VectorLength::FixedLength { .. } => "fixed length".to_string(),
         }
