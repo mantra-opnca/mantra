@@ -1769,11 +1769,11 @@
    "seconds": 333.7
   },
   "surface-browser": {
-   "head": "eeba379b6e8996729992204572eb3d00ceae0017",
+   "head": "42b1d1dfddaa6c641a34f3047f9a946965f46195",
    "reports": [
     "validation/surfaces/reports/browser.json"
    ],
-   "seconds": 32.8
+   "seconds": 32.6
   },
   "tui-agent": {
    "head": "8a6a0cb68238f721f92b627cb22a45d89ce7ed41",
