@@ -100,6 +100,7 @@ fn lifted() -> Figure {
         height_derivative: Some(
             "the objective's change along each arrow, from its gradient".into(),
         ),
+        bias_px: None,
     });
     figure.layers.push(layer);
     figure.tables.push(
@@ -128,6 +129,7 @@ fn lifted() -> Figure {
     marks.graph_lift = Some(GraphLift {
         surface: "s".into(),
         height_derivative: None,
+        bias_px: None,
     });
     figure.layers.push(marks);
     figure
@@ -240,6 +242,17 @@ fn a_lift_names_a_surface_and_maps_what_it_reads() {
         &f,
         "layers[1].graph_lift.height_derivative: a lifted vector says what its height change `w` is",
     );
+    for bad in [0.0, -2.0, f64::INFINITY] {
+        let mut f = lifted();
+        f.layers[1].graph_lift.as_mut().unwrap().bias_px = Some(bad);
+        only(
+            &f,
+            &format!("layers[1].graph_lift.bias_px: {bad} is not a lift above the surface: a bias is a positive number of pixels"),
+        );
+    }
+    let mut f = lifted();
+    f.layers[1].graph_lift.as_mut().unwrap().bias_px = Some(6.0);
+    assert_eq!(messages(&f), Vec::<String>::new());
     let mut f = lifted();
     f.layers[2].mapping.w = Some("z".into());
     only(

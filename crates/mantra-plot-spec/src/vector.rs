@@ -299,6 +299,12 @@ pub struct GraphLift {
     /// along each arrow, from the exploration's retained gradient`). Required on a vector layer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height_derivative: Option<String>,
+    /// A declared lift of every glyph above the surface, along the box's z axis, in pixels at the
+    /// declared camera's scale. Absent, a glyph is on the graph itself, where a tangent on a
+    /// convex surface seen from above lies under the mesh's chords and is drawn hidden: the bias
+    /// moves it off the graph, and the figure says by how much.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bias_px: Option<f64>,
 }
 
 /// What a rendering did with one row of a vector layer. A display outcome, kept apart from the

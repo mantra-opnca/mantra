@@ -930,6 +930,14 @@
       "additionalProperties": false,
       "description": "A vector or point layer drawn on a surface's graph in a 3-D scene (issue #361): each row sits\nat a vertex of the named surface, at that vertex's height, and a vector's tangent is lifted\nonto the graph as `(u, v, w)`, where `w` (the mapping's) is the height's change along `(u, v)`\nfrom the producer's own derivative. A renderer never differences the mesh for it: a surface's\ntriangles are a picture of its samples, not of its derivative.",
       "properties": {
+        "bias_px": {
+          "description": "A declared lift of every glyph above the surface, along the box's z axis, in pixels at the\ndeclared camera's scale. Absent, a glyph is on the graph itself, where a tangent on a\nconvex surface seen from above lies under the mesh's chords and is drawn hidden: the bias\nmoves it off the graph, and the figure says by how much.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "height_derivative": {
           "description": "What a vector layer's `w` is, in words (`the directional derivative of the observed NLL\nalong each arrow, from the exploration's retained gradient`). Required on a vector layer.",
           "type": [

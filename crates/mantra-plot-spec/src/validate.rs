@@ -496,6 +496,14 @@ fn graph_lift_problems(figure: &Figure) -> Vec<FigureProblem> {
             ));
             continue;
         };
+        if let Some(bias) = lift.bias_px {
+            if !(bias.is_finite() && bias > 0.0) {
+                out.push(problem(
+                    format!("{path}.graph_lift.bias_px"),
+                    format!("{bias} is not a lift above the surface: a bias is a positive number of pixels"),
+                ));
+            }
+        }
         let m = &layer.mapping;
         let mut required = vec![("z", &m.z), ("id", &m.id)];
         if layer.geom == Geom::Vector {
