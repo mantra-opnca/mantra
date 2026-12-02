@@ -260,6 +260,14 @@ pub struct GeodesicBranch {
     pub initial_tangent: Vec<f64>,
     /// Derivative of the natural-scale parameter values along the initial tangent.
     pub natural_scale_tangent: Vec<NamedValue>,
+    /// Why `natural_scale_tangent` is empty, where its computation failed (issue #363): an
+    /// unavailable tangent, never a zero one. Absent where it was computed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub natural_scale_tangent_failure: Option<String>,
+    /// The natural-scale parameter values at `initial_coordinates` (issue #363): where the
+    /// natural-scale tangent sits. Absent in a report written before the field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub initial_natural_values: Vec<NamedValue>,
     pub requested_affine_time: f64,
     pub achieved_affine_time: f64,
     pub requested_metric_length: f64,
@@ -937,7 +945,14 @@ where
             field,
         )
     };
-    let natural = natural_scale_tangent(chart, model, labels, anchor, tangent).unwrap_or_default();
+    let (natural, natural_failure) =
+        match natural_scale_tangent(chart, model, labels, anchor, tangent) {
+            Ok(values) => (values, None),
+            Err(error) => (Vec::new(), Some(error.to_string())),
+        };
+    let natural_base = model_at_chart_coordinates(chart, model, anchor)
+        .map(|at| chart_parameter_values(chart, &at, labels))
+        .unwrap_or_default();
     let base = run(request.geodesic_integration_steps);
     let path = match base {
         Ok(path) => path,
@@ -948,6 +963,8 @@ where
                 initial_coordinates: anchor.to_vec(),
                 initial_tangent: tangent.to_vec(),
                 natural_scale_tangent: natural,
+                natural_scale_tangent_failure: natural_failure,
+                initial_natural_values: natural_base,
                 requested_affine_time: distance,
                 achieved_affine_time: 0.0,
                 requested_metric_length: distance,
@@ -1053,6 +1070,8 @@ where
         initial_coordinates: anchor.to_vec(),
         initial_tangent: tangent.to_vec(),
         natural_scale_tangent: natural,
+        natural_scale_tangent_failure: natural_failure,
+        initial_natural_values: natural_base,
         requested_affine_time: distance,
         achieved_affine_time: path.achieved_time,
         requested_metric_length: distance,
@@ -1142,6 +1161,35 @@ mod tests {
             // metric-normalized: G(v,v) = 1 at the anchor
             assert!(branch.refinement.as_ref().unwrap().stable);
             assert!(branch.endpoint_evaluation.is_some());
+            // The natural-scale tangent sits at the natural values of the base point (issue
+            // #363): on this log chart, exp of each coordinate, and the tangent's image is that
+            // value times the chart component to the central difference's accuracy.
+            assert!(branch.natural_scale_tangent_failure.is_none());
+            assert_eq!(branch.initial_natural_values.len(), 3);
+            for ((natural, slope), (coordinate, component)) in branch
+                .initial_natural_values
+                .iter()
+                .zip(&branch.natural_scale_tangent)
+                .zip(
+                    branch
+                        .initial_coordinates
+                        .iter()
+                        .zip(&branch.initial_tangent),
+                )
+            {
+                assert_eq!(natural.parameter, slope.parameter);
+                assert!(
+                    (natural.value - mantra_types::math::exp(*coordinate)).abs()
+                        < 1e-12 * natural.value
+                );
+                assert!(
+                    (slope.value - natural.value * component).abs() < 1e-8 * natural.value,
+                    "{slope:?}"
+                );
+            }
+            let written = serde_json::to_value(branch).unwrap();
+            assert!(written.get("natural_scale_tangent_failure").is_none());
+            assert!(written.get("initial_natural_values").is_some());
         }
     }
 
@@ -1208,6 +1256,14 @@ mod tests {
         let geodesics = report.geodesic_probes.as_ref().unwrap();
         assert_eq!(geodesics.failed_branches, geodesics.attempted_branches);
         assert!(geodesics.attempted_branches > 0);
+        // A branch whose path failed keeps the tangent it started from (issue #363).
+        for branch in geodesics.probes.iter().flat_map(|p| &p.branches) {
+            assert_eq!(
+                branch.initial_tangent.len(),
+                branch.initial_coordinates.len()
+            );
+            assert!(!branch.initial_natural_values.is_empty());
+        }
         assert_eq!(report.status, Status::Failed);
         assert_eq!(
             report.metric_field_provenance.unwrap().regularization,

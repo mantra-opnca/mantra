@@ -7054,6 +7054,13 @@
           },
           "type": "array"
         },
+        "initial_natural_values": {
+          "description": "The natural-scale parameter values at `initial_coordinates` (issue #363): where the\nnatural-scale tangent sits. Absent in a report written before the field.",
+          "items": {
+            "$ref": "#/$defs/NamedValue2"
+          },
+          "type": "array"
+        },
         "initial_tangent": {
           "description": "Metric-normalized initial tangent in chart coordinates (`G(v,v) = 1`), signed.",
           "items": {
@@ -7088,6 +7095,13 @@
             "$ref": "#/$defs/NamedValue2"
           },
           "type": "array"
+        },
+        "natural_scale_tangent_failure": {
+          "description": "Why `natural_scale_tangent` is empty, where its computation failed (issue #363): an\nunavailable tangent, never a zero one. Absent where it was computed.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "path": {
           "items": {
