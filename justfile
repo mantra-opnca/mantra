@@ -2241,6 +2241,7 @@ validation-serial:
     python3 validation/scripts/vectors_evidence.py .
     python3 validation/scripts/verify_vectors.py .
     python3 validation/scripts/surfaces_evidence.py .
+    python3 validation/scripts/surfaces_lift_evidence.py .
     python3 validation/scripts/verify_surfaces.py .
     python3 validation/scripts/observation_profiles_evidence.py .
     python3 validation/scripts/verify_observation_profiles.py .
@@ -2286,6 +2287,7 @@ surfaces-evidence:
     cargo build -q --release -p mantra-cli
     cargo build -q --release -p mantra-plot --example surface_evidence
     python3 validation/scripts/surfaces_evidence.py .
+    python3 validation/scripts/surfaces_lift_evidence.py .
     python3 validation/scripts/render_surfaces.py .
     python3 validation/scripts/verify_surfaces.py .
 

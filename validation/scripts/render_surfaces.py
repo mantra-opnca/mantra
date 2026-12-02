@@ -167,6 +167,44 @@ def gallery_block(report):
     return "\n".join(lines).rstrip() + "\n"
 
 
+def lifts_block(lifts):
+    """Glyphs lifted onto a surface (`reports/lifts.json`, `surfaces_lift_evidence.py`)."""
+    def classes(c):
+        return ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in sorted(c.items(), key=lambda kv: str(kv[0])))
+    rows = []
+    for sc in lifts["scenes"]:
+        if "frames" in sc:
+            for fid, f in sc["frames"].items():
+                rows.append([f"`{sc['id']}` frame `{fid}`", str(f["arrows"]), classes(f["classes"]) or "none drawn",
+                             f"{f['line_distance_px']:.3f}", "", str(f["class_disagreements"])])
+            continue
+        tangency = f"{sc['tangency']:.1e}" if "tangency" in sc else ""
+        rows.append([f"`{sc['id']}`" + (f" (bias {sc['bias_px']:g} px)" if sc.get("bias_px") else ""),
+                     f"{sc['arrows']}" + (f" + {sc['marks']} marks" if sc["marks"] else ""),
+                     classes(sc["classes"]), f"{sc['line_distance_px']:.3f}", tangency, str(sc["class_disagreements"])])
+    out = table(["Scene", "Glyphs", "What the page shows", "Off the tangent's line (px)", "Tangency (closed form)",
+                 "Disagreements with rays"], ["---", "---:", "---", "---:", "---:", "---:"], rows)
+    page = next(sc["page"] for sc in lifts["scenes"] if "page" in sc)
+    real = lifts["real"]
+    real_rows = []
+    for key, label in (("real_grid", "`lift.real_grid` (bias 8 px)"), ("real_grid_plain", "`lift.real_grid_plain`"),
+                       ("failed_gradient", "`lift.real_grid_failed` (bias 8 px)")):
+        r = real[key]
+        join = "yes" if r.get("exact_join_and_derivative", True) else "no"
+        rich = f"{r['richardson_relative']:.1e} over {r['richardson_rows']} rows" if "richardson_relative" in r else ""
+        real_rows.append([label, f"{r['arrows']}" + (f" + {r['marks']} mark" if r.get("marks") else ""),
+                          classes(r["classes"]), join, rich, str(r["class_disagreements"])])
+    out += "\n\n" + table(["Real exploration", "Glyphs", "What the page shows",
+                          "Height and change are the point's own, exactly", "Richardson along the arrow (relative)",
+                          "Disagreements with rays"], ["---", "---:", "---", "---", "---:", "---:"], real_rows)
+    out += (f"\n\nThe page of `lift.frames`: frames carry {', '.join(f'{n} glyphs (`{k}`)' for k, n in page['frames'].items())}; "
+            f"every piece within {page['box_distance']:.1e} box units of the oracle's segment at the viewer's own scale; "
+            f"the same bytes on a rerun: {'yes' if page['identical_on_rerun'] else 'no'}.\n\n")
+    for name in lifts["gallery"]:
+        out += f"**`{name}`**\n\n![{name}](assets/{name.replace('.', '_')}.png)\n\n"
+    return out.rstrip() + "\n"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -177,7 +215,8 @@ def main():
     blocks = {"summary": summary_block(report), "fixtures": fixtures_block(report), "figures": figures_block(report),
               "real": real_block(report), "frames": frames_block(report), "pages": pages_block(report),
               "browser": browser_block(layer),
-              "refusals": refusals_block(report), "gallery": gallery_block(report)}
+              "refusals": refusals_block(report), "gallery": gallery_block(report),
+              "lifts": lifts_block(json.loads((layer / "reports" / "lifts.json").read_text()))}
     if args.check:
         check_readme_blocks(layer, "full", blocks, TITLE, "surfaces-evidence", "render_surfaces.py")
     else:

@@ -2442,7 +2442,8 @@
    "command": "python3 validation/scripts/verify_surfaces.py .",
    "seconds": 1.0,
    "after": [
-    373
+    373,
+    377
    ]
   },
   {
@@ -2461,6 +2462,13 @@
    "seconds": 1.0,
    "after": [
     369
+   ]
+  },
+  {
+   "command": "python3 validation/scripts/surfaces_lift_evidence.py .",
+   "seconds": 15.0,
+   "after": [
+    373
    ]
   }
  ],

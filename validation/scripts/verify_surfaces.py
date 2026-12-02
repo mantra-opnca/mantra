@@ -55,6 +55,37 @@ def main():
     check(real["objective"]["quantity"] == "laplace_continuous_observed_nll", "the objective is named exactly")
     check(real["top_down"]["field"] and real["top_down"]["no_scene_record"], "the top-down view is a field")
     check(real["decision"]["mismatches"] == 0, "every decision candidate is its grid coordinates and criterion")
+    # On the surface (reports/lifts.json).
+    lifts = json.loads((Path(args.root) / "validation" / "surfaces" / "reports" / "lifts.json").read_text())
+    scenes = {sc["id"]: sc for sc in lifts["scenes"]}
+    held = [sc for sc in lifts["scenes"] if "frames" not in sc] + [
+        f for sc in lifts["scenes"] if "frames" in sc for f in sc["frames"].values()] + list(lifts["real"].values())
+    for sc in held:
+        check(sc["class_disagreements"] == 0, f"{sc['id']}: what the page shows agrees with the rays")
+        check(sc["line_distance_px"] <= 0.02 and sc["start_distance_px"] <= 0.02 and sc["apex_distance_px"] <= 0.02,
+              f"{sc['id']}: pieces on the tangent's line, starting where it enters the box, the apex its tip")
+    for sc in scenes.values():
+        if "tangency" in sc:
+            check(sc["tangency"] <= 1e-12, f"{sc['id']}: (u, v, w) is orthogonal to the graph's normal")
+    hills = [scenes[v] for v in ("lift.hill_low", "lift.hill_side", "lift.hill_perspective", "lift.hill_perspective_side")]
+    check({h["projection"] for h in hills} == {"orthographic", "perspective"}, "the hill at both projections")
+    check(all(h["classes"].get(k) for h in hills for k in ("drawn", "hidden")), "every hill camera draws and hides")
+    check(all(any(h["classes"].get(k) for h in hills) for k in ("drawn", "hidden", "partly_hidden")),
+          "the hill's cameras between them draw, hide and partly hide")
+    check(scenes["lift.bowl_hidden"]["classes"].get("drawn", 0) == 0, "a bowl's tangents from above are hidden")
+    check(scenes["lift.bowl_biased"]["classes"] == {"drawn": 5}, "a declared bias draws them")
+    check(any("10 px above the surface" in n for n in scenes["lift.bowl_biased"]["notes"]), "the bias is said")
+    framed = scenes["lift.frames"]
+    check(framed["frames"]["deep"]["arrows"] == 0 and framed["frames"]["deep"]["glyphs_recorded"] == 0,
+          "a frame with no rows draws no glyph")
+    check(framed["page"]["box_distance"] <= 1e-9 and framed["page"]["identical_on_rerun"],
+          "the page's pieces are on the oracle's segment and repeat")
+    for key in ("real_grid", "real_grid_plain"):
+        r = lifts["real"][key]
+        check(r["exact_join_and_derivative"] and r["richardson_relative"] <= 1e-3 and r["richardson_rows"] > 0,
+              f"{key}: the point's own height and derivative, and the grid's differences agree")
+    check(lifts["real"]["failed_gradient"]["marks"] == 1 and lifts["real"]["failed_gradient"]["mark_lifted"],
+          "a failed gradient is a mark on the surface")
     if problems:
         raise SystemExit("surfaces README:\n  " + "\n  ".join(problems))
     print(f"surfaces README: {len(checked)} scenes, every stated fact holds")

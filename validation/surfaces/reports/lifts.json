@@ -1,0 +1,379 @@
+{
+  "dpi": 192.0,
+  "gallery": [
+    "lift.hill_low",
+    "lift.bowl_hidden",
+    "lift.bowl_biased",
+    "lift.real_grid",
+    "lift.real_grid_failed"
+  ],
+  "head": "6618445401bc7b36cf64a7c1171851ee8df84635",
+  "real": {
+    "failed_gradient": {
+      "apex_distance_px": 0.006427641431370923,
+      "arrows": 15,
+      "class_disagreements": 0,
+      "classes": {
+        "drawn": 11,
+        "hidden": 3,
+        "mark drawn": 1,
+        "partly_hidden": 1
+      },
+      "failed_id": "32",
+      "id": "lift.real_grid_failed",
+      "line_distance_px": 0.006032282114153621,
+      "mark_lifted": true,
+      "marks": 1,
+      "page_scale": 301.4766715981453,
+      "renders_repeat": {
+        "png": true,
+        "svg": true
+      },
+      "start_distance_px": 0.005763417114709183
+    },
+    "real_grid": {
+      "apex_distance_px": 0.006676286899034849,
+      "arrows": 16,
+      "class_disagreements": 0,
+      "classes": {
+        "drawn": 12,
+        "hidden": 3,
+        "partly_hidden": 1
+      },
+      "exact_join_and_derivative": true,
+      "id": "lift.real_grid",
+      "line_distance_px": 0.006599817021997877,
+      "marks": 0,
+      "notes": [
+        "differential: drawn 8 px above the surface along its height axis, as declared: off the graph by that much",
+        "differential: 3 of 16 vectors hidden behind the surface",
+        "differential: 1 of 16 vectors partly hidden behind the surface"
+      ],
+      "page_scale": 312.0896577029725,
+      "renders_repeat": {
+        "png": true,
+        "svg": true
+      },
+      "richardson_relative": 2.0380886072204538e-06,
+      "richardson_rows": 4,
+      "start_distance_px": 0.006948970262233376
+    },
+    "real_grid_plain": {
+      "apex_distance_px": 0.005296130367968311,
+      "arrows": 16,
+      "class_disagreements": 0,
+      "classes": {
+        "drawn": 3,
+        "hidden": 12,
+        "partly_hidden": 1
+      },
+      "exact_join_and_derivative": true,
+      "id": "lift.real_grid_plain",
+      "line_distance_px": 0.00573022852892559,
+      "marks": 0,
+      "notes": [
+        "differential: 12 of 16 vectors hidden behind the surface",
+        "differential: 1 of 16 vectors partly hidden behind the surface"
+      ],
+      "page_scale": 322.70498863616746,
+      "renders_repeat": {
+        "png": true,
+        "svg": true
+      },
+      "richardson_relative": 2.0380886072204538e-06,
+      "richardson_rows": 4,
+      "start_distance_px": 0.006656625017446459
+    }
+  },
+  "scenes": [
+    {
+      "apex_distance_px": 0.00366558712390723,
+      "arrows": 3,
+      "bias_px": null,
+      "class_disagreements": 0,
+      "classes": {
+        "drawn": 3
+      },
+      "description": "s = 2x + 3y: a tangent (1, -2) climbs w = 2 - 6 = -4, (1, 1) climbs 5; it lies in the plane, on its triangles",
+      "fixture": "plane",
+      "id": "lift.plane",
+      "line_distance_px": 0.004552333949893347,
+      "marks": 0,
+      "notes": [],
+      "page_scale": 195.42600040990158,
+      "projection": "orthographic",
+      "renders_repeat": {
+        "png": true,
+        "svg": true
+      },
+      "start_distance_px": 0.003390763280105898,
+      "tangency": 0.0
+    },
+    {
+      "apex_distance_px": 0.00487171339471856,
+      "arrows": 3,
+      "bias_px": null,
+      "class_disagreements": 0,
+      "classes": {
+        "drawn": 3
+      },
+      "description": "s = 2x + 3y: a tangent (1, -2) climbs w = 2 - 6 = -4, (1, 1) climbs 5; it lies in the plane, on its triangles",
+      "fixture": "plane",
+      "id": "lift.plane_perspective",
+      "line_distance_px": 0.005105973328331023,
+      "marks": 0,
+      "notes": [],
+      "page_scale": 202.80087602881528,
+      "projection": "perspective",
+      "renders_repeat": {
+        "png": true,
+        "svg": true
+      },
+      "start_distance_px": 0.00597063560306723,
+      "tangency": 0.0
+    },
+    {
+      "apex_distance_px": 0.004008801613311586,
+      "arrows": 3,
+      "bias_px": null,
+      "class_disagreements": 0,
+      "classes": {
+        "drawn": 1,
+        "hidden": 2
+      },
+      "description": "the same plane on a log x, a reversed y and a log z: the display map's derivative bends each arrow as the axes do",
+      "fixture": "log_axes",
+      "id": "lift.log_axes",
+      "line_distance_px": 0.0050838397782369,
+      "marks": 0,
+      "notes": [
+        "tangent: 2 of 3 vectors hidden behind the surface"
+      ],
+      "page_scale": 181.93456321064502,
+      "projection": "orthographic",
+      "renders_repeat": {
+        "png": true,
+        "svg": true
+      },
+      "start_distance_px": 0.00467373320044245,
+      "tangency": 0.0
+    },
+    {
+      "apex_distance_px": 0.004997601068281687,
+      "arrows": 5,
+      "bias_px": null,
+      "class_disagreements": 0,
+      "classes": {
+        "hidden": 4,
+        "partly_hidden": 1
+      },
+      "description": "x^2 + y^2 seen from above: its tangents lie under the mesh's chords and are drawn hidden; a declared bias lifts them off the graph",
+      "fixture": "bowl",
+      "id": "lift.bowl_hidden",
+      "line_distance_px": 0.004527632125496991,
+      "marks": 0,
+      "notes": [
+        "tangent: 4 of 5 vectors hidden behind the surface",
+        "tangent: 1 of 5 vectors partly hidden behind the surface"
+      ],
+      "page_scale": 147.9461177258804,
+      "projection": "orthographic",
+      "renders_repeat": {
+        "png": true,
+        "svg": true
+      },
+      "start_distance_px": 0.004136692737125738,
+      "tangency": 0.0
+    },
+    {
+      "apex_distance_px": 0.006576887327923766,
+      "arrows": 5,
+      "bias_px": 10.0,
+      "class_disagreements": 0,
+      "classes": {
+        "drawn": 5
+      },
+      "description": "x^2 + y^2 seen from above: its tangents lie under the mesh's chords and are drawn hidden; a declared bias lifts them off the graph",
+      "fixture": "bowl",
+      "id": "lift.bowl_biased",
+      "line_distance_px": 0.00504320867257521,
+      "marks": 0,
+      "notes": [
+        "tangent: drawn 10 px above the surface along its height axis, as declared: off the graph by that much"
+      ],
+      "page_scale": 156.82504369177946,
+      "projection": "orthographic",
+      "renders_repeat": {
+        "png": true,
+        "svg": true
+      },
+      "start_distance_px": 0.003676545478015914,
+      "tangency": 0.0
+    },
+    {
+      "apex_distance_px": 0.00662350680389923,
+      "arrows": 24,
+      "bias_px": null,
+      "class_disagreements": 0,
+      "classes": {
+        "drawn": 5,
+        "hidden": 15,
+        "mark drawn": 3,
+        "mark hidden": 2,
+        "partly_hidden": 4
+      },
+      "description": "a hill seen low from four cameras, two projections: glyphs behind it are hidden, beside it drawn, across its flank partly",
+      "fixture": "hill",
+      "id": "lift.hill_low",
+      "line_distance_px": 0.006317752689827156,
+      "marks": 5,
+      "notes": [
+        "derivative failed: 2 of 5 marks hidden behind the surface",
+        "tangent: 15 of 24 vectors hidden behind the surface",
+        "tangent: 4 of 24 vectors partly hidden behind the surface"
+      ],
+      "page_scale": 229.95514555749833,
+      "projection": "orthographic",
+      "renders_repeat": {
+        "png": true,
+        "svg": true
+      },
+      "start_distance_px": 0.006645446565514412,
+      "tangency": 0.0
+    },
+    {
+      "apex_distance_px": 0.0058924392979366885,
+      "arrows": 24,
+      "bias_px": null,
+      "class_disagreements": 0,
+      "classes": {
+        "drawn": 5,
+        "hidden": 16,
+        "mark drawn": 4,
+        "mark hidden": 1,
+        "partly_hidden": 3
+      },
+      "description": "a hill seen low from four cameras, two projections: glyphs behind it are hidden, beside it drawn, across its flank partly",
+      "fixture": "hill",
+      "id": "lift.hill_side",
+      "line_distance_px": 0.005529711142160834,
+      "marks": 5,
+      "notes": [
+        "derivative failed: 1 of 5 marks hidden behind the surface",
+        "tangent: 16 of 24 vectors hidden behind the surface",
+        "tangent: 3 of 24 vectors partly hidden behind the surface"
+      ],
+      "page_scale": 185.54199605844732,
+      "projection": "orthographic",
+      "renders_repeat": {
+        "png": true,
+        "svg": true
+      },
+      "start_distance_px": 0.0063260632579129625,
+      "tangency": 0.0
+    },
+    {
+      "apex_distance_px": 0.0055653453494501695,
+      "arrows": 24,
+      "bias_px": null,
+      "class_disagreements": 0,
+      "classes": {
+        "drawn": 5,
+        "hidden": 15,
+        "mark drawn": 3,
+        "mark hidden": 2,
+        "partly_hidden": 4
+      },
+      "description": "a hill seen low from four cameras, two projections: glyphs behind it are hidden, beside it drawn, across its flank partly",
+      "fixture": "hill",
+      "id": "lift.hill_perspective",
+      "line_distance_px": 0.005967751723063866,
+      "marks": 5,
+      "notes": [
+        "derivative failed: 2 of 5 marks hidden behind the surface",
+        "tangent: 15 of 24 vectors hidden behind the surface",
+        "tangent: 4 of 24 vectors partly hidden behind the surface"
+      ],
+      "page_scale": 213.31423512618463,
+      "projection": "perspective",
+      "renders_repeat": {
+        "png": true,
+        "svg": true
+      },
+      "start_distance_px": 0.006751069946428613,
+      "tangency": 0.0
+    },
+    {
+      "apex_distance_px": 0.006105620644577402,
+      "arrows": 24,
+      "bias_px": null,
+      "class_disagreements": 0,
+      "classes": {
+        "drawn": 4,
+        "hidden": 20,
+        "mark drawn": 3,
+        "mark hidden": 2
+      },
+      "description": "a hill seen low from four cameras, two projections: glyphs behind it are hidden, beside it drawn, across its flank partly",
+      "fixture": "hill",
+      "id": "lift.hill_perspective_side",
+      "line_distance_px": 0.005619456182288427,
+      "marks": 5,
+      "notes": [
+        "derivative failed: 2 of 5 marks hidden behind the surface",
+        "tangent: 20 of 24 vectors hidden behind the surface"
+      ],
+      "page_scale": 195.58136925226285,
+      "projection": "perspective",
+      "renders_repeat": {
+        "png": true,
+        "svg": true
+      },
+      "start_distance_px": 0.006501865865498202,
+      "tangency": 0.0
+    },
+    {
+      "description": "k (x^2 + y^2) as two frames, arrows lifted in the first only: a frame with no rows draws no glyph",
+      "fixture": "frames",
+      "frames": {
+        "deep": {
+          "apex_distance_px": 0.0,
+          "arrows": 0,
+          "class_disagreements": 0,
+          "classes": {},
+          "glyphs_recorded": 0,
+          "id": "lift.frames deep",
+          "line_distance_px": 0.0,
+          "marks": 0,
+          "page_scale": 184.954719909112,
+          "start_distance_px": 0.0
+        },
+        "shallow": {
+          "apex_distance_px": 0.006669288306271218,
+          "arrows": 2,
+          "class_disagreements": 0,
+          "classes": {
+            "drawn": 2
+          },
+          "glyphs_recorded": 2,
+          "id": "lift.frames shallow",
+          "line_distance_px": 0.004556587611034323,
+          "marks": 0,
+          "page_scale": 174.48452417192357,
+          "start_distance_px": 0.006983994002450722
+        }
+      },
+      "id": "lift.frames",
+      "page": {
+        "box_distance": 1.4965504988642e-11,
+        "frames": {
+          "deep": 0,
+          "shallow": 2
+        },
+        "identical_on_rerun": true
+      }
+    }
+  ],
+  "schema": "mantra.surface-lifts-evidence/v1alpha1",
+  "working_tree_dirty": true
+}

@@ -71,7 +71,7 @@ depth oracle of its own, and a probe that a wrong column or triangle order fails
 | Hole cells recorded as the oracle finds them | 43 / 43 |
 | Renders the same bytes twice (SVG and PNG) | 48 / 48 |
 | Refusals named | 6 / 6 |
-| MANTRA revision | a working tree based at `ef3c14ff95` with uncommitted changes to the code |
+| MANTRA revision | a working tree based at `6618445401` with uncommitted changes to the code |
 <!-- summary:end -->
 
 ## Fixtures
@@ -212,11 +212,11 @@ data below the scene. Without scripts, it shows the poster, summary and data.
 <!-- pages:start -->
 | Page | Frames | Bytes | Cells | Box coordinates against the oracle | Colour difference | Rows (table / CSV) | Controls, all named | Outside references | Poster is the SVG | Per-frame warning | Same bytes twice |
 |---|---:|---:|---:|---:|---:|---|---:|---:|---|---|---|
-| `frames.global` | 3 | 640,271 | 296 | 5.6e-17 | 0 | 363 / 363 | 11 | 0 | yes |  | yes |
-| `frames.per_frame` | 3 | 620,172 | 296 | 5.6e-17 | 0 | 363 / 363 | 11 | 0 | yes | yes | yes |
-| `levels.global` | 2 | 622,254 | 200 | 5.6e-17 | 0 | 242 / 242 | 11 | 0 | yes |  | yes |
-| `real.objective` | 1 | 661,307 | 196 | 5.6e-17 | 0 | 225 / 225 | 5 | 0 | yes |  | yes |
-| `real.objective_frames` | 9 | 2,313,950 | 1764 | 5.6e-17 | 0 | 2025 / 2025 | 11 | 0 | yes |  | yes |
+| `frames.global` | 3 | 646,640 | 296 | 5.6e-17 | 0 | 363 / 363 | 11 | 0 | yes |  | yes |
+| `frames.per_frame` | 3 | 626,541 | 296 | 5.6e-17 | 0 | 363 / 363 | 11 | 0 | yes | yes | yes |
+| `levels.global` | 2 | 628,623 | 200 | 5.6e-17 | 0 | 242 / 242 | 11 | 0 | yes |  | yes |
+| `real.objective` | 1 | 667,676 | 196 | 5.6e-17 | 0 | 225 / 225 | 5 | 0 | yes |  | yes |
+| `real.objective_frames` | 9 | 2,320,319 | 1764 | 5.6e-17 | 0 | 2025 / 2025 | 11 | 0 | yes |  | yes |
 <!-- pages:end -->
 
 ## The viewer in a browser
@@ -247,6 +247,80 @@ Chromium 148.0.7778.96 through Playwright 1.60.0; `42b1d1dfdd`.
 | `ellipsoid.below` | 1 | 4 | 5.6e-17 | 11013 / 11013 | 0 | yes | 203 (max 0) | 6 / 6 |
 | `saddle.perspective` | 1 | 4 | 2.2e-16 | 11893 / 11893 | 0 | yes | 243 (max 0) | 6 / 6 |
 <!-- browser:end -->
+
+## On the surface
+
+A vector or point layer lifted onto a surface (`graph_lift`, `docs/plotting.md`, "On the surface")
+is drawn in the scene at its vertex, an arrow along the graph's tangent: the display map's
+derivative applied to the row's `(u, v, w)`, `w` the height's change along `(u, v)` from the
+producer's own derivative, never the mesh's. `validation/scripts/surfaces_lift_evidence.py` builds
+analytical surfaces with the production builder, lifts tangents of their graphs onto them (each `w`
+the function's own derivative, written there), draws a real exploration's retained differentials on
+its own surface through `mantra plot surface --vectors`, and holds every rendering to this study's
+oracle:
+
+- **The tangent.** The arrow's direction in the box is the oracle's own display map differentiated by
+  central differences, applied to `(u, v, w)`, its length the declared one at the page's scale
+  (fitted from the triangles): every drawn piece lies on that line within 0.02 px, the first starts
+  where the segment enters the box, the head's apex is the tip. On a log x, a reversed y and a log z
+  the arrow bends as the axes do.
+- **Tangency.** `(u, v, w)` is orthogonal to the graph's normal `(-f_x, -f_y, 1)` for the closed
+  forms. On the real grid each arrow's height is its point's value and its `w` the point's retained
+  gradient times its drawn components, exactly, and the grid's own values' Richardson central
+  differences along the arrow agree with `w` (two steps from every edge).
+- **Hiding.** Rays cast toward the eye from 200 points along each arrow's 3-D segment (and from each
+  mark), through every triangle of the mesh, at two cameras by two projections on a hill: an arrow
+  the page calls drawn is more than 90% unobstructed, hidden less than 10%, partly hidden less than
+  99.5%, and one fully obstructed is always hidden; a mark is hidden exactly where its ray is
+  blocked. A tangent of a convex bowl seen from above lies under the mesh's chords and is drawn
+  hidden; a declared bias lifts it off the graph, and the figure says by how much.
+- **Frames and the page.** Arrows lifted in one frame only: the other frame draws none and says
+  nothing of glyphs. The HTML page carries each frame's own glyphs, every piece on the oracle's
+  segment at the viewer's own scale, the same bytes on a rerun.
+
+<!-- lifts:start -->
+| Scene | Glyphs | What the page shows | Off the tangent's line (px) | Tangency (closed form) | Disagreements with rays |
+|---|---:|---|---:|---:|---:|
+| `lift.plane` | 3 | 3 drawn | 0.005 | 0.0e+00 | 0 |
+| `lift.plane_perspective` | 3 | 3 drawn | 0.005 | 0.0e+00 | 0 |
+| `lift.log_axes` | 3 | 1 drawn, 2 hidden | 0.005 | 0.0e+00 | 0 |
+| `lift.bowl_hidden` | 5 | 4 hidden, 1 partly hidden | 0.005 | 0.0e+00 | 0 |
+| `lift.bowl_biased` (bias 10 px) | 5 | 5 drawn | 0.005 | 0.0e+00 | 0 |
+| `lift.hill_low` | 24 + 5 marks | 5 drawn, 15 hidden, 3 mark drawn, 2 mark hidden, 4 partly hidden | 0.006 | 0.0e+00 | 0 |
+| `lift.hill_side` | 24 + 5 marks | 5 drawn, 16 hidden, 4 mark drawn, 1 mark hidden, 3 partly hidden | 0.006 | 0.0e+00 | 0 |
+| `lift.hill_perspective` | 24 + 5 marks | 5 drawn, 15 hidden, 3 mark drawn, 2 mark hidden, 4 partly hidden | 0.006 | 0.0e+00 | 0 |
+| `lift.hill_perspective_side` | 24 + 5 marks | 4 drawn, 20 hidden, 3 mark drawn, 2 mark hidden | 0.006 | 0.0e+00 | 0 |
+| `lift.frames` frame `deep` | 0 | none drawn | 0.000 |  | 0 |
+| `lift.frames` frame `shallow` | 2 | 2 drawn | 0.005 |  | 0 |
+
+| Real exploration | Glyphs | What the page shows | Height and change are the point's own, exactly | Richardson along the arrow (relative) | Disagreements with rays |
+|---|---:|---|---|---:|---:|
+| `lift.real_grid` (bias 8 px) | 16 | 12 drawn, 3 hidden, 1 partly hidden | yes | 2.0e-06 over 4 rows | 0 |
+| `lift.real_grid_plain` | 16 | 3 drawn, 12 hidden, 1 partly hidden | yes | 2.0e-06 over 4 rows | 0 |
+| `lift.real_grid_failed` (bias 8 px) | 15 + 1 mark | 11 drawn, 3 hidden, 1 mark drawn, 1 partly hidden | yes |  | 0 |
+
+The page of `lift.frames`: frames carry 0 glyphs (`deep`), 2 glyphs (`shallow`); every piece within 1.5e-11 box units of the oracle's segment at the viewer's own scale; the same bytes on a rerun: yes.
+
+**`lift.hill_low`**
+
+![lift.hill_low](assets/lift_hill_low.png)
+
+**`lift.bowl_hidden`**
+
+![lift.bowl_hidden](assets/lift_bowl_hidden.png)
+
+**`lift.bowl_biased`**
+
+![lift.bowl_biased](assets/lift_bowl_biased.png)
+
+**`lift.real_grid`**
+
+![lift.real_grid](assets/lift_real_grid.png)
+
+**`lift.real_grid_failed`**
+
+![lift.real_grid_failed](assets/lift_real_grid_failed.png)
+<!-- lifts:end -->
 
 ## Refusals
 
