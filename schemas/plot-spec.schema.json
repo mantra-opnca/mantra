@@ -1438,6 +1438,11 @@
       "description": "How a vector of the full chart became one over the plotted coordinates.",
       "oneOf": [
         {
+          "const": "restricted",
+          "description": "A differential restricted to the plotted slice (`J^T b`): its components on the plotted\ncoordinates, with nothing raised.",
+          "type": "string"
+        },
+        {
           "const": "restricted_then_raised",
           "description": "The differential and the metric were restricted to the slice first (`J^T b`, `J^T G J`)\nand the tangent solved there: the slice's own direction under its pullback metric.",
           "type": "string"
