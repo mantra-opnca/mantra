@@ -648,12 +648,22 @@ fn a_geometry_report_s_tangents_steps_and_axes_are_each_drawn_as_what_they_are()
         vector["vector"]["display"]["length"],
         serde_json::json!({"kind": "fixed_length", "length_px": 40.0})
     );
-    // The committed report predates the natural-scale base point.
-    let error = refused(&["plot", "vectors", CURVATURE, "--from", "natural-tangents"]);
-    assert!(
-        error.contains("records no natural-scale base point"),
-        "{error}"
-    );
+    // The natural-scale tangents sit at the natural values the report records, labelled approximate.
+    let natural = ok(&[
+        "plot",
+        "vectors",
+        CURVATURE,
+        "--from",
+        "natural-tangents",
+        "--axes",
+        "CL,V",
+    ]);
+    let vector = layer(&natural, "vector");
+    assert_eq!(vector["vector"]["chart"], "natural");
+    assert!(vector["vector"]["approximate"]
+        .as_str()
+        .unwrap()
+        .contains("central difference"));
     // What belongs to a differential is refused elsewhere, and a wrong kind of report by name.
     for flag in [
         vec!["--representation", "identity-chart-euclidean"],

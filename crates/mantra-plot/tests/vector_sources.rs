@@ -445,7 +445,13 @@ fn a_geodesic_initial_tangent_is_drawn_even_where_its_path_failed() {
 #[test]
 fn a_natural_scale_tangent_is_an_approximation_with_its_own_unavailable_state() {
     // A report written before the base point was recorded has nowhere to draw it.
-    let old = geometry(geometry_json());
+    let mut old = geometry_json();
+    for probe in old["geodesic_probes"]["probes"].as_array_mut().unwrap() {
+        for branch in probe["branches"].as_array_mut().unwrap() {
+            branch.as_object_mut().unwrap().remove("initial_natural_values");
+        }
+    }
+    let old = geometry(old);
     assert!(
         geodesic_tangents(&old, None, TangentScale::NaturalApproximate)
             .unwrap_err()
