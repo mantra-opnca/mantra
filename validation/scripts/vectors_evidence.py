@@ -18,7 +18,12 @@ geometry report's information, every row checked against the point table and a 2
 geometry report run here (geodesic initial tangents of unit metric norm, kept when the path from
 them is made to fail; natural-scale tangents against the analytic pushforward of the log chart,
 labelled approximate, with their unavailable state; weak-direction steps as displacements;
-eigendirections against `numpy.linalg.eigh`, drawn without heads).
+eigendirections against `numpy.linalg.eigh`, drawn without heads); and a tensor grid's
+`grid_differential` drawn over its own surface by `mantra plot slice --vectors` (issue #363,
+milestone 4): the frozen bundle against a run now and against the same request without the summary,
+the retained gradient against the grid's own central differences (their second-order convergence and
+Richardson combination), every arrow joined to its point by id, the panel half a step past the grid,
+the arrows in ink over a halo, and a failed gradient kept as a mark.
 
 Writes `validation/vectors/reports/vectors.json`, the figures under `validation/vectors/figures/`
 and the gallery under `validation/vectors/assets/`, and fails on any claim the run does not hold.
@@ -53,7 +58,8 @@ SVG_NS = "{http://www.w3.org/2000/svg}"
 PIXEL = 0.02
 GALLERY = [
     "orthogonal.signed", "unequal.direction", "log.tangent", "log.displacement", "reversed.signed",
-    "states.all", "real.gradients_raised", "real.tangents", "real.eigenaxes",
+    "states.all", "real.gradients_raised", "real.tangents", "real.eigenaxes", "real.grid_overlay",
+    "real.grid_failed_gradient",
 ]
 
 
@@ -838,6 +844,164 @@ def real_artifacts(root, layer_dir, binary, scratch, failures):
     return out
 
 
+# ---- grid differentials over their surface (milestone 4) ----------------------------------------
+
+
+def grid_differentials(root, layer_dir, binary, scratch, failures):
+    """A tensor grid's `grid_differential` drawn over its own surface by `mantra plot slice --vectors`."""
+    figures_dir = layer_dir / "figures"
+    fx = layer_dir / "fixtures"
+    out = {}
+
+    def slice_plot(fid, source, *args):
+        spec = figures_dir / f"{fid}.figure.json"
+        run(binary, "plot", "slice", source, *args, "--output", spec, cwd=root)
+        return json.loads(spec.read_text())
+
+    def read_points(directory):
+        return [json.loads(l) for l in (directory / "points.ndjson").read_text().splitlines()
+                if "stream_header" not in l]
+
+    # The frozen bundle the figures are drawn from, held to a run of its request made now; and the
+    # same request without the summary, whose table is the same with no gradient in it.
+    bundle = Path("validation/vectors/fixtures/grid.bundle")
+    run(binary, "verify-bundle", bundle, cwd=root)
+    live = scratch / "grid.bundle"
+    run(binary, "explore", fx / "simple.model.json", fx / "simple.events.json", fx / "grid.request.json",
+        "--bundle", live, "--overwrite", cwd=root)
+    request = json.loads((fx / "grid.request.json").read_text())
+    request["summaries"] = []
+    bare_request = scratch / "grid_bare.request.json"
+    bare_request.write_bytes(json.dumps(request).encode())
+    bare = scratch / "grid_bare.bundle"
+    run(binary, "explore", fx / "simple.model.json", fx / "simple.events.json", bare_request,
+        "--bundle", bare, "--overwrite", cwd=root)
+    report = json.loads((root / bundle / "report.json").read_text())
+    points = read_points(root / bundle)
+    now, without = read_points(live), read_points(bare)
+    drift = 0.0
+    for frozen, fresh in zip(points, now):
+        for a, b in zip(frozen["axis_gradient"] + frozen["axis_values"] + [frozen["value"]],
+                        fresh["axis_gradient"] + fresh["axis_values"] + [fresh["value"]]):
+            drift = max(drift, abs(a - b) / max(1.0, abs(a)))
+    stripped = [{k: v for k, v in p.items() if k not in ("axis_gradient", "gradient_failure")} for p in now]
+    summary = next(x for x in report["summaries"] if x["kind"] == "grid_differential")
+    out["bundle"] = {
+        "design": report["design"], "points": len(points),
+        "largest_relative_difference_from_a_run_now": drift,
+        "summary": {k: summary[k] for k in ("coordinates", "points_total", "points_with_gradient",
+                                             "points_gradient_failed", "points_failed")},
+        "gradient": summary["gradient"],
+        "opt_out_table_is_the_table_without_gradients": stripped == without,
+        "opt_out_has_no_gradient": not any("axis_gradient" in p or "gradient_failure" in p for p in without),
+    }
+    if drift > 1e-9 or len(now) != len(points):
+        failures.append(f"grid: the frozen exploration is not what the request gives now ({drift:.2e})")
+    if not (out["bundle"]["opt_out_table_is_the_table_without_gradients"] and out["bundle"]["opt_out_has_no_gradient"]):
+        failures.append("grid: the summary changed the point table beyond adding gradients")
+
+    # The oracle: the derivative of the plotted surface, from the grid's own values. A central
+    # difference over two steps has four times the error of one over one step (second order), and
+    # their Richardson combination removes that leading term, leaving at most a tenth of it (what
+    # remains is the next term and the values' own rounding): a retained
+    # gradient that were not the surface's derivative would not converge to it.
+    values = [np.array(report["axes"][k]["values"]) for k in (0, 1)]
+    n = len(values[0])
+    f = np.zeros((n, n))
+    g = np.zeros((n, n, 2))
+    for p in points:
+        i, j = p["grid_index"]
+        f[i, j] = p["value"]
+        g[i, j] = p["axis_gradient"]
+    convergence = []
+    for k in (0, 1):
+        one = two = rich = 0.0
+        for i in range(2, n - 2):
+            for j in range(n):
+                at = (lambda d: (i + d, j)) if k == 0 else (lambda d: (j, i + d))
+                h = values[k][i + 1] - values[k][i]
+                d1 = (f[at(1)] - f[at(-1)]) / (2 * h)
+                d2 = (f[at(2)] - f[at(-2)]) / (4 * h)
+                exact = g[at(0)][k]
+                size = max(1.0, abs(exact))
+                one = max(one, abs(d1 - exact) / size)
+                two = max(two, abs(d2 - exact) / size)
+                rich = max(rich, abs((4 * d1 - d2) / 3 - exact) / size)
+        convergence.append({"axis": report["axes"][k]["coordinate"], "step": float(values[k][1] - values[k][0]),
+                            "one_step_error": one, "two_step_error": two, "ratio": two / one,
+                            "richardson_error": rich})
+        if not (3.8 < two / one < 4.2) or rich > 1e-4 or rich > one / 10:
+            failures.append(f"grid: the retained gradient is not the surface's derivative along axis {k}: {convergence[-1]}")
+    out["central_differences"] = convergence
+
+    # Over the surface: each arrow at its own grid point, joined by point id.
+    names = [a["coordinate"] for a in report["axes"]]
+    overlay = slice_plot("real.grid_overlay", bundle, "--view", "filled-contours", "--vectors",
+                         "--representation", "identity-chart-euclidean")
+    by_id = {p["point_id"]: p for p in points}
+    worst, joined = 0.0, 0
+    for row in table_rows(overlay, "vectors"):
+        p = by_id.get(int(row["id"]))
+        if p is None:
+            continue
+        joined += 1
+        worst = max(worst, abs(row["x"] - p["axis_values"][0]), abs(row["y"] - p["axis_values"][1]),
+                    abs(row["u"] - p["axis_gradient"][0]), abs(row["v"] - p["axis_gradient"][1]))
+    padded = [[float(v[0] - (v[1] - v[0]) / 2), float(v[-1] + (v[-1] - v[-2]) / 2)] for v in values]
+    layer = next(l for l in overlay["layers"] if l["geom"]["kind"] == "vector")
+    out["overlay"] = {
+        "rows": len(table_rows(overlay, "vectors")), "joined_by_point_id": joined,
+        "largest_difference_from_the_point_table": worst,
+        "panel_reaches_half_a_step_past_the_grid": [overlay["x"].get("limits"), overlay["y"].get("limits")] == padded,
+        "anchor": layer["vector"]["display"]["anchor"], "length": layer["vector"]["display"]["length"]["kind"],
+        "axes": names,
+        "notes_once": len(overlay["notes"]) == len(set(overlay["notes"])),
+    }
+    if worst != 0.0 or joined != len(points) or not out["overlay"]["panel_reaches_half_a_step_past_the_grid"] \
+            or out["overlay"]["anchor"] != "middle" or not out["overlay"]["notes_once"]:
+        failures.append(f"grid overlay: {out['overlay']}")
+    # Drawn in the theme's ink over a halo: every shaft in the text colour.
+    svg = scratch / "grid_overlay.svg"
+    run(binary, "plot", "render", figures_dir / "real.grid_overlay.figure.json", "--format", "svg",
+        "--output", svg, cwd=root)
+    tree = ElementTree.parse(svg)
+    shafts = [e for e in tree.iter(f"{SVG_NS}path") if e.get("data-part") == "shaft"]
+    halos = [e for e in tree.iter(f"{SVG_NS}path") if e.get("data-halo") == "true"]
+    out["overlay"]["shaft_colours"] = sorted({e.get("stroke") for e in shafts})
+    out["overlay"]["halos"] = len(halos)
+    if out["overlay"]["shaft_colours"] != ["#1A1A1A"] or len(halos) != len(shafts):
+        failures.append(f"grid overlay ink: {out['overlay']['shaft_colours']}, {len(halos)} halos for {len(shafts)} shafts")
+
+    # A point whose gradient failed keeps its row and its reason, drawn as a mark over the surface;
+    # a thinned overlay keeps every row in the table.
+    edited = scratch / "grid_edited.bundle"
+    edited.mkdir()
+    lines = (root / bundle / "points.ndjson").read_text().splitlines()
+    header, body = lines[0], [json.loads(l) for l in lines[1:]]
+    body[40].pop("axis_gradient", None)
+    body[40]["gradient_failure"] = "the adjoint solve failed"
+    text = "\n".join([header] + [json.dumps(p, separators=(",", ":")) for p in body]) + "\n"
+    (edited / "points.ndjson").write_bytes(text.encode())
+    edited_report = copy.deepcopy(report)
+    edited_report["point_table"]["sha256"] = hashlib.sha256(text.encode()).hexdigest()
+    (edited / "report.json").write_bytes(json.dumps(edited_report).encode())
+    failed = slice_plot("real.grid_failed_gradient", edited / "report.json", "--points", edited / "points.ndjson",
+                        "--view", "contours", "--vectors", "--representation", "identity-chart-euclidean",
+                        "--stride", "2,2")
+    states = column(failed, "vectors", "state")
+    out["failed_gradient"] = {
+        "rows": len(states), "states": {s: states.count(s) for s in sorted(set(states))},
+        "arrows": len(table_rows(failed, "arrows")),
+        "failed_row_kept_with_its_reason": any(
+            r["state"] == "failed_derivative" and r["id"] == "40" for r in table_rows(failed, "vectors")),
+    }
+    # A stride of 2 keeps grid indices 0, 2, 4, 6, 8 on each axis: 25 rows, the failed one (4, 4) among them.
+    if out["failed_gradient"]["states"] != {"failed_derivative": 1, "valid": len(points) - 1} \
+            or out["failed_gradient"]["arrows"] != 24 or not out["failed_gradient"]["failed_row_kept_with_its_reason"]:
+        failures.append(f"grid failed gradient: {out['failed_gradient']}")
+    return out
+
+
 # ---- main ---------------------------------------------------------------------------------------
 
 
@@ -942,6 +1106,7 @@ def main():
         t, d = by_id.get("log.tangent"), by_id.get("log.displacement")
         raising = check_raising(next(f for f in fx if f["name"] == "raising"), built["raised"], failures)
         real = real_artifacts(root, layer, binary, scratch, failures)
+        real["grid"] = grid_differentials(root, layer, binary, scratch, failures)
         for fid in [p.name[:-len(".figure.json")] for p in sorted((layer / "figures").glob("real.*.figure.json"))]:
             _, renders, record = render(fid)
             real.setdefault("renders", {})[fid] = {

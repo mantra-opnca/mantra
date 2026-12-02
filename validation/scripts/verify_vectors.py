@@ -122,6 +122,28 @@ def main():
     check(real["eigenaxes"]["head"] == "headless" and real["eigenaxes"]["largest_difference_from_numpy_up_to_sign"] <= 1e-8,
           "real: eigenaxes are headless and numpy's up to sign")
     check(all(v["identical_on_rerun"] for v in real["renders"].values()), "real: every figure renders the same bytes twice")
+    # Differentials over their surface.
+    grid = real["grid"]
+    check(grid["bundle"]["largest_relative_difference_from_a_run_now"] <= 1e-9,
+          "grid: the frozen grid is what its request gives now")
+    check(grid["bundle"]["opt_out_table_is_the_table_without_gradients"] and grid["bundle"]["opt_out_has_no_gradient"],
+          "grid: without the summary the point table is the same with no gradient in it")
+    check(grid["bundle"]["design"] == "tensor_grid:9_per_axis" and grid["bundle"]["summary"]["coordinates"] == ["log_CL", "log_V"],
+          "grid: 9 x 9 over log_CL and log_V")
+    for c in grid["central_differences"]:
+        check(3.8 < c["ratio"] < 4.2, f"grid {c['axis']}: central differences converge at second order")
+        check(c["richardson_error"] <= 1e-4 and c["richardson_error"] <= c["one_step_error"] / 10,
+              f"grid {c['axis']}: the Richardson combination removes at least nine tenths of the error")
+    o = grid["overlay"]
+    check(o["joined_by_point_id"] == o["rows"] == grid["bundle"]["points"]
+          and o["largest_difference_from_the_point_table"] == 0.0,
+          "grid: every arrow is its point's, joined by id")
+    check(o["panel_reaches_half_a_step_past_the_grid"] and o["anchor"] == "middle" and o["notes_once"],
+          "grid: centred arrows, the panel half a step past the grid, no note repeated")
+    check(o["shaft_colours"] == ["#1A1A1A"] and o["halos"] == o["rows"], "grid: arrows in ink over a halo")
+    f = grid["failed_gradient"]
+    check(f["failed_row_kept_with_its_reason"] and f["states"].get("failed_derivative") == 1 and f["arrows"] == 24,
+          "grid: a failed gradient keeps its row, and the stride thins arrows only")
     if problems:
         raise SystemExit("vectors README:\n  " + "\n  ".join(problems))
     print(f"vectors README: {len(figs)} figures, every stated fact holds")

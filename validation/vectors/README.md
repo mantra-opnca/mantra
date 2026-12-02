@@ -32,11 +32,16 @@ renderer (`crates/mantra-plot-render/src/arrow.rs`, `layout.rs`) to an oracle wr
 - **Real artifacts.** A scrambled-Sobol' exploration's retained differentials and a geometry
   report's geodesic tangents, natural-scale tangents, weak-direction steps and eigendirections are
   read through `mantra plot vectors` and held to the artifacts themselves and to NumPy.
+- **Differentials over their surface.** A tensor grid's retained gradients are drawn over its own
+  contour view by `mantra plot slice --vectors`, joined to their points by id, and held to the grid's
+  own central differences.
 
 `just validation` runs it (`just vectors-evidence` alone); the Rust tests are
 `crates/mantra-plot-spec/tests/vector.rs`, `crates/mantra-plot-render/tests/vectors.rs`,
-`crates/mantra-plot/tests/vectors.rs` and `vector_sources.rs`, and
-`crates/mantra-cli/tests/plot_analysis_cli.rs`.
+`crates/mantra-plot/tests/vectors.rs` and `vector_sources.rs`,
+`crates/mantra-explore/tests/analytic_surfaces.rs` (the grid differential against a closed-form
+gradient, per frame and at 1, 2 and 8 threads), and `crates/mantra-cli/tests/plot_analysis_cli.rs` and
+`plot_flags_cli.rs`.
 
 ## Summary
 
@@ -55,8 +60,8 @@ renderer (`crates/mantra-plot-render/src/arrow.rs`, `layout.rs`) to an oracle wr
 | Raises against `numpy.linalg.solve` (largest difference) | 6 raises, 1.3e-15 |
 | Renders the same bytes twice (SVG and PNG) | 34 / 34 |
 | Refusals named | 5 / 5 |
-| Real-artifact figures | 9 |
-| MANTRA revision | a working tree based at `8432991148` with uncommitted changes to the code |
+| Real-artifact figures | 11 |
+| MANTRA revision | a working tree based at `12fa3ab09e` with uncommitted changes to the code |
 <!-- summary:end -->
 
 ## Fixtures
@@ -163,6 +168,39 @@ The raised view names its operator and where it was evaluated: a metric gradient
 geometry report's information frozen at that report's point. The metric at each row's own point is
 in no artifact, and the figure does not claim it.
 
+## Differentials over their surface
+
+A tensor grid's `grid_differential` summary keeps the exact chart gradient at every grid point
+(`docs/surface-exploration.md`, "Grid differentials"), and `mantra plot slice --vectors` draws it
+over the grid's own surface, each arrow joined to its point by id (`docs/plotting.md`, "Over the
+surface"). The grid is the frozen bundle `fixtures/grid.bundle` (9 x 9 over `log_CL` and `log_V`,
+held at the anchor), compared with a run of `fixtures/grid.request.json` made by the study and with
+the same request without the summary.
+
+The oracle is the grid's own values. A central difference over one step and over two have errors in
+the ratio four to one where the retained gradient is the surface's derivative (second order), and
+their Richardson combination `(4 D_h - D_2h) / 3` removes that leading term, leaving at most a
+tenth of the one-step error (the next term and the values' own rounding);
+a gradient read at another point, of another objective or with its components swapped would not
+converge to it. Errors are relative to `max(1, |gradient|)`, over the points two steps from the
+grid's edge along each axis.
+
+<!-- grid:start -->
+|  |  |
+|---|---|
+| The frozen grid against a run of its request now | 81 points (tensor_grid:9_per_axis), largest relative difference 0.0e+00 |
+| The same request without `grid_differential` | its point table is this one without the gradients |
+| Points with a gradient | 81 of 81 (0 failed, 0 not evaluated) |
+| Over the surface (`plot slice --view filled-contours --vectors`) | 81 rows, 81 joined by point id; largest difference from the point table 0; anchor `middle`, `direction_only`; panel half a step past the grid: yes |
+| The arrows' ink | shafts in `#1A1A1A` (the theme's text), each over a halo (81) |
+| A failed gradient, thinned by `--stride 2,2` | 81 rows kept, 24 arrows; 1 failed derivative, 80 valid |
+
+| Axis | Step | Central difference, one step | Two steps | Ratio | Richardson |
+|---|---:|---:|---:|---:|---:|
+| `log_CL` | 0.0625 | 7.4e-06 | 3.0e-05 | 4.021 | 4.7e-07 |
+| `log_V` | 0.0625 | 6.8e-03 | 2.7e-02 | 4.005 | 2.2e-05 |
+<!-- grid:end -->
+
 ## Refusals
 
 <!-- refusals:start -->
@@ -210,6 +248,14 @@ in no artifact, and the figure does not claim it.
 **`real.eigenaxes`**
 
 ![real.eigenaxes](assets/real_eigenaxes.png)
+
+**`real.grid_overlay`**
+
+![real.grid_overlay](assets/real_grid_overlay.png)
+
+**`real.grid_failed_gradient`**
+
+![real.grid_failed_gradient](assets/real_grid_failed_gradient.png)
 <!-- gallery:end -->
 
 <!-- evidence-tier: full -->

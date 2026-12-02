@@ -140,6 +140,34 @@ def real_block(report):
     return table(["Source", "What the run holds"], ["---", "---"], rows)
 
 
+def grid_block(report):
+    grid = report["real"]["grid"]
+    b, o, f = grid["bundle"], grid["overlay"], grid["failed_gradient"]
+    rows = [
+        ["The frozen grid against a run of its request now",
+         f"{b['points']} points ({b['design']}), largest relative difference {b['largest_relative_difference_from_a_run_now']:.1e}"],
+        ["The same request without `grid_differential`",
+         ("its point table is this one without the gradients" if b["opt_out_table_is_the_table_without_gradients"]
+          and b["opt_out_has_no_gradient"] else "DIFFERS")],
+        ["Points with a gradient", f"{b['summary']['points_with_gradient']} of {b['summary']['points_total']} "
+                                   f"({b['summary']['points_gradient_failed']} failed, {b['summary']['points_failed']} not evaluated)"],
+        ["Over the surface (`plot slice --view filled-contours --vectors`)",
+         f"{o['rows']} rows, {o['joined_by_point_id']} joined by point id; largest difference from the point table "
+         f"{o['largest_difference_from_the_point_table']:g}; anchor `{o['anchor']}`, `{o['length']}`; panel half a step past the grid: "
+         f"{'yes' if o['panel_reaches_half_a_step_past_the_grid'] else 'NO'}"],
+        ["The arrows' ink", f"shafts in {', '.join(f'`{c}`' for c in o['shaft_colours'])} (the theme's text), "
+                            f"each over a halo ({o['halos']})"],
+        ["A failed gradient, thinned by `--stride 2,2`",
+         f"{f['rows']} rows kept, {f['arrows']} arrows; " + ", ".join(f"{k} {v.replace('_', ' ')}" for v, k in f["states"].items())],
+    ]
+    first = table(["", ""], ["---", "---"], rows)
+    conv = [[f"`{c['axis']}`", f"{c['step']:.4f}", f"{c['one_step_error']:.1e}", f"{c['two_step_error']:.1e}",
+             f"{c['ratio']:.3f}", f"{c['richardson_error']:.1e}"] for c in grid["central_differences"]]
+    second = table(["Axis", "Step", "Central difference, one step", "Two steps", "Ratio", "Richardson"],
+                   ["---", "---:", "---:", "---:", "---:", "---:"], conv)
+    return first + "\n\n" + second
+
+
 def refusals_block(report):
     rows = [[f"`{r['id']}`", f"`{r['expected']}`", r["refusal"]] for r in report["refusals"]]
     return table(["Request", "Must name", "Refusal"], ["---", "---", "---"], rows)
@@ -169,6 +197,7 @@ def main():
         "states": states_block(report),
         "raising": raising_block(report),
         "real": real_block(report),
+        "grid": grid_block(report),
         "refusals": refusals_block(report),
         "gallery": gallery_block(report),
     }

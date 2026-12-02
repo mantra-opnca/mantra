@@ -1,0 +1,67 @@
+{
+  "schema_version": "mantra.run-bundle/v1alpha1",
+  "bundle_id": "run-20261202170649-f065",
+  "created_at": "2026-12-02T17:06:49Z",
+  "engine_version": "0.1.0",
+  "command": "surface-exploration",
+  "status": "success",
+  "environment": {
+    "os": "macos",
+    "arch": "aarch64",
+    "rustc_version": "rustc 1.98.0",
+    "cli_args": [
+      "target/debug/mantra",
+      "explore",
+      "validation/vectors/fixtures/simple.model.json",
+      "validation/vectors/fixtures/simple.events.json",
+      "validation/vectors/fixtures/grid.request.json",
+      "--bundle",
+      "/private/tmp/claude-501/-Users-jprybylski-mantra/8788a6ed-611e-4fc7-a79a-f9e54e23b503/scratchpad/m4/grid.bundle",
+      "--overwrite"
+    ]
+  },
+  "model": {
+    "path": "model/package.json",
+    "model_id": "simple-population-initial",
+    "semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
+    "sha256": "5cb22e4caa296baf543bf11abb608111ec7c843ac77777fb0abe0a239ae6dbc2",
+    "size_bytes": 3536
+  },
+  "events": {
+    "path": "events.json",
+    "sha256": "4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf",
+    "size_bytes": 12042,
+    "record_count": 72,
+    "subject_count": 8
+  },
+  "runtime_policy": {
+    "path": "runtime-policy.json",
+    "sha256": "50271b81bc4ab969ebeb79ed0715bf3da3667b138a4ba9d8d40157942da7ba4a",
+    "size_bytes": 591
+  },
+  "artifacts": [
+    {
+      "name": "request",
+      "path": "request.json",
+      "kind": "surface_exploration_request",
+      "sha256": "eb71a4d614b6b05c8ad27bc5cf4a48f9df3d915fe68ff3ad5e3181faaa1effc3",
+      "size_bytes": 806
+    },
+    {
+      "name": "report",
+      "path": "report.json",
+      "kind": "surface_exploration_report",
+      "sha256": "e4ce0d5be2e9168806fe3cbea7289a4e4d103fee75cd613010ea9f59f0110613",
+      "size_bytes": 4120
+    },
+    {
+      "name": "points",
+      "path": "points.ndjson",
+      "kind": "surface_exploration_points",
+      "sha256": "98053db70c95f1b3a1f1097e212e024ee3d1af7d76b0f9f6efc815c5332a5781",
+      "size_bytes": 50709
+    }
+  ],
+  "warnings_count": 0,
+  "failures_count": 0
+}
