@@ -1454,19 +1454,25 @@ fn glyph_outcomes(
         });
     }
     let mut notes = Vec::new();
-    // A declared bias is said once per layer: its glyphs are off the graph by that much.
-    let mut biased: Vec<&str> = Vec::new();
+    // A declared bias is said once, with every layer it lifts: their glyphs are off the graph by
+    // that much.
+    let mut biased: Vec<(String, Vec<&str>)> = Vec::new();
     for glyph in lifted {
         if let Some(bias) = glyph.layer.graph_lift.as_ref().and_then(|l| l.bias_px) {
-            if !biased.contains(&glyph.layer.id.as_str()) {
-                biased.push(&glyph.layer.id);
-                notes.push(format!(
-                    "{}: drawn {} px above the surface along its height axis, as declared: off the graph by that much",
-                    glyph.layer.name,
-                    crate::scene::num(bias)
-                ));
+            let bias = crate::scene::num(bias);
+            let name = glyph.layer.name.as_str();
+            match biased.iter_mut().find(|(b, _)| *b == bias) {
+                Some((_, names)) if !names.contains(&name) => names.push(name),
+                Some(_) => {}
+                None => biased.push((bias, vec![name])),
             }
         }
+    }
+    for (bias, names) in &biased {
+        notes.push(format!(
+            "{}: drawn {bias} px above the surface along its height axis, as declared: off the graph by that much",
+            names.join(", ")
+        ));
     }
     for (layer, (name, total, marks)) in &totals {
         let what = if *marks { "marks" } else { "vectors" };

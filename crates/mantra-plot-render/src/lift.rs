@@ -429,8 +429,10 @@ fn shape_of(
 }
 
 /// A page point covers a glyph only this far inside a triangle's edges, in pixels: a shaft along
-/// a shared edge of the mesh (a tangent along a grid line of a plane) is not covered by rounding.
-pub(crate) const COVER_MARGIN_PX: f64 = 1e-3;
+/// a shared edge of the mesh (a tangent along a grid line of a plane) is not covered by rounding,
+/// which is near 1e-12 px. No wider: a shaft that leaves its vertex nearly along an edge of the
+/// triangle that hides it would stay inside a wider margin for pixels.
+pub(crate) const COVER_MARGIN_PX: f64 = 1e-6;
 
 /// The part of the screen segment from `a` to `b` inside a convex polygon (Cyrus-Beck), at least
 /// [`COVER_MARGIN_PX`] inside every edge, as a parameter range of the segment.
@@ -517,7 +519,7 @@ mod tests {
         assert_eq!(covered(Vec::new()), 0.0);
         let square = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)];
         let (t0, t1) = inside_convex((-1.0, 0.5), (3.0, 0.5), &square).unwrap();
-        assert!((t0 - 0.25).abs() < 1e-3 && (t1 - 0.5).abs() < 1e-3);
+        assert!((t0 - 0.25).abs() < 1e-6 && (t1 - 0.5).abs() < 1e-6);
         // Either orientation; a segment along an edge's outside misses.
         let reversed: Vec<_> = square.iter().rev().copied().collect();
         assert_eq!(
