@@ -991,6 +991,10 @@
   "sufficient-decrease-grid": {
    "class": "default"
   },
+  "surface-browser": {
+   "class": "core",
+   "external": "Playwright's Chromium headless shell (the `browser` dependency group)"
+  },
   "transform-metric-spike": {
    "class": "record"
   },

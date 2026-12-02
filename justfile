@@ -2337,6 +2337,17 @@ model-events-platelet:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/model_events_platelet.py .
 
+# The surface viewer in a browser (issue #361, validation/surfaces/README.md, "The viewer in a browser"):
+# each committed framed scene drawn as an HTML page and opened in headless Chromium through Playwright
+# (the `browser` dependency group; its Chromium shell, about 90 MB, is fetched on first use), its painted
+# geometry held to a NumPy oracle and its controls, keys, reduced motion and script-less page exercised.
+# On demand.
+surface-browser:
+    cargo build -q --release -p mantra-cli
+    uv run --group browser playwright install --only-shell chromium
+    uv run --group browser python3 validation/scripts/surfaces_browser.py .
+    python3 validation/scripts/render_surfaces.py .
+
 # The R comparison of the VPC (issue #87, validation/vpc/README.md): binned checks against R's
 # `vpc` and binless quantile regression against `quantreg::rqss`. Needs R with both; on demand.
 vpc-r-comparison:
