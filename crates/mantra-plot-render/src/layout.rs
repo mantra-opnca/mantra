@@ -614,6 +614,31 @@ fn value_outline(theme: &Theme, x: f64, y: f64, size: f64) -> Element {
     }
 }
 
+/// Whether a vector layer is drawn in the theme's text ink with a halo in the panel's colour
+/// (issue #363): an arrow coloured by its role, drawn over a view coloured by a continuous value
+/// scale (a field, tiles or isolines). A role's hue can be the palette's own (the estimate blue on
+/// a sequential palette of blues), and no hue stands on every colour of every palette; the darkest
+/// ink edged in the panel's colour does. An arrow coloured by a value keeps its ink casing
+/// ([`value_casing`]).
+fn vector_ink(figure: &Figure, layer: &Layer) -> bool {
+    layer.geom == Geom::Vector
+        && layer.mapping.fill.is_none()
+        && matches!(figure.fill, Some(ColorScale::Continuous { .. }))
+}
+
+/// The halo under an inked arrow's shaft (see [`vector_ink`]).
+fn vector_halo(theme: &Theme, points: &[(f64, f64)], data_width: f64) -> Element {
+    Element::Path {
+        d: polyline(points),
+        fill: None,
+        stroke: Some(Stroke {
+            opacity: 0.85,
+            ..Stroke::solid(&theme.colors.panel, data_width + 2.4)
+        }),
+        data: vec![("halo".into(), "true".into())],
+    }
+}
+
 fn whisker(a: (f64, f64), b: (f64, f64), cap: f64) -> String {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let length = (dx * dx + dy * dy).sqrt();
@@ -1297,8 +1322,10 @@ fn draw_layer(
             };
             let ids = m.id.as_ref().and_then(|c| table.column(c));
             let headed = vector.display.head == VectorHead::Arrow;
-            // Over anything coloured by a value the arrow keeps an ink edge (issue #360).
-            let cased = matches!(figure.fill, Some(ColorScale::Continuous { .. }));
+            // An arrow coloured by a value keeps an ink edge (issue #360); one coloured by its
+            // role over a view coloured by a value is drawn in ink with a halo (issue #363).
+            let inked = vector_ink(figure, layer);
+            let cased = matches!(figure.fill, Some(ColorScale::Continuous { .. })) && !inked;
             let dash = match vector.qualification {
                 Qualification::Qualified => style.dash,
                 _ => Dash::Dashed,
@@ -1349,12 +1376,19 @@ fn draw_layer(
                         if matches!(outcome, GlyphDisplay::Drawn | GlyphDisplay::Clipped) {
                             let arrow =
                                 crate::arrow::arrow_v1(tail, tip, vector.display.head_px, headed);
-                            let color = fills
-                                .color(table, layer, r)
-                                .unwrap_or_else(|| style.color.clone());
+                            let color = fills.color(table, layer, r).unwrap_or_else(|| {
+                                if inked {
+                                    theme.colors.text.clone()
+                                } else {
+                                    style.color.clone()
+                                }
+                            });
                             let mut parts = Vec::new();
                             if cased {
                                 parts.push(value_casing(theme, &[tail, tip], data_width));
+                            }
+                            if inked {
+                                parts.push(vector_halo(theme, &[tail, tip], data_width));
                             }
                             if let Some(shaft) = arrow.shaft {
                                 parts.push(Element::Path {
@@ -1374,7 +1408,16 @@ fn draw_layer(
                                         color,
                                         opacity: style.opacity,
                                     }),
-                                    stroke: cased.then(|| Stroke::solid(&theme.colors.axis, 0.8)),
+                                    stroke: if cased {
+                                        Some(Stroke::solid(&theme.colors.axis, 0.8))
+                                    } else if inked {
+                                        Some(Stroke {
+                                            opacity: 0.85,
+                                            ..Stroke::solid(&theme.colors.panel, 1.2)
+                                        })
+                                    } else {
+                                        None
+                                    },
                                     data: vec![("part".into(), "head".into())],
                                 });
                             }
@@ -2596,6 +2639,8 @@ struct LegendEntry {
     geom: Geom,
     /// A vector layer drawn with its head.
     headed: bool,
+    /// A vector layer drawn in ink over a value-coloured view (see [`vector_ink`]).
+    inked: bool,
 }
 
 fn legend_entries(figure: &Figure) -> Vec<LegendEntry> {
@@ -2620,6 +2665,7 @@ fn legend_entries(figure: &Figure) -> Vec<LegendEntry> {
                 .vector
                 .as_ref()
                 .is_some_and(|v| v.display.head == VectorHead::Arrow),
+            inked: vector_ink(figure, layer),
         });
     }
     out
@@ -3487,13 +3533,18 @@ pub fn layout(
                         ty.legend * 0.6,
                         entry.headed,
                     );
+                    let color = if entry.inked {
+                        &theme.colors.text
+                    } else {
+                        &style.color
+                    };
                     if let Some(shaft) = arrow.shaft {
                         legend.push(Element::Path {
                             d: polyline(&shaft),
                             fill: None,
                             stroke: Some(Stroke {
                                 opacity: style.opacity,
-                                ..Stroke::solid(&style.color, theme.lines.data)
+                                ..Stroke::solid(color, theme.lines.data)
                             }),
                             data: Vec::new(),
                         });
@@ -3502,7 +3553,7 @@ pub fn layout(
                         legend.push(Element::Path {
                             d: polygon(&head),
                             fill: Some(Fill {
-                                color: style.color.clone(),
+                                color: color.clone(),
                                 opacity: style.opacity,
                             }),
                             stroke: None,

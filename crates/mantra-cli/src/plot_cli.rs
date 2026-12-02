@@ -243,10 +243,19 @@ pub struct VectorsArgs {
     /// The two coordinates to plot, `A,B` (default: the source's only two).
     #[arg(long)]
     axes: Option<String>,
-    /// Draw `--from gradients` covectors under this declared representation.
+    #[command(flatten)]
+    draw: VectorDrawArgs,
+    #[arg(long)]
+    output: Option<PathBuf>,
+}
+
+/// How vectors are represented, sized and selected: `plot vectors`, and `plot slice --vectors`.
+#[derive(Debug, Clone, Default, clap::Args)]
+pub struct VectorDrawArgs {
+    /// Draw a differential's covectors under this declared representation.
     #[arg(long, value_enum)]
     representation: Option<RepresentationArg>,
-    /// Raise `--from gradients` on the plotted slice with this geometry report's declared
+    /// Raise a differential on the plotted slice with this geometry report's declared
     /// information, evaluated at that report's point and used unchanged at every row.
     #[arg(long)]
     metric: Option<PathBuf>,
@@ -264,11 +273,12 @@ pub struct VectorsArgs {
     /// The arrows' length in CSS pixels under `--length direction` or `fixed` (default 28).
     #[arg(long)]
     length_px: Option<f64>,
-    #[arg(long, value_enum, default_value_t = VectorAnchorArg::Tail)]
-    anchor: VectorAnchorArg,
-    /// The head's length in CSS pixels.
-    #[arg(long, default_value_t = 7.0)]
-    head_px: f64,
+    /// Where each arrow sits on its point (default tail; middle over a `plot slice` surface).
+    #[arg(long, value_enum)]
+    anchor: Option<VectorAnchorArg>,
+    /// The head's length in CSS pixels (default 7).
+    #[arg(long)]
+    head_px: Option<f64>,
     /// Draw these rows only, by id (`ID,ID,...`).
     #[arg(long, conflicts_with_all = ["budget", "stride"])]
     ids: Option<String>,
@@ -285,8 +295,30 @@ pub struct VectorsArgs {
     /// The first grid index of `--stride` on each axis, `I,J` (default `0,0`).
     #[arg(long, requires = "stride")]
     offset: Option<String>,
-    #[arg(long)]
-    output: Option<PathBuf>,
+}
+
+impl VectorDrawArgs {
+    /// The flags given, by name.
+    fn given(&self) -> Vec<&'static str> {
+        [
+            (self.representation.is_some(), "--representation"),
+            (self.metric.is_some(), "--metric"),
+            (self.sense.is_some(), "--sense"),
+            (self.length.is_some(), "--length"),
+            (self.scale.is_some(), "--scale"),
+            (self.length_px.is_some(), "--length-px"),
+            (self.anchor.is_some(), "--anchor"),
+            (self.head_px.is_some(), "--head-px"),
+            (self.ids.is_some(), "--ids"),
+            (self.budget.is_some(), "--budget"),
+            (self.seed.is_some(), "--seed"),
+            (self.stride.is_some(), "--stride"),
+            (self.offset.is_some(), "--offset"),
+        ]
+        .into_iter()
+        .filter_map(|(given, flag)| given.then_some(flag))
+        .collect()
+    }
 }
 
 /// How a scene's box is projected (issue #361).
@@ -881,6 +913,14 @@ pub enum PlotCommand {
         /// axes must be on one chart (default: each axis sized to its space).
         #[arg(long, value_enum)]
         aspect: Option<AspectArg>,
+        /// Draw the differentials the exploration retained (its `grid_differential` or
+        /// `gradient_activity` summary) over its surface, each at its grid point, joined by
+        /// point id; shown under `--representation` or raised by `--metric`, sized and
+        /// selected as `plot vectors` does (default `--length direction`, `--anchor middle`).
+        #[arg(long)]
+        vectors: bool,
+        #[command(flatten)]
+        draw: VectorDrawArgs,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1501,10 +1541,135 @@ fn exploration_points(
     Ok((report, rows, reference))
 }
 
+/// How a surface exploration's retained differentials are shown: under the declared Euclidean
+/// representation, or raised by a geometry report's information (pushed to `extra`).
+fn differential_display(
+    draw: &VectorDrawArgs,
+    extra: &mut Vec<SourceRef>,
+) -> Result<
+    Option<(
+        mantra_api::geometry::GeometryReport,
+        Option<String>,
+        SenseArg,
+    )>,
+> {
+    match (&draw.metric, draw.representation, draw.sense) {
+        (None, None, _) => bail!(
+            "a differential is not a tangent: draw it with `--representation identity-chart-euclidean` (its components, in this chart only), or raise it with `--metric GEOMETRY_REPORT --sense ascent|descent`"
+        ),
+        (Some(_), Some(_), _) => {
+            bail!("--representation draws the differential itself and --metric raises it: give one")
+        }
+        (None, Some(RepresentationArg::IdentityChartEuclidean), Some(_)) => bail!(
+            "--sense is a raised direction's; the differential's components are drawn as they are"
+        ),
+        (None, Some(RepresentationArg::IdentityChartEuclidean), None) => Ok(None),
+        (Some(_), None, None) => {
+            bail!("--metric raises the differential: say which way with --sense ascent|descent")
+        }
+        (Some(path), None, Some(sense)) => {
+            let metric = read_source(path, &["geometry_report"], "geometry report")?;
+            let report: mantra_api::geometry::GeometryReport =
+                serde_json::from_slice(&metric.bytes)
+                    .with_context(|| format!("{} is not a geometry report", path.display()))?;
+            extra.push(metric.reference.clone());
+            Ok(Some((report, metric.reference.digest, sense)))
+        }
+    }
+}
+
+/// A surface exploration's retained differentials over two of its axes, shown as `draw` says.
+fn exploration_differentials(
+    report: &mantra_api::explore::ExplorationReport,
+    rows: &[mantra_api::explore::PointRecord],
+    axes: Option<&[String; 2]>,
+    draw: &VectorDrawArgs,
+    extra: &mut Vec<SourceRef>,
+) -> Result<plot::vector_sources::ReportVectors> {
+    use plot::vector_sources as sources;
+    let metric = differential_display(draw, extra)?;
+    let display = match &metric {
+        None => sources::DifferentialDisplay::IdentityChartEuclidean,
+        Some((geometry, digest, sense)) => sources::DifferentialDisplay::RaisedOnSlice {
+            information: &geometry.information,
+            digest: digest.clone(),
+            point: "the geometry report's evaluation point".into(),
+            sense: match sense {
+                SenseArg::Ascent => plot::Sense::Ascent,
+                SenseArg::Descent => plot::Sense::Descent,
+            },
+        },
+    };
+    sources::exploration_gradients(report, rows, axes, &display).map_err(anyhow::Error::msg)
+}
+
+/// The length, anchor, head and selection `draw` declares, `default` the length where it
+/// names none.
+fn vector_request(
+    draw: &VectorDrawArgs,
+    name: &str,
+    default: VectorLengthArg,
+    default_anchor: VectorAnchorArg,
+) -> Result<plot::vectors::VectorRequest> {
+    use plot::vectors::Selection;
+    let length = match draw.length.unwrap_or(default) {
+        VectorLengthArg::Signed => {
+            if draw.length_px.is_some() {
+                bail!("--length-px is a fixed or direction-only length; `--length signed` takes --scale");
+            }
+            let Some(scale) = draw.scale else {
+                bail!("`--length signed` draws components times a declared factor: give --scale (it is never chosen from the rows)");
+            };
+            plot::VectorLength::SignedRaw { scale }
+        }
+        fixed => {
+            if draw.scale.is_some() {
+                bail!("--scale is the factor of `--length signed`");
+            }
+            let length_px = draw.length_px.unwrap_or(28.0);
+            if fixed == VectorLengthArg::Direction {
+                plot::VectorLength::DirectionOnly { length_px }
+            } else {
+                plot::VectorLength::FixedLength { length_px }
+            }
+        }
+    };
+    let selection = match (&draw.ids, draw.budget, &draw.stride) {
+        (Some(ids), _, _) => Selection::Ids(
+            ids.split(',')
+                .map(|id| id.trim().to_string())
+                .filter(|id| !id.is_empty())
+                .collect(),
+        ),
+        (None, Some(budget), _) => Selection::SeededRankV1 {
+            seed: draw.seed.unwrap_or(0),
+            budget,
+        },
+        (None, None, Some(stride)) => Selection::GridStride {
+            stride: pair(stride, "--stride")?,
+            offset: match &draw.offset {
+                Some(offset) => pair(offset, "--offset")?,
+                None => [0, 0],
+            },
+        },
+        (None, None, None) => Selection::All,
+    };
+    Ok(plot::vectors::VectorRequest {
+        name: Some(name.to_string()),
+        length,
+        anchor: match draw.anchor.unwrap_or(default_anchor) {
+            VectorAnchorArg::Tail => plot::VectorAnchor::Tail,
+            VectorAnchorArg::Middle => plot::VectorAnchor::Middle,
+            VectorAnchorArg::Tip => plot::VectorAnchor::Tip,
+        },
+        head_px: draw.head_px.unwrap_or(7.0),
+        selection,
+    })
+}
+
 /// The figure of `plot vectors` and where it is written.
 fn vectors_figure(args: VectorsArgs) -> Result<(Figure, Option<PathBuf>)> {
     use plot::vector_sources as sources;
-    use plot::vectors::{Selection, VectorRequest};
     let axes: Option<[String; 2]> = args
         .axes
         .as_deref()
@@ -1516,9 +1681,9 @@ fn vectors_figure(args: VectorsArgs) -> Result<(Figure, Option<PathBuf>)> {
     );
     if args.from != VectorSourceArg::Gradients {
         for (given, flag) in [
-            (args.representation.is_some(), "--representation"),
-            (args.metric.is_some(), "--metric"),
-            (args.sense.is_some(), "--sense"),
+            (args.draw.representation.is_some(), "--representation"),
+            (args.draw.metric.is_some(), "--metric"),
+            (args.draw.sense.is_some(), "--sense"),
             (args.points.is_some(), "--points"),
         ] {
             if given {
@@ -1545,125 +1710,45 @@ fn vectors_figure(args: VectorsArgs) -> Result<(Figure, Option<PathBuf>)> {
             let (report, rows, table) =
                 exploration_points(&args.source, &read, args.points.as_ref())?;
             extra.push(table);
-            let metric = match (&args.metric, args.representation, args.sense) {
-                (None, None, _) => bail!(
-                    "a differential is not a tangent: draw it with `--representation identity-chart-euclidean` (its components, in this chart only), or raise it with `--metric GEOMETRY_REPORT --sense ascent|descent`"
-                ),
-                (Some(_), Some(_), _) => bail!(
-                    "--representation draws the differential itself and --metric raises it: give one"
-                ),
-                (None, Some(RepresentationArg::IdentityChartEuclidean), Some(_)) => bail!(
-                    "--sense is a raised direction's; the differential's components are drawn as they are"
-                ),
-                (None, Some(RepresentationArg::IdentityChartEuclidean), None) => None,
-                (Some(_), None, None) => {
-                    bail!("--metric raises the differential: say which way with --sense ascent|descent")
-                }
-                (Some(path), None, Some(sense)) => {
-                    let metric = read_source(path, &["geometry_report"], "geometry report")?;
-                    let report = geometry(&metric.bytes, path)?;
-                    extra.push(metric.reference.clone());
-                    Some((report, metric.reference.digest, sense))
-                }
-            };
-            let display = match &metric {
-                None => sources::DifferentialDisplay::IdentityChartEuclidean,
-                Some((geometry, digest, sense)) => sources::DifferentialDisplay::RaisedOnSlice {
-                    information: &geometry.information,
-                    digest: digest.clone(),
-                    point: "the geometry report's evaluation point".into(),
-                    sense: match sense {
-                        SenseArg::Ascent => plot::Sense::Ascent,
-                        SenseArg::Descent => plot::Sense::Descent,
-                    },
-                },
-            };
-            sources::exploration_gradients(&report, &rows, axes.as_ref(), &display)
+            exploration_differentials(&report, &rows, axes.as_ref(), &args.draw, &mut extra)?
         }
         VectorSourceArg::Radial => {
             let report: mantra_api::explore::ExplorationReport =
                 serde_json::from_slice(&read.bytes).with_context(|| {
-                    format!("{} is not a surface exploration report", args.source.display())
+                    format!(
+                        "{} is not a surface exploration report",
+                        args.source.display()
+                    )
                 })?;
-            sources::radial_directions(&report, axes.as_ref())
+            sources::radial_directions(&report, axes.as_ref()).map_err(anyhow::Error::msg)?
         }
         VectorSourceArg::Tangents => sources::geodesic_tangents(
             &geometry(&read.bytes, &args.source)?,
             axes.as_ref(),
             sources::TangentScale::Chart,
-        ),
+        )
+        .map_err(anyhow::Error::msg)?,
         VectorSourceArg::NaturalTangents => sources::geodesic_tangents(
             &geometry(&read.bytes, &args.source)?,
             axes.as_ref(),
             sources::TangentScale::NaturalApproximate,
-        ),
+        )
+        .map_err(anyhow::Error::msg)?,
         VectorSourceArg::Displacements => sources::weak_direction_displacements(
             &geometry(&read.bytes, &args.source)?,
             axes.as_ref(),
-        ),
+        )
+        .map_err(anyhow::Error::msg)?,
         VectorSourceArg::Eigenaxes => {
             sources::eigenaxes(&geometry(&read.bytes, &args.source)?, axes.as_ref())
-        }
-    }
-    .map_err(anyhow::Error::msg)?;
-    let length = match (args.length, args.from) {
-        (Some(length), _) => length,
-        (None, VectorSourceArg::Gradients) => VectorLengthArg::Direction,
-        (None, _) => VectorLengthArg::Fixed,
-    };
-    let length = match length {
-        VectorLengthArg::Signed => {
-            if args.length_px.is_some() {
-                bail!("--length-px is a fixed or direction-only length; `--length signed` takes --scale");
-            }
-            let Some(scale) = args.scale else {
-                bail!("`--length signed` draws components times a declared factor: give --scale (it is never chosen from the rows)");
-            };
-            plot::VectorLength::SignedRaw { scale }
-        }
-        fixed => {
-            if args.scale.is_some() {
-                bail!("--scale is the factor of `--length signed`");
-            }
-            let length_px = args.length_px.unwrap_or(28.0);
-            if fixed == VectorLengthArg::Direction {
-                plot::VectorLength::DirectionOnly { length_px }
-            } else {
-                plot::VectorLength::FixedLength { length_px }
-            }
+                .map_err(anyhow::Error::msg)?
         }
     };
-    let selection = match (&args.ids, args.budget, &args.stride) {
-        (Some(ids), _, _) => Selection::Ids(
-            ids.split(',')
-                .map(|id| id.trim().to_string())
-                .filter(|id| !id.is_empty())
-                .collect(),
-        ),
-        (None, Some(budget), _) => Selection::SeededRankV1 {
-            seed: args.seed.unwrap_or(0),
-            budget,
-        },
-        (None, None, Some(stride)) => Selection::GridStride {
-            stride: pair(stride, "--stride")?,
-            offset: match &args.offset {
-                Some(offset) => pair(offset, "--offset")?,
-                None => [0, 0],
-            },
-        },
-        (None, None, None) => Selection::All,
+    let default = match args.from {
+        VectorSourceArg::Gradients => VectorLengthArg::Direction,
+        _ => VectorLengthArg::Fixed,
     };
-    let request = VectorRequest {
-        name: Some(source.name.clone()),
-        length,
-        anchor: match args.anchor {
-            VectorAnchorArg::Tail => plot::VectorAnchor::Tail,
-            VectorAnchorArg::Middle => plot::VectorAnchor::Middle,
-            VectorAnchorArg::Tip => plot::VectorAnchor::Tip,
-        },
-        head_px: args.head_px,
-        selection,
-    };
+    let request = vector_request(&args.draw, &source.name, default, VectorAnchorArg::Tail)?;
     let mut figure =
         plot::vectors::vectors(&source.title, &source, &request).map_err(anyhow::Error::msg)?;
     let problems = figure.problems(plot_render::SUPPORTED_CAPABILITIES);
@@ -2421,8 +2506,19 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             contour_missing,
             strip_height,
             aspect,
+            vectors,
+            draw,
             output,
         } => {
+            if !vectors {
+                let given = draw.given();
+                if !given.is_empty() {
+                    bail!(
+                        "{} draws the exploration's differentials: give --vectors",
+                        given.join(", ")
+                    );
+                }
+            }
             let contour = ContourArgs {
                 levels: contour_levels,
                 value_transform,
@@ -2444,6 +2540,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 bail!("--strip-height applies to the gradient-contours view only");
             }
             let request = contour.request()?;
+            let mut extra: Vec<SourceRef> = Vec::new();
             let read = read_source(
                 &source,
                 &["surface_exploration_report", "geometry_report"],
@@ -2460,6 +2557,9 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 if aspect.is_some() {
                     bail!("--aspect is of a surface exploration over two coordinates; a geometry report's profile probes are curves");
                 }
+                if vectors {
+                    bail!("--vectors draws a surface exploration's differentials over its surface; a geometry report's profile probes are curves");
+                }
                 let report: mantra_api::geometry::GeometryReport =
                     serde_json::from_slice(&read.bytes).with_context(|| {
                         format!("{} is not a geometry report", source.display())
@@ -2467,29 +2567,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 plot::slices::profile_probe_slices(&report, layout.into())
                     .map_err(anyhow::Error::msg)?
             } else {
-                let report: mantra_api::explore::ExplorationReport =
-                    serde_json::from_slice(&read.bytes).with_context(|| {
-                        format!("{} is not a surface exploration report", source.display())
-                    })?;
-                let table = match (&points, source.is_dir()) {
-                    (Some(path), _) => path.clone(),
-                    (None, true) => source.join(&report.point_table.filename),
-                    (None, false) => bail!(
-                        "a surface exploration report's points are its point table: pass --points, or the run bundle"
-                    ),
-                };
-                let text = fs::read_to_string(&table)
-                    .with_context(|| format!("read {}", table.display()))?;
-                let digest = plot::bytes_digest(text.as_bytes());
-                if digest != format!("sha256:{}", report.point_table.sha256) {
-                    bail!(
-                        "{} is not the report's point table: its digest is {digest}, the report names sha256:{}",
-                        table.display(),
-                        report.point_table.sha256
-                    );
-                }
-                let (_, rows) = mantra_api::explore::parse_point_stream(&text)
-                    .map_err(|e| anyhow!("{}: {e}", table.display()))?;
+                let (report, rows, table) = exploration_points(&source, &read, points.as_ref())?;
                 let mut figure =
                     plot::slices::exploration_surface(&report, &rows, view.into(), &request)
                         .map_err(anyhow::Error::msg)?;
@@ -2497,9 +2575,33 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                     plot::slices::declare_equal_aspect(&mut figure, &report)
                         .map_err(|e| anyhow!("--aspect equal: {e}"))?;
                 }
+                if vectors {
+                    extra.push(table);
+                    let differentials =
+                        exploration_differentials(&report, &rows, None, &draw, &mut extra)?;
+                    let request = vector_request(
+                        &draw,
+                        &differentials.name,
+                        VectorLengthArg::Direction,
+                        VectorAnchorArg::Middle,
+                    )?;
+                    plot::slices::overlay_differentials(
+                        &mut figure,
+                        &report,
+                        &rows,
+                        &differentials,
+                        &request,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    let problems = figure.problems(plot_render::SUPPORTED_CAPABILITIES);
+                    if let Some(first) = problems.first() {
+                        bail!("{first}");
+                    }
+                }
                 figure
             };
             stamp_source(&mut figure, &read);
+            figure.provenance.sources.extend(extra);
             write_figure(ctx, &figure, output.as_deref())?;
         }
         PlotCommand::Vectors(args) => {

@@ -1087,8 +1087,9 @@ crates/
                        extension fixtures (`source.rs`, `tests/extension.rs`); typed vector layers (#363,
                        `vectors.rs`: `VectorLayerSource`, every row's state kept, id-only selection, `raise`
                        through `mantra_model::cholesky` restricted-then-raised or projected; `vector_sources.rs`:
-                       an exploration's differentials, a geometry report's tangents, steps and eigenaxes;
-                       `mantra plot vectors`, `validation/vectors`); surfaces (#361, `surface.rs`:
+                       an exploration's differentials (a tensor grid's `grid_differential` drawn over its own
+                       surface by `plot slice --vectors`, joined by point id), a geometry report's tangents,
+                       steps and eigenaxes; `mantra plot vectors`, `validation/vectors`); surfaces (#361, `surface.rs`:
                        `SurfaceGridSource` with typed sample states, a hole never filled; `surface_sources.rs`:
                        an exploration's tensor grid, a decision report's declared grid; `mantra plot surface`,
                        `validation/surfaces`)

@@ -97,6 +97,13 @@ pub fn exploration_surface(
             report.design
         ));
     }
+    if let Some(frame) = &report.frame_axis {
+        return Err(format!(
+            "the exploration repeats its grid over {} frames of `{}`: a slice holds one, so draw it with `mantra plot surface` (`plot render --frame` draws one frame, `plot frames` each)",
+            frame.values.len(),
+            frame.coordinate
+        ));
+    }
     let failed: Vec<&PointRecord> = points
         .iter()
         .filter(|p| p.status == PointStatus::EvaluationFailed || p.value.is_none())
@@ -360,6 +367,89 @@ pub fn exploration_surface(
 /// `mantra plot slice --aspect equal`): a unit of one axis's chart coordinate drawn as long as a
 /// unit of the other's. The report records each axis's chart but no unit, so the two axes must be
 /// on one chart, and the figure says that the equality is the request's.
+/// Draws an exploration's retained differentials over its own surface (issue #363): `source`'s
+/// rows, read from `points` by [`exploration_gradients`](crate::vector_sources::exploration_gradients),
+/// joined to the surface's points by point id. Each row's id must name one of `points` and its
+/// base be that point's position on the figure's two axes, so an arrow sits on the grid point
+/// whose differential it is; the figure's axes must be the source's. The panel reaches half a
+/// grid step past the outer points. A note the surface already carries is not repeated.
+pub fn overlay_differentials(
+    figure: &mut Figure,
+    report: &ExplorationReport,
+    points: &[PointRecord],
+    source: &crate::vector_sources::ReportVectors,
+    request: &crate::vectors::VectorRequest,
+) -> Result<(), String> {
+    if report.axes.len() != 2 {
+        return Err(format!(
+            "differentials are drawn over a surface of two coordinates; this exploration scanned {}",
+            report.axes.len()
+        ));
+    }
+    let names = [&report.axes[0].coordinate, &report.axes[1].coordinate];
+    if source.declaration.axes[0] != *names[0] || source.declaration.axes[1] != *names[1] {
+        return Err(format!(
+            "the differentials are over ({}, {}) and the surface over ({}, {})",
+            source.declaration.axes[0], source.declaration.axes[1], names[0], names[1]
+        ));
+    }
+    if figure.x.label() != source.axes.x.label() || figure.y.label() != source.axes.y.label() {
+        return Err(format!(
+            "the figure's axes ({}, {}) are not the differentials' ({}, {})",
+            figure.x.label(),
+            figure.y.label(),
+            source.axes.x.label(),
+            source.axes.y.label()
+        ));
+    }
+    let by_id: std::collections::BTreeMap<usize, &PointRecord> =
+        points.iter().map(|p| (p.point_id, p)).collect();
+    for row in &source.rows {
+        let point = row
+            .id
+            .parse::<usize>()
+            .ok()
+            .and_then(|id| by_id.get(&id))
+            .ok_or_else(|| format!("the vector `{}` names no point of the surface", row.id))?;
+        let at = [point.axis_values.first(), point.axis_values.get(1)];
+        let same = |k: usize| at[k].is_some_and(|v| v.to_bits() == row.base[k].to_bits());
+        if !(same(0) && same(1)) {
+            return Err(format!(
+                "the vector `{}` is at ({}, {}), not at its point's position {:?}",
+                row.id, row.base[0], row.base[1], point.axis_values
+            ));
+        }
+    }
+    // An arrow at the grid's edge points off it as often as on: the panel reaches half a grid
+    // step past the outer points, as the tile view's cells do, so an arrow centred on its point
+    // keeps room on every side.
+    for (scale, values) in [
+        (&mut figure.x, &report.axes[0].values),
+        (&mut figure.y, &report.axes[1].values),
+    ] {
+        let n = values.len();
+        if n < 2 {
+            continue;
+        }
+        let (lo, hi) = (values[0], values[n - 1]);
+        let padded = [lo - (values[1] - lo) / 2.0, hi + (hi - values[n - 2]) / 2.0];
+        if let crate::Scale::Continuous { limits, .. } = scale {
+            if limits.is_none() || *limits == Some([lo, hi]) {
+                *limits = Some(padded);
+            }
+        }
+    }
+    let before = figure.notes.len();
+    crate::vectors::add_vector_layer(figure, source, request)?;
+    let added: Vec<String> = figure.notes.split_off(before);
+    for note in added {
+        if !figure.notes.contains(&note) {
+            figure.notes.push(note);
+        }
+    }
+    Ok(())
+}
+
 pub fn declare_equal_aspect(figure: &mut Figure, report: &ExplorationReport) -> Result<(), String> {
     let [a, b] = report.axes.as_slice() else {
         return Err(format!(

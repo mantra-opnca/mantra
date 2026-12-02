@@ -194,7 +194,7 @@ fn a_real_sobol_exploration_s_differentials_are_covectors_with_every_point_kept(
     assert_eq!(
         exploration_gradients(&bare, &rows, Some(&axes), &DifferentialDisplay::IdentityChartEuclidean)
             .unwrap_err(),
-        "the exploration retained no differentials: they are kept by its `gradient_activity` summary"
+        "the exploration retained no differentials: they are kept by its `gradient_activity` or `grid_differential` summary"
     );
     let mut short = points.clone();
     short[0]["axis_gradient"] = json!([1.0]);
@@ -713,4 +713,148 @@ fn radial_audit_directions_are_tangents_at_the_anchor_in_the_audit_s_metric() {
         radial_directions(&stray, Some(&pair("log_CL", "log_Q"))).unwrap_err(),
         "the audit's coordinate `log_Q` is not a scanned axis"
     );
+}
+
+fn grid() -> (ExplorationReport, Vec<PointRecord>) {
+    let bundle = root().join("validation/vectors/fixtures/grid.bundle");
+    let report =
+        serde_json::from_slice(&std::fs::read(bundle.join("report.json")).unwrap()).unwrap();
+    let points: Vec<Value> = std::fs::read_to_string(bundle.join("points.ndjson"))
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str::<Value>(l).unwrap())
+        .filter(|v| v.get("stream_header").is_none())
+        .collect();
+    typed(report, &points)
+}
+
+fn table_column<'a>(figure: &'a Figure, table: &str, column: &str) -> &'a Column {
+    figure
+        .tables
+        .iter()
+        .find(|t| t.id == table)
+        .and_then(|t| t.column(column))
+        .unwrap_or_else(|| panic!("no column {table}.{column}"))
+}
+
+#[test]
+fn a_tensor_grid_s_differentials_are_drawn_over_its_surface_each_at_its_point() {
+    use mantra_plot::contour::{ContourRequest, SurfaceView};
+    use mantra_plot::slices::{exploration_surface, overlay_differentials};
+    let (report, points) = grid();
+    assert_eq!(report.design, "tensor_grid:9_per_axis");
+    let source = exploration_gradients(
+        &report,
+        &points,
+        None,
+        &DifferentialDisplay::IdentityChartEuclidean,
+    )
+    .unwrap();
+    // Every point has its row, at its grid index, with the point table's own components.
+    assert_eq!(source.rows.len(), 81);
+    for (row, point) in source.rows.iter().zip(&points) {
+        assert_eq!(row.id.parse::<usize>().unwrap(), point.point_id);
+        assert_eq!(
+            row.grid_index,
+            Some([point.grid_index[0], point.grid_index[1]])
+        );
+        let g = point.axis_gradient.as_ref().unwrap();
+        assert_eq!(row.components, Some([g[0], g[1]]));
+    }
+    let mut request = fixed();
+    request.anchor = VectorAnchor::Middle;
+    let a = &report.axes[0].values;
+    let b = &report.axes[1].values;
+    for view in [
+        SurfaceView::Tiles,
+        SurfaceView::Contours,
+        SurfaceView::FilledContours,
+    ] {
+        let mut figure =
+            exploration_surface(&report, &points, view, &ContourRequest::default()).unwrap();
+        let notes = figure.notes.clone();
+        overlay_differentials(&mut figure, &report, &points, &source, &request).unwrap();
+        let ids = table_column(&figure, "vectors", "id");
+        assert_eq!(ids.values.len(), 81, "{view:?}");
+        // The panel reaches half a step past the outer points.
+        let half = |v: &[f64]| [v[0] - (v[1] - v[0]) / 2.0, v[8] + (v[8] - v[7]) / 2.0];
+        for (scale, values) in [(&figure.x, a), (&figure.y, b)] {
+            let Scale::Continuous { limits, .. } = scale else {
+                panic!()
+            };
+            assert_eq!(*limits, Some(half(values)), "{view:?}");
+        }
+        // The surface's notes come first and none is repeated.
+        assert_eq!(figure.notes[..notes.len()], notes[..]);
+        let mut seen = std::collections::HashSet::new();
+        assert!(figure.notes.iter().all(|n| seen.insert(n)), "{view:?}");
+    }
+
+    // A row that does not sit on its point, or names none, is refused.
+    let mut figure = exploration_surface(
+        &report,
+        &points,
+        SurfaceView::Contours,
+        &ContourRequest::default(),
+    )
+    .unwrap();
+    let mut moved = source.clone();
+    moved.rows[4].base[0] += 1e-9;
+    assert!(
+        overlay_differentials(&mut figure, &report, &points, &moved, &request)
+            .unwrap_err()
+            .starts_with("the vector `04` is at")
+    );
+    let mut stray = source.clone();
+    stray.rows[4].id = "x7".into();
+    assert_eq!(
+        overlay_differentials(&mut figure, &report, &points, &stray, &request).unwrap_err(),
+        "the vector `x7` names no point of the surface"
+    );
+    let mut other = source.clone();
+    other.declaration.axes = pair("log_V", "log_CL");
+    assert!(
+        overlay_differentials(&mut figure, &report, &points, &other, &request)
+            .unwrap_err()
+            .starts_with("the differentials are over (log_V, log_CL)")
+    );
+    let mut relabelled = figure.clone();
+    relabelled.x = Scale::continuous("something else");
+    assert!(
+        overlay_differentials(&mut relabelled, &report, &points, &source, &request)
+            .unwrap_err()
+            .starts_with("the figure's axes")
+    );
+}
+
+#[test]
+fn a_framed_exploration_has_no_plane_of_differentials() {
+    use mantra_plot::contour::{ContourRequest, SurfaceView};
+    let (raw, points) = {
+        let bundle = root().join("validation/vectors/fixtures/grid.bundle");
+        let raw: Value =
+            serde_json::from_slice(&std::fs::read(bundle.join("report.json")).unwrap()).unwrap();
+        (raw, grid().1)
+    };
+    let mut framed = raw.clone();
+    framed["frame_axis"] = framed["axes"][0].clone();
+    framed["frame_axis"]["coordinate"] = json!("log_Ka");
+    framed["frame_axis"]["values"] = json!([0.1, 0.2]);
+    let (framed, _) = typed(framed, &[]);
+    assert!(exploration_gradients(
+        &framed,
+        &points,
+        None,
+        &DifferentialDisplay::IdentityChartEuclidean
+    )
+    .unwrap_err()
+    .starts_with("the exploration repeats its grid over 2 frames of `log_Ka`"));
+    assert!(mantra_plot::slices::exploration_surface(
+        &framed,
+        &points,
+        SurfaceView::Contours,
+        &ContourRequest::default()
+    )
+    .unwrap_err()
+    .starts_with("the exploration repeats its grid over 2 frames of `log_Ka`: a slice holds one"));
 }

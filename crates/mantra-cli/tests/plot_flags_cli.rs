@@ -2,8 +2,8 @@
 //! `plot slice` recorded on the figure it sets (issue #351) or refused by name, its equal aspect
 //! declared (issue #360), a non-time x of an
 //! observation–prediction profile drawn as points or as a path in time order and refused where it
-//! is not monotone (issue #327), and each source that is not what its schema says refused naming
-//! the file.
+//! is not monotone (issue #327), each source that is not what its schema says refused naming
+//! the file, and an exploration's retained differentials drawn over its surface (issue #363).
 
 use serde_json::Value;
 use std::fs;
@@ -499,4 +499,77 @@ fn a_model_map_tile_counts_from_one_within_declared_columns() {
             "{args:?}: {error}"
         );
     }
+}
+
+#[test]
+fn a_grid_s_differentials_are_drawn_over_its_surface_and_their_flags_need_vectors() {
+    let grid = "validation/vectors/fixtures/grid.bundle";
+    let figure = ok(&[
+        "plot",
+        "slice",
+        grid,
+        "--view",
+        "contours",
+        "--vectors",
+        "--representation",
+        "identity-chart-euclidean",
+        "--stride",
+        "2,2",
+    ]);
+    let vector = figure["layers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["geom"]["kind"] == "vector")
+        .unwrap();
+    // Centred on its point, one length, every second grid point on each axis.
+    assert_eq!(vector["vector"]["display"]["anchor"], "middle");
+    assert_eq!(
+        vector["vector"]["display"]["length"]["kind"],
+        "direction_only"
+    );
+    assert_eq!(
+        vector["stat"]["parameters"]["selected"],
+        serde_json::json!(25)
+    );
+    let sources: Vec<&str> = figure["provenance"]["sources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["kind"].as_str().unwrap())
+        .collect();
+    assert!(
+        sources.contains(&"surface_exploration_points"),
+        "{sources:?}"
+    );
+    // Without --vectors no table is read beyond the surface's, and nothing is drawn.
+    let plain = ok(&["plot", "slice", grid, "--view", "contours"]);
+    assert!(!plain.to_string().contains("\"vector\""));
+    // A vector flag alone is refused, as is a bare covector.
+    assert!(refused(&[
+        "plot",
+        "slice",
+        grid,
+        "--stride",
+        "2,2",
+        "--length-px",
+        "20"
+    ])
+    .contains("--length-px, --stride draws the exploration's differentials: give --vectors"));
+    assert!(
+        refused(&["plot", "slice", grid, "--vectors"]).contains("a differential is not a tangent")
+    );
+    // An exploration that kept none says which summaries keep them.
+    let dir = scratch("differentials");
+    let bare = surface(&dir);
+    assert!(refused(&[
+        "plot",
+        "slice",
+        &s(&bare),
+        "--vectors",
+        "--representation",
+        "identity-chart-euclidean"
+    ])
+    .contains("`gradient_activity` or `grid_differential` summary"));
+    let _ = fs::remove_dir_all(dir);
 }

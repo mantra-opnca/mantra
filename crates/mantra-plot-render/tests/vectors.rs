@@ -584,3 +584,51 @@ fn each_panel_of_a_facet_records_its_own_rows() {
         .collect();
     assert_eq!(found, [("arm = one", "p", 0), ("arm = two", "q", 1)]);
 }
+
+#[test]
+fn an_arrow_coloured_by_its_role_over_a_value_view_is_drawn_in_ink_with_a_halo() {
+    let mut f = figure(
+        limits("a", Transform::Linear, [0.0, 10.0]),
+        limits("b", Transform::Linear, [0.0, 10.0]),
+        semantics(
+            VectorKind::PointTangent,
+            VectorLength::FixedLength { length_px: 30.0 },
+        ),
+        &[
+            row("p", (2.0, 2.0), (1.0, 1.0)),
+            row("q", (6.0, 6.0), (1.0, 0.0)),
+        ],
+    );
+    // Another layer's value colours the view; the arrows are coloured by their role.
+    f.fill = Some(ColorScale::continuous("value", PaletteKind::Sequential));
+    let rendered = render(&f);
+    let theme = Theme::light();
+    for id in ["p", "q"] {
+        let lines = arrow(&rendered.svg, id);
+        assert!(!lines.iter().any(|l| l.contains("data-casing")));
+        let halo = lines.iter().find(|l| l.contains("data-halo")).unwrap();
+        assert_eq!(attr(halo, "stroke"), theme.colors.panel);
+        let shaft = part(&lines, "shaft").unwrap();
+        assert_eq!(attr(shaft, "stroke"), theme.colors.text);
+        let head = part(&lines, "head").unwrap();
+        assert_eq!(attr(head, "fill"), theme.colors.text);
+        assert_eq!(attr(head, "stroke"), theme.colors.panel);
+        // The halo is under the shaft.
+        let at = |needle: &str| lines.iter().position(|l| l.contains(needle)).unwrap();
+        assert!(at("data-halo") < at("data-part=\"shaft\""));
+    }
+    // The legend's swatch is in the same ink: two shafts and the swatch.
+    let inked = rendered
+        .svg
+        .lines()
+        .filter(|l| l.contains(&format!("stroke=\"{}\"", theme.colors.text)))
+        .count();
+    assert_eq!(inked, 3, "{}", rendered.svg);
+
+    // With no value scale the role's own colour, unhaloed.
+    f.fill = None;
+    let plain = render(&f);
+    let shaft = part(&arrow(&plain.svg, "p"), "shaft").unwrap().to_string();
+    assert_ne!(attr(&shaft, "stroke"), theme.colors.text);
+    assert!(!plain.svg.contains("data-halo"));
+}

@@ -134,7 +134,7 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `contour::grid_figure` | any declared complete rectilinear grid (issue #351) | through `slice --view` |
 | `slices::profile_probe_slices`, `geometry_spectrum` | a geometry report (`mantra geometry`) | `slice GEOMETRY`, `spectrum GEOMETRY` |
 | `vectors::vectors`, `add_vector_layer` | any `VectorLayerSource` (issue #363, "Vector layers") | through `vectors` |
-| `vector_sources::exploration_gradients`, `radial_directions` | a surface exploration's retained differentials (`gradient_activity`) or Fisher-radial audit | `vectors BUNDLE --from gradients\|radial` |
+| `vector_sources::exploration_gradients`, `radial_directions` | a surface exploration's retained differentials (`gradient_activity`, `grid_differential`) or Fisher-radial audit | `vectors BUNDLE --from gradients\|radial`; `slice BUNDLE --vectors` |
 | `vector_sources::geodesic_tangents`, `weak_direction_displacements`, `eigenaxes` | a geometry report's geodesic probes, weak-direction probes or spectrum | `vectors GEOMETRY --from tangents\|natural-tangents\|displacements\|eigenaxes --axes A,B` |
 | `surface::surface` | any `SurfaceGridSource` (issue #361, "Surfaces") | through `surface` |
 | `surface_sources::exploration_surface` | a surface exploration over a tensor grid of two coordinates | `surface BUNDLE` or `surface REPORT --points POINTS` |
@@ -456,7 +456,7 @@ coordinates and the second `(-1/3, 0)`. A metric that is not numerically positiv
 
 | `--from` | Rows | Kind |
 |---|---|---|
-| `gradients` | the differentials a surface exploration retained at its points (`gradient_activity`), on two of its scanned axes; a failed point, a failed gradient and a point whose profile or conditional modes did not converge keep their rows | `covector`, drawn only with `--representation identity-chart-euclidean`; or, with `--metric GEOMETRY --sense ascent\|descent`, a `raised_direction` on the slice by that report's information block, frozen at that report's point (a held complement only: a profiled one has its own differential and pullback metric, and is refused) |
+| `gradients` | the differentials a surface exploration retained at its points (`gradient_activity`, or `grid_differential` on a tensor grid, each row at its grid index), on two of its scanned axes; a failed point, a failed gradient and a point whose profile or conditional modes did not converge keep their rows | `covector`, drawn only with `--representation identity-chart-euclidean`; or, with `--metric GEOMETRY --sense ascent\|descent`, a `raised_direction` on the slice by that report's information block, frozen at that report's point (a held complement only: a profiled one has its own differential and pullback metric, and is refused) |
 | `radial` | a Fisher-radial audit's unit-norm directions at the anchor | `point_tangent` |
 | `tangents` | each geodesic branch's `initial_tangent` (unit norm in the declared information), drawn whatever became of the path integrated from it, which is noted | `point_tangent`, `projected_ambient` onto `--axes` |
 | `natural-tangents` | each branch's `natural_scale_tangent` at its natural-scale base point: the report's central difference (`eps = 1e-6`), declared `approximate`, with `failed_derivative` or `missing` where it has none (never a zero) | `point_tangent`, approximate |
@@ -468,12 +468,25 @@ and direction, so neither is a source. `--length signed --scale F`, `direction` 
 [--length-px P]`, `--anchor`, `--head-px`, and one of `--ids`, `--budget N [--seed S]` or
 `--stride I,J [--offset I,J]` set the request.
 
+**Over the surface** (issue #363): `mantra plot slice BUNDLE --view V --vectors` draws a tensor grid's
+retained differentials (`grid_differential`) over that grid's own tiles or contour view
+(`slices::overlay_differentials`), with the same flags as `plot vectors` (default `--length direction`,
+`--anchor middle`). Each arrow is joined to its grid point by point id: a row whose id names no point,
+or whose base is not its point's position to the bit, is refused, as is a figure whose axes are not the
+differentials'. The panel reaches half a grid step past the outer points, as the tile view's cells do,
+so an arrow centred on an edge point has room; the surface's notes are not repeated. A vector flag
+without `--vectors` is refused, and a framed exploration is refused by name in every 2-D view: a plane
+holds one frame.
+
 **The renderer** places every arrow with one construction. A tangent's pixel vector is its
 components times the derivative of each axis's transform at its base (`1/(x ln 10)` on a log axis),
 so reversed, log, square-root and unequal axes all carry the direction the axes show; a
 displacement's is the difference of its two mapped ends, and the two differ on any nonlinear axis.
-A signed tangent's other end is counted in the axes' range. Over a continuous colour scale each
-arrow keeps an ink casing and its head an ink edge (the rule for strokes coloured by value); a
+A signed tangent's other end is counted in the axes' range. An arrow coloured by a value keeps an
+ink casing and its head an ink edge (the rule for strokes coloured by value); an arrow coloured by its
+role over a view coloured by a continuous scale (a field, tiles, isolines) is drawn in the theme's text
+ink over a halo in the panel's colour, its legend swatch in the same ink, since a role's hue can be the
+palette's own and no hue stands on every colour of every palette (issue #363); a
 vector layer whose source does not qualify it is dashed; the legend says how the length is read.
 What the panel did with each row is a display outcome, kept apart from its state and written per
 row id in the rendering record (`glyphs`) and on the SVG (`data-id`, `data-outcome`): `drawn`,

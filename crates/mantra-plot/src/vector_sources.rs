@@ -107,25 +107,34 @@ pub enum DifferentialDisplay<'a> {
     },
 }
 
-/// The differentials a surface exploration retained at its points (`gradient_activity`): one row
-/// per point at its position on the two plotted axes, the differential's components on those
-/// axes, and the point's own status. A point that failed, whose gradient failed, or whose profile
-/// or conditional modes did not converge keeps its row and its reason.
+/// The differentials a surface exploration retained at its points (`gradient_activity` or
+/// `grid_differential`): one row per point, its id the point's id, at its position on the two
+/// plotted axes, the differential's components on those axes, and the point's own status. A
+/// point that failed, whose gradient failed, or whose profile or conditional modes did not
+/// converge keeps its row and its reason.
 pub fn exploration_gradients(
     report: &ExplorationReport,
     points: &[PointRecord],
     axes: Option<&[String; 2]>,
     display: &DifferentialDisplay,
 ) -> Result<ReportVectors, String> {
-    let Some(activity) = report.summaries.iter().find_map(|s| match s {
-        SummaryResult::GradientActivity(g) => Some(g),
+    let Some(gradient) = report.summaries.iter().find_map(|s| match s {
+        SummaryResult::GradientActivity(g) => Some(&g.gradient),
+        SummaryResult::GridDifferential(g) => Some(&g.gradient),
         _ => None,
     }) else {
         return Err(
-            "the exploration retained no differentials: they are kept by its `gradient_activity` summary"
+            "the exploration retained no differentials: they are kept by its `gradient_activity` or `grid_differential` summary"
                 .into(),
         );
     };
+    if let Some(frame) = &report.frame_axis {
+        return Err(format!(
+            "the exploration repeats its grid over {} frames of `{}`: a plane holds one frame's differentials, so they are drawn on its surface, a frame at a time",
+            frame.values.len(),
+            frame.coordinate
+        ));
+    }
     let names: Vec<String> = report.axes.iter().map(|a| a.coordinate.clone()).collect();
     let at = plotted(&names, axes, "the exploration's scanned axes")?;
     let (a, b) = (&report.axes[at[0]], &report.axes[at[1]]);
@@ -201,6 +210,10 @@ pub fn exploration_gradients(
             }
         };
         row.magnitude = point.value;
+        // A tensor grid's point keeps its place on the grid, so a stride can thin it.
+        if point.grid_index.len() == names.len() {
+            row.grid_index = Some([point.grid_index[at[0]], point.grid_index[at[1]]]);
+        }
         rows.push(row);
     }
     let mut notes = vec![
@@ -208,7 +221,7 @@ pub fn exploration_gradients(
             "{} nuisance coordinates; {}",
             report.nuisance_treatment, report.random_effect_treatment
         ),
-        activity.gradient.clone(),
+        gradient.clone(),
         format!("design {}", report.design),
     ];
     let others = omitted(&names, at);

@@ -823,6 +823,11 @@ parity_cases <- function() {
     case("plot slice", "plot slice",
       function(out) mantra::mantra_plot_slice("validation/plotting/fixtures/cl_held.bundle"),
       function(out) c("plot", "slice", "validation/plotting/fixtures/cl_held.bundle")),
+    case("plot slice vectors", "plot slice",
+      function(out) mantra::mantra_plot_slice("validation/vectors/fixtures/grid.bundle",
+        vectors = TRUE, representation = "identity-chart-euclidean", stride = "2,2"),
+      function(out) c("plot", "slice", "validation/vectors/fixtures/grid.bundle", "--vectors",
+        "--representation", "identity-chart-euclidean", "--stride", "2,2")),
     case("plot vectors", "plot vectors",
       function(out) mantra::mantra_plot_vectors(
         "validation/curvature_geometry/reports/oral_curvature_report.json",
