@@ -3038,6 +3038,10 @@
           "additionalProperties": false,
           "description": "Exact enumeration of every discrete assignment.",
           "properties": {
+            "declare_grid": {
+              "description": "Write the candidates' grid into the report (`DecisionReport::grid`, issue #361): one\naxis per decision slot with its values, the candidates in row-major order, the last\naxis fastest, so a reader draws a criterion over the decisions without rebuilding the\nproduct. Refused with `separable`, whose candidates are per-band tables.",
+              "type": "boolean"
+            },
             "kind": {
               "const": "enumerate",
               "type": "string"

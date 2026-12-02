@@ -46,6 +46,48 @@ pub struct DecisionReport {
     /// `pareto` combination only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pareto: Option<ParetoFront>,
+    /// `enumerate` with `declare_grid` only (issue #361): the axes the candidates span.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid: Option<DecisionGrid>,
+}
+
+/// The order of a declared grid's candidates: row-major, the last axis fastest, so candidate
+/// `index` sits at the mixed-radix digits of `index` over the axes' value counts.
+pub const DECISION_GRID_ORDER: &str = "row_major_last_axis_fastest";
+
+/// The grid an `enumerate` request's candidates span (issue #361): one axis per decision slot (a
+/// banded decision has a slot per band), each with every value its domain declares.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DecisionGrid {
+    /// Always [`DECISION_GRID_ORDER`].
+    pub order: String,
+    pub axes: Vec<DecisionGridAxis>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DecisionGridAxis {
+    pub decision: String,
+    /// The slot of the decision (its band; 0 for a shared decision).
+    pub slot: usize,
+    pub kind: crate::request::DecisionKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    pub values: Vec<f64>,
+}
+
+impl DecisionGrid {
+    /// The value index on each axis of candidate `index`.
+    pub fn coordinates(&self, index: usize) -> Vec<usize> {
+        let mut rest = index;
+        let mut out = vec![0; self.axes.len()];
+        for (k, axis) in self.axes.iter().enumerate().rev() {
+            out[k] = rest % axis.values.len();
+            rest /= axis.values.len();
+        }
+        out
+    }
 }
 
 /// The non-dominated set of a `pareto` combination. Costs are the objectives with their declared

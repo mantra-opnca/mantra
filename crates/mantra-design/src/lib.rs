@@ -23,8 +23,9 @@ mod worlds;
 
 pub use report::{
     ActiveDecisionBound, Assignment, BandDpResult, BindingSummary, CandidateResult,
-    CandidateStatus, CriterionResult, DecisionProvenance, DecisionReport, Denominators, GroupTable,
-    OptimizationResult, ScanCheck, Selection, SelectionStatus, StartResult, DECISION_REPORT_SCHEMA,
+    CandidateStatus, CriterionResult, DecisionGrid, DecisionGridAxis, DecisionProvenance,
+    DecisionReport, Denominators, GroupTable, OptimizationResult, ScanCheck, Selection,
+    SelectionStatus, StartResult, DECISION_GRID_ORDER, DECISION_REPORT_SCHEMA,
 };
 pub use request::{
     BandDpSpec, Combination, Condition, Criterion, DecisionDomain, DecisionKind, DecisionPolicy,
@@ -44,7 +45,7 @@ use mantra_data::{
     canonical_hash, compile_event_document, scenario_fingerprint, CanonicalEventDocument,
 };
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
-use mantra_types::Result;
+use mantra_types::{MantraError, Result};
 
 /// The gradient of every criterion of `request` with respect to its decision coordinates at
 /// `point` (default: the `initial` of a single continuous decision), with a differentiability
@@ -120,11 +121,39 @@ pub fn run_decision_with(
     let mut group_tables = Vec::new();
     let mut band_dp = None;
     let mut optimization = None;
+    let mut grid = None;
     let (candidates, selection, strategy_name) = match &request.strategy {
         Strategy::Enumerate {
             max_candidates,
             separable,
+            declare_grid,
         } => {
+            if *separable && *declare_grid {
+                return Err(MantraError::Validation(
+                    "`declare_grid` writes the candidates' grid, and a `separable` enumeration has per-band tables instead: declare one or the other".into(),
+                ));
+            }
+            if *declare_grid {
+                let arities = ctx.assignment_arities();
+                grid = Some(report::DecisionGrid {
+                    order: report::DECISION_GRID_ORDER.to_string(),
+                    axes: arities
+                        .iter()
+                        .flat_map(|(id, arity, values)| {
+                            let declared = request.decisions.iter().find(|d| &d.id == id);
+                            (0..*arity).map(move |slot| report::DecisionGridAxis {
+                                decision: id.clone(),
+                                slot,
+                                kind: declared
+                                    .map(|d| d.kind)
+                                    .expect("an arity is of a declared decision"),
+                                unit: declared.map(|d| d.unit.clone()),
+                                values: values.clone(),
+                            })
+                        })
+                        .collect(),
+                });
+            }
             if *separable {
                 let (candidates, selection, tables) = factor::separable_enumeration(&ctx)?;
                 group_tables = tables;
@@ -200,6 +229,7 @@ declared scenario and the declared population treatment; not a prescribing recom
         reoptimization,
         decision_covariance,
         pareto,
+        grid,
     })
 }
 

@@ -55,6 +55,7 @@ impl<'a> Context<'a> {
             Strategy::Enumerate {
                 max_candidates,
                 separable: false,
+                ..
             } => {
                 let assignments =
                     enumerate_assignments(&self.assignment_arities(), *max_candidates)?;

@@ -560,6 +560,12 @@ pub enum Strategy {
         /// else is rejected with the reason.
         #[serde(default)]
         separable: bool,
+        /// Write the candidates' grid into the report (`DecisionReport::grid`, issue #361): one
+        /// axis per decision slot with its values, the candidates in row-major order, the last
+        /// axis fastest, so a reader draws a criterion over the decisions without rebuilding the
+        /// product. Refused with `separable`, whose candidates are per-band tables.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        declare_grid: bool,
     },
     /// Exact dynamic programming over contiguous covariate bands for one banded decision (not
     /// the published fixed-band method): chooses the cutpoints and the per-band values.

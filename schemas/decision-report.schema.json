@@ -831,6 +831,64 @@
         }
       ]
     },
+    "DecisionGrid": {
+      "additionalProperties": false,
+      "description": "The grid an `enumerate` request's candidates span (issue #361): one axis per decision slot (a\nbanded decision has a slot per band), each with every value its domain declares.",
+      "properties": {
+        "axes": {
+          "items": {
+            "$ref": "#/$defs/DecisionGridAxis"
+          },
+          "type": "array"
+        },
+        "order": {
+          "description": "Always [`DECISION_GRID_ORDER`].",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order",
+        "axes"
+      ],
+      "type": "object"
+    },
+    "DecisionGridAxis": {
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/DecisionKind"
+        },
+        "slot": {
+          "description": "The slot of the decision (its band; 0 for a shared decision).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "decision",
+        "slot",
+        "kind",
+        "values"
+      ],
+      "type": "object"
+    },
     "DecisionKind": {
       "oneOf": [
         {
@@ -4524,6 +4582,10 @@
           "additionalProperties": false,
           "description": "Exact enumeration of every discrete assignment.",
           "properties": {
+            "declare_grid": {
+              "description": "Write the candidates' grid into the report (`DecisionReport::grid`, issue #361): one\naxis per decision slot with its values, the candidates in row-major order, the last\naxis fastest, so a reader draws a criterion over the decisions without rebuilding the\nproduct. Refused with `separable`, whose candidates are per-band tables.",
+              "type": "boolean"
+            },
             "kind": {
               "const": "enumerate",
               "type": "string"
@@ -5034,6 +5096,17 @@
         }
       ],
       "description": "`robustness.decision_covariance` only."
+    },
+    "grid": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DecisionGrid"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "`enumerate` with `declare_grid` only (issue #361): the axes the candidates span."
     },
     "group_tables": {
       "description": "`enumerate` with `separable`: per-band value tables.",
