@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="mantra-plot-render 0.1.0">
 <meta name="mantra:figure-digest" content="sha256:26c44cb9fcfa3e5d116cdb9240098421c237dfb0496308dcda6d3b57ca3561ab">
-<meta name="mantra:viewer" content="mantra-surface-viewer sha256:cd2f7c62d5c755430514ada289a9c208d27bfdd4299ef3c8c96f9a5fc16ad787">
+<meta name="mantra:viewer" content="mantra-surface-viewer sha256:d1bddb13ef66ca8904aeb9aebf6adbe21f3e8471d8e3d91cf0cf9d970aa06789">
 <title>A bowl that deepens</title>
 <style>
 /* mantra-surface-viewer (issue #361): the page around one scene. */
@@ -53,6 +53,7 @@ caption { text-align: left; font-weight: bold; padding: 4px 0; }
 <div class="camera" role="group" aria-label="Camera">
 <label>Azimuth <input id="mantra-azimuth" type="range" min="-180" max="180" step="1"></label>
 <label>Elevation <input id="mantra-elevation" type="range" min="-90" max="90" step="1"></label>
+<button id="mantra-above" type="button">View from above</button>
 <button id="mantra-reset" type="button">Reset camera</button>
 </div>
 <p id="mantra-underside" class="notes" hidden></p>
@@ -478,7 +479,7 @@ caption { text-align: left; font-weight: bold; padding: 4px 0; }
 </svg>
 <figcaption>The static rendering of frame 2 of 3 of depth.</figcaption>
 </figure>
-<details id="mantra-top-down"><summary>Top-down view</summary>
+<details id="mantra-top-down"><summary>Top-down view of depth = 1 m (2 of 3)</summary>
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="top-down-figure-title top-down-figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
   <title id="top-down-figure-title">A bowl that deepens</title>
   <desc id="top-down-figure-desc">A bowl that deepens. analysis surface. x: x; y: y. layers: bowl (distribution, field, 121 rows). notes: top-down view of a 3-D surface: each cell coloured by the bilinear interpolant of its vertices&#39; values, a cell with a vertex without a value left undrawn; depth = 1 m (2 of 3); bowl: 363 samples in 3 frames of depth, 362 finite; 1 failed; a sample without a finite value is a hole: every triangle touching it is left undrawn, and nothing is filled in; `deep_p03_06` failed: the mode search failed</desc>
@@ -5922,6 +5923,11 @@ caption { text-align: left; font-weight: bold; padding: 4px 0; }
     syncCamera();
     paint();
   }
+  // Straight down, x to the right and y up, as the top-down view is drawn; the frame, roll and
+  // projection are kept.
+  function cameraAbove() {
+    setCamera({ azimuth_deg: -90, elevation_deg: 90 });
+  }
   function resetCamera() {
     state.camera = copy(P.camera);
     syncCamera();
@@ -5995,6 +6001,7 @@ caption { text-align: left; font-weight: bold; padding: 4px 0; }
     byId("mantra-scrub").addEventListener("input", (e) => { pause(); show(Number(e.target.value)); });
   }
   byId("mantra-reset").addEventListener("click", resetCamera);
+  byId("mantra-above").addEventListener("click", cameraAbove);
   byId("mantra-azimuth").addEventListener("input", (e) =>
     setCamera(Object.assign(copy(state.camera), { azimuth_deg: Number(e.target.value) })));
   byId("mantra-elevation").addEventListener("input", (e) =>

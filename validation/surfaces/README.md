@@ -39,8 +39,8 @@ of `log_CL` and `log_V` (the frozen bundle `fixtures/objective.bundle`, a bundle
 and time, held to a run of `fixtures/objective.request.json` made now) and a decision report of dose
 amount x dosing interval x the heavy group's dose (`fixtures/dose_interval.decision-request.json`, an
 `enumerate` with `declare_grid`), run by `mantra design` and drawn as its criterion over dose and
-interval with the third axis held. The same exploration is run again over `log_Ka` held at three
-values, the anchor's among them (`fixtures/objective_frames.request.json`, a frame coordinate; frozen
+interval with the third axis held. The same exploration is run again over `log_Ka` held at nine
+values, the anchor's and 0.2 apart to 0.8 either side (`fixtures/objective_frames.request.json`, a frame coordinate; frozen
 as `fixtures/objective_frames.bundle` and held to a run made now, so its run id does not change between
 reruns); its frame at the anchor must be the unframed frozen bundle's points bit for bit. The issue's dose x sampling-time surface needs a producer that
 keeps a sampling design's candidate grid; that, and a `scan`'s grid, are #372.
@@ -61,17 +61,17 @@ depth oracle of its own, and a probe that a wrong column or triangle order fails
 | Scenes built from them | 24 |
 | Valid, and the same after `mantra plot migrate` | 24 / 24 |
 | The same figure from the samples in another order | 24 / 24 |
-| Vertices on one projection of the data (largest residual, CSS pixels) | 28,014 vertices, 0.0071 |
-| Lattice points where the triangle painted last is the nearest | 135,771 of 135,771 (14,494 with surfaces overlapping) |
-| Triangle fills against the palette at their mean value (largest channel difference) | 9,480 triangles, 0 |
-| PNG pixels inside the top triangle (largest channel difference) | 33,072 samples, 0 |
-| Undersides seen, recorded as the oracle sees them | 2,060 triangles; 37 / 37 scenes agree |
-| Frames drawn alone that are the frame `plot frames` writes in the sequence | 11 / 11 |
+| Vertices on one projection of the data (largest residual, CSS pixels) | 35,070 vertices, 0.0071 |
+| Lattice points where the triangle painted last is the nearest | 160,438 of 160,438 (14,384 with surfaces overlapping) |
+| Triangle fills against the palette at their mean value (largest channel difference) | 11,832 triangles, 0 |
+| PNG pixels inside the top triangle (largest channel difference) | 33,204 samples, 0 |
+| Undersides seen, recorded as the oracle sees them | 1,964 triangles; 43 / 43 scenes agree |
+| Frames drawn alone that are the frame `plot frames` writes in the sequence | 17 / 17 |
 | HTML pages: poster the SVG, payload the oracle's cells, every row, every control named, nothing fetched | 5 / 5 |
-| Hole cells recorded as the oracle finds them | 37 / 37 |
+| Hole cells recorded as the oracle finds them | 43 / 43 |
 | Renders the same bytes twice (SVG and PNG) | 48 / 48 |
 | Refusals named | 6 / 6 |
-| MANTRA revision | a working tree based at `ea80702a84` with uncommitted changes to the code |
+| MANTRA revision | a working tree based at `5d3fac2513` with uncommitted changes to the code |
 <!-- summary:end -->
 
 ## Fixtures
@@ -139,9 +139,15 @@ a hole, so its triangles are not counted as cut or dropped.
 | `frames.per_frame[deep]` | orthographic | 11 x 11 | 100 | 4 / 4 | 48 / 48 | 0, 0 / 0, 0 | 192 | 0.0057 | 3509 / 3509 (517) | 0 | 860 (max 0) |
 | `levels.global[fasted]` | orthographic | 11 x 11 | 100 | 0 / 0 | 8 / 8 | 0, 0 / 0, 0 | 200 | 0.0051 | 3302 / 3302 (4) | 0 | 1035 (max 0) |
 | `levels.global[fed]` | orthographic | 11 x 11 | 100 | 0 / 0 | 8 / 8 | 0, 0 / 0, 0 | 200 | 0.0052 | 3454 / 3454 (4) | 0 | 1099 (max 0) |
-| `real.objective_frames[frame 0]` | orthographic | 15 x 15 | 196 | 0 / 0 | 68 / 68 | 0, 0 / 0, 0 | 392 | 0.0054 | 4015 / 4015 (220) | 0 | 295 (max 0) |
-| `real.objective_frames[frame 1]` | orthographic | 15 x 15 | 196 | 0 / 0 | 72 / 72 | 0, 0 / 0, 0 | 392 | 0.0050 | 3773 / 3773 (229) | 0 | 284 (max 0) |
-| `real.objective_frames[frame 2]` | orthographic | 15 x 15 | 196 | 0 / 0 | 84 / 84 | 0, 0 / 0, 0 | 392 | 0.0050 | 3742 / 3742 (280) | 0 | 261 (max 0) |
+| `real.objective_frames[frame 0]` | orthographic | 15 x 15 | 196 | 0 / 0 | 19 / 19 | 0, 0 / 0, 0 | 392 | 0.0053 | 4310 / 4310 (439) | 0 | 238 (max 0) |
+| `real.objective_frames[frame 1]` | orthographic | 15 x 15 | 196 | 0 / 0 | 13 / 13 | 0, 0 / 0, 0 | 392 | 0.0052 | 4114 / 4114 (67) | 0 | 112 (max 0) |
+| `real.objective_frames[frame 2]` | orthographic | 15 x 15 | 196 | 0 / 0 | 9 / 9 | 0, 0 / 0, 0 | 392 | 0.0051 | 4093 / 4093 (27) | 0 | 94 (max 0) |
+| `real.objective_frames[frame 3]` | orthographic | 15 x 15 | 196 | 0 / 0 | 11 / 11 | 0, 0 / 0, 0 | 392 | 0.0050 | 4059 / 4059 (39) | 0 | 127 (max 0) |
+| `real.objective_frames[frame 4]` | orthographic | 15 x 15 | 196 | 0 / 0 | 12 / 12 | 0, 0 / 0, 0 | 392 | 0.0054 | 3955 / 3955 (7) | 0 | 93 (max 0) |
+| `real.objective_frames[frame 5]` | orthographic | 15 x 15 | 196 | 0 / 0 | 14 / 14 | 0, 0 / 0, 0 | 392 | 0.0052 | 3932 / 3932 (7) | 0 | 84 (max 0) |
+| `real.objective_frames[frame 6]` | orthographic | 15 x 15 | 196 | 0 / 0 | 14 / 14 | 0, 0 / 0, 0 | 392 | 0.0052 | 3931 / 3931 (7) | 0 | 78 (max 0) |
+| `real.objective_frames[frame 7]` | orthographic | 15 x 15 | 196 | 0 / 0 | 16 / 16 | 0, 0 / 0, 0 | 392 | 0.0052 | 3918 / 3918 (11) | 0 | 79 (max 0) |
+| `real.objective_frames[frame 8]` | orthographic | 15 x 15 | 196 | 0 / 0 | 20 / 20 | 0, 0 / 0, 0 | 392 | 0.0055 | 3885 / 3885 (15) | 0 | 67 (max 0) |
 <!-- figures:end -->
 
 ## Real artifacts
@@ -152,7 +158,7 @@ a hole, so its triangles are not counted as cut or dropped.
 | The frozen exploration against a run of its request now | 225 points, largest relative difference 0.0e+00 |
 | The exploration's surface | `laplace_continuous_observed_nll` over a 15 x 15 grid; heights are the point table's values: yes; sources `run_bundle:surface_exploration_report`, `surface_exploration_points` |
 | The same figure from above (`--view top-down`) | a bilinear field: yes; no scene record: yes |
-| The exploration repeated over a frame coordinate | `log_Ka` at 3 values (675 points, `tensor_grid:15_per_axis_by_3_frames`); the frame at the anchor is the unframed exploration bit for bit: yes; the frozen bundle against a run now, largest relative difference 0.0e+00 |
+| The exploration repeated over a frame coordinate | `log_Ka` at 9 values (2025 points, `tensor_grid:15_per_axis_by_9_frames`); the frame at the anchor is the unframed exploration bit for bit: yes; the frozen bundle against a run now, largest relative difference 0.0e+00 |
 | The decision report's declared grid | `dose` (3), `interval` (3), `heavy` (2), `row_major_last_axis_fastest`; 18 candidates, 0 not at their coordinates or criterion |
 <!-- real:end -->
 
@@ -175,9 +181,15 @@ frames` writes in the sequence and must print its ticker.
 | `frames.per_frame` | `deep` |  | 192 | 4 | 3509 / 3509 | 0 | yes | yes |
 | `levels.global` | `fasted` | poster | 200 | 0 | 3302 / 3302 | 0 | yes | yes |
 | `levels.global` | `fed` |  | 200 | 0 | 3454 / 3454 | 0 | yes | yes |
-| `real.objective_frames` | `frame 0` | poster | 392 | 0 | 4015 / 4015 | 0 | yes | yes |
-| `real.objective_frames` | `frame 1` |  | 392 | 0 | 3773 / 3773 | 0 | yes | yes |
-| `real.objective_frames` | `frame 2` |  | 392 | 0 | 3742 / 3742 | 0 | yes | yes |
+| `real.objective_frames` | `frame 0` | poster | 392 | 0 | 4310 / 4310 | 0 | yes | yes |
+| `real.objective_frames` | `frame 1` |  | 392 | 0 | 4114 / 4114 | 0 | yes | yes |
+| `real.objective_frames` | `frame 2` |  | 392 | 0 | 4093 / 4093 | 0 | yes | yes |
+| `real.objective_frames` | `frame 3` |  | 392 | 0 | 4059 / 4059 | 0 | yes | yes |
+| `real.objective_frames` | `frame 4` |  | 392 | 0 | 3955 / 3955 | 0 | yes | yes |
+| `real.objective_frames` | `frame 5` |  | 392 | 0 | 3932 / 3932 | 0 | yes | yes |
+| `real.objective_frames` | `frame 6` |  | 392 | 0 | 3931 / 3931 | 0 | yes | yes |
+| `real.objective_frames` | `frame 7` |  | 392 | 0 | 3918 / 3918 | 0 | yes | yes |
+| `real.objective_frames` | `frame 8` |  | 392 | 0 | 3885 / 3885 | 0 | yes | yes |
 <!-- frames:end -->
 
 ## The HTML page
@@ -193,18 +205,18 @@ painted order against a depth oracle) is the on-demand browser tier.
 Two of the pages are kept, byte for byte, to open in a browser from a checkout:
 [`frames.global`](assets/frames_global.html), a bowl that deepens over three frames, and
 [`real.objective_frames`](assets/real_objective_frames.html), the real exploration's objective over
-`log_CL` and `log_V` in three frames of `log_Ka`. Each is one file with no outside references: play,
+`log_CL` and `log_V` in nine frames of `log_Ka`. Each is one file with no outside references: play,
 step or scrub the frames, turn the camera with the sliders or the arrow keys, and read the summary and
 data below the scene. Without scripts, it shows the poster, summary and data.
 
 <!-- pages:start -->
 | Page | Frames | Bytes | Cells | Box coordinates against the oracle | Colour difference | Rows (table / CSV) | Controls, all named | Outside references | Poster is the SVG | Per-frame warning | Same bytes twice |
 |---|---:|---:|---:|---:|---:|---|---:|---:|---|---|---|
-| `frames.global` | 3 | 639,936 | 296 | 5.6e-17 | 0 | 363 / 363 | 10 | 0 | yes |  | yes |
-| `frames.per_frame` | 3 | 619,835 | 296 | 5.6e-17 | 0 | 363 / 363 | 10 | 0 | yes | yes | yes |
-| `levels.global` | 2 | 621,917 | 200 | 5.6e-17 | 0 | 242 / 242 | 10 | 0 | yes |  | yes |
-| `real.objective` | 1 | 661,007 | 196 | 5.6e-17 | 0 | 225 / 225 | 4 | 0 | yes |  | yes |
-| `real.objective_frames` | 3 | 1,058,589 | 588 | 5.6e-17 | 0 | 675 / 675 | 10 | 0 | yes |  | yes |
+| `frames.global` | 3 | 640,297 | 296 | 5.6e-17 | 0 | 363 / 363 | 11 | 0 | yes |  | yes |
+| `frames.per_frame` | 3 | 620,198 | 296 | 5.6e-17 | 0 | 363 / 363 | 11 | 0 | yes | yes | yes |
+| `levels.global` | 2 | 622,280 | 200 | 5.6e-17 | 0 | 242 / 242 | 11 | 0 | yes |  | yes |
+| `real.objective` | 1 | 661,344 | 196 | 5.6e-17 | 0 | 225 / 225 | 5 | 0 | yes |  | yes |
+| `real.objective_frames` | 9 | 2,313,976 | 1764 | 5.6e-17 | 0 | 2025 / 2025 | 11 | 0 | yes |  | yes |
 <!-- pages:end -->
 
 ## The viewer in a browser
@@ -212,15 +224,15 @@ data below the scene. Without scripts, it shows the poster, summary and data.
 On demand (`just on-demand surface-browser`, `validation/scripts/surfaces_browser.py`): each page
 below is opened in headless Chromium, and what the viewer painted is held to a NumPy oracle built
 from the page's own payload. Every painted point must be the oracle's projection. At the declared
-camera, the painted order and fills must be the poster SVG's. At two turned cameras (one from
-below), the triangle painted last at a lattice of points must be the nearest, and every fill must be
+camera, the painted order and fills must be the poster SVG's. At three turned cameras (one from
+below, one straight down), the triangle painted last at a lattice of points must be the nearest, and every fill must be
 the side the oracle's normal faces. Canvas pixels must be their triangle's fill. The behaviour checks
 cover these:
 
 - the page is paused on the poster;
 - keys act only with focus;
 - stepping, scrubbing, playing to the end and looping work;
-- the camera is kept across frames, and reset leaves the frame;
+- the camera is kept across frames, and reset and "View from above" leave the frame;
 - under reduced motion, play shows the next frame;
 - without scripts, the page shows the poster, summary and data.
 

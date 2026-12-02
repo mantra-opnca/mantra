@@ -2168,14 +2168,14 @@
     "frames.per_frame",
     "real.objective_frames"
   ],
-  "head": "ea80702a84ba33add55a54841fa51a542ed7f42b",
+  "head": "5d3fac251304fc75aee97a278f87297f514b7268",
   "pages": [
     {
       "box_coordinate_difference": 5.551115123125783e-17,
-      "bytes": 639936,
+      "bytes": 640297,
       "cells": 296,
       "colour_max_channel_difference": 0,
-      "controls": 10,
+      "controls": 11,
       "csv_rows": 363,
       "frames": 3,
       "id": "frames.global",
@@ -2188,17 +2188,17 @@
       "table_rows": 363,
       "unnamed_controls": [],
       "viewer": {
-        "digest": "sha256:cd2f7c62d5c755430514ada289a9c208d27bfdd4299ef3c8c96f9a5fc16ad787",
+        "digest": "sha256:d1bddb13ef66ca8904aeb9aebf6adbe21f3e8471d8e3d91cf0cf9d970aa06789",
         "name": "mantra-surface-viewer",
         "version": "0.1.0"
       }
     },
     {
       "box_coordinate_difference": 5.551115123125783e-17,
-      "bytes": 619835,
+      "bytes": 620198,
       "cells": 296,
       "colour_max_channel_difference": 0,
-      "controls": 10,
+      "controls": 11,
       "csv_rows": 363,
       "frames": 3,
       "id": "frames.per_frame",
@@ -2211,17 +2211,17 @@
       "table_rows": 363,
       "unnamed_controls": [],
       "viewer": {
-        "digest": "sha256:cd2f7c62d5c755430514ada289a9c208d27bfdd4299ef3c8c96f9a5fc16ad787",
+        "digest": "sha256:d1bddb13ef66ca8904aeb9aebf6adbe21f3e8471d8e3d91cf0cf9d970aa06789",
         "name": "mantra-surface-viewer",
         "version": "0.1.0"
       }
     },
     {
       "box_coordinate_difference": 5.551115123125783e-17,
-      "bytes": 621917,
+      "bytes": 622280,
       "cells": 200,
       "colour_max_channel_difference": 0,
-      "controls": 10,
+      "controls": 11,
       "csv_rows": 242,
       "frames": 2,
       "id": "levels.global",
@@ -2234,17 +2234,17 @@
       "table_rows": 242,
       "unnamed_controls": [],
       "viewer": {
-        "digest": "sha256:cd2f7c62d5c755430514ada289a9c208d27bfdd4299ef3c8c96f9a5fc16ad787",
+        "digest": "sha256:d1bddb13ef66ca8904aeb9aebf6adbe21f3e8471d8e3d91cf0cf9d970aa06789",
         "name": "mantra-surface-viewer",
         "version": "0.1.0"
       }
     },
     {
       "box_coordinate_difference": 5.551115123125783e-17,
-      "bytes": 661007,
+      "bytes": 661344,
       "cells": 196,
       "colour_max_channel_difference": 0,
-      "controls": 4,
+      "controls": 5,
       "csv_rows": 225,
       "frames": 1,
       "id": "real.objective",
@@ -2257,19 +2257,19 @@
       "table_rows": 225,
       "unnamed_controls": [],
       "viewer": {
-        "digest": "sha256:cd2f7c62d5c755430514ada289a9c208d27bfdd4299ef3c8c96f9a5fc16ad787",
+        "digest": "sha256:d1bddb13ef66ca8904aeb9aebf6adbe21f3e8471d8e3d91cf0cf9d970aa06789",
         "name": "mantra-surface-viewer",
         "version": "0.1.0"
       }
     },
     {
       "box_coordinate_difference": 5.551115123125783e-17,
-      "bytes": 1058589,
-      "cells": 588,
+      "bytes": 2313976,
+      "cells": 1764,
       "colour_max_channel_difference": 0,
-      "controls": 10,
-      "csv_rows": 675,
-      "frames": 3,
+      "controls": 11,
+      "csv_rows": 2025,
+      "frames": 9,
       "id": "real.objective_frames",
       "identical_on_rerun": true,
       "outside_references": 0,
@@ -2277,10 +2277,10 @@
       "problems": [],
       "rescale_warning": false,
       "schema": "mantra.surface-viewer/v1alpha1",
-      "table_rows": 675,
+      "table_rows": 2025,
       "unnamed_controls": [],
       "viewer": {
-        "digest": "sha256:cd2f7c62d5c755430514ada289a9c208d27bfdd4299ef3c8c96f9a5fc16ad787",
+        "digest": "sha256:d1bddb13ef66ca8904aeb9aebf6adbe21f3e8471d8e3d91cf0cf9d970aa06789",
         "name": "mantra-surface-viewer",
         "version": "0.1.0"
       }
@@ -2436,10 +2436,10 @@
       }
     },
     "objective_frames": {
-      "anchor_frame": 1,
+      "anchor_frame": 4,
       "anchor_frame_is_the_unframed_exploration": true,
       "coordinate": "log_Ka",
-      "design": "tensor_grid:15_per_axis_by_3_frames",
+      "design": "tensor_grid:15_per_axis_by_9_frames",
       "distinct_frame_digests": true,
       "frames": [
         {
@@ -2463,10 +2463,10 @@
           "id": "real.objective_frames[frame 0]",
           "png": {
             "max_channel_difference": 0,
-            "samples": 295
+            "samples": 238
           },
           "projection": "orthographic",
-          "projection_residual_px": 0.005431713628695434,
+          "projection_residual_px": 0.005349034642875949,
           "projection_vertices": 1176,
           "record": {
             "cells": 196,
@@ -2479,7 +2479,7 @@
             "triangles_clipped": 0,
             "triangles_drawn": 392,
             "triangles_outside": 0,
-            "triangles_underside": 68,
+            "triangles_underside": 19,
             "triangles_unfilled": 0
           },
           "record_names_frame": true,
@@ -2487,12 +2487,12 @@
           "ticker_on_figure": true,
           "triangles": 392,
           "undersides": {
-            "oracle": 68,
-            "recorded": 68
+            "oracle": 19,
+            "recorded": 19
           },
           "visibility": {
-            "overlapping": 220,
-            "points": 4015,
+            "overlapping": 439,
+            "points": 4310,
             "wrong": 0
           }
         },
@@ -2517,10 +2517,10 @@
           "id": "real.objective_frames[frame 1]",
           "png": {
             "max_channel_difference": 0,
-            "samples": 284
+            "samples": 112
           },
           "projection": "orthographic",
-          "projection_residual_px": 0.005018388281484931,
+          "projection_residual_px": 0.005198380283530923,
           "projection_vertices": 1176,
           "record": {
             "cells": 196,
@@ -2533,7 +2533,7 @@
             "triangles_clipped": 0,
             "triangles_drawn": 392,
             "triangles_outside": 0,
-            "triangles_underside": 72,
+            "triangles_underside": 13,
             "triangles_unfilled": 0
           },
           "record_names_frame": true,
@@ -2541,12 +2541,12 @@
           "ticker_on_figure": true,
           "triangles": 392,
           "undersides": {
-            "oracle": 72,
-            "recorded": 72
+            "oracle": 13,
+            "recorded": 13
           },
           "visibility": {
-            "overlapping": 229,
-            "points": 3773,
+            "overlapping": 67,
+            "points": 4114,
             "wrong": 0
           }
         },
@@ -2571,10 +2571,10 @@
           "id": "real.objective_frames[frame 2]",
           "png": {
             "max_channel_difference": 0,
-            "samples": 261
+            "samples": 94
           },
           "projection": "orthographic",
-          "projection_residual_px": 0.00501904033993128,
+          "projection_residual_px": 0.0050810045522098335,
           "projection_vertices": 1176,
           "record": {
             "cells": 196,
@@ -2587,7 +2587,7 @@
             "triangles_clipped": 0,
             "triangles_drawn": 392,
             "triangles_outside": 0,
-            "triangles_underside": 84,
+            "triangles_underside": 9,
             "triangles_unfilled": 0
           },
           "record_names_frame": true,
@@ -2595,34 +2595,364 @@
           "ticker_on_figure": true,
           "triangles": 392,
           "undersides": {
-            "oracle": 84,
-            "recorded": 84
+            "oracle": 9,
+            "recorded": 9
           },
           "visibility": {
-            "overlapping": 280,
-            "points": 3742,
+            "overlapping": 27,
+            "points": 4093,
+            "wrong": 0
+          }
+        },
+        {
+          "clipping": {
+            "oracle": {
+              "cut": 0,
+              "inside": 392,
+              "outside": 0
+            },
+            "recorded": {
+              "cut": 0,
+              "outside": 0
+            }
+          },
+          "fill_max_channel_difference": 0,
+          "frame": "frame 3",
+          "holes": {
+            "expected_hole_cells": 0,
+            "recorded_hole_cells": 0
+          },
+          "id": "real.objective_frames[frame 3]",
+          "png": {
+            "max_channel_difference": 0,
+            "samples": 127
+          },
+          "projection": "orthographic",
+          "projection_residual_px": 0.0049934951219370305,
+          "projection_vertices": 1176,
+          "record": {
+            "cells": 196,
+            "grid": [
+              15,
+              15
+            ],
+            "hole_cells": 0,
+            "layer": "surface",
+            "triangles_clipped": 0,
+            "triangles_drawn": 392,
+            "triangles_outside": 0,
+            "triangles_underside": 11,
+            "triangles_unfilled": 0
+          },
+          "record_names_frame": true,
+          "same_as_in_the_sequence": true,
+          "ticker_on_figure": true,
+          "triangles": 392,
+          "undersides": {
+            "oracle": 11,
+            "recorded": 11
+          },
+          "visibility": {
+            "overlapping": 39,
+            "points": 4059,
+            "wrong": 0
+          }
+        },
+        {
+          "clipping": {
+            "oracle": {
+              "cut": 0,
+              "inside": 392,
+              "outside": 0
+            },
+            "recorded": {
+              "cut": 0,
+              "outside": 0
+            }
+          },
+          "fill_max_channel_difference": 0,
+          "frame": "frame 4",
+          "holes": {
+            "expected_hole_cells": 0,
+            "recorded_hole_cells": 0
+          },
+          "id": "real.objective_frames[frame 4]",
+          "png": {
+            "max_channel_difference": 0,
+            "samples": 93
+          },
+          "projection": "orthographic",
+          "projection_residual_px": 0.005353285531214169,
+          "projection_vertices": 1176,
+          "record": {
+            "cells": 196,
+            "grid": [
+              15,
+              15
+            ],
+            "hole_cells": 0,
+            "layer": "surface",
+            "triangles_clipped": 0,
+            "triangles_drawn": 392,
+            "triangles_outside": 0,
+            "triangles_underside": 12,
+            "triangles_unfilled": 0
+          },
+          "record_names_frame": true,
+          "same_as_in_the_sequence": true,
+          "ticker_on_figure": true,
+          "triangles": 392,
+          "undersides": {
+            "oracle": 12,
+            "recorded": 12
+          },
+          "visibility": {
+            "overlapping": 7,
+            "points": 3955,
+            "wrong": 0
+          }
+        },
+        {
+          "clipping": {
+            "oracle": {
+              "cut": 0,
+              "inside": 392,
+              "outside": 0
+            },
+            "recorded": {
+              "cut": 0,
+              "outside": 0
+            }
+          },
+          "fill_max_channel_difference": 0,
+          "frame": "frame 5",
+          "holes": {
+            "expected_hole_cells": 0,
+            "recorded_hole_cells": 0
+          },
+          "id": "real.objective_frames[frame 5]",
+          "png": {
+            "max_channel_difference": 0,
+            "samples": 84
+          },
+          "projection": "orthographic",
+          "projection_residual_px": 0.00522963006341115,
+          "projection_vertices": 1176,
+          "record": {
+            "cells": 196,
+            "grid": [
+              15,
+              15
+            ],
+            "hole_cells": 0,
+            "layer": "surface",
+            "triangles_clipped": 0,
+            "triangles_drawn": 392,
+            "triangles_outside": 0,
+            "triangles_underside": 14,
+            "triangles_unfilled": 0
+          },
+          "record_names_frame": true,
+          "same_as_in_the_sequence": true,
+          "ticker_on_figure": true,
+          "triangles": 392,
+          "undersides": {
+            "oracle": 14,
+            "recorded": 14
+          },
+          "visibility": {
+            "overlapping": 7,
+            "points": 3932,
+            "wrong": 0
+          }
+        },
+        {
+          "clipping": {
+            "oracle": {
+              "cut": 0,
+              "inside": 392,
+              "outside": 0
+            },
+            "recorded": {
+              "cut": 0,
+              "outside": 0
+            }
+          },
+          "fill_max_channel_difference": 0,
+          "frame": "frame 6",
+          "holes": {
+            "expected_hole_cells": 0,
+            "recorded_hole_cells": 0
+          },
+          "id": "real.objective_frames[frame 6]",
+          "png": {
+            "max_channel_difference": 0,
+            "samples": 78
+          },
+          "projection": "orthographic",
+          "projection_residual_px": 0.0051898135541534884,
+          "projection_vertices": 1176,
+          "record": {
+            "cells": 196,
+            "grid": [
+              15,
+              15
+            ],
+            "hole_cells": 0,
+            "layer": "surface",
+            "triangles_clipped": 0,
+            "triangles_drawn": 392,
+            "triangles_outside": 0,
+            "triangles_underside": 14,
+            "triangles_unfilled": 0
+          },
+          "record_names_frame": true,
+          "same_as_in_the_sequence": true,
+          "ticker_on_figure": true,
+          "triangles": 392,
+          "undersides": {
+            "oracle": 14,
+            "recorded": 14
+          },
+          "visibility": {
+            "overlapping": 7,
+            "points": 3931,
+            "wrong": 0
+          }
+        },
+        {
+          "clipping": {
+            "oracle": {
+              "cut": 0,
+              "inside": 392,
+              "outside": 0
+            },
+            "recorded": {
+              "cut": 0,
+              "outside": 0
+            }
+          },
+          "fill_max_channel_difference": 0,
+          "frame": "frame 7",
+          "holes": {
+            "expected_hole_cells": 0,
+            "recorded_hole_cells": 0
+          },
+          "id": "real.objective_frames[frame 7]",
+          "png": {
+            "max_channel_difference": 0,
+            "samples": 79
+          },
+          "projection": "orthographic",
+          "projection_residual_px": 0.005216423605702403,
+          "projection_vertices": 1176,
+          "record": {
+            "cells": 196,
+            "grid": [
+              15,
+              15
+            ],
+            "hole_cells": 0,
+            "layer": "surface",
+            "triangles_clipped": 0,
+            "triangles_drawn": 392,
+            "triangles_outside": 0,
+            "triangles_underside": 16,
+            "triangles_unfilled": 0
+          },
+          "record_names_frame": true,
+          "same_as_in_the_sequence": true,
+          "ticker_on_figure": true,
+          "triangles": 392,
+          "undersides": {
+            "oracle": 16,
+            "recorded": 16
+          },
+          "visibility": {
+            "overlapping": 11,
+            "points": 3918,
+            "wrong": 0
+          }
+        },
+        {
+          "clipping": {
+            "oracle": {
+              "cut": 0,
+              "inside": 392,
+              "outside": 0
+            },
+            "recorded": {
+              "cut": 0,
+              "outside": 0
+            }
+          },
+          "fill_max_channel_difference": 0,
+          "frame": "frame 8",
+          "holes": {
+            "expected_hole_cells": 0,
+            "recorded_hole_cells": 0
+          },
+          "id": "real.objective_frames[frame 8]",
+          "png": {
+            "max_channel_difference": 0,
+            "samples": 67
+          },
+          "projection": "orthographic",
+          "projection_residual_px": 0.005464645032787985,
+          "projection_vertices": 1176,
+          "record": {
+            "cells": 196,
+            "grid": [
+              15,
+              15
+            ],
+            "hole_cells": 0,
+            "layer": "surface",
+            "triangles_clipped": 0,
+            "triangles_drawn": 392,
+            "triangles_outside": 0,
+            "triangles_underside": 20,
+            "triangles_unfilled": 0
+          },
+          "record_names_frame": true,
+          "same_as_in_the_sequence": true,
+          "ticker_on_figure": true,
+          "triangles": 392,
+          "undersides": {
+            "oracle": 20,
+            "recorded": 20
+          },
+          "visibility": {
+            "overlapping": 15,
+            "points": 3885,
             "wrong": 0
           }
         }
       ],
       "id": "real.objective_frames",
       "largest_relative_difference_from_a_run_now": 0.0,
-      "points": 675,
+      "points": 2025,
       "poster": "frame 0",
       "renders": {
         "png": {
-          "bytes": 145159,
+          "bytes": 136935,
           "identical_on_rerun": true
         },
         "svg": {
-          "bytes": 91248,
+          "bytes": 90212,
           "identical_on_rerun": true
         }
       },
       "values": [
+        -0.704689820195675,
+        -0.5046898201956751,
         -0.3046898201956751,
+        -0.10468982019567508,
         0.09531017980432493,
-        0.49531017980432496
+        0.29531017980432495,
+        0.49531017980432496,
+        0.6953101798043251,
+        0.895310179804325
       ]
     },
     "top_down": {

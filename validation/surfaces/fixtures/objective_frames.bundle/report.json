@@ -3,7 +3,7 @@
   "lineage": {
     "model_sha256": "dd5d0a17e6d7bae24d15f5eda4243a2a5673b9691777b4dff9b0a9641437aae3",
     "events_sha256": "4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf",
-    "request_sha256": "711556d042eba502d1abc638f2e1cb300b1990e5b5fe0a90f02e488e98233c89",
+    "request_sha256": "9fea6492b205dae3e40c61e91be0cfa514a2c3ab4c31747ed3efd54b9a087569",
     "runtime_policy_sha256": "50271b81bc4ab969ebeb79ed0715bf3da3667b138a4ba9d8d40157942da7ba4a",
     "engine_version": "0.1.0"
   },
@@ -125,11 +125,11 @@
       "description": "observed-data LaplaceContinuous population negative log likelihood; subject conditional modes re-solved for every point under the runtime policy"
     }
   ],
-  "design": "tensor_grid:15_per_axis_by_3_frames",
+  "design": "tensor_grid:15_per_axis_by_9_frames",
   "denominators": {
-    "requested": 675,
-    "attempted": 675,
-    "successful": 675,
+    "requested": 2025,
+    "attempted": 2025,
+    "successful": 2025,
     "failed": 0,
     "profile_not_converged": 0,
     "profile_at_bound": 0,
@@ -139,20 +139,26 @@
   "point_table": {
     "filename": "points.ndjson",
     "point_schema": "mantra.surface-exploration-point/v1alpha1",
-    "rows": 675,
-    "sha256": "29893d16022cf04c469c788b6f3b8487ef006342920b51e664d8ece46d886da2"
+    "rows": 2025,
+    "sha256": "6f69036e851fb183f7cb4953b64f28e8e41e6c0aebbbd5d01e3a88f9a8e81711"
   },
   "frame_axis": {
     "coordinate": "log_Ka",
     "coordinate_index": 2,
     "chart": "log_positive",
     "anchor_value": 0.09531017980432493,
-    "min": -0.3046898201956751,
-    "max": 0.49531017980432496,
+    "min": -0.704689820195675,
+    "max": 0.895310179804325,
     "values": [
+      -0.704689820195675,
+      -0.5046898201956751,
       -0.3046898201956751,
+      -0.10468982019567508,
       0.09531017980432493,
-      0.49531017980432496
+      0.29531017980432495,
+      0.49531017980432496,
+      0.6953101798043251,
+      0.895310179804325
     ]
   }
 }

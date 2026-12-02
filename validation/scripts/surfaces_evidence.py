@@ -35,7 +35,7 @@ It reads two real artifacts the same way: a held-at-anchor `LaplaceContinuous` e
 15 x 15 tensor grid (the frozen bundle `fixtures/objective.bundle`, held to a run of its request
 now), and a decision report of dose amount x dosing interval x a second group's dose, enumerated with
 its declared grid (run here by `mantra design`), and the same exploration repeated over `log_Ka` held
-at three values (frozen too, `fixtures/objective_frames.bundle`, and held to a run now), one of them
+at nine values, the anchor's and 0.2 apart to 0.8 either side (frozen too, `fixtures/objective_frames.bundle`, and held to a run now), one of them
 the anchor's, whose frame at the anchor must be the unframed frozen bundle's points bit for bit. Writes `validation/surfaces/reports/surfaces.json`,
 the figures and the gallery, and fails on any claim the run does not hold.
 
@@ -961,7 +961,7 @@ def main():
                           (scratch / "real.objective-1.svg").read_text(), failures, "real.objective")
         page.update({"identical_on_rerun": repeats, "viewer": record["viewer"]})
         pages.append(page)
-        # The same exploration over log_Ka held at three values, the anchor's among them.
+        # The same exploration over log_Ka held at nine values, the anchor's among them.
         # Frozen as the unframed one is, so its run id is the same at every rerun, and held to a run
         # of its request now.
         framed_bundle = fixtures_dir / "objective_frames.bundle"

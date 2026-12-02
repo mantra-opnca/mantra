@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.run-bundle/v1alpha1",
-  "bundle_id": "run-20261202141522-1423",
-  "created_at": "2026-12-02T14:15:22Z",
+  "bundle_id": "run-20261202144626-e393",
+  "created_at": "2026-12-02T14:46:26Z",
   "engine_version": "0.1.0",
   "command": "surface-exploration",
   "status": "success",
@@ -43,22 +43,22 @@
       "name": "request",
       "path": "request.json",
       "kind": "surface_exploration_request",
-      "sha256": "711556d042eba502d1abc638f2e1cb300b1990e5b5fe0a90f02e488e98233c89",
-      "size_bytes": 855
+      "sha256": "9fea6492b205dae3e40c61e91be0cfa514a2c3ab4c31747ed3efd54b9a087569",
+      "size_bytes": 1026
     },
     {
       "name": "report",
       "path": "report.json",
       "kind": "surface_exploration_report",
-      "sha256": "2357b0434bcf5d943f84063c1d2b78266d55fd2e4d4b2722679f12b6056426c1",
-      "size_bytes": 4298
+      "sha256": "8fb9663d1fbd6af73dffa78084c954592eafca320330f8e353644b86fc02c0d4",
+      "size_bytes": 4458
     },
     {
       "name": "points",
       "path": "points.ndjson",
       "kind": "surface_exploration_points",
-      "sha256": "29893d16022cf04c469c788b6f3b8487ef006342920b51e664d8ece46d886da2",
-      "size_bytes": 399621
+      "sha256": "6f69036e851fb183f7cb4953b64f28e8e41e6c0aebbbd5d01e3a88f9a8e81711",
+      "size_bytes": 1203878
     }
   ],
   "warnings_count": 0,
