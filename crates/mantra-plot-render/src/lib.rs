@@ -52,6 +52,10 @@ pub struct RenderSettings {
     pub view: View,
     /// The frame of a figure with a frame axis to draw; absent is its poster.
     pub frame: Option<String>,
+    /// Put before every id the SVG declares and every reference to one, so two renderings can
+    /// stand inline in one document (the HTML page's top-down view beside its poster); empty for
+    /// an SVG that stands alone. It changes no drawing.
+    pub id_prefix: String,
 }
 
 /// How a figure with a 3-D scene is drawn.
@@ -78,6 +82,7 @@ impl Default for RenderSettings {
             aliases: BTreeMap::new(),
             view: View::Scene,
             frame: None,
+            id_prefix: String::new(),
         }
     }
 }
@@ -201,7 +206,7 @@ pub fn render_svg_with(
     let (scene, rendered_notes, display_labels, glyphs, scenes) =
         layout::layout(figure, theme, settings, drawers)?;
     Ok(Rendered {
-        svg: scene.to_svg(),
+        svg: scene.to_svg_with_ids(&settings.id_prefix),
         rendered_notes,
         display_labels,
         glyphs,

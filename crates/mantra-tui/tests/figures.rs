@@ -138,6 +138,6 @@ fn a_plotset_is_drawn_stepped_through_inspected_and_exported_from_the_workspace(
         Some(manifest.figure_id.as_str())
     );
     let refused = app.run_command("export", "trace.pdf").unwrap_err();
-    assert!(refused.contains(".svg or .png"), "{refused}");
+    assert!(refused.contains(".svg, .png or .html"), "{refused}");
     let _ = fs::remove_dir_all(&dir);
 }

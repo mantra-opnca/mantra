@@ -163,10 +163,18 @@ pub fn escape(text: &str) -> String {
     out
 }
 
-fn paint(out: &mut String, fill: &Option<Fill>, stroke: &Option<Stroke>) {
+/// A paint as written: a `url(#id)` reference takes the ids' prefix, a colour is itself.
+fn colour<'a>(ids: &str, color: &'a str) -> std::borrow::Cow<'a, str> {
+    match color.strip_prefix("url(#") {
+        Some(rest) if !ids.is_empty() => format!("url(#{ids}{rest}").into(),
+        _ => color.into(),
+    }
+}
+
+fn paint(out: &mut String, ids: &str, fill: &Option<Fill>, stroke: &Option<Stroke>) {
     match fill {
         Some(f) => {
-            let _ = write!(out, " fill=\"{}\"", f.color);
+            let _ = write!(out, " fill=\"{}\"", colour(ids, &f.color));
             if f.opacity < 1.0 {
                 let _ = write!(out, " fill-opacity=\"{}\"", num(f.opacity));
             }
@@ -177,7 +185,7 @@ fn paint(out: &mut String, fill: &Option<Fill>, stroke: &Option<Stroke>) {
         let _ = write!(
             out,
             " stroke=\"{}\" stroke-width=\"{}\"",
-            s.color,
+            colour(ids, &s.color),
             num(s.width)
         );
         if !s.dash.is_empty() {
@@ -197,7 +205,7 @@ fn data_attrs(out: &mut String, data: &[(String, String)]) {
     }
 }
 
-fn write_element(out: &mut String, element: &Element, depth: usize) {
+fn write_element(out: &mut String, ids: &str, element: &Element, depth: usize) {
     let indent = "  ".repeat(depth);
     match element {
         Element::Group {
@@ -211,13 +219,13 @@ fn write_element(out: &mut String, element: &Element, depth: usize) {
             out.push_str(&indent);
             out.push_str("<g");
             if let Some(id) = id {
-                let _ = write!(out, " id=\"{}\"", escape(id));
+                let _ = write!(out, " id=\"{ids}{}\"", escape(id));
             }
             if let Some(class) = class {
                 let _ = write!(out, " class=\"{}\"", escape(class));
             }
             if let Some(clip) = clip {
-                let _ = write!(out, " clip-path=\"url(#{clip})\"");
+                let _ = write!(out, " clip-path=\"url(#{ids}{clip})\"");
             }
             data_attrs(out, data);
             out.push_str(">\n");
@@ -225,7 +233,7 @@ fn write_element(out: &mut String, element: &Element, depth: usize) {
                 let _ = writeln!(out, "{indent}  <title>{}</title>", escape(title));
             }
             for child in children {
-                write_element(out, child, depth + 1);
+                write_element(out, ids, child, depth + 1);
             }
             let _ = writeln!(out, "{indent}</g>");
         }
@@ -246,7 +254,7 @@ fn write_element(out: &mut String, element: &Element, depth: usize) {
                 num(w.max(0.0)),
                 num(h.max(0.0))
             );
-            paint(out, fill, stroke);
+            paint(out, ids, fill, stroke);
             data_attrs(out, data);
             out.push_str("/>\n");
         }
@@ -257,7 +265,7 @@ fn write_element(out: &mut String, element: &Element, depth: usize) {
             data,
         } => {
             let _ = write!(out, "{indent}<path d=\"{d}\"");
-            paint(out, fill, stroke);
+            paint(out, ids, fill, stroke);
             data_attrs(out, data);
             out.push_str("/>\n");
         }
@@ -274,10 +282,11 @@ fn write_element(out: &mut String, element: &Element, depth: usize) {
         } => {
             let _ = write!(
                 out,
-                "{indent}<text x=\"{}\" y=\"{}\" font-size=\"{}\" fill=\"{color}\"",
+                "{indent}<text x=\"{}\" y=\"{}\" font-size=\"{}\" fill=\"{}\"",
                 num(*x),
                 num(*y),
-                num(*size)
+                num(*size),
+                colour(ids, color)
             );
             match anchor {
                 Anchor::Start => {}
@@ -304,7 +313,7 @@ fn write_element(out: &mut String, element: &Element, depth: usize) {
         Element::LinearGradient { id, x1, x2, stops } => {
             let _ = writeln!(
                 out,
-                "{indent}<defs><linearGradient id=\"{}\" gradientUnits=\"userSpaceOnUse\" x1=\"{}\" y1=\"0\" x2=\"{}\" y2=\"0\">",
+                "{indent}<defs><linearGradient id=\"{ids}{}\" gradientUnits=\"userSpaceOnUse\" x1=\"{}\" y1=\"0\" x2=\"{}\" y2=\"0\">",
                 escape(id),
                 num(*x1),
                 num(*x2)
@@ -328,30 +337,36 @@ fn write_element(out: &mut String, element: &Element, depth: usize) {
 impl Scene {
     /// The scene as an SVG document.
     pub fn to_svg(&self) -> String {
+        self.to_svg_with_ids("")
+    }
+
+    /// The scene as an SVG document whose every id, and every reference to one, starts with
+    /// `ids`, so it can stand inline in a document beside another rendering.
+    pub fn to_svg_with_ids(&self, ids: &str) -> String {
         let mut out = String::new();
         let _ = writeln!(out, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
         let _ = writeln!(
             out,
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\" role=\"img\" aria-labelledby=\"figure-title figure-desc\" font-family=\"{}\">",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\" role=\"img\" aria-labelledby=\"{ids}figure-title {ids}figure-desc\" font-family=\"{}\">",
             escape(&self.font_family),
             w = num(self.width),
             h = num(self.height)
         );
         let _ = writeln!(
             out,
-            "  <title id=\"figure-title\">{}</title>",
+            "  <title id=\"{ids}figure-title\">{}</title>",
             escape(&self.title)
         );
         let _ = writeln!(
             out,
-            "  <desc id=\"figure-desc\">{}</desc>",
+            "  <desc id=\"{ids}figure-desc\">{}</desc>",
             escape(&self.description)
         );
         let metadata = serde_json::to_string(&self.metadata).expect("metadata serializes");
         // `]]>` cannot occur inside CDATA; split it where a value happens to hold it.
         let _ = writeln!(
             out,
-            "  <metadata id=\"mantra-provenance\"><![CDATA[{}]]></metadata>",
+            "  <metadata id=\"{ids}mantra-provenance\"><![CDATA[{}]]></metadata>",
             metadata.replace("]]>", "]]]]><![CDATA[>")
         );
         if !self.clips.is_empty() {
@@ -359,7 +374,7 @@ impl Scene {
             for clip in &self.clips {
                 let _ = writeln!(
                     out,
-                    "    <clipPath id=\"{}\"><rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/></clipPath>",
+                    "    <clipPath id=\"{ids}{}\"><rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/></clipPath>",
                     clip.id,
                     num(clip.x),
                     num(clip.y),
@@ -370,7 +385,7 @@ impl Scene {
             out.push_str("  </defs>\n");
         }
         for element in &self.elements {
-            write_element(&mut out, element, 1);
+            write_element(&mut out, ids, element, 1);
         }
         out.push_str("</svg>\n");
         out

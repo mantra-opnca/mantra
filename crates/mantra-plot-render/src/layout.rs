@@ -2266,7 +2266,8 @@ pub(crate) fn surface_fallback_colour(theme: &Theme) -> String {
 
 /// The fill scale's key alone, as a small SVG: the colour bar a figure draws on its right (the
 /// HTML viewer's legend, issue #361). `None` without a fill scale.
-pub(crate) fn fill_legend_svg(figure: &Figure, theme: &Theme) -> Option<String> {
+/// `ids` starts every id it declares, so it can stand inline beside another rendering.
+pub(crate) fn fill_legend_svg(figure: &Figure, theme: &Theme, ids: &str) -> Option<String> {
     let fills = Fills::new(figure, theme);
     fills.scale()?;
     let pad = 4.0;
@@ -2302,7 +2303,7 @@ pub(crate) fn fill_legend_svg(figure: &Figure, theme: &Theme) -> Option<String> 
         clips: Vec::new(),
         elements,
     };
-    Some(scene.to_svg())
+    Some(scene.to_svg_with_ids(ids))
 }
 
 /// The fill scale's key laid out under the panels, and the height it takes: the scale's title,

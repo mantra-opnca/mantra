@@ -10,17 +10,16 @@ h2 { font-size: 1.05rem; margin: 20px 0 8px; }
 .viewer canvas:focus-visible, .viewer button:focus-visible, .viewer input:focus-visible, .viewer select:focus-visible { outline: 3px solid #1f5fbf; outline-offset: 2px; }
 .viewer .legend svg { display: block; }
 /* A rendering names DejaVu Sans; a page without it falls back to a sans-serif, never a serif. */
-.viewer .legend svg, .poster svg { font-family: "DejaVu Sans", "Helvetica Neue", Arial, sans-serif; }
+.viewer .legend svg, .poster svg, #mantra-top-down svg { font-family: "DejaVu Sans", "Helvetica Neue", Arial, sans-serif; }
 .viewer .controls, .viewer .camera { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 4px; }
 .viewer .controls input[type="range"] { flex: 1 1 240px; }
 .viewer button { font: inherit; padding: 4px 10px; min-width: 2.4em; }
 .viewer .ticker { font-variant-numeric: tabular-nums; margin: 6px 0; font-weight: bold; }
 .viewer .warning { margin: 6px 0; padding: 6px 10px; border-left: 4px solid #b35c00; background: #fff4e5; }
 .viewer .notes { margin: 8px 0 0; padding-left: 20px; font-size: 0.9rem; color: #444444; }
-.poster svg { max-width: 100%; height: auto; }
+.poster svg, #mantra-top-down svg { max-width: 100%; height: auto; }
 figcaption { font-size: 0.9rem; color: #444444; }
 details { margin: 12px 0; }
-details img { max-width: 100%; height: auto; }
 table { border-collapse: collapse; font-size: 0.85rem; }
 th, td { border: 1px solid #d0d0d0; padding: 3px 6px; text-align: left; font-variant-numeric: tabular-nums; }
 caption { text-align: left; font-weight: bold; padding: 4px 0; }

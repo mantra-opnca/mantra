@@ -325,3 +325,89 @@ fn a_page_is_of_a_scene_names_its_project_figure_and_is_refused_otherwise() {
     assert_eq!(p["frames"].as_array().unwrap().len(), 1);
     assert!(p["frames"][0]["id"].is_null() && p["frame_axis"].is_null());
 }
+
+/// Every `id="..."` written outside the payload.
+fn ids_in(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = text;
+    while let Some(at) = rest.find(" id=\"") {
+        rest = &rest[at + 5..];
+        let end = rest.find('"').unwrap();
+        out.push(rest[..end].to_string());
+        rest = &rest[end..];
+    }
+    out
+}
+
+/// Every id `text` refers to: `url(#...)`, `href="#..."` and `aria-labelledby`.
+fn references_in(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for (open, close) in [("url(#", ')'), ("href=\"#", '"')] {
+        let mut rest = text;
+        while let Some(at) = rest.find(open) {
+            rest = &rest[at + open.len()..];
+            let end = rest.find(close).unwrap();
+            out.push(rest[..end].to_string());
+        }
+    }
+    let mut rest = text;
+    while let Some(at) = rest.find("aria-labelledby=\"") {
+        rest = &rest[at + 17..];
+        let end = rest.find('"').unwrap();
+        out.extend(rest[..end].split(' ').map(str::to_string));
+    }
+    out
+}
+
+#[test]
+fn every_id_in_a_page_is_its_own_and_every_reference_finds_its_element() {
+    let figure = framed(FrameDomains::default());
+    let settings = RenderSettings::default();
+    let html = page(&figure, &settings);
+    // The top-down view stands inline, as the poster does: no image of it.
+    assert!(html.contains(
+        "<details id=\"mantra-top-down\"><summary>Top-down view</summary>\n<svg xmlns="
+    ));
+    assert!(!html.contains("<img"));
+    assert!(!html.contains("image/svg+xml"));
+    // It is the top-down SVG with its ids prefixed, and the prefix changes nothing else.
+    let top = |prefix: &str| {
+        render_svg(
+            &figure,
+            &light(),
+            &RenderSettings {
+                view: View::TopDown,
+                id_prefix: prefix.into(),
+                ..RenderSettings::default()
+            },
+        )
+        .unwrap()
+        .svg
+    };
+    let prefixed = top("top-down-");
+    let body = prefixed
+        .strip_prefix("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+        .unwrap();
+    assert!(html.contains(body));
+    assert!(prefixed.contains("url(#top-down-"));
+    assert_eq!(prefixed.replace("top-down-", ""), top(""));
+    // The page as a browser holds it, each frame's colour scale in place in turn: every id is
+    // declared once, and every reference is to an id the page declares.
+    let open = "<script type=\"application/json\" id=\"mantra-figure\">";
+    let script = html.find(open).unwrap();
+    let outside = &html[..script + open.len()];
+    let p = payload(&html);
+    for frame in p["frames"].as_array().unwrap() {
+        let legend = frame["legend"].as_str().unwrap();
+        assert!(legend.contains("id=\"legend-figure-title\""));
+        let document = format!("{outside}{legend}");
+        let ids = ids_in(&document);
+        let mut unique = ids.clone();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(unique.len(), ids.len(), "an id is declared twice");
+        for reference in references_in(&document) {
+            assert!(ids.contains(&reference), "#{reference} names nothing");
+        }
+    }
+}

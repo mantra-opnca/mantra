@@ -18,6 +18,11 @@ use mantra_plot_spec::{bytes_digest, ColumnValues, DataTable, Figure, Geom, Proj
 use serde_json::{json, Value};
 
 /// The viewer's name in a rendering record.
+/// The ids of the top-down view and of each frame's colour scale start with these: each stands
+/// inline beside the poster, whose ids are the SVG's own.
+const TOP_DOWN_IDS: &str = "top-down-";
+const LEGEND_IDS: &str = "legend-";
+
 pub const VIEWER_NAME: &str = "mantra-surface-viewer";
 /// The schema of the JSON a page carries in `<script id="mantra-figure">`.
 pub const VIEWER_PAYLOAD_SCHEMA: &str = "mantra.surface-viewer/v1alpha1";
@@ -200,7 +205,7 @@ fn frame_payload(
         "id": id,
         "ticker": id.and_then(|_| figure.notes.first()),
         "notes": notes,
-        "legend": layout::fill_legend_svg(figure, &theme.theme),
+        "legend": layout::fill_legend_svg(figure, &theme.theme, LEGEND_IDS),
         "half": model.half,
         "ticks": ticks,
         "titles": model.titles,
@@ -316,6 +321,7 @@ pub fn render_html(
         theme,
         &RenderSettings {
             view: View::TopDown,
+            id_prefix: format!("{}{TOP_DOWN_IDS}", settings.id_prefix),
             ..settings.clone()
         },
         &[],
@@ -519,8 +525,8 @@ pub fn render_html(
         svg_body(&poster.svg)
     ));
     html.push_str(&format!(
-        "<details id=\"mantra-top-down\"><summary>Top-down view</summary>\n<img alt=\"{title}, seen from above\" src=\"{}\">\n</details>\n",
-        data_uri("image/svg+xml", svg_body(&top.svg).as_bytes())
+        "<details id=\"mantra-top-down\"><summary>Top-down view</summary>\n{}</details>\n",
+        svg_body(&top.svg)
     ));
     html.push_str(
         "<section id=\"mantra-summary\" class=\"summary\"><h2>Summary</h2>\n<table>\n<thead><tr><th scope=\"col\">Frame</th><th scope=\"col\">Surface</th><th scope=\"col\">Rows</th><th scope=\"col\">x</th><th scope=\"col\">y</th><th scope=\"col\">Lowest height</th><th scope=\"col\">Highest height</th><th scope=\"col\">Rows by state</th></tr></thead>\n<tbody>\n",

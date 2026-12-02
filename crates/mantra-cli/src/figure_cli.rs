@@ -270,6 +270,7 @@ fn settings_of(figure: &FigureManifest) -> RenderSettings {
         view: plot_render::View::Scene,
         // A figure with a frame axis is drawn at its poster frame, as its figure declares.
         frame: None,
+        id_prefix: String::new(),
     }
 }
 
