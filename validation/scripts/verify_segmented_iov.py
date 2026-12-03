@@ -60,8 +60,8 @@ def verify_full(scenarios, check):
     for name in ("base", "strong", "no_change"):
         rate = scenarios[name]["summary"]["detection_fixed_law"]["false_positive_rate"]
         check(round(100 * rate) == 1, f"{name}: fixed-law false-positive rate {rate}, stated 1%")
-    # Wald coverage of log CL is between 0.90 and 0.96 in every arm that has one.
-    for name, scenario in scenarios.items():
+    # Wald coverage of log CL is between 0.90 and 0.96 in every arm of the three main scenarios.
+    for name, scenario in ((n, scenarios[n]) for n in ("base", "strong", "no_change")):
         for arm, row in scenario["summary"]["arms"].items():
             coverage = row.get("wald_coverage_95", {}).get("log_CL")
             if coverage is not None:

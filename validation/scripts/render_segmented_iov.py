@@ -21,7 +21,9 @@ from render_parallel_readmes import table  # noqa: E402
 
 TITLE = "Segmented IOV with inferred breakpoints (issue #293)"
 RECIPE = "segmented-iov-full"
-SCENARIOS = [("base", "base"), ("strong", "strong change"), ("no_change", "no change")]
+SCENARIOS = [("base", "base"), ("strong", "strong change"), ("no_change", "no change"),
+             ("beyond_kmax", "beyond Kmax"), ("censored", "censored"), ("irregular", "irregular"),
+             ("small_cohort", "small cohort"), ("high_error", "high error")]
 ARMS = [("true_cuts", "true cuts"), ("segmented_fixed_law", "segmented, law fixed"),
         ("segmented_fitted_law", "segmented, law fitted"), ("profile_map", "profile/MAP"),
         ("no_iov", "no IOV"), ("smooth_trend", "smooth trend"), ("kmax_3_fitted_law", "Kmax 3, law fitted"),
@@ -118,6 +120,24 @@ def detection_block(calibration):
          "Posterior, changed", "Posterior, unchanged", "False positive", "False negative",
          "MAP count right"],
         ["---", "---", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
+
+
+def beyond_block(calibration):
+    scenario = calibration["scenarios"].get("beyond_kmax")
+    if scenario is None:
+        return ""
+    summary = scenario["summary"]
+    rows = []
+    for key, law in (("detection_fixed_law", "fixed"), ("detection_fitted_law", "fitted")):
+        cap = summary[key]["beyond_cap"]
+        rows.append([law, cap["subjects"], share(cap["mean_posterior_at_cap"]),
+                     share(cap["map_at_cap"])])
+    drop = summary.get("kmax_3_objective_drop")
+    note = ("" if drop is None else
+            f"\n\nRefitting each replicate with `Kmax = 3` lowers the objective by {drop['mean']:.1f} "
+            f"on average, in {drop['positive']} of {drop['replicates']} replicates.")
+    return table(["Count law", "Subjects with 3 true changes", "Mean posterior at K = 2",
+                  "MAP count at K = 2"], ["---", "---:", "---:", "---:"], rows) + note
 
 
 def calibration_block(calibration):
@@ -217,6 +237,7 @@ def blocks(oracle, exact, calibration, mode, critical_care, segmented_lme):
         "arms": arms_block(calibration),
         "detection": detection_block(calibration),
         "calibration": calibration_block(calibration),
+        "beyond_kmax": beyond_block(calibration),
         "critical_care": critical_care_block(
             critical_care, "segmented-iov-full" if mode == "full" else "segmented-iov"),
         "critical_care_figure": (

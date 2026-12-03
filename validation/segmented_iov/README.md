@@ -233,6 +233,10 @@ diagonal: a candidate given probability 0.3 was a true cut about 30% of the time
 | no change | [0.8, 1.0) | 1 | 0.82 | 0.00 |
 <!-- calibration:end -->
 
+<!-- beyond_kmax:start -->
+
+<!-- beyond_kmax:end -->
+
 ## 4. A critical-care-style example
 
 `validation/scripts/segmented_iov_critical_care.py` is a method fixture, not a clinical dosing

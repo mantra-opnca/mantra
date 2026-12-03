@@ -46,6 +46,27 @@
 | no change | profile/MAP | 2 / 2 | +5% | -4% | +48% | -19% | – | 0 | – | – |
 | no change | no IOV | 2 / 2 | +5% | -3% | +130% | – | – | 2 | 1.00 | – |
 | no change | smooth trend | 2 / 2 | +6% | -5% | +132% | – | – | 2 | 1.00 | – |
+| beyond Kmax | true cuts | 2 / 2 | +5% | -6% | +56% | -3% | – | 2 | 1.00 | 1.00 |
+| beyond Kmax | segmented, law fixed | 2 / 2 | +8% | +2% | -5% | +15% | – | 2 | 1.00 | 1.00 |
+| beyond Kmax | segmented, law fitted | 2 / 2 | +8% | +1% | +7% | +5% | 0 | 0 | – | – |
+| beyond Kmax | no IOV | 2 / 2 | -2% | +154% | +244% | – | – | 2 | 1.00 | – |
+| beyond Kmax | Kmax 3, law fitted | 2 / 2 | +7% | -6% | +17% | +5% | 0 | 0 | – | – |
+| censored | true cuts | 2 / 2 | +4% | +3% | -44% | -18% | – | 2 | 1.00 | 1.00 |
+| censored | segmented, law fixed | 2 / 2 | +3% | +1% | -31% | -24% | – | 2 | 1.00 | 1.00 |
+| censored | segmented, law fitted | 2 / 2 | +3% | +1% | -25% | -30% | 0 | 0 | – | – |
+| censored | no IOV | 2 / 2 | +4% | +41% | +13% | – | – | 2 | 1.00 | – |
+| irregular | true cuts | 2 / 2 | -2% | +5% | +11% | +30% | – | 2 | 1.00 | 1.00 |
+| irregular | segmented, law fixed | 2 / 2 | -1% | +5% | +18% | +25% | – | 2 | 1.00 | 1.00 |
+| irregular | segmented, law fitted | 2 / 2 | -2% | +6% | -28% | +77% | 0 | 0 | – | – |
+| irregular | no IOV | 2 / 2 | -1% | +42% | +125% | – | – | 2 | 1.00 | – |
+| small cohort | true cuts | 2 / 2 | -4% | +0% | -44% | +16% | – | 2 | 1.00 | 1.00 |
+| small cohort | segmented, law fixed | 2 / 2 | -6% | +1% | -53% | +22% | – | 2 | 1.00 | 1.00 |
+| small cohort | segmented, law fitted | 2 / 2 | -6% | +1% | -56% | +23% | 0 | 0 | – | – |
+| small cohort | no IOV | 2 / 2 | -4% | +41% | +42% | – | – | 2 | 1.00 | – |
+| high error | true cuts | 2 / 2 | -0% | -7% | -5% | +33% | – | 2 | 1.00 | 1.00 |
+| high error | segmented, law fixed | 2 / 2 | -1% | -8% | +37% | +2% | – | 2 | 1.00 | 1.00 |
+| high error | segmented, law fitted | 2 / 2 | -1% | -8% | +18% | +22% | 0 | 0 | – | – |
+| high error | no IOV | 2 / 2 | -1% | +1% | +119% | – | – | 2 | 1.00 | – |
 <!-- arms:end -->
 
 <!-- detection:start -->
@@ -57,6 +78,16 @@
 | strong change | fitted | 48 | 48 | 0.44 | 0.82 | 0.11 | 0.00 | 0.23 | 0.83 |
 | no change | fixed | 48 | 48 | 0.50 | – | 0.50 | 0.00 | – | 0.98 |
 | no change | fitted | 48 | 0 | 0.00 | – | 0.00 | – | – | 1.00 |
+| beyond Kmax | fixed | 48 | 48 | 0.50 | 0.82 | 0.13 | 0.00 | 0.28 | 0.60 |
+| beyond Kmax | fitted | 48 | 48 | 0.65 | 0.83 | 0.12 | 0.00 | 0.28 | 0.58 |
+| censored | fixed | 48 | 48 | 0.50 | 0.75 | 0.37 | 0.08 | 0.33 | 0.73 |
+| censored | fitted | 48 | 48 | 0.75 | 0.83 | 0.67 | 0.08 | 0.33 | 0.44 |
+| irregular | fixed | 48 | 48 | 0.50 | 0.68 | 0.26 | 0.00 | 0.47 | 0.79 |
+| irregular | fitted | 48 | 48 | 0.31 | 0.58 | 0.14 | 0.00 | 0.47 | 0.75 |
+| small cohort | fixed | 40 | 40 | 0.50 | 0.75 | 0.22 | 0.00 | 0.32 | 0.72 |
+| small cohort | fitted | 40 | 40 | 0.41 | 0.72 | 0.13 | 0.00 | 0.32 | 0.78 |
+| high error | fixed | 48 | 48 | 0.50 | 0.64 | 0.42 | 0.03 | 0.68 | 0.69 |
+| high error | fitted | 48 | 48 | 0.47 | 0.63 | 0.36 | 0.03 | 0.63 | 0.73 |
 <!-- detection:end -->
 
 <!-- calibration:start -->
@@ -75,7 +106,41 @@
 | no change | [0.0, 0.2) | 26 | 0.19 | 0.00 |
 | no change | [0.2, 0.4) | 116 | 0.24 | 0.00 |
 | no change | [0.4, 0.6) | 2 | 0.46 | 0.00 |
+| beyond Kmax | [0.0, 0.2) | 91 | 0.07 | 0.24 |
+| beyond Kmax | [0.2, 0.4) | 8 | 0.27 | 0.62 |
+| beyond Kmax | [0.4, 0.6) | 4 | 0.53 | 0.75 |
+| beyond Kmax | [0.6, 0.8) | 3 | 0.70 | 0.67 |
+| beyond Kmax | [0.8, 1.0) | 36 | 0.99 | 0.97 |
+| censored | [0.0, 0.2) | 97 | 0.12 | 0.13 |
+| censored | [0.2, 0.4) | 20 | 0.27 | 0.10 |
+| censored | [0.4, 0.6) | 10 | 0.47 | 0.30 |
+| censored | [0.6, 0.8) | 5 | 0.72 | 0.80 |
+| censored | [0.8, 1.0) | 12 | 0.98 | 1.00 |
+| irregular | [0.0, 0.2) | 111 | 0.10 | 0.10 |
+| irregular | [0.2, 0.4) | 16 | 0.26 | 0.12 |
+| irregular | [0.4, 0.6) | 2 | 0.43 | 0.00 |
+| irregular | [0.6, 0.8) | 2 | 0.71 | 1.00 |
+| irregular | [0.8, 1.0) | 12 | 0.95 | 1.00 |
+| small cohort | [0.0, 0.2) | 92 | 0.09 | 0.11 |
+| small cohort | [0.2, 0.4) | 8 | 0.28 | 0.25 |
+| small cohort | [0.4, 0.6) | 2 | 0.44 | 1.00 |
+| small cohort | [0.6, 0.8) | 5 | 0.70 | 1.00 |
+| small cohort | [0.8, 1.0) | 13 | 0.99 | 0.92 |
+| high error | [0.0, 0.2) | 84 | 0.15 | 0.13 |
+| high error | [0.2, 0.4) | 49 | 0.27 | 0.16 |
+| high error | [0.4, 0.6) | 5 | 0.50 | 0.20 |
+| high error | [0.6, 0.8) | 2 | 0.73 | 0.50 |
+| high error | [0.8, 1.0) | 4 | 0.93 | 1.00 |
 <!-- calibration:end -->
+
+<!-- beyond_kmax:start -->
+| Count law | Subjects with 3 true changes | Mean posterior at K = 2 | MAP count at K = 2 |
+|---|---:|---:|---:|
+| fixed | 9 | 0.60 | 0.56 |
+| fitted | 9 | 0.67 | 0.67 |
+
+Refitting each replicate with `Kmax = 3` lowers the objective by 9.7 on average, in 2 of 2 replicates.
+<!-- beyond_kmax:end -->
 
 <!-- critical_care:start -->
 1 replicate(s) of 16 patients.

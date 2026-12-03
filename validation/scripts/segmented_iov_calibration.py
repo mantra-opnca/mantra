@@ -9,8 +9,10 @@ RNG. Per subject:
 - `eta ~ N(0, omega^2)`, one `kappa ~ N(0, pi^2)` per segment, and additive normal noise;
 - concentrations from the one-compartment IV closed form, the state carried across a cut.
 
-Three scenarios (`SCENARIOS`): `base`, `no_change` and `strong`. Each replicate is fitted with the
-`mantra` binary by every arm:
+Three main scenarios (`SCENARIOS`): `base`, `no_change` and `strong`, and RQ3's further designs
+(beyond `Kmax`, censored records, irregular sampling, a small cohort, high residual error), each fitted
+by the reduced arms (no profile/MAP, no smooth trend, no sensitivity arms; beyond `Kmax` adds
+`kmax_3_fitted_law`). Each replicate is fitted with the `mantra` binary by every arm:
 
 - `segmented_fitted_law`: the `SegmentedIovMixtureLaplace` fit, the count law fitted from uniform;
 - `segmented_fixed_law`: the same objective, the count law fixed at the truth's (at the base
@@ -57,6 +59,22 @@ SCENARIOS = {
                   "count": [1.0, 0.0, 0.0]},
     # Changes four times the variance of the base design's.
     "strong": {"CL": 4.0, "V": 20.0, "SIGMA_ADD": 0.2, "omega2": 0.09, "pi2": 0.36, "count": BASE_LAW},
+    # RQ3's further designs, each fitted by the reduced arms (`REDUCED_ARMS`):
+    # up to three changes, beyond the fit's Kmax of 2 (the strong design's change size);
+    "beyond_kmax": {"CL": 4.0, "V": 20.0, "SIGMA_ADD": 0.2, "omega2": 0.09, "pi2": 0.36,
+                    "count": [0.25, 0.25, 0.25, 0.25], "reduced": True},
+    # records below 0.5 mg/L reported as left-censored at that limit;
+    "censored": {"CL": 4.0, "V": 20.0, "SIGMA_ADD": 0.2, "omega2": 0.09, "pi2": 0.09,
+                 "count": BASE_LAW, "lloq": 0.5, "reduced": True},
+    # each sample's time after its dose scaled by a factor uniform on (0.5, 1.15);
+    "irregular": {"CL": 4.0, "V": 20.0, "SIGMA_ADD": 0.2, "omega2": 0.09, "pi2": 0.09,
+                  "count": BASE_LAW, "irregular": True, "reduced": True},
+    # half the cohort;
+    "small_cohort": {"CL": 4.0, "V": 20.0, "SIGMA_ADD": 0.2, "omega2": 0.09, "pi2": 0.09,
+                     "count": BASE_LAW, "subjects": 20, "reduced": True},
+    # residual error two and a half times the base design's.
+    "high_error": {"CL": 4.0, "V": 20.0, "SIGMA_ADD": 0.5, "omega2": 0.09, "pi2": 0.09,
+                   "count": BASE_LAW, "reduced": True},
 }
 START = {"CL": 3.0, "V": 25.0, "SIGMA_ADD": 0.3, "omega2": 0.05, "pi2": 0.05}
 UNIFORM_LAW = [1 / 3, 1 / 3, 1 / 3]
@@ -180,7 +198,7 @@ def simulate(truth_values, seed, subjects):
     candidates = [d * (1 + len(SAMPLES)) for d in range(1, len(DOSES))]
     records, with_series, truth, row = [], [], [], 0
     for subject in range(subjects):
-        k = int(rng.choice(3, p=truth_values["count"]))
+        k = int(rng.choice(len(truth_values["count"]), p=truth_values["count"]))
         cut_sets = list(itertools.combinations(candidates, k))
         cuts = list(cut_sets[rng.integers(len(cut_sets))])
         eta = rng.normal(0.0, math.sqrt(truth_values["omega2"]))
@@ -192,7 +210,9 @@ def simulate(truth_values, seed, subjects):
                             "source_row": 10_000_000 + row, "kind": "series_event",
                             "series": "segment", "value": "0"})
         for dose in DOSES:
-            for kind, time in [("dose", dose)] + [("observation", dose + dt) for dt in SAMPLES]:
+            samples = ([round(dt * rng.uniform(0.5, 1.15), 3) for dt in SAMPLES]
+                       if truth_values.get("irregular") else SAMPLES)
+            for kind, time in [("dose", dose)] + [("observation", dose + dt) for dt in samples]:
                 rate = truth_values["CL"] * math.exp(eta + kappa[segment]) / truth_values["V"]
                 state *= math.exp(-rate * (time - last))
                 last = time
@@ -206,7 +226,12 @@ def simulate(truth_values, seed, subjects):
                     record = {"kind": "dose", "administration": "iv", "amount": 100.0, "order": 0}
                 else:
                     value = state / truth_values["V"] + truth_values["SIGMA_ADD"] * rng.normal()
-                    record = {"kind": "observation", "value": round(float(value), 8), "order": 1}
+                    lloq = truth_values.get("lloq")
+                    if lloq is not None and value < lloq:
+                        record = {"kind": "censored_observation", "lloq": lloq, "order": 1}
+                    else:
+                        record = {"kind": "observation", "value": round(float(value), 8),
+                                  "order": 1}
                 rows.append({"subject": name, "time": time, "source_row": row, **record})
                 row += 1
                 index += 1
@@ -216,7 +241,8 @@ def simulate(truth_values, seed, subjects):
     units = {"time": "h", "amount": "mg", "concentration": "mg/L"}
     plain = {"schema_version": "mantra.events/v1alpha5", "units": units, "records": records}
     series = {"schema_version": "mantra.events/v1alpha5", "units": units,
-              "series": [{"id": "segment", "value": {"type": "categorical", "levels": ["0", "1", "2"]},
+              "series": [{"id": "segment", "value": {"type": "categorical",
+                                                      "levels": ["0", "1", "2", "3"]},
                           "missingness": {"policy": "forbidden"}}],
               "records": with_series}
     return plain, series, truth
@@ -283,24 +309,33 @@ def run_arms(root, directory, name, truth_values, sensitivity, plain, series):
     """Every arm's fit of one replicate's data; the segmented fit with the fitted law is returned
     whole, for its per-subject report."""
     arms = {}
-    law = truth_values["count"] if truth_values["count"][0] < 1.0 else BASE_LAW
+    law = (truth_values["count"]
+           if truth_values["count"][0] < 1.0 and len(truth_values["count"]) == 3 else BASE_LAW)
+    reduced = truth_values.get("reduced", False)
     fitted = fit(root, directory, f"{name}-fitted", model(START, segmented_level(UNIFORM_LAW, True)),
                  plain, REQUEST)
     arms["segmented_fitted_law"] = estimates(fitted)
     fixed = fit(root, directory, f"{name}-fixed", model(START, segmented_level(law, False)), plain,
                 REQUEST)
     arms["segmented_fixed_law"] = estimates(fixed)
-    profile_request = copy.deepcopy(REQUEST)
-    profile_request["analysis"] = {"kind": "profile_map", "max_rounds": 10}
-    arms["profile_map"] = estimates(fit(root, directory, f"{name}-profile",
-                                        model(START, segmented_level(law, False)), plain,
-                                        profile_request))
+    if not reduced:
+        profile_request = copy.deepcopy(REQUEST)
+        profile_request["analysis"] = {"kind": "profile_map", "max_rounds": 10}
+        arms["profile_map"] = estimates(fit(root, directory, f"{name}-profile",
+                                            model(START, segmented_level(law, False)), plain,
+                                            profile_request))
     arms["true_cuts"] = estimates(fit(root, directory, f"{name}-true", model(START, TRUE_CUTS_LEVEL),
                                       series))
     arms["no_iov"] = estimates(fit(root, directory, f"{name}-none", model(START, None), plain))
-    arms["smooth_trend"] = estimates(fit(root, directory, f"{name}-smooth", smooth_model(START), plain,
-                                         held=HOLD_TAU))
-    if sensitivity:
+    if not reduced:
+        arms["smooth_trend"] = estimates(fit(root, directory, f"{name}-smooth", smooth_model(START),
+                                             plain, held=HOLD_TAU))
+    if len(truth_values["count"]) > 3:
+        # The truth beyond Kmax: the same data under Kmax = 3, for the lack of fit at Kmax = 2.
+        arms["kmax_3_fitted_law"] = estimates(fit(
+            root, directory, f"{name}-kmax3", model(START, segmented_level([0.25] * 4, True)), plain,
+            REQUEST))
+    if sensitivity and not reduced:
         # Kmax above the truth's: a third breakpoint the data never had, its weight fitted.
         arms["kmax_3_fitted_law"] = estimates(fit(
             root, directory, f"{name}-kmax3", model(START, segmented_level([0.25] * 4, True)), plain,
@@ -338,7 +373,8 @@ def run(root, mode):
             replicates = []
             for replicate in range(tier["replicates"]):
                 seed = 20261203 + 1000 * index + replicate
-                plain, series, truth = simulate(truth_values, seed, tier["subjects"])
+                plain, series, truth = simulate(truth_values, seed,
+                                                truth_values.get("subjects", tier["subjects"]))
                 arms, fitted, fixed = run_arms(root, directory, f"{scenario}-{replicate}", truth_values,
                                                tier["sensitivity"], plain, series)
                 replicates.append({"replicate": replicate, "seed": seed, "arms": arms,
@@ -389,9 +425,17 @@ def detection(subjects):
     change = [1.0 - s["posterior_by_count"][0] for s in subjects]
     prior_change = [1.0 - s["prior_by_count"][0] for s in subjects]
     inclusion = [(p, index in s["true_cuts"]) for s in subjects for index, p in s["inclusion"]]
+    cap = len(subjects[0]["prior_by_count"]) - 1
+    beyond = [s for s in subjects if s["true_count"] > cap]
     return {
         "subjects": len(subjects),
         "subjects_without_a_prior_choice": len(subjects) - len(decided),
+        # Subjects whose truth has more changes than the fit's Kmax: their posterior mass at the cap.
+        "beyond_cap": {
+            "subjects": len(beyond),
+            "mean_posterior_at_cap": float(np.mean([s["posterior_by_count"][cap] for s in beyond])),
+            "map_at_cap": float(np.mean([s["map_count"] == cap for s in beyond])),
+        } if beyond else None,
         "mean_prior_change": float(np.mean(prior_change)),
         "mean_posterior_change_when_changed": float(np.mean(
             [c for c, t in zip(change, truth) if t])) if any(truth) else None,
@@ -426,6 +470,7 @@ def summarize(truth_values, replicates):
             if values:
                 row[f"{key}_relative_bias"] = float(np.mean(
                     [(v - truth_values[key]) / truth_values[key] for v in values]))
+        row["mean_objective"] = float(np.mean([f["objective"] for f in fits])) if fits else None
         trends = [f["trend_variance"] for f in fits if "trend_variance" in f]
         if trends:
             row["trend_variance_mean"] = float(np.mean(trends))
@@ -442,6 +487,17 @@ def summarize(truth_values, replicates):
                                      <= 1.959963984540054 * f["wald"][name][1] for f in wald]))
                 for name, true in WALD.items() if name in wald[0]["wald"]}
         summary["arms"][arm] = row
+    # The lack of fit at Kmax = 2 where the truth goes beyond it: the objective's drop when the
+    # same replicate is fitted with Kmax = 3, paired by replicate.
+    pairs = [(r["arms"]["segmented_fitted_law"]["objective"], r["arms"]["kmax_3_fitted_law"]["objective"])
+             for r in replicates
+             if "kmax_3_fitted_law" in r["arms"]
+             and "failed" not in r["arms"]["segmented_fitted_law"]
+             and "failed" not in r["arms"]["kmax_3_fitted_law"]]
+    if pairs:
+        summary["kmax_3_objective_drop"] = {"replicates": len(pairs),
+                                            "mean": float(np.mean([a - b for a, b in pairs])),
+                                            "positive": sum(1 for a, b in pairs if a - b > 0)}
     summary["detection_fitted_law"] = detection([s for r in replicates for s in r["subjects_fitted_law"]])
     summary["detection_fixed_law"] = detection([s for r in replicates for s in r["subjects_fixed_law"]])
     return summary
