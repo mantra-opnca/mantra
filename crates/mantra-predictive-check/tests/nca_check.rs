@@ -180,6 +180,7 @@ fn simulation(replicates: usize, absent: &[(&str, usize)]) -> SimulationReport {
         failures: Vec::new(),
         simulation_failure: None,
         model_events: Vec::new(),
+        segmentations: Vec::new(),
     }
 }
 

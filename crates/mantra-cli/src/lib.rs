@@ -1043,6 +1043,12 @@ enum Command {
         replicates: usize,
         #[arg(long)]
         seed: Option<u64>,
+        /// The segmentation request of a model with an `inferred_occasion` block (issue #293): each
+        /// replicate's subject draws its segmentation from its prior over the segmentations the
+        /// request admits on its design, recorded in the report's `segmentations`. Required to
+        /// simulate such a model stochastically; refused for every other.
+        #[arg(long)]
+        segmentation_request: Option<PathBuf>,
         #[arg(long)]
         with_variability: bool,
         #[arg(long)]
@@ -5714,6 +5720,7 @@ fn run(
             events,
             replicates,
             seed,
+            segmentation_request,
             with_variability,
             no_random_effects,
             no_residual_noise,
@@ -6232,6 +6239,20 @@ fn run(
                         draws,
                     )
                     .map_err(anyhow::Error::msg)?
+                } else if let Some(path) = &segmentation_request {
+                    let request = engine::segmentation::SegmentationRequest::from_slice(
+                        &fs::read(path).with_context(|| format!("read {}", path.display()))?,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    engine::simulate::simulate_population_segmented_stochastic(
+                        &plan,
+                        &population,
+                        &request.support,
+                        &config,
+                        &policy,
+                        &model_hash,
+                    )
+                    .map_err(anyhow::Error::msg)?
                 } else if occasion_aware {
                     engine::simulate_population_occasion_aware_stochastic(
                         &plan,
@@ -6312,6 +6333,11 @@ fn run(
                     sample_grid.is_none(),
                     "--sample-grid samples a stochastic simulation: give --seed (with \
                      --no-random-effects --no-residual-noise for the typical individual's profile)"
+                );
+                anyhow::ensure!(
+                    segmentation_request.is_none(),
+                    "--segmentation-request draws each subject's segmentation in a stochastic \
+                     simulation: give --seed or --replicates (issue #293)"
                 );
                 anyhow::ensure!(
                     bundle.is_none(),

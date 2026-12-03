@@ -184,6 +184,10 @@ pub struct SimulationReport {
     /// with guard reads or supplied draws (issue #326), by replicate and subject.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub model_events: Vec<crate::model_events::SimulatedModelEvents>,
+    /// The segmentation each subject drew in a simulation of an inferred occasion process (issue
+    /// #293), by replicate and subject: the truth an analysis of the data is scored against.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub segmentations: Vec<crate::segmentation::SimulatedSegmentation>,
 }
 
 /// Samples $\eta \sim \mathcal{N}(0, \Omega)$ using the lower Cholesky factor $L$: $\eta = L z$.
@@ -1740,6 +1744,7 @@ fn simulate_population_stochastic_replicates_drawn(
             recorded.sort_by(|a, b| (a.replicate, &a.subject).cmp(&(b.replicate, &b.subject)));
             recorded
         },
+        segmentations: Vec::new(),
     })
 }
 
@@ -1780,6 +1785,32 @@ pub fn simulate_population_occasion_aware_stochastic_replicates(
     policy: &RuntimePolicy,
     model_hash: &str,
     replicates: std::ops::Range<usize>,
+) -> Result<SimulationReport> {
+    simulate_occasion_population(
+        replicate_models,
+        population,
+        config,
+        policy,
+        model_hash,
+        replicates,
+        None,
+    )
+}
+
+/// How each replicate's subject is segmented in a simulation of an inferred occasion process
+/// (issue #293): its segmentations under the request, and the prior they are drawn from.
+type Segmenter<'a> =
+    &'a (dyn Fn(usize, &SubjectEvents) -> Result<crate::occasions::SubjectOccasionSchedule> + Sync);
+
+#[allow(clippy::too_many_arguments)]
+fn simulate_occasion_population(
+    replicate_models: &[ExecutableModelPlan],
+    population: &SegmentedPopulation,
+    config: &SimulationConfig,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+    replicates: std::ops::Range<usize>,
+    segmenter: Option<Segmenter<'_>>,
 ) -> Result<SimulationReport> {
     for model in replicate_models {
         if model.occasion_block.is_none() {
@@ -1849,14 +1880,18 @@ pub fn simulate_population_occasion_aware_stochastic_replicates(
                 .collect::<Result<_>>()?
         };
 
-    let rule = &replicate_models[0]
-        .occasion_block
-        .as_ref()
-        .expect("checked above")
-        .observed_rule("occasion-aware simulation")?;
+    // An observed rule's schedules are the subjects' own; an inferred process's are drawn per
+    // replicate by `segmenter` (issue #293).
     let mut schedules = Vec::with_capacity(ordered_subjects.len());
-    for subject in ordered_subjects.iter().copied() {
-        schedules.push(crate::occasions::build_subject_schedule(rule, subject)?);
+    if segmenter.is_none() {
+        let rule = &replicate_models[0]
+            .occasion_block
+            .as_ref()
+            .expect("checked above")
+            .observed_rule("occasion-aware simulation")?;
+        for subject in ordered_subjects.iter().copied() {
+            schedules.push(crate::occasions::build_subject_schedule(rule, subject)?);
+        }
     }
 
     // Issue #81 Stage 2a: built once per subject, reusing the occasion schedule just resolved
@@ -1886,6 +1921,13 @@ pub fn simulate_population_occasion_aware_stochastic_replicates(
      -> Result<Vec<SimulatedRecord>> {
         let model = model_for(replicate);
         let period_schedule = period_schedules[subj_idx].as_ref();
+        if let Some(segmenter) = segmenter {
+            let schedule = segmenter(replicate, subject)?;
+            return simulate_subject_occasion_aware_stochastic_with_period(
+                model, subject, &schedule, None, replicate, config,
+            )
+            .map(|occasion| occasion.records);
+        }
         if model.group_chain.is_empty() {
             simulate_subject_occasion_aware_stochastic_with_period(
                 model,
@@ -2017,7 +2059,88 @@ pub fn simulate_population_occasion_aware_stochastic_replicates(
         failures,
         simulation_failure,
         model_events: Vec::new(),
+        segmentations: Vec::new(),
     })
+}
+
+/// A simulation of a plan with an inferred occasion process (issue #293,
+/// `docs/segmented-iov.md`): each replicate's subject draws its segmentation from its own prior
+/// over the segmentations `support` admits on its design (a count, then a cut set uniformly among
+/// those with that count, by inverse CDF on the subject's `segmentation` stream), then its effects
+/// and residuals exactly as an observed-rule simulation does under that segmentation's schedule.
+/// The drawn segmentations are the report's `segmentations`, in replicate then subject order.
+pub fn simulate_population_segmented_stochastic(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    support: &crate::segmentation::SegmentationSupport,
+    config: &SimulationConfig,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+) -> Result<SimulationReport> {
+    let process = model
+        .occasion_block
+        .as_ref()
+        .and_then(|block| block.inferred())
+        .ok_or_else(|| {
+            MantraError::Validation(
+                "a segmented simulation needs a plan with an inferred_occasion block (issue #293)"
+                    .into(),
+            )
+        })?;
+    let probabilities = process.count_law.probabilities().to_vec();
+    let mut by_subject = BTreeMap::new();
+    for subject in &population.subjects {
+        let found = crate::segmentation::enumerate_segmentations(subject, process, support)?;
+        let prior = crate::segmentation::SegmentationPrior::new(
+            &subject.subject.0,
+            &probabilities,
+            &found.admissible_by_count,
+            process.inadmissible_count,
+        )?;
+        by_subject.insert(subject.subject.clone(), (found, prior));
+    }
+    let draw = |replicate: usize, subject: &SubjectEvents| {
+        let (found, prior) = &by_subject[&subject.subject];
+        let mut rng = KeyedRng::new(
+            config.seed,
+            config.run_id.as_deref(),
+            replicate,
+            &subject.subject.0,
+            "segmentation",
+        );
+        crate::segmentation::draw_segmentation(found, prior, rng.sample_uniform())
+    };
+    let segmenter = |replicate: usize, subject: &SubjectEvents| {
+        crate::occasions::SubjectOccasionSchedule::from_cuts(
+            subject,
+            &draw(replicate, subject).cuts,
+        )
+    };
+    let mut report = simulate_occasion_population(
+        std::slice::from_ref(model),
+        population,
+        config,
+        policy,
+        model_hash,
+        0..config.replicates.max(1),
+        Some(&segmenter),
+    )?;
+    let mut ordered: Vec<_> = population.subjects.iter().collect();
+    ordered.sort_by(|left, right| left.subject.cmp(&right.subject));
+    let mut drawn = Vec::new();
+    for replicate in 0..config.replicates.max(1) {
+        for subject in &ordered {
+            let segmentation = draw(replicate, subject);
+            drawn.push(crate::segmentation::SimulatedSegmentation {
+                replicate,
+                subject: subject.subject.0.clone(),
+                count: segmentation.count(),
+                cuts: segmentation.source_rows.clone(),
+            });
+        }
+    }
+    report.segmentations = drawn;
+    Ok(report)
 }
 
 /// Occasion-aware counterpart of [`simulate_population_stochastic`]: broadcasts `model` (which

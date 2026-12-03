@@ -416,6 +416,40 @@
       ],
       "type": "object"
     },
+    "SimulatedSegmentation": {
+      "description": "One simulated subject's drawn segmentation (issue #293): the truth a calibration study scores\nthe analysis against.",
+      "properties": {
+        "count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cuts": {
+          "description": "The cut records' source rows.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "replicate",
+        "subject",
+        "count",
+        "cuts"
+      ],
+      "type": "object"
+    },
     "SimulationErrorKind": {
       "enum": [
         "eta_sampling_failed",
@@ -561,6 +595,13 @@
         },
         "schema_version": {
           "type": "string"
+        },
+        "segmentations": {
+          "description": "The segmentation each subject drew in a simulation of an inferred occasion process (issue\n#293), by replicate and subject: the truth an analysis of the data is scored against.",
+          "items": {
+            "$ref": "#/$defs/SimulatedSegmentation"
+          },
+          "type": "array"
         },
         "simulation_failure": {
           "type": [

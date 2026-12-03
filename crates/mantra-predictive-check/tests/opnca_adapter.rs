@@ -499,6 +499,7 @@ fn opnca_s_metrics_join_mantra_s_in_one_check() {
         failures: Vec::new(),
         simulation_failure: None,
         model_events: Vec::new(),
+        segmentations: Vec::new(),
     };
     // opnca's Cmax is reported as 2 for each of the three instances.
     let canned = results(json!([

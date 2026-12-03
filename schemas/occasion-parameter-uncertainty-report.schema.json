@@ -94,6 +94,11 @@
           "const": "group_chain_unit",
           "description": "One top-level unit of a group chain, `[hub; eta..]`.",
           "type": "string"
+        },
+        {
+          "const": "subject_segmentation",
+          "description": "One segmentation's term of one subject's segmented marginal (issue #293): its own\n`[eta; kappa_0; ...]` latent vector, mode and Hessian.",
+          "type": "string"
         }
       ]
     },

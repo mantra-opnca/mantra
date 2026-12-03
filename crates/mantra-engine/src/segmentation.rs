@@ -464,6 +464,40 @@ impl SegmentationPrior {
     }
 }
 
+/// The segmentation a uniform `u` in `[0, 1)` draws from a subject's prior: each admissible
+/// segmentation weighted by its prior probability, in canonical order, by inverse CDF
+/// (`simulate::inverse_cdf_index`).
+pub fn draw_segmentation<'a>(
+    found: &'a SubjectSegmentations,
+    prior: &SegmentationPrior,
+    u: f64,
+) -> &'a Segmentation {
+    let weights: Vec<f64> = found
+        .segmentations
+        .iter()
+        .map(|segmentation| {
+            let log_weight = prior.log_weight_by_count[segmentation.count()];
+            if log_weight == f64::NEG_INFINITY {
+                0.0
+            } else {
+                mantra_types::math::exp(log_weight)
+            }
+        })
+        .collect();
+    &found.segmentations[crate::simulate::inverse_cdf_index(&weights, u)]
+}
+
+/// One simulated subject's drawn segmentation (issue #293): the truth a calibration study scores
+/// the analysis against.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SimulatedSegmentation {
+    pub replicate: usize,
+    pub subject: String,
+    pub count: usize,
+    /// The cut records' source rows.
+    pub cuts: Vec<usize>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

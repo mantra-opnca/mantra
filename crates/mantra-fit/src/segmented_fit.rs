@@ -307,6 +307,30 @@ fn finish(
 ) -> Result<SegmentedFitResult> {
     let report = segmentation_report(&problem.model, population, &config.request, policy, 5)?;
     let mut boundary_diagnostics = Vec::new();
+    // Every contributing Laplace block audited at the estimate (issue #271): each evaluated
+    // segmentation of each subject, its conditional Hessian recomputed at its own mode.
+    let objective_name = match profile {
+        None => SEGMENTED_IOV_MIXTURE_LAPLACE_NAME,
+        Some(_) => SEGMENTED_IOV_PROFILE_MAP_NAME,
+    };
+    let at_estimate = population_segmented_closure(
+        &problem.model,
+        population,
+        &config.request.support,
+        policy,
+        SegmentedDerivatives::Value,
+        Some(&problem.cache),
+    )?;
+    let curvatures =
+        segmentation_block_curvatures(&problem.model, population, &at_estimate, policy);
+    let conditional_hessian_audit = crate::conditional_hessian_audit::attach(
+        crate::conditional_hessian_audit::audit_blocks(
+            &curvatures,
+            &crate::conditional_hessian_audit::AuditContext::segmented(objective_name, 0),
+            config.fit.conditional_hessian_flag_below()?,
+        ),
+        &mut boundary_diagnostics,
+    );
     let unconverged: usize = report.subjects.iter().map(|s| s.unconverged.len()).sum();
     if unconverged > 0 {
         boundary_diagnostics.push(format!(
@@ -331,15 +355,9 @@ fn finish(
             at_cap.join(", ")
         ));
     }
-    let (objective_name, treatment) = match profile {
-        None => (
-            SEGMENTED_IOV_MIXTURE_LAPLACE_NAME,
-            SegmentationTreatment::MarginalizedByExactEnumeration,
-        ),
-        Some(_) => (
-            SEGMENTED_IOV_PROFILE_MAP_NAME,
-            SegmentationTreatment::SelectedAtEstimate,
-        ),
+    let treatment = match profile {
+        None => SegmentationTreatment::MarginalizedByExactEnumeration,
+        Some(_) => SegmentationTreatment::SelectedAtEstimate,
     };
     Ok(SegmentedFitResult {
         optimizer: crate::OptimizerKind::Rtr
@@ -369,10 +387,62 @@ fn finish(
         uncertainty: None,
         uncertainty_unavailable: None,
         objective_decomposition: None,
-        conditional_hessian_audit: None,
+        conditional_hessian_audit,
         population_prior: None,
         global_search: None,
     })
+}
+
+/// Each evaluated segmentation's Laplace block, its `[eta; kappa_0; ...]` Hessian recomputed at its
+/// reported mode under its schedule, named by subject and segmentation with its posterior.
+fn segmentation_block_curvatures(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    evaluation: &SegmentedPopulationClosure,
+    policy: &RuntimePolicy,
+) -> Vec<mantra_engine::prior_whitened_curvature::BlockCurvature> {
+    use mantra_engine::prior_whitened_curvature::{
+        occasion_latent_labels, occasion_mode_curvature, BlockClass, BlockCurvature,
+    };
+    let mut blocks = Vec::new();
+    for (subject, events) in evaluation.subjects.iter().zip(&population.subjects) {
+        for configuration in &subject.configurations {
+            let Some(mode) = &configuration.mode else {
+                continue;
+            };
+            let recomputed = mantra_engine::occasions::SubjectOccasionSchedule::from_cuts(
+                events,
+                &configuration.cuts,
+            )
+            .and_then(|schedule| {
+                let labels = occasion_latent_labels(model, schedule.group_count(), 0, None);
+                occasion_mode_curvature(
+                    model,
+                    events,
+                    &schedule,
+                    None,
+                    mode,
+                    policy.generic_ode_solver,
+                )
+                .map(|curvature| (labels, curvature))
+            });
+            let (coordinate_labels, outcome) = match recomputed {
+                Ok((labels, curvature)) => (labels, Ok(curvature)),
+                Err(error) => (Vec::new(), Err(error.to_string())),
+            };
+            blocks.push(BlockCurvature {
+                block: subject.subject.0.clone(),
+                class: Some(BlockClass {
+                    class: configuration.fingerprint.clone(),
+                    posterior_probability: Some(configuration.posterior),
+                }),
+                reported_log_determinant: None,
+                coordinate_labels,
+                outcome,
+            });
+        }
+    }
+    blocks
 }
 
 /// The segmented objective as a trust-region problem.

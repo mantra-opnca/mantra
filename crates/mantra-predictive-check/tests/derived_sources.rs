@@ -148,6 +148,7 @@ fn simulation(hash: &str) -> SimulationReport {
         }],
         simulation_failure: None,
         model_events: Vec::new(),
+        segmentations: Vec::new(),
     }
 }
 

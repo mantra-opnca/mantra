@@ -60,6 +60,9 @@ pub enum BlockKind {
     GroupWithOccasions,
     /// One top-level unit of a group chain, `[hub; eta..]`.
     GroupChainUnit,
+    /// One segmentation's term of one subject's segmented marginal (issue #293): its own
+    /// `[eta; kappa_0; ...]` latent vector, mode and Hessian.
+    SubjectSegmentation,
 }
 
 impl BlockKind {
@@ -73,6 +76,8 @@ impl BlockKind {
             (Self::Group | Self::GroupWithOccasions, false) => "groups",
             (Self::GroupChainUnit, true) => "group-chain unit",
             (Self::GroupChainUnit, false) => "group-chain units",
+            (Self::SubjectSegmentation, true) => "subject-segmentation term",
+            (Self::SubjectSegmentation, false) => "subject-segmentation terms",
         }
     }
 }

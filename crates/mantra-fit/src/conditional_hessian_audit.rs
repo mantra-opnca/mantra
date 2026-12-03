@@ -209,6 +209,20 @@ impl AuditContext {
         }
     }
 
+    /// The context of a segmented occasion fit (issue #293): its own objective, every block one
+    /// segmentation's term of a subject's marginal, with no quadrature alternative.
+    pub(crate) fn segmented(objective: &str, blocks_without_evaluation: usize) -> Self {
+        Self {
+            objective: objective.to_string(),
+            nodes_per_dimension: None,
+            block_kind: BlockKind::SubjectSegmentation,
+            blocks_without_evaluation,
+            remedy: Remedy::NoQuadratureObjective {
+                fitter: "the segmented occasion fit",
+            },
+        }
+    }
+
     /// The context of a structured fitter: `LaplaceContinuous`, with no quadrature alternative.
     pub(crate) fn structured(
         block_kind: BlockKind,
