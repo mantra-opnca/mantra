@@ -766,6 +766,46 @@ fn a_request_the_structured_fitters_would_not_read_is_refused() {
         error.to_string().contains("an occasion metric density"),
         "{error}"
     );
+    // Issue #293: the exact log-determinant treatment is the occasion fitter's, and takes no
+    // difference step.
+    let exact = any_fit::LatentStructureSettings {
+        occasion_logdet: Some(any_fit::OccasionLogdet::Exact),
+        ..Default::default()
+    };
+    let error = resolve(&group, &policy, &config, &exact);
+    assert!(
+        error
+            .to_string()
+            .contains("an occasion log-determinant treatment"),
+        "{error}"
+    );
+    let occasion = load_model_package(include_bytes!(
+        "../../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+    ))
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let error = resolve(
+        &occasion,
+        &policy,
+        &config,
+        &any_fit::LatentStructureSettings {
+            logdet_step: Some(1e-3),
+            ..exact
+        },
+    );
+    assert!(
+        error.to_string().contains("beside the exact treatment"),
+        "{error}"
+    );
+    let resolved =
+        AnyFitConfig::resolve(OptimizerKind::Rtr, &occasion, &policy, &config, &exact).unwrap();
+    assert!(matches!(
+        resolved,
+        AnyFitConfig::Occasion { ref config, .. }
+            if config.logdet_gradient == mantra_information::LogdetGradientCandidate::Exact
+    ));
     let error = resolve(
         &group,
         &policy,

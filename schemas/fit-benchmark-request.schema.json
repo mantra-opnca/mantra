@@ -149,6 +149,17 @@
           ],
           "description": "The occasion fitter's inner treatment of each subject's mode search; default\n[`OccasionInnerTreatment::WarmStartWithPredictor`]."
         },
+        "occasion_logdet": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OccasionLogdet"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the occasion fitter obtains the Laplace log-determinant's gradient and curvature\n(issue #293, gate G1); default [`OccasionLogdet::LinearizedFiniteDifference`]."
+        },
         "occasion_metric": {
           "anyOf": [
             {
@@ -203,6 +214,21 @@
             "inexact_inner"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "OccasionLogdet": {
+      "description": "The occasion fitter's log-determinant treatment (issue #293). Opt-in at gate G1: the default\nstays the finite difference along the mode's linearized path with a secant curvature.",
+      "oneOf": [
+        {
+          "const": "linearized_finite_difference",
+          "description": "`LinearizedModeCentralFiniteDifference` for the gradient, a symmetric-rank-one secant for\nthe curvature (issue #257).",
+          "type": "string"
+        },
+        {
+          "const": "exact",
+          "description": "The exact gradient and Hessian (`LogdetGradientCandidate::Exact`,\n`validation/occasion_exact_closure`): for few occasions; refused by name where the exact\nclosure does not cover the plan.",
+          "type": "string"
         }
       ]
     },

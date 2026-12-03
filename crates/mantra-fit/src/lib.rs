@@ -91,7 +91,7 @@ mod uncertainty_pipeline;
 
 pub use any_fit::{
     estimate_uncertainty_for, fit_any, fit_resolved, record_uncertainty_for, AnyFitConfig,
-    AnyFitResult, AnyUncertaintyRequest, LatentStructure, LatentStructureSettings,
+    AnyFitResult, AnyUncertaintyRequest, LatentStructure, LatentStructureSettings, OccasionLogdet,
 };
 pub use bfgs::{fit_bfgs, fit_lbfgs};
 pub use catalog::{

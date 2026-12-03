@@ -1873,6 +1873,14 @@ enum Command {
         /// single-level plan.
         #[arg(long)]
         logdet_finite_difference_step: Option<f64>,
+        /// Issue #293 (gate G1): how the occasion-level fit takes the Laplace log-determinant's
+        /// gradient and curvature: `linearized-finite-difference` (the default: a central
+        /// difference along the mode's linearized path and a secant curvature) or `exact` (the
+        /// exact gradient and Hessian from a fourth-order pass, for few occasions per subject;
+        /// refused by name where it does not cover the plan). Refused for a plan without an
+        /// occasion-level block. See `validation/occasion_exact_closure/README.md`.
+        #[arg(long, value_parser = ["linearized-finite-difference", "exact"])]
+        occasion_logdet: Option<String>,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -2626,6 +2634,7 @@ pub(crate) struct FitFlags<'a> {
     inexact_inner_max_iterations: Option<usize>,
     occasion_metric: Option<&'a str>,
     logdet_finite_difference_step: Option<f64>,
+    occasion_logdet: Option<&'a str>,
 }
 
 impl<'a> FitFlags<'a> {
@@ -2647,6 +2656,7 @@ impl<'a> FitFlags<'a> {
             inexact_inner_max_iterations,
             occasion_metric,
             logdet_finite_difference_step,
+            occasion_logdet,
             ..
         } = command
         else {
@@ -2668,6 +2678,7 @@ impl<'a> FitFlags<'a> {
             inexact_inner_max_iterations: *inexact_inner_max_iterations,
             occasion_metric: occasion_metric.as_deref(),
             logdet_finite_difference_step: *logdet_finite_difference_step,
+            occasion_logdet: occasion_logdet.as_deref(),
         })
     }
 
@@ -2690,7 +2701,8 @@ impl<'a> FitFlags<'a> {
                 && self.inner_treatment.is_none()
                 && self.inexact_inner_max_iterations.is_none()
                 && self.occasion_metric.is_none()
-                && self.logdet_finite_difference_step.is_none(),
+                && self.logdet_finite_difference_step.is_none()
+                && self.occasion_logdet.is_none(),
         )
     }
 
@@ -2741,6 +2753,10 @@ impl<'a> FitFlags<'a> {
                 _ => fit::occasion_fit::OccasionMetricDensity::BlockDiagonal,
             }),
             logdet_step: self.logdet_finite_difference_step,
+            occasion_logdet: self.occasion_logdet.map(|name| match name {
+                "exact" => fit::OccasionLogdet::Exact,
+                _ => fit::OccasionLogdet::LinearizedFiniteDifference,
+            }),
         };
         Ok((config, optimizer, latent))
     }
@@ -8158,6 +8174,7 @@ fn run(
             inexact_inner_max_iterations,
             occasion_metric,
             logdet_finite_difference_step,
+            occasion_logdet,
             output,
             bundle,
             overwrite,
@@ -8181,6 +8198,7 @@ fn run(
                 inexact_inner_max_iterations,
                 occasion_metric: occasion_metric.as_deref(),
                 logdet_finite_difference_step,
+                occasion_logdet: occasion_logdet.as_deref(),
             };
             let flag_config_is_default = flags.is_default()?
                 && fisher_rao_request.is_none()

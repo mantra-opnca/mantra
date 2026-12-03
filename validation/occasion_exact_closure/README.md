@@ -152,9 +152,16 @@ The exact closure is refused by name on:
 On `generic_ode` it is also refused for a switch, event or processed value the model places, a dose
 deferred to a model-sourced instant, and transit dosing.
 
-## Gate G1
+## Gate G1 (decided 2026-12-02)
 
-Whether `Exact` becomes the occasion fitter's default is gate G1 of issue #293. Until the owner
-decides it, the default is unchanged.
+Gate G1 of issue #293 asked whether `Exact` becomes the occasion fitter's default. The owner decided
+it is **opt-in**:
+
+- `mantra fit --occasion-logdet exact` (`LatentStructureSettings::occasion_logdet`) selects it.
+- The default stays the linearized-mode finite difference with the secant curvature, so every
+  existing occasion fit is byte-identical.
+- Issue #293's segmented objective always uses the exact closure.
+
+The default is to be revisited once the segmented study's evidence covers more fixtures.
 
 <!-- evidence-tier: full -->

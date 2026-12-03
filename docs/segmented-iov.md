@@ -257,8 +257,14 @@ tau_k = a + k delta + y_k
 
 - **RQ1 (gate G1).** The exact occasion closure against the finite-difference log-determinant
   gradient and the SR1 curvature: accuracy against finite-difference oracles to small `Pi` pivots,
-  fit trajectories, and cost by `K`. Gate G1 decides whether it becomes the ordinary occasion
-  fitter's default.
+  fit trajectories, and cost by `K`. **Answered** (`validation/occasion_exact_closure`):
+  - the exact gradient is good to about `1e-10` where the finite difference is good to `1e-7`;
+  - the exact Hessian holds to a `Pi` pivot of `1e-9`, where the held-factor conditional Hessian
+    fails from `1e-5`;
+  - the exact pass is cheaper up to about seven occasions.
+
+  **Gate G1 (closed 2026-12-02):** opt-in (`mantra fit --occasion-logdet exact`); the ordinary
+  occasion default is unchanged.
 - **RQ2.** How many configurations realistic designs admit, and the cost by `K`: what cap a user
   should expect to declare.
 - **RQ3 (gate G2).** Calibration by simulation and estimation:

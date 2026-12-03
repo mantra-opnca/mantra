@@ -59,6 +59,34 @@ pub struct LatentStructureSettings {
     /// (`LinearizedModeCentralFiniteDifference`, issue #257).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub logdet_step: Option<f64>,
+    /// How the occasion fitter obtains the Laplace log-determinant's gradient and curvature
+    /// (issue #293, gate G1); default [`OccasionLogdet::LinearizedFiniteDifference`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occasion_logdet: Option<OccasionLogdet>,
+}
+
+/// The occasion fitter's log-determinant treatment (issue #293). Opt-in at gate G1: the default
+/// stays the finite difference along the mode's linearized path with a secant curvature.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OccasionLogdet {
+    /// `LinearizedModeCentralFiniteDifference` for the gradient, a symmetric-rank-one secant for
+    /// the curvature (issue #257).
+    LinearizedFiniteDifference,
+    /// The exact gradient and Hessian (`LogdetGradientCandidate::Exact`,
+    /// `validation/occasion_exact_closure`): for few occasions; refused by name where the exact
+    /// closure does not cover the plan.
+    Exact,
+}
+
+impl OccasionLogdet {
+    /// The name a command line uses.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::LinearizedFiniteDifference => "linearized-finite-difference",
+            Self::Exact => "exact",
+        }
+    }
 }
 
 impl LatentStructureSettings {
@@ -170,10 +198,16 @@ impl AnyFitConfig {
                     inner: settings
                         .occasion_inner
                         .unwrap_or(OccasionInnerTreatment::WarmStartWithPredictor),
-                    logdet_gradient:
-                        mantra_information::LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
-                            step: logdet_step,
-                        },
+                    logdet_gradient: match settings.occasion_logdet {
+                        Some(OccasionLogdet::Exact) => {
+                            mantra_information::LogdetGradientCandidate::Exact
+                        }
+                        Some(OccasionLogdet::LinearizedFiniteDifference) | None => {
+                            mantra_information::LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+                                step: logdet_step,
+                            }
+                        }
+                    },
                     metric_density: settings.occasion_metric.unwrap_or_default(),
                 },
             },
@@ -312,6 +346,9 @@ fn settings_named(settings: &LatentStructureSettings) -> Vec<&'static str> {
     if settings.logdet_step.is_some() {
         named.push("a log-determinant finite-difference step");
     }
+    if settings.occasion_logdet.is_some() {
+        named.push("an occasion log-determinant treatment");
+    }
     named
 }
 
@@ -359,6 +396,18 @@ fn validate_structured_request(
         Some(stepper) => crate::structured_line_search::needs_expected_metric(stepper),
         None => false,
     };
+    if settings.occasion_logdet.is_some() && structure != LatentStructure::Occasion {
+        return refuse(
+            "an occasion log-determinant treatment",
+            "only the occasion fitter's closure has the exact candidate (issue #293)",
+        );
+    }
+    if settings.occasion_logdet == Some(OccasionLogdet::Exact) && settings.logdet_step.is_some() {
+        return refuse(
+            "a log-determinant finite-difference step beside the exact treatment",
+            "the exact log-determinant takes no difference (issue #293)",
+        );
+    }
     if settings.occasion_metric.is_some()
         && (structure != LatentStructure::Occasion || !steps_in_expected_metric)
     {
