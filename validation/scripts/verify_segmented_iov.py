@@ -102,6 +102,32 @@ def main():
             if key in case["worst"]:
                 check(case["worst"][key] < 1e-13, f"{case['case']}: {key} is {case['worst'][key]}")
 
+    # Section 5, on demand: MANTRA against segmented.lme, as the prose states it.
+    lme_path = layer / "reports/segmented_lme.json"
+    if args.mode == "full" and lme_path.exists():
+        lme = json.loads(lme_path.read_text())
+        truth = lme["truth"]
+        for dgp, result in lme["dgps"].items():
+            for method in ("mantra", "segmented_lme"):
+                r = result[method]
+                check(r["converged"] == r["fits"], f"{dgp}/{method}: {r['converged']} converged")
+                check(abs(r["slope_error"]) <= 0.03, f"{dgp}/{method}: slope off by {r['slope_error']}")
+                check(abs(r["sigma_error"]) <= 0.01, f"{dgp}/{method}: sigma off by {r['sigma_error']}")
+                for key in ("slope_variance_error", "difference_variance_error",
+                            "slope_difference_covariance_error"):
+                    exempt = (dgp, method, key) == ("segmented_iov", "segmented_lme",
+                                                    "difference_variance_error")
+                    check(exempt or abs(r[key]) <= 0.03, f"{dgp}/{method}: {key} {r[key]}")
+        own, other = lme["dgps"]["segmented_iov"], lme["dgps"]["random_changepoint"]
+        check(round(own["mantra"]["kink_rmse"], 1) == 2.5 and
+              round(own["segmented_lme"]["kink_rmse"], 1) == 3.3,
+              f"uniform law RMSE {own['mantra']['kink_rmse']}, {own['segmented_lme']['kink_rmse']}")
+        check(round(other["mantra"]["kink_rmse"], 1) == 1.5 and
+              round(other["segmented_lme"]["kink_rmse"], 1) == 1.4,
+              f"normal law RMSE {other['mantra']['kink_rmse']}, {other['segmented_lme']['kink_rmse']}")
+        check(round(own["segmented_lme"]["difference_variance_mean"], 3) == 0.156,
+              "the quoted change variance")
+
     scenarios = calibration["scenarios"]
     for name, scenario in scenarios.items():
         for arm, row in scenario["summary"]["arms"].items():

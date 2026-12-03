@@ -301,8 +301,27 @@ MANTRA's posterior mean kink time or Muggeo's `psi + g`, scored against the trut
 fits of one special case. It claims no equivalence and nothing about PK models.
 
 <!-- segmented_lme:start -->
-Not yet run at this revision: `just segmented-iov-segmented-lme` writes it.
+| Data from | Fitted by | Converged | Slope | Slope variance | Change variance | Covariance | Mean change | Sigma | Changepoint RMSE (h) | Within 1 h |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| segmented IOV (uniform cut on the grid) | MANTRA | 10 / 10 | 1.001 | 0.137 | 0.198 | -0.099 | +0.000 | 0.298 | 2.51 | 0.52 |
+| segmented IOV (uniform cut on the grid) | segmented.lme | 10 / 10 | 0.979 | 0.134 | 0.156 | -0.078 | +0.031 | 0.303 | 3.33 | 0.43 |
+| random changepoint (normal psi) | MANTRA | 10 / 10 | 1.000 | 0.127 | 0.199 | -0.100 | +0.000 | 0.298 | 1.53 | 0.63 |
+| random changepoint (normal psi) | segmented.lme | 10 / 10 | 0.991 | 0.123 | 0.178 | -0.088 | +0.017 | 0.300 | 1.43 | 0.64 |
+| truth |  |  | 1.000 | 0.130 | 0.180 | -0.090 | +0.000 | 0.300 |  |  |
 <!-- segmented_lme:end -->
+
+All 40 fits converged. Both methods recover the slope within 0.03 and the residual standard
+deviation within 0.01, under both laws. The variance components are within 0.03 of the truth, except
+`segmented.lme`'s change variance on the uniform law (0.156 against 0.180). Each method locates the
+change best on its own law:
+
+- **MANTRA's law** (uniform on the record grid): MANTRA's changepoint RMSE is 2.5 h, `segmented.lme`'s
+  3.3 h. A change near either end of the window, which the uniform law allows, is far from where a
+  normal law centred mid-window looks for it.
+- **Muggeo's law** (normal): the two are within 0.1 h, at 1.5 and 1.4 h.
+
+A change between records is placed only on the record grid, by construction of Stage 1's support.
+Stage 3's continuous times are the answer to that.
 
 ## What is not claimed
 

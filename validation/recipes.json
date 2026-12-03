@@ -1754,6 +1754,13 @@
    ],
    "seconds": 1059.7
   },
+  "segmented-iov-segmented-lme": {
+   "head": "f48b350f6886275dac7784e22752bb0feb2fe5da",
+   "reports": [
+    "validation/segmented_iov/reports/segmented_lme.json"
+   ],
+   "seconds": 82.7
+  },
   "sir-full": {
    "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
    "reports": [
