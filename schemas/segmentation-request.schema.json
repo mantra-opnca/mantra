@@ -1,0 +1,198 @@
+{
+  "$defs": {
+    "CandidateRecordKind": {
+      "description": "A record kind a candidate may lie before.",
+      "oneOf": [
+        {
+          "const": "dose",
+          "description": "A dose record.",
+          "type": "string"
+        },
+        {
+          "const": "observation",
+          "description": "An observation-class record (observed, censored, aggregate, missing or excluded).",
+          "type": "string"
+        }
+      ]
+    },
+    "CandidateRule": {
+      "description": "Where cuts may fall.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A candidate before every record of one of the declared kinds, other than a subject's\nfirst record.",
+          "properties": {
+            "kind": {
+              "const": "before_records",
+              "type": "string"
+            },
+            "kinds": {
+              "items": {
+                "$ref": "#/$defs/CandidateRecordKind"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "kinds"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Per subject, the source rows of the records a candidate lies before.",
+          "properties": {
+            "kind": {
+              "const": "explicit",
+              "type": "string"
+            },
+            "subjects": {
+              "additionalProperties": {
+                "items": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "subjects"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CutWindow": {
+      "additionalProperties": false,
+      "description": "A closed interval of record times.",
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "SegmentationAnalysis": {
+      "description": "Which analysis runs over the segmentations.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`SegmentedIovMixtureLaplace`: the exact sum over the admissible segmentations.",
+          "properties": {
+            "kind": {
+              "const": "mixture",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`SegmentedIovProfileMap`: the best segmentation per subject, a comparator.",
+          "properties": {
+            "kind": {
+              "const": "profile_map",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SegmentationSupport": {
+      "additionalProperties": false,
+      "description": "The candidate cuts and the admissibility controls.",
+      "properties": {
+        "candidates": {
+          "$ref": "#/$defs/CandidateRule"
+        },
+        "max_configurations": {
+          "description": "The most configurations, `sum_{k=0..Kmax} C(M, k)` over a subject's `M` candidates, a\nsubject may have before the analysis is refused for it.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min_cut_separation": {
+          "description": "The least time, in the events' unit, between two cuts of one segmentation.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "min_included_observations_per_segment": {
+          "description": "The fewest included observations (observed, censored or aggregate records) a segment may\nhold; zero admits a segment that only carries state over.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min_records_per_segment": {
+          "description": "The fewest records a segment may hold.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "window": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CutWindow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The times a cut's record may lie at, both ends included."
+        }
+      },
+      "required": [
+        "candidates",
+        "min_records_per_segment",
+        "min_included_observations_per_segment",
+        "max_configurations"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.segmentation-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The analysis request of a segmented occasion analysis (issue #293): where cuts may fall, which\nsegmentations are admissible, and which analysis runs. Nothing in it is defaulted.",
+  "properties": {
+    "analysis": {
+      "$ref": "#/$defs/SegmentationAnalysis"
+    },
+    "schema_version": {
+      "const": "mantra.segmentation-request/v1alpha1"
+    },
+    "support": {
+      "$ref": "#/$defs/SegmentationSupport"
+    }
+  },
+  "required": [
+    "schema_version",
+    "support",
+    "analysis"
+  ],
+  "title": "MANTRA segmentation request: candidate cuts, admissibility and analysis of an inferred occasion process (issue #293)",
+  "type": "object"
+}

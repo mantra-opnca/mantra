@@ -317,6 +317,15 @@ parity_cases <- function() {
     case("inspect-occasions", "inspect-occasions",
       function(out) mantra::mantra_inspect_occasions(iov_model, iov_events),
       function(out) c("inspect-occasions", iov_model, iov_events)),
+    case("inspect-segmentation", "inspect-segmentation",
+      function(out) mantra::mantra_inspect_segmentation(
+        "fixtures/one_compartment_oral_segmented_iov.model.json", iov_events,
+        segmentation_request = "fixtures/one_compartment_oral_segmented_iov.segmentation-request.json",
+        top = 3),
+      function(out) c("inspect-segmentation",
+        "fixtures/one_compartment_oral_segmented_iov.model.json", iov_events,
+        "--segmentation-request",
+        "fixtures/one_compartment_oral_segmented_iov.segmentation-request.json", "--top", "3")),
     case("model-events", "model-events",
       function(out) mantra::mantra_model_events(
         "validation/model_events/fixtures/rescue.model.json",

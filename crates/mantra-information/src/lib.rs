@@ -73,6 +73,7 @@ pub use occasion_population_closure::{
 mod occasion_exact_closure;
 pub use occasion_exact_closure::subject_occasion_exact_laplace_closure;
 
+pub mod segmentation_report;
 pub mod segmented_mixture_closure;
 
 mod group_population_closure;

@@ -166,6 +166,9 @@ impl Command {
             Command::LowerModel { output, .. } => ("lower-model", output.is_none()),
             Command::Units { .. } => ("units", true),
             Command::InspectOccasions { output, .. } => ("inspect-occasions", output.is_none()),
+            Command::InspectSegmentation { output, .. } => {
+                ("inspect-segmentation", output.is_none())
+            }
             Command::ModelEvents { output, .. } => ("model-events", output.is_none()),
             Command::Simulate { output, .. } => ("simulate", output.is_none()),
             Command::Metrics { output, .. } => ("metrics", output.is_none()),
@@ -990,6 +993,26 @@ enum Command {
     InspectOccasions {
         model: PathBuf,
         events: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// A segmented occasion analysis at the model's parameters (issue #293,
+    /// `docs/segmented-iov.md`): for a model with an `inferred_occasion` block and a
+    /// `mantra.segmentation-request/v1alpha1`, each subject's candidate cuts (echoed with their
+    /// provenance; `boundary_support = compiled_record_cuts`), configurations by count, prior and
+    /// posterior of the count, cut inclusion probabilities, the top segmentations with cumulative
+    /// mass, entropy, the best segmentation with its ties and its gap to the mixture, and each
+    /// declared series event's cut mass (descriptive). The request's `analysis` names the
+    /// objective (`SegmentedIovMixtureLaplace` or the comparator `SegmentedIovProfileMap`); both
+    /// numbers are reported. A subject past the request's configuration cap is refused by name.
+    InspectSegmentation {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        segmentation_request: PathBuf,
+        /// How many segmentations of largest posterior each subject lists.
+        #[arg(long, default_value_t = 5)]
+        top: usize,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -3397,6 +3420,21 @@ PFIM; issue #49)",
             )?,
         ),
         (
+            "segmentation-request.schema.json",
+            contract_schema::<engine::segmentation::SegmentationRequest>(
+                engine::segmentation::SEGMENTATION_REQUEST_SCHEMA,
+                "MANTRA segmentation request: candidate cuts, admissibility and analysis of an \
+                 inferred occasion process (issue #293)",
+            )?,
+        ),
+        (
+            "segmentation-report.schema.json",
+            contract_schema::<information::segmentation_report::SegmentationReport>(
+                information::segmentation_report::SEGMENTATION_REPORT_SCHEMA,
+                "MANTRA segmentation report of an inferred occasion process (issue #293)",
+            )?,
+        ),
+        (
             "diagnostics-report.schema.json",
             contract_schema::<engine::PopulationDiagnostics>(
                 engine::DIAGNOSTICS_REPORT_SCHEMA,
@@ -3958,7 +3996,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 104] = [
+        let cases: [(&str, &[&str]); 105] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4113,6 +4151,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "occasion-schedule-report.schema.json",
                 &["validation/iov/reports/formulation_occasion_schedule.json"],
+            ),
+            (
+                "segmentation-request.schema.json",
+                &["fixtures/one_compartment_oral_segmented_iov.segmentation-request.json"],
             ),
             (
                 "parameter-uncertainty-request.schema.json",
@@ -5580,6 +5622,34 @@ fn run(
             let report = engine::occasions::build_occasion_schedule_report(
                 &package.scientific_model,
                 &population,
+            )
+            .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::InspectSegmentation {
+            model: source,
+            events,
+            segmentation_request,
+            top,
+            output,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let plan = ctx.compile_checked(&package, &population)?;
+            let request = engine::segmentation::SegmentationRequest::from_slice(
+                &std::fs::read(&segmentation_request).with_context(|| {
+                    format!(
+                        "read segmentation request {}",
+                        segmentation_request.display()
+                    )
+                })?,
+            )
+            .map_err(anyhow::Error::msg)?;
+            let report = information::segmentation_report::segmentation_report(
+                &plan,
+                &population,
+                &request,
+                &model::RuntimePolicy::default(),
+                top,
             )
             .map_err(anyhow::Error::msg)?;
             ctx.write_json(&report, output.as_deref())?;

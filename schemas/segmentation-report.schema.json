@@ -1,0 +1,481 @@
+{
+  "$defs": {
+    "CandidateCut": {
+      "description": "One candidate cut, echoed with its provenance.",
+      "properties": {
+        "index": {
+          "description": "The index, in the subject's compiled events, of the record the cut lies before.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "order": {
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "index",
+        "time",
+        "source_row"
+      ],
+      "type": "object"
+    },
+    "CutInclusion": {
+      "properties": {
+        "posterior": {
+          "format": "double",
+          "type": "number"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "source_row",
+        "time",
+        "posterior"
+      ],
+      "type": "object"
+    },
+    "InadmissibleCount": {
+      "description": "What a count of positive declared mass with no admissible cut set does for a subject.",
+      "oneOf": [
+        {
+          "const": "renormalize",
+          "description": "The count law is conditioned on the counts that have an admissible cut set: the effective\nprior of `K` then depends on the subject's design.",
+          "type": "string"
+        },
+        {
+          "const": "error",
+          "description": "Such a subject is refused, naming the subject and the count.",
+          "type": "string"
+        }
+      ]
+    },
+    "MapSegmentation": {
+      "properties": {
+        "count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cuts": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "posterior": {
+          "format": "double",
+          "type": "number"
+        },
+        "tie_resolution": {
+          "description": "The resolution ties were read at.",
+          "format": "double",
+          "type": "number"
+        },
+        "ties": {
+          "description": "Other segmentations within the resolution of the MAP's `ln p(S) - nll_S`.",
+          "items": {
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "cuts",
+        "count",
+        "posterior",
+        "ties",
+        "tie_resolution"
+      ],
+      "type": "object"
+    },
+    "OccasionInformativeness": {
+      "description": "What the timeline alone says about whether a group's effects can reach the likelihood.",
+      "oneOf": [
+        {
+          "const": "structurally_non_informative",
+          "description": "No included (observed or censored) observation is ordered at or after the group's first\nrecord, so its effects cannot affect any likelihood term.",
+          "type": "string"
+        },
+        {
+          "const": "carry_over_only",
+          "description": "The group contains no included observation, but later observations exist; its effects\ncan reach the likelihood only through carried-over state or doses.",
+          "type": "string"
+        },
+        {
+          "const": "directly_observed",
+          "description": "The group contains at least one included observation.",
+          "type": "string"
+        }
+      ]
+    },
+    "RankedSegmentation": {
+      "properties": {
+        "count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cumulative": {
+          "format": "double",
+          "type": "number"
+        },
+        "cuts": {
+          "description": "The cut records' source rows.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "laplace_nll": {
+          "format": "double",
+          "type": "number"
+        },
+        "log_prior": {
+          "format": "double",
+          "type": "number"
+        },
+        "posterior": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "cuts",
+        "count",
+        "log_prior",
+        "laplace_nll",
+        "posterior",
+        "cumulative"
+      ],
+      "type": "object"
+    },
+    "SegmentSummary": {
+      "properties": {
+        "doses": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "included_observations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "informativeness": {
+          "$ref": "#/$defs/OccasionInformativeness"
+        },
+        "records": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "segment": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start_time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "segment",
+        "start_time",
+        "records",
+        "doses",
+        "included_observations",
+        "informativeness"
+      ],
+      "type": "object"
+    },
+    "SegmentationAnalysis": {
+      "description": "Which analysis runs over the segmentations.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`SegmentedIovMixtureLaplace`: the exact sum over the admissible segmentations.",
+          "properties": {
+            "kind": {
+              "const": "mixture",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`SegmentedIovProfileMap`: the best segmentation per subject, a comparator.",
+          "properties": {
+            "kind": {
+              "const": "profile_map",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SeriesEventMass": {
+      "properties": {
+        "cut_at_first_candidate_after": {
+          "description": "`None` where no candidate lies at or after the event.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "series": {
+          "type": "string"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "source_row",
+        "time",
+        "series"
+      ],
+      "type": "object"
+    },
+    "SubjectSegmentationReport": {
+      "properties": {
+        "admissible_by_count": {
+          "description": "`N_k`.",
+          "items": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/CandidateCut"
+          },
+          "type": "array"
+        },
+        "entropy": {
+          "description": "`-sum_S P(S|y) ln P(S|y)`.",
+          "format": "double",
+          "type": "number"
+        },
+        "enumerated_by_count": {
+          "description": "`C(M, k)`, `k = 0..Kmax`.",
+          "items": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "inclusion": {
+          "description": "Each candidate's posterior inclusion probability, in candidate order.",
+          "items": {
+            "$ref": "#/$defs/CutInclusion"
+          },
+          "type": "array"
+        },
+        "map": {
+          "$ref": "#/$defs/MapSegmentation",
+          "description": "The segmentation of largest `ln p(S) - nll_S`, and those within the evaluation's\nresolution of it."
+        },
+        "map_schedule": {
+          "description": "The segments of the MAP segmentation.",
+          "items": {
+            "$ref": "#/$defs/SegmentSummary"
+          },
+          "type": "array"
+        },
+        "mixture_nll": {
+          "format": "double",
+          "type": "number"
+        },
+        "posterior_by_count": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "prior_by_count": {
+          "description": "The prior of `K` this subject's segmentations carry (renormalized over its admissible\ncounts where the model says so).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "profile_gap": {
+          "description": "`profile_nll - mixture_nll`: what the profile leaves out of the sum (never negative).",
+          "format": "double",
+          "type": "number"
+        },
+        "profile_nll": {
+          "format": "double",
+          "type": "number"
+        },
+        "series_events": {
+          "description": "Each declared series event, with the posterior probability of a cut at the first candidate\nat or after it. Descriptive: an inferred change is never read as caused by the series.",
+          "items": {
+            "$ref": "#/$defs/SeriesEventMass"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "top": {
+          "description": "The segmentations of largest posterior, in decreasing order, with cumulative mass.",
+          "items": {
+            "$ref": "#/$defs/RankedSegmentation"
+          },
+          "type": "array"
+        },
+        "unconverged": {
+          "description": "Segmentations whose mode search did not converge, by fingerprint.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "candidates",
+        "enumerated_by_count",
+        "admissible_by_count",
+        "prior_by_count",
+        "posterior_by_count",
+        "inclusion",
+        "top",
+        "entropy",
+        "map",
+        "mixture_nll",
+        "profile_nll",
+        "profile_gap",
+        "map_schedule",
+        "series_events",
+        "unconverged"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.segmentation-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "analysis": {
+      "$ref": "#/$defs/SegmentationAnalysis",
+      "description": "The analysis the request names, and its objective's name."
+    },
+    "boundary_support": {
+      "description": "`compiled_record_cuts`.",
+      "type": "string"
+    },
+    "count_law_fitted": {
+      "type": "boolean"
+    },
+    "count_probabilities": {
+      "description": "The count law's probabilities at the plan's parameters.",
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": "array"
+    },
+    "inadmissible_count": {
+      "$ref": "#/$defs/InadmissibleCount"
+    },
+    "max_breakpoints": {
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "mixture_objective": {
+      "description": "`sum_i -ln sum_S p(S) Laplace_S`.",
+      "format": "double",
+      "type": "number"
+    },
+    "model_id": {
+      "type": "string"
+    },
+    "objective": {
+      "type": "string"
+    },
+    "profile_objective": {
+      "description": "`sum_i -max_S [ln p(S) - nll_S]`.",
+      "format": "double",
+      "type": "number"
+    },
+    "schema_version": {
+      "const": "mantra.segmentation-report/v1alpha1"
+    },
+    "subjects": {
+      "items": {
+        "$ref": "#/$defs/SubjectSegmentationReport"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "model_id",
+    "analysis",
+    "objective",
+    "boundary_support",
+    "max_breakpoints",
+    "count_probabilities",
+    "count_law_fitted",
+    "inadmissible_count",
+    "mixture_objective",
+    "profile_objective",
+    "subjects"
+  ],
+  "title": "MANTRA segmentation report of an inferred occasion process (issue #293)",
+  "type": "object"
+}

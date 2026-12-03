@@ -8246,7 +8246,7 @@ fn conditional_objective_rounding_floor(objective: f64) -> f64 {
 /// [`conditional_objective_rounding_floor`]. `TrustRegion` takes the rounding floor alone: at
 /// the solver floor a failed step costs it one solve, not a line search of them (issue #253).
 /// The population line searches keep [`population_objective_noise_floor`].
-fn conditional_objective_resolution(
+pub fn conditional_objective_resolution(
     model: &ExecutableModelPlan,
     policy: &RuntimePolicy,
     objective: f64,
