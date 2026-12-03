@@ -19,6 +19,9 @@ Three scenarios (`SCENARIOS`): `base`, `no_change` and `strong`. Each replicate 
 - `true_cuts`: the occasion model told the true cuts (a series-change rule on a series written at
   each cut), the comparator that knows what the segmented fit infers;
 - `no_iov`: the model without the occasion block;
+- `smooth_trend`: no occasion block, but a log clearance that moves linearly in time, `ETA_CL +
+  (TREND + ETA_TREND) t / 72 h` (a `generic_ode` reading the time clock, `TAU = 72 h` held), the
+  smooth time-varying comparator: a different scientific question, fitted to the same data;
 - full tier only, sensitivity: `kmax_3_fitted_law` (a third breakpoint the data never had) and
   `wide_support_fixed_law` (every record a candidate, not only the doses).
 
@@ -105,6 +108,58 @@ def segmented_level(count, fitted):
         "inadmissible_count": "error"}}
 
 
+def smooth_model(values):
+    """The smooth comparator: `CL_i(t) = CL exp(ETA_CL + (TREND + ETA_TREND) t / TAU)`, the
+    one-compartment IV kinetics as a `generic_ode` (closed forms do not read a clock)."""
+    time = {"op": "time", "unit": {"symbol": "h"}}
+    exponent = {"op": "add", "args": [
+        {"op": "random_effect", "id": "ETA_CL"},
+        {"op": "multiply", "args": [
+            {"op": "add", "args": [{"op": "fixed", "id": "TREND"},
+                                   {"op": "random_effect", "id": "ETA_TREND"}]},
+            {"op": "divide", "numerator": time, "denominator": {"op": "fixed", "id": "TAU"}}]}]}
+    concentration = {"op": "divide", "numerator": {"op": "state", "id": "A"},
+                     "denominator": {"op": "individual", "id": "V_i"}}
+    return {
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "segmented-iov-calibration-smooth-trend",
+            "parameters": [
+                {"id": "CL", "value": values["CL"], "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                {"id": "V", "value": values["V"], "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                {"id": "TREND", "value": 0.0, "unit": {"symbol": "1"}, "domain": "real", "role": "structural"},
+                {"id": "TAU", "value": 72.0, "unit": {"symbol": "h"}, "domain": "positive", "role": "structural"},
+                {"id": "SIGMA_ADD", "value": values["SIGMA_ADD"], "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"},
+            ],
+            "random_effects": [{"id": "IIV", "effects": ["ETA_CL", "ETA_TREND"],
+                                "covariance": [[values["omega2"], 0.0], [0.0, values["pi2"]]]}],
+            "individual_parameters": [
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                    {"op": "fixed", "id": "CL"}, {"op": "exp", "arg": exponent}]}},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}},
+            ],
+            "components": [{"kind": "generic_ode", "id": "PK", "compartments": ["A"],
+                            "derivatives": [{"op": "negate", "arg": {"op": "multiply", "args": [
+                                {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"},
+                                 "denominator": {"op": "individual", "id": "V_i"}},
+                                {"op": "state", "id": "A"}]}}],
+                            "dosing": {"mode": "routes", "iv": {"compartment": "A"}}}],
+            "endpoints": [{"id": "DV", "component": "PK", "prediction": {"output": {"id": "CONC"}},
+                           "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}],
+            "interface": {"inputs": [], "outputs": [
+                {"id": "CONC", "unit": {"symbol": "mg/L"}, "expression": concentration}]},
+        },
+        "data_bindings": [],
+        "capability_requirements": [],
+        "extensions": {},
+    }
+
+
+# The trend's time scale is held: it only scales `TREND` and `ETA_TREND`.
+HOLD_TAU = {"schema_version": "mantra.held-parameter-request/v1alpha1",
+            "held": [{"kind": "parameter", "id": "TAU"}]}
+
+
 TRUE_CUTS_LEVEL = {"occasion": {"trigger": {"kind": "series_change", "series": "segment"},
                                 "sharing": {"mode": "independent"},
                                 "before_first_boundary": "join_first"}}
@@ -167,8 +222,9 @@ def simulate(truth_values, seed, subjects):
     return plain, series, truth
 
 
-def fit(root, directory, name, package, events, request=None):
-    paths = {key: directory / f"{name}.{key}.json" for key in ("model", "events", "request", "fit")}
+def fit(root, directory, name, package, events, request=None, held=None):
+    paths = {key: directory / f"{name}.{key}.json"
+             for key in ("model", "events", "request", "held", "fit")}
     paths["model"].write_bytes(json.dumps(package).encode())
     paths["events"].write_bytes(json.dumps(events).encode())
     command = [str(root / "target/release/mantra"), "fit", str(paths["model"]), str(paths["events"]),
@@ -176,6 +232,9 @@ def fit(root, directory, name, package, events, request=None):
     if request is not None:
         paths["request"].write_bytes(json.dumps(request).encode())
         command += ["--segmentation-request", str(paths["request"])]
+    if held is not None:
+        paths["held"].write_bytes(json.dumps(held).encode())
+        command += ["--held-request", str(paths["held"])]
     completed = subprocess.run(command, capture_output=True, text=True, cwd=root)
     paths["stderr"] = completed.stderr
     if completed.returncode != 0:
@@ -192,6 +251,9 @@ def estimates(result):
     out = {"objective": result["objective"], "converged": result["converged"],
            "CL": values["CL"], "V": values["V"], "SIGMA_ADD": values["SIGMA_ADD"],
            "omega2": blocks["IIV"]["covariance"][0][0]}
+    if "ETA_TREND" in blocks["IIV"]["effects"]:
+        out["TREND"] = values["TREND"]
+        out["trend_variance"] = blocks["IIV"]["covariance"][1][1]
     if "IOV" in blocks:
         out["pi2"] = blocks["IOV"]["covariance"][0][0]
         level = blocks["IOV"]["level"]
@@ -236,6 +298,8 @@ def run_arms(root, directory, name, truth_values, sensitivity, plain, series):
     arms["true_cuts"] = estimates(fit(root, directory, f"{name}-true", model(START, TRUE_CUTS_LEVEL),
                                       series))
     arms["no_iov"] = estimates(fit(root, directory, f"{name}-none", model(START, None), plain))
+    arms["smooth_trend"] = estimates(fit(root, directory, f"{name}-smooth", smooth_model(START), plain,
+                                         held=HOLD_TAU))
     if sensitivity:
         # Kmax above the truth's: a third breakpoint the data never had, its weight fitted.
         arms["kmax_3_fitted_law"] = estimates(fit(
@@ -362,6 +426,9 @@ def summarize(truth_values, replicates):
             if values:
                 row[f"{key}_relative_bias"] = float(np.mean(
                     [(v - truth_values[key]) / truth_values[key] for v in values]))
+        trends = [f["trend_variance"] for f in fits if "trend_variance" in f]
+        if trends:
+            row["trend_variance_mean"] = float(np.mean(trends))
         counts = [f["count"] for f in fits if f.get("count")]
         if counts:
             row["count_mean"] = [float(np.mean([c[k] for c in counts])) for k in range(len(counts[0]))]

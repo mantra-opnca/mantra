@@ -112,6 +112,21 @@ This cohort doesn't exercise a `MonteCarloScore`-tagged likelihood (no closed-fo
 
 ---
 
+## 4b. Segmented IOV at 300 subjects (issue #293)
+
+A separate cohort, since the chronic cohort's 181 doses per subject would admit tens of thousands of
+segmentations each. It has 300 subjects of the segmented IOV calibration study's base design: four
+IV doses 24 h apart, each sampled at 1, 6 and 20 h, and clearance changing at up to two of the later
+doses under `p(K) = (0.5, 0.3, 0.2)`. It was simulated by that study's own numpy model
+(`validation/scripts/generate_segmented_iov_cohort.py`, fixtures
+`validation/large_scale/fixtures/segmented_iov_cohort.*`). The fit starts from the calibration
+study's start with the count law fixed at the truth's. Its thread scaling is
+`validation/parallel/README.md` section 6b.
+
+<!-- segmented-iov:start -->
+Not yet run at this revision: `just segmented-iov-scaling` writes it.
+<!-- segmented-iov:end -->
+
 ## 5. Reproducibility
 
 ```bash

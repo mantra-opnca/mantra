@@ -71,6 +71,11 @@ fn plan_with(max_breakpoints: u32, law: serde_json::Value) -> ExecutableModelPla
 /// Ten subjects, IV doses at 0 and 24 h, four samples after each. Clearance differs between
 /// subjects and, for every other subject, changes at the second dose.
 fn population() -> SegmentedPopulation {
+    population_with_shift(0.6)
+}
+
+/// [`population`] with every other subject's log clearance shifted by `shift` at the second dose.
+fn population_with_shift(change: f64) -> SegmentedPopulation {
     let mut records = Vec::new();
     let eta = [-0.2, 0.1, 0.25, -0.1, 0.0, 0.15, -0.25, 0.05, 0.2, -0.05];
     let noise = [0.06, -0.04, 0.02, -0.07, 0.05, -0.01, 0.03, -0.05];
@@ -92,7 +97,7 @@ fn population() -> SegmentedPopulation {
         let mut last = 0.0;
         for dose in [0.0, 24.0] {
             let shift = if subject % 2 == 0 && dose > 0.0 {
-                0.6
+                change
             } else {
                 0.0
             };
@@ -190,6 +195,14 @@ fn the_mixture_fit_reaches_a_minimum_with_a_qualified_uncertainty() {
     let changed: f64 = posterior_k1.iter().step_by(2).sum::<f64>() / 5.0;
     let unchanged: f64 = posterior_k1.iter().skip(1).step_by(2).sum::<f64>() / 5.0;
     assert!(changed > unchanged, "{posterior_k1:?}");
+    // Pi is informed here: no block is named as collapsed.
+    assert!(
+        !fit.boundary_diagnostics
+            .iter()
+            .any(|d| d.contains("negligible information")),
+        "{:?}",
+        fit.boundary_diagnostics
+    );
     // The uncertainty: the inverse of the objective's observed Hessian, qualified at a minimum.
     let package = mantra_model::ModelPackage {
         scientific_model: fit.model.clone(),
@@ -421,4 +434,35 @@ fn a_fitted_count_law_converges_on_a_face_with_its_kkt_condition() {
             assert_eq!(subject.posterior_by_count[held.count], 0.0);
         }
     }
+}
+
+/// Issue #293 (#278's rule): with no change in any subject, Pi goes to zero, and the fit names its
+/// coordinate as uninformed by the objective's empirical information in chart units, whatever the
+/// number it stopped at.
+#[test]
+fn a_collapsing_pi_is_named_by_the_objectives_empirical_information() {
+    let initial = plan(json!({"kind": "fixed", "probabilities": [0.5, 0.5]}));
+    let population = population_with_shift(0.0);
+    let config = config(SegmentationAnalysis::Mixture);
+    let fit = fit_segmented(&initial, &population, &policy(), &config).unwrap();
+    let pi = fit
+        .model
+        .random_effects
+        .iter()
+        .find(|b| b.id.0 == "IOV")
+        .unwrap()
+        .covariance[0][0];
+    assert!(pi < 1e-3, "Pi {pi}");
+    let named: Vec<&String> = fit
+        .boundary_diagnostics
+        .iter()
+        .filter(|d| d.contains("negligible information"))
+        .collect();
+    assert_eq!(named.len(), 1, "{:?}", fit.boundary_diagnostics);
+    assert!(
+        named[0].contains("the Pi block (pi_log_cholesky_0_0)"),
+        "{}",
+        named[0]
+    );
+    assert!(named[0].contains("SegmentedIovMixtureLaplace"));
 }

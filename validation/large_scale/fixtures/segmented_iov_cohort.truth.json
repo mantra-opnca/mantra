@@ -1,0 +1,1863 @@
+{
+  "schema": "mantra.validation.segmented-iov-cohort-truth/v1",
+  "issue": 293,
+  "seed": 20261205,
+  "subjects": 300,
+  "values": {
+    "CL": 4.0,
+    "V": 20.0,
+    "SIGMA_ADD": 0.2,
+    "omega2": 0.09,
+    "pi2": 0.09,
+    "count": [
+      0.5,
+      0.3,
+      0.2
+    ]
+  },
+  "start": {
+    "CL": 3.0,
+    "V": 25.0,
+    "SIGMA_ADD": 0.3,
+    "omega2": 0.05,
+    "pi2": 0.05
+  },
+  "segmentations": [
+    {
+      "subject": "s000",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s001",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s002",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s003",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s004",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s005",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s006",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s007",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s008",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s009",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s010",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s011",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s012",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s013",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s014",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s015",
+      "count": 2,
+      "cuts": [
+        4,
+        8
+      ]
+    },
+    {
+      "subject": "s016",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s017",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s018",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s019",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s020",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s021",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s022",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s023",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s024",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s025",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s026",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s027",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s028",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s029",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s030",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s031",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s032",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s033",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s034",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s035",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s036",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s037",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s038",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s039",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s040",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s041",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s042",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s043",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s044",
+      "count": 2,
+      "cuts": [
+        4,
+        8
+      ]
+    },
+    {
+      "subject": "s045",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s046",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s047",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s048",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s049",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s050",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s051",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s052",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s053",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s054",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s055",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s056",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s057",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s058",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s059",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s060",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s061",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s062",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s063",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s064",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s065",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s066",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s067",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s068",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s069",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s070",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s071",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s072",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s073",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s074",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s075",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s076",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s077",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s078",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s079",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s080",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s081",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s082",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s083",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s084",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s085",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s086",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s087",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s088",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s089",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s090",
+      "count": 2,
+      "cuts": [
+        4,
+        8
+      ]
+    },
+    {
+      "subject": "s091",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s092",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s093",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s094",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s095",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s096",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s097",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s098",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s099",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s100",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s101",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s102",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s103",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s104",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s105",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s106",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s107",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s108",
+      "count": 2,
+      "cuts": [
+        4,
+        8
+      ]
+    },
+    {
+      "subject": "s109",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s110",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s111",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s112",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s113",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s114",
+      "count": 2,
+      "cuts": [
+        4,
+        8
+      ]
+    },
+    {
+      "subject": "s115",
+      "count": 2,
+      "cuts": [
+        4,
+        8
+      ]
+    },
+    {
+      "subject": "s116",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s117",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s118",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s119",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s120",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s121",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s122",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s123",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s124",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s125",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s126",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s127",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s128",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s129",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s130",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s131",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s132",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s133",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s134",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s135",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s136",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s137",
+      "count": 2,
+      "cuts": [
+        4,
+        8
+      ]
+    },
+    {
+      "subject": "s138",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s139",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s140",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s141",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s142",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s143",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s144",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s145",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s146",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s147",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s148",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s149",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s150",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s151",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s152",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s153",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s154",
+      "count": 2,
+      "cuts": [
+        4,
+        8
+      ]
+    },
+    {
+      "subject": "s155",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s156",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s157",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s158",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s159",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s160",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s161",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s162",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s163",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s164",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s165",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s166",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s167",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s168",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s169",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s170",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s171",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s172",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s173",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s174",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s175",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s176",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s177",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s178",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s179",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s180",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s181",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s182",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s183",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s184",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s185",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s186",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s187",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s188",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s189",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s190",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s191",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s192",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s193",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s194",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s195",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s196",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s197",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s198",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s199",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s200",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s201",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s202",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s203",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s204",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s205",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s206",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s207",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s208",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s209",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s210",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s211",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s212",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s213",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s214",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s215",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s216",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s217",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s218",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s219",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s220",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s221",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s222",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s223",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s224",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s225",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s226",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s227",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s228",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s229",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s230",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s231",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s232",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s233",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s234",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s235",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s236",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s237",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s238",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s239",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s240",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s241",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s242",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s243",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s244",
+      "count": 2,
+      "cuts": [
+        4,
+        8
+      ]
+    },
+    {
+      "subject": "s245",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s246",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s247",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s248",
+      "count": 2,
+      "cuts": [
+        4,
+        8
+      ]
+    },
+    {
+      "subject": "s249",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s250",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s251",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s252",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s253",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s254",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s255",
+      "count": 2,
+      "cuts": [
+        4,
+        8
+      ]
+    },
+    {
+      "subject": "s256",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s257",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s258",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s259",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s260",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s261",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s262",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s263",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s264",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s265",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s266",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s267",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s268",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s269",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s270",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s271",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s272",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s273",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s274",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s275",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s276",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s277",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s278",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s279",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s280",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s281",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s282",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s283",
+      "count": 1,
+      "cuts": [
+        8
+      ]
+    },
+    {
+      "subject": "s284",
+      "count": 2,
+      "cuts": [
+        4,
+        8
+      ]
+    },
+    {
+      "subject": "s285",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s286",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s287",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s288",
+      "count": 1,
+      "cuts": [
+        4
+      ]
+    },
+    {
+      "subject": "s289",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s290",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s291",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s292",
+      "count": 2,
+      "cuts": [
+        8,
+        12
+      ]
+    },
+    {
+      "subject": "s293",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s294",
+      "count": 2,
+      "cuts": [
+        4,
+        8
+      ]
+    },
+    {
+      "subject": "s295",
+      "count": 0,
+      "cuts": []
+    },
+    {
+      "subject": "s296",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s297",
+      "count": 1,
+      "cuts": [
+        12
+      ]
+    },
+    {
+      "subject": "s298",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    },
+    {
+      "subject": "s299",
+      "count": 2,
+      "cuts": [
+        4,
+        12
+      ]
+    }
+  ]
+}

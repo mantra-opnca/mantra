@@ -14,7 +14,7 @@ from evidence_tier import add_mode_argument, report_path  # noqa: E402
 
 
 def verify_full(scenarios, check):
-    """The full page's further statements (`README.md`, section 2)."""
+    """The full page's further statements (`README.md`, section 3)."""
     for name in ("base", "strong"):
         arms = scenarios[name]["summary"]["arms"]
         # With the law fixed the segmented fit tracks the fit told the cuts: within 5 points.
@@ -90,6 +90,17 @@ def main():
         check(worst["posterior"] < 1e-7, f"{case['case']}: posterior differs by {worst['posterior']}")
         check(worst["inclusion"] < 1e-7, f"{case['case']}: inclusion differs by {worst['inclusion']}")
         check(worst["laplace"] < 1e-6, f"{case['case']}: a Laplace term differs by {worst['laplace']}")
+
+    # On the linear-Gaussian cases the Laplace terms are exact marginals: MANTRA agrees with the
+    # brute-force enumeration and with the product-partition recursion to rounding, and the two
+    # agree with each other, the recursion's quadrature refined without moving it.
+    exact = json.loads((layer / "reports/exact.json").read_text())
+    for case in exact["cases"]:
+        for key, value in case["worst"].items():
+            check(value < 1e-10, f"{case['case']}: {key} is {value}")
+        for key in ("quadrature_refinement", "product_partition_against_brute_force"):
+            if key in case["worst"]:
+                check(case["worst"][key] < 1e-13, f"{case['case']}: {key} is {case['worst'][key]}")
 
     scenarios = calibration["scenarios"]
     for name, scenario in scenarios.items():

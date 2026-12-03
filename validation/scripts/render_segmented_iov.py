@@ -2,7 +2,8 @@
 """Render the segmented IOV study's tables (issue #293) into its README.
 
 Every table is read from the study's reports: `reports/oracle.json` (the independent oracle, every
-tier) and `reports/calibration[_smoke].json` (simulation and estimation). `--check` writes nothing
+tier), `reports/exact.json` (the linear-Gaussian cases, every tier) and
+`reports/calibration[_smoke].json` (simulation and estimation). `--check` writes nothing
 and fails when the page differs from what the reports render.
 
     python3 validation/scripts/render_segmented_iov.py [ROOT] --mode smoke|full [--check]
@@ -23,7 +24,7 @@ RECIPE = "segmented-iov-full"
 SCENARIOS = [("base", "base"), ("strong", "strong change"), ("no_change", "no change")]
 ARMS = [("true_cuts", "true cuts"), ("segmented_fixed_law", "segmented, law fixed"),
         ("segmented_fitted_law", "segmented, law fitted"), ("profile_map", "profile/MAP"),
-        ("no_iov", "no IOV"), ("kmax_3_fitted_law", "Kmax 3, law fitted"),
+        ("no_iov", "no IOV"), ("smooth_trend", "smooth trend"), ("kmax_3_fitted_law", "Kmax 3, law fitted"),
         ("wide_support_fixed_law", "every record a candidate, law fixed")]
 
 
@@ -51,6 +52,25 @@ def oracle_block(oracle):
         ["Case", "Subjects", "Segmentations", "Mixture term", "Posterior over K", "Cut inclusion",
          "Laplace term per segmentation"],
         ["---", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
+
+
+def exact_block(exact):
+    rows = []
+    for case in exact["cases"]:
+        worst = case["worst"]
+        segmentations = sum(s["segmentations"] for s in case["subjects"])
+        rows.append([case["case"], "brute force", len(case["subjects"]), segmentations,
+                     sci(worst["brute_force_nll"]), sci(worst["brute_force_posterior"]),
+                     sci(worst["brute_force_inclusion"]), sci(worst["brute_force_laplace"])])
+        if "product_partition_nll" in worst:
+            rows.append([case["case"], "product partition", len(case["subjects"]), "–",
+                         sci(worst["product_partition_nll"]),
+                         sci(worst["product_partition_posterior"]),
+                         sci(worst["product_partition_inclusion"]), "–"])
+    return table(
+        ["Case", "Computed by", "Subjects", "Segmentations", "Mixture term", "Posterior over K",
+         "Cut inclusion", "Exact marginal per segmentation"],
+        ["---", "---", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
 
 
 def arms_block(calibration):
@@ -115,11 +135,80 @@ def calibration_block(calibration):
         ["---", "---", "---:", "---:", "---:"], rows)
 
 
-def blocks(oracle, calibration, mode):
+CRITICAL_CARE_ARMS = [("covariate_only", "renal covariate only"),
+                      ("covariate_only_exact_labs", "control: covariate only, error-free labs"),
+                      ("daily_occasions", "daily occasions"),
+                      ("segmented_fixed_law", "segmented, law fixed"),
+                      ("segmented_fitted_law", "segmented, law fitted")]
+
+
+NOT_RUN = "Not yet run at this revision: `just {recipe}` writes it."
+
+
+def critical_care_block(report, recipe):
+    if report is None:
+        return NOT_RUN.format(recipe=recipe)
+    summary = report["summary"]
+    rows = []
+    for arm, label in CRITICAL_CARE_ARMS:
+        row = summary["arms"][arm]
+        rows.append([label, f"{row['converged']} / {row['fits'] + row['failed']}",
+                     pct(row.get("CL_relative_bias")), pct(row.get("THETA_CR_relative_bias")),
+                     pct(row.get("SIGMA_ADD_relative_bias")), pct(row.get("omega2_relative_bias")),
+                     pct(row.get("pi2_relative_bias"))])
+    arms = table(["Arm", "Converged", "CL bias", "Renal exponent bias", "Sigma bias",
+                  "omega^2 bias", "pi^2 bias"],
+                 ["---", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
+    rows = []
+    for key, law in (("detection_fixed_law", "fixed"), ("detection_fitted_law", "fitted")):
+        d = summary[key]
+        rows.append([law, d["changed"], d["unchanged"],
+                     share(d["mean_posterior_change_when_changed"]),
+                     share(d["mean_posterior_change_when_unchanged"]),
+                     share(d["detected_when_changed"]), share(d["detected_when_unchanged"]),
+                     share(d["share_of_cut_mass_at_true_candidates"])])
+    detection = table(["Count law", "Patients changed", "Unchanged", "Posterior on a change, changed",
+                       "Unchanged", "Bayes factor >= 3, changed", "Unchanged",
+                       "Cut mass at the true change's dose"],
+                      ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
+    return (f"{len(report['replicates'])} replicate(s) of {report['patients']} patients.\n\n{arms}\n\n{detection}")
+
+
+def segmented_lme_block(report):
+    if report is None:
+        return NOT_RUN.format(recipe="segmented-iov-segmented-lme")
+    rows = []
+    labels = {"segmented_iov": "segmented IOV (uniform cut on the grid)",
+              "random_changepoint": "random changepoint (normal psi)"}
+    truth = report["truth"]
+    for dgp, label in labels.items():
+        for method, name in (("mantra", "MANTRA"), ("segmented_lme", "segmented.lme")):
+            r = report["dgps"][dgp][method]
+            rows.append([label, name, f"{r['converged']} / {r['fits']}",
+                         f"{r.get('slope_mean', float('nan')):.3f}",
+                         f"{r.get('slope_variance_mean', float('nan')):.3f}",
+                         f"{r.get('difference_variance_mean', float('nan')):.3f}",
+                         f"{r.get('slope_difference_covariance_mean', float('nan')):.3f}",
+                         f"{r.get('slope_difference_mean', float('nan')):+.3f}",
+                         f"{r.get('sigma_mean', float('nan')):.3f}",
+                         f"{r.get('kink_rmse', float('nan')):.2f}",
+                         share(r.get("kink_within_1"))])
+    rows.append(["truth", "", "", f"{truth['R']:.3f}", f"{truth['omega2'] + truth['pi2']:.3f}",
+                 f"{2 * truth['pi2']:.3f}", f"{-truth['pi2']:.3f}", "+0.000",
+                 f"{truth['sigma']:.3f}", "", ""])
+    return table(["Data from", "Fitted by", "Converged", "Slope", "Slope variance",
+                  "Change variance", "Covariance", "Mean change", "Sigma",
+                  "Changepoint RMSE (h)", "Within 1 h"],
+                 ["---", "---", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:",
+                  "---:"], rows)
+
+
+def blocks(oracle, exact, calibration, mode, critical_care, segmented_lme):
     design = calibration["design"]
     figure = asset_name("calibration", "png", mode)
     return {
         "oracle": oracle_block(oracle),
+        "exact": exact_block(exact),
         "design": (f"{design['replicates']} replicates of {design['subjects']} subjects per "
                    f"scenario; a false positive or negative is a Bayes factor for a change at "
                    f"least, or below, "
@@ -128,6 +217,12 @@ def blocks(oracle, calibration, mode):
         "arms": arms_block(calibration),
         "detection": detection_block(calibration),
         "calibration": calibration_block(calibration),
+        "critical_care": critical_care_block(
+            critical_care, "segmented-iov-full" if mode == "full" else "segmented-iov"),
+        "critical_care_figure": (
+            "" if critical_care is None else
+            f"![Critical-care profiles by arm](assets/{asset_name('critical-care', 'png', mode)})"),
+        **({"segmented_lme": segmented_lme_block(segmented_lme)} if mode == "full" else {}),
     }
 
 
@@ -139,8 +234,14 @@ def main():
     args = parser.parse_args()
     layer = Path(args.root) / "validation/segmented_iov"
     oracle = json.loads((layer / "reports/oracle.json").read_text())
+    exact = json.loads((layer / "reports/exact.json").read_text())
     calibration = json.loads(report_path(layer / "reports", "calibration", args.mode).read_text())
-    rendered = blocks(oracle, calibration, args.mode)
+    def optional(path):
+        return json.loads(path.read_text()) if path.exists() else None
+
+    critical_care = optional(report_path(layer / "reports", "critical_care", args.mode))
+    segmented_lme = optional(layer / "reports/segmented_lme.json")
+    rendered = blocks(oracle, exact, calibration, args.mode, critical_care, segmented_lme)
     if args.check:
         check_readme_blocks(layer, args.mode, rendered, TITLE, RECIPE, Path(__file__).name)
         return

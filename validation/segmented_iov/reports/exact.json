@@ -1,0 +1,291 @@
+{
+  "schema": "mantra.validation.segmented-iov-exact/v1",
+  "issue": 293,
+  "count_law": [
+    0.5,
+    0.3,
+    0.2
+  ],
+  "max_breakpoints": 2,
+  "cases": [
+    {
+      "case": "linear_level",
+      "subjects": [
+        {
+          "subject": "s0",
+          "admissible_by_count": [
+            1,
+            7,
+            15
+          ],
+          "mantra_nll": 4.040748010436288,
+          "brute_force_nll": 4.040748010436285,
+          "brute_force": {
+            "nll": 2.6645352591003757e-15,
+            "posterior": 8.881784197001252e-16,
+            "inclusion": 8.326672684688674e-16,
+            "laplace": 7.549516567451064e-15
+          },
+          "segmentations": 23,
+          "product_partition_nll": 4.040748010436286,
+          "product_partition": {
+            "nll": 1.7763568394002505e-15,
+            "posterior": 5.551115123125783e-17,
+            "inclusion": 1.942890293094024e-16
+          },
+          "product_partition_against_brute_force": 8.881784197001252e-16,
+          "quadrature_refinement": 0.0
+        },
+        {
+          "subject": "s1",
+          "admissible_by_count": [
+            1,
+            7,
+            15
+          ],
+          "mantra_nll": 9.295882986223525,
+          "brute_force_nll": 9.295882986223521,
+          "brute_force": {
+            "nll": 3.552713678800501e-15,
+            "posterior": 6.661338147750939e-16,
+            "inclusion": 6.661338147750939e-16,
+            "laplace": 1.4210854715202004e-14
+          },
+          "segmentations": 23,
+          "product_partition_nll": 9.295882986223525,
+          "product_partition": {
+            "nll": 0.0,
+            "posterior": 5.551115123125783e-16,
+            "inclusion": 4.996003610813204e-16
+          },
+          "product_partition_against_brute_force": 3.552713678800501e-15,
+          "quadrature_refinement": 0.0
+        },
+        {
+          "subject": "s2",
+          "admissible_by_count": [
+            1,
+            7,
+            15
+          ],
+          "mantra_nll": 11.747361771000635,
+          "brute_force_nll": 11.74736177100063,
+          "brute_force": {
+            "nll": 5.329070518200751e-15,
+            "posterior": 3.3306690738754696e-16,
+            "inclusion": 3.3306690738754696e-16,
+            "laplace": 8.881784197001252e-15
+          },
+          "segmentations": 23,
+          "product_partition_nll": 11.747361771000634,
+          "product_partition": {
+            "nll": 1.7763568394002505e-15,
+            "posterior": 7.771561172376096e-16,
+            "inclusion": 1.7763568394002505e-15
+          },
+          "product_partition_against_brute_force": 3.552713678800501e-15,
+          "quadrature_refinement": 0.0
+        },
+        {
+          "subject": "s3",
+          "admissible_by_count": [
+            1,
+            7,
+            15
+          ],
+          "mantra_nll": 5.412572877748608,
+          "brute_force_nll": 5.412572877748607,
+          "brute_force": {
+            "nll": 8.881784197001252e-16,
+            "posterior": 1.2212453270876722e-15,
+            "inclusion": 4.440892098500626e-16,
+            "laplace": 7.105427357601002e-15
+          },
+          "segmentations": 23,
+          "product_partition_nll": 5.412572877748606,
+          "product_partition": {
+            "nll": 1.7763568394002505e-15,
+            "posterior": 9.71445146547012e-17,
+            "inclusion": 9.71445146547012e-17
+          },
+          "product_partition_against_brute_force": 8.881784197001252e-16,
+          "quadrature_refinement": 8.881784197001252e-16
+        },
+        {
+          "subject": "s4",
+          "admissible_by_count": [
+            1,
+            7,
+            15
+          ],
+          "mantra_nll": 2.411111549741622,
+          "brute_force_nll": 2.41111154974162,
+          "brute_force": {
+            "nll": 2.220446049250313e-15,
+            "posterior": 7.771561172376096e-16,
+            "inclusion": 1.0061396160665481e-16,
+            "laplace": 5.773159728050814e-15
+          },
+          "segmentations": 23,
+          "product_partition_nll": 2.411111549741621,
+          "product_partition": {
+            "nll": 8.881784197001252e-16,
+            "posterior": 3.3306690738754696e-16,
+            "inclusion": 5.551115123125783e-17
+          },
+          "product_partition_against_brute_force": 1.3322676295501878e-15,
+          "quadrature_refinement": 0.0
+        },
+        {
+          "subject": "s5",
+          "admissible_by_count": [
+            1,
+            7,
+            15
+          ],
+          "mantra_nll": 5.817326190976412,
+          "brute_force_nll": 5.81732619097641,
+          "brute_force": {
+            "nll": 1.7763568394002505e-15,
+            "posterior": 6.661338147750939e-16,
+            "inclusion": 5.828670879282072e-16,
+            "laplace": 5.329070518200751e-15
+          },
+          "segmentations": 23,
+          "product_partition_nll": 5.817326190976411,
+          "product_partition": {
+            "nll": 8.881784197001252e-16,
+            "posterior": 1.6653345369377348e-16,
+            "inclusion": 5.551115123125783e-17
+          },
+          "product_partition_against_brute_force": 8.881784197001252e-16,
+          "quadrature_refinement": 0.0
+        }
+      ],
+      "worst": {
+        "brute_force_nll": 5.329070518200751e-15,
+        "brute_force_posterior": 1.2212453270876722e-15,
+        "brute_force_inclusion": 8.326672684688674e-16,
+        "brute_force_laplace": 1.4210854715202004e-14,
+        "product_partition_nll": 1.7763568394002505e-15,
+        "product_partition_posterior": 7.771561172376096e-16,
+        "product_partition_inclusion": 1.7763568394002505e-15,
+        "product_partition_against_brute_force": 3.552713678800501e-15,
+        "quadrature_refinement": 8.881784197001252e-16
+      }
+    },
+    {
+      "case": "linear_slope",
+      "subjects": [
+        {
+          "subject": "s0",
+          "admissible_by_count": [
+            1,
+            7,
+            15
+          ],
+          "mantra_nll": 6.451666667004145,
+          "brute_force_nll": 6.451666667003762,
+          "brute_force": {
+            "nll": 3.82804898890754e-13,
+            "posterior": 1.2989609388114332e-14,
+            "inclusion": 1.0984269049885143e-14,
+            "laplace": 8.29558643999917e-13
+          },
+          "segmentations": 23
+        },
+        {
+          "subject": "s1",
+          "admissible_by_count": [
+            1,
+            7,
+            15
+          ],
+          "mantra_nll": 7.860602573615265,
+          "brute_force_nll": 7.860602573615175,
+          "brute_force": {
+            "nll": 8.970602038971265e-14,
+            "posterior": 1.6653345369377348e-14,
+            "inclusion": 5.280498260873401e-15,
+            "laplace": 3.716138508025324e-12
+          },
+          "segmentations": 23
+        },
+        {
+          "subject": "s2",
+          "admissible_by_count": [
+            1,
+            7,
+            15
+          ],
+          "mantra_nll": 14.640543091309357,
+          "brute_force_nll": 14.64054309130923,
+          "brute_force": {
+            "nll": 1.2789769243681803e-13,
+            "posterior": 1.1102230246251565e-16,
+            "inclusion": 1.6653345369377348e-15,
+            "laplace": 2.9274360713316128e-12
+          },
+          "segmentations": 23
+        },
+        {
+          "subject": "s3",
+          "admissible_by_count": [
+            1,
+            7,
+            15
+          ],
+          "mantra_nll": 9.980555955587896,
+          "brute_force_nll": 9.980555955587695,
+          "brute_force": {
+            "nll": 2.007283228522283e-13,
+            "posterior": 9.225953334635051e-14,
+            "inclusion": 5.906386491005833e-14,
+            "laplace": 1.7550405573274475e-12
+          },
+          "segmentations": 23
+        },
+        {
+          "subject": "s4",
+          "admissible_by_count": [
+            1,
+            7,
+            15
+          ],
+          "mantra_nll": 4.159517746302682,
+          "brute_force_nll": 4.159517746302953,
+          "brute_force": {
+            "nll": 2.708944180085382e-13,
+            "posterior": 2.808864252301646e-14,
+            "inclusion": 2.400857290751901e-14,
+            "laplace": 8.109068971862143e-13
+          },
+          "segmentations": 23
+        },
+        {
+          "subject": "s5",
+          "admissible_by_count": [
+            1,
+            7,
+            15
+          ],
+          "mantra_nll": 9.665683542092477,
+          "brute_force_nll": 9.665683542092458,
+          "brute_force": {
+            "nll": 1.9539925233402755e-14,
+            "posterior": 3.7636560534792807e-14,
+            "inclusion": 4.565792188770956e-14,
+            "laplace": 3.396394276933279e-12
+          },
+          "segmentations": 23
+        }
+      ],
+      "worst": {
+        "brute_force_nll": 3.82804898890754e-13,
+        "brute_force_posterior": 9.225953334635051e-14,
+        "brute_force_inclusion": 5.906386491005833e-14,
+        "brute_force_laplace": 3.716138508025324e-12
+      }
+    }
+  ]
+}

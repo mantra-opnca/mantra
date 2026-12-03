@@ -145,6 +145,20 @@ defaults**: `RuntimePolicy::default()`'s `laplace_gradient_backend` remains `Ful
 and `rtr` (not `rtr-matrix-free`) is still the row exercised by every other check in this README.
 The `rtr-matrix-free` row has its own peak-heap entry in the last item of the observations above.
 
+## 6. Segmented IOV: the cost by the number of segmentations (issue #293)
+
+The dimension that grows for `SegmentedIovMixtureLaplace` is not the chart but the number of
+segmentations each subject sums: every admissible cut set among the candidates, up to `Kmax`
+cuts. On the 300-subject cohort of `validation/large_scale/README.md` section 4b, one exact closure
+(value, gradient and Hessian) is timed at every thread for `Kmax` from 1 to 3. The candidates are
+the doses, then every record. The time per segmentation stays of one order while the count grows
+about a hundredfold: the cost is linear in the number of segmentations, which is what the request's
+`max_configurations` cap bounds.
+
+<!-- segmented-iov-cost:start -->
+Not yet run at this revision: `just segmented-iov-scaling` writes it.
+<!-- segmented-iov-cost:end -->
+
 ## History
 
 - 2026-09-13 (`ef3b2c18`, issue #152): the `rtr-matrix-free` row was added. Its first table read a

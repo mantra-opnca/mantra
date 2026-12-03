@@ -251,6 +251,21 @@ bit-for-bit, including that a failed trial names the same subject at every threa
 
 ---
 
+## 6b. Segmented IOV (issue #293)
+
+`SegmentedIovMixtureLaplace` sums every admissible segmentation of every subject: the occasion
+Laplace term of each, with its exact log-determinant, gradient and Hessian, then a log-sum-exp
+within the subject. Subjects run in parallel on the subject axis. A subject's segmentations are a
+left fold inside it, so the sum's order never depends on the thread count. The cohort is the one
+in `validation/large_scale/README.md` section 6. The closure timed is one exact evaluation (value,
+gradient and Hessian), the trust region's per-iteration work. Every number is compared with the
+one-thread result. `just segmented-iov-scaling` (on demand,
+`crates/mantra-fit/examples/segmented_iov_scaling.rs`) writes this section.
+
+<!-- segmented-iov:start -->
+Not yet run at this revision: `just segmented-iov-scaling` writes it.
+<!-- segmented-iov:end -->
+
 ## 7. Reproducibility
 
 To re-run the parallel scaling sweep and regenerate all visual assets (`just validation-large-scale` runs steps 1 and 2):

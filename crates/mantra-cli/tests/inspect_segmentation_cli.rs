@@ -103,3 +103,138 @@ fn a_subject_past_the_cap_and_a_model_without_the_block_are_refused() {
     assert!(stderr.contains("inferred_occasion"), "{stderr}");
     let _ = std::fs::remove_dir_all(&directory);
 }
+
+/// A segmented fit whose clearance reads a time-varying covariate: the fit and its uncertainty
+/// report bind the covariate to the population's series alike (issue #293; the report once
+/// recompiled the fitted package without the binding and lost its uncertainty).
+#[test]
+fn a_segmented_fit_reading_a_series_covariate_reports_its_uncertainty() {
+    let dir = std::env::temp_dir().join(format!("mantra-segmented-series-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let model = serde_json::json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "segmented-series-covariate",
+            "parameters": [
+                {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                {"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                {"id": "THETA", "value": 0.5, "unit": {"symbol": "1"}, "domain": "real", "role": "structural"},
+                {"id": "SIGMA_ADD", "value": 0.3, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
+            ],
+            "random_effects": [
+                {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]},
+                {"id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[0.09]], "level": {"inferred_occasion": {
+                    "max_breakpoints": 1,
+                    "count_law": {"kind": "fixed", "probabilities": [0.5, 0.5]},
+                    "location_law": {"kind": "uniform_over_admissible_cut_sets"},
+                    "inadmissible_count": "error"
+                }}}
+            ],
+            "individual_parameters": [
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                    {"op": "fixed", "id": "CL"},
+                    {"op": "pow", "base": {"op": "covariate", "id": "RFN"}, "exponent": {"op": "fixed", "id": "THETA"}},
+                    {"op": "exp", "arg": {"op": "add", "args": [
+                        {"op": "random_effect", "id": "ETA_CL"},
+                        {"op": "random_effect", "id": "KAPPA_CL"}
+                    ]}}
+                ]}},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+            ],
+            "components": [{"kind": "one_compartment_linear", "id": "PK", "clearance": "CL_i",
+                            "volume": "V_i", "routes": {"iv": {}}}],
+            "endpoints": [{"id": "DV", "component": "PK", "prediction": "central_concentration",
+                           "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}]
+        },
+        "data_bindings": [],
+        "capability_requirements": [],
+        "extensions": {}
+    });
+    let mut records = Vec::new();
+    let mut row = 0;
+    let noise = [0.21, -0.13, 0.05, -0.27, 0.18, -0.04, 0.11, -0.2, 0.08];
+    for subject in 0..8 {
+        let id = format!("s{subject}");
+        let eta: f64 = [-0.2, 0.1, 0.25, -0.1, 0.0, 0.15, -0.25, 0.05][subject];
+        let renal: [f64; 2] = [1.0, 0.7 + 0.1 * subject as f64];
+        let shift = if subject % 2 == 0 { 0.5 } else { 0.0 };
+        let mut amount: f64 = 0.0;
+        let mut last = 0.0;
+        for (d, dose) in [0.0, 24.0].into_iter().enumerate() {
+            let k = 4.0
+                * mantra_types::math::powf(renal[d], 0.5)
+                * mantra_types::math::exp(eta + if d == 1 { shift } else { 0.0 })
+                / 20.0;
+            records.push(
+                serde_json::json!({"subject": id, "time": dose, "order": -1, "source_row": row,
+                "kind": "series_event", "series": "RFN", "value": renal[d]}),
+            );
+            row += 1;
+            let previous =
+                4.0 * mantra_types::math::powf(renal[0], 0.5) * mantra_types::math::exp(eta) / 20.0;
+            amount = amount * mantra_types::math::exp(-(dose - last) * previous) + 100.0;
+            last = dose;
+            records.push(
+                serde_json::json!({"subject": id, "time": dose, "order": 0, "source_row": row,
+                "kind": "dose", "administration": "iv", "amount": 100.0}),
+            );
+            row += 1;
+            for dt in [1.0, 4.0, 12.0] {
+                let value =
+                    amount / 20.0 * mantra_types::math::exp(-k * dt) + noise[row % noise.len()];
+                records.push(
+                    serde_json::json!({"subject": id, "time": dose + dt, "order": 1,
+                    "source_row": row, "kind": "observation", "value": value}),
+                );
+                row += 1;
+            }
+        }
+    }
+    let events = serde_json::json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "series": [{"id": "RFN", "value": {"type": "numeric", "unit": "1", "lower": 0.0},
+                    "missingness": {"policy": "forbidden"}}],
+        "records": records
+    });
+    let request = serde_json::json!({
+        "schema_version": "mantra.segmentation-request/v1alpha1",
+        "support": {"candidates": {"kind": "before_records", "kinds": ["dose"]},
+                    "min_records_per_segment": 2, "min_included_observations_per_segment": 1,
+                    "max_configurations": 10},
+        "analysis": {"kind": "mixture"}
+    });
+    let path = |name: &str| dir.join(name).to_str().unwrap().to_string();
+    for (name, document) in [
+        ("model.json", &model),
+        ("events.json", &events),
+        ("request.json", &request),
+    ] {
+        std::fs::write(dir.join(name), serde_json::to_vec(document).unwrap()).unwrap();
+    }
+    let output = run(&[
+        "fit",
+        &path("model.json"),
+        &path("events.json"),
+        "--segmentation-request",
+        &path("request.json"),
+        "--output",
+        &path("fit.json"),
+    ]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert!(!stderr.contains("uncertainty is unavailable"), "{stderr}");
+    let fit: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("fit.json")).unwrap()).unwrap();
+    assert!(
+        fit["uncertainty_unavailable"].is_null(),
+        "{}",
+        fit["uncertainty_unavailable"]
+    );
+    assert!(fit["uncertainty"]["coordinates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c == "THETA"));
+    std::fs::remove_dir_all(&dir).ok();
+}

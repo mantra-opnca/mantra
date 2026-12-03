@@ -551,20 +551,47 @@ occasion-exact-closure:
 # and simulation-estimation in three scenarios, every arm counted. Seconds with the release build.
 segmented-iov:
     python3 validation/scripts/segmented_iov_oracle.py .
+    python3 validation/scripts/segmented_iov_exact.py .
     python3 validation/scripts/segmented_iov_calibration.py . --mode smoke
+    python3 validation/scripts/segmented_iov_critical_care.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_segmented_iov.py . --mode smoke
     python3 validation/scripts/render_segmented_iov.py . --mode smoke
     python3 validation/scripts/verify_segmented_iov.py . --mode smoke
 
 # On demand (issue #293): the full calibration grid, 100 replicates of 40 subjects per scenario
-# and the Kmax and candidate-support sensitivity arms. Writes reports/calibration.json and README.md.
+# and the Kmax and candidate-support sensitivity arms, and the critical-care example's 20
+# replicates of 30 patients. Writes reports/calibration.json, reports/critical_care.json and
+# README.md.
 segmented-iov-full:
     cargo build --release -p mantra-cli
     python3 validation/scripts/segmented_iov_oracle.py .
+    python3 validation/scripts/segmented_iov_exact.py .
     python3 validation/scripts/segmented_iov_calibration.py . --mode full
+    python3 validation/scripts/segmented_iov_critical_care.py . --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_segmented_iov.py . --mode full
     python3 validation/scripts/render_segmented_iov.py . --mode full
     python3 validation/scripts/verify_segmented_iov.py . --mode full
+
+# On demand (issue #293): segmented IOV against Muggeo et al.'s segmented mixed model (CRAN `segmented`'s
+# `segmented.lme`) on one change in the slope of a piecewise-linear trajectory, data from each method's
+# changepoint law. Writes validation/segmented_iov/reports/segmented_lme.json and README.md section 5.
+# Needs R with `segmented` in MANTRA_SEGMENTED_LIB (default ~/.mantra-envs/segmented/R-lib; install with
+# `install.packages("segmented", lib = LIB)`).
+segmented-iov-segmented-lme:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/segmented_iov_segmented_lme.py .
+    python3 validation/scripts/render_segmented_iov.py . --mode full
+
+# On demand (issue #293): `SegmentedIovMixtureLaplace` at scale, a 300-subject cohort of the calibration
+# design (`validation/large_scale/fixtures/segmented_iov_cohort.*`): the closure's thread sweep and Amdahl
+# fit, the fit at one and every thread compared bit for bit and against the truth, the cost by the number
+# of segmentations, and the peak heap. Writes validation/parallel/reports/segmented_iov_scaling*.json and
+# the segmented IOV sections of validation/{parallel,large_scale,optimizer_scaling}/README.md.
+segmented-iov-scaling:
+    cargo run -q --release -p mantra-fit --example segmented_iov_scaling
+    cargo run -q --release -p mantra-fit --features memory-benchmark --example segmented_iov_scaling
+    python3 validation/scripts/render_segmented_iov_scaling.py .
+    python3 validation/scripts/verify_segmented_iov_scaling.py .
 
 # Issue #278: what `mantra_model::cholesky` calls positive definite. Rank-deficient and full-rank sample
 # covariances in three units (the pivot tested against its own diagonal entry, beside the absolute `1e-14`

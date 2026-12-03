@@ -4,7 +4,8 @@ Status: **stages 1 and 2 implemented (issue #293, 2026-12-03); stage 3 and the e
 Gate G0 (2026-12-02) froze the grammar of section 2 and the declared `inadmissible_count` rule of
 section 3, and chose to build the sequential IMM as an engine analysis as well as the independent
 comparator (section 10). Gate G1 made the exact occasion closure opt-in for ordinary occasion fits
-(`validation/occasion_exact_closure`). The calibration evidence (section 8, gate G2) is still to come.
+(`validation/occasion_exact_closure`). The owner reviewed gate G2's core calibration evidence on
+2026-12-03 (section 8, `validation/segmented_iov`).
 
 ## Using it
 
@@ -31,7 +32,13 @@ exact-Hessian trust region scored on the objective itself). The result carries:
 - the same report at the estimate;
 - under the mixture, the uncertainty: the inverse of the objective's observed Hessian
   (`mantra.segmented-uncertainty-report/v1alpha1`), qualified only where that Hessian is positive
-  definite with full numerical rank.
+  definite with full numerical rank;
+- a boundary diagnostic naming each Omega, Pi or residual coordinate that the data do not inform
+  (issue #278's rule in chart units). The objective has no expected information, so the rule reads
+  its empirical information at the estimate, the outer product of the subjects' own scores of the
+  objective. A log-variance score is `2v` times the variance's, so a collapsing variance's entry
+  falls as `v^2`, as the expected information's does. The observed Hessian's falls only as `v`, and
+  a fit stopped on its gradient leaves it above the floor.
 
 Refused by name:
 

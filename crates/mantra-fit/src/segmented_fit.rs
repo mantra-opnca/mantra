@@ -512,9 +512,14 @@ fn finish(
         population,
         &config.request.support,
         policy,
-        SegmentedDerivatives::Value,
+        SegmentedDerivatives::Gradient,
         Some(&problem.cache),
     )?;
+    boundary_diagnostics.extend(uninformed_covariance_blocks(
+        &problem.model,
+        &at_estimate,
+        objective_name,
+    ));
     let curvatures =
         segmentation_block_curvatures(&problem.model, population, &at_estimate, policy);
     let conditional_hessian_audit = crate::conditional_hessian_audit::attach(
@@ -586,6 +591,89 @@ fn finish(
         global_search: None,
         count_law_face: None,
     })
+}
+
+/// Where a variance or a residual scale has collapsed at the estimate (issue #278's rule, issue
+/// #293): this objective has no expected information, so its empirical information, the outer
+/// product of the subjects' own scores of the objective at the point the fit reports, is read
+/// block by block in chart units ([`crate::metric_blocks::uninformed_coordinates`]). A score in a
+/// log-variance coordinate is `2 v` times the score in the variance, so a collapsing variance's
+/// entry falls as its square, as the expected information's does; the observed Hessian's falls
+/// only as `v`, and stays above the rule's floor where a fit stopped on its gradient. Never a
+/// threshold on the fitted number.
+fn uninformed_covariance_blocks(
+    model: &ExecutableModelPlan,
+    closure: &SegmentedPopulationClosure,
+    objective_name: &str,
+) -> Vec<String> {
+    use crate::chart_units::{chart_units_in, ChartBlock};
+    let unassessed = |why: String| {
+        vec![format!(
+            "whether a variance or a residual scale has collapsed could not be assessed at the \
+             fitted point: {why}"
+        )]
+    };
+    let d = closure.theta_dimension;
+    if closure.subjects.iter().any(|s| s.gradient.len() < d) {
+        return unassessed("a subject's score of the objective was not formed".into());
+    }
+    let mut start = 0;
+    let mut diagnostics = Vec::new();
+    for (label, block) in [
+        ("fixed-effect", ChartBlock::Fixed),
+        ("residual-error", ChartBlock::Residual),
+        ("Omega", ChartBlock::Omega),
+        ("Pi", ChartBlock::Pi),
+    ] {
+        let units = match chart_units_in(model, &[block]) {
+            Ok(units) => units,
+            Err(error) => return unassessed(error.to_string()),
+        };
+        let range = start..start + units.len();
+        start = range.end;
+        if range.end > d {
+            return unassessed(format!(
+                "the {label} block lies outside the objective's {d} coordinates"
+            ));
+        }
+        if matches!(block, ChartBlock::Fixed) || range.is_empty() {
+            continue;
+        }
+        let values: Vec<Vec<f64>> = range
+            .clone()
+            .map(|a| {
+                range
+                    .clone()
+                    .map(|b| {
+                        closure
+                            .subjects
+                            .iter()
+                            .map(|s| s.gradient[a] * s.gradient[b])
+                            .sum()
+                    })
+                    .collect()
+            })
+            .collect();
+        let uninformed = crate::metric_blocks::uninformed_coordinates(&values, &units);
+        if !uninformed.is_empty() {
+            let names = mantra_information::theta_parameter_names(model);
+            diagnostics.push(format!(
+                "at the fitted point {} of the {} coordinates of the {label} block ({}) have \
+                 negligible information in chart units by the empirical information of \
+                 {objective_name} (the outer product of the subjects' scores; the objective has \
+                 no expected information): the data, as this objective reads them, do not inform \
+                 them, and a variance or a scale going to zero is the usual cause (issue #278)",
+                uninformed.len(),
+                values.len(),
+                uninformed
+                    .iter()
+                    .map(|&i| names.get(range.start + i).cloned().unwrap_or_default())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+    }
+    diagnostics
 }
 
 /// Each evaluated segmentation's Laplace block, its `[eta; kappa_0; ...]` Hessian recomputed at its
@@ -1003,9 +1091,10 @@ pub fn estimate_segmented_uncertainty(
             SEGMENTED_IOV_PROFILE_MAP_NAME
         )));
     }
-    let mut fitted = package.clone();
-    fitted.scientific_model = fit.model.clone();
-    let plan = fitted.compile()?;
+    // The fitted package compiled as every structured report compiles it: its time-varying
+    // covariates bound to the population's series.
+    let (_, _, plan) =
+        crate::uncertainty_pipeline::compile_unheld_fit(package, &fit.model, None, population)?;
     let config = SegmentedFitConfig {
         fit: FitConfig::default(),
         request: fit.request.clone(),

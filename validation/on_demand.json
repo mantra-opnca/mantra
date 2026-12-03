@@ -787,6 +787,13 @@
   "segmented-iov-full": {
    "class": "heavy"
   },
+  "segmented-iov-scaling": {
+   "class": "heavy"
+  },
+  "segmented-iov-segmented-lme": {
+   "class": "core",
+   "external": "R with segmented (MANTRA_SEGMENTED_LIB)"
+  },
   "omega-conditioning": {
    "class": "core"
   },

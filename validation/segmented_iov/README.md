@@ -38,7 +38,44 @@ own undamped Newton search had stopped at a saddle of a weakly identified short 
 backtracked, it agrees to `2.4e-7`. The Michaelis-Menten case's earlier `8.7e-3` was the oracle's
 `solve_ivp` error, which the exact solution removed.
 
-## 2. Simulation and estimation
+## 2. Exact cases: brute force and a product partition
+
+Where the prediction is linear in the random effects and the error is additive normal, each
+segmentation's Laplace term is its exact marginal likelihood. The objective is then the subject's
+exact marginal likelihood under the declared prior over segmentations.
+`validation/scripts/segmented_iov_exact.py` writes two such `generic_ode` fixtures, each with a rate
+or level `R + eta + kappa`, `Kmax = 2` and every observation after the first a candidate:
+
+- **`linear_level`:** a record observes the level itself, through an output port. Given `eta` the
+  segments are independent, so the marginal is a product-partition sum (Barry and Hartigan). It is
+  computed by a forward-backward recursion over (record, cut count) that never lists a
+  segmentation, then integrated over `eta` by composite Gauss-Legendre quadrature. The same
+  recursion gives the posterior over counts and each cut's inclusion probability. Halving the
+  quadrature panels moves the term by less than `1e-13`.
+- **`linear_slope`:** a record observes the state `A`, with `A' = R_i` from zero. This is a
+  continuous piecewise-linear trajectory whose slope changes at each cut: segmented regression with
+  random changepoints, the state carried across every cut. Its segments are not independent, so
+  each segmentation's marginal is the closed-form Gaussian `N(R x, omega^2 x x' + pi^2 Z Z' +
+  sigma^2 I)`, by brute force.
+
+Both cases are also enumerated by brute force with the closed-form Gaussian. Nothing of MANTRA's
+algorithm is used, and each column is the largest absolute difference from `mantra
+inspect-segmentation`.
+
+<!-- exact:start -->
+| Case | Computed by | Subjects | Segmentations | Mixture term | Posterior over K | Cut inclusion | Exact marginal per segmentation |
+|---|---|---:|---:|---:|---:|---:|---:|
+| linear_level | brute force | 6 | 138 | 5.3e-15 | 1.2e-15 | 8.3e-16 | 1.4e-14 |
+| linear_level | product partition | 6 | – | 1.8e-15 | 7.8e-16 | 1.8e-15 | – |
+| linear_slope | brute force | 6 | 138 | 3.8e-13 | 9.2e-14 | 5.9e-14 | 3.7e-12 |
+<!-- exact:end -->
+
+The recursion and the enumeration agree with each other to better than `1e-13`. Every difference is
+rounding, so nothing of the mixture is approximate on these cases: not the prior's normalization,
+the cut placement, the sum over counts nor the log-sum-exp. Neither special case is a claim of
+general PK equivalence.
+
+## 3. Simulation and estimation
 
 `validation/scripts/segmented_iov_calibration.py` simulates every replicate with its own generative
 model and numpy's RNG. Per subject, it draws:
@@ -195,6 +232,73 @@ diagonal: a candidate given probability 0.3 was a true cut about 30% of the time
 | no change | [0.6, 0.8) | 12 | 0.66 | 0.00 |
 | no change | [0.8, 1.0) | 1 | 0.82 | 0.00 |
 <!-- calibration:end -->
+
+## 4. A critical-care-style example
+
+`validation/scripts/segmented_iov_critical_care.py` is a method fixture, not a clinical dosing
+claim, and not a reproduction of any published patient data. Each patient of a vancomycin-like
+one-compartment model gets 1 g infusions at irregular times:
+
+- the nominal 12 h interval is jittered by up to 2.5 h;
+- a dose is held, doubling the interval, with probability 0.15;
+- an infusion runs over 2 h instead of 1 h with probability 0.3.
+
+Monitoring is a trough before most doses and a peak after every third. Clearance changes abruptly at
+up to two times that are never observed and fall between doses, so never on a candidate cut. At
+each change the renal function moves by a random factor (`CL = 4 RF^0.75 exp(eta + kappa)`) and the
+occasion effect is redrawn. The renal function is measured each morning (`RFN`), 12 h late and with
+10% error: informative about a change, but not a label of its time.
+
+Every arm reads `RFN` as a time-varying covariate:
+
+- the covariate alone, with no occasion block;
+- **daily occasions:** the ordinary occasion model with a boundary at each morning's measurement;
+- the segmented fits, cuts before doses, `Kmax = 2`, with the count law fixed at the truth's or
+  fitted.
+
+- **Control:** the covariate-only model on the same patients with error-free labs. It separates
+  what the lab error does to the renal exponent from what the arms do. With labs measured daily,
+  a patient's `RFN` moves from day to day by its error while the clearance does not. The
+  concentrations inside each patient are more informative about the exponent than the differences
+  between patients, which `eta` largely absorbs. So the measured labs pull the exponent toward
+  zero in every arm: errors in a time-varying covariate, not a property of segmentation.
+
+The profiles below draw each arm's individual prediction, from MANTRA's output traces at the arm's
+conditional modes, for the first patient of replicate 0 with no, one and two true changes. The
+segmented arm's prediction is under the patient's MAP segmentation, with every candidate cut's
+posterior inclusion probability beside it.
+
+The cut mass "at the true change's dose" is the share of a changed patient's posterior inclusion
+mass on the first dose at or after a true change, the earliest point a cut can represent it.
+
+<!-- critical_care_figure:start -->
+
+<!-- critical_care_figure:end -->
+
+<!-- critical_care:start -->
+Not yet run at this revision: `just segmented-iov-full` writes it.
+<!-- critical_care:end -->
+
+## 5. Against an established segmented mixed model
+
+`validation/scripts/segmented_iov_segmented_lme.py` (on demand, `just
+segmented-iov-segmented-lme`, R with CRAN `segmented`) compares the two methods on the special case
+where both apply: one change per subject in the slope of a continuous piecewise-linear trajectory.
+This is the `linear_slope` fixture of section 2 with `p(K = 1) = 1`. Muggeo et al.'s segmented
+mixed model (`segmented.lme`) fits a fixed and a random slope, a fixed and a random change in slope,
+correlated, and a normal random changepoint. With a mean change of zero the two models share the
+slope covariance and differ only in the law of the changepoint:
+
+- MANTRA's is uniform over the observation records that leave two records on each side;
+- Muggeo's is normal and continuous.
+
+Each method fits 10 replicates of 40 subjects drawn from each law. Each subject's changepoint is
+MANTRA's posterior mean kink time or Muggeo's `psi + g`, scored against the truth. This compares two
+fits of one special case. It claims no equivalence and nothing about PK models.
+
+<!-- segmented_lme:start -->
+Not yet run at this revision: `just segmented-iov-segmented-lme` writes it.
+<!-- segmented_lme:end -->
 
 ## What is not claimed
 

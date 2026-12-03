@@ -7,6 +7,12 @@ segmented fit with the count law fixed (the dashed line is that law's prior prob
 Right: inclusion calibration, candidate cuts binned by their posterior inclusion probability, each
 bin's mean probability against the share of its candidates that were true cuts.
 
+A second figure, `critical-care[-smoke].png`, draws the critical-care example's profiles: for a
+patient with no, one and two true changes, the observations, the true concentration and clearance,
+and each arm's individual prediction of both (MANTRA's output traces at the arm's conditional modes;
+the segmented arm's under the patient's MAP segmentation), with the true change times and every
+candidate cut's posterior inclusion probability.
+
     python3 validation/scripts/plot_segmented_iov.py [ROOT] --mode smoke|full
 """
 
@@ -18,6 +24,7 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.patches  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
@@ -28,7 +35,7 @@ from evidence_tier import add_mode_argument, asset_path, report_path  # noqa: E4
 LAYER = "validation/segmented_iov"
 ARMS = [("true_cuts", "true cuts"), ("segmented_fixed_law", "segmented, law fixed"),
         ("segmented_fitted_law", "segmented, law fitted"), ("profile_map", "profile/MAP"),
-        ("no_iov", "no IOV")]
+        ("no_iov", "no IOV"), ("smooth_trend", "smooth trend")]
 SCENARIO_COLORS = {"base": ds.TEAL, "strong": ds.ORANGE, "no_change": ds.PURPLE}
 SCENARIO_LABELS = {"base": "base", "strong": "strong change", "no_change": "no change"}
 
@@ -126,6 +133,76 @@ def main():
     path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(path, dpi=130, metadata={"Software": None})
     print(path)
+    critical_care_figure(root, args.mode)
+
+
+PROFILE_ARMS = [("covariate_only", "renal covariate only", ds.BLUE),
+                ("daily_occasions", "daily occasions", ds.ORANGE),
+                ("segmented_fitted_law", "segmented, MAP segmentation", ds.TEAL)]
+
+
+def critical_care_figure(root, mode):
+    path = report_path(root / LAYER / "reports", "critical_care", mode)
+    if not path.exists():
+        return
+    report = json.loads(path.read_text())
+    profiles = report["profiles"]
+    figure, axes = plt.subplots(2, len(profiles), figsize=(5.2 * len(profiles), 7.2),
+                                sharex="col", squeeze=False)
+    for column, profile in enumerate(profiles):
+        top, bottom = axes[0][column], axes[1][column]
+        grid = profile["grid"]
+        top.plot(grid, profile["true_concentration"], color=ds.TEXT_MUTED, linestyle="--",
+                 linewidth=1.0)
+        bottom.plot(grid, profile["true_clearance"], color=ds.TEXT_MUTED, linestyle="--",
+                    linewidth=1.0)
+        for arm, _, color in PROFILE_ARMS:
+            trace = profile["predictions"].get(arm)
+            if not trace or "failed" in trace:
+                continue
+            top.plot(grid, trace["concentration"], color=color, linewidth=1.2)
+            bottom.plot(grid, trace["clearance"], color=color, linewidth=1.4)
+        times, values = zip(*profile["observations"])
+        top.plot(times, values, "o", color=ds.TEXT_LIGHT, markersize=4, zorder=5)
+        for change in profile["true_changes"]:
+            for axis in (top, bottom):
+                axis.axvline(change, color=ds.PINK, linestyle=":", linewidth=1.4)
+        # Each candidate cut's posterior inclusion probability, on the clearance panel's right axis.
+        inclusion = bottom.twinx()
+        if profile["inclusion"]:
+            cut_times, probabilities = zip(*profile["inclusion"])
+            inclusion.bar(cut_times, probabilities, width=1.6, color=ds.TEAL, alpha=0.35)
+        inclusion.set_ylim(0.0, 1.0)
+        inclusion.set_ylabel("posterior inclusion of a cut", color=ds.TEAL, fontsize=8)
+        inclusion.tick_params(axis="y", colors=ds.TEAL, labelsize=7)
+        # Clearance from zero: a change is read against its size, not a zoomed axis.
+        tops = [max(profile["true_clearance"])] + [
+            max(v for v in t["clearance"] if v is not None)
+            for t in profile["predictions"].values() if "failed" not in t]
+        bottom.set_ylim(0.0, 1.15 * max(tops))
+        changes = profile["true_count"]
+        top.set_title(f"patient {profile['subject']}: {changes} true change"
+                      f"{'' if changes == 1 else 's'}", color=ds.TEXT_LIGHT, fontsize=10)
+        top.set_ylabel("concentration (mg/L)")
+        bottom.set_ylabel("clearance (L/h)")
+        bottom.set_xlabel("time (h)")
+        bottom.set_zorder(inclusion.get_zorder() + 1)
+        bottom.patch.set_visible(False)
+        for axis in (top, bottom):
+            axis.grid()
+    handles = [plt.Line2D([], [], linestyle="", marker="o", color=ds.TEXT_LIGHT, label="observed"),
+               plt.Line2D([], [], linestyle="--", color=ds.TEXT_MUTED, label="truth")]
+    handles += [plt.Line2D([], [], color=color, label=label) for _, label, color in PROFILE_ARMS]
+    handles += [plt.Line2D([], [], linestyle=":", color=ds.PINK, label="true change time"),
+                matplotlib.patches.Patch(color=ds.TEAL, alpha=0.35,
+                                         label="posterior inclusion of a cut (law fitted)")]
+    figure.legend(handles=handles, loc="lower center", ncol=4, fontsize=8, frameon=False)
+    figure.suptitle(f"Critical-care example: individual predictions by arm ({mode}, replicate 0)",
+                    color=ds.TEXT_LIGHT)
+    figure.tight_layout(rect=(0, 0.07, 1, 1))
+    out = asset_path(root / LAYER / "assets", "critical-care", "png", mode)
+    figure.savefig(out, dpi=130, metadata={"Software": None})
+    print(out)
 
 
 if __name__ == "__main__":

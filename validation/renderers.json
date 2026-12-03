@@ -1226,5 +1226,10 @@
   "needs": [
    "validation/segmented_iov/reports/calibration.json"
   ]
+ },
+ {
+  "script": "render_segmented_iov_scaling.py",
+  "args": [],
+  "write": true
  }
 ]
