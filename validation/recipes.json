@@ -1747,12 +1747,14 @@
    "seconds": 2266.4
   },
   "segmented-iov-full": {
-   "head": "020f7e98c89480b79dd84109acbeffb56b0d488d",
+   "head": "f430b320ec2b3dffd75bccacc33f2f177d6fdbb1",
    "reports": [
     "validation/segmented_iov/reports/calibration.json",
+    "validation/segmented_iov/reports/critical_care.json",
+    "validation/segmented_iov/reports/exact.json",
     "validation/segmented_iov/reports/oracle.json"
    ],
-   "seconds": 1059.7
+   "seconds": 2724.5
   },
   "segmented-iov-segmented-lme": {
    "head": "f48b350f6886275dac7784e22752bb0feb2fe5da",

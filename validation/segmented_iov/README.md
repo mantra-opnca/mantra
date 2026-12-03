@@ -130,25 +130,49 @@ Bias is the mean relative error over replicates. Coverage is the share of qualif
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | base | true cuts | 100 / 100 | +0% | -1% | -10% | +2% | – | 100 | 0.90 | 0.95 |
 | base | segmented, law fixed | 100 / 100 | +0% | -1% | -8% | +1% | – | 99 | 0.92 | 0.96 |
-| base | segmented, law fitted | 98 / 100 | +0% | -0% | -12% | +4% | 2 | 96 | 0.91 | 0.92 |
+| base | segmented, law fitted | 98 / 100 | +0% | -0% | -12% | +4% | 2 | 0 | – | – |
 | base | profile/MAP | 100 / 100 | +0% | -1% | -63% | +61% | – | 0 | – | – |
 | base | no IOV | 100 / 100 | -0% | +36% | +67% | – | – | 100 | 0.91 | – |
-| base | Kmax 3, law fitted | 97 / 100 | +0% | -1% | -11% | +3% | 0 | 91 | 0.91 | 0.91 |
+| base | smooth trend | 100 / 100 | -0% | +16% | +93% | – | – | 100 | 0.94 | – |
+| base | Kmax 3, law fitted | 97 / 100 | +0% | -1% | -11% | +3% | 0 | 0 | – | – |
 | base | every record a candidate, law fixed | 100 / 100 | +0% | -1% | -11% | +5% | – | 99 | 0.92 | 0.96 |
 | strong change | true cuts | 100 / 100 | +1% | -0% | +11% | -5% | – | 90 | 0.92 | 0.96 |
 | strong change | segmented, law fixed | 100 / 100 | +1% | -0% | +13% | -5% | – | 88 | 0.94 | 0.94 |
-| strong change | segmented, law fitted | 99 / 100 | +1% | -0% | +16% | -6% | 0 | 98 | 0.94 | 0.91 |
+| strong change | segmented, law fitted | 99 / 100 | +1% | -0% | +16% | -6% | 0 | 0 | – | – |
 | strong change | profile/MAP | 99 / 100 | +0% | +0% | -42% | +12% | – | 0 | – | – |
 | strong change | no IOV | 100 / 100 | -1% | +112% | +285% | – | – | 100 | 0.92 | – |
-| strong change | Kmax 3, law fitted | 95 / 100 | +1% | -0% | +16% | -6% | 0 | 93 | 0.94 | 0.92 |
+| strong change | smooth trend | 100 / 100 | -0% | +58% | +423% | – | – | 100 | 0.93 | – |
+| strong change | Kmax 3, law fitted | 95 / 100 | +1% | -0% | +16% | -6% | 0 | 0 | – | – |
 | strong change | every record a candidate, law fixed | 99 / 100 | +1% | -1% | +15% | -6% | – | 89 | 0.94 | 0.92 |
 | no change | true cuts | 100 / 100 | -1% | -1% | -3% | -3% | – | 0 | – | – |
 | no change | segmented, law fixed | 99 / 100 | -1% | -1% | +93% | -99% | – | 60 | 0.92 | 0.52 |
-| no change | segmented, law fitted | 100 / 100 | -1% | -1% | +4% | -9% | 92 | 46 | 0.96 | 0.98 |
+| no change | segmented, law fitted | 100 / 100 | -1% | -1% | +4% | -9% | 92 | 0 | – | – |
 | no change | profile/MAP | 100 / 100 | -1% | -2% | +35% | -41% | – | 0 | – | – |
 | no change | no IOV | 100 / 100 | -1% | -1% | +94% | – | – | 100 | 0.93 | – |
-| no change | Kmax 3, law fitted | 100 / 100 | -1% | -1% | +5% | -11% | 91 | 46 | 0.93 | 0.96 |
+| no change | smooth trend | 100 / 100 | -1% | -1% | +94% | – | – | 41 | 0.90 | – |
+| no change | Kmax 3, law fitted | 100 / 100 | -1% | -1% | +5% | -11% | 91 | 0 | – | – |
 | no change | every record a candidate, law fixed | 99 / 100 | -1% | -1% | +93% | -99% | – | 60 | 0.92 | 0.53 |
+| beyond Kmax | true cuts | 100 / 100 | -0% | -0% | +3% | -3% | – | 92 | 0.91 | 0.96 |
+| beyond Kmax | segmented, law fixed | 100 / 100 | -1% | +11% | -36% | +11% | – | 84 | 0.93 | 1.00 |
+| beyond Kmax | segmented, law fitted | 100 / 100 | -0% | +10% | -5% | +0% | 0 | 0 | – | – |
+| beyond Kmax | no IOV | 100 / 100 | -4% | +163% | +207% | – | – | 99 | 0.91 | – |
+| beyond Kmax | Kmax 3, law fitted | 94 / 100 | +0% | +0% | +6% | -3% | 0 | 0 | – | – |
+| censored | true cuts | 100 / 100 | -1% | -0% | -2% | -3% | – | 100 | 0.90 | 0.97 |
+| censored | segmented, law fixed | 100 / 100 | -1% | -0% | +1% | -5% | – | 99 | 0.90 | 0.95 |
+| censored | segmented, law fitted | 100 / 100 | -1% | -0% | -1% | -3% | 0 | 0 | – | – |
+| censored | no IOV | 100 / 100 | -1% | +43% | +72% | – | – | 100 | 0.95 | – |
+| irregular | true cuts | 100 / 100 | +0% | +0% | +2% | -2% | – | 100 | 0.94 | 0.93 |
+| irregular | segmented, law fixed | 100 / 100 | +0% | -0% | +4% | -4% | – | 99 | 0.93 | 0.96 |
+| irregular | segmented, law fitted | 100 / 100 | +0% | -0% | +1% | -2% | 0 | 0 | – | – |
+| irregular | no IOV | 100 / 100 | -0% | +36% | +75% | – | – | 100 | 0.93 | – |
+| small cohort | true cuts | 100 / 100 | +0% | -1% | -11% | +5% | – | 94 | 0.95 | 0.95 |
+| small cohort | segmented, law fixed | 100 / 100 | +0% | -1% | -6% | -0% | – | 96 | 0.97 | 0.92 |
+| small cohort | segmented, law fitted | 100 / 100 | +0% | -1% | -10% | +4% | 2 | 0 | – | – |
+| small cohort | no IOV | 100 / 100 | -0% | +36% | +64% | – | – | 100 | 0.94 | – |
+| high error | true cuts | 100 / 100 | +0% | +0% | +5% | +5% | – | 98 | 0.89 | 0.98 |
+| high error | segmented, law fixed | 100 / 100 | +0% | +1% | +11% | -1% | – | 98 | 0.90 | 0.99 |
+| high error | segmented, law fitted | 100 / 100 | +0% | +0% | +11% | +0% | 16 | 0 | – | – |
+| high error | no IOV | 100 / 100 | -0% | +7% | +84% | – | – | 100 | 0.91 | – |
 <!-- arms:end -->
 
 What the table shows:
@@ -204,6 +228,16 @@ subjects whose replicate's law kept a change possible.
 | strong change | fitted | 4000 | 4000 | 0.52 | 0.85 | 0.18 | 0.01 | 0.21 | 0.81 |
 | no change | fixed | 4000 | 4000 | 0.50 | – | 0.50 | 0.01 | – | 0.99 |
 | no change | fitted | 4000 | 320 | 0.01 | – | 0.01 | 0.05 | – | 1.00 |
+| beyond Kmax | fixed | 4000 | 4000 | 0.50 | 0.87 | 0.15 | 0.00 | 0.17 | 0.55 |
+| beyond Kmax | fitted | 4000 | 4000 | 0.73 | 0.90 | 0.23 | 0.00 | 0.17 | 0.54 |
+| censored | fixed | 4000 | 4000 | 0.50 | 0.73 | 0.29 | 0.02 | 0.41 | 0.71 |
+| censored | fitted | 4000 | 4000 | 0.52 | 0.73 | 0.30 | 0.02 | 0.41 | 0.68 |
+| irregular | fixed | 4000 | 4000 | 0.50 | 0.73 | 0.29 | 0.03 | 0.40 | 0.71 |
+| irregular | fitted | 4000 | 4000 | 0.52 | 0.74 | 0.30 | 0.03 | 0.41 | 0.69 |
+| small cohort | fixed | 2000 | 2000 | 0.50 | 0.73 | 0.30 | 0.03 | 0.38 | 0.71 |
+| small cohort | fitted | 2000 | 1960 | 0.53 | 0.75 | 0.32 | 0.03 | 0.38 | 0.67 |
+| high error | fixed | 4000 | 4000 | 0.50 | 0.57 | 0.44 | 0.03 | 0.78 | 0.55 |
+| high error | fitted | 4000 | 2920 | 0.65 | 0.71 | 0.59 | 0.02 | 0.75 | 0.45 |
 <!-- detection:end -->
 
 ### Cut inclusion calibration
@@ -231,10 +265,40 @@ diagonal: a candidate given probability 0.3 was a true cut about 30% of the time
 | no change | [0.4, 0.6) | 51 | 0.47 | 0.00 |
 | no change | [0.6, 0.8) | 12 | 0.66 | 0.00 |
 | no change | [0.8, 1.0) | 1 | 0.82 | 0.00 |
+| beyond Kmax | [0.0, 0.2) | 7429 | 0.06 | 0.23 |
+| beyond Kmax | [0.2, 0.4) | 596 | 0.28 | 0.59 |
+| beyond Kmax | [0.4, 0.6) | 349 | 0.49 | 0.81 |
+| beyond Kmax | [0.6, 0.8) | 255 | 0.70 | 0.93 |
+| beyond Kmax | [0.8, 1.0) | 3196 | 0.98 | 1.00 |
+| censored | [0.0, 0.2) | 8606 | 0.10 | 0.10 |
+| censored | [0.2, 0.4) | 1483 | 0.27 | 0.26 |
+| censored | [0.4, 0.6) | 453 | 0.49 | 0.50 |
+| censored | [0.6, 0.8) | 309 | 0.70 | 0.69 |
+| censored | [0.8, 1.0) | 1143 | 0.97 | 0.96 |
+| irregular | [0.0, 0.2) | 8636 | 0.10 | 0.10 |
+| irregular | [0.2, 0.4) | 1435 | 0.27 | 0.26 |
+| irregular | [0.4, 0.6) | 452 | 0.49 | 0.45 |
+| irregular | [0.6, 0.8) | 312 | 0.70 | 0.64 |
+| irregular | [0.8, 1.0) | 1159 | 0.97 | 0.96 |
+| small cohort | [0.0, 0.2) | 4253 | 0.10 | 0.09 |
+| small cohort | [0.2, 0.4) | 776 | 0.27 | 0.25 |
+| small cohort | [0.4, 0.6) | 217 | 0.49 | 0.46 |
+| small cohort | [0.6, 0.8) | 169 | 0.70 | 0.66 |
+| small cohort | [0.8, 1.0) | 582 | 0.97 | 0.97 |
+| high error | [0.0, 0.2) | 6218 | 0.16 | 0.16 |
+| high error | [0.2, 0.4) | 4743 | 0.25 | 0.26 |
+| high error | [0.4, 0.6) | 585 | 0.48 | 0.48 |
+| high error | [0.6, 0.8) | 242 | 0.70 | 0.76 |
+| high error | [0.8, 1.0) | 212 | 0.91 | 0.88 |
 <!-- calibration:end -->
 
 <!-- beyond_kmax:start -->
+| Count law | Subjects with 3 true changes | Mean posterior at K = 2 | MAP count at K = 2 |
+|---|---:|---:|---:|
+| fixed | 985 | 0.77 | 0.75 |
+| fitted | 985 | 0.89 | 0.90 |
 
+Refitting each replicate with `Kmax = 3` lowers the objective by 24.3 on average, in 99 of 100 replicates.
 <!-- beyond_kmax:end -->
 
 ## 4. A critical-care-style example
@@ -276,11 +340,24 @@ The cut mass "at the true change's dose" is the share of a changed patient's pos
 mass on the first dose at or after a true change, the earliest point a cut can represent it.
 
 <!-- critical_care_figure:start -->
-
+![Critical-care profiles by arm](assets/critical-care.png)
 <!-- critical_care_figure:end -->
 
 <!-- critical_care:start -->
-Not yet run at this revision: `just segmented-iov-full` writes it.
+20 replicate(s) of 30 patients.
+
+| Arm | Converged | CL bias | Renal exponent bias | Sigma bias | omega^2 bias | pi^2 bias |
+|---|---:|---:|---:|---:|---:|---:|
+| renal covariate only | 20 / 20 | +3% | -45% | +123% | +150% | – |
+| control: covariate only, error-free labs | 20 / 20 | +3% | -20% | +118% | +142% | – |
+| daily occasions | 20 / 20 | +2% | -57% | +18% | +136% | -63% |
+| segmented, law fixed | 16 / 20 | +2% | -84% | +3% | +43% | -2% |
+| segmented, law fitted | 16 / 20 | +2% | -84% | +4% | +27% | +7% |
+
+| Count law | Patients changed | Unchanged | Posterior on a change, changed | Unchanged | Bayes factor >= 3, changed | Unchanged | Cut mass at the true change's dose |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| fixed | 273 | 207 | 0.75 | 0.33 | 0.58 | 0.01 | 0.35 |
+| fitted | 273 | 207 | 0.73 | 0.28 | 0.59 | 0.01 | 0.35 |
 <!-- critical_care:end -->
 
 ## 5. Against an established segmented mixed model

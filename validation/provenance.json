@@ -1975,14 +1975,26 @@
    "working_tree_dirty": false
   },
   "validation/segmented_iov/reports/calibration.json": {
-   "finished": "2026-12-03T21:31:24Z",
-   "head": "020f7e98c89480b79dd84109acbeffb56b0d488d",
+   "finished": "2026-12-03T23:46:50Z",
+   "head": "f430b320ec2b3dffd75bccacc33f2f177d6fdbb1",
+   "recipe": "segmented-iov-full",
+   "working_tree_dirty": false
+  },
+  "validation/segmented_iov/reports/critical_care.json": {
+   "finished": "2026-12-03T23:46:50Z",
+   "head": "f430b320ec2b3dffd75bccacc33f2f177d6fdbb1",
+   "recipe": "segmented-iov-full",
+   "working_tree_dirty": false
+  },
+  "validation/segmented_iov/reports/exact.json": {
+   "finished": "2026-12-03T23:46:50Z",
+   "head": "f430b320ec2b3dffd75bccacc33f2f177d6fdbb1",
    "recipe": "segmented-iov-full",
    "working_tree_dirty": false
   },
   "validation/segmented_iov/reports/oracle.json": {
-   "finished": "2026-12-03T21:31:24Z",
-   "head": "020f7e98c89480b79dd84109acbeffb56b0d488d",
+   "finished": "2026-12-03T23:46:50Z",
+   "head": "f430b320ec2b3dffd75bccacc33f2f177d6fdbb1",
    "recipe": "segmented-iov-full",
    "working_tree_dirty": false
   },
