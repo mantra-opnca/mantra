@@ -95,6 +95,14 @@ The scenarios are:
 | base | 0.09 | `p(K) = (0.5, 0.3, 0.2)` |
 | strong change | 0.36 | `(0.5, 0.3, 0.2)` |
 | no change | 0.09 | `(1, 0, 0)` |
+| beyond Kmax | 0.36 | `(0.25, 0.25, 0.25, 0.25)` over `K = 0..3`, the fit's `Kmax` still 2 |
+| censored | 0.09 | `(0.5, 0.3, 0.2)`; records below 0.5 mg/L left-censored there |
+| irregular | 0.09 | `(0.5, 0.3, 0.2)`; each sample's time after its dose scaled by a factor uniform on (0.5, 1.15) |
+| small cohort | 0.09 | `(0.5, 0.3, 0.2)`; 20 subjects |
+| high error | 0.09 | `(0.5, 0.3, 0.2)`; `sigma = 0.5` |
+
+The last five are RQ3's further designs. They are fitted by the true-cuts, segmented and no-IOV arms
+only; beyond `Kmax` adds the fit with `Kmax = 3`.
 
 Every scenario has `CL = 4`, `V = 20`, `sigma = 0.2` and `omega^2 = 0.09`. Every fit starts from
 `CL = 3`, `V = 25`, `sigma = 0.3`, `omega^2 = pi^2 = 0.05`.
@@ -108,6 +116,9 @@ The arms are:
 - **profile/MAP:** the separately named `SegmentedIovProfileMap` comparator, which selects each
   subject's most probable segmentation and refits until the selection repeats.
 - **no IOV:** the model without the occasion block.
+- **smooth trend:** no occasion block, and a log clearance that moves linearly in time,
+  `ETA_CL + (TREND + ETA_TREND) t / 72 h`: a smooth time-varying comparator, which answers a
+  different question.
 - **Sensitivity (full run only):**
   - `Kmax = 3` with the law fitted, a third breakpoint the data never had;
   - every record a candidate, not only the doses, with the law fixed.
@@ -198,6 +209,12 @@ What the table shows:
 - **A fitted law converges.** In 98 and 99 of 100 replicates with a change, and 97 and 95 with
   `Kmax = 3`, a breakpoint the data never had. That arm's weight on `K = 3` is 0.01 or less on
   average.
+- **A smooth trend is not an abrupt change.** The smooth-trend fit absorbs the changes into
+  `omega^2` (+93% base, +423% strong) and the residual error (+16%, +58%), as the no-IOV fit does.
+- **RQ3's designs keep the segmented fit near the true cuts.** Under censored records, irregular
+  sampling, a 20-subject cohort and a residual error two and a half times the base's, every fit
+  converged. With the law fixed, the segmented fit's `omega^2` and `pi^2` biases are within 7 points
+  of the true-cuts arm's.
 - **Non-convergence is named.** Before the face rule, 67 of 100 base fits at `Kmax = 3` ran out of
   budget moving that weight towards zero. The few fits that still do not converge are weakly
   identified interior laws, where `K = 2` and `K = 3` trade off almost freely. Each is named
@@ -213,11 +230,12 @@ every count predicts the same records, so the posterior is the prior and no subj
 mass on `K = 0`, no subject's change can be decided, and the false-positive rate is over the few
 subjects whose replicate's law kept a change possible.
 
-- **False positives:** with the law fixed, 1% of the unchanged subjects reach the threshold in
-  every scenario.
+- **False positives:** with the law fixed, 1% of the unchanged subjects reach the threshold in the
+  three main scenarios, and 2 to 3% in RQ3's designs.
 - **Missed changes:** 39% of the changed subjects are missed in the base scenario and 21% under the
   strong change. A change of the size of the between-subject variation, seen through three samples
-  per dose, is often not enough evidence.
+  per dose, is often not enough evidence. With the residual error two and a half times the base's,
+  78% are missed.
 
 <!-- detection:start -->
 | Scenario | Count law | Subjects | Decidable | Prior on a change | Posterior, changed | Posterior, unchanged | False positive | False negative | MAP count right |
@@ -301,6 +319,12 @@ diagonal: a candidate given probability 0.3 was a true cut about 30% of the time
 Refitting each replicate with `Kmax = 3` lowers the objective by 24.3 on average, in 99 of 100 replicates.
 <!-- beyond_kmax:end -->
 
+**Beyond `Kmax`, the bound shows.** Where a subject's truth has three changes and the fit allows
+two, its posterior piles up at the cap: 0.77 of it at `K = 2` with the law fixed, and 0.89 with it
+fitted. The fit says so: most of a subject's posterior at `K = max_breakpoints` is a boundary
+diagnostic. Refitting with `Kmax = 3` lowers the objective in 99 of 100 replicates. With the law
+fixed, the unmodelled third change moves variance out of `omega^2` (-36%).
+
 ## 4. A critical-care-style example
 
 `validation/scripts/segmented_iov_critical_care.py` is a method fixture, not a clinical dosing
@@ -356,14 +380,28 @@ mass on the first dose at or after a true change, the earliest point a cut can r
 | renal covariate only | 20 / 20 | +3% | -45% | +123% | +150% | – |
 | control: covariate only, error-free labs | 20 / 20 | +3% | -20% | +118% | +142% | – |
 | daily occasions | 20 / 20 | +2% | -57% | +18% | +136% | -63% |
-| segmented, law fixed | 16 / 20 | +2% | -84% | +3% | +43% | -2% |
-| segmented, law fitted | 16 / 20 | +2% | -84% | +4% | +27% | +7% |
+| segmented, law fixed | 20 / 20 | +2% | -87% | +2% | +36% | -1% |
+| segmented, law fitted | 20 / 20 | +2% | -87% | +3% | +22% | +7% |
 
 | Count law | Patients changed | Unchanged | Posterior on a change, changed | Unchanged | Bayes factor >= 3, changed | Unchanged | Cut mass at the true change's dose |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| fixed | 273 | 207 | 0.75 | 0.33 | 0.58 | 0.01 | 0.35 |
-| fitted | 273 | 207 | 0.73 | 0.28 | 0.59 | 0.01 | 0.35 |
+| fixed | 346 | 254 | 0.75 | 0.33 | 0.58 | 0.02 | 0.35 |
+| fitted | 346 | 254 | 0.71 | 0.26 | 0.58 | 0.02 | 0.35 |
 <!-- critical_care:end -->
+
+- **The segmented fits carry the changes where they are.** The residual error is recovered within 3%,
+  and `omega^2` is inflated by 22 to 36%. The covariate alone inflates them by 123% and 150%. Daily
+  occasions inflate `omega^2` by 136% and put `pi^2` 63% low: a boundary every morning is in the wrong
+  place for a change between doses.
+- **The renal exponent is attenuated in every arm.** The control with error-free labs halves the
+  attenuation (-20% against -45%): the lab error is part of it. In the segmented fits a change in
+  renal function and the occasion effect redrawn with it arrive together, and the segments take
+  the within-patient changes (-87%). The exponent is then identified from the patients' baselines
+  only.
+- **Detection.** Changed patients carry a posterior of 0.75 on a change (law fixed), unchanged ones
+  0.33. A Bayes factor of 3 is reached by 58% of the changed and 2% of the unchanged. About a third
+  of a changed patient's cut mass is on the first dose after the true change, the earliest place a
+  cut can represent it.
 
 ## 5. Against an established segmented mixed model
 

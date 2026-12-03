@@ -55,6 +55,29 @@ def verify_full(scenarios, check):
         (round(100 * scenarios["strong"]["summary"]["detection_fixed_law"]["false_negative_rate"]),
          21),
     ]
+    quoted += [
+        (percent("base", "smooth_trend", "omega2_relative_bias"), 93),
+        (percent("strong", "smooth_trend", "omega2_relative_bias"), 423),
+        (percent("base", "smooth_trend", "SIGMA_ADD_relative_bias"), 16),
+        (percent("strong", "smooth_trend", "SIGMA_ADD_relative_bias"), 58),
+        (round(100 * scenarios["high_error"]["summary"]["detection_fixed_law"]["false_negative_rate"]),
+         78),
+        (round(100 * scenarios["beyond_kmax"]["summary"]["detection_fixed_law"]["beyond_cap"][
+            "mean_posterior_at_cap"]), 77),
+        (round(100 * scenarios["beyond_kmax"]["summary"]["detection_fitted_law"]["beyond_cap"][
+            "mean_posterior_at_cap"]), 89),
+        (scenarios["beyond_kmax"]["summary"]["kmax_3_objective_drop"]["positive"], 99),
+        (percent("beyond_kmax", "segmented_fixed_law", "omega2_relative_bias"), -36),
+    ]
+    for name in ("censored", "irregular", "small_cohort", "high_error"):
+        arms = scenarios[name]["summary"]["arms"]
+        for arm, row in arms.items():
+            check(row["converged"] == row["fits"] + row["failed"], f"{name}/{arm}: not every fit converged")
+        for key in ("omega2_relative_bias", "pi2_relative_bias"):
+            gap = abs(arms["segmented_fixed_law"][key] - arms["true_cuts"][key])
+            check(gap <= 0.07, f"{name}: segmented fixed-law {key} is {gap:.3f} from true cuts'")
+        rate = scenarios[name]["summary"]["detection_fixed_law"]["false_positive_rate"]
+        check(0.015 <= rate < 0.035, f"{name}: false-positive rate {rate}, stated 2 to 3%")
     for got, stated in quoted:
         check(got == stated, f"the page states {stated}, the report gives {got}")
     for name in ("base", "strong", "no_change"):
@@ -101,6 +124,36 @@ def main():
         for key in ("quadrature_refinement", "product_partition_against_brute_force"):
             if key in case["worst"]:
                 check(case["worst"][key] < 1e-13, f"{case['case']}: {key} is {case['worst'][key]}")
+
+    # Section 4, on demand: the critical-care example, as the prose states it.
+    care_path = report_path(layer / "reports", "critical_care", args.mode)
+    if args.mode == "full" and care_path.exists():
+        care = json.loads(care_path.read_text())["summary"]
+        arms = care["arms"]
+
+        def pc(arm, key):
+            return round(100 * arms[arm][key])
+
+        stated = [(pc("covariate_only", "SIGMA_ADD_relative_bias"), 123),
+                  (pc("covariate_only", "omega2_relative_bias"), 150),
+                  (pc("daily_occasions", "omega2_relative_bias"), 136),
+                  (pc("daily_occasions", "pi2_relative_bias"), -63),
+                  (pc("covariate_only_exact_labs", "THETA_CR_relative_bias"), -20),
+                  (pc("covariate_only", "THETA_CR_relative_bias"), -45),
+                  (pc("segmented_fixed_law", "THETA_CR_relative_bias"), -87),
+                  (pc("segmented_fitted_law", "THETA_CR_relative_bias"), -87),
+                  (round(100 * care["detection_fixed_law"]["mean_posterior_change_when_changed"]), 75),
+                  (round(100 * care["detection_fixed_law"]["mean_posterior_change_when_unchanged"]), 33),
+                  (round(100 * care["detection_fixed_law"]["detected_when_changed"]), 58),
+                  (round(100 * care["detection_fixed_law"]["detected_when_unchanged"]), 2)]
+        for got, want in stated:
+            check(got == want, f"critical care: the page states {want}, the report gives {got}")
+        for arm in ("segmented_fixed_law", "segmented_fitted_law"):
+            check(arms[arm]["converged"] == 20, f"critical care {arm}: {arms[arm]['converged']} converged")
+            check(abs(arms[arm]["SIGMA_ADD_relative_bias"]) <= 0.03, f"critical care {arm}: sigma")
+            check(0.22 <= round(arms[arm]["omega2_relative_bias"], 2) <= 0.36, f"critical care {arm}: omega^2")
+        share_ = care["detection_fixed_law"]["share_of_cut_mass_at_true_candidates"]
+        check(0.3 <= share_ <= 0.4, f"critical care: cut mass at the true dose {share_}")
 
     # Section 5, on demand: MANTRA against segmented.lme, as the prose states it.
     lme_path = layer / "reports/segmented_lme.json"
