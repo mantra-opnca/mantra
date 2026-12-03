@@ -1207,5 +1207,13 @@
    "--mode",
    "full"
   ]
+ },
+ {
+  "script": "render_segmented_iov.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
  }
 ]

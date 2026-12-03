@@ -781,6 +781,12 @@
   "occasion-exact-closure": {
    "class": "default"
   },
+  "segmented-iov": {
+   "class": "core"
+  },
+  "segmented-iov-full": {
+   "class": "heavy"
+  },
   "omega-conditioning": {
    "class": "core"
   },

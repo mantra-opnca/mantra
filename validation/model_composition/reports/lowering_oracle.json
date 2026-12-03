@@ -519,6 +519,20 @@
         "depot"
       ],
       "concentration_output": "central_concentration",
+      "fixture": "fixtures/one_compartment_oral_segmented_iov.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved random effect KAPPA_CL",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "fixtures/one_compartment_oral_shash.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
@@ -4719,6 +4733,19 @@
       "smallest_prediction_at_modes": 0.1906458350634194,
       "status": "lowered",
       "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/segmented_iov/fixtures/iv.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved random effect KAPPA_CL",
+      "status": "lowered, not compared"
     },
     {
       "accepted_shapes": [

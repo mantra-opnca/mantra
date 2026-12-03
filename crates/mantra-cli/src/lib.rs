@@ -5678,7 +5678,10 @@ fn run(
                 &plan,
                 &population,
                 &request,
-                &model::RuntimePolicy::default(),
+                &model::RuntimePolicy {
+                    generic_ode_solver,
+                    ..model::RuntimePolicy::default()
+                },
                 top,
             )
             .map_err(anyhow::Error::msg)?;

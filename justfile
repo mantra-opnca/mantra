@@ -546,6 +546,26 @@ occasion-exact-closure:
     python3 validation/scripts/render_occasion_exact_closure.py . --mode full
     python3 validation/scripts/verify_occasion_exact_closure.py .
 
+# Segmented IOV (issue #293), smoke slice: the independent oracle of SegmentedIovMixtureLaplace
+# (closed-form IV and exact Michaelis-Menten segmentations, its own Laplace terms and log-sum-exp)
+# and simulation-estimation in three scenarios, every arm counted. Seconds with the release build.
+segmented-iov:
+    python3 validation/scripts/segmented_iov_oracle.py .
+    python3 validation/scripts/segmented_iov_calibration.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_segmented_iov.py . --mode smoke
+    python3 validation/scripts/render_segmented_iov.py . --mode smoke
+    python3 validation/scripts/verify_segmented_iov.py . --mode smoke
+
+# On demand (issue #293): the full calibration grid, 100 replicates of 40 subjects per scenario
+# and the Kmax and candidate-support sensitivity arms. Writes reports/calibration.json and README.md.
+segmented-iov-full:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/segmented_iov_oracle.py .
+    python3 validation/scripts/segmented_iov_calibration.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_segmented_iov.py . --mode full
+    python3 validation/scripts/render_segmented_iov.py . --mode full
+    python3 validation/scripts/verify_segmented_iov.py . --mode full
+
 # Issue #278: what `mantra_model::cholesky` calls positive definite. Rank-deficient and full-rank sample
 # covariances in three units (the pivot tested against its own diagonal entry, beside the absolute `1e-14`
 # it replaced as a control), the verdict on a known pivot fraction by scale, the accuracy of a factor
@@ -2257,6 +2277,7 @@ validation-serial:
     python3 validation/scripts/observation_profiles_evidence.py .
     python3 validation/scripts/verify_observation_profiles.py .
     just occasion-exact-closure
+    just segmented-iov
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/check_denominator_conservation.py .

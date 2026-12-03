@@ -514,6 +514,8 @@
   "validation/saddle_reset/fixtures/ode_tied.model.json": "416a1083c67d20154292d6a928a75aac57347a32a0d7b24f346e9194402c1130",
   "validation/saddle_reset/fixtures/ode_truth.model.json": "1035257734d1e074edba6def97f556f68e65253f80bc6877c48c13f046016544",
   "validation/saddle_reset/fixtures/s3_tied_start.model.json": "52c5db1e2238d7d27a6efd43d908ec219df602bb86cc0de567c849ee41209f49",
+  "validation/segmented_iov/fixtures/iv.model.json": "2e7baaa66d52f9193c1f00ec993561bf63d949daa8bd4ade6961a8a00ceeefc4",
+  "validation/segmented_iov/fixtures/michaelis_menten.model.json": "7ef4d4b910cecf8532ead4af41e1d671145d269f5d1d3a7788bb8a953883d6a6",
   "validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.model.json": "147db681d496bec0f5aa81a2a3d72650b82adac3624fb96844a40a064afb2c25",
   "validation/surfaces/fixtures/simple.model.json": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
   "validation/tbs_likelihoods/fixtures/one_compartment_tbs_box_cox.model.json": "1a3f6ccc1f4c434dd85af1b573faed493a039e86d9dceb7e0b2ef1cface510af",

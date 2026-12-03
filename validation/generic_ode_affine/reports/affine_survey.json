@@ -1780,6 +1780,21 @@
       ]
     },
     {
+      "path": "validation/segmented_iov/fixtures/michaelis_menten.model.json",
+      "model": "segmented-iov-oracle-michaelis-menten",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
       "path": "validation/transit_absorption/fixtures/transit_population_control.model.json",
       "model": "transit-population-control",
       "compartments": 1,
