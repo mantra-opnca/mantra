@@ -111,7 +111,9 @@ def segmented_level(count, fitted):
     return {"inferred_occasion": {
         "max_breakpoints": len(count) - 1, "count_law": law,
         "location_law": {"kind": "uniform_over_admissible_cut_sets"},
-        "inadmissible_count": "error"}}
+        # A held dose can leave a patient too few doses for two cuts: the count law is renormalized
+        # over the counts the patient's design admits (under `error` such a patient is refused).
+        "inadmissible_count": "renormalize"}}
 
 
 # ------------------------------------------------------------------------------------------------

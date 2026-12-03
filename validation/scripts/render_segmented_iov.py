@@ -239,7 +239,7 @@ def blocks(oracle, exact, calibration, mode, critical_care, segmented_lme):
         "calibration": calibration_block(calibration),
         "beyond_kmax": beyond_block(calibration),
         "critical_care": critical_care_block(
-            critical_care, "segmented-iov-full" if mode == "full" else "segmented-iov"),
+            critical_care, "segmented-iov-critical-care" if mode == "full" else "segmented-iov"),
         "critical_care_figure": (
             "" if critical_care is None else
             f"![Critical-care profiles by arm](assets/{asset_name('critical-care', 'png', mode)})"),

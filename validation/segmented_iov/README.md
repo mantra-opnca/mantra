@@ -324,6 +324,11 @@ Every arm reads `RFN` as a time-varying covariate:
 - the segmented fits, cuts before doses, `Kmax = 2`, with the count law fixed at the truth's or
   fitted.
 
+The segmented model declares `inadmissible_count: renormalize`. A held dose can leave a patient too
+few doses for two cuts, and the count law is then renormalized over the counts the patient's design
+admits. Under `error`, the first full run refused such a patient by name in 4 of 20 replicates (at
+`7c392baa`).
+
 - **Control:** the covariate-only model on the same patients with error-free labs. It separates
   what the lab error does to the renal exponent from what the arms do. With labs measured daily,
   a patient's `RFN` moves from day to day by its error while the clearance does not. The

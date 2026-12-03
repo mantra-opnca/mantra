@@ -559,18 +559,24 @@ segmented-iov:
     python3 validation/scripts/verify_segmented_iov.py . --mode smoke
 
 # On demand (issue #293): the full calibration grid, 100 replicates of 40 subjects per scenario
-# and the Kmax and candidate-support sensitivity arms, and the critical-care example's 20
-# replicates of 30 patients. Writes reports/calibration.json, reports/critical_care.json and
-# README.md.
+# and the Kmax and candidate-support sensitivity arms. Writes reports/calibration.json and README.md.
 segmented-iov-full:
     cargo build --release -p mantra-cli
     python3 validation/scripts/segmented_iov_oracle.py .
     python3 validation/scripts/segmented_iov_exact.py .
     python3 validation/scripts/segmented_iov_calibration.py . --mode full
-    python3 validation/scripts/segmented_iov_critical_care.py . --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_segmented_iov.py . --mode full
     python3 validation/scripts/render_segmented_iov.py . --mode full
     python3 validation/scripts/verify_segmented_iov.py . --mode full
+
+# On demand (issue #293): the critical-care example's 20 replicates of 30 patients and its profiles.
+# Writes validation/segmented_iov/reports/critical_care.json, assets/critical-care.png and README.md
+# section 4. A few minutes.
+segmented-iov-critical-care:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/segmented_iov_critical_care.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_segmented_iov.py . --mode full
+    python3 validation/scripts/render_segmented_iov.py . --mode full
 
 # On demand (issue #293): segmented IOV against Muggeo et al.'s segmented mixed model (CRAN `segmented`'s
 # `segmented.lme`) on one change in the slope of a piecewise-linear trajectory, data from each method's

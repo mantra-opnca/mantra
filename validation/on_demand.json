@@ -787,6 +787,9 @@
   "segmented-iov-full": {
    "class": "heavy"
   },
+  "segmented-iov-critical-care": {
+   "class": "core"
+  },
   "segmented-iov-scaling": {
    "class": "heavy"
   },
