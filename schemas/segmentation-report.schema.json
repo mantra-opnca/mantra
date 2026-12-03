@@ -239,15 +239,21 @@
         },
         {
           "additionalProperties": false,
-          "description": "`SegmentedIovProfileMap`: the best segmentation per subject, a comparator.",
+          "description": "`SegmentedIovProfileMap`: the best segmentation per subject, a comparator. A fit alternates\nselection and fit for at most `max_rounds` rounds.",
           "properties": {
             "kind": {
               "const": "profile_map",
               "type": "string"
+            },
+            "max_rounds": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "required": [
-            "kind"
+            "kind",
+            "max_rounds"
           ],
           "type": "object"
         }

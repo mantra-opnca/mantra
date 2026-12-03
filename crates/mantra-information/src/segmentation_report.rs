@@ -167,7 +167,7 @@ pub fn segmentation_report(
         analysis: request.analysis,
         objective: match request.analysis {
             SegmentationAnalysis::Mixture => SEGMENTED_IOV_MIXTURE_LAPLACE_NAME,
-            SegmentationAnalysis::ProfileMap => SEGMENTED_IOV_PROFILE_MAP_NAME,
+            SegmentationAnalysis::ProfileMap { .. } => SEGMENTED_IOV_PROFILE_MAP_NAME,
         }
         .into(),
         boundary_support: COMPILED_RECORD_CUTS.into(),

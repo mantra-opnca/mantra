@@ -138,6 +138,12 @@ pub struct FitConfig {
     /// unpenalized fit and serializes to nothing. Refused by name where it is not read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_prior: Option<Box<crate::population_prior::PopulationPriorDocument>>,
+    /// The segmentation request of a plan with an inferred occasion process (issue #293,
+    /// `docs/segmented-iov.md`): candidate cuts, admissibility, the configuration cap and the
+    /// analysis. Required to fit such a plan, refused by name for every other. `None` serializes to
+    /// nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub segmentation: Option<Box<mantra_engine::segmentation::SegmentationRequest>>,
 }
 
 /// The default of [`FitConfig::covariance_pivot_floor`]: the fraction at or below which
@@ -173,6 +179,7 @@ impl Default for FitConfig {
             importance_em: None,
             posterior_sampling: None,
             support_distribution: None,
+            segmentation: None,
             latent_start: None,
             population_prior: None,
         }

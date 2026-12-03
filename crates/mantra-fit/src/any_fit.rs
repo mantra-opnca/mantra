@@ -121,6 +121,12 @@ pub enum AnyFitConfig {
         optimizer: OptimizerKind,
         config: GroupOccasionFitConfig,
     },
+    /// A plan with an inferred occasion process (issue #293), fitted by `rtr` under its
+    /// segmentation request.
+    SegmentedOccasion {
+        optimizer: OptimizerKind,
+        config: crate::segmented_fit::SegmentedFitConfig,
+    },
 }
 
 impl AnyFitConfig {
@@ -135,12 +141,14 @@ impl AnyFitConfig {
     ) -> Result<Self> {
         let structure = mantra_engine::latent_structure(plan, "mantra fit")?;
         if structure == LatentStructure::SegmentedOccasion {
-            return Err(MantraError::Unsupported(
-                "this plan's occasion boundaries are inferred (an inferred_occasion block): it is \
-                 fitted by the SegmentedIovMixtureLaplace objective, which needs a segmentation \
-                 request (`--segmentation-request`, issue #293, docs/segmented-iov.md)"
-                    .into(),
-            ));
+            return resolve_segmented(optimizer, config, settings);
+        }
+        if config.segmentation.is_some() {
+            return Err(MantraError::Validation(format!(
+                "a segmentation request is read only by the fit of a plan with an \
+                 inferred_occasion block, and this plan is {} (issue #293)",
+                structure.name()
+            )));
         }
         crate::model_events_support::check_model_events_fit(optimizer, plan, structure, config)?;
         if structure == LatentStructure::SingleLevel {
@@ -242,6 +250,7 @@ impl AnyFitConfig {
             Self::Group { .. } => LatentStructure::Group,
             Self::GroupChain { .. } => LatentStructure::GroupChain,
             Self::GroupOccasion { .. } => LatentStructure::GroupOccasion,
+            Self::SegmentedOccasion { .. } => LatentStructure::SegmentedOccasion,
         }
     }
 
@@ -252,7 +261,8 @@ impl AnyFitConfig {
             | Self::Occasion { optimizer, .. }
             | Self::Group { optimizer, .. }
             | Self::GroupChain { optimizer, .. }
-            | Self::GroupOccasion { optimizer, .. } => *optimizer,
+            | Self::GroupOccasion { optimizer, .. }
+            | Self::SegmentedOccasion { optimizer, .. } => *optimizer,
         }
     }
 
@@ -264,6 +274,7 @@ impl AnyFitConfig {
             Self::Group { config, .. } => &config.fit,
             Self::GroupChain { config, .. } => &config.fit,
             Self::GroupOccasion { config, .. } => &config.fit,
+            Self::SegmentedOccasion { config, .. } => &config.fit,
         }
     }
 
@@ -308,6 +319,13 @@ impl AnyFitConfig {
                 *o = optimizer;
                 config.fit = fit;
             }
+            Self::SegmentedOccasion {
+                optimizer: o,
+                config,
+            } => {
+                *o = optimizer;
+                config.fit = fit;
+            }
         }
         next
     }
@@ -339,9 +357,63 @@ impl AnyFitConfig {
             Self::Group { optimizer, config } => structured(*optimizer, config),
             Self::GroupChain { optimizer, config } => structured(*optimizer, config),
             Self::GroupOccasion { optimizer, config } => structured(*optimizer, config),
+            Self::SegmentedOccasion { optimizer, config } => structured(*optimizer, config),
         };
         bytes.map_err(|error| MantraError::Validation(format!("serialize configuration: {error}")))
     }
+}
+
+/// The fit of a plan with an inferred occasion process (issue #293): `rtr` under the request's
+/// segmentation; every other optimizer, a missing request, a structured setting and a request the
+/// segmented fitter does not read are refused by name.
+fn resolve_segmented(
+    optimizer: OptimizerKind,
+    config: &FitConfig,
+    settings: &LatentStructureSettings,
+) -> Result<AnyFitConfig> {
+    let Some(request) = config.segmentation.as_deref() else {
+        return Err(MantraError::Unsupported(format!(
+            "this plan's occasion boundaries are inferred (an inferred_occasion block): it is \
+             fitted by the {} objective, which needs a segmentation request \
+             (`--segmentation-request`, issue #293, docs/segmented-iov.md)",
+            mantra_information::segmented_mixture_closure::SEGMENTED_IOV_MIXTURE_LAPLACE_NAME
+        )));
+    };
+    if optimizer != OptimizerKind::Rtr {
+        return Err(MantraError::Unsupported(format!(
+            "{} does not fit a segmented occasion-level plan; its fit is rtr's exact-Hessian \
+             trust region (issue #293)",
+            optimizer.name()
+        )));
+    }
+    if !settings.is_default() {
+        return Err(MantraError::Validation(format!(
+            "{} is not read by the fit of a segmented occasion-level plan (issue #293)",
+            settings_named(settings).join(" and ")
+        )));
+    }
+    if !config.population_objective.is_default()
+        || config.population_prior.is_some()
+        || config.global_search.is_some()
+        || config.latent_start.is_some()
+        || !config.marginal_approximation.is_default()
+        || !config.saddle_audit.is_default()
+    {
+        return Err(MantraError::Validation(
+            "the fit of a segmented occasion-level plan reads its segmentation request and the \
+             shared stopping rules only: no population objective, population prior, search, \
+             latent seed, marginal approximation or saddle audit (issue #293)"
+                .into(),
+        ));
+    }
+    request.validate()?;
+    Ok(AnyFitConfig::SegmentedOccasion {
+        optimizer,
+        config: crate::segmented_fit::SegmentedFitConfig {
+            fit: config.clone(),
+            request: request.clone(),
+        },
+    })
 }
 
 fn settings_named(settings: &LatentStructureSettings) -> Vec<&'static str> {
@@ -552,6 +624,11 @@ pub fn fit_resolved(
         AnyFitConfig::GroupOccasion { optimizer, config } => AnyFitResult::GroupOccasion(Box::new(
             fit_group_occasion(*optimizer, plan, population, policy, config)?,
         )),
+        AnyFitConfig::SegmentedOccasion { config, .. } => {
+            AnyFitResult::SegmentedOccasion(Box::new(crate::segmented_fit::fit_segmented(
+                plan, population, policy, config,
+            )?))
+        }
     })
 }
 
@@ -606,6 +683,13 @@ pub(crate) fn fit_resolved_driven(
                 driver, plan, population, policy, config,
             )?,
         )),
+        AnyFitConfig::SegmentedOccasion { .. } => {
+            return Err(MantraError::Validation(
+                "a segmented occasion-level plan is fitted by rtr alone and takes no structured \
+                 driver (issue #293)"
+                    .into(),
+            ))
+        }
     })
 }
 
@@ -618,6 +702,8 @@ pub enum AnyFitResult {
     Group(Box<GroupFitResult>),
     GroupChain(Box<GroupChainFitResult>),
     GroupOccasion(Box<GroupOccasionFitResult>),
+    /// A plan with an inferred occasion process (issue #293).
+    SegmentedOccasion(Box<crate::segmented_fit::SegmentedFitResult>),
 }
 
 macro_rules! each {
@@ -628,6 +714,7 @@ macro_rules! each {
             AnyFitResult::Group($r) => $e,
             AnyFitResult::GroupChain($r) => $e,
             AnyFitResult::GroupOccasion($r) => $e,
+            AnyFitResult::SegmentedOccasion($r) => $e,
         }
     };
 }
@@ -686,12 +773,10 @@ impl AnyFitResult {
             Some(LatentStructure::Occasion) => Self::Occasion(Box::new(
                 serde_json::from_slice(bytes).map_err(|e| parse("an occasion-level fit", e))?,
             )),
-            Some(LatentStructure::SegmentedOccasion) => {
-                return Err(MantraError::Unsupported(
-                    "a segmented occasion-level fit (issue #293) has no result this build reads"
-                        .into(),
-                ))
-            }
+            Some(LatentStructure::SegmentedOccasion) => Self::SegmentedOccasion(Box::new(
+                serde_json::from_slice(bytes)
+                    .map_err(|e| parse("a segmented occasion-level fit", e))?,
+            )),
             Some(LatentStructure::Group) => Self::Group(Box::new(
                 serde_json::from_slice(bytes).map_err(|e| parse("a group-level fit", e))?,
             )),
@@ -712,6 +797,7 @@ impl AnyFitResult {
             Self::Group(_) => LatentStructure::Group,
             Self::GroupChain(_) => LatentStructure::GroupChain,
             Self::GroupOccasion(_) => LatentStructure::GroupOccasion,
+            Self::SegmentedOccasion(_) => LatentStructure::SegmentedOccasion,
         }
     }
 
@@ -720,10 +806,12 @@ impl AnyFitResult {
     }
 
     /// The objective by its name: every structured fitter minimizes the exact Laplace objective
-    /// of its joint latent effects, `LaplaceContinuous`.
+    /// of its joint latent effects, `LaplaceContinuous`, but the segmented one, which names its
+    /// own (issue #293).
     pub fn objective_name(&self) -> String {
         match self {
             Self::SingleLevel(r) => r.population_evaluation.objective_name.clone(),
+            Self::SegmentedOccasion(r) => r.objective_name.clone(),
             Self::Occasion(_) | Self::Group(_) | Self::GroupChain(_) | Self::GroupOccasion(_) => {
                 mantra_model::LAPLACE_CONTINUOUS_NAME.to_string()
             }
@@ -788,6 +876,8 @@ impl AnyFitResult {
             Self::Group(r) => r.held.as_ref(),
             Self::GroupChain(r) => r.held.as_ref(),
             Self::GroupOccasion(r) => r.held.as_ref(),
+            // The segmented fit holds nothing (issue #293).
+            Self::SegmentedOccasion(_) => None,
         }
     }
 
@@ -878,6 +968,8 @@ pub enum AnyUncertaintyRequest {
     Group(GroupParameterUncertaintyRequest),
     GroupChain(GroupChainParameterUncertaintyRequest),
     GroupOccasion(GroupOccasionParameterUncertaintyRequest),
+    /// A segmented occasion-level fit's (issue #293): nothing to declare.
+    SegmentedOccasion(crate::segmented_fit::SegmentedUncertaintyRequest),
 }
 
 macro_rules! each_request {
@@ -888,6 +980,9 @@ macro_rules! each_request {
             AnyUncertaintyRequest::Group($r) => $e,
             AnyUncertaintyRequest::GroupChain($r) => $e,
             AnyUncertaintyRequest::GroupOccasion($r) => $e,
+            AnyUncertaintyRequest::SegmentedOccasion(_) => {
+                unreachable!("a segmented request is handled before (issue #293)")
+            }
         }
     };
 }
@@ -919,11 +1014,14 @@ impl AnyUncertaintyRequest {
             LatentStructure::GroupChain => Self::GroupChain(read(document)?),
             LatentStructure::GroupOccasion => Self::GroupOccasion(read(document)?),
             LatentStructure::SegmentedOccasion => {
-                return Err(MantraError::Unsupported(
-                    "the uncertainty of a segmented occasion-level fit (issue #293) is its \
-                     objective's observed Hessian, not an uncertainty request"
-                        .into(),
-                ))
+                if draw_count.is_some() || d_ofv {
+                    return Err(MantraError::Unsupported(
+                        "the uncertainty of a segmented occasion-level fit (issue #293) is its \
+                         objective's observed Hessian: it takes no draws and no dOFV check"
+                            .into(),
+                    ));
+                }
+                return Ok(Self::SegmentedOccasion(read(document)?));
             }
         };
         each_request!(&mut request, r => {
@@ -956,6 +1054,7 @@ impl AnyUncertaintyRequest {
             Self::Group(_) => LatentStructure::Group,
             Self::GroupChain(_) => LatentStructure::GroupChain,
             Self::GroupOccasion(_) => LatentStructure::GroupOccasion,
+            Self::SegmentedOccasion(_) => LatentStructure::SegmentedOccasion,
         }
     }
 
@@ -967,6 +1066,7 @@ impl AnyUncertaintyRequest {
             Self::Group(_) => "group_parameter_uncertainty_request",
             Self::GroupChain(_) => "group_chain_parameter_uncertainty_request",
             Self::GroupOccasion(_) => "group_occasion_parameter_uncertainty_request",
+            Self::SegmentedOccasion(_) => "segmented_uncertainty_request",
         }
     }
 
@@ -978,6 +1078,7 @@ impl AnyUncertaintyRequest {
             Self::Group(_) => "group_parameter_uncertainty_report",
             Self::GroupChain(_) => "group_chain_parameter_uncertainty_report",
             Self::GroupOccasion(_) => "group_occasion_parameter_uncertainty_report",
+            Self::SegmentedOccasion(_) => "segmented_uncertainty_report",
         }
     }
 
@@ -985,6 +1086,9 @@ impl AnyUncertaintyRequest {
     /// an invalid request, and draws or the dOFV check for a fit under a population prior (issue
     /// #323).
     pub fn check_before_fit(&self, under_population_prior: bool) -> Result<()> {
+        if let Self::SegmentedOccasion(_) = self {
+            return Ok(());
+        }
         each_request!(self, r => {
             r.validate()?;
             crate::population_prior::posterior::refuse_frequentist_calibration(
@@ -998,6 +1102,10 @@ impl AnyUncertaintyRequest {
 
     /// The request as a run bundle records it, pretty-printed in its own field order.
     pub fn to_pretty(&self) -> Result<Vec<u8>> {
+        if let Self::SegmentedOccasion(r) = self {
+            return serde_json::to_vec_pretty(r)
+                .map_err(|error| MantraError::Validation(format!("serialize request: {error}")));
+        }
         each_request!(self, r => serde_json::to_vec_pretty(r))
             .map_err(|error| MantraError::Validation(format!("serialize request: {error}")))
     }
@@ -1051,6 +1159,11 @@ pub fn estimate_uncertainty_for(
         (AnyFitResult::GroupChain(r), AnyUncertaintyRequest::GroupChain(q)) => {
             r.uncertainty = Some(estimate_group_chain_parameter_uncertainty(
                 package, r, population, policy, q,
+            )?);
+        }
+        (AnyFitResult::SegmentedOccasion(r), AnyUncertaintyRequest::SegmentedOccasion(_)) => {
+            r.uncertainty = Some(crate::segmented_fit::estimate_segmented_uncertainty(
+                package, r, population, policy,
             )?);
         }
         (AnyFitResult::GroupOccasion(r), AnyUncertaintyRequest::GroupOccasion(q)) => {

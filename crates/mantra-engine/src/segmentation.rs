@@ -89,8 +89,9 @@ pub struct CutWindow {
 pub enum SegmentationAnalysis {
     /// `SegmentedIovMixtureLaplace`: the exact sum over the admissible segmentations.
     Mixture,
-    /// `SegmentedIovProfileMap`: the best segmentation per subject, a comparator.
-    ProfileMap,
+    /// `SegmentedIovProfileMap`: the best segmentation per subject, a comparator. A fit alternates
+    /// selection and fit for at most `max_rounds` rounds.
+    ProfileMap { max_rounds: u32 },
 }
 
 impl SegmentationRequest {
@@ -135,6 +136,11 @@ impl SegmentationRequest {
                     window.start, window.end
                 )));
             }
+        }
+        if self.analysis == (SegmentationAnalysis::ProfileMap { max_rounds: 0 }) {
+            return Err(MantraError::Validation(
+                "a profile_map analysis needs max_rounds of at least 1".into(),
+            ));
         }
         if let CandidateRule::BeforeRecords { kinds } = &support.candidates {
             if kinds.is_empty() {

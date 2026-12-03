@@ -1,0 +1,311 @@
+//! Issue #293, milestone M5: the segmented occasion fit. Under the mixture it reaches a stationary
+//! point of `SegmentedIovMixtureLaplace` whose exact Hessian is positive definite there, and the
+//! uncertainty is that Hessian's inverse. Under the profile it alternates selection and fit and
+//! stops when a selection repeats. What it does not read is refused by name.
+
+use mantra_data::{
+    compile_events, DoseAdministration, EventKind, EventRecord, SegmentedPopulation,
+};
+use mantra_engine::segmentation::{
+    CandidateRecordKind, CandidateRule, SegmentationAnalysis, SegmentationRequest,
+    SegmentationSupport, SEGMENTATION_REQUEST_SCHEMA,
+};
+use mantra_fit::segmented_fit::{fit_segmented, SegmentationTreatment, SegmentedFitConfig};
+use mantra_fit::{AnyFitConfig, FitConfig, LatentStructureSettings, OptimizerKind};
+use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
+use serde_json::json;
+
+fn plan(law: serde_json::Value) -> ExecutableModelPlan {
+    let package = json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "segmented-fit-test",
+            "parameters": [
+                {"id": "CL", "value": 3.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                {"id": "V", "value": 15.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                {"id": "SIGMA_ADD", "value": 0.5, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
+            ],
+            "random_effects": [
+                {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.05]]},
+                {"id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[0.1]], "level": {"inferred_occasion": {
+                    "max_breakpoints": 1,
+                    "count_law": law,
+                    "location_law": {"kind": "uniform_over_admissible_cut_sets"},
+                    "inadmissible_count": "error"
+                }}}
+            ],
+            "individual_parameters": [
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                    {"op": "fixed", "id": "CL"},
+                    {"op": "exp", "arg": {"op": "add", "args": [
+                        {"op": "random_effect", "id": "ETA_CL"},
+                        {"op": "random_effect", "id": "KAPPA_CL"}
+                    ]}}
+                ]}},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+            ],
+            "components": [
+                {"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus",
+                 "clearance": "CL_i", "volume": "V_i"}
+            ],
+            "endpoints": [
+                {"id": "DV", "component": "PK", "prediction": "central_concentration",
+                 "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}
+            ]
+        },
+        "data_bindings": [],
+        "capability_requirements": [],
+        "extensions": {}
+    });
+    load_model_package(&serde_json::to_vec(&package).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+/// Ten subjects, IV doses at 0 and 24 h, four samples after each. Clearance differs between
+/// subjects and, for every other subject, changes at the second dose.
+fn population() -> SegmentedPopulation {
+    let mut records = Vec::new();
+    let eta = [-0.2, 0.1, 0.25, -0.1, 0.0, 0.15, -0.25, 0.05, 0.2, -0.05];
+    let noise = [0.06, -0.04, 0.02, -0.07, 0.05, -0.01, 0.03, -0.05];
+    let mut n = 0;
+    for (subject, &e) in eta.iter().enumerate() {
+        let id = mantra_types::SubjectId(format!("s{subject:02}"));
+        let mut push = |time: f64, event: EventKind| {
+            records.push(EventRecord {
+                nominal_time: None,
+                endpoint: None,
+                subject: id.clone(),
+                time,
+                order: None,
+                source_row: records.len(),
+                event,
+            });
+        };
+        let mut amount = 0.0;
+        let mut last = 0.0;
+        for dose in [0.0, 24.0] {
+            let shift = if subject % 2 == 0 && dose > 0.0 {
+                0.6
+            } else {
+                0.0
+            };
+            let k = 4.0 * mantra_types::math::exp(e + shift) / 20.0;
+            push(
+                dose,
+                EventKind::Dose {
+                    administration: DoseAdministration::Iv,
+                    amount: Some(100.0),
+                    rate: None,
+                    duration: None,
+                    lag: None,
+                    bioavailability: None,
+                    tags: Default::default(),
+                },
+            );
+            amount = amount
+                * mantra_types::math::exp(-(dose - last) * 4.0 * mantra_types::math::exp(e) / 20.0)
+                + 100.0;
+            last = dose;
+            for dt in [1.0, 3.0, 8.0, 16.0] {
+                let value =
+                    amount / 20.0 * mantra_types::math::exp(-k * dt) + noise[n % noise.len()];
+                n += 1;
+                push(dose + dt, EventKind::Observation { value });
+            }
+        }
+    }
+    compile_events(&records).unwrap()
+}
+
+fn request(analysis: SegmentationAnalysis) -> SegmentationRequest {
+    SegmentationRequest {
+        schema_version: SEGMENTATION_REQUEST_SCHEMA.into(),
+        support: SegmentationSupport {
+            candidates: CandidateRule::BeforeRecords {
+                kinds: vec![CandidateRecordKind::Dose],
+            },
+            min_records_per_segment: 2,
+            min_included_observations_per_segment: 1,
+            min_cut_separation: None,
+            window: None,
+            max_configurations: 10,
+        },
+        analysis,
+    }
+}
+
+fn config(analysis: SegmentationAnalysis) -> SegmentedFitConfig {
+    SegmentedFitConfig {
+        fit: FitConfig {
+            max_iterations: 80,
+            gradient_tolerance: 1e-6,
+            ..FitConfig::default()
+        },
+        request: request(analysis),
+    }
+}
+
+fn policy() -> RuntimePolicy {
+    RuntimePolicy {
+        eta_tolerance: 1e-10,
+        eta_max_iterations: 200,
+        ..RuntimePolicy::default()
+    }
+}
+
+#[test]
+fn the_mixture_fit_reaches_a_minimum_with_a_qualified_uncertainty() {
+    let initial = plan(json!({"kind": "truncated_categorical", "initial": [0.5, 0.5]}));
+    let population = population();
+    let config = config(SegmentationAnalysis::Mixture);
+    let fit = fit_segmented(&initial, &population, &policy(), &config).unwrap();
+    assert!(fit.converged, "{:?}", fit.boundary_diagnostics);
+    assert_eq!(fit.objective_name, "SegmentedIovMixtureLaplace");
+    assert_eq!(
+        fit.segmentation_treatment,
+        SegmentationTreatment::MarginalizedByExactEnumeration
+    );
+    // Every accepted step decreased the objective.
+    let accepted: Vec<f64> = fit
+        .iterations
+        .iter()
+        .filter(|i| i.rejection_reason.is_none())
+        .map(|i| i.objective)
+        .collect();
+    assert!(accepted.windows(2).all(|w| w[1] <= w[0] + 1e-12));
+    // The subjects whose clearance changed carry more posterior mass on a change.
+    let posterior_k1: Vec<f64> = fit
+        .report
+        .subjects
+        .iter()
+        .map(|s| s.posterior_by_count[1])
+        .collect();
+    let changed: f64 = posterior_k1.iter().step_by(2).sum::<f64>() / 5.0;
+    let unchanged: f64 = posterior_k1.iter().skip(1).step_by(2).sum::<f64>() / 5.0;
+    assert!(changed > unchanged, "{posterior_k1:?}");
+    // The uncertainty: the inverse of the objective's observed Hessian, qualified at a minimum.
+    let package = mantra_model::ModelPackage {
+        scientific_model: fit.model.clone(),
+        ..load_model_package(
+            &serde_json::to_vec(&json!({
+                "schema_version": "mantra.model-package/v1alpha5",
+                "scientific_model": initial.model,
+                "data_bindings": [],
+                "capability_requirements": [],
+                "extensions": {}
+            }))
+            .unwrap(),
+        )
+        .unwrap()
+        .package
+    };
+    let report = mantra_fit::segmented_fit::estimate_segmented_uncertainty(
+        &package,
+        &fit,
+        &population,
+        &policy(),
+    )
+    .unwrap();
+    assert!(report.qualification.qualified, "{:?}", report.qualification);
+    assert_eq!(report.coordinates.len(), report.standard_errors.len());
+    assert!(report
+        .coordinates
+        .last()
+        .unwrap()
+        .starts_with("segment_count_log_ratio_0_vs_1"));
+    assert!(report
+        .standard_errors
+        .iter()
+        .all(|se| se.is_finite() && *se > 0.0));
+}
+
+#[test]
+fn the_profile_fit_alternates_until_a_selection_repeats() {
+    let initial = plan(json!({"kind": "fixed", "probabilities": [0.5, 0.5]}));
+    let population = population();
+    let fit = fit_segmented(
+        &initial,
+        &population,
+        &policy(),
+        &config(SegmentationAnalysis::ProfileMap { max_rounds: 5 }),
+    )
+    .unwrap();
+    assert_eq!(fit.objective_name, "SegmentedIovProfileMap");
+    assert_eq!(
+        fit.segmentation_treatment,
+        SegmentationTreatment::SelectedAtEstimate
+    );
+    let profile = fit.profile.as_ref().unwrap();
+    assert_eq!(profile.stop, "selection_repeated", "{profile:?}");
+    assert!(profile.rounds.last().unwrap().changed_subjects.is_empty());
+    // Its objective is the report's profile objective at the estimate.
+    assert!(
+        (fit.objective - fit.report.profile_objective).abs() < 1e-6 * fit.objective.abs().max(1.0)
+    );
+    // No uncertainty is taken from a selection.
+    let package = load_model_package(
+        &serde_json::to_vec(&json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": fit.model,
+            "data_bindings": [],
+            "capability_requirements": [],
+            "extensions": {}
+        }))
+        .unwrap(),
+    )
+    .unwrap()
+    .package;
+    let error = mantra_fit::segmented_fit::estimate_segmented_uncertainty(
+        &package,
+        &fit,
+        &population,
+        &policy(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("not a marginal uncertainty"), "{error}");
+}
+
+#[test]
+fn what_the_segmented_fit_does_not_read_is_refused() {
+    let segmented = plan(json!({"kind": "fixed", "probabilities": [0.5, 0.5]}));
+    let with_request = FitConfig {
+        segmentation: Some(Box::new(request(SegmentationAnalysis::Mixture))),
+        ..FitConfig::default()
+    };
+    let resolve = |optimizer, plan: &ExecutableModelPlan, config: &FitConfig| {
+        AnyFitConfig::resolve(
+            optimizer,
+            plan,
+            &RuntimePolicy::default(),
+            config,
+            &LatentStructureSettings::default(),
+        )
+    };
+    assert!(matches!(
+        resolve(OptimizerKind::Rtr, &segmented, &with_request).unwrap(),
+        AnyFitConfig::SegmentedOccasion { .. }
+    ));
+    let error = resolve(OptimizerKind::Bfgs, &segmented, &with_request)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("does not fit a segmented"), "{error}");
+    let error = resolve(OptimizerKind::Rtr, &segmented, &FitConfig::default())
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("--segmentation-request"), "{error}");
+    let single = load_model_package(include_bytes!(
+        "../../../fixtures/one_compartment_oral.model.json"
+    ))
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let error = resolve(OptimizerKind::Rtr, &single, &with_request)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("inferred_occasion block"), "{error}");
+}

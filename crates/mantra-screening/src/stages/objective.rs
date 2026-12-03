@@ -328,7 +328,8 @@ pub fn compile_fitted(
         structured @ (AnyFitResult::Occasion(_)
         | AnyFitResult::Group(_)
         | AnyFitResult::GroupChain(_)
-        | AnyFitResult::GroupOccasion(_)) => {
+        | AnyFitResult::GroupOccasion(_)
+        | AnyFitResult::SegmentedOccasion(_)) => {
             let mut fitted = package.clone();
             fitted.scientific_model = structured.model().clone();
             let hash = fitted.semantic_hash()?;
@@ -431,9 +432,10 @@ pub fn run(
         AnyFitResult::Occasion(_) => AnyUncertaintyRequest::Occasion(
             settings.occasion_uncertainty.cloned().unwrap_or_default(),
         ),
-        AnyFitResult::Group(_) | AnyFitResult::GroupChain(_) | AnyFitResult::GroupOccasion(_) => {
-            unreachable!("{NOT_A_CANDIDATE_STRUCTURE}")
-        }
+        AnyFitResult::Group(_)
+        | AnyFitResult::GroupChain(_)
+        | AnyFitResult::GroupOccasion(_)
+        | AnyFitResult::SegmentedOccasion(_) => unreachable!("{NOT_A_CANDIDATE_STRUCTURE}"),
     };
     // The fit names a failure too, so its bundle is partial (issue #323).
     let uncertainty = match mantra_fit::record_uncertainty_for(
@@ -486,7 +488,8 @@ pub fn run(
                 }
                 AnyFitResult::Group(_)
                 | AnyFitResult::GroupChain(_)
-                | AnyFitResult::GroupOccasion(_) => unreachable!("{NOT_A_CANDIDATE_STRUCTURE}"),
+                | AnyFitResult::GroupOccasion(_)
+                | AnyFitResult::SegmentedOccasion(_) => unreachable!("{NOT_A_CANDIDATE_STRUCTURE}"),
             };
             StageRecord::completed(summary)
         }
@@ -573,9 +576,10 @@ pub fn run(
             ),
             None,
         ),
-        AnyFitResult::Group(_) | AnyFitResult::GroupChain(_) | AnyFitResult::GroupOccasion(_) => {
-            unreachable!("{NOT_A_CANDIDATE_STRUCTURE}")
-        }
+        AnyFitResult::Group(_)
+        | AnyFitResult::GroupChain(_)
+        | AnyFitResult::GroupOccasion(_)
+        | AnyFitResult::SegmentedOccasion(_) => unreachable!("{NOT_A_CANDIDATE_STRUCTURE}"),
     };
 
     let output = ObjectiveOutput {
@@ -592,14 +596,16 @@ pub fn run(
                 AnyFitResult::Occasion(r) => r.occasion_population_evaluation.evaluated_subjects,
                 AnyFitResult::Group(_)
                 | AnyFitResult::GroupChain(_)
-                | AnyFitResult::GroupOccasion(_) => unreachable!("{NOT_A_CANDIDATE_STRUCTURE}"),
+                | AnyFitResult::GroupOccasion(_)
+                | AnyFitResult::SegmentedOccasion(_) => unreachable!("{NOT_A_CANDIDATE_STRUCTURE}"),
             } as u64,
             failed_subjects: match &result {
                 AnyFitResult::SingleLevel(r) => r.population_evaluation.failed_subjects,
                 AnyFitResult::Occasion(r) => r.occasion_population_evaluation.failed_subjects,
                 AnyFitResult::Group(_)
                 | AnyFitResult::GroupChain(_)
-                | AnyFitResult::GroupOccasion(_) => unreachable!("{NOT_A_CANDIDATE_STRUCTURE}"),
+                | AnyFitResult::GroupOccasion(_)
+                | AnyFitResult::SegmentedOccasion(_) => unreachable!("{NOT_A_CANDIDATE_STRUCTURE}"),
             } as u64,
             boundary_diagnostics: boundary_diagnostics_of(&result),
             conditional_hessian_audit: result.conditional_hessian_audit().cloned(),
@@ -714,7 +720,10 @@ fn held_out_folds(
                     }
                     AnyFitResult::Group(_)
                     | AnyFitResult::GroupChain(_)
-                    | AnyFitResult::GroupOccasion(_) => unreachable!("{NOT_A_CANDIDATE_STRUCTURE}"),
+                    | AnyFitResult::GroupOccasion(_)
+                    | AnyFitResult::SegmentedOccasion(_) => {
+                        unreachable!("{NOT_A_CANDIDATE_STRUCTURE}")
+                    }
                 }
             },
         );

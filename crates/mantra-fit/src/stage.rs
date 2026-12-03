@@ -983,6 +983,13 @@ fn structured_header(stage_id: &str, fit: &AnyFitResult, wall_seconds: f64) -> S
                 r.closure_evaluations as u64,
                 0,
             ),
+            AnyFitResult::SegmentedOccasion(r) => (
+                r.report.subjects.len(),
+                0,
+                None,
+                r.iterations.iter().map(|i| i.evaluations.objective).sum(),
+                r.iterations.iter().map(|i| i.evaluations.gradient).sum(),
+            ),
         };
     StageHeader {
         stage_id: stage_id.into(),
@@ -1070,7 +1077,8 @@ pub fn fit_stage_with(
                 structured @ (AnyFitResult::Occasion(_)
                 | AnyFitResult::Group(_)
                 | AnyFitResult::GroupChain(_)
-                | AnyFitResult::GroupOccasion(_)) => {
+                | AnyFitResult::GroupOccasion(_)
+                | AnyFitResult::SegmentedOccasion(_)) => {
                     StagePayload::StructuredFit(Box::new(structured))
                 }
             }

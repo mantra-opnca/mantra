@@ -1849,6 +1849,13 @@ enum Command {
         /// and an optional bootstrap (issue #304, docs/nonparametric.md).
         #[arg(long)]
         support_request: Option<PathBuf>,
+        /// The segmentation request of a model with an `inferred_occasion` block (issue #293,
+        /// `docs/segmented-iov.md`), a `mantra.segmentation-request/v1alpha1`: candidate cuts,
+        /// admissibility, the configuration cap and the analysis (`mixture`, the
+        /// `SegmentedIovMixtureLaplace` objective; or `profile_map`, a comparator). Required to fit
+        /// such a model; refused by name for every other.
+        #[arg(long)]
+        segmentation_request: Option<PathBuf>,
         /// A latent seed (`mantra.stage-result`'s `header.latent_seed`: whitened modes with the
         /// factor they are whitened by, by effect id) to start each subject's first mode search
         /// from (issue #307). Every search still runs. What a project's pipeline stage passes on
@@ -2352,6 +2359,23 @@ fn fit_structured(ctx: &Ctx<'_>, run: StructuredFit<'_>) -> Result<()> {
                 )
                 .with_counts(
                     r.group_closures.iter().filter(|c| !c.converged).count() + unavailable,
+                    unavailable,
+                ),
+            fit::AnyFitResult::SegmentedOccasion(r) => builder
+                .with_artifact(
+                    "segmentation-report",
+                    "segmentation-report.json",
+                    "segmentation_report",
+                    serde_json::to_vec_pretty(&r.report)
+                        .context("serialize segmentation report")?,
+                )
+                .with_counts(
+                    r.report
+                        .subjects
+                        .iter()
+                        .map(|s| s.unconverged.len())
+                        .sum::<usize>()
+                        + unavailable,
                     unavailable,
                 ),
             fit::AnyFitResult::SingleLevel(_) => {
@@ -8108,6 +8132,9 @@ fn run(
                     fit::AnyFitResult::GroupOccasion(r) => {
                         ctx.write_json(&r.uncertainty, output.as_deref())
                     }
+                    fit::AnyFitResult::SegmentedOccasion(r) => {
+                        ctx.write_json(&r.uncertainty, output.as_deref())
+                    }
                 }?;
             }
         }
@@ -8244,6 +8271,7 @@ fn run(
             importance_em_request,
             sampling_request,
             support_request,
+            segmentation_request,
             latent_seed,
             stage_request,
             population_prior,
@@ -8285,6 +8313,7 @@ fn run(
                 && importance_em_request.is_none()
                 && sampling_request.is_none()
                 && support_request.is_none()
+                && segmentation_request.is_none()
                 && search_request.is_none()
                 && population_prior.is_none();
             let stage_request: Option<fit::pipeline::StageFitRequest> =
@@ -8314,6 +8343,16 @@ fn run(
                 sampling_request.as_deref().map(read_json).transpose()?;
             let support_distribution: Option<fit::SupportDistributionPolicy> =
                 support_request.as_deref().map(read_json).transpose()?;
+            let segmentation = segmentation_request
+                .as_deref()
+                .map(|path| {
+                    let bytes =
+                        fs::read(path).with_context(|| format!("read {}", path.display()))?;
+                    engine::segmentation::SegmentationRequest::from_slice(&bytes)
+                        .map(Box::new)
+                        .map_err(anyhow::Error::msg)
+                })
+                .transpose()?;
             let latent_seed: Option<fit::stage::LatentSeed> =
                 latent_seed.as_deref().map(read_json).transpose()?;
             let population_prior =
@@ -8383,6 +8422,7 @@ fn run(
                 importance_em,
                 posterior_sampling,
                 support_distribution,
+                segmentation,
                 population_prior: population_prior
                     .as_ref()
                     .map(|(_, document)| document.clone()),

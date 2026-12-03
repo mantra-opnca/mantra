@@ -170,6 +170,13 @@ impl PipelineRequest {
     /// Refuses, before any stage runs, a stage that is not defined for a plan of `structure`
     /// (issue #315), naming the stage, the structure and why.
     pub fn validate_for(&self, structure: LatentStructure) -> Result<()> {
+        if structure == LatentStructure::SegmentedOccasion {
+            return Err(MantraError::Unsupported(
+                "fit-pipeline does not run a plan with an inferred occasion process: its one fit \
+                 is `mantra fit --segmentation-request` (issue #293)"
+                    .into(),
+            ));
+        }
         for stage in &self.stages {
             validate_stage_for(
                 &stage.id,

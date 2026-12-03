@@ -291,18 +291,74 @@ pub fn population_segmented_closure(
     derivatives: SegmentedDerivatives,
     seeds: Option<&SegmentationModeCache>,
 ) -> Result<SegmentedPopulationClosure> {
+    population_closure_over(model, population, support, policy, derivatives, seeds, None)
+}
+
+/// Each subject's term at the one segmentation `selection` names for it (by subject id, the
+/// segmentation's fingerprint), under that segmentation's own prior weight: the profile analysis's
+/// objective `sum_i [nll_{S_i} - ln p(S_i)]` at a fixed selection (`SegmentedIovProfileMap`'s
+/// inner fit, issue #293). A subject the selection does not name, or names a segmentation it does
+/// not admit, is refused by name.
+pub fn population_selected_closure(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    support: &SegmentationSupport,
+    policy: &RuntimePolicy,
+    derivatives: SegmentedDerivatives,
+    seeds: Option<&SegmentationModeCache>,
+    selection: &BTreeMap<String, String>,
+) -> Result<SegmentedPopulationClosure> {
+    population_closure_over(
+        model,
+        population,
+        support,
+        policy,
+        derivatives,
+        seeds,
+        Some(selection),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn population_closure_over(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    support: &SegmentationSupport,
+    policy: &RuntimePolicy,
+    derivatives: SegmentedDerivatives,
+    seeds: Option<&SegmentationModeCache>,
+    selection: Option<&BTreeMap<String, String>>,
+) -> Result<SegmentedPopulationClosure> {
     const ENTRY: &str = "the SegmentedIovMixtureLaplace objective";
     let process = inferred_process(model, ENTRY)?;
     let probabilities = process.count_law.probabilities().to_vec();
     let count_law_fitted = process.count_law.is_fitted();
     let evaluate_one = |subject: &SubjectEvents| -> Result<SubjectSegmentedClosure> {
-        let segmentations = enumerate_segmentations(subject, process, support)?;
+        let mut segmentations = enumerate_segmentations(subject, process, support)?;
+        // The prior is the whole admissible set's, whatever the selection keeps.
         let prior = SegmentationPrior::new(
             &subject.subject.0,
             &probabilities,
             &segmentations.admissible_by_count,
             process.inadmissible_count,
         )?;
+        if let Some(selection) = selection {
+            let fingerprint = selection.get(&subject.subject.0).ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "the selection names no segmentation for subject {}",
+                    subject.subject.0
+                ))
+            })?;
+            segmentations
+                .segmentations
+                .retain(|segmentation| segmentation.fingerprint() == *fingerprint);
+            if segmentations.segmentations.is_empty() {
+                return Err(MantraError::Validation(format!(
+                    "subject {} admits no segmentation {fingerprint}",
+                    subject.subject.0
+                )));
+            }
+        }
         subject_segmented_closure(
             model,
             subject,

@@ -27,6 +27,10 @@ fn with_report(mut any: fit::AnyFitResult, path: &Path) -> Result<fit::AnyFitRes
         fit::AnyFitResult::Group(result) => result.uncertainty = Some(read_json(path)?),
         fit::AnyFitResult::GroupChain(result) => result.uncertainty = Some(read_json(path)?),
         fit::AnyFitResult::GroupOccasion(result) => result.uncertainty = Some(read_json(path)?),
+        fit::AnyFitResult::SegmentedOccasion(_) => anyhow::bail!(
+            "mie-be does not read a segmented occasion-level fit (issue #293): no uncertainty \
+             ensemble is derived for it"
+        ),
     }
     Ok(any)
 }

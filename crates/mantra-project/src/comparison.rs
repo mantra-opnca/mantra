@@ -839,6 +839,10 @@ fn load(store: &Store, attempt_id: &str) -> StoreResult<Loaded> {
                         mantra_fit::group_occasion_fit::GroupOccasionFitConfig,
                     >(&bytes)
                     .map(|c| c.fit),
+                    AnyFitResult::SegmentedOccasion(_) => serde_json::from_slice::<
+                        mantra_fit::segmented_fit::SegmentedFitConfig,
+                    >(&bytes)
+                    .map(|c| c.fit),
                 };
                 Some(parsed.map_err(|e| Standing::Failed {
                     reason: format!("{} does not parse as a fit configuration: {e}", entry.path),
@@ -1117,6 +1121,8 @@ pub fn parameter_estimates(fit: &LoadedFit) -> Vec<ParameterEstimate> {
         AnyFitResult::Group(r) => r.uncertainty.as_ref().map(|u| from_report!(u)),
         AnyFitResult::GroupChain(r) => r.uncertainty.as_ref().map(|u| from_report!(u)),
         AnyFitResult::GroupOccasion(r) => r.uncertainty.as_ref().map(|u| from_report!(u)),
+        // Its report is in the fit's chart; the estimates are the model's (issue #293).
+        AnyFitResult::SegmentedOccasion(_) => None,
     };
     if let Some(estimates) = reported {
         return estimates;
@@ -1199,6 +1205,16 @@ pub fn spectrum(fit: &LoadedFit) -> Option<Spectrum> {
         AnyFitResult::Group(r) => of_report!(r),
         AnyFitResult::GroupChain(r) => of_report!(r),
         AnyFitResult::GroupOccasion(r) => of_report!(r),
+        AnyFitResult::SegmentedOccasion(r) => {
+            let report = r.uncertainty.as_ref()?;
+            (
+                &report.metric_spectrum,
+                "the segmented fit's chart: occasion theta, then the count law's additive log \
+                 ratios"
+                    .to_string(),
+                report.qualification.qualified,
+            )
+        }
     };
     Some(Spectrum {
         operator: spectrum.operator.clone(),
@@ -1271,6 +1287,10 @@ pub fn fit_uncertainty_definition(result: &AnyFitResult) -> String {
         AnyFitResult::Group(r) => structured_definition!("group-level", r),
         AnyFitResult::GroupChain(r) => structured_definition!("group-chain", r),
         AnyFitResult::GroupOccasion(r) => structured_definition!("group- and occasion-level", r),
+        AnyFitResult::SegmentedOccasion(r) => match &r.uncertainty {
+            Some(report) => report.information.clone(),
+            None => "no uncertainty report".to_string(),
+        },
     }
 }
 
@@ -1336,6 +1356,14 @@ pub fn subject_terms(fit: &LoadedFit, counts: &EventCounts) -> Vec<SubjectTerm> 
             }
             // A group-level fit has no subject terms: each member is evaluated inside its unit's
             // term (issue #316), and `group_terms` carries the terms.
+            AnyFitResult::SegmentedOccasion(r) => (
+                r.report
+                    .subjects
+                    .iter()
+                    .map(|s| (s.subject.clone(), s.mixture_nll))
+                    .collect(),
+                BTreeMap::new(),
+            ),
             AnyFitResult::Group(_)
             | AnyFitResult::GroupChain(_)
             | AnyFitResult::GroupOccasion(_) => (BTreeMap::new(), BTreeMap::new()),
@@ -1383,7 +1411,9 @@ fn group_units(result: &AnyFitResult) -> Vec<(String, Vec<String>, f64)> {
         (label.to_string(), members, term)
     };
     match result {
-        AnyFitResult::SingleLevel(_) | AnyFitResult::Occasion(_) => Vec::new(),
+        AnyFitResult::SingleLevel(_)
+        | AnyFitResult::Occasion(_)
+        | AnyFitResult::SegmentedOccasion(_) => Vec::new(),
         AnyFitResult::Group(r) => r
             .group_closures
             .iter()
@@ -1536,6 +1566,10 @@ pub fn settings(fit: &LoadedFit, marginal: &str) -> Settings {
             AnyFitResult::GroupOccasion(r) => Some(format!(
                 "joint_laplace over each group's group, subject and occasion effects ({})",
                 r.optimizer
+            )),
+            AnyFitResult::SegmentedOccasion(r) => Some(format!(
+                "{} over each subject's admissible segmentations ({})",
+                r.objective_name, r.optimizer
             )),
         },
         saddle_audit: config.and_then(|c| c.saddle_audit.recorded()),

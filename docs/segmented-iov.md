@@ -1,9 +1,45 @@
 # Segmented IOV with inferred breakpoints (issue #293)
 
-Status: **design record; gate G0 closed 2026-12-02.** Nothing on this page is implemented yet. At
-G0 the owner froze the grammar of section 2 and the declared `inadmissible_count` rule of section 3,
-and chose to build the sequential IMM as an engine analysis as well as the independent comparator
-(section 10). The page becomes the user documentation as the stages land, and this line goes.
+Status: **stages 1 and 2 implemented (issue #293, 2026-12-03); stage 3 and the engine IMM in progress.**
+Gate G0 (2026-12-02) froze the grammar of section 2 and the declared `inadmissible_count` rule of
+section 3, and chose to build the sequential IMM as an engine analysis as well as the independent
+comparator (section 10). Gate G1 made the exact occasion closure opt-in for ordinary occasion fits
+(`validation/occasion_exact_closure`). The calibration evidence (section 8, gate G2) is still to come.
+
+## Using it
+
+```sh
+mantra inspect-segmentation MODEL EVENTS --segmentation-request REQUEST [--top N]
+mantra fit MODEL EVENTS --segmentation-request REQUEST
+```
+
+`inspect-segmentation` evaluates the analysis at the model's parameters
+(`mantra.segmentation-report/v1alpha1`). For each subject it reports:
+
+- the candidates, with `boundary_support = compiled_record_cuts`;
+- the configurations by count;
+- the prior and posterior of `K`;
+- cut inclusion probabilities;
+- the top segmentations with cumulative mass;
+- the entropy;
+- the best segmentation, with its ties and its gap to the mixture;
+- each declared series event's cut mass (descriptive).
+
+`mantra fit` routes a model with an `inferred_occasion` block to the segmented fit (`rtr` only, an
+exact-Hessian trust region scored on the objective itself). The result carries:
+
+- the same report at the estimate;
+- under the mixture, the uncertainty: the inverse of the objective's observed Hessian
+  (`mantra.segmented-uncertainty-report/v1alpha1`), qualified only where that Hessian is positive
+  definite with full numerical rank.
+
+Refused by name:
+
+- the fit without a request;
+- a request beside any other plan;
+- every other optimizer;
+- draws, the dOFV check, SIR, an uncertainty ensemble, the covariate score test and
+  `fit-pipeline`.
 
 An observed occasion rule (`RandomEffectLevel::Occasion(OccasionRule)`, [`model-ir.md`](model-ir.md))
 re-draws the occasion effect `kappa` at boundaries read from the events: a dose, a series value, a
@@ -32,7 +68,7 @@ the grammar is frozen.
 | Information set | Every record of the subject (smoothing). | The records up to the update (filtering); prediction of the next record. |
 | Objective | Population marginal likelihood: `sum_i log sum_S p(S) int p(y_i, x | S) dx`, each integral by the occasion Laplace approximation, the outer sum exact. | None for the population; per subject a recursive filter. The PK state is mixed across models at every update (IMM's approximation of the full history tree). |
 | Population parameters | Fitted: fixed effects, `Omega`, `Pi`, residual error, and `p(K)` when declared `truncated_categorical`. | Frozen: the support (from an NPAG fit) and the transition matrix are inputs. |
-| Posterior objects | `P(K | y_i)`, cut inclusion probabilities, top configurations, segment-conditional modes, a parameter covariance that includes segmentation uncertainty. | Filtered `P(j_t | y_1..t)`, the filtered parameter trajectory, one-step-ahead predictive densities. |
+| Posterior objects | `P(K \| y_i)`, cut inclusion probabilities, top configurations, segment-conditional modes, a parameter covariance that includes segmentation uncertainty. | Filtered `P(j_t | y_1..t)`, the filtered parameter trajectory, one-step-ahead predictive densities. |
 
 **Decision (G0, 2026-12-02).** Both estimands are built, each under its own name; neither stands
 in for the other.

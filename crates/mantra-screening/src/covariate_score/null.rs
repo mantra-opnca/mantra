@@ -86,6 +86,9 @@ impl From<&mantra_fit::AnyFitResult> for NullFit {
             mantra_fit::AnyFitResult::Group(r) => Self::from(r.as_ref()),
             mantra_fit::AnyFitResult::GroupChain(r) => Self::from(r.as_ref()),
             mantra_fit::AnyFitResult::GroupOccasion(r) => Self::from(r.as_ref()),
+            mantra_fit::AnyFitResult::SegmentedOccasion(_) => {
+                unreachable!("a segmented null is refused by `NullFit::from_json` (issue #293)")
+            }
         }
     }
 }
@@ -100,6 +103,13 @@ impl NullFit {
             .map_err(|refused| {
                 mantra_types::MantraError::Validation(refused.describe("the null fit"))
             })?;
+        if let mantra_fit::AnyFitResult::SegmentedOccasion(r) = &fit {
+            return Err(mantra_types::MantraError::Unsupported(format!(
+                "the null fit minimizes {}, an inferred occasion process's objective, whose score \
+                 test is not derived (issue #293)",
+                r.objective_name
+            )));
+        }
         Ok(Self::from(&fit))
     }
 

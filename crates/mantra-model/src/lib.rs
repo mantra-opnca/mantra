@@ -7802,6 +7802,44 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         self.recompile_carrying(model)
     }
 
+    /// Replaces a fitted inferred occasion process's count probabilities (issue #293) with
+    /// `probabilities`, in the source model and the compiled block alike, and recompiles. Refused
+    /// for a plan without an inferred occasion block and for a fixed count law, which a fit does
+    /// not move.
+    pub fn with_segment_count_probabilities(&self, probabilities: &[f64]) -> Result<Self> {
+        let mut model = self.model.clone();
+        let block = model
+            .random_effects
+            .iter_mut()
+            .find(|block| block.level.is_occasion_tier())
+            .ok_or_else(|| MantraError::Validation("model has no occasion-level block".into()))?;
+        let RandomEffectLevel::InferredOccasion(process) = &mut block.level else {
+            return Err(MantraError::Validation(
+                "the occasion-level block's boundaries are observed, not inferred".into(),
+            ));
+        };
+        match &mut process.count_law {
+            SegmentCountLaw::TruncatedCategorical { initial } => {
+                if initial.len() != probabilities.len() {
+                    return Err(MantraError::Validation(format!(
+                        "{} count probabilities where the law has {}",
+                        probabilities.len(),
+                        initial.len()
+                    )));
+                }
+                initial.copy_from_slice(probabilities);
+            }
+            SegmentCountLaw::Fixed { .. } => {
+                return Err(MantraError::Validation(
+                    "a fixed count law is not fitted; only a truncated_categorical one moves"
+                        .into(),
+                ))
+            }
+        }
+        process.validate()?;
+        self.recompile_carrying(model)
+    }
+
     /// Replaces the occasion-level random-effect block's Π covariance with `matrix` and
     /// recompiles, mirroring `with_omega` exactly (issue #52 Stage 2). Errs if the model has no
     /// occasion-level block. Matches the occasion tier (an observed or inferred occasion block, not "any

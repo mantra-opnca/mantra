@@ -1197,6 +1197,11 @@ pub fn estimate_sir_uncertainty_for(
         crate::AnyFitResult::Occasion(fit) => Ok(AnySirReport::Occasion(Box::new(
             estimate_occasion_sir_uncertainty(package, fit, population, policy, request)?,
         ))),
+        crate::AnyFitResult::SegmentedOccasion(_) => Err(MantraError::Unsupported(
+            "SIR is not derived for a segmented occasion-level fit (issue #293): its uncertainty \
+             is its objective's observed Hessian"
+                .into(),
+        )),
         crate::AnyFitResult::Group(_)
         | crate::AnyFitResult::GroupChain(_)
         | crate::AnyFitResult::GroupOccasion(_) => Err(MantraError::Unsupported(format!(

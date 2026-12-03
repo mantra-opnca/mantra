@@ -384,6 +384,13 @@ fn recorded_report(fit: &AnyFitResult) -> Result<&dyn EnsembleReport> {
         AnyFitResult::Group(result) => result.uncertainty.as_ref().ok_or_else(missing)?,
         AnyFitResult::GroupChain(result) => result.uncertainty.as_ref().ok_or_else(missing)?,
         AnyFitResult::GroupOccasion(result) => result.uncertainty.as_ref().ok_or_else(missing)?,
+        AnyFitResult::SegmentedOccasion(_) => {
+            return Err(MantraError::Unsupported(
+                "a segmented occasion-level fit (issue #293) has no uncertainty ensemble: its \
+                 covariance is its objective's observed Hessian, which no draw-to-plan view reads"
+                    .into(),
+            ))
+        }
     })
 }
 
