@@ -27,7 +27,10 @@ The table gives the largest absolute difference over subjects (over candidates a
 for the last two columns).
 
 <!-- oracle:start -->
-Pending the full run (`just on-demand segmented-iov-full`).
+| Case | Subjects | Segmentations | Mixture term | Posterior over K | Cut inclusion | Laplace term per segmentation |
+|---|---:|---:|---:|---:|---:|---:|
+| iv | 3 | 114 | 1.9e-09 | 1.2e-10 | 1.2e-09 | 2.4e-07 |
+| michaelis_menten | 3 | 24 | 7.4e-09 | 4.7e-10 | 1.7e-09 | 2.2e-08 |
 <!-- oracle:end -->
 
 The oracle first disagreed on the IV case by `1.7e2` in one segmentation's Laplace term. The oracle's
@@ -73,10 +76,11 @@ The arms are:
   - every record a candidate, not only the doses, with the law fixed.
 
 <!-- design:start -->
-Pending the full run.
+100 replicates of 40 subjects per scenario; a false positive or negative is a Bayes factor for a change at least, or below, 3.
 <!-- design:end -->
 
 <!-- figure:start -->
+![Segmented IOV calibration](assets/calibration.png)
 <!-- figure:end -->
 
 ### Estimates
@@ -85,11 +89,58 @@ Bias is the mean relative error over replicates. Coverage is the share of qualif
 (95%, in the fit's chart) that hold the truth.
 
 <!-- arms:start -->
+| Scenario | Arm | Converged | CL bias | Sigma bias | omega^2 bias | pi^2 bias | Law at a vertex | Qualified Wald | CL coverage | pi coverage |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| base | true cuts | 100 / 100 | +0% | -1% | -10% | +2% | – | 100 | 0.90 | 0.95 |
+| base | segmented, law fixed | 100 / 100 | +0% | -1% | -8% | +1% | – | 99 | 0.92 | 0.96 |
+| base | segmented, law fitted | 98 / 100 | +0% | -0% | -12% | +4% | 2 | 96 | 0.91 | 0.92 |
+| base | profile/MAP | 100 / 100 | +0% | -1% | -63% | +61% | – | 0 | – | – |
+| base | no IOV | 100 / 100 | -0% | +36% | +67% | – | – | 100 | 0.91 | – |
+| base | Kmax 3, law fitted | 97 / 100 | +0% | -1% | -11% | +3% | 0 | 91 | 0.91 | 0.91 |
+| base | every record a candidate, law fixed | 100 / 100 | +0% | -1% | -11% | +5% | – | 99 | 0.92 | 0.96 |
+| strong change | true cuts | 100 / 100 | +1% | -0% | +11% | -5% | – | 90 | 0.92 | 0.96 |
+| strong change | segmented, law fixed | 100 / 100 | +1% | -0% | +13% | -5% | – | 88 | 0.94 | 0.94 |
+| strong change | segmented, law fitted | 99 / 100 | +1% | -0% | +16% | -6% | 0 | 98 | 0.94 | 0.91 |
+| strong change | profile/MAP | 99 / 100 | +0% | +0% | -42% | +12% | – | 0 | – | – |
+| strong change | no IOV | 100 / 100 | -1% | +112% | +285% | – | – | 100 | 0.92 | – |
+| strong change | Kmax 3, law fitted | 95 / 100 | +1% | -0% | +16% | -6% | 0 | 93 | 0.94 | 0.92 |
+| strong change | every record a candidate, law fixed | 99 / 100 | +1% | -1% | +15% | -6% | – | 89 | 0.94 | 0.92 |
+| no change | true cuts | 100 / 100 | -1% | -1% | -3% | -3% | – | 0 | – | – |
+| no change | segmented, law fixed | 99 / 100 | -1% | -1% | +93% | -99% | – | 60 | 0.92 | 0.52 |
+| no change | segmented, law fitted | 100 / 100 | -1% | -1% | +4% | -9% | 92 | 46 | 0.96 | 0.98 |
+| no change | profile/MAP | 100 / 100 | -1% | -2% | +35% | -41% | – | 0 | – | – |
+| no change | no IOV | 100 / 100 | -1% | -1% | +94% | – | – | 100 | 0.93 | – |
+| no change | Kmax 3, law fitted | 100 / 100 | -1% | -1% | +5% | -11% | 91 | 46 | 0.93 | 0.96 |
+| no change | every record a candidate, law fixed | 99 / 100 | -1% | -1% | +93% | -99% | – | 60 | 0.92 | 0.53 |
 <!-- arms:end -->
 
-In the no-change scenario a subject has one segment, so the data identify only
-`omega^2 + pi^2 = 0.18`. A fit that puts it all into `omega^2` reads as +100% and -100% there.
-This is not an error. The true-cuts fit's uncertainty is unqualified there for the same reason.
+What the table shows:
+
+- **With the count law fixed, the segmented fit tracks the fit that is told the cuts.** Its
+  `omega^2` and `pi^2` biases are within 5 points of the true-cuts arm's in the base and strong
+  scenarios. Wald coverage of `log CL` is 0.90 to 0.96 in every arm, the true-cuts arm included
+  (0.90 to 0.94 in the scenarios with a change). Slightly under 0.95 throughout is a small-sample
+  property of the Laplace observed information at 40 subjects, not of segmentation.
+- **Without the occasion block, the change goes elsewhere.** The no-IOV fit puts the
+  between-segment variation into `omega^2` (+67% base, +285% strong) and the residual error (+36%,
+  +112%).
+- **The profile/MAP comparator selects a segmentation and then refits.** It splits the variance
+  wrongly (`omega^2` -63% and `pi^2` +61% in the base scenario), which is why it is a separately
+  named comparator and never the objective.
+- **With no change, `pi^2` is not identified.** A subject then has one segment, so the data
+  identify only `omega^2 + pi^2 = 0.18`. A fixed law that keeps changes possible puts it into
+  `omega^2` (+93%, `pi^2` -99%). This is not an error, and the true-cuts fit's uncertainty is
+  unqualified there for the same reason.
+- **The fitted count law recovers "no change".** It puts all its mass on `K = 0` in 92 of 100
+  replicates, on the face of its simplex, by its KKT condition (`docs/segmented-iov.md`, "The count
+  law on a face").
+- **A fitted law converges.** In 98 and 99 of 100 replicates with a change, and 97 and 95 with
+  `Kmax = 3`, a breakpoint the data never had. That arm's weight on `K = 3` is 0.01 or less on
+  average.
+- **Non-convergence is named.** Before the face rule, 67 of 100 base fits at `Kmax = 3` ran out of
+  budget moving that weight towards zero. The few fits that still do not converge are weakly
+  identified interior laws, where `K = 2` and `K = 3` trade off almost freely. Each is named
+  unconverged, and its uncertainty is unqualified.
 
 ### Detecting a change
 
@@ -97,17 +148,52 @@ A change is detected where the data multiply its prior odds by at least the thre
 factor for `K > 0` against `K = 0`. This rule reads the data's evidence rather than the prior. It
 means the same under a fixed and a fitted law, and where `pi^2` is estimated at zero. In that case
 every count predicts the same records, so the posterior is the prior and no subject is a positive.
+"Decidable" counts the subjects whose prior leaves a change possible. Where a fitted law puts all its
+mass on `K = 0`, no subject's change can be decided, and the false-positive rate is over the few
+subjects whose replicate's law kept a change possible.
+
+- **False positives:** with the law fixed, 1% of the unchanged subjects reach the threshold in
+  every scenario.
+- **Missed changes:** 39% of the changed subjects are missed in the base scenario and 21% under the
+  strong change. A change of the size of the between-subject variation, seen through three samples
+  per dose, is often not enough evidence.
 
 <!-- detection:start -->
+| Scenario | Count law | Subjects | Decidable | Prior on a change | Posterior, changed | Posterior, unchanged | False positive | False negative | MAP count right |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| base | fixed | 4000 | 4000 | 0.50 | 0.74 | 0.28 | 0.01 | 0.39 | 0.71 |
+| base | fitted | 4000 | 3920 | 0.52 | 0.74 | 0.29 | 0.01 | 0.39 | 0.68 |
+| strong change | fixed | 4000 | 4000 | 0.50 | 0.84 | 0.17 | 0.01 | 0.21 | 0.81 |
+| strong change | fitted | 4000 | 4000 | 0.52 | 0.85 | 0.18 | 0.01 | 0.21 | 0.81 |
+| no change | fixed | 4000 | 4000 | 0.50 | – | 0.50 | 0.01 | – | 0.99 |
+| no change | fitted | 4000 | 320 | 0.01 | – | 0.01 | 0.05 | – | 1.00 |
 <!-- detection:end -->
 
 ### Cut inclusion calibration
 
 Every candidate of every subject is binned by its posterior inclusion probability, with the count
 law fixed. Each bin's mean probability stands beside the share of its candidates that were true
-cuts.
+cuts. In the base and strong scenarios every bin of at least 100 candidates is within 0.05 of the
+diagonal: a candidate given probability 0.3 was a true cut about 30% of the time.
 
 <!-- calibration:start -->
+| Scenario | Inclusion bin | Candidates | Mean inclusion probability | Share that were true cuts |
+|---|---|---:|---:|---:|
+| base | [0.0, 0.2) | 8672 | 0.10 | 0.09 |
+| base | [0.2, 0.4) | 1420 | 0.27 | 0.29 |
+| base | [0.4, 0.6) | 430 | 0.48 | 0.50 |
+| base | [0.6, 0.8) | 281 | 0.69 | 0.67 |
+| base | [0.8, 1.0) | 1190 | 0.97 | 0.97 |
+| strong change | [0.0, 0.2) | 9030 | 0.06 | 0.06 |
+| strong change | [0.2, 0.4) | 638 | 0.28 | 0.27 |
+| strong change | [0.4, 0.6) | 218 | 0.49 | 0.44 |
+| strong change | [0.6, 0.8) | 173 | 0.69 | 0.74 |
+| strong change | [0.8, 1.0) | 1802 | 0.99 | 0.98 |
+| no change | [0.0, 0.2) | 486 | 0.19 | 0.00 |
+| no change | [0.2, 0.4) | 11450 | 0.23 | 0.00 |
+| no change | [0.4, 0.6) | 51 | 0.47 | 0.00 |
+| no change | [0.6, 0.8) | 12 | 0.66 | 0.00 |
+| no change | [0.8, 1.0) | 1 | 0.82 | 0.00 |
 <!-- calibration:end -->
 
 ## What is not claimed
@@ -116,3 +202,5 @@ cuts.
 - Calibration on this design only: one-compartment IV, doses as candidates, at most two changes.
   The sensitivity arms cover `Kmax` and the support. Other designs are not covered here.
 - The profile/MAP comparator selects a segmentation and never reports an uncertainty.
+
+<!-- evidence-tier: full -->

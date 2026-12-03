@@ -13,6 +13,61 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evidence_tier import add_mode_argument, report_path  # noqa: E402
 
 
+def verify_full(scenarios, check):
+    """The full page's further statements (`README.md`, section 2)."""
+    for name in ("base", "strong"):
+        arms = scenarios[name]["summary"]["arms"]
+        # With the law fixed the segmented fit tracks the fit told the cuts: within 5 points.
+        for key in ("omega2_relative_bias", "pi2_relative_bias"):
+            gap = abs(arms["segmented_fixed_law"][key] - arms["true_cuts"][key])
+            check(gap <= 0.05, f"{name}: segmented fixed-law {key} is {gap:.3f} from true cuts'")
+        # A fitted law converges in at least 95 of 100 replicates with a change, Kmax 3 included,
+        # with a weight on K = 3 of 0.01 or less on average.
+        for arm in ("segmented_fitted_law", "kmax_3_fitted_law"):
+            check(arms[arm]["converged"] >= 95, f"{name}/{arm}: {arms[arm]['converged']} converged")
+        check(arms["kmax_3_fitted_law"]["count_mean"][3] <= 0.01,
+              f"{name}: Kmax 3 weight on K = 3 {arms['kmax_3_fitted_law']['count_mean'][3]}")
+        # Every inclusion bin of at least 100 candidates is within 0.05 of the diagonal.
+        for b in scenarios[name]["summary"]["detection_fixed_law"]["inclusion_calibration"]:
+            if b["candidates"] >= 100:
+                gap = abs(b["mean_probability"] - b["true_cut_share"])
+                check(gap <= 0.05, f"{name}: inclusion bin {b['bin']} is {gap:.3f} off")
+    # The numbers the prose quotes, as rounded there.
+    def percent(name, arm, key):
+        return round(100 * scenarios[name]["summary"]["arms"][arm][key])
+
+    quoted = [
+        (percent("base", "no_iov", "omega2_relative_bias"), 67),
+        (percent("strong", "no_iov", "omega2_relative_bias"), 285),
+        (percent("base", "no_iov", "SIGMA_ADD_relative_bias"), 36),
+        (percent("strong", "no_iov", "SIGMA_ADD_relative_bias"), 112),
+        (percent("base", "profile_map", "omega2_relative_bias"), -63),
+        (percent("base", "profile_map", "pi2_relative_bias"), 61),
+        (percent("no_change", "segmented_fixed_law", "omega2_relative_bias"), 93),
+        (percent("no_change", "segmented_fixed_law", "pi2_relative_bias"), -99),
+        (scenarios["no_change"]["summary"]["arms"]["segmented_fitted_law"]["count_all_on_no_change"],
+         92),
+        (scenarios["base"]["summary"]["arms"]["segmented_fitted_law"]["converged"], 98),
+        (scenarios["strong"]["summary"]["arms"]["segmented_fitted_law"]["converged"], 99),
+        (scenarios["base"]["summary"]["arms"]["kmax_3_fitted_law"]["converged"], 97),
+        (scenarios["strong"]["summary"]["arms"]["kmax_3_fitted_law"]["converged"], 95),
+        (round(100 * scenarios["base"]["summary"]["detection_fixed_law"]["false_negative_rate"]), 39),
+        (round(100 * scenarios["strong"]["summary"]["detection_fixed_law"]["false_negative_rate"]),
+         21),
+    ]
+    for got, stated in quoted:
+        check(got == stated, f"the page states {stated}, the report gives {got}")
+    for name in ("base", "strong", "no_change"):
+        rate = scenarios[name]["summary"]["detection_fixed_law"]["false_positive_rate"]
+        check(round(100 * rate) == 1, f"{name}: fixed-law false-positive rate {rate}, stated 1%")
+    # Wald coverage of log CL is between 0.90 and 0.96 in every arm that has one.
+    for name, scenario in scenarios.items():
+        for arm, row in scenario["summary"]["arms"].items():
+            coverage = row.get("wald_coverage_95", {}).get("log_CL")
+            if coverage is not None:
+                check(0.895 <= coverage <= 0.965, f"{name}/{arm}: log CL coverage {coverage}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("root", nargs="?", default=".")
@@ -83,6 +138,9 @@ def main():
               f"{name}: lowest inclusion bin {bins[0]}")
         check(bins[-1]["mean_probability"] > 0.8 and bins[-1]["true_cut_share"] > 0.8,
               f"{name}: highest inclusion bin {bins[-1]}")
+
+    if args.mode == "full":
+        verify_full(scenarios, check)
 
     if failures:
         raise SystemExit("validation/segmented_iov:\n  " + "\n  ".join(failures))

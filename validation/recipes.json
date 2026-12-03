@@ -1746,6 +1746,14 @@
    ],
    "seconds": 2266.4
   },
+  "segmented-iov-full": {
+   "head": "020f7e98c89480b79dd84109acbeffb56b0d488d",
+   "reports": [
+    "validation/segmented_iov/reports/calibration.json",
+    "validation/segmented_iov/reports/oracle.json"
+   ],
+   "seconds": 1059.7
+  },
   "sir-full": {
    "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",
    "reports": [

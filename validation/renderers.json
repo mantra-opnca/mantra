@@ -1215,5 +1215,16 @@
    "smoke"
   ],
   "write": true
+ },
+ {
+  "script": "render_segmented_iov.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/segmented_iov/reports/calibration.json"
+  ]
  }
 ]
