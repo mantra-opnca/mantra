@@ -365,8 +365,8 @@
     }
    ],
    "mean_effect_estimates": {
-    "LF_TRT": -0.22219503798708162,
-    "LKA_TRT": 0.005882875381608346
+    "LF_TRT": -0.22219510024771238,
+    "LKA_TRT": 0.0058829387601851725
    }
   },
   {
@@ -419,8 +419,8 @@
     }
    ],
    "mean_effect_estimates": {
-    "LF_TRT": -0.10441183963235919,
-    "LKA_TRT": 0.005883152083144733
+    "LF_TRT": -0.104411838512051,
+    "LKA_TRT": 0.005883142816680314
    }
   },
   {
@@ -451,30 +451,30 @@
      "metric": "cmax",
      "analysed": 3,
      "coverage": 0.6666666666666666,
-     "mean_log_width": 0.09970302537988625,
-     "mean_log_bias": 0.01888071861722208,
+     "mean_log_width": 0.09970302537997418,
+     "mean_log_bias": 0.018880718617380814,
      "passes": 0
     },
     {
      "metric": "auc_0_24",
      "analysed": 3,
      "coverage": 1.0,
-     "mean_log_width": 0.10260721310010117,
-     "mean_log_bias": 0.01546510514071319,
+     "mean_log_width": 0.10260721310011905,
+     "mean_log_bias": 0.0154651051407363,
      "passes": 0
     },
     {
      "metric": "auc_0_inf",
      "analysed": 3,
      "coverage": 1.0,
-     "mean_log_width": 0.10356418556627343,
-     "mean_log_bias": 0.01535998070131872,
+     "mean_log_width": 0.10356418556619561,
+     "mean_log_bias": 0.015359980701275542,
      "passes": 0
     }
    ],
    "mean_effect_estimates": {
-    "LF_TRT": -0.20788665867054548,
-    "LKA_TRT": 0.030995536510541207
+    "LF_TRT": -0.20788665867047204,
+    "LKA_TRT": 0.030995536510441745
    }
   },
   {
@@ -505,30 +505,30 @@
      "metric": "cmax",
      "analysed": 3,
      "coverage": 0.6666666666666666,
-     "mean_log_width": 0.09970265244962588,
-     "mean_log_bias": 0.018881091766089163,
+     "mean_log_width": 0.09970265244971217,
+     "mean_log_bias": 0.018881091766335536,
      "passes": 3
     },
     {
      "metric": "auc_0_24",
      "analysed": 3,
      "coverage": 1.0,
-     "mean_log_width": 0.10260671058154307,
-     "mean_log_bias": 0.015465500920805614,
+     "mean_log_width": 0.10260671058153503,
+     "mean_log_bias": 0.015465500920943988,
      "passes": 2
     },
     {
      "metric": "auc_0_inf",
      "analysed": 3,
      "coverage": 1.0,
-     "mean_log_width": 0.1035637254122075,
-     "mean_log_bias": 0.015360365163339473,
+     "mean_log_width": 0.10356372541212171,
+     "mean_log_bias": 0.015360365163419874,
      "passes": 2
     }
    ],
    "mean_effect_estimates": {
-    "LF_TRT": -0.0901032833545276,
-    "LKA_TRT": 0.030995815313987405
+    "LF_TRT": -0.09010328335431937,
+    "LKA_TRT": 0.030995815313506554
    }
   }
  ],
@@ -693,8 +693,8 @@
     "fit": {
      "all_subjects_evaluated": true,
      "boundary_diagnostics": [
-      "Omega is near-singular: eigenvalue ratio 6.705e6 exceeds 1e4 (min 6.964e-9, max 4.669e-2)",
-      "the Omega expected-information metric block had a coordinate with negligible information in 12 of 25 metric assemblies: the data, as the expected information reads them, do not inform that coordinate (a variance going to zero is the usual cause; an effect that enters only through a residual-effect binding, which the mean-sensitivity sandwich cannot see, is the other); its metric entry is the information the random effects themselves would carry if observed, an upper bound (issues #280, #278)"
+      "Omega is near-singular: eigenvalue ratio 6.893e6 exceeds 1e4 (min 6.774e-9, max 4.669e-2)",
+      "the Omega expected-information metric block had a coordinate with negligible information in 9 of 22 metric assemblies: the data, as the expected information reads them, do not inform that coordinate (a variance going to zero is the usual cause; an effect that enters only through a residual-effect binding, which the mean-sensitivity sandwich cannot see, is the other); its metric entry is the information the random effects themselves would carry if observed, an upper bound (issues #280, #278)"
      ],
      "converged": true,
      "evaluated_subjects": 12,
@@ -710,8 +710,8 @@
     "qualified": false
    },
    "estimates": {
-    "LF_TRT": -0.18635148341690544,
-    "LKA_TRT": -0.023835445408384604
+    "LF_TRT": -0.18635167019879775,
+    "LKA_TRT": -0.023835255272654125
    }
   },
   {
@@ -823,8 +823,8 @@
     "qualified": false
    },
    "estimates": {
-    "LF_TRT": -0.06856840378890339,
-    "LKA_TRT": -0.02383513040580905
+    "LF_TRT": -0.06856840042797888,
+    "LKA_TRT": -0.02383515820520231
    }
   },
   {
@@ -876,31 +876,31 @@
     {
      "metric": "cmax",
      "verdict": "indeterminate",
-     "lower": 0.8024836753360733,
-     "upper": 0.9005119462433795,
-     "median": 0.8423048333452643,
+     "lower": 0.8024836753363216,
+     "upper": 0.9005119462436507,
+     "median": 0.8423048333453127,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_24",
      "verdict": "indeterminate",
-     "lower": 0.7962037127330818,
-     "upper": 0.8979634865728655,
-     "median": 0.8369828607822332,
+     "lower": 0.7962037127325843,
+     "upper": 0.8979634865730306,
+     "median": 0.8369828607823213,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_inf",
      "verdict": "indeterminate",
-     "lower": 0.7947299444973568,
-     "upper": 0.8977024282398439,
-     "median": 0.8363564234803527,
+     "lower": 0.7947299444970969,
+     "upper": 0.897702428239998,
+     "median": 0.8363564234804473,
      "draws_failed": 0
     }
    ],
    "estimates": {
-    "LF_TRT": -0.17472454595866976,
-    "LKA_TRT": 0.05800322916186384
+    "LF_TRT": -0.174724545958561,
+    "LKA_TRT": 0.05800322916170068
    }
   },
   {
@@ -914,31 +914,31 @@
     {
      "metric": "cmax",
      "verdict": "fail",
-     "lower": 0.7463340788635701,
-     "upper": 0.8291017381764737,
-     "median": 0.7864548768472381,
+     "lower": 0.7463340788637927,
+     "upper": 0.8291017381765592,
+     "median": 0.7864548768474569,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_24",
      "verdict": "fail",
-     "lower": 0.7449746419860106,
-     "upper": 0.831103428065335,
-     "median": 0.7855688374125901,
+     "lower": 0.7449746419863813,
+     "upper": 0.8311034280654652,
+     "median": 0.7855688374128433,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_inf",
      "verdict": "fail",
-     "lower": 0.7448261412242915,
-     "upper": 0.831193270779655,
-     "median": 0.7855378567882678,
+     "lower": 0.744826141224673,
+     "upper": 0.8311932707798324,
+     "median": 0.7855378567883717,
      "draws_failed": 0
     }
    ],
    "estimates": {
-    "LF_TRT": -0.23987299726822955,
-    "LKA_TRT": 0.02606216999426263
+    "LF_TRT": -0.23987299726823486,
+    "LKA_TRT": 0.026062169994284987
    }
   },
   {
@@ -952,31 +952,31 @@
     {
      "metric": "cmax",
      "verdict": "fail",
-     "lower": 0.7835910196661965,
-     "upper": 0.8477407238275775,
-     "median": 0.8179490155834148,
+     "lower": 0.7835910196660801,
+     "upper": 0.8477407238278476,
+     "median": 0.8179490155835298,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_24",
      "verdict": "fail",
-     "lower": 0.7826667745483791,
-     "upper": 0.8462799942418002,
-     "median": 0.8156773041104483,
+     "lower": 0.7826667745485564,
+     "upper": 0.8462799942416415,
+     "median": 0.8156773041101559,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_inf",
      "verdict": "fail",
-     "lower": 0.7823029299787623,
-     "upper": 0.8467341756571813,
-     "median": 0.8160630408801077,
+     "lower": 0.7823029299789452,
+     "upper": 0.8467341756570125,
+     "median": 0.8160630408798017,
      "draws_failed": 0
     }
    ],
    "estimates": {
-    "LF_TRT": -0.20906243278473713,
-    "LKA_TRT": 0.008921210375497151
+    "LF_TRT": -0.20906243278462022,
+    "LKA_TRT": 0.008921210375339562
    }
   },
   {
@@ -990,31 +990,31 @@
     {
      "metric": "cmax",
      "verdict": "pass",
-     "lower": 0.90279551483696,
-     "upper": 1.013076396762108,
-     "median": 0.9475939502889403,
+     "lower": 0.9027955148373821,
+     "upper": 1.0130763967621998,
+     "median": 0.9475939502889927,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_24",
      "verdict": "pass",
-     "lower": 0.8957307241628378,
-     "upper": 1.0102092875531044,
-     "median": 0.941606701684317,
+     "lower": 0.8957307241624349,
+     "upper": 1.010209287553056,
+     "median": 0.9416067016843832,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_inf",
      "verdict": "pass",
-     "lower": 0.894072675324269,
-     "upper": 1.009915586811397,
-     "median": 0.9409019572702917,
+     "lower": 0.8940726753241091,
+     "upper": 1.0099155868113343,
+     "median": 0.9409019572703632,
      "draws_failed": 0
     }
    ],
    "estimates": {
-    "LF_TRT": -0.0569405241245326,
-    "LKA_TRT": 0.05800385845513708
+    "LF_TRT": -0.05694052412446266,
+    "LKA_TRT": 0.05800385845516431
    }
   },
   {
@@ -1028,31 +1028,31 @@
     {
      "metric": "cmax",
      "verdict": "pass",
-     "lower": 0.8396258986568,
-     "upper": 0.9327394771263555,
-     "median": 0.8847617629373343,
+     "lower": 0.8396258986570023,
+     "upper": 0.9327394771265817,
+     "median": 0.8847617629376161,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_24",
      "verdict": "indeterminate",
-     "lower": 0.8380965175302483,
-     "upper": 0.9349912899651042,
-     "median": 0.8837649615892414,
+     "lower": 0.8380965175306183,
+     "upper": 0.9349912899653838,
+     "median": 0.8837649615895578,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_inf",
      "verdict": "indeterminate",
-     "lower": 0.8379294506740069,
-     "upper": 0.935092426940821,
-     "median": 0.8837300816198758,
+     "lower": 0.837929450674392,
+     "upper": 0.9350924269411661,
+     "median": 0.8837300816200304,
      "draws_failed": 0
     }
    ],
    "estimates": {
-    "LF_TRT": -0.12208996118768586,
-    "LKA_TRT": 0.026062151612480117
+    "LF_TRT": -0.12208996118763807,
+    "LKA_TRT": 0.026062151612486005
    }
   },
   {
@@ -1066,31 +1066,31 @@
     {
      "metric": "cmax",
      "verdict": "pass",
-     "lower": 0.88154000977639,
-     "upper": 0.9537084425648369,
-     "median": 0.9201926616032001,
+     "lower": 0.8815400097763813,
+     "upper": 0.9537084425654322,
+     "median": 0.9201926616035363,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_24",
      "verdict": "pass",
-     "lower": 0.8805001533114614,
-     "upper": 0.9520650125655357,
-     "median": 0.9176370781505281,
+     "lower": 0.8805001533119374,
+     "upper": 0.9520650125657805,
+     "median": 0.9176370781505161,
      "draws_failed": 0
     },
     {
      "metric": "auc_0_inf",
      "verdict": "pass",
-     "lower": 0.8800908260266931,
-     "upper": 0.9525759653598732,
-     "median": 0.9180710303747455,
+     "lower": 0.8800908260271771,
+     "upper": 0.9525759653601267,
+     "median": 0.9180710303747365,
      "draws_failed": 0
     }
    ],
    "estimates": {
-    "LF_TRT": -0.09127936475136429,
-    "LKA_TRT": 0.008921435874345022
+    "LF_TRT": -0.09127936475085739,
+    "LKA_TRT": 0.00892143587286935
    }
   }
  ]

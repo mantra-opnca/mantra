@@ -4020,6 +4020,12 @@ pub(crate) trait ModeLinearAlgebra {
         hessian: &[Vec<f64>],
         vectors: &[Vec<f64>],
     ) -> Result<Option<CurvatureTerms>>;
+    /// Whether `hessian` is a curvature with no Cholesky factor, whose Newton step is therefore
+    /// the damped one an unbounded search bounds ([`newton_mode_search`], issue #293). A matrix
+    /// that is not a curvature (an estimating equation's Jacobian) never is.
+    fn is_indefinite_curvature(&self, hessian: &[Vec<f64>]) -> Result<bool> {
+        Ok(self.curvature_terms(hessian, &[])?.is_none())
+    }
 }
 
 /// Dense Cholesky. A Newton step falls back to `mantra_model::cholesky_with_damping_floor` for a
@@ -4271,12 +4277,33 @@ where
             break;
         }
         let mut step = linear_algebra.newton_step(&carrier.hessian, &carrier.gradient)?;
-        if let Some(trust_region) = trust_region {
-            let scale = trust_region.scale(&step, trust_region_radius);
-            if scale < 1.0 {
-                for value in &mut step {
-                    *value *= scale;
-                }
+        let scale = match trust_region {
+            Some(trust_region) => trust_region.scale(&step, trust_region_radius),
+            // Unbounded, except where the Hessian has no Cholesky factor (issue #293): the step
+            // is then the damped one, `-(H + d I)^-1 g` with `d` just past the most negative
+            // eigenvalue, which is as long as the inverse of that margin (7.6e9 search units
+            // from an indefinite cold start of a one-compartment occasion subject). Backtracking
+            // never brought it back to the scale of the prior (the line search gives up at
+            // `1e-8` of a step and keeps the trial), and the search cycled between the prior
+            // mean and a point 57 units out until its budget ran out. Such a step is bounded to
+            // the radius the search already keeps, in its own coordinates (each at most one
+            // prior standard deviation); a positive definite Hessian's step never is.
+            None if linear_algebra.is_indefinite_curvature(&carrier.hessian)? => {
+                step.iter().fold(1.0_f64, |scale, value| {
+                    if !value.is_finite() {
+                        0.0
+                    } else if value.abs() > trust_region_radius {
+                        scale.min(trust_region_radius / value.abs())
+                    } else {
+                        scale
+                    }
+                })
+            }
+            None => 1.0,
+        };
+        if scale < 1.0 {
+            for value in &mut step {
+                *value *= scale;
             }
         }
         let accept = |candidate: &SubjectModeCarrier, start: &SubjectModeCarrier| match merit {

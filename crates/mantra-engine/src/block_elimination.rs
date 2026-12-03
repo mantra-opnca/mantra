@@ -1053,6 +1053,12 @@ impl EstimatingEquationJacobian {
 }
 
 impl ModeLinearAlgebra for EstimatingEquationJacobian {
+    /// A Jacobian of an estimating equation is a search direction, not a curvature: its step
+    /// falls back to damping in its own unit and is never bounded as an indefinite curvature's.
+    fn is_indefinite_curvature(&self, _jacobian: &[Vec<f64>]) -> Result<bool> {
+        Ok(false)
+    }
+
     fn newton_step(&self, jacobian: &[Vec<f64>], gradient: &[f64]) -> Result<Vec<f64>> {
         let descends =
             |step: &[f64]| gradient.iter().zip(step).map(|(g, s)| g * s).sum::<f64>() > 0.0;

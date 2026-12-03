@@ -25,12 +25,12 @@ For the typical-subject target, each draw's GMR is replayed by NumPy from the dr
 
 | arm | metric | draws | max rel. GMR diff. | MANTRA 90% interval | rel. interval diff. | verdict |
 |---|---|---|---|---|---|---|
-| geometric | cmax | 200 | 5.7e-11 | [0.83662, 0.88851] | 1.3e-16 | pass |
+| geometric | cmax | 200 | 5.7e-11 | [0.83662, 0.88851] | 4.0e-16 | pass |
 | geometric | auc_0_24 | 200 | 5.7e-11 | [0.83719, 0.89186] | 3.0e-11 | pass |
 | geometric | auc_0_inf | 200 | 5.7e-11 | [0.83753, 0.89222] | 2.5e-11 | pass |
-| sir | cmax | 200 | 5.5e-11 | [0.83644, 0.88490] | 0.0e+00 | pass |
-| sir | auc_0_24 | 200 | 5.5e-11 | [0.83730, 0.88478] | 3.9e-14 | pass |
-| sir | auc_0_inf | 200 | 5.5e-11 | [0.83737, 0.88484] | 3.4e-14 | pass |
+| sir | cmax | 200 | 5.5e-11 | [0.83644, 0.88490] | 2.7e-16 | pass |
+| sir | auc_0_24 | 200 | 5.5e-11 | [0.83730, 0.88478] | 4.0e-14 | pass |
+| sir | auc_0_inf | 200 | 5.5e-11 | [0.83737, 0.88484] | 3.5e-14 | pass |
 
 ## The analyses
 
@@ -106,10 +106,10 @@ the evaluator says so and selects nothing.
 
 Measured here on one machine, these numbers are its timing fields and not evidence:
 
-- fit plus geometric uncertainty: 1.45 s;
-- typical analysis: 0.41 s;
-- SIR at this tier's schedule: 1.51 s;
-- the design smoke (12 studies): 13.99 s.
+- fit plus geometric uncertainty: 1.69 s;
+- typical analysis: 0.53 s;
+- SIR at this tier's schedule: 4.24 s;
+- the design smoke (12 studies): 14.90 s.
 
 Each calibration arm runs on its own (`just mie-be-calibration-<arm>`, the paper's grid at 500
 studies a cell, or `-<arm>-reduced`: two designs at 100), resumable from its checkpoint, and is not

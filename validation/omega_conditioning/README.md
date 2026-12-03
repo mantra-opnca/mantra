@@ -116,10 +116,10 @@ The group closure, on `fixtures/one_compartment_iv_bolus_group_only.model.json w
 | 1e-05 | 2 of 2 | 27.622540 | 5.8e-08 | 5.6e-05 | 1.5e-05 |
 | 1e-06 | 2 of 2 | 27.622540 | 5.8e-08 | 6.2e-05 | 2.7e-04 |
 | 1e-07 | 2 of 2 | 27.622540 | 5.8e-08 | 1.1e-03 | 6.3e-02 |
-| 1e-08 | 2 of 2 | 27.622540 | 5.8e-08 | 6.0e-03 | 5.1e-01 |
+| 1e-08 | 2 of 2 | 27.622540 | 5.8e-08 | 6.0e-03 | 4.0e-01 |
 | 1e-09 | 2 of 2 | 27.622540 | 5.8e-08 | 1.0e+00 | 1.0e+00 |
 | 1e-10 | 2 of 2 | 27.622540 | 5.8e-08 | 1.1e+00 | 1.0e+00 |
-| 1e-11 | 2 of 2 | 27.622540 | 5.8e-08 | 9.8e-01 | 1.8e+00 |
+| 1e-11 | 2 of 2 | 27.622540 | 5.8e-08 | 9.8e-01 | 2.1e+00 |
 | 1e-12 | 2 of 2 | 27.622540 | 5.8e-08 | 6.7e+01 | 7.4e+00 |
 
 Within the Hessian bound: the adaptive Gauss-Hermite observed Hessian down to a pivot of `1e-07`, the group closure's conditional Hessian down to a pivot of `1e-06`, the occasion closure's conditional Hessian down to a pivot of `1e-05`. Past a pivot of about `1e-9` the conditional gradient these two Hessians are differenced against grows with the inverse pivot as well (the largest entry of its difference goes from 13.9 to 2.86e+09 on the occasion fixture), so the last rows say that the Hessian and the gradient no longer describe each other, not which of them is wrong. The gradients, each against a difference of its objective, hold throughout. These are trust-region model curvatures: a fitter with a wrong one takes worse steps toward the same stationary point.
@@ -130,18 +130,18 @@ Within the Hessian bound: the adaptive Gauss-Hermite observed Hessian down to a 
 
 | Last pivot of Omega's factor | Converged before | Converged now | Iterations before | Iterations now | Objective before | Objective now | Gradient error before | Gradient error now |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1e-01 | 2 of 3 | 3 of 3 | 217 | 21 | 6.5972 | 6.5972 | 1.2e-05 | 1.1e-07 |
-| 1e-02 | 3 of 3 | 3 of 3 | 45 | 22 | 6.5805 | 6.5805 | 5.0e-06 | 1.0e-07 |
-| 1e-03 | 1 of 3 | 3 of 3 | 406 | 22 | 42.6946 | 6.5803 | 7.1e+01 | 1.0e-07 |
-| 1e-04 | 1 of 3 | 3 of 3 | 407 | 22 | 61.3516 | 6.5803 | 8.9e-01 | 1.0e-07 |
-| 1e-05 | 1 of 3 | 3 of 3 | 406 | 22 | 77.4980 | 6.5803 | 8.9e-03 | 1.0e-07 |
-| 1e-06 | 0 of 3 | 3 of 3 | 600 | 22 | 93.6164 | 6.5803 | 3.2e-03 | 1.0e-07 |
-| 1e-07 | 0 of 3 | 3 of 3 | 600 | 22 | 109.7345 | 6.5803 | not evaluable | 1.0e-07 |
-| 1e-08 | refused | 3 of 3 | refused | 22 | refused | 6.5803 | refused | 1.0e-07 |
-| 1e-09 | refused | 3 of 3 | refused | 22 | refused | 6.5803 | refused | 1.0e-07 |
-| 1e-10 | refused | 3 of 3 | refused | 22 | refused | 6.5803 | refused | 1.0e-07 |
-| 1e-11 | refused | 3 of 3 | refused | 22 | refused | 6.5803 | refused | 1.0e-07 |
-| 1e-12 | refused | 3 of 3 | refused | 22 | refused | 6.5803 | refused | 1.0e-07 |
+| 1e-01 | 2 of 3 | 3 of 3 | 217 | 18 | 6.5972 | 6.5972 | 1.2e-05 | 1.1e-07 |
+| 1e-02 | 3 of 3 | 3 of 3 | 45 | 19 | 6.5805 | 6.5805 | 5.0e-06 | 1.0e-07 |
+| 1e-03 | 1 of 3 | 3 of 3 | 406 | 19 | 42.6946 | 6.5803 | 7.1e+01 | 1.0e-07 |
+| 1e-04 | 1 of 3 | 3 of 3 | 407 | 19 | 61.3516 | 6.5803 | 8.9e-01 | 1.0e-07 |
+| 1e-05 | 1 of 3 | 3 of 3 | 406 | 19 | 77.4980 | 6.5803 | 8.9e-03 | 1.0e-07 |
+| 1e-06 | 0 of 3 | 3 of 3 | 600 | 19 | 93.6164 | 6.5803 | 3.2e-03 | 1.0e-07 |
+| 1e-07 | 0 of 3 | 3 of 3 | 600 | 19 | 109.7345 | 6.5803 | not evaluable | 1.0e-07 |
+| 1e-08 | refused | 3 of 3 | refused | 19 | refused | 6.5803 | refused | 1.0e-07 |
+| 1e-09 | refused | 3 of 3 | refused | 19 | refused | 6.5803 | refused | 1.0e-07 |
+| 1e-10 | refused | 3 of 3 | refused | 19 | refused | 6.5803 | refused | 1.0e-07 |
+| 1e-11 | refused | 3 of 3 | refused | 19 | refused | 6.5803 | refused | 1.0e-07 |
+| 1e-12 | refused | 3 of 3 | refused | 19 | refused | 6.5803 | refused | 1.0e-07 |
 
 The marginal likelihood of this plan barely depends on a variance that small, and the objective now says so: it changes by 1.7e-06 from a pivot of `1e-3` to `1e-12`. The earlier objective differed from it by up to 103.2 nats. Its first row shows the second defect of that search on its own, at an ordinary Omega: at this tolerance its acceptance test refused a last step whose decrease the objective cannot resolve, and a search ran to its budget at a point that already met the tolerance. A search started cold now uses the acceptance test a warm one already did (`MODE_SEARCH_MERIT`).
 

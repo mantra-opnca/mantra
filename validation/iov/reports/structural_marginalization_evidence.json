@@ -14,35 +14,35 @@
     {
       "converged": true,
       "full_latent_dimension": 3,
-      "joint_laplace_laplace_nll": -0.6012702463045048,
-      "joint_laplace_relative_agreement": 1.4771700831015675e-15,
-      "laplace_nll": -0.6012702463045039,
+      "joint_laplace_laplace_nll": -0.601270246304503,
+      "joint_laplace_relative_agreement": 1.4771700831015718e-15,
+      "laplace_nll": -0.6012702463045021,
       "observations": 2,
       "reduced_latent_dimension": 2,
-      "reference_nll": -0.6134649947308941,
-      "relative_error": 0.019878474780357515
+      "reference_nll": -0.6134649947308943,
+      "relative_error": 0.019878474780360766
     },
     {
       "converged": true,
       "full_latent_dimension": 3,
-      "joint_laplace_laplace_nll": -1.7591625005232792,
-      "joint_laplace_relative_agreement": 2.5244354044493566e-16,
-      "laplace_nll": -1.7591625005232796,
+      "joint_laplace_laplace_nll": -1.759162500523281,
+      "joint_laplace_relative_agreement": 2.524435404449354e-16,
+      "laplace_nll": -1.7591625005232814,
       "observations": 4,
       "reduced_latent_dimension": 2,
-      "reference_nll": -1.7667195060036691,
-      "relative_error": 0.004277422338242875
+      "reference_nll": -1.7667195060036702,
+      "relative_error": 0.004277422338242495
     },
     {
       "converged": true,
       "full_latent_dimension": 3,
-      "joint_laplace_laplace_nll": -6.109320105193673,
-      "joint_laplace_relative_agreement": 0.0,
-      "laplace_nll": -6.109320105193673,
+      "joint_laplace_laplace_nll": -6.109320105193676,
+      "joint_laplace_relative_agreement": 1.453808941759434e-16,
+      "laplace_nll": -6.109320105193675,
       "observations": 11,
       "reduced_latent_dimension": 2,
-      "reference_nll": -6.101986751096629,
-      "relative_error": 0.0012017977744258849
+      "reference_nll": -6.101986751096674,
+      "relative_error": 0.0012017977744188894
     }
   ],
   "dimensionality_reduction_vs_trailing_groups": [
@@ -100,10 +100,10 @@
       2,
       3
     ],
-    "recovered_eta": 0.06575962451000082,
+    "recovered_eta": 0.06575962451000067,
     "recovered_kappa": [
-      0.20994750551625138,
-      -0.17295771672937593
+      0.20994750551625133,
+      -0.17295771672937596
     ],
     "reduced_latent_dimension": 3,
     "true_eta": 0.05,
