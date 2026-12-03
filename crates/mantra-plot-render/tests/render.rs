@@ -609,3 +609,42 @@ fn the_specification_and_the_renderer_depend_on_no_model_engine_or_builder_crate
         }
     }
 }
+
+#[test]
+fn a_size_or_dpi_that_is_not_positive_is_refused_and_every_error_says_what_it_is() {
+    for (width, height) in [(0.0, 400.0), (600.0, f64::NAN)] {
+        let settings = RenderSettings {
+            width,
+            height,
+            ..RenderSettings::default()
+        };
+        let error = render_svg(&showcase(), &theme("light"), &settings).unwrap_err();
+        assert!(matches!(error, RenderError::Settings(_)));
+        assert!(error.to_string().contains("is not positive"), "{error}");
+    }
+    let svg = render_svg(&showcase(), &theme("light"), &RenderSettings::default())
+        .unwrap()
+        .svg;
+    let png = mantra_plot_render::raster::rasterize(&svg, 96.0).unwrap();
+    assert_eq!(&png[1..4], b"PNG");
+    let error = mantra_plot_render::raster::rasterize(&svg, 0.0).unwrap_err();
+    assert_eq!(error.to_string(), "render settings: dpi 0 is not positive");
+    let error = mantra_plot_render::raster::rasterize(&svg, 1e9).unwrap_err();
+    assert!(
+        error.to_string().contains("pixel image is not drawn"),
+        "{error}"
+    );
+    for (error, text) in [
+        (
+            RenderError::Invalid(vec!["a".into(), "b".into()]),
+            "the figure is invalid: a; b",
+        ),
+        (RenderError::Raster("no".into()), "rasterizing: no"),
+        (
+            RenderError::Extension("cap".into(), "no".into()),
+            "the extension `cap`: no",
+        ),
+    ] {
+        assert_eq!(error.to_string(), text);
+    }
+}

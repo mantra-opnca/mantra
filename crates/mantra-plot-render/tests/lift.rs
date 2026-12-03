@@ -689,3 +689,67 @@ fn the_same_figure_gives_the_same_bytes_and_from_above_its_arrows_are_2d() {
         .iter()
         .all(|n| !n.contains("behind the surface")));
 }
+
+#[test]
+fn an_arrow_hangs_from_its_declared_anchor_one_too_short_is_zero_pixels_and_a_disc_is_filled() {
+    let xs = grid(5, 0.0, 4.0);
+    let cam = camera(30.0, 60.0, Projection::Orthographic);
+    let scales = || {
+        [
+            Scale::continuous("x"),
+            Scale::continuous("y"),
+            Scale::continuous("z"),
+        ]
+    };
+    // The first piece's start, on the page, of the arrow at (2, 2) hung from `anchor`.
+    let start = |anchor: VectorAnchor| {
+        let mut f = surface(&xs, &xs, |x, y| 0.5 * (x + y), scales(), cam.clone());
+        arrows(
+            &mut f,
+            &[(2, 2, 1.0, 0.0, 0.5)],
+            VectorLength::DirectionOnly { length_px: 40.0 },
+            Some(2.0),
+        );
+        f.layers[1].vector.as_mut().unwrap().display.anchor = anchor;
+        let rendered = render(&f);
+        assert_eq!(outcome(&rendered, "2,2"), GlyphDisplay::Drawn, "{anchor:?}");
+        let first = parts(&rendered.svg, "2,2", "shaft")
+            .into_iter()
+            .find(|l| attr(l, "data-piece") == Some("0"))
+            .unwrap();
+        points(first)[0]
+    };
+    let (tail, middle, tip) = (
+        start(VectorAnchor::Tail),
+        start(VectorAnchor::Middle),
+        start(VectorAnchor::Tip),
+    );
+    // Orthographic: the middle-hung arrow starts halfway between the other two (to the SVG's
+    // two decimals), which are the arrow's whole (foreshortened) length apart.
+    let gap = ((tail.0 - tip.0).powi(2) + (tail.1 - tip.1).powi(2)).sqrt();
+    assert!(gap > 10.0 && gap <= 40.0 + 1e-9, "{gap}");
+    assert!(
+        (middle.0 - 0.5 * (tail.0 + tip.0)).abs() < 0.011,
+        "{tail:?} {middle:?} {tip:?}"
+    );
+    assert!((middle.1 - 0.5 * (tail.1 + tip.1)).abs() < 0.011);
+
+    // An arrow drawn a millionth of its value is under a pixel: zero pixels, never drawn.
+    let mut f = surface(&xs, &xs, |x, y| 0.5 * (x + y), scales(), cam.clone());
+    arrows(
+        &mut f,
+        &[(2, 2, 1.0, 0.0, 0.5)],
+        VectorLength::SignedRaw { scale: 1e-6 },
+        None,
+    );
+    marks(&mut f, &[(1, 3)]);
+    f.layers[2].role = SeriesRole::Estimate;
+    let rendered = render(&f);
+    assert_eq!(outcome(&rendered, "2,2"), GlyphDisplay::ZeroPixels);
+    assert!(parts(&rendered.svg, "2,2", "shaft").is_empty());
+    // A mark whose layer draws discs is filled.
+    assert_eq!(outcome_in(&rendered, "failed", "1,3"), GlyphDisplay::Drawn);
+    let mark = parts(&rendered.svg, "1,3", "mark");
+    assert_eq!(mark.len(), 1);
+    assert_ne!(attr(mark[0], "fill"), Some("none"), "{}", mark[0]);
+}

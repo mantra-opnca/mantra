@@ -776,3 +776,104 @@ fn the_underside_seen_is_drawn_darker_counted_and_said_and_flat_shading_keeps_on
         assert!(top.iter().any(|(c, f)| c == cell && f == base));
     }
 }
+
+#[test]
+fn a_flat_surface_pads_its_height_and_declared_breaks_are_its_ticks() {
+    let (xs, ys) = (grid(3, 0.0, 1.0), grid(3, 0.0, 1.0));
+    for height in [2.0, 0.0] {
+        let fig = figure(
+            &xs,
+            &ys,
+            |_, _| Some(height),
+            Scale::continuous("x"),
+            Scale::continuous("y"),
+            Scale::Continuous {
+                label: "z".into(),
+                unit: None,
+                transform: Transform::Linear,
+                limits: None,
+                breaks: Some(vec![height - 0.125, height, height + 0.125]),
+                reverse: false,
+            },
+            camera(-60.0, 30.0, Projection::Orthographic),
+        );
+        let rendered = render(&fig);
+        let o = &rendered.scenes[0];
+        assert_eq!(o.triangles_drawn, 2 * o.cells, "{height}: {o:?}");
+        // The declared breaks, not the scale's own ticks, label the z axis.
+        for label in [height - 0.125, height + 0.125] {
+            assert!(
+                rendered.svg.contains(&format!(">{label}<")),
+                "{label} on the z axis"
+            );
+        }
+    }
+    // No height at all: nothing the z scale can place.
+    let fig = figure(
+        &xs,
+        &ys,
+        |_, _| None,
+        Scale::continuous("x"),
+        Scale::continuous("y"),
+        Scale::continuous("z"),
+        camera(-60.0, 30.0, Projection::Orthographic),
+    );
+    let error = render_svg(&fig, &light(), &RenderSettings::default()).unwrap_err();
+    assert!(
+        error.to_string().contains("no value the z scale can place"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_triangle_without_three_fill_values_or_off_a_clipped_scale_is_left_unfilled() {
+    let (xs, ys) = (grid(3, 0.0, 1.0), grid(3, 0.0, 1.0));
+    let base = || {
+        figure(
+            &xs,
+            &ys,
+            |x, y| Some(x + y),
+            Scale::continuous("x"),
+            Scale::continuous("y"),
+            Scale::continuous("z"),
+            camera(-60.0, 30.0, Projection::Orthographic),
+        )
+    };
+    // A fill value missing at the centre vertex: every triangle touching it is unfilled.
+    let mut fig = base();
+    let fills: Vec<Option<f64>> = (0..9).map(|r| (r != 4).then_some(r as f64)).collect();
+    fig.tables[0] = fig.tables[0].clone().with(Column::number("f", fills));
+    fig.layers[0].mapping.fill = Some("f".into());
+    let rendered = render(&fig);
+    let o = &rendered.scenes[0];
+    assert_eq!(o.triangles_unfilled, 6, "{o:?}");
+    assert_eq!(o.triangles_drawn, 2);
+    // A clipped fill scale leaves a triangle whose mean is past its limits unfilled.
+    let mut fig = base();
+    fig.fill = Some(ColorScale::Continuous {
+        label: "height".into(),
+        unit: None,
+        palette: PaletteKind::Sequential,
+        limits: Some([0.0, 1.0]),
+        midpoint: None,
+        transform: Transform::Linear,
+        breaks: None,
+        steps: None,
+        out_of_range: Some(OutOfRange::Clip),
+    });
+    let o = render(&fig).scenes[0].clone();
+    assert!(o.triangles_unfilled > 0 && o.triangles_drawn > 0, "{o:?}");
+    assert_eq!(o.triangles_unfilled + o.triangles_drawn, 2 * o.cells);
+    // With no fill mapping every triangle takes the one colour.
+    let mut fig = base();
+    fig.layers[0].mapping.fill = None;
+    fig.fill = None;
+    let rendered = render(&fig);
+    let colours: std::collections::BTreeSet<&str> = rendered
+        .svg
+        .lines()
+        .filter(|l| l.contains("data-tri="))
+        .filter_map(|l| attr(l, "fill"))
+        .collect();
+    assert_eq!(colours.len(), 1, "{colours:?}");
+}

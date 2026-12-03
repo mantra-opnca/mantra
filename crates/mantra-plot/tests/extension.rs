@@ -241,3 +241,53 @@ fn fixture_b_a_downstream_layer_is_drawn_by_its_drawer_and_refused_without_it() 
         .iter()
         .any(|n| n.contains("`therapeutic-window/v1` is not drawn")));
 }
+
+/// A source that offers its series and nothing else: no note and no reference.
+struct BareSeries;
+
+impl OrderedSeriesSource for BareSeries {
+    fn axes(&self) -> Axes {
+        Axes {
+            x: Scale::continuous("Time"),
+            y: Scale::continuous("Concentration"),
+        }
+    }
+    fn series(&self) -> Vec<OrderedSeries> {
+        let series = |name: &str, role, panel: Option<&str>| OrderedSeries {
+            name: name.into(),
+            role,
+            panel: panel.map(str::to_string),
+            points: vec![(0.0, 1.0), (1.0, 2.0)],
+            identity: vec![RecordIdentity::default(); 2],
+        };
+        vec![
+            series("simulated", SeriesRole::Simulated, Some("A")),
+            series("observed", SeriesRole::Observed, None),
+        ]
+    }
+}
+
+#[test]
+fn a_bare_series_source_adds_no_note_and_a_simulated_series_is_a_line() {
+    let figure = ordered_series("bare", &BareSeries);
+    assert!(figure.provenance.sources.is_empty());
+    assert!(
+        figure.problems(&[]).is_empty(),
+        "{:?}",
+        figure.problems(&[])
+    );
+    let geoms: Vec<_> = figure.layers.iter().map(|l| l.geom.clone()).collect();
+    assert_eq!(geoms, [mantra_plot::Geom::Line, mantra_plot::Geom::Point]);
+    // The series that names no panel carries no panel code beside the one that does.
+    let observed = figure
+        .table(figure.layers[1].table.as_deref().unwrap())
+        .unwrap();
+    let panel = observed.column("panel").unwrap();
+    assert_eq!(
+        panel.values,
+        mantra_plot::ColumnValues::Category {
+            levels: vec!["A".into()],
+            codes: vec![None, None],
+        }
+    );
+}

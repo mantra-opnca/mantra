@@ -1256,14 +1256,8 @@ mod tests {
         let geodesics = report.geodesic_probes.as_ref().unwrap();
         assert_eq!(geodesics.failed_branches, geodesics.attempted_branches);
         assert!(geodesics.attempted_branches > 0);
-        // A branch whose path failed keeps the tangent it started from (issue #363).
-        for branch in geodesics.probes.iter().flat_map(|p| &p.branches) {
-            assert_eq!(
-                branch.initial_tangent.len(),
-                branch.initial_coordinates.len()
-            );
-            assert!(!branch.initial_natural_values.is_empty());
-        }
+        // No branch was integrated from an anchor whose metric is not SPD: none is listed.
+        assert!(geodesics.probes.is_empty());
         assert_eq!(report.status, Status::Failed);
         assert_eq!(
             report.metric_field_provenance.unwrap().regularization,
@@ -1344,5 +1338,70 @@ mod tests {
             .iter()
             .any(|d| d.code == "curvature_step_refinement_disagreement"));
         assert!(!curvature.sectional.is_empty());
+    }
+
+    #[test]
+    fn a_branch_whose_path_fails_at_its_first_step_keeps_its_tangent_and_names_why() {
+        let model = package().compile().unwrap();
+        let anchor = model.free_fixed_coordinates();
+        let labels: Vec<String> = model
+            .free_fixed_parameter_ids()
+            .iter()
+            .map(|id| id.0.clone())
+            .collect();
+        let n = anchor.len();
+        let tangent: Vec<f64> = (0..n).map(|k| if k == 0 { 1.0 } else { 0.0 }).collect();
+        let identity: Vec<Vec<f64>> = (0..n)
+            .map(|i| (0..n).map(|j| f64::from(u8::from(i == j))).collect())
+            .collect();
+        let anchor_metric = MetricTensor::new(identity).unwrap();
+        let field = |_: &[f64]| -> Result<MetricTensor> {
+            Err(MantraError::Numerical("the metric field failed".into()))
+        };
+        let request = CurvatureRequest {
+            geodesic_integration_steps: 4,
+            ..CurvatureRequest::default()
+        };
+        let mut cache = GeometryModeCache::None;
+        let branch = geodesic_branch(
+            &request,
+            0.5,
+            -1,
+            &anchor,
+            &tangent,
+            &anchor_metric,
+            &field,
+            GeometryChart::FixedEffect,
+            &model,
+            &labels,
+            &population(),
+            &RuntimePolicy::default(),
+            1e-5,
+            &[],
+            0.0,
+            &mut cache,
+        );
+        assert_eq!(branch.status, Status::Failed);
+        assert_eq!(branch.sign, -1);
+        assert_eq!(branch.initial_tangent, tangent);
+        assert_eq!(branch.endpoint, anchor);
+        assert!(branch.path.is_empty() && branch.steps_completed == 0);
+        assert_eq!(branch.termination.reason, "metric_failure");
+        assert!(branch
+            .termination
+            .message
+            .as_deref()
+            .unwrap()
+            .contains("the metric field failed"));
+        // The natural-scale tangent and its base point do not need the metric field.
+        assert!(branch.natural_scale_tangent_failure.is_none());
+        assert_eq!(branch.natural_scale_tangent.len(), n);
+        assert_eq!(branch.initial_natural_values.len(), n);
+        // A state that is not finite is reported as such.
+        let report = termination_report(&GeodesicTermination::NonFiniteState { time: 0.25 });
+        assert_eq!(
+            (report.reason.as_str(), report.time, report.coordinates),
+            ("non_finite_state", Some(0.25), None)
+        );
     }
 }

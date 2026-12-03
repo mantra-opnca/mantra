@@ -520,3 +520,105 @@ fn an_exploration_s_frame_coordinate_is_the_figure_s_frame_axis() {
         "point 3 names no frame of the exploration's frame axis"
     );
 }
+
+/// A source that declares only its axes and samples: no notes, no reference, no frame axis.
+struct Bare(Vec<SurfaceSample>);
+
+impl SurfaceGridSource for Bare {
+    fn axes(&self) -> SurfaceAxes {
+        Samples(Vec::new()).axes()
+    }
+    fn samples(&self) -> Vec<SurfaceSample> {
+        self.0.clone()
+    }
+}
+
+/// [`Bare`] repeated over the frames `a` and `b`.
+struct Framed(Vec<SurfaceSample>);
+
+impl SurfaceGridSource for Framed {
+    fn axes(&self) -> SurfaceAxes {
+        Samples(Vec::new()).axes()
+    }
+    fn samples(&self) -> Vec<SurfaceSample> {
+        self.0.clone()
+    }
+    fn frame(&self) -> Option<FrameAxis> {
+        Some(FrameAxis {
+            label: "arm".into(),
+            unit: None,
+            frames: ["a", "b"]
+                .iter()
+                .enumerate()
+                .map(|(k, id)| Frame {
+                    id: (*id).into(),
+                    value: FrameValue::Number { value: k as f64 },
+                    label: None,
+                })
+                .collect(),
+            poster: None,
+            domains: FrameDomains::default(),
+            playback: Playback::default(),
+        })
+    }
+}
+
+#[test]
+fn a_source_s_defaults_add_nothing_and_a_frame_is_named_only_where_declared() {
+    let figure = surface("s", &Bare(grid()), &SurfaceRequest::default()).unwrap();
+    assert!(figure.provenance.sources.is_empty());
+    assert!(figure.frame.is_none());
+    assert!(!figure
+        .notes
+        .iter()
+        .any(|n| n.contains("the source's own note")));
+    // A sample naming a frame where the source declares none.
+    let mut named = grid();
+    named[4].frame = Some("a".into());
+    assert_eq!(
+        surface("s", &Bare(named), &SurfaceRequest::default()).unwrap_err(),
+        "the sample `s4` names a frame; the source declares no frame axis"
+    );
+    // Over frames: each sample names a declared one, and every frame is the same grid.
+    let framed = |b: &dyn Fn(&mut SurfaceSample)| {
+        let mut out = Vec::new();
+        for frame in ["a", "b"] {
+            for mut s in grid() {
+                s.id = format!("{frame}-{}", s.id);
+                s.frame = Some(frame.into());
+                if frame == "b" {
+                    b(&mut s);
+                }
+                out.push(s);
+            }
+        }
+        out
+    };
+    let figure = surface("s", &Framed(framed(&|_| {})), &SurfaceRequest::default()).unwrap();
+    assert_eq!(figure.frame_ids(), ["a", "b"]);
+    assert_eq!(
+        surface(
+            "s",
+            &Framed(framed(&|s| s.frame = Some("c".into()))),
+            &SurfaceRequest::default()
+        )
+        .unwrap_err(),
+        "the sample `b-s0` names the frame `c`, not a declared frame"
+    );
+    assert_eq!(
+        surface(
+            "s",
+            &Framed(framed(&|s| s.frame = None)),
+            &SurfaceRequest::default()
+        )
+        .unwrap_err(),
+        "the sample `b-s0` names no frame, not a declared frame"
+    );
+    let moved = surface(
+        "s",
+        &Framed(framed(&|s| s.x *= 2.0)),
+        &SurfaceRequest::default(),
+    )
+    .unwrap_err();
+    assert!(moved.contains("frame"), "{moved}");
+}

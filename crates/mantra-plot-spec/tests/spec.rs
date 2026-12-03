@@ -408,3 +408,23 @@ fn the_digest_is_the_canonical_json_and_moves_with_any_value() {
     }
     assert_ne!(moved.digest(), digest);
 }
+
+#[test]
+fn a_column_s_unit_a_level_s_position_and_a_categorical_frame_s_words_are_read_back() {
+    let column = Column::finite("dose", [1.0, 2.0]).with_unit(Some("mg".into()));
+    assert_eq!(column.unit.as_deref(), Some("mg"));
+    assert!(!column.values.is_empty());
+    assert!(Column::finite("none", Vec::<f64>::new()).values.is_empty());
+    let scale = Scale::Discrete {
+        label: "arm".into(),
+        levels: vec!["placebo".into(), "active".into()],
+    };
+    assert_eq!(scale.level_index("active"), Some(1));
+    assert_eq!(scale.level_index("other"), None);
+    assert_eq!(Scale::continuous("x").level_index("active"), None);
+    let level = FrameValue::Level {
+        value: "week 2".into(),
+    };
+    assert_eq!(level.words(), "week 2");
+    assert_eq!(FrameValue::Number { value: 0.25 }.words(), "0.25");
+}

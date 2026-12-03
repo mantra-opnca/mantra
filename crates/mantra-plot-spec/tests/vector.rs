@@ -256,6 +256,12 @@ fn a_tangent_reads_components_and_a_displacement_reads_its_end() {
     );
     vector(&mut f).display.length = VectorLength::SignedRaw { scale: 2.0 };
     assert_eq!(messages(&f).len(), 1);
+    vector(&mut f).display.length = VectorLength::SignedRaw { scale: 1.0 };
+    vector(&mut f).display.anchor = VectorAnchor::Middle;
+    only(
+        &f,
+        "layers[0].vector.display.anchor: a displacement starts at its row's (x, y): its anchor is `tail`",
+    );
 }
 
 #[test]
@@ -365,4 +371,17 @@ fn every_kind_sense_restriction_and_length_has_its_own_name() {
     declared.display.length = VectorLength::SignedRaw { scale: 0.5 };
     assert_eq!(declared.length_words(), "0.5 x components");
     assert_eq!(declared.display.length.name(), "signed_raw");
+    let outcomes = [
+        GlyphDisplay::Drawn,
+        GlyphDisplay::Clipped,
+        GlyphDisplay::OutsideView,
+        GlyphDisplay::ZeroPixels,
+        GlyphDisplay::ZeroVector,
+        GlyphDisplay::NotPlaced,
+        GlyphDisplay::PartlyHidden,
+        GlyphDisplay::Hidden,
+    ];
+    for o in outcomes {
+        assert_eq!(serde_json::to_value(o).unwrap(), o.name());
+    }
 }

@@ -582,3 +582,49 @@ fn a_page_carries_each_frame_s_lifted_glyphs_in_pieces_and_none_where_there_are_
     let plain = page(&framed(FrameDomains::default()), &RenderSettings::default());
     assert!(!payload_text(&plain).contains("\"glyphs\""));
 }
+
+#[test]
+fn a_perspective_page_escapes_its_text_and_quotes_its_csv_fields() {
+    let mut figure = lifted();
+    figure.title = "The bowl's depth".into();
+    figure.scene.as_mut().unwrap().camera.projection = Projection::Perspective { distance: 3.0 };
+    let rows = figure.tables[0].rows();
+    let notes: Vec<Option<String>> = (0..rows)
+        .map(|r| {
+            Some(if r == 0 {
+                "a, \"b\"".into()
+            } else {
+                "c".into()
+            })
+        })
+        .collect();
+    figure.tables[0] =
+        figure.tables[0]
+            .clone()
+            .with(Column::text("note", ColumnRole::Value, notes));
+    let html = page(&figure, &RenderSettings::default());
+    // The page's own text escapes the apostrophe (the payload carries the title as JSON).
+    assert!(html.contains("<title>The bowl&#39;s depth"));
+    let p = payload(&html);
+    assert_eq!(p["camera"]["projection"], "perspective");
+    assert_eq!(p["camera"]["distance"], 3.0);
+    let marker = "href=\"data:text/csv;charset=utf-8;base64,";
+    let start = html.find(marker).unwrap() + marker.len();
+    let csv = String::from_utf8(base64(
+        &html[start..start + html[start..].find('"').unwrap()],
+    ))
+    .unwrap();
+    let first = csv.split("\r\n").nth(1).unwrap();
+    assert!(first.ends_with(",\"a, \"\"b\"\"\""), "{first}");
+    // Every piece of the lifted arrows names a slot the viewer reads: a triangle of a real cell
+    // (0 lower, 1 upper) or none, beyond the grid.
+    for frame in p["frames"].as_array().unwrap() {
+        for glyph in frame["glyphs"].as_array().unwrap() {
+            if glyph["shape"]["kind"] == "arrow" {
+                for piece in glyph["shape"]["pieces"].as_array().unwrap() {
+                    assert!((-1..=1).contains(&piece[2].as_i64().unwrap()));
+                }
+            }
+        }
+    }
+}

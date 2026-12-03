@@ -182,6 +182,10 @@ fn a_metric_that_does_not_factor_and_a_request_raising_cannot_meet_are_errors() 
             )
         );
     }
+    assert_eq!(
+        refused(&[0, 1], Restriction::Restricted, Sense::Ascent, &b),
+        "`restricted` is a differential's restriction: nothing is raised under it"
+    );
 }
 
 /// A source of declared rows.
@@ -733,4 +737,34 @@ fn every_state_has_its_own_name_words_and_reason() {
     );
     assert_eq!(states[2].reason(), None);
     assert_eq!(states[4].reason(), Some("why"));
+}
+
+/// A source that declares only its rows: no notes and no reference.
+struct Bare(Rows);
+
+impl VectorLayerSource for Bare {
+    fn declaration(&self) -> VectorDeclaration {
+        self.0.declaration()
+    }
+    fn axes(&self) -> Axes {
+        self.0.axes()
+    }
+    fn rows(&self) -> Vec<VectorRow> {
+        self.0.rows()
+    }
+}
+
+#[test]
+fn a_source_s_defaults_add_no_note_and_no_reference() {
+    let source = Bare(Rows {
+        declaration: declaration(VectorKind::PointTangent),
+        rows: rows(),
+    });
+    let figure = vectors("directions", &source, &fixed()).unwrap();
+    assert!(figure.provenance.sources.is_empty());
+    assert!(!figure
+        .notes
+        .iter()
+        .any(|n| n.contains("nuisance held at the anchor")));
+    assert_eq!(figure.table("vectors").unwrap().rows(), 12);
 }
