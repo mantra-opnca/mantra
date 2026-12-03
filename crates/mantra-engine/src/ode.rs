@@ -13598,7 +13598,85 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     random: &BTreeMap<SemanticId, HigherOrderDual>,
     solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<(Prediction, HigherOrderDual)>> {
+    simulate_subject_ode_forward_higher_order_driven(model, subject, fixed, random, None, solver)
+}
+
+/// An occasion schedule a fourth-order `generic_ode` solve runs under (issue #293): the random
+/// effects of each occasion group, already at the subject's global width, swapped in at the first
+/// record of the group while the state flows on, with each group's dose context and baseline.
+pub(crate) struct OccasionHigherOrderDrive<'a> {
+    /// The occasion group of each record of `subject.events`, by position.
+    pub record_group: &'a [usize],
+    pub random_by_group: Vec<BTreeMap<SemanticId, HigherOrderDual>>,
+    pub contexts: crate::occasions::DoseContexts<HigherOrderDual>,
+    /// The declared baseline of a group at an event time (empty without one).
+    #[allow(clippy::type_complexity)]
+    pub baseline: Box<dyn Fn(usize, f64) -> Result<Vec<Option<HigherOrderDual>>> + 'a>,
+}
+
+/// [`simulate_subject_ode_forward_higher_order`], under an occasion drive where one is given.
+/// Under a drive `random` is ignored (each group's map is the drive's), and what this loop cannot
+/// move with the group (a switch or event the model places, a processed value, a dose deferred
+/// to a model-sourced instant, transit dosing) is refused by name.
+pub(crate) fn simulate_subject_ode_forward_higher_order_driven(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, HigherOrderDual>,
+    random: &BTreeMap<SemanticId, HigherOrderDual>,
+    drive: Option<&OccasionHigherOrderDrive<'_>>,
+    solver: GenericOdeSolverPolicy,
+) -> Result<Vec<(Prediction, HigherOrderDual)>> {
+    const DRIVEN: &str = "the exact occasion closure's fourth-order generic_ode pass (issue #293)";
     let ode = generic_ode_kernel(model)?;
+    // The occasion group of each record, by source row, and the group the solve starts in.
+    let group_of_row: std::collections::HashMap<usize, usize> = match drive {
+        Some(drive) => {
+            crate::switch_jumps::reject(model, DRIVEN)?;
+            if !model.model_events.is_empty() {
+                return Err(MantraError::Unsupported(format!(
+                    "{DRIVEN} does not carry model-triggered events"
+                )));
+            }
+            if matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. }) {
+                return Err(MantraError::Unsupported(format!(
+                    "{DRIVEN} does not carry transit dosing"
+                )));
+            }
+            if drive.record_group.len() != subject.events.len() {
+                return Err(MantraError::Validation(format!(
+                    "{DRIVEN}: the schedule assigns {} records, the subject has {}",
+                    drive.record_group.len(),
+                    subject.events.len()
+                )));
+            }
+            subject
+                .events
+                .iter()
+                .zip(drive.record_group)
+                .map(|(record, &group)| (record.source_row, group))
+                .collect()
+        }
+        None => std::collections::HashMap::new(),
+    };
+    let group_at = |source_row: usize| -> Result<usize> {
+        group_of_row.get(&source_row).copied().ok_or_else(|| {
+            MantraError::Validation(format!(
+                "{DRIVEN}: an executed record (source row {source_row}) has no occasion group"
+            ))
+        })
+    };
+    let mut active_group = match (drive, subject.events.first()) {
+        (Some(_), Some(first)) => group_at(first.source_row)?,
+        _ => 0,
+    };
+    let random: &BTreeMap<SemanticId, HigherOrderDual> = match drive {
+        Some(drive) => drive.random_by_group.get(active_group).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "{DRIVEN}: no random effects for group {active_group}"
+            ))
+        })?,
+        None => random,
+    };
     require_bound_covariates(model, fixed)?;
     // Issue #93: see `simulate_subject_ode_forward`'s identical reasoning — transit forcing is a
     // genuine function of continuous time, so it disables the run-batching optimization below.
@@ -13726,6 +13804,8 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     // The registers each dose value reads (issue #326).
     scheduler.set_registers(jumps.register_rows());
     let events = &lowered.events;
+    // The random effects in force: the subject's, or under a drive the active group's.
+    let mut random_now: &BTreeMap<SemanticId, HigherOrderDual> = random;
     let mut i = 0usize;
     while i < events.len() {
         // Issue #317: a window whose end every record there has acted on closes now.
@@ -13739,15 +13819,39 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                     subject,
                     &state.compartments,
                     &processed_random,
-                    random,
+                    random_now,
                     &mut branch,
                     &mut carrier_branch,
                     &mut fixed,
                 )?;
             }
         }
+        // Under an occasion drive the record's group is in force from its own time on: the state
+        // is carried to it under the outgoing group's effects, then the incoming group's are
+        // swapped in (the same convention as the occasion loops).
+        if let (Some(drive), Some(record)) = (drive, events.get(i)) {
+            let group = group_at(record.source_row)?;
+            if group != active_group {
+                state = solve_ode_segment_higher_order(
+                    ode,
+                    &plan,
+                    &state,
+                    record.time,
+                    &fixed,
+                    random_now,
+                    solver.higher_order,
+                    solver.tolerances,
+                    &smooth,
+                )?;
+                active_group = group;
+                random_now = &drive.random_by_group[group];
+            }
+        }
         let run_start = i;
         while i < events.len()
+            && drive.is_none_or(|_| {
+                group_at(events[i].source_row).is_ok_and(|group| group == active_group)
+            })
             && is_observation_like(&events[i].event)
             && breakpoints
                 .first()
@@ -13770,7 +13874,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                 &state,
                 &targets,
                 &fixed,
-                random,
+                random_now,
                 solver.higher_order,
                 solver.tolerances,
             )?;
@@ -13790,7 +13894,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                         record.time,
                         dimension,
                     ),
-                    random,
+                    random_now,
                 )?;
             }
             continue;
@@ -13805,7 +13909,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                 &state,
                 breakpoint_time,
                 &fixed,
-                random,
+                random_now,
                 solver.higher_order,
                 solver.tolerances,
                 &smooth,
@@ -13821,7 +13925,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                 &mut state.compartments,
                 &state.infusion_rates,
                 &mut fixed,
-                random,
+                random_now,
             )?;
             let instant = before
                 .as_ref()
@@ -13842,7 +13946,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                         subject,
                         &state.compartments,
                         &processed_random,
-                        random,
+                        random_now,
                         &mut branch,
                         &mut carrier_branch,
                         &mut fixed,
@@ -13859,7 +13963,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
             &state,
             record.time,
             &fixed,
-            random,
+            random_now,
             solver.higher_order,
             solver.tolerances,
             &smooth,
@@ -13868,14 +13972,27 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
             // A state start (issue #303) carries no action: the state already begins at its time.
             EventKind::StateStart => {}
             EventKind::Dose { .. } => {
+                let site = match drive {
+                    Some(drive) => crate::dose_events::DoseSite {
+                        scheduler: &mut scheduler,
+                        group: drive.contexts.key(active_group, 0),
+                        context: drive.contexts.of(active_group, 0),
+                    },
+                    None => crate::dose_events::DoseSite::subject(&mut scheduler),
+                };
                 let resolved = crate::dose_events::resolve_now_or_later_in(
-                    crate::dose_events::DoseSite::subject(&mut scheduler),
+                    site,
                     record,
                     &mut || {
                         crate::dose_events::amounts_by_name(&ode.compartments, &state.compartments)
                     },
                     &table,
                 )?;
+                if drive.is_some() && !matches!(resolved, crate::dose_events::Resolved::Now(_)) {
+                    return Err(MantraError::Unsupported(format!(
+                        "{DRIVEN} does not carry a dose deferred to an instant the model places"
+                    )));
+                }
                 let action = match resolved {
                     crate::dose_events::Resolved::Now(action) => action,
                     crate::dose_events::Resolved::Later { time, action } => {
@@ -13946,12 +14063,20 @@ compartment (no compartment names): absorption-history state cannot be partially
                     }
                     state.transit_history.clear();
                 }
+                // Under a drive the baseline is the active group's (issue #293).
+                let group_baseline = match drive {
+                    Some(drive) => Some((drive.baseline)(active_group, record.time)?),
+                    None => None,
+                };
                 for index in crate::initial_state::reset_indices(model, compartments)? {
-                    state.compartments[index] = match initial
-                        .at_reset(record.time)
-                        .get(index)
-                        .and_then(Option::as_ref)
-                    {
+                    let amount = match &group_baseline {
+                        Some(baseline) => baseline.get(index).and_then(Option::as_ref),
+                        None => initial
+                            .at_reset(record.time)
+                            .get(index)
+                            .and_then(Option::as_ref),
+                    };
+                    state.compartments[index] = match amount {
                         Some(amount) => amount.clone(),
                         None => zero_compartment.clone(),
                     };
@@ -14002,7 +14127,7 @@ compartment (no compartment names): absorption-history state cannot be partially
                         record.time,
                         dimension,
                     ),
-                    random,
+                    random_now,
                 )?;
             }
         }

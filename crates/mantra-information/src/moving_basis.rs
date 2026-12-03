@@ -226,6 +226,146 @@ impl MovingBasis {
         )
     }
 
+    /// The basis of a subject's occasion-level latent vector `[eta; kappa_0; ...; kappa_{K-1}]`
+    /// (issue #293): Omega's basis ([`Self::for_omega`]) beside `groups` copies of Pi's
+    /// ([`Self::of_factor`] of the plan's factor), every copy written by Pi's one set of chart
+    /// coordinates. The chart is Omega's coordinates, then Pi's, the order the occasion closures'
+    /// theta has them in. The plan's prior factor is `blockdiag(L_Omega, I_K ⊗ L_Pi)`, the one the
+    /// occasion search whitens by, so its whitened mode is this basis's latent mode wherever
+    /// Omega's basis is its factor.
+    ///
+    /// Pi is read on its whole lower factor: a held Pi parameter, a structured Pi or a Pi relation
+    /// is refused by name, as are a `same` Omega replica and a FREM plan.
+    pub fn for_occasion(model: &ExecutableModelPlan, groups: usize) -> Result<Self> {
+        if model.occasion_block.is_none() {
+            return Err(MantraError::Validation(
+                "the occasion basis needs an occasion-level block".into(),
+            ));
+        }
+        if model.frem_coordinate_dimension() > 0 {
+            return Err(MantraError::Unsupported(
+                "the occasion basis does not cover a FREM plan (issue #293)".into(),
+            ));
+        }
+        let pi_lower = model.pi_lower()?;
+        let r = pi_lower.len();
+        if model.pi_coordinate_dimension() != r * (r + 1) / 2 {
+            return Err(MantraError::Unsupported(
+                "the occasion basis reads Pi on its whole lower factor; a held, structured or \
+                 related Pi coordinate is not covered (issue #293)"
+                    .into(),
+            ));
+        }
+        let pi = Self::of_factor(pi_lower);
+        let omega = if model.eta_dimension() > 0 {
+            Some(Self::for_omega(model)?)
+        } else {
+            None
+        };
+        // A `same` replica makes `ln|Omega|` non-linear in the chart, which the occasion closures'
+        // split of the prior's normalizer from the log-determinant does not carry.
+        if omega.as_ref().is_some_and(Self::has_replicas) {
+            return Err(MantraError::Unsupported(
+                "the occasion basis does not cover a `same` Omega replica (issue #293)".into(),
+            ));
+        }
+        let m_omega = omega.as_ref().map_or(0, Self::coordinates);
+        let mut blocks: Vec<(&Self, usize)> = Vec::with_capacity(groups + 1);
+        if let Some(omega) = &omega {
+            blocks.push((omega, 0));
+        }
+        blocks.extend(std::iter::repeat_n((&pi, m_omega), groups));
+        Self::block_diagonal(&blocks, m_omega + pi.coordinates())
+    }
+
+    /// The block-diagonal basis of several bases, each `(basis, chart_offset)`: their rows and
+    /// latent columns stacked in order, a block's chart coordinate `a` being coordinate
+    /// `chart_offset + a` of `coordinates`. Blocks at one offset share their coordinates: each is
+    /// one more set of cells those coordinates write, as a `same` replica's rows are.
+    fn block_diagonal(blocks: &[(&Self, usize)], coordinates: usize) -> Result<Self> {
+        let rows: usize = blocks.iter().map(|(basis, _)| basis.factor.len()).sum();
+        let latent: usize = blocks.iter().map(|(basis, _)| basis.latent).sum();
+        let mut factor = vec![vec![0.0; latent]; rows];
+        let mut plan_lower = vec![vec![0.0; rows]; rows];
+        let mut cells = vec![Vec::new(); coordinates];
+        let mut rate = vec![0.0; coordinates];
+        let mut logged = vec![false; coordinates];
+        let mut written = vec![false; coordinates];
+        let mut log_determinant_gradient = vec![0.0; coordinates];
+        let mut dependent = Vec::new();
+        let mut same = true;
+        let (mut row_offset, mut column_offset) = (0, 0);
+        for &(basis, chart_offset) in blocks {
+            let q = basis.factor.len();
+            let m = basis.cells.len();
+            if chart_offset + m > coordinates {
+                return Err(MantraError::Validation(
+                    "a block's chart coordinates lie outside the combined chart".into(),
+                ));
+            }
+            for i in 0..q {
+                for j in 0..basis.latent {
+                    factor[row_offset + i][column_offset + j] = basis.factor[i][j];
+                }
+            }
+            let lower = basis.plan_lower.as_deref().unwrap_or(&basis.factor);
+            same &= basis.plan_lower.is_none();
+            for i in 0..q {
+                for j in 0..q {
+                    plan_lower[row_offset + i][row_offset + j] = lower[i][j];
+                }
+            }
+            for a in 0..m {
+                let at = chart_offset + a;
+                if written[at] && (rate[at] != basis.rate[a] || logged[at] != basis.logged[a]) {
+                    return Err(MantraError::Validation(
+                        "two blocks sharing a chart coordinate move it differently".into(),
+                    ));
+                }
+                written[at] = true;
+                rate[at] = basis.rate[a];
+                logged[at] = basis.logged[a];
+                log_determinant_gradient[at] += basis.log_determinant_gradient[a];
+                cells[at].extend(
+                    basis.cells[a]
+                        .iter()
+                        .map(|&(row, column)| (row + row_offset, column + column_offset)),
+                );
+            }
+            for entry in &basis.dependent {
+                let mut first = vec![0.0; coordinates];
+                let mut second = vec![vec![0.0; coordinates]; coordinates];
+                for a in 0..entry.first.len() {
+                    first[chart_offset + a] = entry.first[a];
+                    for b in 0..entry.second[a].len() {
+                        second[chart_offset + a][chart_offset + b] = entry.second[a][b];
+                    }
+                }
+                dependent.push(DependentEntry {
+                    cells: entry
+                        .cells
+                        .iter()
+                        .map(|&(row, column)| (row + row_offset, column + column_offset))
+                        .collect(),
+                    first,
+                    second,
+                });
+            }
+            row_offset += q;
+            column_offset += basis.latent;
+        }
+        Ok(Self {
+            factor,
+            latent,
+            cells,
+            rate,
+            logged,
+            log_determinant_gradient,
+            plan_lower: (!same).then_some(plan_lower),
+            dependent,
+        })
+    }
+
     /// `kept`, where given, names the dense row-major positions of the free block's lower
     /// triangle that are chart coordinates (issue #34); every other entry of that factor is a
     /// structural zero, written into `B` as zero and never a coordinate.

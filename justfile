@@ -535,6 +535,17 @@ omega-conditioning:
     ./target/release/examples/omega_conditioning_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_omega_conditioning.py .
 
+# Issue #293, milestone M1: the exact occasion Laplace closure (`LogdetGradientCandidate::Exact`) against the
+# linearized-mode finite difference and the secant curvature it replaces: gradient accuracy at a point and as
+# Pi's and Omega's last pivot shrinks, the Hessian to a pivot of 1e-9, the exact pass's size by occasion count,
+# and fits with each curvature. Figure, tables and validation/occasion_exact_closure/README.md. About 2 s;
+# needs the release example (`just validation` builds it).
+occasion-exact-closure:
+    ./target/release/examples/occasion_exact_closure_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_occasion_exact_closure.py .
+    python3 validation/scripts/render_occasion_exact_closure.py . --mode full
+    python3 validation/scripts/verify_occasion_exact_closure.py .
+
 # Issue #278: what `mantra_model::cholesky` calls positive definite. Rank-deficient and full-rank sample
 # covariances in three units (the pivot tested against its own diagonal entry, beside the absolute `1e-14`
 # it replaced as a control), the verdict on a known pivot fraction by scale, the accuracy of a factor
@@ -2245,6 +2256,7 @@ validation-serial:
     python3 validation/scripts/verify_surfaces.py .
     python3 validation/scripts/observation_profiles_evidence.py .
     python3 validation/scripts/verify_observation_profiles.py .
+    just occasion-exact-closure
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/check_denominator_conservation.py .

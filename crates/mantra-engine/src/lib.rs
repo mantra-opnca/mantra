@@ -65,6 +65,7 @@ pub mod observation_law;
 pub mod observed_lag;
 pub mod occasion_diagnostics;
 pub mod occasion_execution;
+pub mod occasion_higher_order;
 mod occasion_kernel_loops;
 pub mod occasion_population;
 pub mod occasions;

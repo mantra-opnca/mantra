@@ -69,6 +69,9 @@ pub use occasion_population_closure::{
     SubjectOccasionLaplaceClosure,
 };
 
+mod occasion_exact_closure;
+pub use occasion_exact_closure::subject_occasion_exact_laplace_closure;
+
 mod group_population_closure;
 pub use group_population_closure::{
     group_model_at_theta, group_theta_coordinates, population_group_laplace_nll_closure,

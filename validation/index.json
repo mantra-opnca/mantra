@@ -744,6 +744,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-engine --test observed_lag --test observed_lag_paths --test observed_lag_likelihood --test observed_lag_simulation`, `-p mantra-fit --test likelihood_library_recovery`, `-p mantra-cli --test observed_lag_likelihood_cli`); tables and figures in `just validation`"
   },
   {
+    "dir": "occasion_exact_closure",
+    "evidence": "The exact occasion Laplace closure (issue #293, milestone M1): the Laplace log-determinant's exact gradient and Hessian from a fourth-order occasion pass in the basis that moves with Omega's and Pi's charts, against the linearized-mode finite difference and the secant curvature it replaces: gradient accuracy at a point and as a pivot shrinks, the Hessian to a pivot of `1e-9`, the exact pass's size, and fits with each curvature. Report: `reports/occasion_exact_closure.json`, rendered into the README.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-engine --lib occasion_higher_order`, `-p mantra-information --lib occasion_exact_closure`, `-p mantra-fit --lib the_exact_logdet_candidate`); `just occasion-exact-closure` (about 2 s, run by `just validation`)"
+  },
+  {
     "dir": "occasion_first_order",
     "evidence": "The first-order Gaussian law of an occasion-level plan as a recovery stage ahead of the occasion fit (issue #315): five occasion kernels from two starts, the occasion fit alone against first-order then occasion fit, with the transfer taking everything or keeping Pi at its declaration, and the same pipelines on the K = 181 cohort. Reports: `reports/pipeline_kernels.json`, `reports/pipeline_k181.json`, rendered into the README with a figure. The law's oracle agreement is in `first_order_gaussian`.",
     "tier": "on demand",

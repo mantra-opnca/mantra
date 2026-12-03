@@ -3194,16 +3194,81 @@ fn laplace_closure_without_omega_reads(
     )?;
     let layout = JetLayout::moving_basis(model, basis.coordinates());
     let sensitivity = &base.whitened.sensitivity;
-    // Issue #199: `free_positions[c]` maps an *output* theta position `c` (this closure's own,
+    // Issue #199: `layout.positions[c]` maps an *output* theta position `c` (this closure's own,
     // already-reduced coordinate — matching `base`'s own theta_dim exactly) back to its position
     // in `higher`: the free fixed and residual coordinates at their full-space positions, then
     // every Omega coordinate.
+    let theta_dim = layout.positions.len();
+    let h_lower = &base.whitened.h_lower;
+
+    let logdet = logdet_derivatives(
+        &layout,
+        higher,
+        eta_hat,
+        sensitivity,
+        h_lower,
+        h_inverse,
+        exact_logdet_hessian,
+    )?;
+    let gradient: Vec<f64> = base
+        .gradient
+        .iter()
+        .zip(&logdet.gradient)
+        .map(|(g, lg)| g + 0.5 * lg)
+        .collect();
+
+    let mut total_hessian = base.hessian.clone();
+    if let Some(logdet_hessian) = &logdet.hessian {
+        add_half_logdet_hessian(&mut total_hessian, logdet_hessian);
+    }
+    // Symmetrize: the true composite Hessian is symmetric by Clairaut's theorem, but the chain
+    // rule as assembled isn't manifestly symmetric in (a, b); this guards against floating-point
+    // asymmetry without changing the exact-math answer (same convention
+    // `subject_implicit_function_theorem_closure` uses for its own `conditional_nll`-only term).
+    for a in 0..theta_dim {
+        for b in (a + 1)..theta_dim {
+            let averaged = 0.5 * (total_hessian[a][b] + total_hessian[b][a]);
+            total_hessian[a][b] = averaged;
+            total_hessian[b][a] = averaged;
+        }
+    }
+
+    Ok(SubjectLaplaceImplicitFunctionTheoremClosure {
+        eta_hat: base.eta_hat.clone(),
+        gradient,
+        hessian: total_hessian,
+        converged: base.converged,
+        eta_theta_sensitivity: base.eta_theta_sensitivity.clone(),
+        eta_hessian_damping: base.eta_hessian_damping,
+    })
+}
+
+/// The derivatives of `log det H` of a Laplace block over `theta`, total through the implicit
+/// mode `eta_hat(theta)`: `gradient[c] = tr(H^-1 dH/d theta_c)`, and where `exact_hessian` is
+/// asked, the lower triangle (`b <= a`) of its Hessian, `tr(H^-1 d2H) - tr(X_b X_a)`. `higher`
+/// is the block's joint derivative laid out as `layout` says, through order 4 for the Hessian
+/// and 3 otherwise; `sensitivity` is `d eta_hat / d theta` and `h_lower`/`h_inverse` the
+/// factor and inverse of `H` at the mode. Shared by the single-level Laplace closure and the
+/// exact occasion closure (issue #293), whose latent block is `[eta; kappa_0; ...]`.
+pub(crate) struct LogdetDerivatives {
+    pub gradient: Vec<f64>,
+    pub hessian: Option<Vec<Vec<f64>>>,
+}
+
+#[allow(clippy::needless_range_loop)]
+pub(crate) fn logdet_derivatives(
+    layout: &JetLayout,
+    higher: &HigherOrderDual,
+    eta_hat: &[f64],
+    sensitivity: &[Vec<f64>],
+    h_lower: &[Vec<f64>],
+    h_inverse: &[Vec<f64>],
+    exact_hessian: bool,
+) -> Result<LogdetDerivatives> {
     let free_positions = &layout.positions;
     let q = eta_hat.len();
     let theta_dim = free_positions.len();
     let eta_pos = |k: usize| layout.latent_offset + k;
-    let h_lower = &base.whitened.h_lower;
-
     // `dH_i/d(theta_c)`, a `q x q` matrix per `theta_c`.
     let mut d_h_dtheta: Vec<Vec<Vec<f64>>> = Vec::with_capacity(theta_dim);
     for c in 0..theta_dim {
@@ -3233,16 +3298,10 @@ fn laplace_closure_without_omega_reads(
         }
         logdet_gradient[c] = trace;
     }
-    let gradient: Vec<f64> = base
-        .gradient
-        .iter()
-        .zip(&logdet_gradient)
-        .map(|(g, lg)| g + 0.5 * lg)
-        .collect();
-
-    let mut total_hessian = base.hessian.clone();
-    if exact_logdet_hessian {
-        let second = mode_second_order(&layout, None, higher, eta_hat, sensitivity, h_lower)?;
+    let mut hessian = None;
+    if exact_hessian {
+        let mut logdet_hessian = vec![vec![0.0; theta_dim]; theta_dim];
+        let second = mode_second_order(layout, None, higher, eta_hat, sensitivity, h_lower)?;
 
         // Precompute X_c := H_i^-1 * dH_i/d(theta_c) once for each c in 0..theta_dim
         // rather than solving 2 * theta_dim^2 times inside the nested loop.
@@ -3275,34 +3334,29 @@ fn laplace_closure_without_omega_reads(
                         trace_h_inv_d2g += h_inverse[k][l] * d2_g[k][l];
                     }
                 }
-                let logdet_hessian_ab = -trace_xbxa + trace_h_inv_d2g;
-                total_hessian[a][b] += 0.5 * logdet_hessian_ab;
-                if a != b {
-                    total_hessian[b][a] += 0.5 * logdet_hessian_ab;
-                }
+                logdet_hessian[a][b] = -trace_xbxa + trace_h_inv_d2g;
+            }
+        }
+        hessian = Some(logdet_hessian);
+    }
+    Ok(LogdetDerivatives {
+        gradient: logdet_gradient,
+        hessian,
+    })
+}
+
+/// Adds `0.5` of a log-determinant Hessian's lower triangle (from [`logdet_derivatives`]) to
+/// `total`, each off-diagonal entry to both of its cells.
+pub(crate) fn add_half_logdet_hessian(total: &mut [Vec<f64>], logdet_hessian: &[Vec<f64>]) {
+    for a in 0..logdet_hessian.len() {
+        for b in 0..=a {
+            let logdet_hessian_ab = logdet_hessian[a][b];
+            total[a][b] += 0.5 * logdet_hessian_ab;
+            if a != b {
+                total[b][a] += 0.5 * logdet_hessian_ab;
             }
         }
     }
-    // Symmetrize: the true composite Hessian is symmetric by Clairaut's theorem, but the chain
-    // rule as assembled isn't manifestly symmetric in (a, b); this guards against floating-point
-    // asymmetry without changing the exact-math answer (same convention
-    // `subject_implicit_function_theorem_closure` uses for its own `conditional_nll`-only term).
-    for a in 0..theta_dim {
-        for b in (a + 1)..theta_dim {
-            let averaged = 0.5 * (total_hessian[a][b] + total_hessian[b][a]);
-            total_hessian[a][b] = averaged;
-            total_hessian[b][a] = averaged;
-        }
-    }
-
-    Ok(SubjectLaplaceImplicitFunctionTheoremClosure {
-        eta_hat: base.eta_hat.clone(),
-        gradient,
-        hessian: total_hessian,
-        converged: base.converged,
-        eta_theta_sensitivity: base.eta_theta_sensitivity.clone(),
-        eta_hessian_damping: base.eta_hessian_damping,
-    })
 }
 
 /// Second-order mode quantities shared by every exact observed-curvature closure built on the

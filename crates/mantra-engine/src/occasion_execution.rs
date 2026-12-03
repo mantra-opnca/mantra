@@ -2835,13 +2835,13 @@ yet"
 /// = K` instead of the local pass's implicit 1). Round 1's own caller passes `HessianVector` for
 /// both, which makes `embed_graded` below reduce exactly to what plain `embed` already computed.
 #[allow(clippy::too_many_arguments)]
-fn occasion_aware_directed_third_order_pass(
+pub(crate) fn occasion_aware_directed_third_order_pass(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
     latent: &[f64],
     fixed_residual_direction: Option<&[f64]>,
-    latent_direction: &[f64],
+    latent_direction: Option<&[f64]>,
     max_order: u8,
     local_policy: GradingPolicy,
     global_policy: GradingPolicy,
@@ -2863,12 +2863,17 @@ fn occasion_aware_directed_third_order_pass(
             latent.len()
         )));
     }
-    if latent_direction.len() != n_latent {
-        return Err(MantraError::Validation(format!(
-            "latent direction has length {} but the subject's own latent width is {n_latent}",
-            latent_direction.len()
-        )));
+    if let Some(latent_direction) = latent_direction {
+        if latent_direction.len() != n_latent {
+            return Err(MantraError::Validation(format!(
+                "latent direction has length {} but the subject's own latent width is {n_latent}",
+                latent_direction.len()
+            )));
+        }
     }
+    // Issue #293: with no direction (neither a fixed-effect nor a latent one) the pass is the
+    // plain joint `[fixed_log; eta; kappa_group_0; ...]` carrier, with no trailing column.
+    let has_direction = fixed_residual_direction.is_some() || latent_direction.is_some();
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
             let table = model.kernel.route_table();
@@ -2878,7 +2883,7 @@ fn occasion_aware_directed_third_order_pass(
                 return Ok(Vec::new());
             }
             let eta = &latent[..q];
-            let dimension = p + n_latent + 1;
+            let dimension = p + n_latent + usize::from(has_direction);
             let w_global = p + n_latent;
             // `state` (and every event-amount constant added into it) lives at the *global*
             // width from the start and is arithmetically combined with `cl`/`v`/`ka` after those
@@ -2913,12 +2918,21 @@ fn occasion_aware_directed_third_order_pass(
                     &latent[q + group * r..q + (group + 1) * r]
                 }
             };
-            let group_latent_direction = |group: usize| -> Vec<f64> {
+            let group_latent_direction = |group: usize| -> Option<Vec<f64>> {
+                let latent_direction = latent_direction?;
                 let mut v = latent_direction[..q].to_vec();
                 if r > 0 {
                     v.extend_from_slice(&latent_direction[q + group * r..q + (group + 1) * r]);
                 }
-                v
+                Some(v)
+            };
+            // The local `[fixed_log; eta; kappa_local(; w)]` coordinates' global slots.
+            let group_slots = |group: usize| -> Vec<usize> {
+                let mut slot_map = kappa_slot_map(group, p, q, r);
+                if has_direction {
+                    slot_map.push(w_global);
+                }
+                slot_map
             };
             let mut covariates = CovariateTrack::new(model, subject)?;
             let seed = |group: usize, covariates: &CovariateTrack| -> Result<(HigherOrderDual, HigherOrderDual, Option<HigherOrderDual>)> {
@@ -2932,10 +2946,9 @@ fn occasion_aware_directed_third_order_pass(
                     eta,
                     group_kappa(group),
                     &seeding,
-                    Some(&group_direction),
+                    group_direction.as_deref(),
                 )?;
-                let mut slot_map = kappa_slot_map(group, p, q, r);
-                slot_map.push(w_global);
+                let slot_map = group_slots(group);
                 let embed = |value: HigherOrderDual| {
                     value.embed_graded(
                         &slot_map,
@@ -2968,11 +2981,15 @@ fn occasion_aware_directed_third_order_pass(
                     eta,
                     group_kappa(group),
                     &seeding,
-                    Some(&group_direction),
+                    group_direction.as_deref(),
                 )?;
-                let local = model.initial_state_forward(&fixed, &random, p + q + r + 1, time)?;
-                let mut slot_map = kappa_slot_map(group, p, q, r);
-                slot_map.push(w_global);
+                let local = model.initial_state_forward(
+                    &fixed,
+                    &random,
+                    p + q + r + usize::from(has_direction),
+                    time,
+                )?;
+                let slot_map = group_slots(group);
                 Ok(local
                     .into_iter()
                     .map(|amount| {
@@ -2996,14 +3013,13 @@ fn occasion_aware_directed_third_order_pass(
                     max_order,
                 };
                 let group_direction = group_latent_direction(group);
-                let mut slot_map = kappa_slot_map(group, p, q, r);
-                slot_map.push(w_global);
+                let slot_map = group_slots(group);
                 dose_events::styles::occasion_higher_order(
                     model,
                     eta,
                     group_kappa(group),
                     &seeding,
-                    Some(&group_direction),
+                    group_direction.as_deref(),
                     dimension,
                     |dual| {
                         zero().add(&dual.embed_graded(
@@ -3327,7 +3343,7 @@ residual parameters (p + s = {})",
         schedule,
         latent,
         Some(&fixed_residual_direction[..p]),
-        latent_direction,
+        Some(latent_direction),
         3,
         GradingPolicy::HessianVector,
         GradingPolicy::HessianVector,
@@ -3500,7 +3516,7 @@ period-level random-effect block (issue #81 Stage 2a phase 4)"
         schedule,
         latent,
         Some(&fixed_residual_direction[..p]),
-        latent_direction,
+        Some(latent_direction),
         3,
         local_policy,
         global_policy,
@@ -8034,7 +8050,7 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
             &schedule,
             &latent,
             Some(&vec![0.0; p]),
-            &direction,
+            Some(&direction),
             3,
             GradingPolicy::HessianVector,
             GradingPolicy::HessianVector,
@@ -8683,7 +8699,7 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
                         &schedule,
                         latent,
                         Some(&vec![0.3; p]),
-                        &direction,
+                        Some(&direction),
                         3,
                         GradingPolicy::HessianVector,
                         GradingPolicy::HessianVector,

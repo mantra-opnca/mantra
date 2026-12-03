@@ -1200,5 +1200,12 @@
   "needs": [
    "validation/pmx_coveval/reports/commutability.json"
   ]
+ },
+ {
+  "script": "render_occasion_exact_closure.py",
+  "args": [
+   "--mode",
+   "full"
+  ]
  }
 ]

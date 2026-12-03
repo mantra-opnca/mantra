@@ -106,6 +106,13 @@ pub enum LogdetGradientCandidate {
     /// Omega/Pi), so the fast contraction has nothing to contribute there, and these columns don't
     /// scale with `K` in the first place.
     OccasionBlockDirectionalContraction { fallback_step: f64 },
+    /// The exact gradient and Hessian of `0.5 log det H_xx` (issue #293), from the third- and
+    /// fourth-order derivatives of the observation term at the subject's global width, in the
+    /// basis that moves with Omega's and Pi's charts (`occasion_exact_closure`): no finite
+    /// difference, and the subject closures carry `logdet_hessian`. Its cost grows as the fourth
+    /// power of the latent width, so it is for few occasions; a subject past the closure's byte
+    /// limit, a period block and the plans the basis does not cover are refused by name.
+    Exact,
 }
 
 /// Settings of one occasion-aware closure evaluation.
@@ -139,6 +146,9 @@ pub struct SubjectOccasionLaplaceClosure {
     pub conditional_hessian: Vec<Vec<f64>>,
     /// Gradient of `0.5 log det H_xx,i` by the declared candidate; zeros under `Excluded`.
     pub logdet_gradient: Vec<f64>,
+    /// The exact Hessian of `0.5 log det H_xx,i`, theta order, under the `Exact` candidate
+    /// (issue #293); `None` under every other, whose curvature for this term the fitter estimates.
+    pub logdet_hessian: Option<Vec<Vec<f64>>>,
     /// `d(x_hat)/d(theta)`, `n_x x theta_dim`.
     pub latent_theta_sensitivity: Vec<Vec<f64>>,
     /// `|d(conditional_nll)/d(latent)|` at the reported mode: zero to the search tolerance when
@@ -160,6 +170,19 @@ pub struct SubjectOccasionLaplaceClosure {
 impl SubjectOccasionLaplaceClosure {
     /// `conditional_gradient + logdet_gradient`: this subject's contribution to the population
     /// `laplace_nll` gradient under the declared candidate.
+    /// `conditional_hessian + logdet_hessian`: this subject's exact `laplace_nll` Hessian, where
+    /// the `Exact` candidate gave the log-determinant's (issue #293); `None` otherwise.
+    pub fn laplace_hessian(&self) -> Option<Vec<Vec<f64>>> {
+        let logdet = self.logdet_hessian.as_ref()?;
+        Some(
+            self.conditional_hessian
+                .iter()
+                .zip(logdet)
+                .map(|(row, add)| row.iter().zip(add).map(|(a, b)| a + b).collect())
+                .collect(),
+        )
+    }
+
     pub fn laplace_gradient(&self) -> Vec<f64> {
         self.conditional_gradient
             .iter()
@@ -182,6 +205,9 @@ pub struct OccasionPopulationClosure {
     /// this closure is what a fit calls per iteration and is never a report, so it enumerates no
     /// per-record entries (issue #17).
     pub conditional_hessian: crate::SubjectLevelInformation,
+    /// `sum_i` of the subjects' exact `0.5 log det H_xx,i` Hessians, theta order, under the
+    /// `Exact` candidate (issue #293); `None` under every other.
+    pub logdet_hessian: Option<Vec<Vec<f64>>>,
     pub unconverged_subjects: Vec<SubjectId>,
     pub damped_subjects: Vec<SubjectId>,
     pub subjects: Vec<SubjectOccasionLaplaceClosure>,
@@ -338,7 +364,7 @@ fn theta_perturbations<'a>(
 ) -> PerturbedPlans<'a> {
     let step = match settings.logdet_gradient {
         // Never asked for a plan.
-        LogdetGradientCandidate::Excluded => 0.0,
+        LogdetGradientCandidate::Excluded | LogdetGradientCandidate::Exact => 0.0,
         LogdetGradientCandidate::CentralFiniteDifference { step }
         | LogdetGradientCandidate::LinearizedModeCentralFiniteDifference { step } => step,
         LogdetGradientCandidate::OccasionBlockDirectionalContraction { fallback_step } => {
@@ -379,6 +405,17 @@ fn subject_occasion_laplace_closure_sharing(
         return Err(MantraError::Validation(
             "subject_occasion_laplace_closure needs an occasion-level block".into(),
         ));
+    }
+    if settings.logdet_gradient == LogdetGradientCandidate::Exact {
+        if period_schedule.is_some() {
+            return Err(MantraError::Unsupported(
+                "the exact occasion closure does not cover a period-level block (issue #293)"
+                    .into(),
+            ));
+        }
+        return crate::occasion_exact_closure::subject_occasion_exact_laplace_closure(
+            model, subject, schedule, policy, true, seed,
+        );
     }
     let detailed = evaluate_subject_occasion_aware_laplace_detailed_and_period(
         model,
@@ -486,6 +523,9 @@ fn subject_occasion_laplace_closure_sharing(
     };
     let (mut logdet_gradient, logdet_differences) = match settings.logdet_gradient {
         LogdetGradientCandidate::Excluded => (vec![0.0; theta_dim], LogdetDifferences::default()),
+        LogdetGradientCandidate::Exact => {
+            unreachable!("the exact candidate returns through the exact closure above")
+        }
         LogdetGradientCandidate::CentralFiniteDifference { step } => {
             let mut logdet_gradient = vec![0.0; theta_dim];
             let differences = half_logdet_central_differences(
@@ -581,6 +621,7 @@ fn subject_occasion_laplace_closure_sharing(
         conditional_gradient: elimination.gradient,
         conditional_hessian: elimination.hessian,
         logdet_gradient,
+        logdet_hessian: None,
         latent_theta_sensitivity: elimination.latent_theta_sensitivity,
         latent_gradient_norm,
         inexact_inner_correction,
@@ -703,8 +744,13 @@ fn assemble_occasion_population_closure(
     let mut hessian_subjects = Vec::with_capacity(subjects.len());
     let mut unconverged_subjects = Vec::new();
     let mut damped_subjects = Vec::new();
+    let mut logdet_hessian = (settings.logdet_gradient == LogdetGradientCandidate::Exact)
+        .then(|| zero_matrix(theta_dim));
     for closure in &subjects {
         objective += closure.laplace_nll;
+        if let (Some(total), Some(subject)) = (&mut logdet_hessian, &closure.logdet_hessian) {
+            add_matrix(total, subject);
+        }
         let laplace_gradient = closure.laplace_gradient();
         for (total, value) in gradient_values.iter_mut().zip(&laplace_gradient) {
             *total += value;
@@ -742,6 +788,11 @@ fn assemble_occasion_population_closure(
              coordinate, the latent point moved along the implicit-function-theorem sensitivity \
              with no mode re-solve (declared candidate: linearized_mode_central_finite_difference)"
         ),
+        LogdetGradientCandidate::Exact => "the Laplace log-determinant term's gradient and \
+            Hessian are exact, from the observation term's third- and fourth-order derivatives at \
+            the subject's global width in the basis that moves with Omega's and Pi's charts \
+            (declared candidate: exact)"
+            .to_string(),
         LogdetGradientCandidate::OccasionBlockDirectionalContraction { fallback_step } => format!(
             "the Laplace log-determinant term's gradient uses an occasion-block-approximate \
              directional contraction for fixed/residual coordinates (drops third-order carry-over \
@@ -822,6 +873,7 @@ fn assemble_occasion_population_closure(
         objective: failed_subjects.is_empty().then_some(objective),
         gradient,
         conditional_hessian,
+        logdet_hessian,
         unconverged_subjects,
         damped_subjects,
         subjects,

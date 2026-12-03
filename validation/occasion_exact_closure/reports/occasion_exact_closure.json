@@ -1,0 +1,311 @@
+{
+  "accuracy": [
+    {
+      "case": "one kappa, 2 occasions",
+      "errors": {
+        "exact": 1.1161620897904151e-11,
+        "linearized_mode_finite_difference": 2.964473870150196e-9
+      },
+      "occasions": 2,
+      "subjects": 4
+    },
+    {
+      "case": "one kappa, 4 occasions",
+      "errors": {
+        "exact": 5.494682486784086e-11,
+        "linearized_mode_finite_difference": 2.064371462662251e-8
+      },
+      "occasions": 4,
+      "subjects": 4
+    },
+    {
+      "case": "two kappas (2x2 Pi), 3 occasions",
+      "errors": {
+        "exact": 4.874283023835642e-11,
+        "linearized_mode_finite_difference": 1.1237168545430589e-7
+      },
+      "occasions": 3,
+      "subjects": 4
+    }
+  ],
+  "cost": [
+    {
+      "exact_gradient_seconds": 0.00002905,
+      "exact_hessian_seconds": 0.00008916660000000001,
+      "fourth_order_carrier_entries": 91,
+      "latent_width": 2,
+      "linearized_mode_finite_difference_seconds": 0.0035381082,
+      "occasions": 1
+    },
+    {
+      "exact_gradient_seconds": 0.00006712499999999999,
+      "exact_hessian_seconds": 0.0002262918,
+      "fourth_order_carrier_entries": 170,
+      "latent_width": 3,
+      "linearized_mode_finite_difference_seconds": 0.0035852584,
+      "occasions": 2
+    },
+    {
+      "exact_gradient_seconds": 0.0001290834,
+      "exact_hessian_seconds": 0.00046865,
+      "fourth_order_carrier_entries": 286,
+      "latent_width": 4,
+      "linearized_mode_finite_difference_seconds": 0.0036398083999999997,
+      "occasions": 3
+    },
+    {
+      "exact_gradient_seconds": 0.000209625,
+      "exact_hessian_seconds": 0.0008886,
+      "fourth_order_carrier_entries": 448,
+      "latent_width": 5,
+      "linearized_mode_finite_difference_seconds": 0.0036474083999999997,
+      "occasions": 4
+    },
+    {
+      "exact_gradient_seconds": 0.0003116584,
+      "exact_hessian_seconds": 0.0015001416,
+      "fourth_order_carrier_entries": 666,
+      "latent_width": 6,
+      "linearized_mode_finite_difference_seconds": 0.0037296749999999996,
+      "occasions": 5
+    },
+    {
+      "exact_gradient_seconds": 0.0004602084,
+      "exact_hessian_seconds": 0.0024678918,
+      "fourth_order_carrier_entries": 951,
+      "latent_width": 7,
+      "linearized_mode_finite_difference_seconds": 0.0038792918000000003,
+      "occasions": 6
+    },
+    {
+      "exact_gradient_seconds": 0.0006508834,
+      "exact_hessian_seconds": 0.0037896666000000003,
+      "fourth_order_carrier_entries": 1315,
+      "latent_width": 8,
+      "linearized_mode_finite_difference_seconds": 0.0041579416,
+      "occasions": 7
+    },
+    {
+      "exact_gradient_seconds": 0.0009086916000000001,
+      "exact_hessian_seconds": 0.0056782334,
+      "fourth_order_carrier_entries": 1771,
+      "latent_width": 9,
+      "linearized_mode_finite_difference_seconds": 0.004111,
+      "occasions": 8
+    }
+  ],
+  "fits": [
+    {
+      "arms": {
+        "exact": {
+          "closure_evaluations": 10,
+          "converged": true,
+          "inner_newton_iterations": 328,
+          "objective": -18.392278544733053,
+          "objective_evaluations": 10,
+          "outer_iterations": 9,
+          "wall_seconds": 0.013761167
+        },
+        "secant": {
+          "closure_evaluations": 13,
+          "converged": true,
+          "inner_newton_iterations": 500,
+          "objective": -18.392278544731234,
+          "objective_evaluations": 16,
+          "outer_iterations": 15,
+          "wall_seconds": 0.078102458
+        }
+      },
+      "objective_difference": 1.8189894035458565e-12,
+      "occasions": 2,
+      "subjects": 8
+    },
+    {
+      "arms": {
+        "exact": {
+          "closure_evaluations": 13,
+          "converged": true,
+          "inner_newton_iterations": 460,
+          "objective": -42.4270019145013,
+          "objective_evaluations": 14,
+          "outer_iterations": 13,
+          "wall_seconds": 0.030152125
+        },
+        "secant": {
+          "closure_evaluations": 14,
+          "converged": true,
+          "inner_newton_iterations": 476,
+          "objective": -42.427001914502156,
+          "objective_evaluations": 15,
+          "outer_iterations": 14,
+          "wall_seconds": 0.075139833
+        }
+      },
+      "objective_difference": 8.597567102697212e-13,
+      "occasions": 4,
+      "subjects": 8
+    }
+  ],
+  "hessian_sweep": [
+    {
+      "block": "pi",
+      "exact_laplace_hessian": 2.9272376472054413e-8,
+      "held_factor_conditional_hessian": 6.466832392830052e-8,
+      "pivot": 0.1
+    },
+    {
+      "block": "pi",
+      "exact_laplace_hessian": 7.081622810191285e-7,
+      "held_factor_conditional_hessian": 4.325621457773369e-8,
+      "pivot": 0.001
+    },
+    {
+      "block": "pi",
+      "exact_laplace_hessian": 7.203365781920154e-7,
+      "held_factor_conditional_hessian": 0.0004272163402205542,
+      "pivot": 0.00001
+    },
+    {
+      "block": "pi",
+      "exact_laplace_hessian": 7.203165503653823e-7,
+      "held_factor_conditional_hessian": 10.91869044618525,
+      "pivot": 1e-7
+    },
+    {
+      "block": "pi",
+      "exact_laplace_hessian": 7.21298574383221e-7,
+      "held_factor_conditional_hessian": 2.3722337088728493,
+      "pivot": 1e-9
+    },
+    {
+      "block": "omega",
+      "exact_laplace_hessian": 1.7295729570765417e-8,
+      "held_factor_conditional_hessian": 1.70616456518502e-8,
+      "pivot": 0.1
+    },
+    {
+      "block": "omega",
+      "exact_laplace_hessian": 3.082152470398891e-8,
+      "held_factor_conditional_hessian": 2.0202002267550277e-8,
+      "pivot": 0.001
+    },
+    {
+      "block": "omega",
+      "exact_laplace_hessian": 9.99476760275092e-9,
+      "held_factor_conditional_hessian": 1.0029242769604707e-8,
+      "pivot": 0.00001
+    },
+    {
+      "block": "omega",
+      "exact_laplace_hessian": 1.1954654988155511e-8,
+      "held_factor_conditional_hessian": 1.2063832266484553e-8,
+      "pivot": 1e-7
+    },
+    {
+      "block": "omega",
+      "exact_laplace_hessian": 1.1772846808533188e-8,
+      "held_factor_conditional_hessian": 1.1754273887554234e-8,
+      "pivot": 1e-9
+    }
+  ],
+  "issue": 293,
+  "pivot_sweep": [
+    {
+      "block": "pi",
+      "errors": {
+        "exact": 1.385515837408309e-10,
+        "linearized_mode_finite_difference": 1.8702234636942183e-7
+      },
+      "pivot": 0.1
+    },
+    {
+      "block": "pi",
+      "errors": {
+        "exact": 1.4220356026129513e-10,
+        "linearized_mode_finite_difference": 2.762690395450746e-7
+      },
+      "pivot": 0.01
+    },
+    {
+      "block": "pi",
+      "errors": {
+        "exact": 1.5523258209493562e-10,
+        "linearized_mode_finite_difference": 2.724827252280135e-7
+      },
+      "pivot": 0.001
+    },
+    {
+      "block": "pi",
+      "errors": {
+        "exact": 1.5579686137305076e-10,
+        "linearized_mode_finite_difference": 2.724414316261179e-7
+      },
+      "pivot": 0.0001
+    },
+    {
+      "block": "pi",
+      "errors": {
+        "exact": 1.555000522067796e-10,
+        "linearized_mode_finite_difference": 2.7244150151942e-7
+      },
+      "pivot": 0.00001
+    },
+    {
+      "block": "pi",
+      "errors": {
+        "exact": 1.5590552519974913e-10,
+        "linearized_mode_finite_difference": 2.724418239704375e-7
+      },
+      "pivot": 1e-6
+    },
+    {
+      "block": "omega",
+      "errors": {
+        "exact": 4.8612704654840296e-11,
+        "linearized_mode_finite_difference": 2.886147852894904e-8
+      },
+      "pivot": 0.1
+    },
+    {
+      "block": "omega",
+      "errors": {
+        "exact": 1.668836958295287e-11,
+        "linearized_mode_finite_difference": 1.307128731123802e-8
+      },
+      "pivot": 0.01
+    },
+    {
+      "block": "omega",
+      "errors": {
+        "exact": 1.722926164254947e-11,
+        "linearized_mode_finite_difference": 1.289852952419145e-8
+      },
+      "pivot": 0.001
+    },
+    {
+      "block": "omega",
+      "errors": {
+        "exact": 1.7750985386628836e-11,
+        "linearized_mode_finite_difference": 1.2895379915808536e-8
+      },
+      "pivot": 0.0001
+    },
+    {
+      "block": "omega",
+      "errors": {
+        "exact": 1.6944672446448257e-11,
+        "linearized_mode_finite_difference": 1.2895298228477138e-8
+      },
+      "pivot": 0.00001
+    },
+    {
+      "block": "omega",
+      "errors": {
+        "exact": 1.6787192853246455e-11,
+        "linearized_mode_finite_difference": 1.2898162774825272e-8
+      },
+      "pivot": 1e-6
+    }
+  ],
+  "schema": "mantra.validation.occasion-exact-closure/v1"
+}

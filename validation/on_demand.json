@@ -778,6 +778,9 @@
   "occasion-metric-density": {
    "class": "default"
   },
+  "occasion-exact-closure": {
+   "class": "default"
+  },
   "omega-conditioning": {
    "class": "core"
   },

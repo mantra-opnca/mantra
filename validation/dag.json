@@ -2470,6 +2470,11 @@
    "after": [
     373
    ]
+  },
+  {
+   "command": "just occasion-exact-closure",
+   "seconds": 3.0,
+   "after": []
   }
  ],
  "epilogue": [

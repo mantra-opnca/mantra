@@ -446,6 +446,9 @@ struct Derivatives {
     /// The Laplace log-determinant's gradient alone, in chart order: the secant pair for the
     /// curvature the conditional-term `hessian` omits (issue #246).
     logdet_gradient: Vec<f64>,
+    /// Whether `hessian` already holds the log-determinant's exact curvature (the `exact`
+    /// candidate, issue #293), so no secant estimate is added to it.
+    exact_logdet_curvature: bool,
     /// Per subject: accepted mode and `d(x_hat)/d(theta)` in theta order.
     sensitivities: Vec<(SubjectId, Vec<f64>, Vec<Vec<f64>>)>,
 }
@@ -582,6 +585,7 @@ fn derivatives_at(
         }
     }
     let theta_hessian = &closure.conditional_hessian.information.values;
+    let logdet_hessian = closure.logdet_hessian.as_ref();
     let mut gradient = vec![0.0; d];
     let mut logdet_gradient = vec![0.0; d];
     let mut hessian = vec![vec![0.0; d]; d];
@@ -594,7 +598,9 @@ fn derivatives_at(
             .map(|s| s.logdet_gradient[ti])
             .sum::<f64>();
         for j in 0..d {
-            hessian[i][j] = theta_hessian[ti][theta_index(j)];
+            let tj = theta_index(j);
+            hessian[i][j] = theta_hessian[ti][tj]
+                + logdet_hessian.map_or(0.0, |logdet_hessian| logdet_hessian[ti][tj]);
         }
     }
     let sensitivities = closure
@@ -613,6 +619,7 @@ fn derivatives_at(
             gradient,
             hessian,
             logdet_gradient,
+            exact_logdet_curvature: logdet_hessian.is_some(),
             sensitivities,
         },
         closure,
@@ -911,7 +918,10 @@ impl OccasionProblem<'_> {
             .zip(&self.derivatives.logdet_gradient)
             .map(|(n, o)| n - o)
             .collect();
-        sr1_update(&mut self.logdet_curvature, step, &logdet_change);
+        // Under the exact candidate the Hessian already carries this curvature (issue #293).
+        if !next.exact_logdet_curvature {
+            sr1_update(&mut self.logdet_curvature, step, &logdet_change);
+        }
         self.derivatives = next;
         if let Some(metric) = metric {
             (self.metric, self.metric_factor) = metric;
@@ -1303,6 +1313,9 @@ fn fit_occasion_in_region(
 default; omega/pi fallback step {fallback_step:e})"
             )
         }
+        LogdetGradientCandidate::Exact => {
+            "exact gradient and Hessian (fourth-order pass at the global width)".to_string()
+        }
     };
     let block_evaluations = crate::block_evaluations::report(
         &evaluations,
@@ -1383,8 +1396,7 @@ default; omega/pi fallback step {fallback_step:e})"
                 "riemannian trust region ({metric_shape}) on log-fixed x log-Cholesky-Omega \
              x log-Cholesky-Pi{} x log-residual; objective: LaplaceContinuous under exact \
              joint_laplace over [eta; kappa{}]; model Hessian: exact conditional-term \
-             implicit-function-theorem curvature plus a symmetric-rank-one secant estimate of the \
-             Laplace log-determinant curvature; log-determinant gradient: {logdet}; inner \
+             implicit-function-theorem curvature plus {}; log-determinant gradient: {logdet}; inner \
              treatment: {}{fixed_metric_note}",
                 if model.period_block.is_some() {
                     " x log-Cholesky-Rho"
@@ -1395,6 +1407,11 @@ default; omega/pi fallback step {fallback_step:e})"
                     "; period_kappa"
                 } else {
                     ""
+                },
+                if config.logdet_gradient == LogdetGradientCandidate::Exact {
+                    "the exact Laplace log-determinant curvature"
+                } else {
+                    "a symmetric-rank-one secant estimate of the Laplace log-determinant curvature"
                 },
                 config.inner.label()
             )
@@ -2254,6 +2271,43 @@ pub(crate) mod tests {
         assert!(result
             .metric
             .contains("secant estimate of the Laplace log-determinant curvature"));
+    }
+
+    /// Issue #293: the exact log-determinant candidate replaces the secant curvature with the
+    /// exact one. It reaches the default fit's optimum (the objective is the same function; only
+    /// the model Hessian and the log-determinant gradient's error differ) and says so in its
+    /// metric. How many outer iterations each takes is evidence, not an invariant
+    /// (`validation/occasion_exact_closure`).
+    #[test]
+    fn the_exact_logdet_candidate_reaches_the_secant_fit_optimum() {
+        let truth = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let population = synthetic_cohort(&truth, 8);
+        let start = iov_plan(START.0, START.1, START.2, START.3, START.4);
+        let fit = |logdet_gradient| {
+            fit_trust_region_occasion(
+                &start,
+                &population,
+                &policy(),
+                &OccasionFitConfig {
+                    logdet_gradient,
+                    ..fit_config(OccasionInnerTreatment::WarmStart)
+                },
+            )
+            .unwrap()
+        };
+        let secant =
+            fit(LogdetGradientCandidate::LinearizedModeCentralFiniteDifference { step: 1e-4 });
+        let exact = fit(LogdetGradientCandidate::Exact);
+        assert!(secant.converged && exact.converged);
+        assert!(
+            (exact.objective - secant.objective).abs() < 1e-5 * secant.objective.abs().max(1.0),
+            "exact {} vs secant {}",
+            exact.objective,
+            secant.objective
+        );
+        assert!(exact
+            .metric
+            .contains("plus the exact Laplace log-determinant curvature"));
     }
 
     /// Issue #325: an occasion fit reads a held request. Held at the value the all-free fit
