@@ -54,11 +54,19 @@ def main():
           < base["arms"]["no_iov"]["omega2_relative_bias"] / 2,
           "base: the segmented fit's omega^2 is not much closer than no-IOV's")
 
-    # With no change, a subject's Bayes factor for one reaches the threshold only by chance: at
-    # most 2% of subjects, under either law (the full grid: 0.55% and 0.68% of 4000).
-    for key in ("detection_fixed_law", "detection_fitted_law"):
-        check(no_change[key]["false_positive_rate"] <= 0.02,
-              f"no change, {key}: false-positive rate {no_change[key]['false_positive_rate']}")
+    # With no change and the law fixed, a subject's Bayes factor for one reaches the threshold only
+    # by chance: at most 2% of subjects.
+    check(no_change["detection_fixed_law"]["false_positive_rate"] <= 0.02,
+          f"no change, fixed law: false-positive rate "
+          f"{no_change['detection_fixed_law']['false_positive_rate']}")
+    # With no change and the law fitted, the law recovers it: in most replicates it puts every
+    # subject's prior on K = 0, where no subject can be a positive (the false-positive rate is then
+    # over the few subjects whose replicate's law kept a change possible).
+    if args.mode == "full":
+        arms = no_change["arms"]
+        for arm in ("segmented_fitted_law", "kmax_3_fitted_law"):
+            vertex = arms[arm]["count_all_on_no_change"] / (arms[arm]["fits"] or 1)
+            check(vertex >= 0.85, f"no change, {arm}: law at K = 0 in only {vertex:.0%} of fits")
 
     # A strong change is told apart: the posterior on a change separates the changed subjects from
     # the unchanged.

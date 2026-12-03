@@ -366,6 +366,7 @@ def summarize(truth_values, replicates):
         if counts:
             row["count_mean"] = [float(np.mean([c[k] for c in counts])) for k in range(len(counts[0]))]
             row["count_at_vertex"] = sum(1 for c in counts if max(c) > 1 - 1e-4)
+            row["count_all_on_no_change"] = sum(1 for c in counts if c[0] > 1 - 1e-4)
         wald = [f for f in fits if f.get("wald_qualified")]
         row["wald_qualified"] = len(wald)
         if wald:

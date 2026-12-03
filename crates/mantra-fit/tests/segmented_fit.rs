@@ -398,8 +398,9 @@ fn a_fitted_count_law_converges_on_a_face_with_its_kkt_condition() {
     assert_eq!(face.kkt, "satisfied");
     assert!(!face.held_at_zero.is_empty());
     for held in &face.held_at_zero {
+        // Non-negative to the rounding of the per-count terms (`1e-8` per subject).
         assert!(
-            held.kkt_derivative.unwrap() >= 0.0,
+            held.kkt_derivative.unwrap() >= -1e-8 * 12.0,
             "K = {} would lower the objective: {face:?}",
             held.count
         );

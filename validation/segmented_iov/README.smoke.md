@@ -22,7 +22,7 @@
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | base | true cuts | 2 / 2 | +5% | +4% | -1% | +2% | – | 2 | 1.00 | 1.00 |
 | base | segmented, law fixed | 2 / 2 | +5% | +5% | +10% | -7% | – | 2 | 1.00 | 1.00 |
-| base | segmented, law fitted | 2 / 2 | +5% | +6% | +1% | +10% | 1 | 1 | 1.00 | 1.00 |
+| base | segmented, law fitted | 2 / 2 | +5% | +6% | +1% | +10% | 1 | 2 | 1.00 | 0.50 |
 | base | profile/MAP | 2 / 2 | +7% | +5% | -92% | +91% | – | 0 | – | – |
 | base | no IOV | 2 / 2 | +3% | +30% | +93% | – | – | 2 | 1.00 | – |
 | strong change | true cuts | 2 / 2 | +13% | -3% | -71% | -31% | – | 1 | 1.00 | 0.00 |
@@ -32,20 +32,20 @@
 | strong change | no IOV | 2 / 2 | +10% | +63% | +194% | – | – | 2 | 1.00 | – |
 | no change | true cuts | 2 / 2 | +5% | -3% | +15% | +15% | – | 0 | – | – |
 | no change | segmented, law fixed | 2 / 2 | +5% | -4% | +128% | -98% | – | 2 | 1.00 | 0.50 |
-| no change | segmented, law fitted | 2 / 2 | +5% | -4% | +128% | -98% | 1 | 0 | – | – |
+| no change | segmented, law fitted | 2 / 2 | +5% | -3% | +16% | +14% | 2 | 1 | 1.00 | 1.00 |
 | no change | profile/MAP | 2 / 2 | +5% | -4% | +48% | -19% | – | 0 | – | – |
 | no change | no IOV | 2 / 2 | +5% | -3% | +130% | – | – | 2 | 1.00 | – |
 <!-- arms:end -->
 
 <!-- detection:start -->
-| Scenario | Count law | Subjects | Prior on a change | Posterior, changed | Posterior, unchanged | False positive | False negative | MAP count right |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| base | fixed | 48 | 0.50 | 0.73 | 0.28 | 0.00 | 0.38 | 0.65 |
-| base | fitted | 48 | 0.61 | 0.79 | 0.47 | 0.00 | 0.38 | 0.48 |
-| strong change | fixed | 48 | 0.50 | 0.84 | 0.17 | 0.00 | 0.23 | 0.83 |
-| strong change | fitted | 48 | 0.44 | 0.82 | 0.11 | 0.00 | 0.23 | 0.83 |
-| no change | fixed | 48 | 0.50 | – | 0.50 | 0.00 | – | 0.98 |
-| no change | fitted | 48 | 1.00 | – | 1.00 | 0.00 | – | 0.00 |
+| Scenario | Count law | Subjects | Decidable | Prior on a change | Posterior, changed | Posterior, unchanged | False positive | False negative | MAP count right |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| base | fixed | 48 | 48 | 0.50 | 0.73 | 0.28 | 0.00 | 0.38 | 0.65 |
+| base | fitted | 48 | 24 | 0.61 | 0.79 | 0.47 | 0.00 | 0.56 | 0.48 |
+| strong change | fixed | 48 | 48 | 0.50 | 0.84 | 0.17 | 0.00 | 0.23 | 0.83 |
+| strong change | fitted | 48 | 48 | 0.44 | 0.82 | 0.11 | 0.00 | 0.23 | 0.83 |
+| no change | fixed | 48 | 48 | 0.50 | – | 0.50 | 0.00 | – | 0.98 |
+| no change | fitted | 48 | 0 | 0.00 | – | 0.00 | – | – | 1.00 |
 <!-- detection:end -->
 
 <!-- calibration:start -->

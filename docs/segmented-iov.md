@@ -264,7 +264,11 @@ This is convex in `p` under `inadmissible_count: error`. The fitter (`mantra-fit
 3. **Check the held counts at convergence.** At a converged point on a face, every held count's
    segmentations are evaluated once; the Laplace terms do not depend on the law. Each held count's
    KKT derivative is recorded. A negative one, beyond rounding (`1e-8` per subject), puts the
-   count back. A support visited twice ends the fit unconverged, by name.
+   count back. Each episode starts from the law's own minimum at the point the last one
+   reached, so the objective only falls from one episode to the next. A support that comes back is
+   legitimate: a count dropped at a poor early point is put back by its derivative at the face's
+   optimum. A support that comes back with no decrease since it was last left is a cycle, and it
+   ends the fit unconverged, by name. Four episodes per count are the backstop.
 4. **Name the face in the result.** The result's `count_law_face` lists the support, every held
    count's derivative and the episodes. A boundary diagnostic says that the estimate, its report
    and its uncertainty are conditional on the face. The uncertainty report's coordinates are the

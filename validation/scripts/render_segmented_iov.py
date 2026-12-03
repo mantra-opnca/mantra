@@ -86,15 +86,18 @@ def detection_block(calibration):
         summary = calibration["scenarios"][scenario]["summary"]
         for key, law in (("detection_fixed_law", "fixed"), ("detection_fitted_law", "fitted")):
             d = summary[key]
-            rows.append([label, law, d["subjects"], share(d["mean_prior_change"]),
+            rows.append([label, law, d["subjects"],
+                         d["subjects"] - d["subjects_without_a_prior_choice"],
+                         share(d["mean_prior_change"]),
                          share(d["mean_posterior_change_when_changed"]),
                          share(d["mean_posterior_change_when_unchanged"]),
                          share(d["false_positive_rate"]), share(d["false_negative_rate"]),
                          share(d["map_count_accuracy"])])
     return table(
-        ["Scenario", "Count law", "Subjects", "Prior on a change", "Posterior, changed",
-         "Posterior, unchanged", "False positive", "False negative", "MAP count right"],
-        ["---", "---", "---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
+        ["Scenario", "Count law", "Subjects", "Decidable", "Prior on a change",
+         "Posterior, changed", "Posterior, unchanged", "False positive", "False negative",
+         "MAP count right"],
+        ["---", "---", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
 
 
 def calibration_block(calibration):

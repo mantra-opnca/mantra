@@ -297,6 +297,10 @@ fn fit_in_region(
     }
 }
 
+/// The most episodes over the count law's support per count: a backstop, since a support only
+/// comes back after the objective has fallen.
+const MAX_SUPPORT_EPISODES_PER_COUNT: usize = 4;
+
 /// The mixture fit, in episodes over the count law's support (see the module documentation).
 fn fit_mixture(
     initial: &ExecutableModelPlan,
@@ -308,12 +312,15 @@ fn fit_mixture(
     let mut plan = initial.clone();
     let mut trace: Vec<FitIteration> = Vec::new();
     let mut episodes = Vec::new();
-    let mut seen: BTreeSet<Vec<usize>> = BTreeSet::new();
+    // Each episode starts from the count law's own minimum at the point the last one reached, so
+    // the objective only falls from one to the next: a support that comes back is legitimate (a
+    // count dropped at a poor early point, put back by its KKT derivative at the face's optimum),
+    // and a cycle is a support that comes back with no decrease since it was last left.
+    let mut left_at: BTreeMap<Vec<usize>, f64> = BTreeMap::new();
     let mut kkt = "satisfied".to_string();
     let mut held_at_zero = Vec::new();
     loop {
         let mut problem = SegmentedProblem::start(&plan, population, policy, config, None)?;
-        seen.insert(problem.support.clone());
         let budget = fit.max_iterations.saturating_sub(trace.len());
         let outcome = run_trust_region_for(&mut problem, fit, budget)?;
         let offset = trace.len();
@@ -365,10 +372,16 @@ fn fit_mixture(
             }
         }
         let budget_left = trace.len() < fit.max_iterations;
+        left_at.insert(problem.support.clone(), problem.objective);
         if let Some(minimum) = next.filter(|_| budget_left) {
-            if seen.contains(&minimum.support) {
+            let resolution = 1e-9 * problem.objective.abs().max(1.0);
+            let cycles = left_at
+                .get(&minimum.support)
+                .is_some_and(|&before| problem.objective >= before - resolution);
+            if cycles || episodes.len() >= MAX_SUPPORT_EPISODES_PER_COUNT * problem.counts {
                 kkt = format!(
-                    "not settled: the count law's support {:?} was visited before",
+                    "not settled: the count law's support {:?} came back with no decrease in the \
+                     objective, or the episodes ran out",
                     minimum.support
                 );
                 converged = false;
@@ -423,8 +436,8 @@ fn fit_mixture(
                         .join(", "),
                     match face.kkt.as_str() {
                         "satisfied" => format!(
-                            "KKT derivatives {} all non-negative: mass moved to a held count \
-                             would raise the objective",
+                            "KKT derivatives {} non-negative to rounding: mass moved to a held \
+                             count would not lower the objective",
                             face.held_at_zero
                                 .iter()
                                 .map(|c| format!("{:.3e}", c.kkt_derivative.unwrap_or(f64::NAN)))
@@ -755,15 +768,30 @@ impl<'a> SegmentedProblem<'a> {
         let violated = dropped
             .iter()
             .any(|&k| derivatives[k].is_some_and(|d| d < -tolerance));
-        let readded = if violated {
-            let candidates: Vec<usize> = (0..self.counts)
-                .filter(|&k| derivatives[k].is_some())
-                .collect();
-            count_law_minimum(&terms, &candidates, self.counts)
-        } else {
-            None
-        };
-        Ok((derivatives, readded))
+        if !violated {
+            return Ok((derivatives, None));
+        }
+        // A held count whose derivative is negative at the fit's point, which is the law's minimum
+        // on the face only to the fit's own tolerance: the law's exact minimum over every count
+        // decides. Where it gives a held count mass, the count comes back; where it does not, the
+        // face is the minimum and its derivatives are the ones at the exact minimum.
+        let candidates: Vec<usize> = (0..self.counts)
+            .filter(|&k| derivatives[k].is_some())
+            .collect();
+        match count_law_minimum(&terms, &candidates, self.counts) {
+            Some(minimum) if minimum.support.iter().any(|k| dropped.contains(k)) => {
+                Ok((derivatives, Some(minimum)))
+            }
+            Some(minimum) => {
+                let exact = kkt_derivatives(&terms, &minimum.probabilities).ok_or_else(|| {
+                    MantraError::Validation(
+                        "the count law's KKT derivatives could not be formed".into(),
+                    )
+                })?;
+                Ok((exact, None))
+            }
+            None => Ok((derivatives, None)),
+        }
     }
 
     fn closure(
