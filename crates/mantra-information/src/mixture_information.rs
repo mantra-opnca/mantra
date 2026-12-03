@@ -430,38 +430,18 @@ fn subject_mixture_closure(
         .zip(&nll)
         .map(|(weight, subject_nll)| math::ln(*weight) - subject_nll)
         .collect();
-    let log_marginal = mantra_types::math::log_sum_exp(&ln_terms);
-    let posterior: Vec<f64> = ln_terms
-        .iter()
-        .map(|term| math::exp(term - log_marginal))
-        .collect();
-
-    let mut g_bar = vec![0.0; theta_dim];
-    for (probability, gradient) in posterior.iter().zip(&gradients) {
-        for (total, value) in g_bar.iter_mut().zip(gradient) {
-            *total += probability * value;
-        }
-    }
-
-    let mut hessian = zero_matrix(if with_hessian { theta_dim } else { 0 });
-    let mut class_hessians: Vec<Vec<Vec<f64>>> = Vec::with_capacity(hessians.len());
-    for ((probability, class_hessian), class_gradient) in
-        posterior.iter().zip(&hessians).zip(&gradients)
-    {
-        if !with_hessian {
-            break;
-        }
-        let mut share = zero_matrix(theta_dim);
-        for a in 0..theta_dim {
-            let da = class_gradient[a] - g_bar[a];
-            for b in 0..theta_dim {
-                let db = class_gradient[b] - g_bar[b];
-                share[a][b] = probability * (class_hessian[a][b] - da * db);
-                hessian[a][b] += share[a][b];
-            }
-        }
-        class_hessians.push(share);
-    }
+    let crate::log_sum_exp_mixture::LogSumExpMixture {
+        log_marginal: _,
+        posterior,
+        gradient: g_bar,
+        hessian,
+        shares: class_hessians,
+    } = crate::log_sum_exp_mixture::log_sum_exp_mixture(
+        &ln_terms,
+        &gradients,
+        with_hessian.then_some(hessians.as_slice()),
+        theta_dim,
+    );
 
     // `P_ik / w_k` recurs in every weight-block formula below (this module's own doc comment),
     // over all `K` classes: zero at a class the subject cannot be in.

@@ -9,6 +9,7 @@
    "mantra-data",
    "mantra-design",
    "mantra-engine",
+   "mantra-evidence",
    "mantra-exec",
    "mantra-explore",
    "mantra-fit",
@@ -22,6 +23,7 @@
    "mantra-model",
    "mantra-plot",
    "mantra-plot-render",
+   "mantra-postre",
    "mantra-predictive-check",
    "mantra-project",
    "mantra-screening",
@@ -63,9 +65,11 @@
   "mantra-design": [
    "mantra-data",
    "mantra-engine",
+   "mantra-evidence",
    "mantra-exec",
    "mantra-explore",
    "mantra-fit",
+   "mantra-identifiability",
    "mantra-information",
    "mantra-manifolds",
    "mantra-model",
@@ -74,6 +78,14 @@
   "mantra-engine": [
    "mantra-data",
    "mantra-exec",
+   "mantra-model",
+   "mantra-types"
+  ],
+  "mantra-evidence": [
+   "mantra-data",
+   "mantra-engine",
+   "mantra-exec",
+   "mantra-fit",
    "mantra-model",
    "mantra-types"
   ],
@@ -149,12 +161,15 @@
    "mantra-types"
   ],
   "mantra-plot": [
+   "mantra-authoring",
    "mantra-data",
+   "mantra-design",
    "mantra-engine",
    "mantra-explore",
    "mantra-fit",
    "mantra-geometry",
    "mantra-information",
+   "mantra-model",
    "mantra-plot-spec",
    "mantra-predictive-check",
    "mantra-project",
@@ -164,6 +179,19 @@
    "mantra-plot-spec"
   ],
   "mantra-plot-spec": [],
+  "mantra-postre": [
+   "mantra-authoring",
+   "mantra-data",
+   "mantra-engine",
+   "mantra-exec",
+   "mantra-fit",
+   "mantra-frem",
+   "mantra-information",
+   "mantra-manifolds",
+   "mantra-model",
+   "mantra-screening",
+   "mantra-types"
+  ],
   "mantra-predictive-check": [
    "mantra-data",
    "mantra-engine",
@@ -227,8 +255,8 @@
  },
  "crates_missing_from_repo_map": [],
  "crates_unmapped_by_reason": [],
- "source_files": 659,
- "source_lines": 556398,
+ "source_files": 748,
+ "source_lines": 619112,
  "routing": [
   {
    "enum": "ApproximationKind",
@@ -336,8 +364,8 @@
   },
   {
    "enum": "AnyFitResult",
-   "match_sites": 26,
-   "exhaustive": 22,
+   "match_sites": 27,
+   "exhaustive": 23,
    "accessors": 3,
    "allowlisted_wildcards": 1,
    "unlisted_wildcards": 0,
@@ -363,8 +391,8 @@
   },
   {
    "enum": "LatentStructure",
-   "match_sites": 14,
-   "exhaustive": 14,
+   "match_sites": 16,
+   "exhaustive": 16,
    "accessors": 0,
    "allowlisted_wildcards": 0,
    "unlisted_wildcards": 0,
@@ -382,7 +410,7 @@
    "accessors": 1,
    "allowlisted_wildcards": 4,
    "unlisted_wildcards": 0,
-   "predicates": 20,
+   "predicates": 24,
    "crates": [
     "mantra-engine",
     "mantra-information",
@@ -440,14 +468,14 @@
    "enums": [
     "LatentStructure"
    ],
-   "arms": 5,
+   "arms": 6,
    "wildcard": false,
    "accessor": false
   },
   {
    "file": "crates/mantra-benchmark/src/run.rs",
    "crate": "mantra-benchmark",
-   "line": 49,
+   "line": 50,
    "function": "mode_name",
    "enums": [
     "NumericalMode"
@@ -459,7 +487,7 @@
   {
    "file": "crates/mantra-benchmark/src/run.rs",
    "crate": "mantra-benchmark",
-   "line": 247,
+   "line": 248,
    "function": "run_arm",
    "enums": [
     "AnyFitResult"
@@ -476,7 +504,7 @@
    "enums": [
     "LatentStructure"
    ],
-   "arms": 2,
+   "arms": 3,
    "wildcard": false,
    "accessor": false
   },
@@ -543,7 +571,7 @@
   {
    "file": "crates/mantra-engine/src/lib.rs",
    "crate": "mantra-engine",
-   "line": 430,
+   "line": 434,
    "function": "require_scorable_record",
    "enums": [
     "PredictionRecordState"
@@ -555,12 +583,12 @@
   {
    "file": "crates/mantra-engine/src/lib.rs",
    "crate": "mantra-engine",
-   "line": 1104,
+   "line": 1113,
    "function": "name",
    "enums": [
     "LatentStructure"
    ],
-   "arms": 5,
+   "arms": 6,
    "wildcard": false,
    "accessor": false
   },
@@ -627,7 +655,7 @@
   {
    "file": "crates/mantra-explore/src/directional.rs",
    "crate": "mantra-explore",
-   "line": 364,
+   "line": 365,
    "function": "run_directional_profile",
    "enums": [
     "ApproximationKind"
@@ -651,7 +679,7 @@
   {
    "file": "crates/mantra-explore/src/request.rs",
    "crate": "mantra-explore",
-   "line": 405,
+   "line": 426,
    "function": "validate_objective_pairing",
    "enums": [
     "ApproximationKind"
@@ -675,19 +703,19 @@
   {
    "file": "crates/mantra-fit/src/any_fit.rs",
    "crate": "mantra-fit",
-   "line": 164,
+   "line": 200,
    "function": "resolve",
    "enums": [
     "LatentStructure"
    ],
-   "arms": 5,
+   "arms": 6,
    "wildcard": false,
    "accessor": false
   },
   {
    "file": "crates/mantra-fit/src/any_fit.rs",
    "crate": "mantra-fit",
-   "line": 357,
+   "line": 403,
    "function": "validate_structured_request",
    "enums": [
     "OptimizerKind"
@@ -699,7 +727,7 @@
   {
    "file": "crates/mantra-fit/src/any_fit.rs",
    "crate": "mantra-fit",
-   "line": 567,
+   "line": 625,
    "function": "<item>",
    "enums": [
     "AnyFitResult"
@@ -711,19 +739,19 @@
   {
    "file": "crates/mantra-fit/src/any_fit.rs",
    "crate": "mantra-fit",
-   "line": 624,
+   "line": 682,
    "function": "from_json",
    "enums": [
     "LatentStructure"
    ],
-   "arms": 5,
+   "arms": 6,
    "wildcard": false,
    "accessor": false
   },
   {
    "file": "crates/mantra-fit/src/any_fit.rs",
    "crate": "mantra-fit",
-   "line": 645,
+   "line": 709,
    "function": "latent_structure",
    "enums": [
     "AnyFitResult"
@@ -735,7 +763,7 @@
   {
    "file": "crates/mantra-fit/src/any_fit.rs",
    "crate": "mantra-fit",
-   "line": 661,
+   "line": 725,
    "function": "objective_name",
    "enums": [
     "AnyFitResult"
@@ -747,7 +775,7 @@
   {
    "file": "crates/mantra-fit/src/any_fit.rs",
    "crate": "mantra-fit",
-   "line": 721,
+   "line": 785,
    "function": "held",
    "enums": [
     "AnyFitResult"
@@ -759,7 +787,7 @@
   {
    "file": "crates/mantra-fit/src/any_fit.rs",
    "crate": "mantra-fit",
-   "line": 794,
+   "line": 858,
    "function": "single_level",
    "enums": [
     "AnyFitResult"
@@ -771,7 +799,7 @@
   {
    "file": "crates/mantra-fit/src/any_fit.rs",
    "crate": "mantra-fit",
-   "line": 802,
+   "line": 866,
    "function": "occasion",
    "enums": [
     "AnyFitResult"
@@ -783,19 +811,19 @@
   {
    "file": "crates/mantra-fit/src/any_fit.rs",
    "crate": "mantra-fit",
-   "line": 851,
+   "line": 915,
    "function": "parse",
    "enums": [
     "LatentStructure"
    ],
-   "arms": 5,
+   "arms": 6,
    "wildcard": false,
    "accessor": false
   },
   {
    "file": "crates/mantra-fit/src/any_fit.rs",
    "crate": "mantra-fit",
-   "line": 954,
+   "line": 1035,
    "function": "estimate_uncertainty_for",
    "enums": [
     "AnyFitResult"
@@ -807,7 +835,7 @@
   {
    "file": "crates/mantra-fit/src/dispatch.rs",
    "crate": "mantra-fit",
-   "line": 226,
+   "line": 251,
    "function": "fit_with_optimizer",
    "enums": [
     "OptimizerKind"
@@ -956,51 +984,15 @@
    "enums": [
     "LatentStructure"
    ],
-   "arms": 2,
+   "arms": 3,
    "wildcard": false,
    "accessor": false
   },
   {
    "file": "crates/mantra-fit/src/global_search/structured.rs",
    "crate": "mantra-fit",
-   "line": 64,
+   "line": 67,
    "function": "coordinates",
-   "enums": [
-    "LatentStructure"
-   ],
-   "arms": 2,
-   "wildcard": false,
-   "accessor": false
-  },
-  {
-   "file": "crates/mantra-fit/src/global_search/structured.rs",
-   "crate": "mantra-fit",
-   "line": 77,
-   "function": "apply_coordinates",
-   "enums": [
-    "LatentStructure"
-   ],
-   "arms": 2,
-   "wildcard": false,
-   "accessor": false
-  },
-  {
-   "file": "crates/mantra-fit/src/global_search/structured.rs",
-   "crate": "mantra-fit",
-   "line": 97,
-   "function": "block_kind",
-   "enums": [
-    "LatentStructure"
-   ],
-   "arms": 5,
-   "wildcard": false,
-   "accessor": false
-  },
-  {
-   "file": "crates/mantra-fit/src/global_search/structured.rs",
-   "crate": "mantra-fit",
-   "line": 113,
-   "function": "block_total",
    "enums": [
     "LatentStructure"
    ],
@@ -1011,12 +1003,48 @@
   {
    "file": "crates/mantra-fit/src/global_search/structured.rs",
    "crate": "mantra-fit",
-   "line": 136,
+   "line": 83,
+   "function": "apply_coordinates",
+   "enums": [
+    "LatentStructure"
+   ],
+   "arms": 3,
+   "wildcard": false,
+   "accessor": false
+  },
+  {
+   "file": "crates/mantra-fit/src/global_search/structured.rs",
+   "crate": "mantra-fit",
+   "line": 108,
+   "function": "block_kind",
+   "enums": [
+    "LatentStructure"
+   ],
+   "arms": 6,
+   "wildcard": false,
+   "accessor": false
+  },
+  {
+   "file": "crates/mantra-fit/src/global_search/structured.rs",
+   "crate": "mantra-fit",
+   "line": 127,
+   "function": "block_total",
+   "enums": [
+    "LatentStructure"
+   ],
+   "arms": 4,
+   "wildcard": false,
+   "accessor": false
+  },
+  {
+   "file": "crates/mantra-fit/src/global_search/structured.rs",
+   "crate": "mantra-fit",
+   "line": 153,
    "function": "evaluate_cold",
    "enums": [
     "LatentStructure"
    ],
-   "arms": 5,
+   "arms": 6,
    "wildcard": false,
    "accessor": false
   },
@@ -1028,26 +1056,26 @@
    "enums": [
     "LatentStructure"
    ],
-   "arms": 4,
+   "arms": 5,
    "wildcard": false,
    "accessor": false
   },
   {
    "file": "crates/mantra-fit/src/model_events_support.rs",
    "crate": "mantra-fit",
-   "line": 69,
+   "line": 71,
    "function": "check_model_events_fit",
    "enums": [
     "LatentStructure"
    ],
-   "arms": 2,
+   "arms": 3,
    "wildcard": false,
    "accessor": false
   },
   {
    "file": "crates/mantra-fit/src/model_events_support.rs",
    "crate": "mantra-fit",
-   "line": 78,
+   "line": 81,
    "function": "check_model_events_fit",
    "enums": [
     "OptimizerKind"
@@ -1059,7 +1087,7 @@
   {
    "file": "crates/mantra-fit/src/model_events_support.rs",
    "crate": "mantra-fit",
-   "line": 135,
+   "line": 138,
    "function": "check_model_events_fit",
    "enums": [
     "ApproximationKind"
@@ -1071,7 +1099,7 @@
   {
    "file": "crates/mantra-fit/src/model_events_support.rs",
    "crate": "mantra-fit",
-   "line": 140,
+   "line": 143,
    "function": "check_model_events_fit",
    "enums": [
     "PopulationObjective"
@@ -1347,10 +1375,46 @@
   {
    "file": "crates/mantra-fit/src/uncertainty.rs",
    "crate": "mantra-fit",
-   "line": 682,
+   "line": 758,
    "function": "metric_kind",
    "enums": [
     "MetricOperator"
+   ],
+   "arms": 3,
+   "wildcard": false,
+   "accessor": false
+  },
+  {
+   "file": "crates/mantra-fit/src/uncertainty_ensemble.rs",
+   "crate": "mantra-fit",
+   "line": 377,
+   "function": "recorded_report",
+   "enums": [
+    "AnyFitResult"
+   ],
+   "arms": 5,
+   "wildcard": false,
+   "accessor": false
+  },
+  {
+   "file": "crates/mantra-fit/src/uncertainty_ensemble.rs",
+   "crate": "mantra-fit",
+   "line": 397,
+   "function": "apply_draw",
+   "enums": [
+    "LatentStructure"
+   ],
+   "arms": 4,
+   "wildcard": false,
+   "accessor": false
+  },
+  {
+   "file": "crates/mantra-fit/src/uncertainty_ensemble.rs",
+   "crate": "mantra-fit",
+   "line": 417,
+   "function": "apply_draw",
+   "enums": [
+    "LatentStructure"
    ],
    "arms": 3,
    "wildcard": false,
@@ -1491,7 +1555,7 @@
   {
    "file": "crates/mantra-information/src/first_order_marginal.rs",
    "crate": "mantra-information",
-   "line": 210,
+   "line": 212,
    "function": "first_order_marginal_law",
    "enums": [
     "PredictionRecordState"
@@ -1503,7 +1567,7 @@
   {
    "file": "crates/mantra-information/src/first_order_marginal.rs",
    "crate": "mantra-information",
-   "line": 1254,
+   "line": 1256,
    "function": "classified_records",
    "enums": [
     "PredictionRecordState"
@@ -1515,7 +1579,7 @@
   {
    "file": "crates/mantra-information/src/laplace_expected.rs",
    "crate": "mantra-information",
-   "line": 183,
+   "line": 245,
    "function": "virtual_subject",
    "enums": [
     "PredictionRecordState"
@@ -1527,7 +1591,7 @@
   {
    "file": "crates/mantra-information/src/lib.rs",
    "crate": "mantra-information",
-   "line": 2831,
+   "line": 2950,
    "function": "information_decomposition_in_region",
    "enums": [
     "InformationKind"
@@ -1551,7 +1615,7 @@
   {
    "file": "crates/mantra-information/src/score_shapes.rs",
    "crate": "mantra-information",
-   "line": 169,
+   "line": 174,
    "function": "score_inputs",
    "enums": [
     "MarginalApproximation"
@@ -1851,7 +1915,7 @@
   {
    "file": "crates/mantra-screening/src/separation.rs",
    "crate": "mantra-screening",
-   "line": 195,
+   "line": 198,
    "function": "separation",
    "enums": [
     "PredictionRecordState"
@@ -2010,6 +2074,9 @@
   "PriorMomentGaussianContinuous": [
    "crates/mantra-information/src/prior_moment_gaussian.rs::PRIOR_MOMENT_GAUSSIAN_OBJECTIVE"
   ],
+  "SegmentedIovMixtureLaplace": [
+   "crates/mantra-information/src/segmented_mixture_closure.rs::SEGMENTED_IOV_MIXTURE_LAPLACE_NAME"
+  ],
   "LaplaceContinuous": [
    "crates/mantra-model/src/quadrature.rs::LAPLACE_CONTINUOUS_NAME"
   ],
@@ -2021,18 +2088,22 @@
   ]
  },
  "schema_constants_held_twice": {},
- "schema_constants": 166,
+ "schema_constants": 188,
  "type_consumers": {
   "Accumulator": [
    "mantra-causal-er",
    "mantra-engine",
+   "mantra-evidence",
    "mantra-exec",
    "mantra-fit",
-   "mantra-information"
+   "mantra-information",
+   "mantra-postre"
   ],
   "AnyFitResult": [
    "mantra-benchmark",
    "mantra-cli",
+   "mantra-design",
+   "mantra-evidence",
    "mantra-fit",
    "mantra-project",
    "mantra-screening"
@@ -2081,6 +2152,7 @@
    "mantra-cli",
    "mantra-design",
    "mantra-engine",
+   "mantra-evidence",
    "mantra-explore",
    "mantra-fit",
    "mantra-frem",
@@ -2089,6 +2161,7 @@
    "mantra-information",
    "mantra-manifolds",
    "mantra-model",
+   "mantra-postre",
    "mantra-predictive-check",
    "mantra-screening"
   ],
@@ -2108,6 +2181,7 @@
    "mantra-cli",
    "mantra-design",
    "mantra-fit",
+   "mantra-postre",
    "mantra-project",
    "mantra-screening",
    "mantra-tuning"
@@ -2117,6 +2191,7 @@
    "mantra-cli",
    "mantra-engine",
    "mantra-fit",
+   "mantra-postre",
    "mantra-project",
    "mantra-screening"
   ],
@@ -2136,9 +2211,11 @@
    "mantra-causal-er",
    "mantra-design",
    "mantra-engine",
+   "mantra-evidence",
    "mantra-fit",
    "mantra-frem",
    "mantra-information",
+   "mantra-postre",
    "mantra-screening"
   ],
   "MantraError": [
@@ -2149,6 +2226,7 @@
    "mantra-data",
    "mantra-design",
    "mantra-engine",
+   "mantra-evidence",
    "mantra-exec",
    "mantra-explore",
    "mantra-fit",
@@ -2159,6 +2237,7 @@
    "mantra-interop",
    "mantra-manifolds",
    "mantra-model",
+   "mantra-postre",
    "mantra-project",
    "mantra-screening",
    "mantra-types"
@@ -2166,6 +2245,7 @@
   "MarginalApproximation": [
    "mantra-benchmark",
    "mantra-cli",
+   "mantra-design",
    "mantra-engine",
    "mantra-explore",
    "mantra-fit",
@@ -2187,12 +2267,14 @@
    "mantra-cli",
    "mantra-design",
    "mantra-engine",
+   "mantra-evidence",
    "mantra-fit",
    "mantra-geometry",
    "mantra-identifiability",
    "mantra-information",
    "mantra-interop",
    "mantra-model",
+   "mantra-postre",
    "mantra-project",
    "mantra-screening",
    "mantra-tui"
@@ -2216,6 +2298,7 @@
    "mantra-cli",
    "mantra-design",
    "mantra-fit",
+   "mantra-postre",
    "mantra-screening",
    "mantra-tuning"
   ],
@@ -2257,6 +2340,7 @@
    "mantra-cli",
    "mantra-design",
    "mantra-engine",
+   "mantra-evidence",
    "mantra-explore",
    "mantra-fit",
    "mantra-frem",
@@ -2264,6 +2348,7 @@
    "mantra-identifiability",
    "mantra-information",
    "mantra-model",
+   "mantra-postre",
    "mantra-predictive-check",
    "mantra-project",
    "mantra-screening",
@@ -2276,12 +2361,14 @@
    "mantra-data",
    "mantra-design",
    "mantra-engine",
+   "mantra-evidence",
    "mantra-fit",
    "mantra-frem",
    "mantra-geometry",
    "mantra-identifiability",
    "mantra-information",
    "mantra-model",
+   "mantra-postre",
    "mantra-reference",
    "mantra-types"
   ],
@@ -2571,6 +2658,6 @@
   }
  ],
  "problems": [],
- "head": "ab990bd81c759bc386d6a754905988a2c77b9da8",
- "working_tree_dirty": false
+ "head": "ee0a659737c463a573fc4aefb7c84c82b438d379",
+ "working_tree_dirty": true
 }

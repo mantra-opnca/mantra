@@ -996,7 +996,7 @@ It declares, with nothing defaulted:
   - `{"kind": "fixed", "probabilities": [...]}`: `max_breakpoints + 1` non-negative probabilities
     of `K = 0..max_breakpoints` summing to one;
   - `{"kind": "truncated_categorical", "initial": [...]}`: positive probabilities, fitted on the
-    additive-log-ratio chart with `K = 0` as the reference, a fit writing its estimate back;
+    additive-log-ratio chart with `K = max_breakpoints` as the reference (the population mixture's chart), a fit writing its estimate back;
 - `location_law: {"kind": "uniform_over_admissible_cut_sets"}`;
 - `inadmissible_count: renormalize | error`: what a count of positive mass that has no admissible
   cut set for a subject does.

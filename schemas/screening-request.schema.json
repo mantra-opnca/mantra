@@ -12370,7 +12370,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "A truncated categorical law over `K = 0..max_breakpoints`, fitted on the additive-log-ratio\nsimplex chart with `K = 0` as the reference; `initial` holds its current probabilities\n(all positive, summing to one), and a fit writes its estimate back here.",
+          "description": "A truncated categorical law over `K = 0..max_breakpoints`, fitted on the additive-log-ratio\nsimplex chart with `K = max_breakpoints` as the reference; `initial` holds its current probabilities\n(all positive, summing to one), and a fit writes its estimate back here.",
           "properties": {
             "initial": {
               "items": {

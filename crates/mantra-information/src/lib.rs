@@ -17,6 +17,7 @@ pub use block_evaluations::{
     EvaluatedBlock, ObjectiveEvaluation,
 };
 mod latent_elimination;
+mod log_sum_exp_mixture;
 pub use latent_elimination::BlockRegularization;
 mod moving_basis;
 pub use moving_basis::MovingBasis;
@@ -71,6 +72,8 @@ pub use occasion_population_closure::{
 
 mod occasion_exact_closure;
 pub use occasion_exact_closure::subject_occasion_exact_laplace_closure;
+
+pub mod segmented_mixture_closure;
 
 mod group_population_closure;
 pub use group_population_closure::{

@@ -730,7 +730,7 @@ pub enum SegmentCountLaw {
     /// Fixed probabilities of `K = 0, 1, ..., max_breakpoints`, summing to one.
     Fixed { probabilities: Vec<f64> },
     /// A truncated categorical law over `K = 0..max_breakpoints`, fitted on the additive-log-ratio
-    /// simplex chart with `K = 0` as the reference; `initial` holds its current probabilities
+    /// simplex chart with `K = max_breakpoints` as the reference; `initial` holds its current probabilities
     /// (all positive, summing to one), and a fit writes its estimate back here.
     TruncatedCategorical { initial: Vec<f64> },
 }

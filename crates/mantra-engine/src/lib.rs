@@ -82,6 +82,7 @@ mod rodas4;
 mod rodas4_jet;
 mod rodas4_jet_primal;
 mod second_order_pass;
+pub mod segmentation;
 mod shared_block_solver;
 pub mod shrink_to_prior_mean;
 pub mod simulate;

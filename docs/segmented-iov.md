@@ -79,7 +79,7 @@ event rule and keeps that meaning):
 - `count_law` is required. It is either:
   - `fixed`: `Kmax + 1` probabilities summing to one;
   - `truncated_categorical`: an `initial` probability vector, then fitted on the additive-log-ratio
-    simplex chart, with count 0 as the reference.
+    simplex chart (the population mixture's), with `K = max_breakpoints` as the reference.
 
   No uniform, AIC, BIC or per-break default exists.
 - `location_law` is required. Its one kind in the first stage is
