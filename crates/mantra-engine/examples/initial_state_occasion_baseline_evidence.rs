@@ -153,8 +153,15 @@ fn main() {
     let mut kernels = serde_json::Map::new();
     for kernel in ["analytical", "ode"] {
         let plan = model(kernel);
-        let schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("this example")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         let predictions = simulate_subject_occasion_aware(
             &plan,
             &subject,

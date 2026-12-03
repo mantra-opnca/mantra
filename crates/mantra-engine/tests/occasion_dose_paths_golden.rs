@@ -334,8 +334,16 @@ fn occasion_scenarios(out: &mut BTreeMap<String, String>) {
     for (name, kernel, route, administration, infusion) in cases {
         let model = plan_of(&occasion_document(kernel, route));
         let subject = subject(administration, infusion);
-        let schedule =
-            build_subject_schedule(&model.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let schedule = build_subject_schedule(
+            model
+                .occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         let groups = schedule.group_count();
         assert_eq!(groups, 3, "{name}: the subject must open three occasions");
         let latent: Vec<f64> = (0..model.eta_dimension() + model.kappa_dimension() * groups)
@@ -366,8 +374,16 @@ fn occasion_scenarios(out: &mut BTreeMap<String, String>) {
         );
         // The entries below score a likelihood, on the subject whose samples all have a density.
         let subject = scored_subject(administration, infusion);
-        let schedule =
-            build_subject_schedule(&model.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let schedule = build_subject_schedule(
+            model
+                .occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         let latent: Vec<f64> = (0..model.eta_dimension()
             + model.kappa_dimension() * schedule.group_count())
             .map(|i| 0.12 * (math::sin(i as f64 * 1.7)) + 0.05)
@@ -524,8 +540,16 @@ fn the_misfit_block_searches_have_no_laplace_term() {
     for (kernel, route, misfit) in [("analytical", "iv_bolus", false), ("ode", "iv_bolus", true)] {
         let model = plan_of(&occasion_document(kernel, route));
         let subject = scored_subject(DoseAdministration::Iv, false);
-        let schedule =
-            build_subject_schedule(&model.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let schedule = build_subject_schedule(
+            model
+                .occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         let mut stopped = Vec::new();
         for direction in [
             BlockSearchDirection::TruncatedHessian,
@@ -567,8 +591,16 @@ fn the_composed_treatment_falls_back_from_a_converged_block_search_with_no_lapla
     };
     let model = plan_of(&occasion_document("ode", "iv_bolus"));
     let subject = scored_subject(DoseAdministration::Iv, false);
-    let schedule =
-        build_subject_schedule(&model.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+    let schedule = build_subject_schedule(
+        model
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
+        &subject,
+    )
+    .unwrap();
     let outcome = evaluate_subject_occasion_aware_composed(
         &model,
         &subject,

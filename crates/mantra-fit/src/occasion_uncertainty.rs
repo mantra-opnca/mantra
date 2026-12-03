@@ -254,7 +254,11 @@ fn estimate_occasion_parameter_uncertainty_in_region(
     // declarations, mirroring the covariate check above (this recompiled plan bypasses
     // `mantra_cli`'s `compile_checked` chokepoint entirely).
     mantra_engine::occasions::validate_rule_against_declarations(
-        &model.occasion_block.as_ref().expect("checked above").rule,
+        model
+            .occasion_block
+            .as_ref()
+            .expect("checked above")
+            .observed_rule("the occasion-aware parameter uncertainty")?,
         &population.declarations,
     )?;
     let RegularizedField {

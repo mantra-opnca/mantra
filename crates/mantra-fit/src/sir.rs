@@ -1142,7 +1142,11 @@ pub fn estimate_occasion_sir_uncertainty(
         ));
     }
     mantra_engine::occasions::validate_rule_against_declarations(
-        &model.occasion_block.as_ref().expect("checked above").rule,
+        model
+            .occasion_block
+            .as_ref()
+            .expect("checked above")
+            .observed_rule("estimate_occasion_sir_uncertainty")?,
         &population.declarations,
     )?;
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {

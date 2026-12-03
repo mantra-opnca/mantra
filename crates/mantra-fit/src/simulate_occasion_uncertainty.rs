@@ -431,7 +431,12 @@ mod tests {
         );
 
         let subject = population.subjects.first().unwrap();
-        let rule = &fitted_plan.occasion_block.as_ref().unwrap().rule;
+        let rule = &fitted_plan
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap();
         let schedule = mantra_engine::occasions::build_subject_schedule(rule, subject).unwrap();
         let config = SimulationConfig {
             with_residual_noise: false,

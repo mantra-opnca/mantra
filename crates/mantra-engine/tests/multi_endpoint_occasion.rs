@@ -242,7 +242,16 @@ fn subject_of(records: &[EventRecord]) -> SubjectEvents {
 }
 
 fn schedule(model: &ExecutableModelPlan, subject: &SubjectEvents) -> SubjectOccasionSchedule {
-    build_subject_schedule(&model.occasion_block.as_ref().unwrap().rule, subject).unwrap()
+    build_subject_schedule(
+        model
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
+        subject,
+    )
+    .unwrap()
 }
 
 fn only(records: &[EventRecord], endpoint: &str) -> Vec<EventRecord> {

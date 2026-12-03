@@ -569,8 +569,11 @@ pub fn evaluate_subject_occasion_aware_composed(
             &model.occasion_block,
         ) {
             (Ok(Some(boundary)), Some(block)) => {
-                let (truncated_subject, truncated_schedule) =
-                    truncate_for_marginalization(subject, &block.rule, &boundary)?;
+                let (truncated_subject, truncated_schedule) = truncate_for_marginalization(
+                    subject,
+                    block.observed_rule("the composed occasion treatment")?,
+                    &boundary,
+                )?;
                 marginalized_groups = boundary.marginalized_groups;
                 trimmed = Some((truncated_subject, truncated_schedule));
             }
@@ -2507,8 +2510,15 @@ mod tests {
             (504.0, Some(100.0)),
         ];
         let subject = subject_from(&records, 1.0);
-        let occasion_schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let occasion_schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         assert_eq!(occasion_schedule.group_count(), 2);
         let period_schedule = build_subject_period_schedule(
             &occasion_schedule,
@@ -2588,8 +2598,15 @@ mod tests {
             Residual::Proportional(0.1),
         );
         let subject = period_iv_subject(4, 1.0, 3);
-        let occasion_schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let occasion_schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         let period_schedule = build_subject_period_schedule(
             &occasion_schedule,
             &plan.period_block.as_ref().unwrap().rule,

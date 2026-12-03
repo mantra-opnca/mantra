@@ -187,7 +187,12 @@ pub fn cohort_records(
     let pi = TRUTH.3.sqrt();
     let rho = TRUTH.4.sqrt();
     let sigma = TRUTH.5;
-    let occasion_rule = &truth.occasion_block.as_ref().unwrap().rule;
+    let occasion_rule = &truth
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("test")
+        .unwrap();
     let period_rule = &truth.period_block.as_ref().unwrap().rule;
     let mut records = Vec::new();
     for i in 0..n {
@@ -482,7 +487,12 @@ fn linear_subject_design(
     doses: usize,
     max_design_check: &mut f64,
 ) -> LinearSubject {
-    let occasion_rule = &plan.occasion_block.as_ref().unwrap().rule;
+    let occasion_rule = &plan
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("test")
+        .unwrap();
     let period_rule = &plan.period_block.as_ref().unwrap().rule;
     let occasion_schedule = build_subject_schedule(occasion_rule, subject).unwrap();
     let k = occasion_schedule.group_count();
@@ -564,7 +574,12 @@ pub fn exact_reference(
         // Simulate at a fixed, reproducible latent draw (not a stochastic replicate — this section
         // checks agreement at declared variance components, not recovery).
         let mut rng = Rng(0xA5A5_5A5A_1234_5678_u64.wrapping_add(i as u64));
-        let occasion_rule = &truth.occasion_block.as_ref().unwrap().rule;
+        let occasion_rule = &truth
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap();
         let period_rule = &truth.period_block.as_ref().unwrap().rule;
         let occasion_schedule = build_subject_schedule(occasion_rule, &subject).unwrap();
         let period_schedule =
@@ -692,7 +707,12 @@ pub fn oracle_profile(intervals: usize, grid: &[(f64, f64, f64)]) -> Vec<OracleP
         truth_rho.powi(2),
         TRUTH.5,
     );
-    let occasion_rule = &truth.occasion_block.as_ref().unwrap().rule;
+    let occasion_rule = &truth
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("test")
+        .unwrap();
     let period_rule = &truth.period_block.as_ref().unwrap().rule;
     let subject = oracle_subject();
     let occasion_schedule = build_subject_schedule(occasion_rule, &subject).unwrap();

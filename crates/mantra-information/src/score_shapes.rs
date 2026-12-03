@@ -63,6 +63,13 @@ impl NullShape {
             mantra_engine::LatentStructure::Group => Self::Group,
             mantra_engine::LatentStructure::GroupChain => Self::GroupChain,
             mantra_engine::LatentStructure::GroupOccasion => Self::GroupOccasion,
+            mantra_engine::LatentStructure::SegmentedOccasion => {
+                return Err(MantraError::Unsupported(format!(
+                    "{ENTRY}: a segmented occasion-level null (an inferred_occasion block, issue \
+                     #293) has no score test: its objective sums over segmentations, whose score \
+                     and information are not derived"
+                )))
+            }
         })
     }
 

@@ -452,9 +452,15 @@ mod tests {
             cases.push((name, plan, subject));
         }
         for (kernel, plan, subject) in cases {
-            let schedule =
-                build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject)
-                    .unwrap();
+            let schedule = build_subject_schedule(
+                plan.occasion_block
+                    .as_ref()
+                    .unwrap()
+                    .observed_rule("test")
+                    .unwrap(),
+                &subject,
+            )
+            .unwrap();
             assert!(schedule.group_count() >= 2, "{kernel}: one occasion only");
             let n_latent = plan.eta_dimension() + plan.kappa_dimension() * schedule.group_count();
             let latent: Vec<f64> = (0..n_latent)

@@ -300,7 +300,12 @@ mod tests {
         let (model, population) = fixture();
         let policy = policy();
         let theta = occasion_theta_coordinates(&model).unwrap();
-        let rule = &model.occasion_block.as_ref().unwrap().rule;
+        let rule = &model
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap();
         let step = 1e-4;
         for subject in population.subjects.iter().take(3) {
             let schedule = build_subject_schedule(rule, subject).unwrap();

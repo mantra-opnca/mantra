@@ -42,6 +42,7 @@ fn structure_name(structure: LatentStructure) -> &'static str {
         LatentStructure::Group => "group",
         LatentStructure::GroupChain => "group_chain",
         LatentStructure::GroupOccasion => "group_occasion",
+        LatentStructure::SegmentedOccasion => "segmented_occasion",
     }
 }
 

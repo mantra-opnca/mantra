@@ -919,8 +919,15 @@ mod tests {
         );
         let population = synthetic_cohort(&plan, 1, &[3]);
         let subject = &population.subjects[0];
-        let schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, subject).unwrap();
+        let schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            subject,
+        )
+        .unwrap();
         assert!(
             schedule.group_count() >= 2,
             "need a genuinely multi-occasion subject"
@@ -1113,7 +1120,12 @@ test cannot distinguish the fix from the bug it targets"
             .find(|(id, _)| id == "SIGMA_ADD")
             .map(|(_, value)| value)
             .unwrap();
-        let rule = &truth.occasion_block.as_ref().unwrap().rule;
+        let rule = &truth
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap();
         let mut records = Vec::new();
         let mut noise_index = 0;
         for i in 0..n {
@@ -1479,7 +1491,12 @@ test cannot distinguish the fix from the bug it targets"
             .find(|(id, _)| id == "SIGMA_ADD")
             .map(|(_, value)| value)
             .unwrap();
-        let occasion_rule = &truth.occasion_block.as_ref().unwrap().rule;
+        let occasion_rule = &truth
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap();
         let period_rule = &truth.period_block.as_ref().unwrap().rule;
         let mut records = Vec::new();
         let mut noise_index = 0;

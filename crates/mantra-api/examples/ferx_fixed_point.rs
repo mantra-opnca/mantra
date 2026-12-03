@@ -149,7 +149,9 @@ fn main() {
         let mut ordered: Vec<_> = population.subjects.iter().collect();
         ordered.sort_by(|a, b| a.subject.cmp(&b.subject));
         for subject in ordered {
-            let schedule = build_subject_schedule(&block.rule, subject).expect("occasion schedule");
+            let schedule =
+                build_subject_schedule(block.observed_rule("this example").unwrap(), subject)
+                    .expect("occasion schedule");
             let detailed = evaluate_subject_occasion_aware_laplace_detailed(
                 &plan,
                 subject,

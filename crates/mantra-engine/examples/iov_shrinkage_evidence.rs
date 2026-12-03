@@ -600,7 +600,12 @@ fn resimulate_known_kappa(
     kappa: &[f64],
     subject_index: usize,
 ) -> SubjectEvents {
-    let rule = &plan.occasion_block.as_ref().unwrap().rule;
+    let rule = &plan
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("this example")
+        .unwrap();
     let schedule = build_subject_schedule(rule, subject).unwrap();
     // `simulate_subject_occasion_aware` takes the full `[eta; kappa]` latent vector; eta=0 here
     // since this design isolates kappa recovery, not eta/kappa confounding.
@@ -640,7 +645,12 @@ fn iov_rich_case(subject_count: usize) -> Value {
     // the design property this case needs: genuinely non-degenerate per-occasion information,
     // unlike Stage 2's mostly near-zero-information Ka designs.
     let plan = iv_plan(false, 0.3, pi);
-    let rule = &plan.occasion_block.as_ref().unwrap().rule;
+    let rule = &plan
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("this example")
+        .unwrap();
 
     let mut subjects = Vec::new();
     let mut truths: Vec<(String, Vec<f64>)> = Vec::new();
@@ -763,7 +773,9 @@ fn resimulate_cohort(
         .subjects
         .iter()
         .map(|subject| {
-            let schedule = build_subject_schedule(&block.rule, subject).unwrap();
+            let schedule =
+                build_subject_schedule(block.observed_rule("this example").unwrap(), subject)
+                    .unwrap();
             let records =
                 simulate_subject_occasion_aware_stochastic(plan, subject, &schedule, 0, &config)
                     .unwrap()

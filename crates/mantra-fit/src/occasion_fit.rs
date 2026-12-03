@@ -1674,7 +1674,12 @@ pub(crate) mod tests {
     ) -> SegmentedPopulation {
         let noise = [-0.6, 0.3, 0.5, -0.3, 0.2, 0.1, -0.4];
         let sigma = PERIOD_TRUTH.5;
-        let rule = &truth.occasion_block.as_ref().unwrap().rule;
+        let rule = &truth
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap();
         let period_rule = &truth.period_block.as_ref().unwrap().rule;
         let mut records = Vec::new();
         let mut noise_index = 0;
@@ -1790,7 +1795,12 @@ pub(crate) mod tests {
         ];
         let noise = [-0.6, 0.3, 0.5, -0.3, 0.2, 0.1, -0.4];
         let sigma = TRUTH.4;
-        let rule = &truth.occasion_block.as_ref().unwrap().rule;
+        let rule = &truth
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap();
         let mut records = Vec::new();
         let mut noise_index = 0;
         for i in 0..n {

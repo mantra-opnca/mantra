@@ -395,6 +395,9 @@ pub(crate) fn apply_draw(
     coordinates: &[f64],
 ) -> Result<ExecutableModelPlan> {
     match structure {
+        LatentStructure::SegmentedOccasion => Err(MantraError::Unsupported(
+            "a segmented occasion-level fit (issue #293) has no uncertainty ensemble".into(),
+        )),
         LatentStructure::SingleLevel => {
             let expected = crate::geometric_uncertainty::coordinates_of(base)?.len();
             if coordinates.len() != expected {
@@ -417,7 +420,8 @@ pub(crate) fn apply_draw(
                         // This arm reads the joint chart of these three only.
                         LatentStructure::GroupOccasion
                         | LatentStructure::SingleLevel
-                        | LatentStructure::GroupChain => "group+occasion",
+                        | LatentStructure::GroupChain
+                        | LatentStructure::SegmentedOccasion => "group+occasion",
                     },
                     coordinates.len()
                 )));

@@ -49,7 +49,12 @@ fn simulated(truth: &ExecutableModelPlan, seed: u64) -> SegmentedPopulation {
         capture_failures: false,
         generic_ode_solver: Default::default(),
     };
-    let rule = &truth.occasion_block.as_ref().unwrap().rule;
+    let rule = &truth
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("test")
+        .unwrap();
     let mut records = Vec::new();
     for subject in &template.subjects {
         let schedule = build_subject_schedule(rule, subject).unwrap();

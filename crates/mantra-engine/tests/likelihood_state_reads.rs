@@ -466,8 +466,15 @@ fn occasion_level_derivatives_chain_through_the_state() {
     use mantra_engine::occasions::build_subject_schedule;
     let plan = plan(&occasion_document());
     let subject = subject();
-    let schedule =
-        build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+    let schedule = build_subject_schedule(
+        plan.occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
+        &subject,
+    )
+    .unwrap();
     let latent = [0.12, -0.2, 0.15, 0.2, -0.1];
     let joint = |x: &[f64]| {
         conditional_nll_occasion_aware_joint_gradient_hessian(

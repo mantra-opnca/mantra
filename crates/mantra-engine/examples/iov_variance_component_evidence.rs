@@ -355,7 +355,11 @@ fn simulate_population(
         .map(|subject| {
             let records = match &plan.occasion_block {
                 Some(block) => {
-                    let schedule = build_subject_schedule(&block.rule, subject).unwrap();
+                    let schedule = build_subject_schedule(
+                        block.observed_rule("this example").unwrap(),
+                        subject,
+                    )
+                    .unwrap();
                     simulate_subject_occasion_aware_stochastic(
                         plan, subject, &schedule, replicate, &config,
                     )
@@ -920,7 +924,12 @@ fn linear_control() -> Value {
 
     // The design matrix, derived from the event times alone: A(t) = Σ doses + ∫(RATE + η + κ_g).
     // It is checked against the kernel at unit latents before it is trusted.
-    let rule = &truth.occasion_block.as_ref().unwrap().rule;
+    let rule = &truth
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("this example")
+        .unwrap();
     let mut max_design_check = 0.0_f64;
     /// One subject's observations, their typical-value means, and the design matrix `Z` whose
     /// column `j` is `∂y/∂latent_j`.
@@ -1055,7 +1064,12 @@ fn oracle_profile(subjects: usize, intervals: usize, grid: &[f64]) -> Value {
     };
     let truth = oral_plan(design.placement, OMEGA_TRUE, Some(0.3));
     let data = simulate_population(&truth, &design_population(&design), 0, "oracle_profile");
-    let rule = &truth.occasion_block.as_ref().unwrap().rule;
+    let rule = &truth
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("this example")
+        .unwrap();
     let schedules: Vec<_> = data
         .subjects
         .iter()

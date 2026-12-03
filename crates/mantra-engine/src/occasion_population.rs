@@ -372,7 +372,7 @@ diagnostics has no group-aware occasion evaluation path yet"
                 "evaluate_population_occasion_aware needs an occasion-level block".into(),
             )
         })?
-        .rule;
+        .observed_rule("evaluate_population_occasion_aware")?;
     let mut ordered: Vec<_> = population.subjects.iter().collect();
     ordered.sort_by(|left, right| left.subject.cmp(&right.subject));
 
@@ -645,7 +645,12 @@ mod tests {
     fn objective_is_the_sum_of_per_subject_evaluations_in_subject_order() {
         let plan = oral_ka_iov_plan(0.3);
         let cohort = cohort();
-        let rule = &plan.occasion_block.as_ref().unwrap().rule;
+        let rule = &plan
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap();
         for treatment in [OccasionPopulationTreatment::JointLaplace, composed()] {
             let settings = settings(treatment);
             let result = evaluate_population_occasion_aware(&plan, &cohort, &settings).unwrap();
@@ -718,7 +723,12 @@ mod tests {
             (oral_ka_iov_period_plan(pi, rho), true),
         ] {
             let cohort = cohort();
-            let rule = &plan.occasion_block.as_ref().unwrap().rule;
+            let rule = &plan
+                .occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap();
             let unscreened = |carry_over| {
                 OccasionPopulationTreatment::Composed(ComposedLatentTreatmentPolicy {
                     screening: crate::composed_latent_treatment::ScreeningRule::None,
@@ -1171,7 +1181,12 @@ mod tests {
         let settings = settings(OccasionPopulationTreatment::JointLaplace);
         let result = evaluate_population_occasion_aware(&plan, &cohort, &settings).unwrap();
         assert_eq!(result.failed_subjects, 0);
-        let rule = &plan.occasion_block.as_ref().unwrap().rule;
+        let rule = &plan
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap();
         let period_rule = &plan.period_block.as_ref().unwrap().rule;
         let mut expected = 0.0;
         for subject in &cohort.subjects {

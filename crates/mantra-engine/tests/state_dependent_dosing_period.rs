@@ -198,8 +198,15 @@ fn schedules(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
 ) -> (SubjectOccasionSchedule, SubjectPeriodSchedule) {
-    let occasions =
-        build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, subject).unwrap();
+    let occasions = build_subject_schedule(
+        plan.occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
+        subject,
+    )
+    .unwrap();
     let periods = build_subject_period_schedule(
         &occasions,
         &plan.period_block.as_ref().unwrap().rule,

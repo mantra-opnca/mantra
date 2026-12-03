@@ -162,7 +162,16 @@ fn subject() -> SubjectEvents {
 }
 
 fn schedule(model: &ExecutableModelPlan, subject: &SubjectEvents) -> SubjectOccasionSchedule {
-    build_subject_schedule(&model.occasion_block.as_ref().unwrap().rule, subject).unwrap()
+    build_subject_schedule(
+        model
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
+        subject,
+    )
+    .unwrap()
 }
 
 /// `[eta; kappa_cl_0, kappa_a_0; kappa_cl_1, kappa_a_1; kappa_cl_2, kappa_a_2]`.

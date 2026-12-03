@@ -85,6 +85,7 @@ fn level_word(level: &RandomEffectLevel) -> String {
     match level {
         RandomEffectLevel::Subject => "subject".into(),
         RandomEffectLevel::Occasion(_) => "occasion".into(),
+        RandomEffectLevel::InferredOccasion(_) => "inferred_occasion".into(),
         RandomEffectLevel::Period(_) => "period".into(),
         RandomEffectLevel::Group { covariate, .. } => format!("group[{}]", covariate.0),
     }

@@ -190,7 +190,12 @@ fn simulate_cohort(
     latent_for: impl Fn(usize) -> Vec<f64>,
     mut noise_for: impl FnMut(usize) -> f64,
 ) -> SegmentedPopulation {
-    let rule = &truth.occasion_block.as_ref().unwrap().rule;
+    let rule = &truth
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("this example")
+        .unwrap();
     let mut records = Vec::new();
     let mut noise_index = 0;
     for i in 0..SUBJECTS {

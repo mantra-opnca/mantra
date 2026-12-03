@@ -4551,8 +4551,11 @@ v={central_volume_scale} peripherals={peripherals:?} dt={dt}",
             let records = subject.events.len();
             let (predictions, formed) = spectral_count::during(|| {
                 if let Some(block) = &plan.occasion_block {
-                    let schedule =
-                        crate::occasions::build_subject_schedule(&block.rule, subject).unwrap();
+                    let schedule = crate::occasions::build_subject_schedule(
+                        block.observed_rule("test").unwrap(),
+                        subject,
+                    )
+                    .unwrap();
                     let latent = vec![
                         0.05;
                         plan.eta_dimension()
@@ -4751,7 +4754,11 @@ v={central_volume_scale} peripherals={peripherals:?} dt={dt}",
             "validation/output_traces/fixtures/kernels.events.json"
         );
         let schedule = crate::occasions::build_subject_schedule(
-            &plan.occasion_block.as_ref().unwrap().rule,
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
             &subject,
         )
         .unwrap();

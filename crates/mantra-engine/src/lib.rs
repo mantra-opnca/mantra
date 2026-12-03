@@ -1091,15 +1091,20 @@ pub enum LatentStructure {
     GroupChain,
     /// One group tier above the subjects and an occasion-level block within them.
     GroupOccasion,
+    /// An inferred occasion process within each subject (issue #293): the occasion boundaries
+    /// are latent and integrated out over the segmentations a segmentation request admits
+    /// (`SegmentedIovMixtureLaplace`, `docs/segmented-iov.md`).
+    SegmentedOccasion,
 }
 
 impl LatentStructure {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::SingleLevel,
         Self::Occasion,
         Self::Group,
         Self::GroupChain,
         Self::GroupOccasion,
+        Self::SegmentedOccasion,
     ];
 
     /// The structure as prose names it ("an occasion-level plan").
@@ -1110,6 +1115,7 @@ impl LatentStructure {
             Self::Group => "group-level",
             Self::GroupChain => "group-chain",
             Self::GroupOccasion => "group- and occasion-level",
+            Self::SegmentedOccasion => "segmented occasion-level",
         }
     }
 }
@@ -1118,7 +1124,13 @@ impl LatentStructure {
 /// by name: a group tree deeper than one tier with an occasion block, a forest of group tiers,
 /// and a population mixture above the subject level.
 pub fn latent_structure(model: &ExecutableModelPlan, entry_point: &str) -> Result<LatentStructure> {
+    let inferred = model
+        .occasion_block
+        .as_ref()
+        .is_some_and(|block| block.inferred().is_some());
     let structure = match (model.group_chain.len(), model.occasion_block.is_some()) {
+        // Compilation refuses an inferred block beside a group tier (issue #293).
+        (0, true) if inferred => LatentStructure::SegmentedOccasion,
         (0, false) => LatentStructure::SingleLevel,
         (0, true) => LatentStructure::Occasion,
         (1, false) => LatentStructure::Group,

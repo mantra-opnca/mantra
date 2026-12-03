@@ -610,7 +610,7 @@ pub fn monte_carlo_occasion_score_information(
     let mut schedules = Vec::with_capacity(population.subjects.len());
     for subject in &population.subjects {
         schedules.push(mantra_engine::occasions::build_subject_schedule(
-            &block.rule,
+            block.observed_rule("the Monte Carlo occasion score information")?,
             subject,
         )?);
     }

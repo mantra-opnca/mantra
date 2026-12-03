@@ -1552,8 +1552,15 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             Residual::Proportional(0.1),
         );
         let subject = period_iv_subject(1, 24.0, 6);
-        let occasion_schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let occasion_schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         assert_eq!(occasion_schedule.group_count(), 1);
         let period_schedule = build_subject_period_schedule(
             &occasion_schedule,
@@ -1608,8 +1615,15 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             Residual::Proportional(0.1),
         );
         let subject = period_iv_subject(4, 1.0, 3);
-        let occasion_schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let occasion_schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         assert_eq!(occasion_schedule.group_count(), 2);
         let period_schedule = build_subject_period_schedule(
             &occasion_schedule,
@@ -1674,8 +1688,15 @@ nonzero under real carry-over"
             Residual::Proportional(0.1),
         );
         let subject = period_iv_subject(4, 12.0, 3);
-        let occasion_schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let occasion_schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         assert_eq!(occasion_schedule.group_count(), 2);
         let period_schedule = build_subject_period_schedule(
             &occasion_schedule,
@@ -1764,8 +1785,15 @@ nonzero under real carry-over"
             Residual::Proportional(0.1),
         );
         let subject = period_iv_subject(4, 12.0, 3);
-        let occasion_schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let occasion_schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         let period_schedule = build_subject_period_schedule(
             &occasion_schedule,
             &plan.period_block.as_ref().unwrap().rule,
@@ -1815,8 +1843,15 @@ nonzero under real carry-over"
             Residual::Proportional(0.1),
         );
         let subject = period_iv_subject(4, 12.0, 3);
-        let occasion_schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let occasion_schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         let period_schedule = build_subject_period_schedule(
             &occasion_schedule,
             &plan.period_block.as_ref().unwrap().rule,
@@ -1857,8 +1892,15 @@ nonzero under real carry-over"
             Residual::Proportional(0.1),
         );
         let subject = period_iv_subject(4, 12.0, 3);
-        let occasion_schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let occasion_schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         let period_schedule = build_subject_period_schedule(
             &occasion_schedule,
             &plan.period_block.as_ref().unwrap().rule,
@@ -1894,8 +1936,15 @@ nonzero under real carry-over"
             Residual::Proportional(0.1),
         );
         let subject = period_iv_subject(4, 12.0, 3);
-        let occasion_schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let occasion_schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         let period_schedule = build_subject_period_schedule(
             &occasion_schedule,
             &plan.period_block.as_ref().unwrap().rule,

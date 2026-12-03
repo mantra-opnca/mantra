@@ -1084,8 +1084,15 @@ fn an_occasion_effect_moves_each_occasions_generated_dose_and_the_derivatives_ar
     use mantra_engine::occasions::build_subject_schedule;
     let plan = occasion_plan();
     let subject = occasion_subject();
-    let schedule =
-        build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+    let schedule = build_subject_schedule(
+        plan.occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
+        &subject,
+    )
+    .unwrap();
     assert_eq!(schedule.group_count(), 2);
     let latent = [0.1, 0.1, 0.1, -0.2];
     let predictions =
@@ -1185,8 +1192,15 @@ fn a_period_effect_moves_each_periods_generated_dose_and_the_derivatives_are_exa
         .compile()
         .unwrap();
     let subject = occasion_subject();
-    let schedule =
-        build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+    let schedule = build_subject_schedule(
+        plan.occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
+        &subject,
+    )
+    .unwrap();
     let periods = build_subject_period_schedule(
         &schedule,
         &plan.period_block.as_ref().unwrap().rule,
@@ -1297,9 +1311,16 @@ fn every_occasion_aware_entry_point_carries_the_events_or_refuses_by_name() {
             .unwrap()
     };
     let subject = occasion_subject();
-    let schedule =
-        build_subject_schedule(&with_events.occasion_block.as_ref().unwrap().rule, &subject)
-            .unwrap();
+    let schedule = build_subject_schedule(
+        with_events
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
+        &subject,
+    )
+    .unwrap();
     let latent = [0.1, 0.1, 0.1, -0.2];
     let solver = integrator();
     type Run = Box<
@@ -1427,8 +1448,15 @@ fn block_elimination_carries_events_in_their_window_and_refuses_one_that_left_it
     use mantra_engine::occasions::build_subject_schedule;
     let subject = occasion_subject();
     let evaluate = |plan: &ExecutableModelPlan| {
-        let schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         evaluate_subject_occasion_aware_block_elimination(
             plan,
             &subject,
@@ -1876,8 +1904,15 @@ fn a_threshold_level_that_moves_with_an_occasion_effect_is_located_in_each_occas
         .unwrap()
         .subjects
         .remove(0);
-    let schedule =
-        build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+    let schedule = build_subject_schedule(
+        plan.occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
+        &subject,
+    )
+    .unwrap();
     assert_eq!(schedule.group_count(), 2);
     // [ETA_K, ETA_T, KAPPA_1, KAPPA_2]: the second occasion's level is above the first's.
     let latent = [0.1, 0.0, -0.1, 0.25];
@@ -2211,8 +2246,15 @@ fn a_generated_event_at_an_occasion_boundary_is_refused_by_name() {
         .compile()
         .unwrap();
     let subject = occasion_subject();
-    let schedule =
-        build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+    let schedule = build_subject_schedule(
+        plan.occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
+        &subject,
+    )
+    .unwrap();
     let error = simulate_subject_occasion_aware(
         &plan,
         &subject,

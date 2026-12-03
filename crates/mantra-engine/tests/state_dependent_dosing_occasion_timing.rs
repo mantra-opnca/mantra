@@ -241,7 +241,15 @@ fn subject(recorded_lag: Option<f64>) -> SubjectEvents {
 }
 
 fn schedule(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> SubjectOccasionSchedule {
-    build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, subject).unwrap()
+    build_subject_schedule(
+        plan.occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
+        subject,
+    )
+    .unwrap()
 }
 
 /// `[eta_CL, eta_T; kappa_CL, kappa_T per occasion]`. The first dose's lag

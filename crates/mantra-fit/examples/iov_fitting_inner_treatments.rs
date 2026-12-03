@@ -101,7 +101,12 @@ fn iov_cohort(truth: &ExecutableModelPlan, n: usize, occasions: usize) -> Segmen
     ];
     let noise = [-0.6, 0.3, 0.5, -0.3, 0.2, 0.1, -0.4];
     let sigma = IOV_TRUTH.4;
-    let rule = &truth.occasion_block.as_ref().unwrap().rule;
+    let rule = &truth
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("this example")
+        .unwrap();
     let mut records = Vec::new();
     let mut noise_index = 0;
     let mut kappa_index = 0;

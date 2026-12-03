@@ -476,7 +476,16 @@ fn occasion_subject(scale: f64) -> SubjectEvents {
 }
 
 fn schedule(model: &ExecutableModelPlan, subject: &SubjectEvents) -> SubjectOccasionSchedule {
-    build_subject_schedule(&model.occasion_block.as_ref().unwrap().rule, subject).unwrap()
+    build_subject_schedule(
+        model
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
+        subject,
+    )
+    .unwrap()
 }
 
 const LATENT: [f64; 3] = [0.15, -0.2, 0.3];

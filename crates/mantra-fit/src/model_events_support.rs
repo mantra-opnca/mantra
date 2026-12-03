@@ -47,6 +47,8 @@ pub fn check_model_events_fit(
     // not measured with events on a structured plan.
     let structured_verified = match structure {
         LatentStructure::SingleLevel => true,
+        // Compilation refuses model events beside an inferred occasion process (issue #293).
+        LatentStructure::SegmentedOccasion => false,
         LatentStructure::Occasion => matches!(
             optimizer,
             OptimizerKind::Rtr | OptimizerKind::Bfgs | OptimizerKind::Lbfgs
@@ -72,6 +74,7 @@ pub fn check_model_events_fit(
                 LatentStructure::Occasion
                 | LatentStructure::GroupOccasion
                 | LatentStructure::SingleLevel => "`rtr`, `bfgs` or `lbfgs`",
+                LatentStructure::SegmentedOccasion => "no optimizer (issue #293)",
             }
         )));
     }

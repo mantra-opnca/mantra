@@ -275,7 +275,7 @@ fn tiers_block(model: &ScientificModel, key: TierKey) -> Option<&RandomEffectBlo
         TierKey::Pi => model
             .random_effects
             .iter()
-            .find(|b| matches!(b.level, RandomEffectLevel::Occasion(_))),
+            .find(|b| b.level.is_occasion_tier()),
         TierKey::Rho => model
             .random_effects
             .iter()
@@ -486,7 +486,9 @@ pub fn resolve_held_parameters(
                 }
                 match &random_effect_block.level {
                     RandomEffectLevel::Subject => resolved.omega_cells.push(cell),
-                    RandomEffectLevel::Occasion(_) => resolved.pi_cells.push(cell),
+                    RandomEffectLevel::Occasion(_) | RandomEffectLevel::InferredOccasion(_) => {
+                        resolved.pi_cells.push(cell)
+                    }
                     RandomEffectLevel::Period(_) => resolved.rho_cells.push(cell),
                     RandomEffectLevel::Group { .. } => resolved
                         .group
@@ -532,7 +534,9 @@ pub fn resolve_held_parameters(
                 )?;
                 match &random_effect_block.level {
                     RandomEffectLevel::Subject => resolved.omega.push(group),
-                    RandomEffectLevel::Occasion(_) => resolved.pi.push(group),
+                    RandomEffectLevel::Occasion(_) | RandomEffectLevel::InferredOccasion(_) => {
+                        resolved.pi.push(group)
+                    }
                     // Issue #81 Stage 2a phase 5e: held-Rho support, mirroring held-Pi exactly.
                     RandomEffectLevel::Period(_) => resolved.rho.push(group),
                     RandomEffectLevel::Group { .. } => resolved
@@ -557,7 +561,7 @@ pub fn resolve_held_parameters(
                     tiers.push((TierKey::Omega, block));
                 }
             }
-            RandomEffectLevel::Occasion(_) => {
+            RandomEffectLevel::Occasion(_) | RandomEffectLevel::InferredOccasion(_) => {
                 if !tiers.iter().any(|(key, _)| *key == TierKey::Pi) {
                     tiers.push((TierKey::Pi, block));
                 }
@@ -1709,7 +1713,7 @@ impl ExecutableModelPlan {
                 .model
                 .random_effects
                 .iter()
-                .find(|block| matches!(block.level, RandomEffectLevel::Occasion(_)))
+                .find(|block| block.level.is_occasion_tier())
                 .map(|block| block.id.clone())
                 .expect("a held Pi group requires an occasion-level random-effect block");
             let occasion_block = self
@@ -1758,7 +1762,7 @@ impl ExecutableModelPlan {
         };
         if let Some(occasion_block) = self.occasion_block.as_ref() {
             cells(
-                |level| matches!(level, RandomEffectLevel::Occasion(_)),
+                |level| level.is_occasion_tier(),
                 &self.pi_held_cells,
                 &occasion_block.kappa_ids,
                 &mut held,

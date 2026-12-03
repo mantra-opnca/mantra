@@ -990,7 +990,12 @@ fn scaling_point(subjects_n: usize, occasions: usize, max_iterations: usize) -> 
         }
         mantra_data::compile_events(&records).unwrap()
     };
-    let rule = &truth.occasion_block.as_ref().unwrap().rule;
+    let rule = &truth
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("this example")
+        .unwrap();
     let fixed: Vec<f64> = truth
         .fixed_log_coordinates()
         .iter()

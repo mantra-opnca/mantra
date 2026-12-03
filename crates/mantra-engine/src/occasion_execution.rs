@@ -4571,8 +4571,15 @@ mod tests {
         .unwrap()
         .subjects
         .remove(0);
-        let schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         assert_eq!(schedule.group_count(), 2);
         // The rescue after the dose at 0 lands at 30 exp(0.15) = 34.9 h, in the second occasion.
         let latent = [0.1, 0.05, 0.1, -0.1];
@@ -7232,8 +7239,15 @@ mod tests {
         SubjectOccasionSchedule,
         crate::occasions::SubjectPeriodSchedule,
     ) {
-        let occasion_schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, subject).unwrap();
+        let occasion_schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            subject,
+        )
+        .unwrap();
         assert_eq!(occasion_schedule.group_count(), 2);
         let period_schedule = build_subject_period_schedule(
             &occasion_schedule,
@@ -7920,8 +7934,15 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
     fn period_blind_model_is_unaffected_by_the_period_aware_entry_points() {
         let plan = baseline_iov_plan();
         let subject = baseline_iov_subject();
-        let schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         let latent = baseline_iov_latent();
         let solver = mantra_model::GenericOdeSolverPolicy::default();
         let plain =
@@ -8027,8 +8048,15 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
     fn directed_third_order_pass_carries_the_per_occasion_baseline() {
         let plan = baseline_iov_plan();
         let subject = baseline_iov_subject();
-        let schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         let latent = baseline_iov_latent();
         let n = latent.len();
         let p = plan.fixed_parameter_ids.len();
@@ -8105,8 +8133,15 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
     fn truncated_scope_places_the_baseline_in_the_active_kappa_block() {
         let plan = baseline_iov_plan();
         let subject = baseline_iov_subject();
-        let schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         let latent = baseline_iov_latent();
         let (q, r) = (plan.eta_dimension(), plan.kappa_dimension());
         let solver = mantra_model::GenericOdeSolverPolicy::default();
@@ -8274,8 +8309,15 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
                 observe(5, 12.0),
             ],
         };
-        let schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         let (q, r) = (plan.eta_dimension(), plan.kappa_dimension());
         let latent = vec![0.12, 0.30, -0.35, 0.20, -0.25, 0.40, -0.30];
         assert_eq!(latent.len(), q + r * schedule.group_count());
@@ -8470,7 +8512,7 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
             .unwrap();
             let subject = population.subjects[0].clone();
             let groups =
-                build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject)
+                build_subject_schedule(plan.occasion_block.as_ref().unwrap().observed_rule("test").unwrap(), &subject)
                     .unwrap()
                     .group_count();
             let latent = (0..plan.eta_dimension() + plan.kappa_dimension() * groups)
@@ -8517,7 +8559,12 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
                 let probing = matches!(scope, DerivativeScope::Full);
                 let subject = if probing { &probed } else { &case.subject };
                 let schedule = build_subject_schedule(
-                    &case.plan.occasion_block.as_ref().unwrap().rule,
+                    case.plan
+                        .occasion_block
+                        .as_ref()
+                        .unwrap()
+                        .observed_rule("test")
+                        .unwrap(),
                     subject,
                 )
                 .unwrap();
@@ -8633,9 +8680,15 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
         ];
         let mut compared = 0usize;
         for (name, plan, subject, latent, group) in &cases {
-            let schedule =
-                build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, subject)
-                    .unwrap();
+            let schedule = build_subject_schedule(
+                plan.occasion_block
+                    .as_ref()
+                    .unwrap()
+                    .observed_rule("test")
+                    .unwrap(),
+                subject,
+            )
+            .unwrap();
             let period_schedule = plan.period_block.as_ref().map(|block| {
                 build_subject_period_schedule(&schedule, &block.rule, subject).unwrap()
             });

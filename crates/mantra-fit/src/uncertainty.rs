@@ -1183,7 +1183,7 @@ pub fn compile_with_held(
     // `--model` that declares an occasion-level block needs its own check here.
     if let Some(occasion_block) = model.occasion_block.as_ref() {
         mantra_engine::occasions::validate_rule_against_declarations(
-            &occasion_block.rule,
+            occasion_block.observed_rule("the parameter uncertainty of an occasion-level fit")?,
             &population.declarations,
         )?;
     }

@@ -177,7 +177,12 @@ fn max_abs(a: &[Vec<f64>]) -> f64 {
 }
 
 fn correctness_check(model: &ExecutableModelPlan, subject: &SubjectEvents) -> Value {
-    let rule = &model.occasion_block.as_ref().unwrap().rule;
+    let rule = &model
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("this example")
+        .unwrap();
     let schedule = build_subject_schedule(rule, subject).unwrap();
     let policy = RuntimePolicy {
         eta_tolerance: 1e-9,
@@ -273,7 +278,12 @@ fn schedule_group_count(schedule: &mantra_engine::occasions::SubjectOccasionSche
 /// itself already validated to oracle precision, so a gap there is exactly this approximation's
 /// dropped third-order carry-over sensitivity, not a bug).
 fn correctness_check_block_sparse(model: &ExecutableModelPlan, subject: &SubjectEvents) -> Value {
-    let rule = &model.occasion_block.as_ref().unwrap().rule;
+    let rule = &model
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("this example")
+        .unwrap();
     let schedule = build_subject_schedule(rule, subject).unwrap();
     let policy = RuntimePolicy {
         eta_tolerance: 1e-9,

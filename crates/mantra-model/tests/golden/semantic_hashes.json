@@ -39,6 +39,7 @@
   "fixtures/one_compartment_oral_iov_lumped.model.json": "6b3a1357b1d27096b2c75d0d2e31199ee5d0e5c318ed51015b1da331b6f1744a",
   "fixtures/one_compartment_oral_iov_lumped_and_occasion_block.model.json": "0813d339dfbeb897e62fcb5f88b56c98d577ea16e9bb07dd851dfe827699ffdc",
   "fixtures/one_compartment_oral_iov_same.model.json": "97bb8940c765a7032a9aa7059d1cea4490f857342e6ce70112636c0c6eda2160",
+  "fixtures/one_compartment_oral_segmented_iov.model.json": "f9e1b84249f54583a16cc5cacfebd23767abb58b5a5237485592bdedbe4c4856",
   "fixtures/one_compartment_oral_shash.model.json": "74692e4bc29209bd405b81319d73f48cd9e0dbf48d6880e8859dd51c8fce4ec3",
   "fixtures/one_compartment_oral_tukey_gh.model.json": "1e185cbd4f2b0071ecf1a35ec30344627269b95b2782913c68564a713ca82885",
   "fixtures/one_compartment_transit_fixed_n.model.json": "4ee2bd2c99ec9005202aedfae2a49886df1d0dd53f416a8fe5de9fb909302dcb",

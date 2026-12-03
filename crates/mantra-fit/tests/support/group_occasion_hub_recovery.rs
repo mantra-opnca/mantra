@@ -193,7 +193,12 @@ fn group_occasion_linear_design(
 ) -> GroupOccasionLinearDesign {
     let k = doses;
     let m = members.len();
-    let rule = &plan.occasion_block.as_ref().unwrap().rule;
+    let rule = &plan
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("test")
+        .unwrap();
     let solver = GenericOdeSolverPolicy::default();
     let (mut y, mut mean, mut z) = (Vec::new(), Vec::new(), Vec::new());
     for (member_index, subject) in members.iter().enumerate() {
@@ -318,7 +323,12 @@ pub fn exact_group_occasion_reference(
             latent.insert(id.clone(), (kappa_g, eta_i, kappa_occ));
         }
     }
-    let rule = &plan.occasion_block.as_ref().unwrap().rule;
+    let rule = &plan
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("test")
+        .unwrap();
     for subject in &mut population.subjects {
         let (kappa_g, eta_i, kappa_occ) = latent[&subject.subject].clone();
         let schedule = build_subject_schedule(rule, subject).unwrap();

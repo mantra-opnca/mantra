@@ -122,7 +122,12 @@ fn cohort(n: usize, occasions: usize) -> SegmentedPopulation {
         0.10, -0.20, -0.15, 0.25, 0.05, -0.25, 0.20, -0.05, -0.10, 0.30, 0.15, 0.00, -0.30,
     ];
     let noise = [-0.6, 0.3, 0.5, -0.3, 0.2, 0.1, -0.4];
-    let rule = &truth.occasion_block.as_ref().unwrap().rule;
+    let rule = &truth
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("this example")
+        .unwrap();
     let (mut records, mut noise_index, mut kappa_index) = (Vec::new(), 0, 0);
     for i in 0..n {
         let subject = SubjectId(format!("subject-{i:02}"));
@@ -260,7 +265,12 @@ fn relative_error(value: &[f64], reference: &[f64]) -> f64 {
 fn gradient_errors(model: &ExecutableModelPlan, population: &SegmentedPopulation) -> Value {
     let policy = policy(1e-12);
     let theta = occasion_theta_coordinates(model).unwrap();
-    let rule = &model.occasion_block.as_ref().unwrap().rule;
+    let rule = &model
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("this example")
+        .unwrap();
     let omega = OmegaPrecomputedDerivatives::for_omega(model).unwrap();
     let pi = OmegaPrecomputedDerivatives::for_pi(model).unwrap();
     let (mut exact_worst, mut default_worst) = (0.0f64, 0.0f64);
@@ -343,7 +353,12 @@ fn hessian_sweep() -> Value {
     let theta = occasion_theta_coordinates(&model).unwrap();
     let names = theta_parameter_names(&model);
     let last = |prefix: &str| names.iter().rposition(|n| n.starts_with(prefix)).unwrap();
-    let rule = &model.occasion_block.as_ref().unwrap().rule;
+    let rule = &model
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("this example")
+        .unwrap();
     let excluded = OccasionClosureSettings {
         logdet_gradient: LogdetGradientCandidate::Excluded,
     };
@@ -430,7 +445,12 @@ fn hessian_sweep() -> Value {
 fn cost() -> Value {
     let model = iov_plan(TRUTH, false);
     let policy = policy(1e-10);
-    let rule = &model.occasion_block.as_ref().unwrap().rule;
+    let rule = &model
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("this example")
+        .unwrap();
     let omega = OmegaPrecomputedDerivatives::for_omega(&model).unwrap();
     let pi = OmegaPrecomputedDerivatives::for_pi(&model).unwrap();
     let theta = model.fixed_parameter_ids.len() + model.residual_parameter_count();

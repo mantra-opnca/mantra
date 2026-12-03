@@ -301,7 +301,12 @@ fn evaluate(
     study: &str,
     repeats: usize,
 ) -> Value {
-    let rule = &plan.occasion_block.as_ref().unwrap().rule;
+    let rule = &plan
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("this example")
+        .unwrap();
     let schedule = match build_subject_schedule(rule, subject) {
         Ok(schedule) => schedule,
         Err(e) => {
@@ -775,7 +780,13 @@ fn main() {
         .unwrap_or_else(|| root.join(format!("validation/iov/reports/large_scale_ka_{mode}.json")));
 
     let plan = iov_plan(&root);
-    let rule = plan.occasion_block.as_ref().unwrap().rule.clone();
+    let rule = plan
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("this example")
+        .unwrap()
+        .clone();
     let studies = studies(&root);
     let events = load_event_document(
         &std::fs::read(

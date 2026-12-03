@@ -289,7 +289,12 @@ fn occasion_cohort(occasion_scale: f64) -> SegmentedPopulation {
         (0.15, 0.00),
     ];
     let noise = [-0.6, 0.3, 0.5, -0.3, 0.2, 0.1, -0.4];
-    let rule = &truth.occasion_block.as_ref().unwrap().rule;
+    let rule = &truth
+        .occasion_block
+        .as_ref()
+        .unwrap()
+        .observed_rule("this example")
+        .unwrap();
     let mut records = Vec::new();
     let mut noise_index = 0;
     for i in 0..OCCASION_SUBJECTS {

@@ -771,7 +771,10 @@ pub(crate) fn anchor_matches(
                     "occasion-level random-effect block",
                 )
             })?;
-            let schedule = crate::occasions::build_subject_schedule(&block.rule, subject)?;
+            let schedule = crate::occasions::build_subject_schedule(
+                block.observed_rule("an occasion-start clock anchor")?,
+                subject,
+            )?;
             instants.extend(
                 schedule
                     .occasions

@@ -154,7 +154,9 @@ pub fn first_order_marginal_law(
         .occasion_block
     {
         Some(block) => {
-            let schedule = mantra_engine::occasions::build_subject_schedule(&block.rule, subject)
+            let schedule = block
+                .observed_rule("the first-order marginal law")
+                .and_then(|rule| mantra_engine::occasions::build_subject_schedule(rule, subject))
                 .map_err(|e| FirstOrderLawError::OccasionSchedule(e.to_string()))?;
             let r = block.kappa_ids.len();
             let groups = schedule.groups.len();

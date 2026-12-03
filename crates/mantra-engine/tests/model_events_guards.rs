@@ -342,8 +342,16 @@ fn an_occasion_level_plan_decides_its_guards_on_the_occasion_aware_loop() {
              {"op": "random_effect", "id": "KAPPA"}]}}]});
     let occasion = load(&occasion).unwrap();
     let subject = document_of(&held_events());
-    let schedule =
-        build_subject_schedule(&occasion.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+    let schedule = build_subject_schedule(
+        occasion
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
+        &subject,
+    )
+    .unwrap();
     let k = schedule.group_count();
     assert_eq!(k, doses().len());
     let (a, b) = (0.06, 0.04);

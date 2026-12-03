@@ -523,7 +523,8 @@ fn every_unsupported_register_threshold_read_and_anchor_is_refused_by_name() {
 
 /// Issue #326, Stage 8, over every closed-form fixture: with a rule, each compiles as the
 /// generic_ode it solves (named in its notice), or is refused by name, by the lowering or as a
-/// combination native support would need (issue #332); no other outcome.
+/// combination native support would need (issue #332) or an inferred occasion process does not
+/// carry (issue #293); no other outcome.
 #[test]
 fn every_closed_form_fixture_with_a_rule_is_lowered_or_refused_by_name() {
     let directory = format!("{}/../../fixtures", env!("CARGO_MANIFEST_DIR"));
@@ -563,7 +564,9 @@ fn every_closed_form_fixture_with_a_rule_is_lowered_or_refused_by_name() {
             Err(error) => {
                 assert!(
                     error.contains("cannot be written as one")
-                        || error.contains("native support is issue #332"),
+                        || error.contains("native support is issue #332")
+                        // An inferred occasion process refuses model events by name (#293).
+                        || error.contains("not supported beside model-triggered events"),
                     "{name}: {error}"
                 );
                 refused_by_name += 1;

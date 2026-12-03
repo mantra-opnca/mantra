@@ -417,6 +417,13 @@ pub fn generate(inputs: GenerateInputs<'_>) -> Result<Synthetic, SyntheticError>
         ..SimulationConfig::default()
     };
     let simulated = match inputs.structure {
+        // A segmented plan's fit is refused before a benchmark reaches this point (issue #293).
+        LatentStructure::SegmentedOccasion => {
+            return Err(refuse(
+                "segmented_occasion",
+                "benchmark-fit does not simulate a segmented occasion-level plan (issue #293)",
+            ))
+        }
         LatentStructure::Occasion => {
             mantra_engine::simulate_population_occasion_aware_stochastic_with_replicate_models(
                 std::slice::from_ref(&generative),

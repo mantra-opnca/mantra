@@ -52,6 +52,9 @@ impl SearchChart for StructuredChart<'_> {
             LatentStructure::GroupChain => {
                 mantra_information::group_chain_theta_parameter_names(self.base)
             }
+            LatentStructure::SegmentedOccasion => unreachable!(
+                "a segmented occasion-level plan is refused before this point (issue #293)"
+            ),
             LatentStructure::SingleLevel
             | LatentStructure::Occasion
             | LatentStructure::Group
@@ -65,6 +68,9 @@ impl SearchChart for StructuredChart<'_> {
             LatentStructure::GroupChain => {
                 mantra_information::group_chain_theta_coordinates(self.base)
             }
+            LatentStructure::SegmentedOccasion => unreachable!(
+                "a segmented occasion-level plan is refused before this point (issue #293)"
+            ),
             LatentStructure::SingleLevel
             | LatentStructure::Occasion
             | LatentStructure::Group
@@ -77,6 +83,11 @@ impl SearchChart for StructuredChart<'_> {
         match self.structure {
             LatentStructure::GroupChain => {
                 mantra_information::group_chain_model_at_theta(self.base, coordinates)
+            }
+            LatentStructure::SegmentedOccasion => {
+                unreachable!(
+                    "a segmented occasion-level plan is refused before this point (issue #293)"
+                )
             }
             LatentStructure::SingleLevel
             | LatentStructure::Occasion
@@ -100,6 +111,9 @@ fn block_kind(structure: LatentStructure) -> mantra_information::BlockKind {
         LatentStructure::Group => mantra_information::BlockKind::Group,
         LatentStructure::GroupChain => mantra_information::BlockKind::GroupChainUnit,
         LatentStructure::GroupOccasion => mantra_information::BlockKind::GroupWithOccasions,
+        LatentStructure::SegmentedOccasion => unreachable!(
+            "a segmented occasion-level plan is refused before this point (issue #293)"
+        ),
     }
 }
 
@@ -112,6 +126,9 @@ fn block_total(
 ) -> Result<usize> {
     Ok(match structure {
         LatentStructure::SingleLevel | LatentStructure::Occasion => population.subjects.len(),
+        LatentStructure::SegmentedOccasion => unreachable!(
+            "a segmented occasion-level plan is refused before this point (issue #293)"
+        ),
         LatentStructure::Group | LatentStructure::GroupOccasion => {
             crate::metric_blocks::group_tier_counts(plan, population)?[0]
         }
@@ -137,6 +154,9 @@ fn evaluate_cold(
         LatentStructure::SingleLevel => Err(MantraError::Validation(
             "a structured search scores occasion- and group-level plans".into(),
         )),
+        LatentStructure::SegmentedOccasion => unreachable!(
+            "a segmented occasion-level plan is refused before this point (issue #293)"
+        ),
         LatentStructure::Occasion => {
             let field = crate::geometric_uncertainty_occasion::OccasionMetricField::new(
                 plan,

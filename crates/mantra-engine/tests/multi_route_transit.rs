@@ -625,7 +625,12 @@ fn the_staged_chain_carries_intravenous_doses_into_central() {
         dose(11.0, Iv),
     ]);
     let schedule = build_subject_schedule(
-        &occasion_model.occasion_block.as_ref().unwrap().rule,
+        occasion_model
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
         &subject,
     )
     .unwrap();

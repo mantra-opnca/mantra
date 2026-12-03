@@ -5351,6 +5351,21 @@
       ],
       "type": "object"
     },
+    "InadmissibleCount": {
+      "description": "What a count of positive declared mass with no admissible cut set does for a subject.",
+      "oneOf": [
+        {
+          "const": "renormalize",
+          "description": "The count law is conditioned on the counts that have an admissible cut set: the effective\nprior of `K` then depends on the subject's design.",
+          "type": "string"
+        },
+        {
+          "const": "error",
+          "description": "Such a subject is refused, naming the subject and the count.",
+          "type": "string"
+        }
+      ]
+    },
     "IndividualParameter": {
       "additionalProperties": false,
       "properties": {
@@ -5368,6 +5383,35 @@
         "id",
         "unit",
         "expression"
+      ],
+      "type": "object"
+    },
+    "InferredOccasionProcess": {
+      "additionalProperties": false,
+      "description": "An inferred occasion process (issue #293, `docs/segmented-iov.md` section 2): the bound on the\nnumber of boundaries and the declared laws of their number and positions. Nothing here is\ndefaulted.",
+      "properties": {
+        "count_law": {
+          "$ref": "#/$defs/SegmentCountLaw"
+        },
+        "inadmissible_count": {
+          "$ref": "#/$defs/InadmissibleCount",
+          "description": "What a count of positive declared mass that has no admissible cut set for a subject does\n(`docs/segmented-iov.md` section 3)."
+        },
+        "location_law": {
+          "$ref": "#/$defs/SegmentLocationLaw"
+        },
+        "max_breakpoints": {
+          "description": "The largest number of boundaries a subject may have: a bound, not a complexity penalty.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_breakpoints",
+        "count_law",
+        "location_law",
+        "inadmissible_count"
       ],
       "type": "object"
     },
@@ -11266,6 +11310,19 @@
         },
         {
           "additionalProperties": false,
+          "description": "One draw per segment of an **inferred** occasion process (issue #293,\n`docs/segmented-iov.md`): within a subject the block's effects are piecewise constant,\nswitching at up to `max_breakpoints` boundaries that are not observed. The boundaries are\nlatent and integrated out under the declared count and location laws; candidate positions\nand admissibility controls are an analysis request (`mantra.segmentation-request/\nv1alpha1`), never part of the model. Distinct from `Occasion`, whose boundaries an event\nrule observes. Compiles to the plan's occasion block with inferred boundaries; every path\nthat builds schedules from an observed rule refuses it by name.",
+          "properties": {
+            "inferred_occasion": {
+              "$ref": "#/$defs/InferredOccasionProcess"
+            }
+          },
+          "required": [
+            "inferred_occasion"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "One draw per distinct resolved value of `covariate`, shared by every subject that resolves\nto it (issue #81 axis 1) -- a random effect *above* subject rather than below it, e.g. one\ndraw per site or study in a meta-analysis. `covariate` must name a declared, time-invariant\ncategorical covariate with forbidden missingness (issues #219/#220): the existing\n\"which group is this subject in\" mechanism, reused rather than a new declaration kind.\n\n`parent`, when set, names another declared `Group`-level block's own `covariate`, forming a\nchain (subject -> ... -> this tier -> parent tier -> ...) of arbitrary depth -- unlike\n`Occasion`/`Period`'s fixed two-tier cap, a meta-analysis's own nesting (arm -> site ->\nstudy -> ...) is not bounded in advance. `group_blocks()` validates the chain is acyclic and\nevery parent reference resolves to another declared `Group` block.\n\nStill unconditionally rejected by `group_blocks()`/`compile()` (issue #81 axis 1 phase 1):\nno compiled-plan, execution, information, or fit support exists yet. See\n`validation/nested_random_effects/README.md`'s stage table for phase history.",
           "properties": {
             "group": {
@@ -12283,6 +12340,74 @@
           "const": "all_weak_pairs",
           "description": "Every unordered pair among the requested weak eigendirections.",
           "type": "string"
+        }
+      ]
+    },
+    "SegmentCountLaw": {
+      "description": "The law of a subject's number of boundaries `K = 0..max_breakpoints`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Fixed probabilities of `K = 0, 1, ..., max_breakpoints`, summing to one.",
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "probabilities": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "probabilities"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A truncated categorical law over `K = 0..max_breakpoints`, fitted on the additive-log-ratio\nsimplex chart with `K = 0` as the reference; `initial` holds its current probabilities\n(all positive, summing to one), and a fit writes its estimate back here.",
+          "properties": {
+            "initial": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "truncated_categorical",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "initial"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SegmentLocationLaw": {
+      "description": "The law of the boundaries' positions given their number.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every admissible cut set with `K` cuts equally likely given `K`.",
+          "properties": {
+            "kind": {
+              "const": "uniform_over_admissible_cut_sets",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },

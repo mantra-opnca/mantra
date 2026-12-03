@@ -611,7 +611,7 @@ pub fn compute_occasion_population_diagnostics_with_shape(
     })?;
     let eta_dim = model.eta_ids.len();
     let kappa_dim = occasion_block.kappa_ids.len();
-    let rule = &occasion_block.rule;
+    let rule = occasion_block.observed_rule("the occasion-aware diagnostics")?;
 
     let mut ordered: Vec<_> = population.subjects.iter().collect();
     ordered.sort_by(|left, right| left.subject.cmp(&right.subject));

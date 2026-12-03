@@ -165,10 +165,7 @@ impl ExecutableModelPlan {
 
     fn declared_pi(&self) -> Option<&Factor> {
         let pi = &self.occasion_block.as_ref()?.pi;
-        self.declared_factor(
-            |block| matches!(block.level, RandomEffectLevel::Occasion(_)),
-            pi,
-        )
+        self.declared_factor(|block| block.level.is_occasion_tier(), pi)
     }
 
     fn declared_rho(&self) -> Option<&Factor> {

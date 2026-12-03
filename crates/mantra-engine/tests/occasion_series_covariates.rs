@@ -273,8 +273,15 @@ fn bound_scaled(
     let population = compile_event_document(&document).unwrap();
     let plan = bind_series_backed_covariates(plan, &population.declarations).unwrap();
     let subject = population.subjects[0].clone();
-    let schedule =
-        build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+    let schedule = build_subject_schedule(
+        plan.occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
+        &subject,
+    )
+    .unwrap();
     (plan, subject, schedule)
 }
 

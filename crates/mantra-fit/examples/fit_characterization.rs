@@ -95,7 +95,7 @@ fn load(model: &str, events: &str) -> Inputs {
     let plan = package.compile().expect("model fixture compiles");
     if let Some(occasion_block) = plan.occasion_block.as_ref() {
         mantra_engine::occasions::validate_rule_against_declarations(
-            &occasion_block.rule,
+            occasion_block.observed_rule("this example").unwrap(),
             &population.declarations,
         )
         .expect("occasion rule matches the events");

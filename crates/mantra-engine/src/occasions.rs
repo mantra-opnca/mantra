@@ -97,6 +97,129 @@ impl SubjectOccasionSchedule {
     }
 }
 
+/// Each group's record, dose and included-observation counts and its informativeness, from the
+/// group of each record (`record_group`, parallel to the subject's compiled events). Shared by a
+/// rule's schedule and a segmentation's ([`SubjectOccasionSchedule::from_cuts`], issue #293).
+fn classify_groups(subject: &SubjectEvents, record_group: &[usize], groups: &mut [OccasionGroup]) {
+    // The record states that actually contribute a likelihood term, and so make an occasion
+    // directly observed: observed, censored and aggregate (issue #206). Missing and excluded
+    // records are carried but never scored.
+    let included = |event: &EventKind| {
+        matches!(
+            event,
+            EventKind::Observation { .. }
+                | EventKind::CensoredObservation { .. }
+                | EventKind::AggregateObservation { .. }
+        )
+    };
+    let last_included = subject
+        .events
+        .iter()
+        .rposition(|record| included(&record.event));
+    for (index, record) in subject.events.iter().enumerate() {
+        let group = &mut groups[record_group[index]];
+        group.record_count += 1;
+        if matches!(record.event, EventKind::Dose { .. }) {
+            group.dose_count += 1;
+        }
+        if included(&record.event) {
+            group.included_observation_count += 1;
+        }
+    }
+    for group in groups.iter_mut() {
+        let first_record = record_group.iter().position(|g| *g == group.index);
+        group.informativeness = if group.included_observation_count > 0 {
+            OccasionInformativeness::DirectlyObserved
+        } else if first_record
+            .zip(last_included)
+            .is_some_and(|(first, last)| last >= first)
+        {
+            OccasionInformativeness::CarryOverOnly
+        } else {
+            OccasionInformativeness::StructurallyNonInformative
+        };
+    }
+}
+
+/// The label of a segment of an inferred occasion process (issue #293).
+fn segment_label(segment: usize) -> String {
+    format!("segment {segment}")
+}
+
+impl SubjectOccasionSchedule {
+    /// The schedule of one segmentation of an inferred occasion process (issue #293,
+    /// `docs/segmented-iov.md` section 5): each cut is the index, in the subject's compiled events,
+    /// of the first record of a new segment, so the cut record and every later one belong to the
+    /// incoming segment. Cuts are strictly increasing and in `1..n`; no cut gives the one-segment
+    /// schedule. Every segment is its own group (no pooling), and every series is unconsumed: a
+    /// candidate cut is not a series change.
+    pub fn from_cuts(subject: &SubjectEvents, cuts: &[usize]) -> Result<Self> {
+        let n = subject.events.len();
+        if n == 0 {
+            return Err(MantraError::Validation(format!(
+                "subject {} has no records to segment",
+                subject.subject.0
+            )));
+        }
+        for (position, &cut) in cuts.iter().enumerate() {
+            if cut == 0 || cut >= n {
+                return Err(MantraError::Validation(format!(
+                    "subject {}: a cut at record {cut} leaves an empty segment (cuts lie in 1..{n})",
+                    subject.subject.0
+                )));
+            }
+            if position > 0 && cut <= cuts[position - 1] {
+                return Err(MantraError::Validation(format!(
+                    "subject {}: cuts must be strictly increasing, got {cuts:?}",
+                    subject.subject.0
+                )));
+            }
+        }
+        let starts: Vec<usize> = std::iter::once(0).chain(cuts.iter().copied()).collect();
+        let occasions: Vec<Occasion> = starts
+            .iter()
+            .enumerate()
+            .map(|(segment, &start)| Occasion {
+                ordinal: segment,
+                group: segment,
+                label: segment_label(segment),
+                trigger_source_row: (segment > 0).then(|| subject.events[start].source_row),
+                start_time: subject.events[start].time,
+            })
+            .collect();
+        let mut groups: Vec<OccasionGroup> = (0..starts.len())
+            .map(|segment| OccasionGroup {
+                index: segment,
+                key: None,
+                label: segment_label(segment),
+                occasions: vec![segment],
+                record_count: 0,
+                dose_count: 0,
+                included_observation_count: 0,
+                informativeness: OccasionInformativeness::StructurallyNonInformative,
+            })
+            .collect();
+        let record_occasion: Vec<usize> = (0..n)
+            .map(|index| {
+                starts
+                    .iter()
+                    .rposition(|&start| start <= index)
+                    .unwrap_or(0)
+            })
+            .collect();
+        let record_group = record_occasion.clone();
+        classify_groups(subject, &record_group, &mut groups);
+        Ok(Self {
+            subject: subject.subject.clone(),
+            occasions,
+            groups,
+            record_group,
+            record_occasion,
+            unconsumed_series: series_event_counts(subject),
+        })
+    }
+}
+
 /// A subject's total latent-vector width `p + q + r*K_i` (issue #52 Stage 2): `p` fixed-effect
 /// coordinates, `q` subject-level (eta) coordinates, `r` occasion-level (kappa) coordinates per
 /// group, `K_i` groups. Pass `fixed_dim = 0` for the eta/kappa-only latent vector `[eta; kappa]`
@@ -250,9 +373,17 @@ pub struct OccasionScheduleReport {
     pub subjects: Vec<SubjectOccasionSchedule>,
 }
 
-fn occasion_rule(block: &RandomEffectBlock) -> &OccasionRule {
+fn occasion_rule(block: &RandomEffectBlock) -> Result<&OccasionRule> {
     match &block.level {
-        RandomEffectLevel::Occasion(rule) => rule,
+        RandomEffectLevel::Occasion(rule) => Ok(rule),
+        // Issue #293: an inferred block's candidate and posterior schedules are the segmented
+        // analysis's (`mantra inspect-segmentation`), never a rule's.
+        RandomEffectLevel::InferredOccasion(_) => Err(MantraError::Unsupported(
+            "inspect-occasions reads an observed occasion rule; this model's occasion boundaries \
+             are inferred (an inferred_occasion block, issue #293): its candidate and posterior \
+             schedules are `mantra inspect-segmentation`'s"
+                .into(),
+        )),
         RandomEffectLevel::Subject
         | RandomEffectLevel::Period(_)
         | RandomEffectLevel::Group { .. } => {
@@ -606,44 +737,7 @@ pub fn build_subject_schedule(
     for (occasion, entry) in occasions.iter().enumerate() {
         groups[entry.group].occasions.push(occasion);
     }
-    // The record states that actually contribute a likelihood term, and so make an occasion
-    // directly observed: observed, censored and aggregate (issue #206). Missing and excluded
-    // records are carried but never scored.
-    let included = |event: &EventKind| {
-        matches!(
-            event,
-            EventKind::Observation { .. }
-                | EventKind::CensoredObservation { .. }
-                | EventKind::AggregateObservation { .. }
-        )
-    };
-    let last_included = subject
-        .events
-        .iter()
-        .rposition(|record| included(&record.event));
-    for (index, record) in subject.events.iter().enumerate() {
-        let group = &mut groups[record_group[index]];
-        group.record_count += 1;
-        if matches!(record.event, EventKind::Dose { .. }) {
-            group.dose_count += 1;
-        }
-        if included(&record.event) {
-            group.included_observation_count += 1;
-        }
-    }
-    for group in &mut groups {
-        let first_record = record_group.iter().position(|g| *g == group.index);
-        group.informativeness = if group.included_observation_count > 0 {
-            OccasionInformativeness::DirectlyObserved
-        } else if first_record
-            .zip(last_included)
-            .is_some_and(|(first, last)| last >= first)
-        {
-            OccasionInformativeness::CarryOverOnly
-        } else {
-            OccasionInformativeness::StructurallyNonInformative
-        };
-    }
+    classify_groups(subject, &record_group, &mut groups);
 
     let read = match &rule.trigger {
         OccasionTrigger::SeriesOccurrence { series } | OccasionTrigger::SeriesChange { series } => {
@@ -767,7 +861,10 @@ pub fn build_subject_schedules_with_period(
     let occasion_block = model.occasion_block.as_ref().ok_or_else(|| {
         MantraError::Validation("model has no occasion-level random-effect block".into())
     })?;
-    let schedule = build_subject_schedule(&occasion_block.rule, subject)?;
+    let schedule = build_subject_schedule(
+        occasion_block.observed_rule("an occasion-aware evaluation")?,
+        subject,
+    )?;
     let period_schedule = match &model.period_block {
         Some(period_block) => Some(build_subject_period_schedule(
             &schedule,
@@ -790,7 +887,7 @@ pub fn build_occasion_schedule_report(
             model.id.0
         ))
     })?;
-    let rule = occasion_rule(block);
+    let rule = occasion_rule(block)?;
     validate_rule_against_declarations(rule, &population.declarations)?;
     let subjects = population
         .subjects
@@ -1508,6 +1605,63 @@ impl<T: mantra_model::DualNumber> DoseContexts<T> {
 
 #[cfg(test)]
 mod tests {
+
+    /// Issue #293: a segmentation's schedule at the boundaries an unpooled rule found is that
+    /// rule's schedule, groups, counts, informativeness and record assignment alike (labels aside),
+    /// and a cut that empties a segment, or cuts out of order, are refused.
+    #[test]
+    fn a_segmentation_at_a_rule_s_boundaries_is_the_rule_s_schedule() {
+        let subject = crate::iov_test_support::subject_from(
+            &[
+                (0.0, Some(100.0)),
+                (1.0, None),
+                (4.0, None),
+                (24.0, Some(100.0)),
+                (25.0, None),
+                (30.0, None),
+                (48.0, Some(50.0)),
+                (60.0, None),
+            ],
+            1.0,
+        );
+        let rule =
+            build_subject_schedule(&crate::iov_test_support::every_dose_rule(), &subject).unwrap();
+        assert_eq!(rule.group_count(), 3);
+        let cuts: Vec<usize> = (1..subject.events.len())
+            .filter(|&index| rule.record_group[index] != rule.record_group[index - 1])
+            .collect();
+        let segmented = SubjectOccasionSchedule::from_cuts(&subject, &cuts).unwrap();
+        assert_eq!(segmented.record_group, rule.record_group);
+        assert_eq!(segmented.record_occasion, rule.record_occasion);
+        assert_eq!(segmented.group_count(), rule.group_count());
+        for (a, b) in segmented.groups.iter().zip(&rule.groups) {
+            assert_eq!(
+                (a.index, &a.occasions, a.record_count, a.dose_count),
+                (b.index, &b.occasions, b.record_count, b.dose_count)
+            );
+            assert_eq!(a.included_observation_count, b.included_observation_count);
+            assert_eq!(a.informativeness, b.informativeness);
+        }
+        // The first segment has no trigger by definition (the rule's is the first dose's).
+        assert!(segmented.occasions[0].trigger_source_row.is_none());
+        for (a, b) in segmented.occasions.iter().zip(&rule.occasions) {
+            assert_eq!((a.group, a.start_time), (b.group, b.start_time));
+        }
+        for (a, b) in segmented.occasions.iter().zip(&rule.occasions).skip(1) {
+            assert_eq!(a.trigger_source_row, b.trigger_source_row);
+        }
+        // No cut: one segment holding every record.
+        let whole = SubjectOccasionSchedule::from_cuts(&subject, &[]).unwrap();
+        assert_eq!(whole.group_count(), 1);
+        assert!(whole.record_group.iter().all(|&group| group == 0));
+        for bad in [vec![0], vec![subject.events.len()], vec![4, 4], vec![5, 3]] {
+            assert!(
+                SubjectOccasionSchedule::from_cuts(&subject, &bad).is_err(),
+                "{bad:?}"
+            );
+        }
+    }
+
     use super::*;
     use mantra_data::{DoseTagValue, EventRecord};
 

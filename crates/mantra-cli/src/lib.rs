@@ -4936,12 +4936,14 @@ impl Ctx<'_> {
     ) -> Result<model::ExecutableModelPlan> {
         let _phase = self.progress.phase("compile");
         let plan = package.compile().map_err(anyhow::Error::msg)?;
-        if let Some(occasion_block) = plan.occasion_block.as_ref() {
-            engine::occasions::validate_rule_against_declarations(
-                &occasion_block.rule,
-                &population.declarations,
-            )
-            .map_err(anyhow::Error::msg)?;
+        // An inferred block (issue #293) reads no series or tag: it has no rule to check.
+        if let Some(model::OccasionBoundaries::Observed(rule)) = plan
+            .occasion_block
+            .as_ref()
+            .map(|occasion_block| &occasion_block.boundaries)
+        {
+            engine::occasions::validate_rule_against_declarations(rule, &population.declarations)
+                .map_err(anyhow::Error::msg)?;
         }
         self.refuse_unsupported_frem(&plan.model)?;
         let plan =
@@ -6245,7 +6247,12 @@ fn run(
                 let group_dim = plan.group_dimension();
                 let zero_group = vec![0.0; group_dim];
                 if occasion_aware {
-                    let rule = &plan.occasion_block.as_ref().unwrap().rule;
+                    let rule = plan
+                        .occasion_block
+                        .as_ref()
+                        .unwrap()
+                        .observed_rule("mantra simulate")
+                        .map_err(anyhow::Error::msg)?;
                     for subject in &population.subjects {
                         let schedule = engine::occasions::build_subject_schedule(rule, subject)
                             .map_err(anyhow::Error::msg)?;

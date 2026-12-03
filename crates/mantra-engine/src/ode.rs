@@ -6000,7 +6000,10 @@ pub(crate) fn simulate_subject_ode_occasion_aware_watched(
     let block = model.occasion_block.as_ref().ok_or_else(|| {
         MantraError::Validation("an occasion-aware decision round needs an occasion block".into())
     })?;
-    let schedule = crate::occasions::build_subject_schedule(&block.rule, subject)?;
+    let schedule = crate::occasions::build_subject_schedule(
+        block.observed_rule("an occasion-aware decision round")?,
+        subject,
+    )?;
     let periods = match &model.period_block {
         Some(period) => Some(crate::occasions::build_subject_period_schedule(
             &schedule,

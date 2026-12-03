@@ -599,6 +599,7 @@ impl OptimizerKind {
             L::Group => format!("{}[group]", self.name()),
             L::GroupChain => format!("{}[group_chain]", self.name()),
             L::GroupOccasion => format!("{}[group_occasion]", self.name()),
+            L::SegmentedOccasion => format!("{}[segmented_occasion]", self.name()),
         }
     }
 

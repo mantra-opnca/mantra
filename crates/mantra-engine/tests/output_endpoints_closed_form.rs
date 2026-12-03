@@ -304,8 +304,15 @@ fn an_observed_output_runs_under_occasion_level_effects_as_the_native_read_out_d
     let subject = subject(DoseAdministration::Extravascular);
     let latent = [0.1, -0.15, 0.2, 0.3, -0.25];
     let run = |plan: &ExecutableModelPlan| -> Vec<f64> {
-        let schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         simulate_subject_occasion_aware(
             plan,
             &subject,

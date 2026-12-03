@@ -983,6 +983,41 @@ Series and dose-tag declarations live in `mantra.events/v1alpha5` event document
 ([`data-binding.md`](data-binding.md)); `{"op": "covariate", "id": "..."}` reads a per-subject
 value that may resolve against either kind of declaration — see below.
 
+**Inferred occasion processes (issue #293, [`segmented-iov.md`](segmented-iov.md)).** A
+random-effect block may declare `"level": {"inferred_occasion": {...}}`. Its effects are drawn once
+per segment of a subject, and the segments' boundaries are latent. The block is the plan's one
+occasion-level block, observed or inferred, and its effects are read by ordinary `random_effect`
+leaves under the same likelihood-non-reachability rule.
+
+It declares, with nothing defaulted:
+
+- `max_breakpoints`: the bound on a subject's number of boundaries (at least 1);
+- `count_law`:
+  - `{"kind": "fixed", "probabilities": [...]}`: `max_breakpoints + 1` non-negative probabilities
+    of `K = 0..max_breakpoints` summing to one;
+  - `{"kind": "truncated_categorical", "initial": [...]}`: positive probabilities, fitted on the
+    additive-log-ratio chart with `K = 0` as the reference, a fit writing its estimate back;
+- `location_law: {"kind": "uniform_over_admissible_cut_sets"}`;
+- `inadmissible_count: renormalize | error`: what a count of positive mass that has no admissible
+  cut set for a subject does.
+
+Candidate cuts and the admissibility controls are an analysis request
+(`mantra.segmentation-request/v1alpha1`), never part of the package. Compiled, the block is
+`ExecutableModelPlan::occasion_block` with `boundaries: OccasionBoundaries::Inferred`.
+
+The plan's latent structure is `segmented_occasion`. Every path that builds schedules from an
+observed rule refuses it by name (`CompiledOccasionBlock::observed_rule`), as do `mantra fit`
+without a segmentation request and `inspect-occasions`.
+
+Compilation refuses it beside:
+
+- a period-level or group-level block;
+- `iov_lumped`;
+- a `population_mixture`;
+- a `frem` section;
+- model-triggered events;
+- a `hidden_markov_likelihood` endpoint.
+
 **Period-level random effects (issue #81 Stage 2a).** A random-effect block may declare
 `"level": {"period": {...}}`, using the exact same `OccasionRule` shape (`trigger`/`sharing`/
 `before_first_boundary`/`missing_value`) as an occasion-level block, one tier deeper: a period

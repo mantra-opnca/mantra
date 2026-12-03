@@ -1853,7 +1853,7 @@ pub fn simulate_population_occasion_aware_stochastic_replicates(
         .occasion_block
         .as_ref()
         .expect("checked above")
-        .rule;
+        .observed_rule("occasion-aware simulation")?;
     let mut schedules = Vec::with_capacity(ordered_subjects.len());
     for subject in ordered_subjects.iter().copied() {
         schedules.push(crate::occasions::build_subject_schedule(rule, subject)?);
@@ -3243,7 +3243,12 @@ mod tests {
             assert_eq!(report_1.records, report_4.records);
             assert!(!report_1.records.is_empty());
 
-            let rule = &plan.occasion_block.as_ref().unwrap().rule;
+            let rule = &plan
+                .occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap();
             let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
             ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
             for subject in &ordered_subjects {
@@ -3536,7 +3541,12 @@ mod tests {
         ) {
             let plan = period_iov_plan();
             let subject = period_iov_subject("s1");
-            let rule = &plan.occasion_block.as_ref().unwrap().rule;
+            let rule = &plan
+                .occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap();
             let occasion_schedule =
                 crate::occasions::build_subject_schedule(rule, &subject).unwrap();
             assert_eq!(occasion_schedule.group_count(), 2);

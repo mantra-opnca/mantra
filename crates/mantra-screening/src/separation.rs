@@ -114,7 +114,10 @@ pub fn typical_predictions(
 ) -> mantra_types::Result<Vec<Prediction>> {
     match &plan.occasion_block {
         Some(block) => {
-            let schedule = mantra_engine::occasions::build_subject_schedule(&block.rule, subject)?;
+            let schedule = mantra_engine::occasions::build_subject_schedule(
+                block.observed_rule("the screening separation")?,
+                subject,
+            )?;
             let latent =
                 vec![0.0; plan.eta_ids.len() + block.kappa_ids.len() * schedule.groups.len()];
             mantra_engine::occasion_execution::simulate_subject_occasion_aware(

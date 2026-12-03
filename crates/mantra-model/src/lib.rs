@@ -549,7 +549,7 @@ pub struct ResidualEffectBinding {
 
 /// The level at which a random-effect block is drawn (issue #52; `Period` added for issue #81
 /// Stage 2a).
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum RandomEffectLevel {
     /// One draw per subject (inter-individual variability).
@@ -581,6 +581,15 @@ pub enum RandomEffectLevel {
     /// `CarryOverCheck` cannot see it either (`lookahead` widens only the kappa window) — see
     /// `validation/nested_random_effects/README.md`'s stage table for the full phase history.
     Period(OccasionRule),
+    /// One draw per segment of an **inferred** occasion process (issue #293,
+    /// `docs/segmented-iov.md`): within a subject the block's effects are piecewise constant,
+    /// switching at up to `max_breakpoints` boundaries that are not observed. The boundaries are
+    /// latent and integrated out under the declared count and location laws; candidate positions
+    /// and admissibility controls are an analysis request (`mantra.segmentation-request/
+    /// v1alpha1`), never part of the model. Distinct from `Occasion`, whose boundaries an event
+    /// rule observes. Compiles to the plan's occasion block with inferred boundaries; every path
+    /// that builds schedules from an observed rule refuses it by name.
+    InferredOccasion(InferredOccasionProcess),
     /// One draw per distinct resolved value of `covariate`, shared by every subject that resolves
     /// to it (issue #81 axis 1) -- a random effect *above* subject rather than below it, e.g. one
     /// draw per site or study in a meta-analysis. `covariate` must name a declared, time-invariant
@@ -610,6 +619,12 @@ impl RandomEffectLevel {
 
     pub fn is_period(&self) -> bool {
         matches!(self, Self::Period(_))
+    }
+
+    /// Whether the block is drawn per occasion: an observed occasion rule or an inferred
+    /// occasion process (issue #293). Either is the plan's one occasion-level block.
+    pub fn is_occasion_tier(&self) -> bool {
+        matches!(self, Self::Occasion(_) | Self::InferredOccasion(_))
     }
 
     pub fn is_group(&self) -> bool {
@@ -691,6 +706,111 @@ pub enum OccasionMissingValue {
     Reject,
     /// A declared missing state is a distinct key value, never equal to any level.
     AsLevel,
+}
+
+/// An inferred occasion process (issue #293, `docs/segmented-iov.md` section 2): the bound on the
+/// number of boundaries and the declared laws of their number and positions. Nothing here is
+/// defaulted.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct InferredOccasionProcess {
+    /// The largest number of boundaries a subject may have: a bound, not a complexity penalty.
+    pub max_breakpoints: u32,
+    pub count_law: SegmentCountLaw,
+    pub location_law: SegmentLocationLaw,
+    /// What a count of positive declared mass that has no admissible cut set for a subject does
+    /// (`docs/segmented-iov.md` section 3).
+    pub inadmissible_count: InadmissibleCount,
+}
+
+/// The law of a subject's number of boundaries `K = 0..max_breakpoints`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum SegmentCountLaw {
+    /// Fixed probabilities of `K = 0, 1, ..., max_breakpoints`, summing to one.
+    Fixed { probabilities: Vec<f64> },
+    /// A truncated categorical law over `K = 0..max_breakpoints`, fitted on the additive-log-ratio
+    /// simplex chart with `K = 0` as the reference; `initial` holds its current probabilities
+    /// (all positive, summing to one), and a fit writes its estimate back here.
+    TruncatedCategorical { initial: Vec<f64> },
+}
+
+impl SegmentCountLaw {
+    /// The probabilities of `K = 0..max_breakpoints` the law holds now.
+    pub fn probabilities(&self) -> &[f64] {
+        match self {
+            Self::Fixed { probabilities } => probabilities,
+            Self::TruncatedCategorical { initial } => initial,
+        }
+    }
+
+    /// Whether the law's probabilities are population parameters a fit estimates.
+    pub fn is_fitted(&self) -> bool {
+        matches!(self, Self::TruncatedCategorical { .. })
+    }
+}
+
+/// The law of the boundaries' positions given their number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum SegmentLocationLaw {
+    /// Every admissible cut set with `K` cuts equally likely given `K`.
+    UniformOverAdmissibleCutSets,
+}
+
+/// What a count of positive declared mass with no admissible cut set does for a subject.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum InadmissibleCount {
+    /// The count law is conditioned on the counts that have an admissible cut set: the effective
+    /// prior of `K` then depends on the subject's design.
+    Renormalize,
+    /// Such a subject is refused, naming the subject and the count.
+    Error,
+}
+
+impl InferredOccasionProcess {
+    /// The process's own consistency: at least one boundary, `max_breakpoints + 1` count
+    /// probabilities that are finite, non-negative (positive for a fitted law, whose chart has no
+    /// boundary) and sum to one within `1e-12`.
+    pub fn validate(&self) -> Result<()> {
+        if self.max_breakpoints == 0 {
+            return Err(MantraError::Validation(
+                "an inferred occasion process needs max_breakpoints of at least 1".into(),
+            ));
+        }
+        let probabilities = self.count_law.probabilities();
+        let expected = self.max_breakpoints as usize + 1;
+        if probabilities.len() != expected {
+            return Err(MantraError::Validation(format!(
+                "an inferred occasion process with max_breakpoints {} needs {expected} count \
+                 probabilities (K = 0..{}), got {}",
+                self.max_breakpoints,
+                self.max_breakpoints,
+                probabilities.len()
+            )));
+        }
+        let fitted = self.count_law.is_fitted();
+        for (k, &p) in probabilities.iter().enumerate() {
+            if !p.is_finite() || p < 0.0 || (fitted && p <= 0.0) {
+                return Err(MantraError::Validation(format!(
+                    "the count probability of K = {k} is {p}; it must be finite and {}",
+                    if fitted {
+                        "positive (a fitted law's chart has no boundary)"
+                    } else {
+                        "non-negative"
+                    }
+                )));
+            }
+        }
+        let total: f64 = probabilities.iter().sum();
+        if (total - 1.0).abs() > 1e-12 {
+            return Err(MantraError::Validation(format!(
+                "the count probabilities sum to {total}, not one"
+            )));
+        }
+        Ok(())
+    }
 }
 
 impl OccasionRule {
@@ -5510,7 +5630,41 @@ impl Default for JointJetSeeding<'_> {
 pub struct CompiledOccasionBlock {
     pub kappa_ids: Vec<SemanticId>,
     pub pi: Vec<Vec<f64>>,
-    pub rule: OccasionRule,
+    /// Where its occasions begin: an observed rule, or an inferred process (issue #293).
+    pub boundaries: OccasionBoundaries,
+}
+
+/// How an occasion block's boundaries are known (issue #293).
+#[derive(Debug, Clone, PartialEq)]
+pub enum OccasionBoundaries {
+    /// Read from the events by a rule.
+    Observed(OccasionRule),
+    /// Latent, integrated out under the declared process.
+    Inferred(InferredOccasionProcess),
+}
+
+impl CompiledOccasionBlock {
+    /// The rule that builds a subject's schedule; an inferred block has none and is refused by
+    /// name, naming `entry_point`, since its schedules are segmentations an analysis request
+    /// enumerates (issue #293).
+    pub fn observed_rule(&self, entry_point: &str) -> Result<&OccasionRule> {
+        match &self.boundaries {
+            OccasionBoundaries::Observed(rule) => Ok(rule),
+            OccasionBoundaries::Inferred(_) => Err(MantraError::Unsupported(format!(
+                "{entry_point} builds occasion schedules from an observed rule; this plan's \
+                 occasion boundaries are inferred (an inferred_occasion block, issue #293), which \
+                 only the segmented analysis reads (`--segmentation-request`)"
+            ))),
+        }
+    }
+
+    /// The inferred process, where the boundaries are inferred.
+    pub fn inferred(&self) -> Option<&InferredOccasionProcess> {
+        match &self.boundaries {
+            OccasionBoundaries::Observed(_) => None,
+            OccasionBoundaries::Inferred(process) => Some(process),
+        }
+    }
 }
 
 /// The compiled period-level random-effect block (issue #81 Stage 2a): the occasion-level
@@ -7650,7 +7804,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
 
     /// Replaces the occasion-level random-effect block's Π covariance with `matrix` and
     /// recompiles, mirroring `with_omega` exactly (issue #52 Stage 2). Errs if the model has no
-    /// occasion-level block. Matches specifically on `RandomEffectLevel::Occasion(_)` (not "any
+    /// occasion-level block. Matches the occasion tier (an observed or inferred occasion block, not "any
     /// non-subject block") so a model that also carries a period-level block (issue #81 Stage 2a)
     /// is never ambiguous about which block this mutates.
     pub fn with_pi(&self, matrix: &[Vec<f64>]) -> Result<Self> {
@@ -7664,7 +7818,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         let occasion = model
             .random_effects
             .iter_mut()
-            .find(|block| matches!(block.level, RandomEffectLevel::Occasion(_)))
+            .find(|block| block.level.is_occasion_tier())
             .ok_or_else(|| MantraError::Validation("model has no occasion-level block".into()))?;
         occasion.covariance = matrix.iter().map(|row| row.to_vec()).collect();
         occasion.covariance_cholesky = None;
@@ -7846,7 +8000,7 @@ block"
         self.with_block_factor(
             self.kappa_dimension(),
             "pi",
-            |block| matches!(block.level, RandomEffectLevel::Occasion(_)),
+            |block| block.level.is_occasion_tier(),
             lower,
             covariance,
         )
@@ -17800,7 +17954,7 @@ impl ScientificModel {
         let mut occasion_blocks = self
             .random_effects
             .iter()
-            .filter(|block| matches!(block.level, RandomEffectLevel::Occasion(_)));
+            .filter(|block| block.level.is_occasion_tier());
         let Some(block) = occasion_blocks.next() else {
             if self
                 .random_effects
@@ -17816,13 +17970,22 @@ impl ScientificModel {
         };
         if occasion_blocks.next().is_some() {
             return Err(MantraError::Unsupported(
-                "at most one occasion-level random-effect block is supported".into(),
+                "at most one occasion-level random-effect block (observed or inferred) is \
+                 supported"
+                    .into(),
             ));
         }
-        let RandomEffectLevel::Occasion(rule) = &block.level else {
-            unreachable!("filtered to occasion-level blocks");
-        };
-        self.validate_nonsubject_block(block, rule, "occasion")?;
+        match &block.level {
+            RandomEffectLevel::Occasion(rule) => {
+                self.validate_nonsubject_block(block, rule, "occasion")?;
+            }
+            RandomEffectLevel::InferredOccasion(process) => {
+                process.validate()?;
+                self.validate_block_effects_reachability(block, "inferred occasion")?;
+                self.validate_inferred_occasion_exclusions()?;
+            }
+            _ => unreachable!("filtered to occasion-level blocks"),
+        }
         Ok(Some(block))
     }
 
@@ -18039,6 +18202,51 @@ impl ScientificModel {
     /// #52, #81): rule validity, non-empty effects, covariance shape, and that no likelihood
     /// expression (directly or through an individual parameter) reaches one of its effects — such
     /// effects vary within a subject's record and have no defined single value there.
+    /// What an inferred occasion process is refused beside (issue #293, `docs/segmented-iov.md`
+    /// section 2), by name: each would need the segmented objective to carry it.
+    fn validate_inferred_occasion_exclusions(&self) -> Result<()> {
+        let refuse = |what: &str| {
+            Err(MantraError::Unsupported(format!(
+                "an inferred_occasion block is not supported beside {what} (issue #293)"
+            )))
+        };
+        if self
+            .random_effects
+            .iter()
+            .any(|block| block.level.is_period())
+        {
+            return refuse("a period-level block");
+        }
+        if self
+            .random_effects
+            .iter()
+            .any(|block| block.level.is_group())
+        {
+            return refuse("a group-level block");
+        }
+        if !self.iov_lumped.is_empty() {
+            return refuse("iov_lumped");
+        }
+        if self.population_mixture.is_some() {
+            return refuse("a population_mixture");
+        }
+        if self.frem.is_some() {
+            return refuse("a frem section");
+        }
+        if !self.model_events.is_empty() {
+            return refuse("model-triggered events");
+        }
+        if self.endpoints.iter().any(|endpoint| {
+            matches!(
+                endpoint.likelihood,
+                ObservationLikelihood::HiddenMarkovLikelihood { .. }
+            )
+        }) {
+            return refuse("a hidden_markov_likelihood endpoint");
+        }
+        Ok(())
+    }
+
     fn validate_nonsubject_block(
         &self,
         block: &RandomEffectBlock,
@@ -20371,13 +20579,17 @@ greater_than with lower >= 0 or bounded with lower >= 0",
             .map(|parameter| (parameter.id.clone(), parameter.expression.clone()))
             .collect();
         let occasion_block = occasion.map(|occasion_block| {
-            let RandomEffectLevel::Occasion(rule) = &occasion_block.level else {
-                unreachable!("occasion_block() returns only occasion-level blocks")
+            let boundaries = match &occasion_block.level {
+                RandomEffectLevel::Occasion(rule) => OccasionBoundaries::Observed(rule.clone()),
+                RandomEffectLevel::InferredOccasion(process) => {
+                    OccasionBoundaries::Inferred(process.clone())
+                }
+                _ => unreachable!("occasion_block() returns only occasion-level blocks"),
             };
             CompiledOccasionBlock {
                 kappa_ids: occasion_block.effects.clone(),
                 pi: occasion_block.covariance.clone(),
-                rule: rule.clone(),
+                boundaries,
             }
         });
         let period_block = period.map(|period_block| {

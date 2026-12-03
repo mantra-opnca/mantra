@@ -309,8 +309,15 @@ fn single_level_derivatives_match_finite_differences_of_the_closed_form() {
 fn occasion_level_bioavailability_reads_each_period_s_covariate() {
     for series_after_dose in [false, true] {
         let (plan, subject) = bound(true, series_after_dose);
-        let schedule =
-            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let schedule = build_subject_schedule(
+            plan.occasion_block
+                .as_ref()
+                .unwrap()
+                .observed_rule("test")
+                .unwrap(),
+            &subject,
+        )
+        .unwrap();
         let values: Vec<f64> = simulate_subject_occasion_aware(
             &plan,
             &subject,

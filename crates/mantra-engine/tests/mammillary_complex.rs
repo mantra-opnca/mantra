@@ -729,7 +729,12 @@ fn under_occasions_a_transit_history_is_refused_and_the_rest_carries() {
     let individual_occasion = plan_of(&with_occasion_kappa_on_clearance(individual.clone()));
     let individual_subject = design(&[oral(0.0, 100.0), oral(12.0, 80.0), oral(24.0, 60.0)]);
     let individual_schedule = mantra_engine::occasions::build_subject_schedule(
-        &individual_occasion.occasion_block.as_ref().unwrap().rule,
+        individual_occasion
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
         &individual_subject,
     )
     .unwrap();
@@ -761,7 +766,12 @@ fn under_occasions_a_transit_history_is_refused_and_the_rest_carries() {
     // and the absorbing submodel shares are all in flight across boundaries.
     let subject = design(&[oral(0.0, 100.0), oral(12.0, 80.0), oral(24.0, 60.0)]);
     let schedule = mantra_engine::occasions::build_subject_schedule(
-        &occasion.occasion_block.as_ref().unwrap().rule,
+        occasion
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
         &subject,
     )
     .unwrap();
@@ -937,7 +947,11 @@ fn a_zero_order_depot_infusion_stops_what_it_started_across_an_occasion_switch()
     let population = mantra_data::compile_event_document(&document.document).unwrap();
     let subject = &population.subjects[0];
     let schedule = mantra_engine::occasions::build_subject_schedule(
-        &plan.occasion_block.as_ref().unwrap().rule,
+        plan.occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap(),
         subject,
     )
     .unwrap();

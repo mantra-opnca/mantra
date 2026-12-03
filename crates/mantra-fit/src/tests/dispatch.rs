@@ -705,7 +705,7 @@ fn every_listed_optimizer_runs_its_structures_fitter_bit_for_bit_at_any_thread_c
                 )
                 .unwrap()
                 .into(),
-                LatentStructure::SingleLevel => unreachable!(),
+                LatentStructure::SingleLevel | LatentStructure::SegmentedOccasion => unreachable!(),
             };
             assert!(
                 any.optimizer()
@@ -962,6 +962,12 @@ fn a_fit_result_is_tagged_by_its_structure_and_an_untagged_one_is_single_level()
 #[test]
 fn an_uncertainty_request_is_read_for_each_structure() {
     for structure in LatentStructure::ALL {
+        if structure == LatentStructure::SegmentedOccasion {
+            // Issue #293: its uncertainty is its objective's observed Hessian, refused by name here.
+            let error = AnyUncertaintyRequest::parse(structure, None, None, false).unwrap_err();
+            assert!(error.to_string().contains("issue #293"), "{error}");
+            continue;
+        }
         let plain = AnyUncertaintyRequest::parse(structure, None, None, false).unwrap();
         assert_eq!(plain.latent_structure(), structure);
         let json: serde_json::Value = serde_json::from_slice(&plain.to_pretty().unwrap()).unwrap();

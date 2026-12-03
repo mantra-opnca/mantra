@@ -134,6 +134,14 @@ impl AnyFitConfig {
         settings: &LatentStructureSettings,
     ) -> Result<Self> {
         let structure = mantra_engine::latent_structure(plan, "mantra fit")?;
+        if structure == LatentStructure::SegmentedOccasion {
+            return Err(MantraError::Unsupported(
+                "this plan's occasion boundaries are inferred (an inferred_occasion block): it is \
+                 fitted by the SegmentedIovMixtureLaplace objective, which needs a segmentation \
+                 request (`--segmentation-request`, issue #293, docs/segmented-iov.md)"
+                    .into(),
+            ));
+        }
         crate::model_events_support::check_model_events_fit(optimizer, plan, structure, config)?;
         if structure == LatentStructure::SingleLevel {
             if !settings.is_default() {
@@ -191,6 +199,7 @@ impl AnyFitConfig {
         }
         Ok(match structure {
             LatentStructure::SingleLevel => unreachable!("handled above"),
+            LatentStructure::SegmentedOccasion => unreachable!("refused above"),
             LatentStructure::Occasion => Self::Occasion {
                 optimizer,
                 config: OccasionFitConfig {
@@ -677,6 +686,12 @@ impl AnyFitResult {
             Some(LatentStructure::Occasion) => Self::Occasion(Box::new(
                 serde_json::from_slice(bytes).map_err(|e| parse("an occasion-level fit", e))?,
             )),
+            Some(LatentStructure::SegmentedOccasion) => {
+                return Err(MantraError::Unsupported(
+                    "a segmented occasion-level fit (issue #293) has no result this build reads"
+                        .into(),
+                ))
+            }
             Some(LatentStructure::Group) => Self::Group(Box::new(
                 serde_json::from_slice(bytes).map_err(|e| parse("a group-level fit", e))?,
             )),
@@ -903,6 +918,13 @@ impl AnyUncertaintyRequest {
             LatentStructure::Group => Self::Group(read(document)?),
             LatentStructure::GroupChain => Self::GroupChain(read(document)?),
             LatentStructure::GroupOccasion => Self::GroupOccasion(read(document)?),
+            LatentStructure::SegmentedOccasion => {
+                return Err(MantraError::Unsupported(
+                    "the uncertainty of a segmented occasion-level fit (issue #293) is its \
+                     objective's observed Hessian, not an uncertainty request"
+                        .into(),
+                ))
+            }
         };
         each_request!(&mut request, r => {
             if let Some(count) = draw_count {

@@ -406,9 +406,10 @@ fn add_occasion_effect(
     let mut existing_level = None;
     typed::with_package(document, |package| {
         let blocks = &package.scientific_model.random_effects;
-        if let Some(other) = blocks.iter().find(|b| {
-            b.id.0 != block && matches!(b.level, mantra_model::RandomEffectLevel::Occasion(_))
-        }) {
+        if let Some(other) = blocks
+            .iter()
+            .find(|b| b.id.0 != block && b.level.is_occasion_tier())
+        {
             return Err(format!(
                 "the model already declares the occasion-level block `{}`; add `{effect}` to it",
                 other.id.0
