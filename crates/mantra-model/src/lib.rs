@@ -730,8 +730,10 @@ pub enum SegmentCountLaw {
     /// Fixed probabilities of `K = 0, 1, ..., max_breakpoints`, summing to one.
     Fixed { probabilities: Vec<f64> },
     /// A truncated categorical law over `K = 0..max_breakpoints`, fitted on the additive-log-ratio
-    /// simplex chart with `K = max_breakpoints` as the reference; `initial` holds its current probabilities
-    /// (all positive, summing to one), and a fit writes its estimate back here.
+    /// chart of the counts of positive probability, the last of them the reference; `initial`
+    /// holds its current probabilities (non-negative, summing to one), and a fit writes its
+    /// estimate back here. A zero is a count held on a face of the simplex: a fit's estimate puts it
+    /// there where the minimum does, and a fit started from it may put mass back (issue #293).
     TruncatedCategorical { initial: Vec<f64> },
 }
 
@@ -771,8 +773,7 @@ pub enum InadmissibleCount {
 
 impl InferredOccasionProcess {
     /// The process's own consistency: at least one boundary, `max_breakpoints + 1` count
-    /// probabilities that are finite, non-negative (positive for a fitted law, whose chart has no
-    /// boundary) and sum to one within `1e-12`.
+    /// probabilities that are finite, non-negative and sum to one within `1e-12`.
     pub fn validate(&self) -> Result<()> {
         if self.max_breakpoints == 0 {
             return Err(MantraError::Validation(
@@ -790,16 +791,10 @@ impl InferredOccasionProcess {
                 probabilities.len()
             )));
         }
-        let fitted = self.count_law.is_fitted();
         for (k, &p) in probabilities.iter().enumerate() {
-            if !p.is_finite() || p < 0.0 || (fitted && p <= 0.0) {
+            if !p.is_finite() || p < 0.0 {
                 return Err(MantraError::Validation(format!(
-                    "the count probability of K = {k} is {p}; it must be finite and {}",
-                    if fitted {
-                        "positive (a fitted law's chart has no boundary)"
-                    } else {
-                        "non-negative"
-                    }
+                    "the count probability of K = {k} is {p}; it must be finite and non-negative"
                 )));
             }
         }

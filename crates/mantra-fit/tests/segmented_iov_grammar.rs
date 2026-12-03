@@ -85,17 +85,22 @@ fn an_inferred_occasion_process_is_validated() {
         (
             level(
                 1,
-                json!({"kind": "truncated_categorical", "initial": [1.0, 0.0]}),
+                json!({"kind": "truncated_categorical", "initial": [1.2, -0.2]}),
             ),
-            "positive",
+            "non-negative",
         ),
     ] {
         let error = error_of(&package);
         assert!(error.contains(expected), "{expected}: {error}");
     }
-    // A fixed law may put zero mass on a count; the location law and the inadmissible-count rule
-    // are required.
+    // A law may put zero mass on a count, a fitted one too (its estimate on a face of the
+    // simplex); the location law and the inadmissible-count rule are required.
     compile(&level(1, fixed(json!([1.0, 0.0])))).unwrap();
+    compile(&level(
+        1,
+        json!({"kind": "truncated_categorical", "initial": [1.0, 0.0]}),
+    ))
+    .unwrap();
     let mut missing = package();
     let blocks = missing["scientific_model"]["random_effects"]
         .as_array_mut()

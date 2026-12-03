@@ -115,7 +115,9 @@ event rule and keeps that meaning):
 - `count_law` is required. It is either:
   - `fixed`: `Kmax + 1` probabilities summing to one;
   - `truncated_categorical`: an `initial` probability vector, then fitted on the additive-log-ratio
-    simplex chart (the population mixture's), with `K = max_breakpoints` as the reference.
+    simplex chart (the population mixture's) of the counts of positive probability, the last of
+    them the reference. A zero holds a count on a face of the simplex (see "The count law on a
+    face" below).
 
   No uniform, AIC, BIC or per-break default exists.
 - `location_law` is required. Its one kind in the first stage is
@@ -235,6 +237,40 @@ dimension-specific Laplace approximations, and it is never called `LaplaceContin
 lexicographically) and folded in that order inside each subject's task. Subjects are mapped through
 `mantra_exec` and reduced by the policy's `Accumulator`. Thread and lane counts change no bit in
 `strict` mode.
+
+**The count law on a face.** A fitted count law's minimum can put zero mass on a count: a
+`Kmax` above what the data support, or a truth with no change. The additive-log-ratio chart has no
+point there. A fit in it moves the probability towards zero for its whole budget and ends
+unconverged; this happened to 67 of 100 base-scenario fits at `Kmax = 3` in
+`validation/segmented_iov` before the rule below.
+
+At fixed `theta` the law only reweights each subject's per-count terms
+`m_iK = ln[(1/N_iK) sum_{|S| = K} exp(-nll_S)]`:
+
+```text
+f(p) = sum_i [ -ln sum_K p_K exp(m_iK) + ln sum_{K in A_i} p_K ]
+```
+
+This is convex in `p` under `inadmissible_count: error`. The fitter (`mantra-fit`'s
+`segmented_count_face.rs`) handles the face in five steps:
+
+1. **Find the law's minimum at each accepted point.** At every accepted point it finds that
+   minimum over the current support by its support: Newton's method in each subset's own chart.
+   It keeps the smallest value whose interior minimum converged and whose KKT condition holds:
+   `df/dp_j >= 0` for every count it leaves at zero.
+2. **Switch to the face.** Where that minimum drops a count, the episode ends
+   (`support_changed`). The next episode continues from that minimum in the chart of the face, with
+   the dropped count's probability held at zero. Episodes share the one iteration budget.
+3. **Check the held counts at convergence.** At a converged point on a face, every held count's
+   segmentations are evaluated once; the Laplace terms do not depend on the law. Each held count's
+   KKT derivative is recorded. A negative one, beyond rounding (`1e-8` per subject), puts the
+   count back. A support visited twice ends the fit unconverged, by name.
+4. **Name the face in the result.** The result's `count_law_face` lists the support, every held
+   count's derivative and the episodes. A boundary diagnostic says that the estimate, its report
+   and its uncertainty are conditional on the face. The uncertainty report's coordinates are the
+   support's log ratios.
+5. **Write the face into the model.** The fitted model writes the zero into
+   `truncated_categorical.initial`, which accepts it.
 
 ## 6. The profile analysis `SegmentedIovProfileMap`
 

@@ -995,8 +995,11 @@ It declares, with nothing defaulted:
 - `count_law`:
   - `{"kind": "fixed", "probabilities": [...]}`: `max_breakpoints + 1` non-negative probabilities
     of `K = 0..max_breakpoints` summing to one;
-  - `{"kind": "truncated_categorical", "initial": [...]}`: positive probabilities, fitted on the
-    additive-log-ratio chart with `K = max_breakpoints` as the reference (the population mixture's chart), a fit writing its estimate back;
+  - `{"kind": "truncated_categorical", "initial": [...]}`: non-negative probabilities, fitted on
+    the additive-log-ratio chart of the counts of positive probability, the last of them the
+    reference (the population mixture's chart), a fit writing its estimate back; a zero holds a
+    count on a face of the simplex, where a fit's estimate puts it when the minimum does
+    (`docs/segmented-iov.md`);
 - `location_law: {"kind": "uniform_over_admissible_cut_sets"}`;
 - `inadmissible_count: renormalize | error`: what a count of positive mass that has no admissible
   cut set for a subject does.

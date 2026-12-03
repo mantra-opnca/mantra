@@ -74,6 +74,7 @@ mod run_context;
 pub mod saem;
 pub use run_context::validate_population_size;
 pub mod saddle_audit;
+mod segmented_count_face;
 pub mod segmented_fit;
 mod simulate_occasion_uncertainty;
 mod simulate_uncertainty;

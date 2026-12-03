@@ -16,6 +16,10 @@ use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
 use serde_json::json;
 
 fn plan(law: serde_json::Value) -> ExecutableModelPlan {
+    plan_with(1, law)
+}
+
+fn plan_with(max_breakpoints: u32, law: serde_json::Value) -> ExecutableModelPlan {
     let package = json!({
         "schema_version": "mantra.model-package/v1alpha5",
         "scientific_model": {
@@ -28,7 +32,7 @@ fn plan(law: serde_json::Value) -> ExecutableModelPlan {
             "random_effects": [
                 {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.05]]},
                 {"id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[0.1]], "level": {"inferred_occasion": {
-                    "max_breakpoints": 1,
+                    "max_breakpoints": max_breakpoints,
                     "count_law": law,
                     "location_law": {"kind": "uniform_over_admissible_cut_sets"},
                     "inadmissible_count": "error"
@@ -308,4 +312,112 @@ fn what_the_segmented_fit_does_not_read_is_refused() {
         .unwrap_err()
         .to_string();
     assert!(error.contains("inferred_occasion block"), "{error}");
+}
+
+/// Twelve subjects, IV doses at 0, 24, 48 and 72 h, three samples after each. Half change
+/// clearance once, at the dose at 48 h; none changes twice or three times. The subjects differ by
+/// more than a change moves one (a between-subject variance near 0.2 against a change of 0.4), so
+/// `Omega` is not on its own boundary.
+fn population_with_at_most_one_change() -> SegmentedPopulation {
+    let mut records = Vec::new();
+    let eta = [
+        -0.6, 0.3, 0.75, -0.3, 0.0, 0.45, -0.75, 0.15, 0.6, -0.15, 0.36, -0.45,
+    ];
+    let noise = [0.04, -0.03, 0.02, -0.05, 0.03, -0.01, 0.02, -0.04, 0.01];
+    let mut n = 0;
+    for (subject, &e) in eta.iter().enumerate() {
+        let id = mantra_types::SubjectId(format!("s{subject:02}"));
+        let mut push = |time: f64, event: EventKind| {
+            records.push(EventRecord {
+                nominal_time: None,
+                endpoint: None,
+                subject: id.clone(),
+                time,
+                order: None,
+                source_row: records.len(),
+                event,
+            });
+        };
+        let mut amount = 0.0_f64;
+        let mut last = 0.0;
+        let mut rate = 0.0;
+        for dose in [0.0, 24.0, 48.0, 72.0] {
+            amount *= mantra_types::math::exp(-(dose - last) * rate);
+            let shift = if subject % 2 == 0 && dose >= 48.0 {
+                0.4
+            } else {
+                0.0
+            };
+            rate = 4.0 * mantra_types::math::exp(e + shift) / 20.0;
+            push(
+                dose,
+                EventKind::Dose {
+                    administration: DoseAdministration::Iv,
+                    amount: Some(100.0),
+                    rate: None,
+                    duration: None,
+                    lag: None,
+                    bioavailability: None,
+                    tags: Default::default(),
+                },
+            );
+            amount += 100.0;
+            last = dose;
+            for dt in [1.0, 6.0, 20.0] {
+                let value =
+                    amount / 20.0 * mantra_types::math::exp(-rate * dt) + noise[n % noise.len()];
+                n += 1;
+                push(dose + dt, EventKind::Observation { value });
+            }
+        }
+    }
+    compile_events(&records).unwrap()
+}
+
+/// A count the data do not support takes no mass: the fitted law converges on the face of its
+/// simplex that holds it at zero, with a non-negative KKT derivative, where the additive-log-ratio
+/// chart alone moved the probability towards zero for the whole budget.
+#[test]
+fn a_fitted_count_law_converges_on_a_face_with_its_kkt_condition() {
+    let initial = plan_with(
+        3,
+        json!({"kind": "truncated_categorical", "initial": [0.25, 0.25, 0.25, 0.25]}),
+    );
+    let population = population_with_at_most_one_change();
+    let config = SegmentedFitConfig {
+        fit: FitConfig {
+            max_iterations: 200,
+            gradient_tolerance: 1e-6,
+            ..FitConfig::default()
+        },
+        request: request(SegmentationAnalysis::Mixture),
+    };
+    let fit = fit_segmented(&initial, &population, &policy(), &config).unwrap();
+    assert!(fit.converged, "{:?}", fit.boundary_diagnostics);
+    let face = fit.count_law_face.as_ref().expect("the law reached a face");
+    assert_eq!(face.kkt, "satisfied");
+    assert!(!face.held_at_zero.is_empty());
+    for held in &face.held_at_zero {
+        assert!(
+            held.kkt_derivative.unwrap() >= 0.0,
+            "K = {} would lower the objective: {face:?}",
+            held.count
+        );
+    }
+    assert!(face.episodes.len() >= 2, "{face:?}");
+    assert_eq!(face.episodes[0].stop, "support_changed");
+    // The fitted model holds the zero, and the diagnostic names the face.
+    let law = &fit.model.random_effects[1].level;
+    let text = serde_json::to_string(law).unwrap();
+    assert!(text.contains("0.0"), "{text}");
+    assert!(fit
+        .boundary_diagnostics
+        .iter()
+        .any(|d| d.contains("on a face of its simplex")));
+    // The posterior over a held count is zero for every subject.
+    for subject in &fit.report.subjects {
+        for held in &face.held_at_zero {
+            assert_eq!(subject.posterior_by_count[held.count], 0.0);
+        }
+    }
 }

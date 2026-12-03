@@ -70,6 +70,12 @@ pub(crate) trait TrustRegionProblem {
     fn objective_noise_floor(&self) -> f64 {
         0.0
     }
+    /// Whether the point just accepted asks for the fit to continue over other coordinates (the
+    /// segmented fit's count law on a face of its simplex, issue #293): the loop then ends with
+    /// [`crate::episode::EpisodeStop::SupportChanged`] and the caller starts the next episode.
+    fn support_changed(&self) -> bool {
+        false
+    }
 }
 
 /// The metric a structured fit's problem carries (issue #314): the expected information its
@@ -400,6 +406,11 @@ pub(crate) fn run_trust_region_for<P: TrustRegionProblem>(
             converged = true;
             stopped_at_noise_floor = true;
             stop = EpisodeStop::NoiseFloor;
+            break;
+        }
+        if step_accepted && problem.support_changed() {
+            converged = false;
+            stop = EpisodeStop::SupportChanged;
             break;
         }
         if grad_norm < config.gradient_tolerance {

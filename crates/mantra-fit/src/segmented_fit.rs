@@ -17,6 +17,15 @@
 //! It stops when a selection repeats the last, at a cycle, or at the declared round budget. Its
 //! result is tagged `selected_at_estimate`, and no reader takes an uncertainty from it.
 //!
+//! A fitted count law whose minimum puts zero mass on a count lies on a face of its simplex, where
+//! the additive-log-ratio chart has no point. At every accepted point the fit solves the count
+//! law's own subproblem at that `theta` exactly (`crate::segmented_count_face`); where its minimum
+//! drops a count, the episode ends (`support_changed`) and the next continues in the chart of the
+//! face, the dropped count's probability held at zero. At a converged point on a face each dropped
+//! count's segmentations are evaluated once and its KKT derivative is recorded: a negative one puts
+//! the count back. The result names the face (`count_law_face`), and its uncertainty is conditional
+//! on it.
+//!
 //! A segmentation's modes start from that segmentation's modes at the last accepted point
 //! (`SegmentationModeCache`), never evicted: the fit depends on its history of accepted points, as
 //! any warm-started search does, and never on threads.
@@ -39,7 +48,12 @@ use mantra_model::{ExecutableModelPlan, RuntimePolicy, ScientificModel};
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::trust_region::{identity_metric, model_hessian, run_trust_region, TrustRegionProblem};
+use crate::segmented_count_face::{
+    count_law_minimum, count_terms, kkt_derivatives, kkt_tolerance, CountLawMinimum,
+};
+use crate::trust_region::{
+    identity_metric, model_hessian, run_trust_region, run_trust_region_for, TrustRegionProblem,
+};
 use crate::{FitConfig, FitIteration};
 
 /// A segmented fit's configuration: the fit's rules and the segmentation request.
@@ -100,6 +114,41 @@ pub struct SegmentedFitResult {
     pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub global_search: Option<Box<crate::global_search::GlobalSearchReport>>,
+    /// The fitted count law on a face of its simplex: the counts held at zero with their KKT
+    /// derivatives, and the episodes over each support. Absent where the law kept every count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count_law_face: Option<CountLawFace>,
+}
+
+/// A fitted count law on a face of its simplex (issue #293): the estimate, its report and its
+/// uncertainty are conditional on the face.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CountLawFace {
+    /// The counts of positive probability at the estimate.
+    pub support: Vec<usize>,
+    /// The counts held at zero.
+    pub held_at_zero: Vec<FaceCount>,
+    /// `satisfied`, or why the KKT condition was not checked.
+    pub kkt: String,
+    /// Each episode's support, iterations, objective and stop, in order.
+    pub episodes: Vec<SupportEpisode>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FaceCount {
+    pub count: usize,
+    /// The derivative of the objective in this count's probability at the estimate: moving mass
+    /// to the count raises the objective where it is positive. `None` where it was not checked.
+    pub kkt_derivative: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SupportEpisode {
+    pub support: Vec<usize>,
+    pub iterations: usize,
+    pub objective: f64,
+    /// The episode's stop (`support_changed`, `gradient`, `budget`, ...).
+    pub stop: String,
 }
 
 /// The schema identifier of a segmented fit's uncertainty report.
@@ -185,19 +234,7 @@ fn fit_in_region(
     }
     let fit = &config.fit;
     match config.request.analysis {
-        SegmentationAnalysis::Mixture => {
-            let mut problem = SegmentedProblem::start(initial, population, policy, config, None)?;
-            let outcome = run_trust_region(&mut problem, fit)?;
-            finish(
-                problem,
-                population,
-                policy,
-                config,
-                outcome.converged,
-                outcome.stopped_at_noise_floor,
-                None,
-            )
-        }
+        SegmentationAnalysis::Mixture => fit_mixture(initial, population, policy, config),
         SegmentationAnalysis::ProfileMap { max_rounds } => {
             let mut plan = initial.clone();
             let mut selection = select(&plan, population, policy, &config.request)?;
@@ -257,6 +294,150 @@ fn fit_in_region(
                 }),
             )
         }
+    }
+}
+
+/// The mixture fit, in episodes over the count law's support (see the module documentation).
+fn fit_mixture(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &SegmentedFitConfig,
+) -> Result<SegmentedFitResult> {
+    let fit = &config.fit;
+    let mut plan = initial.clone();
+    let mut trace: Vec<FitIteration> = Vec::new();
+    let mut episodes = Vec::new();
+    let mut seen: BTreeSet<Vec<usize>> = BTreeSet::new();
+    let mut kkt = "satisfied".to_string();
+    let mut held_at_zero = Vec::new();
+    loop {
+        let mut problem = SegmentedProblem::start(&plan, population, policy, config, None)?;
+        seen.insert(problem.support.clone());
+        let budget = fit.max_iterations.saturating_sub(trace.len());
+        let outcome = run_trust_region_for(&mut problem, fit, budget)?;
+        let offset = trace.len();
+        let iterations = problem.trace.len();
+        trace.extend(problem.trace.drain(..).map(|mut entry| {
+            entry.iteration += offset;
+            entry
+        }));
+        episodes.push(SupportEpisode {
+            support: problem.support.clone(),
+            iterations,
+            objective: problem.objective,
+            stop: outcome.stop.name().into(),
+        });
+        let mut next: Option<CountLawMinimum> = problem.support_change.take();
+        let mut converged = outcome.converged;
+        if next.is_none() && converged && problem.count_fitted {
+            // On a face: every dropped count's segmentations evaluated once, its KKT derivative
+            // read, and a count that would lower the objective put back.
+            let dropped: Vec<usize> = (0..problem.counts)
+                .filter(|k| !problem.support.contains(k))
+                .collect();
+            held_at_zero.clear();
+            if !dropped.is_empty() {
+                match problem.face_check(&dropped) {
+                    Ok((derivatives, readded)) => {
+                        held_at_zero = dropped
+                            .iter()
+                            .map(|&count| FaceCount {
+                                count,
+                                kkt_derivative: derivatives[count],
+                            })
+                            .collect();
+                        if let Some(minimum) = readded {
+                            next = Some(minimum);
+                        }
+                    }
+                    Err(error) => {
+                        held_at_zero = dropped
+                            .iter()
+                            .map(|&count| FaceCount {
+                                count,
+                                kkt_derivative: None,
+                            })
+                            .collect();
+                        kkt = format!("not checked: {error}");
+                    }
+                }
+            }
+        }
+        let budget_left = trace.len() < fit.max_iterations;
+        if let Some(minimum) = next.filter(|_| budget_left) {
+            if seen.contains(&minimum.support) {
+                kkt = format!(
+                    "not settled: the count law's support {:?} was visited before",
+                    minimum.support
+                );
+                converged = false;
+            } else {
+                plan = problem
+                    .model
+                    .with_segment_count_probabilities(&minimum.probabilities)?;
+                continue;
+            }
+        } else if problem.support_change.is_some() || !budget_left && !converged {
+            converged = false;
+        }
+        problem.trace = trace;
+        if problem.count_fitted && held_at_zero.is_empty() {
+            // A fit that ended off a stationary point on a face: its held counts are named, their
+            // KKT condition not checked.
+            held_at_zero = (0..problem.counts)
+                .filter(|k| !problem.support.contains(k))
+                .map(|count| FaceCount {
+                    count,
+                    kkt_derivative: None,
+                })
+                .collect();
+            if !held_at_zero.is_empty() && kkt == "satisfied" {
+                kkt = "not checked: the fit did not converge".into();
+            }
+        }
+        let face = (episodes.len() > 1 || !held_at_zero.is_empty()).then(|| CountLawFace {
+            support: problem.support.clone(),
+            held_at_zero: held_at_zero.clone(),
+            kkt: kkt.clone(),
+            episodes: episodes.clone(),
+        });
+        let mut result = finish(
+            problem,
+            population,
+            policy,
+            config,
+            converged,
+            outcome.stopped_at_noise_floor,
+            None,
+        )?;
+        if let Some(face) = &face {
+            if !face.held_at_zero.is_empty() {
+                result.boundary_diagnostics.push(format!(
+                    "the fitted count law is on a face of its simplex: {} held at zero ({}); the \
+                     estimate, its report and its uncertainty are conditional on that face",
+                    face.held_at_zero
+                        .iter()
+                        .map(|c| format!("p(K = {})", c.count))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    match face.kkt.as_str() {
+                        "satisfied" => format!(
+                            "KKT derivatives {} all non-negative: mass moved to a held count \
+                             would raise the objective",
+                            face.held_at_zero
+                                .iter()
+                                .map(|c| format!("{:.3e}", c.kkt_derivative.unwrap_or(f64::NAN)))
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        ),
+                        other => format!("KKT {other}"),
+                    }
+                ));
+            }
+        }
+        result.count_law_face = face;
+        return Ok(result);
     }
 }
 
@@ -390,6 +571,7 @@ fn finish(
         conditional_hessian_audit,
         population_prior: None,
         global_search: None,
+        count_law_face: None,
     })
 }
 
@@ -454,6 +636,11 @@ pub(crate) struct SegmentedProblem<'a> {
     selection: Option<BTreeMap<String, String>>,
     count_fitted: bool,
     counts: usize,
+    /// The counts of positive probability: the count law's chart is the additive log ratios of
+    /// these, the last the reference; every other count is held at zero.
+    support: Vec<usize>,
+    /// The face the count law's subproblem moved to at the last accepted point.
+    support_change: Option<CountLawMinimum>,
     theta_dimension: usize,
     model: ExecutableModelPlan,
     point: Vec<f64>,
@@ -483,12 +670,14 @@ impl<'a> SegmentedProblem<'a> {
     ) -> Result<Self> {
         let process = inferred_process(initial, "the segmented occasion fit")?;
         let count_fitted = process.count_law.is_fitted();
-        let counts = process.count_law.probabilities().len();
+        let probabilities = process.count_law.probabilities();
+        let counts = probabilities.len();
+        let support: Vec<usize> = (0..counts).filter(|&k| probabilities[k] > 0.0).collect();
         let mut point = occasion_theta_coordinates(initial)?;
         let theta_dimension = point.len();
-        if count_fitted {
+        if count_fitted && support.len() > 1 {
             point.extend(
-                ProbabilitySimplexPoint::new(process.count_law.probabilities().to_vec())?
+                ProbabilitySimplexPoint::new(support.iter().map(|&k| probabilities[k]).collect())?
                     .coordinates()?,
             );
         }
@@ -501,6 +690,8 @@ impl<'a> SegmentedProblem<'a> {
             selection,
             count_fitted,
             counts,
+            support,
+            support_change: None,
             theta_dimension,
             model: initial.clone(),
             point,
@@ -525,9 +716,54 @@ impl<'a> SegmentedProblem<'a> {
         if !self.count_fitted {
             return Ok(plan);
         }
-        let simplex =
-            ProbabilitySimplexPoint::from_coordinates(self.counts, &point[self.theta_dimension..])?;
-        plan.with_segment_count_probabilities(&simplex.probabilities)
+        plan.with_segment_count_probabilities(&self.probabilities_at(point)?)
+    }
+
+    /// Every count's probability at chart point `point`: the support's from its chart, zero
+    /// elsewhere.
+    fn probabilities_at(&self, point: &[f64]) -> Result<Vec<f64>> {
+        let mut probabilities = vec![0.0; self.counts];
+        if self.support.len() == 1 {
+            probabilities[self.support[0]] = 1.0;
+            return Ok(probabilities);
+        }
+        let simplex = ProbabilitySimplexPoint::from_coordinates(
+            self.support.len(),
+            &point[self.theta_dimension..],
+        )?;
+        for (&k, &value) in self.support.iter().zip(&simplex.probabilities) {
+            probabilities[k] = value;
+        }
+        Ok(probabilities)
+    }
+
+    /// At a converged point on a face: every count's KKT derivative, from an evaluation of every
+    /// segmentation (the Laplace terms do not depend on the law, so the plan is evaluated under a
+    /// law of full support), and the count law's minimum over every count where a held count's
+    /// derivative is negative.
+    #[allow(clippy::type_complexity)]
+    fn face_check(&self, dropped: &[usize]) -> Result<(Vec<Option<f64>>, Option<CountLawMinimum>)> {
+        let full = vec![1.0 / self.counts as f64; self.counts];
+        let everywhere = self.model.with_segment_count_probabilities(&full)?;
+        let closure = self.closure(&everywhere, SegmentedDerivatives::Value)?;
+        let terms = count_terms(&closure);
+        let probabilities = self.probabilities_at(&self.point)?;
+        let derivatives = kkt_derivatives(&terms, &probabilities).ok_or_else(|| {
+            MantraError::Validation("the count law's KKT derivatives could not be formed".into())
+        })?;
+        let tolerance = kkt_tolerance(terms.len());
+        let violated = dropped
+            .iter()
+            .any(|&k| derivatives[k].is_some_and(|d| d < -tolerance));
+        let readded = if violated {
+            let candidates: Vec<usize> = (0..self.counts)
+                .filter(|&k| derivatives[k].is_some())
+                .collect();
+            count_law_minimum(&terms, &candidates, self.counts)
+        } else {
+            None
+        };
+        Ok((derivatives, readded))
     }
 
     fn closure(
@@ -574,23 +810,31 @@ impl<'a> SegmentedProblem<'a> {
         if !self.count_fitted {
             return Ok((closure.gradient.clone(), closure.hessian.clone()));
         }
-        let k = self.counts;
+        // The closure's count derivatives are over every count; the chart's coordinates are the
+        // support's, the held counts' probabilities fixed at zero.
+        let k = self.support.len();
+        let at = |i: usize| d + self.support[i];
+        let g = &closure.gradient;
+        let h = &closure.hessian;
+        if k == 1 {
+            let gradient = g[..d].to_vec();
+            let hessian = h[..d].iter().map(|row| row[..d].to_vec()).collect();
+            return Ok((gradient, hessian));
+        }
         let simplex = ProbabilitySimplexPoint::from_coordinates(k, &self.point[d..])?;
         let jacobian = simplex.coordinate_jacobian()?;
         let second = simplex.second_coordinate_derivatives()?;
         let m = k - 1;
         let n = d + m;
-        let g = &closure.gradient;
-        let h = &closure.hessian;
         let mut gradient = g[..d].to_vec();
         for j in 0..m {
-            gradient.push((0..k).map(|i| g[d + i] * jacobian[i][j]).sum());
+            gradient.push((0..k).map(|i| g[at(i)] * jacobian[i][j]).sum());
         }
         let mut hessian = vec![vec![0.0; n]; n];
         for a in 0..d {
             hessian[a][..d].copy_from_slice(&h[a][..d]);
             for j in 0..m {
-                let cross: f64 = (0..k).map(|i| h[a][d + i] * jacobian[i][j]).sum();
+                let cross: f64 = (0..k).map(|i| h[a][at(i)] * jacobian[i][j]).sum();
                 hessian[a][d + j] = cross;
                 hessian[d + j][a] = cross;
             }
@@ -600,9 +844,9 @@ impl<'a> SegmentedProblem<'a> {
                 let mut value = 0.0;
                 for i in 0..k {
                     for r in 0..k {
-                        value += jacobian[i][j] * h[d + i][d + r] * jacobian[r][l];
+                        value += jacobian[i][j] * h[at(i)][at(r)] * jacobian[r][l];
                     }
-                    value += g[d + i] * second[i][j][l];
+                    value += g[at(i)] * second[i][j][l];
                 }
                 hessian[d + j][d + l] = value;
             }
@@ -661,8 +905,22 @@ impl TrustRegionProblem for SegmentedProblem<'_> {
         let refreshed = self.refresh();
         if refreshed.is_err() {
             (self.model, self.point, self.objective, self.cache) = previous;
+            return refreshed;
+        }
+        // The count law's own minimum at this theta, over its current support: where it drops a
+        // count, the fit continues on that face.
+        if self.count_fitted && self.support.len() > 1 && self.selection.is_none() {
+            let terms = count_terms(&candidate.closure);
+            if let Some(minimum) = count_law_minimum(&terms, &self.support, self.counts) {
+                if minimum.support.len() < self.support.len() {
+                    self.support_change = Some(minimum);
+                }
+            }
         }
         refreshed
+    }
+    fn support_changed(&self) -> bool {
+        self.support_change.is_some()
     }
     fn record(&mut self, entry: FitIteration) {
         self.trace.push(crate::run_context::stamped(entry));
@@ -681,11 +939,18 @@ pub struct SegmentedUncertaintyRequest {}
 
 /// The names of a segmented fit's chart coordinates: the occasion closures' theta, then the
 /// count law's additive log ratios against `K = max_breakpoints`.
-fn coordinate_names(plan: &ExecutableModelPlan, count_fitted: bool, counts: usize) -> Vec<String> {
+fn coordinate_names(
+    plan: &ExecutableModelPlan,
+    count_fitted: bool,
+    support: &[usize],
+) -> Vec<String> {
     let mut names = mantra_information::theta_parameter_names(plan);
-    if count_fitted {
+    if count_fitted && support.len() > 1 {
+        let reference = support[support.len() - 1];
         names.extend(
-            (0..counts - 1).map(|k| format!("segment_count_log_ratio_{k}_vs_{}", counts - 1)),
+            support[..support.len() - 1]
+                .iter()
+                .map(|k| format!("segment_count_log_ratio_{k}_vs_{reference}")),
         );
     }
     names
@@ -721,7 +986,10 @@ pub fn estimate_segmented_uncertainty(
         mantra_engine::prepared::region(&population.subjects, policy.num_threads, || {
             SegmentedProblem::start(&plan, population, policy, &config, None)
         })??;
-    let names = coordinate_names(&plan, problem.count_fitted, problem.counts);
+    let names = coordinate_names(&plan, problem.count_fitted, &problem.support);
+    let held: Vec<usize> = (0..problem.counts)
+        .filter(|k| problem.count_fitted && !problem.support.contains(k))
+        .collect();
     let mut units = crate::chart_units::chart_units_in(
         &plan,
         &[
@@ -792,9 +1060,20 @@ pub fn estimate_segmented_uncertainty(
              log-Cholesky Omega and Pi{}); random effects integrated by the Laplace approximation \
              at each segmentation's conditional mode",
             if problem.count_fitted {
-                ", additive-log-ratio count law"
+                if held.is_empty() {
+                    ", additive-log-ratio count law".to_string()
+                } else {
+                    format!(
+                        ", additive-log-ratio count law on the face of its simplex that holds {} \
+                         at zero: conditional on that face",
+                        held.iter()
+                            .map(|k| format!("p(K = {k})"))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                }
             } else {
-                ""
+                String::new()
             }
         ),
         coordinates: names,

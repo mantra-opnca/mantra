@@ -37,6 +37,9 @@ pub enum EpisodeStop {
     /// An EM iterate stopped moving: its largest change in chart units met the declared
     /// fixed-point tolerance (issue #307).
     FixedPoint,
+    /// The problem's free coordinates changed at an accepted point: the segmented fit's count law
+    /// reached a face of its simplex, and the fit continues in the chart of the face (issue #293).
+    SupportChanged,
 }
 
 impl EpisodeStop {
@@ -51,6 +54,7 @@ impl EpisodeStop {
             Self::RadiusCollapsed => "radius_collapsed",
             Self::NoStep => "no_step",
             Self::FixedPoint => "fixed_point",
+            Self::SupportChanged => "support_changed",
         }
     }
 }

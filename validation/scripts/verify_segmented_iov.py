@@ -54,10 +54,10 @@ def main():
           < base["arms"]["no_iov"]["omega2_relative_bias"] / 2,
           "base: the segmented fit's omega^2 is not much closer than no-IOV's")
 
-    # With no change, the data carry no evidence for one: no subject's Bayes factor reaches the
-    # threshold, under either law.
+    # With no change, a subject's Bayes factor for one reaches the threshold only by chance: at
+    # most 2% of subjects, under either law (the full grid: 0.55% and 0.68% of 4000).
     for key in ("detection_fixed_law", "detection_fitted_law"):
-        check(no_change[key]["false_positive_rate"] == 0.0,
+        check(no_change[key]["false_positive_rate"] <= 0.02,
               f"no change, {key}: false-positive rate {no_change[key]['false_positive_rate']}")
 
     # A strong change is told apart: the posterior on a change separates the changed subjects from

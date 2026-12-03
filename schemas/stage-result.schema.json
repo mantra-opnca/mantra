@@ -17502,7 +17502,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "A truncated categorical law over `K = 0..max_breakpoints`, fitted on the additive-log-ratio\nsimplex chart with `K = max_breakpoints` as the reference; `initial` holds its current probabilities\n(all positive, summing to one), and a fit writes its estimate back here.",
+          "description": "A truncated categorical law over `K = 0..max_breakpoints`, fitted on the additive-log-ratio\nchart of the counts of positive probability, the last of them the reference; `initial`\nholds its current probabilities (non-negative, summing to one), and a fit writes its\nestimate back here. A zero is a count held on a face of the simplex: a fit's estimate puts it\nthere where the minimum does, and a fit started from it may put mass back (issue #293).",
           "properties": {
             "initial": {
               "items": {
