@@ -134,6 +134,7 @@ def main():
     figure.savefig(path, dpi=130, metadata={"Software": None})
     print(path)
     critical_care_figure(root, args.mode)
+    imm_figure(root, args.mode)
 
 
 PROFILE_ARMS = [("covariate_only", "renal covariate only", ds.BLUE),
@@ -201,6 +202,75 @@ def critical_care_figure(root, mode):
                     color=ds.TEXT_LIGHT)
     figure.tight_layout(rect=(0, 0.07, 1, 1))
     out = asset_path(root / LAYER / "assets", "critical-care", "png", mode)
+    figure.savefig(out, dpi=130, metadata={"Software": None})
+    print(out)
+
+
+def imm_figure(root, mode):
+    """The RQ4 study's profiles: observations, the IMM's one-step-ahead predictive mean at each
+    record and its filtered clearance after each update, and the segmented fit's MAP clearance and
+    cut inclusion, against the truth."""
+    path = report_path(root / LAYER / "reports", "imm", mode)
+    if not path.exists():
+        return
+    report = json.loads(path.read_text())
+    profiles = report["profiles"]
+    figure, axes = plt.subplots(2, len(profiles), figsize=(5.2 * len(profiles), 7.2),
+                                sharex="col", squeeze=False)
+    p_jump = max(report["tier"]["p_jumps"])
+    for column, profile in enumerate(profiles):
+        top, bottom = axes[0][column], axes[1][column]
+        grid = profile["grid"]
+        top.plot(grid, profile["true_concentration"], color=ds.TEXT_MUTED, linestyle="--",
+                 linewidth=1.0)
+        top.plot(grid, profile["segmented_concentration"], color=ds.TEAL, linewidth=1.2)
+        times, values = zip(*profile["observations"])
+        top.plot(times, values, "o", color=ds.TEXT_LIGHT, markersize=4, zorder=5)
+        if profile["imm_predictive"]:
+            t, v = zip(*profile["imm_predictive"])
+            top.plot(t, v, "x", color=ds.ORANGE, markersize=7, markeredgewidth=1.6, zorder=6)
+        bottom.plot(grid, profile["true_clearance"], color=ds.TEXT_MUTED, linestyle="--",
+                    linewidth=1.0)
+        t, v = zip(*profile["imm_clearance"])
+        bottom.step([0.0, *t], [v[0], *v], where="post", color=ds.ORANGE, linewidth=1.4)
+        bottom.plot(grid, profile["segmented_clearance"], color=ds.TEAL, linewidth=1.4)
+        for change in profile["true_changes"]:
+            for axis in (top, bottom):
+                axis.axvline(change, color=ds.PINK, linestyle=":", linewidth=1.4)
+        inclusion = bottom.twinx()
+        if profile["segmented_inclusion"]:
+            cut_times, probabilities = zip(*profile["segmented_inclusion"])
+            inclusion.bar(cut_times, probabilities, width=1.6, color=ds.TEAL, alpha=0.35)
+        inclusion.set_ylim(0.0, 1.0)
+        inclusion.set_ylabel("posterior inclusion of a cut", color=ds.TEAL, fontsize=8)
+        inclusion.tick_params(axis="y", colors=ds.TEAL, labelsize=7)
+        tops = [max(profile["true_clearance"]), max(profile["segmented_clearance"]), max(v)]
+        bottom.set_ylim(0.0, 1.15 * max(tops))
+        bottom.set_zorder(inclusion.get_zorder() + 1)
+        bottom.patch.set_visible(False)
+        changes = profile["true_count"]
+        top.set_title(f"patient {profile['subject']}: {changes} true change"
+                      f"{'' if changes == 1 else 's'}", color=ds.TEXT_LIGHT, fontsize=10)
+        top.set_ylabel("concentration (mg/L)")
+        bottom.set_ylabel("clearance (L/h)")
+        bottom.set_xlabel("time (h)")
+        for axis in (top, bottom):
+            axis.grid()
+    handles = [plt.Line2D([], [], linestyle="", marker="o", color=ds.TEXT_LIGHT, label="observed"),
+               plt.Line2D([], [], linestyle="--", color=ds.TEXT_MUTED, label="truth"),
+               plt.Line2D([], [], linestyle="", marker="x", color=ds.ORANGE,
+                          label=f"IMM one-step-ahead prediction (p_jump {p_jump:g})"),
+               plt.Line2D([], [], color=ds.ORANGE, label="IMM filtered clearance"),
+               plt.Line2D([], [], color=ds.TEAL,
+                          label="segmented, MAP segmentation (individual prediction)"),
+               plt.Line2D([], [], linestyle=":", color=ds.PINK, label="true change time"),
+               matplotlib.patches.Patch(color=ds.TEAL, alpha=0.35,
+                                        label="posterior inclusion of a cut (segmented)")]
+    figure.legend(handles=handles, loc="lower center", ncol=4, fontsize=8, frameon=False)
+    figure.suptitle("Variable-renal-function analogue: the sequential IMM and the segmented "
+                    f"mixture ({mode})", color=ds.TEXT_LIGHT)
+    figure.tight_layout(rect=(0, 0.08, 1, 1))
+    out = asset_path(root / LAYER / "assets", "imm", "png", mode)
     figure.savefig(out, dpi=130, metadata={"Software": None})
     print(out)
 

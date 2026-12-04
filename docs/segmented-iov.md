@@ -1,6 +1,6 @@
 # Segmented IOV with inferred breakpoints (issue #293)
 
-Status: **stages 1 and 2 implemented (issue #293, 2026-12-03); stage 3 and the engine IMM in progress.**
+Status: **stages 1 and 2 and the engine IMM implemented (issue #293, 2026-12-03); stage 3 in progress.**
 Gate G0 (2026-12-02) froze the grammar of section 2 and the declared `inadmissible_count` rule of
 section 3, and chose to build the sequential IMM as an engine analysis as well as the independent
 comparator (section 10). Gate G1 made the exact occasion closure opt-in for ordinary occasion fits
@@ -410,10 +410,37 @@ A record state other than observed is handled as the likelihood library handles 
 by their tail, excluded and missing ones not scored. A failed propagation fails the subject by name;
 it is never dropped.
 
-**Engine.** The engine needs one new value-only primitive, which has no public counterpart today: a
-propagation over an interval from supplied compartment amounts, under supplied individual parameters,
-through the interval's events. It covers the kernels the occasion value loop covers. Subjects are
-mapped through `mantra_exec` and are bitwise thread-invariant.
+**Engine (`mantra-engine`'s `imm.rs`).** The propagation from supplied amounts is built from the
+kernels' own value loops rather than written again. Each interval after the first is a subject of
+its own:
+
+- it starts at the previous update (`StateStart`), with the mixed amounts as the plan's declared
+  initial state (literal `initial_state` values on a working copy of the plan);
+- the series in force at the update are restated there;
+- an infusion still running is re-expressed from the update with its remaining amount and length;
+- a recorded lag still pending is carried over.
+
+Its records are scored by the plan's own observation term
+(`zero_variance::observation_nll_at_eta_or_zero_density`). The amounts at its end are read by a
+probe (`TrajectoryPoint::state`), so a dose, an infusion and a record mean in the filter what they
+mean everywhere else.
+
+Refused by name:
+
+- occasion, period and group levels;
+- a population mixture;
+- model-triggered events;
+- model-sourced dose quantities;
+- clocks, whose anchors before an update would be lost;
+- `iov_lumped`;
+- a kernel whose state includes an absorption dose history.
+
+Subjects run on the subject axis and each subject's points in order, so the report is bitwise
+thread-invariant. With one support point and no jump, the summed predictive log densities equal the
+subject's whole-record log-likelihood to rounding: the restart is exact. That holds for boluses, an
+infusion across an update, a pending lag and an oral depot (`crates/mantra-engine/tests/imm.rs`).
+`validation/segmented_iov` section 6 holds it against the independent `imm_reference.py` and
+compares it with the segmented mixture (RQ4).
 
 ## References
 

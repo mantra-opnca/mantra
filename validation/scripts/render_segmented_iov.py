@@ -223,7 +223,44 @@ def segmented_lme_block(report):
                   "---:"], rows)
 
 
-def blocks(oracle, exact, calibration, mode, critical_care, segmented_lme):
+def imm_label(name, arm):
+    if arm["kind"] == "imm":
+        support = {"stable_training": "stable cohort", "test_cohort": "test cohort"}[arm["support"]]
+        return f"IMM, {support} support ({arm['support_points']} points), p_jump {arm['p_jump']:g}"
+    return {"segmented_mixture": "segmented mixture (prefixes)",
+            "no_change": "no change, LaplaceContinuous (prefixes)"}[name]
+
+
+def imm_blocks(report, recipe):
+    if report is None:
+        text = NOT_RUN.format(recipe=recipe)
+        return {"imm_reference": text, "imm": text, "imm_figure": ""}
+    rows = [[imm_label(name, report["arms"][name]), sci(r["probability"]),
+             sci(r["log_predictive_density"]), sci(r["predictive_mean"])]
+            for name, r in report["reference"].items()]
+    reference = table(["Filter", "Filtered probability", "Predictive log density",
+                       "Predictive mean"], ["---", "---:", "---:", "---:"], rows)
+    rows = []
+    for name, arm in report["arms"].items():
+        a = arm["summary"]
+        detected = (f"{a['detected']} / {a['changes']}" if "changes" in a else "–")
+        delay = a.get("median_detection_delay_h")
+        false = (f"{a['patients_with_a_false_switch']} / {a['unchanged_patients']}"
+                 if "unchanged_patients" in a else "–")
+        rows.append([imm_label(name, arm), a["records_scored"], f"{a['log_score']:.1f}",
+                     "–" if "trajectory_rmse" not in a else f"{a['trajectory_rmse']:.3f}",
+                     detected, "–" if delay is None else f"{delay:.1f}", false])
+    arms = table(["Arm", "Records scored", "Log score", "log CL error (RMSE)", "Changes detected",
+                  "Median delay (h)", "Patients with a false switch"],
+                 ["---", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
+    tier = report["tier"]
+    return {"imm_reference": reference,
+            "imm": (f"{tier['training']} stable training patients, {tier['test']} test patients.\n\n"
+                    + arms),
+            "imm_figure": f"![IMM and segmented profiles](assets/{asset_name('imm', 'png', report['mode'])})"}
+
+
+def blocks(oracle, exact, calibration, mode, critical_care, segmented_lme, imm=None):
     design = calibration["design"]
     figure = asset_name("calibration", "png", mode)
     return {
@@ -244,6 +281,7 @@ def blocks(oracle, exact, calibration, mode, critical_care, segmented_lme):
             "" if critical_care is None else
             f"![Critical-care profiles by arm](assets/{asset_name('critical-care', 'png', mode)})"),
         **({"segmented_lme": segmented_lme_block(segmented_lme)} if mode == "full" else {}),
+        **imm_blocks(imm, "segmented-iov-imm" if mode == "full" else "segmented-iov"),
     }
 
 
@@ -262,7 +300,8 @@ def main():
 
     critical_care = optional(report_path(layer / "reports", "critical_care", args.mode))
     segmented_lme = optional(layer / "reports/segmented_lme.json")
-    rendered = blocks(oracle, exact, calibration, args.mode, critical_care, segmented_lme)
+    imm = optional(report_path(layer / "reports", "imm", args.mode))
+    rendered = blocks(oracle, exact, calibration, args.mode, critical_care, segmented_lme, imm)
     if args.check:
         check_readme_blocks(layer, args.mode, rendered, TITLE, RECIPE, Path(__file__).name)
         return

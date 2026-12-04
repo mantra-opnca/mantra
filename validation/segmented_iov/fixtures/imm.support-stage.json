@@ -1,0 +1,1046 @@
+{
+  "schema_version": "mantra.stage-result/v1alpha1",
+  "header": {
+    "stage_id": "fit",
+    "objective_name": "DiscreteMixingContinuous",
+    "population_objective": {
+      "kind": "discrete_mixing_continuous"
+    },
+    "optimizer": "npag",
+    "metric": "none: the primal-dual interior point on each grid",
+    "model": {
+      "id": "segmented-iov-imm",
+      "parameters": [
+        {
+          "id": "CL",
+          "value": 4.0,
+          "unit": {
+            "symbol": "L/h"
+          },
+          "domain": "positive",
+          "role": "structural"
+        },
+        {
+          "id": "V",
+          "value": 50.0,
+          "unit": {
+            "symbol": "L"
+          },
+          "domain": "positive",
+          "role": "structural"
+        },
+        {
+          "id": "SIGMA_ADD",
+          "value": 1.4869136705381258,
+          "unit": {
+            "symbol": "mg/L"
+          },
+          "domain": "nonnegative",
+          "role": "residual"
+        }
+      ],
+      "random_effects": [
+        {
+          "id": "IIV",
+          "effects": [
+            "ETA_CL",
+            "ETA_V"
+          ],
+          "covariance": [
+            [
+              0.09,
+              0.0
+            ],
+            [
+              0.0,
+              0.04
+            ]
+          ]
+        }
+      ],
+      "individual_parameters": [
+        {
+          "id": "CL_i",
+          "unit": {
+            "symbol": "L/h"
+          },
+          "expression": {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "CL"
+              },
+              {
+                "op": "exp",
+                "arg": {
+                  "op": "random_effect",
+                  "id": "ETA_CL"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "V_i",
+          "unit": {
+            "symbol": "L"
+          },
+          "expression": {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "V"
+              },
+              {
+                "op": "exp",
+                "arg": {
+                  "op": "random_effect",
+                  "id": "ETA_V"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "components": [
+        {
+          "kind": "one_compartment_linear",
+          "id": "PK",
+          "clearance": "CL_i",
+          "volume": "V_i",
+          "absorption_rate": null,
+          "routes": {
+            "iv": {}
+          }
+        }
+      ],
+      "endpoints": [
+        {
+          "id": "DV",
+          "component": "PK",
+          "prediction": "central_concentration",
+          "likelihood": {
+            "kind": "additive_normal",
+            "sigma_add": "SIGMA_ADD"
+          }
+        }
+      ]
+    },
+    "active": [
+      "CL",
+      "V",
+      "SIGMA_ADD",
+      "omega(IIV)"
+    ],
+    "held": [],
+    "source_chart": "the random effects' coordinates for the support; the marginal fitters' chart for the shared parameters",
+    "converged": false,
+    "terminal_reason": "grid_converged_grid_shared_settled",
+    "finite_accepted_point": true,
+    "standing": {
+      "objective": 111.35412020162002,
+      "total_subjects": 8,
+      "failed_subjects": 0
+    },
+    "boundary_diagnostics": [
+      "held at the package's values as the support's reference (each a random effect's mu-reference, confounded with where the support lies): CL, V",
+      "the package's Omega is not read and not estimated: the random effects' distribution is the support"
+    ],
+    "cost": {
+      "iterations": 146,
+      "objective_evaluations": 4950,
+      "gradient_evaluations": 0,
+      "wall_seconds": 0.0
+    }
+  },
+  "payload": {
+    "kind": "support_distribution",
+    "result": {
+      "schema_version": "mantra.support-distribution/v1alpha1",
+      "objective_name": "DiscreteMixingContinuous",
+      "optimizer": "npag",
+      "rules": {
+        "box": {
+          "lower": [
+            -1.8,
+            -1.0
+          ],
+          "upper": [
+            1.8,
+            1.0
+          ]
+        },
+        "initial_points": 128,
+        "seed": 293,
+        "grid": {
+          "initial_eps": 0.2,
+          "eps_floor": 0.0001,
+          "likelihood_tolerance": 0.0001,
+          "restart_tolerance": 0.01,
+          "minimum_distance": 0.0001,
+          "condensation": 0.001,
+          "max_cycles": 1000
+        },
+        "interior_point": {
+          "tolerance": 1e-08,
+          "max_iterations": 100
+        },
+        "shared": {
+          "update": true,
+          "max_rounds": 20,
+          "steps": 20,
+          "gradient_tolerance": 1e-06,
+          "tolerance": 0.0001
+        },
+        "max_subjects": 2000,
+        "probes": 256
+      },
+      "model": {
+        "id": "segmented-iov-imm",
+        "parameters": [
+          {
+            "id": "CL",
+            "value": 4.0,
+            "unit": {
+              "symbol": "L/h"
+            },
+            "domain": "positive",
+            "role": "structural"
+          },
+          {
+            "id": "V",
+            "value": 50.0,
+            "unit": {
+              "symbol": "L"
+            },
+            "domain": "positive",
+            "role": "structural"
+          },
+          {
+            "id": "SIGMA_ADD",
+            "value": 1.4869136705381258,
+            "unit": {
+              "symbol": "mg/L"
+            },
+            "domain": "nonnegative",
+            "role": "residual"
+          }
+        ],
+        "random_effects": [
+          {
+            "id": "IIV",
+            "effects": [
+              "ETA_CL",
+              "ETA_V"
+            ],
+            "covariance": [
+              [
+                0.09,
+                0.0
+              ],
+              [
+                0.0,
+                0.04
+              ]
+            ]
+          }
+        ],
+        "individual_parameters": [
+          {
+            "id": "CL_i",
+            "unit": {
+              "symbol": "L/h"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "CL"
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_CL"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "V_i",
+            "unit": {
+              "symbol": "L"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "V"
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_V"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "components": [
+          {
+            "kind": "one_compartment_linear",
+            "id": "PK",
+            "clearance": "CL_i",
+            "volume": "V_i",
+            "absorption_rate": null,
+            "routes": {
+              "iv": {}
+            }
+          }
+        ],
+        "endpoints": [
+          {
+            "id": "DV",
+            "component": "PK",
+            "prediction": "central_concentration",
+            "likelihood": {
+              "kind": "additive_normal",
+              "sigma_add": "SIGMA_ADD"
+            }
+          }
+        ]
+      },
+      "effects": [
+        "ETA_CL",
+        "ETA_V"
+      ],
+      "box": {
+        "lower": [
+          -1.8,
+          -1.0
+        ],
+        "upper": [
+          1.8,
+          1.0
+        ]
+      },
+      "log_likelihood": -111.35412020162002,
+      "support": [
+        {
+          "id": 0,
+          "eta": [
+            0.4182283661048861,
+            -0.01958150048740208
+          ],
+          "weight": 0.12492441092950761
+        },
+        {
+          "id": 1,
+          "eta": [
+            0.6755721161048862,
+            0.021824749512597923
+          ],
+          "weight": 0.1250723620338034
+        },
+        {
+          "id": 2,
+          "eta": [
+            -0.2950172720197589,
+            0.08824780476279556
+          ],
+          "weight": 0.12500332173067139
+        },
+        {
+          "id": 3,
+          "eta": [
+            0.18127524110488608,
+            -0.07426900048740208
+          ],
+          "weight": 0.12635074587939982
+        },
+        {
+          "id": 4,
+          "eta": [
+            -0.0349303289595992,
+            0.13240163889713588
+          ],
+          "weight": 0.13542439811100374
+        },
+        {
+          "id": 5,
+          "eta": [
+            -0.05947039701975886,
+            -0.1437834452372045
+          ],
+          "weight": 0.10793544039260328
+        },
+        {
+          "id": 6,
+          "eta": [
+            -0.1505395287182182,
+            -0.24019876685924824
+          ],
+          "weight": 0.1263893117224381
+        },
+        {
+          "id": 7,
+          "eta": [
+            -0.003646633895113947,
+            -0.06880025048740208
+          ],
+          "weight": 0.1288349436547425
+        },
+        {
+          "id": 716,
+          "eta": [
+            0.18127524110488608,
+            -0.07387837548740207
+          ],
+          "weight": 1.2120064615695016e-05
+        },
+        {
+          "id": 721,
+          "eta": [
+            -0.0349303289595992,
+            0.13201101389713588
+          ],
+          "weight": 3.1064635020887754e-05
+        },
+        {
+          "id": 732,
+          "eta": [
+            -0.003646633895113947,
+            -0.06840962548740208
+          ],
+          "weight": 2.1880846193676792e-05
+        }
+      ],
+      "certificate": {
+        "stop": "converged",
+        "iterations": 8,
+        "mu": 2.3184371562370478e-10,
+        "complementarity_residual": 3.6633696076648903e-10,
+        "dual_residual": 1.3610210099776823e-16,
+        "duality_gap": 1.3410049740194946e-09,
+        "largest_directional_derivative": 2.5878517107003063e-09
+      },
+      "probes": {
+        "points": 256,
+        "failed": 0,
+        "largest_directional_derivative": -0.07258654320464597,
+        "at": [
+          0.0018720113206653899,
+          -0.0574121109675616
+        ]
+      },
+      "cycles": [
+        {
+          "cycle": 1,
+          "eps": 0.2,
+          "points": 10,
+          "kept": 8,
+          "log_likelihood": -111.35412020141071,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 4.561542255032691e-10,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 12
+        },
+        {
+          "cycle": 2,
+          "eps": 0.2,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.3541202012345,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 2.7993962703476427e-10,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 11
+        },
+        {
+          "cycle": 3,
+          "eps": 0.1,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.35412020099118,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 3.6621372601075564e-11,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 12
+        },
+        {
+          "cycle": 4,
+          "eps": 0.05,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.35412041609837,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 2.1514381387532922e-07,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 13
+        },
+        {
+          "cycle": 5,
+          "eps": 0.025,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.35412020131719,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 3.6263259062252473e-10,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 12
+        },
+        {
+          "cycle": 6,
+          "eps": 0.0125,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.35412020102935,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 7.479172836610815e-11,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 13
+        },
+        {
+          "cycle": 7,
+          "eps": 0.00625,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.35412020097074,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 1.6186163520615082e-11,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 14
+        },
+        {
+          "cycle": 8,
+          "eps": 0.003125,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.35412023910658,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 3.815202376244997e-08,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 14
+        },
+        {
+          "cycle": 9,
+          "eps": 0.0015625,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.35412050104513,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 3.0009057638835657e-07,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 14
+        },
+        {
+          "cycle": 10,
+          "eps": 0.00078125,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.35412033756002,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 1.3660546471783164e-07,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 14
+        },
+        {
+          "cycle": 11,
+          "eps": 0.000390625,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.35412020598034,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 5.02578245686891e-09,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 14
+        },
+        {
+          "cycle": 12,
+          "eps": 0.0001953125,
+          "points": 40,
+          "kept": 11,
+          "log_likelihood": -111.35412035302681,
+          "condensed_log_likelihood": -111.35412020162002,
+          "pruning_change": 1.51406794657305e-07,
+          "daughters": 44,
+          "failed_daughters": 0,
+          "interior_point_iterations": 18
+        },
+        {
+          "cycle": 13,
+          "eps": 0.2,
+          "points": 55,
+          "kept": 10,
+          "log_likelihood": -111.35412033698215,
+          "condensed_log_likelihood": -111.35412020141071,
+          "pruning_change": 1.355714402961894e-07,
+          "daughters": 40,
+          "failed_daughters": 0,
+          "interior_point_iterations": 16
+        },
+        {
+          "cycle": 14,
+          "eps": 0.1,
+          "points": 50,
+          "kept": 8,
+          "log_likelihood": -111.35412022198594,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 2.1031382857472636e-08,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 13
+        },
+        {
+          "cycle": 15,
+          "eps": 0.05,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.35412041609837,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 2.1514381387532922e-07,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 13
+        },
+        {
+          "cycle": 16,
+          "eps": 0.025,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.35412020131719,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 3.6263259062252473e-10,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 12
+        },
+        {
+          "cycle": 17,
+          "eps": 0.0125,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.35412020102935,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 7.479172836610815e-11,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 13
+        },
+        {
+          "cycle": 18,
+          "eps": 0.00625,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.35412020097074,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 1.6186163520615082e-11,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 14
+        },
+        {
+          "cycle": 19,
+          "eps": 0.003125,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.35412023910658,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 3.815202376244997e-08,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 14
+        },
+        {
+          "cycle": 20,
+          "eps": 0.0015625,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.35412050104513,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 3.0009057638835657e-07,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 14
+        },
+        {
+          "cycle": 21,
+          "eps": 0.00078125,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.35412033756002,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 1.3660546471783164e-07,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 14
+        },
+        {
+          "cycle": 22,
+          "eps": 0.000390625,
+          "points": 40,
+          "kept": 8,
+          "log_likelihood": -111.35412020598034,
+          "condensed_log_likelihood": -111.35412020095455,
+          "pruning_change": 5.02578245686891e-09,
+          "daughters": 32,
+          "failed_daughters": 0,
+          "interior_point_iterations": 14
+        },
+        {
+          "cycle": 23,
+          "eps": 0.0001953125,
+          "points": 40,
+          "kept": 11,
+          "log_likelihood": -111.35412035302681,
+          "condensed_log_likelihood": -111.35412020162002,
+          "pruning_change": 1.51406794657305e-07,
+          "daughters": 0,
+          "failed_daughters": 0,
+          "interior_point_iterations": 18
+        }
+      ],
+      "grid_stop": "converged_grid",
+      "shared_stop": "settled",
+      "shared_rounds": [
+        {
+          "round": 1,
+          "log_likelihood": -121.46688930997628,
+          "grid_stop": "converged_grid",
+          "cycles": 44,
+          "surrogate_before": 104.9424195165268,
+          "surrogate_after": 95.14393211716003,
+          "log_likelihood_after_step": -111.41425234748984
+        },
+        {
+          "round": 2,
+          "log_likelihood": -111.37412850156245,
+          "grid_stop": "converged_grid",
+          "cycles": 31,
+          "surrogate_before": 96.12784246068212,
+          "surrogate_after": 96.11001670116154,
+          "log_likelihood_after_step": -111.35490407830883
+        },
+        {
+          "round": 3,
+          "log_likelihood": -111.35436446522552,
+          "grid_stop": "converged_grid",
+          "cycles": 25,
+          "surrogate_before": 96.21876791773974,
+          "surrogate_after": 96.21854537869076,
+          "log_likelihood_after_step": -111.35412420378685
+        },
+        {
+          "round": 4,
+          "log_likelihood": -111.35412242416793,
+          "grid_stop": "converged_grid",
+          "cycles": 23,
+          "surrogate_before": 96.22898468289219,
+          "surrogate_after": 96.22898262722285,
+          "log_likelihood_after_step": -111.35412020464857
+        },
+        {
+          "round": 5,
+          "log_likelihood": -111.35412020162002,
+          "grid_stop": "converged_grid",
+          "cycles": 23
+        }
+      ],
+      "shared_parameters": [
+        "SIGMA_ADD"
+      ],
+      "held_as_reference": [
+        "CL",
+        "V"
+      ],
+      "failed_points": [],
+      "evaluated_points": 4950,
+      "subjects": [
+        {
+          "subject": "p000",
+          "log_density": -10.842594012426844,
+          "points": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            716,
+            721,
+            732
+          ],
+          "weights": [
+            4.319080047395483e-58,
+            4.590020012381974e-90,
+            0.9999997872324388,
+            3.9139434361976926e-30,
+            2.8480652617965363e-12,
+            1.736431812852348e-09,
+            2.1102750721919443e-07,
+            7.740312307152656e-13,
+            3.7367295758093613e-34,
+            6.641146444587559e-16,
+            1.3151028982171304e-16
+          ]
+        },
+        {
+          "subject": "p001",
+          "log_density": -13.603140166013205,
+          "points": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            716,
+            721,
+            732
+          ],
+          "weights": [
+            1.9164398726897113e-05,
+            0.9999808356012722,
+            2.9124524812193837e-128,
+            4.439909431731311e-23,
+            2.0608722696664713e-54,
+            1.1824230301199362e-64,
+            1.793346435932947e-92,
+            7.51190048499807e-51,
+            4.31086219966272e-27,
+            4.687192398786078e-58,
+            1.2975291820524349e-54
+          ]
+        },
+        {
+          "subject": "p002",
+          "log_density": -9.719329017082606,
+          "points": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            716,
+            721,
+            732
+          ],
+          "weights": [
+            1.0616715246966986e-14,
+            4.702658408509603e-27,
+            2.5025850596792933e-05,
+            3.3744008556379246e-05,
+            0.0005008185636496838,
+            0.75395304713049,
+            0.04612548998669976,
+            0.19932814900253873,
+            3.207413078559427e-09,
+            1.1697471107341664e-07,
+            3.360527533361457e-05
+          ]
+        },
+        {
+          "subject": "p003",
+          "log_density": -12.657839205294225,
+          "points": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            716,
+            721,
+            732
+          ],
+          "weights": [
+            7.628079401688908e-26,
+            7.50835065126063e-49,
+            7.580258658705875e-16,
+            2.988924543768153e-09,
+            0.9933039508285917,
+            3.179119805193109e-05,
+            1.3071015642758641e-12,
+            0.006435490636598896,
+            2.9141035390610924e-13,
+            0.00022765055655713846,
+            1.1137896770523102e-06
+          ]
+        },
+        {
+          "subject": "p004",
+          "log_density": -11.613453644083698,
+          "points": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            716,
+            721,
+            732
+          ],
+          "weights": [
+            1.6695808776045827e-06,
+            6.868822172074685e-21,
+            1.1758286715976394e-32,
+            0.9998744623253014,
+            1.508091792047753e-06,
+            4.6164260548387945e-10,
+            3.974505044933922e-22,
+            2.6439907761128526e-05,
+            9.591476217909913e-05,
+            3.470152234012605e-10,
+            4.523431597773054e-09
+          ]
+        },
+        {
+          "subject": "p005",
+          "log_density": -28.810593571865002,
+          "points": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            716,
+            721,
+            732
+          ],
+          "weights": [
+            0.9993744534042848,
+            0.0005980606874653843,
+            3.479742347533493e-70,
+            2.7483262495294338e-05,
+            8.981223493868853e-24,
+            8.110834250320312e-25,
+            1.6238562503315546e-39,
+            3.831760935645003e-18,
+            2.6457554242606874e-09,
+            2.0966951260882114e-27,
+            6.506363259064012e-22
+          ]
+        },
+        {
+          "subject": "p006",
+          "log_density": -13.294180647340728,
+          "points": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            716,
+            721,
+            732
+          ],
+          "weights": [
+            4.561598405095615e-21,
+            7.988171656249348e-35,
+            6.874032333528895e-08,
+            9.511037939300152e-10,
+            6.1026218784054736e-09,
+            0.03474440786861608,
+            0.9649844176859004,
+            0.00027105339895735277,
+            8.982480482461697e-14,
+            1.4405957904325604e-12,
+            4.52509461936958e-08
+          ]
+        },
+        {
+          "subject": "p007",
+          "log_density": -10.812989937513725,
+          "points": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            716,
+            721,
+            732
+          ],
+          "weights": [
+            7.039366912470719e-11,
+            1.0485712080256612e-23,
+            1.6920402862746774e-06,
+            0.010870273745620574,
+            0.08958890130536613,
+            0.07475427474992541,
+            4.375097273850654e-06,
+            0.8246184166247154,
+            1.0396246791179782e-06,
+            2.0749158924571014e-05,
+            0.0001402775828150985
+          ]
+        }
+      ],
+      "moments": {
+        "note": "summaries of the discrete support, not an Omega: they enter a parametric stage only where a request declares them",
+        "effects": [
+          "ETA_CL",
+          "ETA_V"
+        ],
+        "mean": [
+          0.09212370412408956,
+          -0.03487885115607574
+        ],
+        "covariance": [
+          [
+            0.08889214878801348,
+            0.003977506666280364
+          ],
+          [
+            0.003977506666280364,
+            0.013069435313550676
+          ]
+        ]
+      },
+      "total_subjects": 8,
+      "boundary_diagnostics": [
+        "held at the package's values as the support's reference (each a random effect's mu-reference, confounded with where the support lies): CL, V",
+        "the package's Omega is not read and not estimated: the random effects' distribution is the support"
+      ]
+    }
+  }
+}

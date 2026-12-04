@@ -181,6 +181,15 @@ def main():
         check(round(own["segmented_lme"]["difference_variance_mean"], 3) == 0.156,
               "the quoted change variance")
 
+    # Section 6: the engine's IMM agrees with the independent filter to rounding at every jump
+    # probability and support.
+    imm_path = report_path(layer / "reports", "imm", args.mode)
+    if imm_path.exists():
+        imm = json.loads(imm_path.read_text())
+        for name, worst in imm["reference"].items():
+            for key, value in worst.items():
+                check(value < 1e-10, f"IMM {name}: {key} differs from the reference by {value}")
+
     scenarios = calibration["scenarios"]
     for name, scenario in scenarios.items():
         for arm, row in scenario["summary"]["arms"].items():

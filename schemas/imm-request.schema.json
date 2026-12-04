@@ -1,0 +1,95 @@
+{
+  "$defs": {
+    "Transition": {
+      "description": "The law of a jump between support points at an update.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Stay with probability `1 - p_jump`, otherwise jump uniformly to another point (Bayard and\nJelliffe's form). `p_jump = 0` is the sequential multiple-model filter without interaction.",
+          "properties": {
+            "kind": {
+              "const": "stay_or_jump",
+              "type": "string"
+            },
+            "p_jump": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "p_jump"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An explicit row-stochastic matrix, `rows[l][j]` the probability of `l -> j`.",
+          "properties": {
+            "kind": {
+              "const": "matrix",
+              "type": "string"
+            },
+            "rows": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "rows"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "UpdateGrid": {
+      "description": "Where the filter updates. Declared, never defaulted.",
+      "oneOf": [
+        {
+          "const": "each_observation",
+          "description": "After every scored observation record (observed or censored).",
+          "type": "string"
+        },
+        {
+          "const": "each_dose_interval",
+          "description": "At the end of every dose interval: just before each dose after the first, and at the last\nrecord.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.imm-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What a filter is asked to do.",
+  "properties": {
+    "schema_version": {
+      "const": "mantra.imm-request/v1alpha1"
+    },
+    "support_digest": {
+      "description": "The digest of the support-distribution artifact the filter runs over (`sha256:` of its\nbytes): the caller refuses another artifact.",
+      "type": "string"
+    },
+    "transition": {
+      "$ref": "#/$defs/Transition"
+    },
+    "update_grid": {
+      "$ref": "#/$defs/UpdateGrid"
+    }
+  },
+  "required": [
+    "schema_version",
+    "support_digest",
+    "update_grid",
+    "transition"
+  ],
+  "title": "MANTRA IMM request: the support digest, update grid and transition law of a sequential interacting multiple-model filter (issue #293)",
+  "type": "object"
+}

@@ -1,0 +1,267 @@
+{
+  "$defs": {
+    "FailedImmSubject": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "ImmRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "filtered_mean": {
+          "description": "The same with the filtered weights: after.",
+          "format": "double",
+          "type": "number"
+        },
+        "observation": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "predictive_mean": {
+          "description": "The prediction averaged over the support with the mixed prior weights `c`: before the\nrecord is seen.",
+          "format": "double",
+          "type": "number"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "source_row",
+        "time",
+        "predictive_mean",
+        "filtered_mean"
+      ],
+      "type": "object"
+    },
+    "ImmUpdate": {
+      "additionalProperties": false,
+      "properties": {
+        "effect_mean": {
+          "description": "The filtered mean of each random effect.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "log_predictive_density": {
+          "description": "`ln sum_j c_j Lambda_j`, `c` the mixed prior of this update: the predictive log density of\nthe interval's records before they are seen (zero for an interval without one).",
+          "format": "double",
+          "type": "number"
+        },
+        "probabilities": {
+          "description": "The filtered probabilities over the support, in its order.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "records": {
+          "description": "The interval's scored records with their predictive and filtered means.",
+          "items": {
+            "$ref": "#/$defs/ImmRecord"
+          },
+          "type": "array"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "time": {
+          "description": "The time and source row of the record that closes the interval.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "index",
+        "time",
+        "source_row",
+        "records",
+        "log_predictive_density",
+        "probabilities",
+        "effect_mean"
+      ],
+      "type": "object"
+    },
+    "SubjectImm": {
+      "additionalProperties": false,
+      "properties": {
+        "log_score": {
+          "description": "The sum of the updates' one-step-ahead predictive log densities: the subject's log\nlikelihood under the filter.",
+          "format": "double",
+          "type": "number"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "updates": {
+          "items": {
+            "$ref": "#/$defs/ImmUpdate"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "log_score",
+        "updates"
+      ],
+      "type": "object"
+    },
+    "Transition": {
+      "description": "The law of a jump between support points at an update.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Stay with probability `1 - p_jump`, otherwise jump uniformly to another point (Bayard and\nJelliffe's form). `p_jump = 0` is the sequential multiple-model filter without interaction.",
+          "properties": {
+            "kind": {
+              "const": "stay_or_jump",
+              "type": "string"
+            },
+            "p_jump": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "p_jump"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An explicit row-stochastic matrix, `rows[l][j]` the probability of `l -> j`.",
+          "properties": {
+            "kind": {
+              "const": "matrix",
+              "type": "string"
+            },
+            "rows": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "rows"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "UpdateGrid": {
+      "description": "Where the filter updates. Declared, never defaulted.",
+      "oneOf": [
+        {
+          "const": "each_observation",
+          "description": "After every scored observation record (observed or censored).",
+          "type": "string"
+        },
+        {
+          "const": "each_dose_interval",
+          "description": "At the end of every dose interval: just before each dose after the first, and at the last\nrecord.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.imm-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "approximation": {
+      "description": "What the filter approximates, named.",
+      "type": "string"
+    },
+    "effects": {
+      "description": "The random effects, in the plan's order, whose filtered moments each update reports.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "failed_subjects": {
+      "items": {
+        "$ref": "#/$defs/FailedImmSubject"
+      },
+      "type": "array"
+    },
+    "model_id": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.imm-report/v1alpha1"
+    },
+    "subjects": {
+      "items": {
+        "$ref": "#/$defs/SubjectImm"
+      },
+      "type": "array"
+    },
+    "support_digest": {
+      "type": "string"
+    },
+    "support_points": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "transition": {
+      "$ref": "#/$defs/Transition"
+    },
+    "update_grid": {
+      "$ref": "#/$defs/UpdateGrid"
+    }
+  },
+  "required": [
+    "schema_version",
+    "model_id",
+    "support_digest",
+    "support_points",
+    "update_grid",
+    "transition",
+    "approximation",
+    "effects",
+    "subjects",
+    "failed_subjects"
+  ],
+  "title": "MANTRA IMM report: per subject and update, the filtered probabilities over the support and the one-step-ahead predictive densities (issue #293)",
+  "type": "object"
+}

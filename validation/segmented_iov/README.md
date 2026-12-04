@@ -443,6 +443,57 @@ change best on its own law:
 A change between records is placed only on the record grid, by construction of Stage 1's support.
 Stage 3's continuous times are the answer to that.
 
+## 6. Against the sequential IMM (RQ4)
+
+`validation/scripts/segmented_iov_imm.py` (on demand, `just segmented-iov-imm`; a smoke slice every
+commit) compares the retrospective segmented mixture with the sequential interacting multiple-model
+filter (`mantra imm`, `docs/segmented-iov.md` section 10). The setting is a variable-renal-function
+analogue motivated by Macdonald et al. (2008): vancomycin-like patients on the critical-care
+example's irregular infusions and monitoring, whose clearance changes abruptly at up to two
+unobserved times. It reproduces no patient-level result of that study.
+
+**The engine against an independent filter.** `validation/scripts/imm_reference.py` filters the same
+test cohort with its own closed form (one compartment, boluses and infusions, the state carried
+across updates by its own solution) and its own mixing, scoring and update. The table gives the
+largest absolute difference over every patient and update:
+
+<!-- imm_reference:start -->
+Not yet run at this revision: `just segmented-iov-imm` writes it.
+<!-- imm_reference:end -->
+
+**The arms.** Each is scored under its own information set:
+
+- **IMM:** filtered at every observation, its support an NPAG fit (`mantra fit --optimizer npag`)
+  either to a stable training cohort (as Bayard and Jelliffe build one from population data) or to
+  the test cohort itself, which includes the post-change states. `p_jump = 0` is the sequential
+  multiple-model filter without interaction.
+- **Segmented mixture:** `SegmentedIovMixtureLaplace` with the count law fitted to the test cohort.
+  Its one-step-ahead predictive density of a record is the drop in a prefix's mixture term when the
+  record is added, at the fitted estimates, so it too sees only the earlier records. The count law
+  is renormalized over the counts a prefix admits.
+- **No change:** `LaplaceContinuous` without an occasion block, scored the same way.
+
+The scores:
+
+- **Log score:** the sum of one-step-ahead predictive log densities over every record after each
+  patient's first.
+- **log CL error:** against the truth at the records. The IMM's is filtered, from the records up to
+  each update. The segmented fit's is smoothed, from every record, under its MAP segmentation. The
+  two use different information sets.
+- **Detection:** a change is detected at the first update where the IMM's filtered `log CL` has moved
+  at least half the true change, or the first record whose prefix reaches a Bayes factor of 3 for a
+  change.
+- **False switch:** for a patient with no change, a move of more than 0.2 in the IMM's filtered
+  `log CL` between updates, or any prefix reaching that Bayes factor.
+
+<!-- imm:start -->
+Not yet run at this revision: `just segmented-iov-imm` writes it.
+<!-- imm:end -->
+
+<!-- imm_figure:start -->
+
+<!-- imm_figure:end -->
+
 ## What is not claimed
 
 - No NONMEM or other compatibility. The objective is named for what it is.

@@ -554,6 +554,7 @@ segmented-iov:
     python3 validation/scripts/segmented_iov_exact.py .
     python3 validation/scripts/segmented_iov_calibration.py . --mode smoke
     python3 validation/scripts/segmented_iov_critical_care.py . --mode smoke
+    python3 validation/scripts/segmented_iov_imm.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_segmented_iov.py . --mode smoke
     python3 validation/scripts/render_segmented_iov.py . --mode smoke
     python3 validation/scripts/verify_segmented_iov.py . --mode smoke
@@ -575,6 +576,16 @@ segmented-iov-full:
 segmented-iov-critical-care:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/segmented_iov_critical_care.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_segmented_iov.py . --mode full
+    python3 validation/scripts/render_segmented_iov.py . --mode full
+
+# On demand (issue #293, RQ4): the segmented mixture against the sequential IMM (`mantra imm`) on a
+# variable-renal-function analogue: 60 stable training patients and 30 test patients, NPAG supports from
+# each, five jump probabilities, the engine checked against imm_reference.py. Writes
+# validation/segmented_iov/reports/imm.json, assets/imm.png and README.md section 6.
+segmented-iov-imm:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/segmented_iov_imm.py . --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_segmented_iov.py . --mode full
     python3 validation/scripts/render_segmented_iov.py . --mode full
 

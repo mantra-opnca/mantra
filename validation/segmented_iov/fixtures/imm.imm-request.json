@@ -1,0 +1,9 @@
+{
+  "schema_version": "mantra.imm-request/v1alpha1",
+  "support_digest": "sha256:9f41d1dddef049cdd0230a76a32e3864c833d526f85700e5588e61245ffd5acd",
+  "update_grid": "each_observation",
+  "transition": {
+    "kind": "stay_or_jump",
+    "p_jump": 0.05
+  }
+}

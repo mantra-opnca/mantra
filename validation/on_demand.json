@@ -790,6 +790,9 @@
   "segmented-iov-critical-care": {
    "class": "core"
   },
+  "segmented-iov-imm": {
+   "class": "core"
+  },
   "segmented-iov-scaling": {
    "class": "heavy"
   },

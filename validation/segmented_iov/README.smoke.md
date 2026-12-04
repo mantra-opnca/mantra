@@ -163,4 +163,30 @@ Refitting each replicate with `Kmax = 3` lowers the objective by 9.7 on average,
 ![Critical-care profiles by arm](assets/critical-care-smoke.png)
 <!-- critical_care_figure:end -->
 
+<!-- imm_reference:start -->
+| Filter | Filtered probability | Predictive log density | Predictive mean |
+|---|---:|---:|---:|
+| IMM, stable cohort support (19 points), p_jump 0 | 3.6e-14 | 1.7e-13 | 6.6e-14 |
+| IMM, stable cohort support (19 points), p_jump 0.05 | 1.4e-14 | 1.0e-14 | 5.9e-14 |
+| IMM, test cohort support (11 points), p_jump 0 | 3.9e-15 | 2.5e-14 | 1.1e-14 |
+| IMM, test cohort support (11 points), p_jump 0.05 | 1.8e-15 | 4.2e-15 | 1.4e-14 |
+<!-- imm_reference:end -->
+
+<!-- imm:start -->
+16 stable training patients, 8 test patients.
+
+| Arm | Records scored | Log score | log CL error (RMSE) | Changes detected | Median delay (h) | Patients with a false switch |
+|---|---:|---:|---:|---:|---:|---:|
+| IMM, stable cohort support (19 points), p_jump 0 | 45 | -213.4 | 0.234 | 3 / 7 | 19.1 | 1 / 4 |
+| IMM, stable cohort support (19 points), p_jump 0.05 | 45 | -119.0 | 0.229 | 4 / 7 | 17.5 | 3 / 4 |
+| IMM, test cohort support (11 points), p_jump 0 | 45 | -92.6 | 0.181 | 1 / 7 | 31.2 | 1 / 4 |
+| IMM, test cohort support (11 points), p_jump 0.05 | 45 | -83.8 | 0.171 | 1 / 7 | 20.8 | 1 / 4 |
+| segmented mixture (prefixes) | 45 | -89.1 | 0.098 | 3 / 7 | 15.9 | 0 / 4 |
+| no change, LaplaceContinuous (prefixes) | 45 | -101.8 | – | – | – | – |
+<!-- imm:end -->
+
+<!-- imm_figure:start -->
+![IMM and segmented profiles](assets/imm-smoke.png)
+<!-- imm_figure:end -->
+
 <!-- evidence-tier: smoke -->

@@ -169,6 +169,7 @@ impl Command {
             Command::InspectSegmentation { output, .. } => {
                 ("inspect-segmentation", output.is_none())
             }
+            Command::Imm { output, .. } => ("imm", output.is_none()),
             Command::ModelEvents { output, .. } => ("model-events", output.is_none()),
             Command::Simulate { output, .. } => ("simulate", output.is_none()),
             Command::Metrics { output, .. } => ("metrics", output.is_none()),
@@ -1013,6 +1014,32 @@ enum Command {
         /// How many segmentations of largest posterior each subject lists.
         #[arg(long, default_value_t = 5)]
         top: usize,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// The sequential interacting multiple-model filter (issue #293, `docs/segmented-iov.md`
+    /// section 10; Bayard and Jelliffe 2004): each subject filtered over the frozen support of an
+    /// NPAG stage (`mantra fit --optimizer npag`), mass moving between support points at each
+    /// update by the request's declared transition law (`stay_or_jump` or a matrix), at the
+    /// declared update grid (`each_observation` or `each_dose_interval`), under the stage's fitted
+    /// parameters. Per subject and update: the filtered probabilities over the support, the
+    /// filtered mean of each random effect, the one-step-ahead predictive log density of the
+    /// interval's records before they are seen, and each record's predictive and filtered means.
+    /// The mixed compartment amounts are IMM's approximation, named in the report; `p_jump = 0` is
+    /// the exact multiple-model filter. A subject whose propagation fails is kept with its reason.
+    /// An analysis of a frozen population, never a fit.
+    Imm {
+        model: PathBuf,
+        events: PathBuf,
+        /// A `mantra.imm-request/v1alpha1` document.
+        #[arg(long)]
+        imm_request: PathBuf,
+        /// The NPAG stage result whose support the filter runs over; its digest must be the
+        /// request's `support_digest`.
+        #[arg(long)]
+        support_distribution: PathBuf,
+        #[arg(long)]
+        threads: Option<usize>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -3465,6 +3492,22 @@ PFIM; issue #49)",
             )?,
         ),
         (
+            "imm-request.schema.json",
+            contract_schema::<engine::imm::ImmRequest>(
+                engine::imm::IMM_REQUEST_SCHEMA,
+                "MANTRA IMM request: the support digest, update grid and transition law of a \
+                 sequential interacting multiple-model filter (issue #293)",
+            )?,
+        ),
+        (
+            "imm-report.schema.json",
+            contract_schema::<engine::imm::ImmReport>(
+                engine::imm::IMM_REPORT_SCHEMA,
+                "MANTRA IMM report: per subject and update, the filtered probabilities over the \
+                 support and the one-step-ahead predictive densities (issue #293)",
+            )?,
+        ),
+        (
             "diagnostics-report.schema.json",
             contract_schema::<engine::PopulationDiagnostics>(
                 engine::DIAGNOSTICS_REPORT_SCHEMA,
@@ -4026,7 +4069,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 105] = [
+        let cases: [(&str, &[&str]); 106] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4185,6 +4228,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "segmentation-request.schema.json",
                 &["fixtures/one_compartment_oral_segmented_iov.segmentation-request.json"],
+            ),
+            (
+                "imm-request.schema.json",
+                &["validation/segmented_iov/fixtures/imm.imm-request.json"],
             ),
             (
                 "parameter-uncertainty-request.schema.json",
@@ -5685,6 +5732,52 @@ fn run(
                 top,
             )
             .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::Imm {
+            model: source,
+            events,
+            imm_request,
+            support_distribution,
+            threads,
+            output,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let read = posterior_cli::read_support_distribution(&package, &support_distribution)?;
+            let request: engine::imm::ImmRequest = read_json(&imm_request)?;
+            anyhow::ensure!(
+                request.support_digest == read.digest,
+                "the IMM request names support {} but {} is {} (issue #293)",
+                request.support_digest,
+                support_distribution.display(),
+                read.digest
+            );
+            let mut fitted = package.clone();
+            fitted.scientific_model = read.fit.model.clone();
+            let plan = ctx.compile_checked(&fitted, &population)?;
+            let effects: Vec<String> = plan.eta_ids.iter().map(|id| id.0.clone()).collect();
+            anyhow::ensure!(
+                read.fit.effects == effects,
+                "the support's effects {:?} are not the plan's {:?} (issue #293)",
+                read.fit.effects,
+                effects
+            );
+            let support = engine::imm::ImmSupport {
+                points: read.fit.support.iter().map(|p| p.eta.clone()).collect(),
+                weights: read.fit.support.iter().map(|p| p.weight).collect(),
+            };
+            let _phase = ctx.progress.phase("imm");
+            let report = engine::imm::run_imm(
+                &plan,
+                &population,
+                &support,
+                &request,
+                generic_ode_solver,
+                threads,
+            )
+            .map_err(anyhow::Error::msg)?;
+            ctx.progress
+                .failures("failed_subjects", report.failed_subjects.len());
             ctx.write_json(&report, output.as_deref())?;
         }
         Command::ModelEvents {
