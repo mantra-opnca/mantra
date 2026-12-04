@@ -1,0 +1,1078 @@
+{
+ "schema_version": "mantra.effect-samples/v1alpha1",
+ "target": {
+  "individual_parameter": "EFF_i",
+  "scope": "continuous",
+  "chart": {
+   "kind": "log"
+  },
+  "unit": "1",
+  "constant": "absorbed"
+ },
+ "inputs": [
+  {
+   "id": "WT",
+   "provenance": {
+    "kind": "baseline_covariate",
+    "covariate": "WT"
+   },
+   "unit": "kg",
+   "domain": {
+    "kind": "numeric",
+    "lower": 0.0
+   }
+  },
+  {
+   "id": "CRCL",
+   "provenance": {
+    "kind": "baseline_covariate",
+    "covariate": "CRCL"
+   },
+   "unit": "mL/min",
+   "domain": {
+    "kind": "numeric",
+    "lower": 0.0
+   }
+  }
+ ],
+ "resampling_unit": "subject",
+ "teacher": {
+  "kind": "spline",
+  "model_hash": "79573fd9c913bfc750d47e3f6136301f30ef425104c6550368d0bf1f33802a70",
+  "fit_digest": "sha256:134dbc905aac71d1478d5c5a6e0d5b56caed98a6e19754ddd104ae92169788a7",
+  "events_digest": "223e1b3df260cc03924fdb8f7c244442dd38fb69d0e3dd82be0891c3007d61da",
+  "latent": "typical",
+  "cross_fitting": {
+   "folds": 2,
+   "seed": 1127,
+   "fits": [
+    {
+     "fold": 0,
+     "training_subjects": 12,
+     "converged": true,
+     "objective": 23.11302585646045
+    },
+    {
+     "fold": 1,
+     "training_subjects": 12,
+     "converged": true,
+     "objective": 43.730580162285136
+    }
+   ]
+  }
+ },
+ "rows": [
+  {
+   "unit": "s0001",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 87.194
+    },
+    {
+     "kind": "value",
+     "value": 42.773
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.2546840904116114
+   },
+   "fold": 1,
+   "teacher_sd": 0.023448408878282187
+  },
+  {
+   "unit": "s0002",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 61.753
+    },
+    {
+     "kind": "value",
+     "value": 93.873
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.09691899076777634
+   },
+   "fold": 0,
+   "teacher_sd": 0.0765697195313501
+  },
+  {
+   "unit": "s0003",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 63.452
+    },
+    {
+     "kind": "value",
+     "value": 29.097
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.777396635664096
+   },
+   "fold": 0,
+   "teacher_sd": 0.24534544080989093
+  },
+  {
+   "unit": "s0004",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 55.706
+    },
+    {
+     "kind": "value",
+     "value": 70.581
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.19698652065466135
+   },
+   "fold": 0,
+   "teacher_sd": 0.03802400162234968
+  },
+  {
+   "unit": "s0005",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 48.776
+    },
+    {
+     "kind": "value",
+     "value": 68.556
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.22026408237427783
+   },
+   "fold": 1,
+   "teacher_sd": 0.046525204012235324
+  },
+  {
+   "unit": "s0006",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 71.827
+    },
+    {
+     "kind": "value",
+     "value": 33.035
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.5726943560824078
+   },
+   "fold": 0,
+   "teacher_sd": 0.16085289874036526
+  },
+  {
+   "unit": "s0007",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 100.393
+    },
+    {
+     "kind": "value",
+     "value": 51.072
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.03639428930560476
+   },
+   "fold": 0,
+   "teacher_sd": 0.15861786287293705
+  },
+  {
+   "unit": "s0008",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 95.099
+    },
+    {
+     "kind": "value",
+     "value": 83.413
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.08502482499303526
+   },
+   "fold": 1,
+   "teacher_sd": 0.14821912860915756
+  },
+  {
+   "unit": "s0009",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 57.222
+    },
+    {
+     "kind": "value",
+     "value": 68.957
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.18315829096450145
+   },
+   "fold": 0,
+   "teacher_sd": 0.0345263783773748
+  },
+  {
+   "unit": "s0010",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 62.461
+    },
+    {
+     "kind": "value",
+     "value": 132.766
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.24073083463372327
+   },
+   "fold": 1,
+   "teacher_sd": 0.20314093362365318
+  },
+  {
+   "unit": "s0011",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 46.214
+    },
+    {
+     "kind": "value",
+     "value": 115.617
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.013233661609363206
+   },
+   "fold": 1,
+   "teacher_sd": 0.17788401843842025
+  },
+  {
+   "unit": "s0012",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 53.185
+    },
+    {
+     "kind": "value",
+     "value": 112.06
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.2480070944640456
+   },
+   "fold": 0,
+   "teacher_sd": 0.1572887785294771
+  },
+  {
+   "unit": "s0013",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 67.489
+    },
+    {
+     "kind": "value",
+     "value": 65.883
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.0765846170563389
+   },
+   "fold": 1,
+   "teacher_sd": 0.0007917104604024949
+  },
+  {
+   "unit": "s0014",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 72.174
+    },
+    {
+     "kind": "value",
+     "value": 58.878
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.11505184741611368
+   },
+   "fold": 1,
+   "teacher_sd": 0.014377726672184253
+  },
+  {
+   "unit": "s0015",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 66.851
+    },
+    {
+     "kind": "value",
+     "value": 57.748
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.11873629564267496
+   },
+   "fold": 1,
+   "teacher_sd": 0.017511374185541953
+  },
+  {
+   "unit": "s0016",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 76.402
+    },
+    {
+     "kind": "value",
+     "value": 75.204
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.05351030568199625
+   },
+   "fold": 0,
+   "teacher_sd": 0.04694498189692329
+  },
+  {
+   "unit": "s0017",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 64.24
+    },
+    {
+     "kind": "value",
+     "value": 63.089
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.13199591128921584
+   },
+   "fold": 0,
+   "teacher_sd": 0.01702707890623107
+  },
+  {
+   "unit": "s0018",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 73.369
+    },
+    {
+     "kind": "value",
+     "value": 180.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.41222989446084113
+   },
+   "fold": 1,
+   "teacher_sd": 0.2704932121663232
+  },
+  {
+   "unit": "s0019",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 109.92
+    },
+    {
+     "kind": "value",
+     "value": 74.728
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.29623807889877635
+   },
+   "fold": 0,
+   "teacher_sd": 0.2497231433837849
+  },
+  {
+   "unit": "s0020",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 95.948
+    },
+    {
+     "kind": "value",
+     "value": 72.434
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.14948037587216692
+   },
+   "fold": 1,
+   "teacher_sd": 0.17421120489168163
+  },
+  {
+   "unit": "s0021",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 40.563
+    },
+    {
+     "kind": "value",
+     "value": 67.074
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.47033262976171897
+   },
+   "fold": 0,
+   "teacher_sd": 0.05753729603835478
+  },
+  {
+   "unit": "s0022",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 52.927
+    },
+    {
+     "kind": "value",
+     "value": 38.787
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.6615070387168193
+   },
+   "fold": 0,
+   "teacher_sd": 0.17292911027207275
+  },
+  {
+   "unit": "s0023",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 61.827
+    },
+    {
+     "kind": "value",
+     "value": 131.559
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.2324142509210825
+   },
+   "fold": 1,
+   "teacher_sd": 0.2016698077621274
+  },
+  {
+   "unit": "s0024",
+   "context": {
+    "kind": "subject_baseline"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 61.43
+    },
+    {
+     "kind": "value",
+     "value": 67.381
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.08907915664414101
+   },
+   "fold": 1,
+   "teacher_sd": 0.023597423595255157
+  },
+  {
+   "unit": "design:0",
+   "context": {
+    "kind": "design_point",
+    "index": 0
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 46.5983
+    },
+    {
+     "kind": "value",
+     "value": 80.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.31533654602749384
+   },
+   "teacher_sd": 0.06395671092961439
+  },
+  {
+   "unit": "design:1",
+   "context": {
+    "kind": "design_point",
+    "index": 1
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 53.23929375
+    },
+    {
+     "kind": "value",
+     "value": 80.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.1888097465489795
+   },
+   "teacher_sd": 0.055871629018626454
+  },
+  {
+   "unit": "design:2",
+   "context": {
+    "kind": "design_point",
+    "index": 2
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 59.8802875
+    },
+    {
+     "kind": "value",
+     "value": 80.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.08782965642813281
+   },
+   "teacher_sd": 0.04285597263335565
+  },
+  {
+   "unit": "design:3",
+   "context": {
+    "kind": "design_point",
+    "index": 3
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 66.52128125
+    },
+    {
+     "kind": "value",
+     "value": 80.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.0216448065779937
+   },
+   "teacher_sd": 0.01786947323067631
+  },
+  {
+   "unit": "design:4",
+   "context": {
+    "kind": "design_point",
+    "index": 4
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 73.162275
+    },
+    {
+     "kind": "value",
+     "value": 80.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.0140400167275592
+   },
+   "teacher_sd": 0.01809676462796781
+  },
+  {
+   "unit": "design:5",
+   "context": {
+    "kind": "design_point",
+    "index": 5
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 79.80326875
+    },
+    {
+     "kind": "value",
+     "value": 80.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.03132296035174717
+   },
+   "teacher_sd": 0.059382900357294155
+  },
+  {
+   "unit": "design:6",
+   "context": {
+    "kind": "design_point",
+    "index": 6
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 86.4442625
+    },
+    {
+     "kind": "value",
+     "value": 80.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.03847804039924228
+   },
+   "teacher_sd": 0.10219544830427349
+  },
+  {
+   "unit": "design:7",
+   "context": {
+    "kind": "design_point",
+    "index": 7
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 93.08525624999999
+    },
+    {
+     "kind": "value",
+     "value": 80.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.040892497766839106
+   },
+   "teacher_sd": 0.144162451002662
+  },
+  {
+   "unit": "design:8",
+   "context": {
+    "kind": "design_point",
+    "index": 8
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 99.72625
+    },
+    {
+     "kind": "value",
+     "value": 80.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.04202666870019606
+   },
+   "teacher_sd": 0.1838511078289731
+  },
+  {
+   "unit": "design:9",
+   "context": {
+    "kind": "design_point",
+    "index": 9
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 20.2815
+    },
+    {
+     "kind": "value",
+     "value": 80.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -1.1083999448416106
+   },
+   "teacher_sd": 0.1127378502798616
+  },
+  {
+   "unit": "design:10",
+   "context": {
+    "kind": "design_point",
+    "index": 10
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 219.84
+    },
+    {
+     "kind": "value",
+     "value": 80.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.05474877263931198
+   },
+   "teacher_sd": 0.6392603249572737
+  },
+  {
+   "unit": "design:11",
+   "context": {
+    "kind": "design_point",
+    "index": 11
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 70.0
+    },
+    {
+     "kind": "value",
+     "value": 33.8978
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.23980303805601016
+   },
+   "teacher_sd": 0.16238263797753907
+  },
+  {
+   "unit": "design:12",
+   "context": {
+    "kind": "design_point",
+    "index": 12
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 70.0
+    },
+    {
+     "kind": "value",
+     "value": 46.23369375
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.142889140653331
+   },
+   "teacher_sd": 0.05825304067843674
+  },
+  {
+   "unit": "design:13",
+   "context": {
+    "kind": "design_point",
+    "index": 13
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 70.0
+    },
+    {
+     "kind": "value",
+     "value": 58.5695875
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.07351544371500648
+   },
+   "teacher_sd": 0.0012236712229522356
+  },
+  {
+   "unit": "design:14",
+   "context": {
+    "kind": "design_point",
+    "index": 14
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 70.0
+    },
+    {
+     "kind": "value",
+     "value": 70.90548125000001
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.02543075260226971
+   },
+   "teacher_sd": 0.013881680059331986
+  },
+  {
+   "unit": "design:15",
+   "context": {
+    "kind": "design_point",
+    "index": 15
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 70.0
+    },
+    {
+     "kind": "value",
+     "value": 83.241375
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.00763799947397698
+   },
+   "teacher_sd": 0.007815938552267606
+  },
+  {
+   "unit": "design:16",
+   "context": {
+    "kind": "design_point",
+    "index": 16
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 70.0
+    },
+    {
+     "kind": "value",
+     "value": 95.57726875
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.031967591844844184
+   },
+   "teacher_sd": 0.04497327044517886
+  },
+  {
+   "unit": "design:17",
+   "context": {
+    "kind": "design_point",
+    "index": 17
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 70.0
+    },
+    {
+     "kind": "value",
+     "value": 107.9131625
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.051205355677268596
+   },
+   "teacher_sd": 0.08708435184212024
+  },
+  {
+   "unit": "design:18",
+   "context": {
+    "kind": "design_point",
+    "index": 18
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 70.0
+    },
+    {
+     "kind": "value",
+     "value": 120.24905625
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.06739589404743362
+   },
+   "teacher_sd": 0.1289042169770023
+  },
+  {
+   "unit": "design:19",
+   "context": {
+    "kind": "design_point",
+    "index": 19
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 70.0
+    },
+    {
+     "kind": "value",
+     "value": 132.58495
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.08173598231958956
+   },
+   "teacher_sd": 0.1678252526222727
+  },
+  {
+   "unit": "design:20",
+   "context": {
+    "kind": "design_point",
+    "index": 20
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 70.0
+    },
+    {
+     "kind": "value",
+     "value": 14.5485
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.5046909582870012
+   },
+   "teacher_sd": 0.44953336848133946
+  },
+  {
+   "unit": "design:21",
+   "context": {
+    "kind": "design_point",
+    "index": 21
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 70.0
+    },
+    {
+     "kind": "value",
+     "value": 360.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.22830285058726907
+   },
+   "teacher_sd": 0.5663997868525286
+  }
+ ]
+}

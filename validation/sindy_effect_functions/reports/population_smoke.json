@@ -1,7 +1,7 @@
 {
  "schema_version": "mantra.effect-discovery-population-study/v1",
  "folds": 2,
- "resamples": 20,
+ "resamples": 10,
  "threads": 4,
  "cells": {
   "base": {
@@ -27,11 +27,11 @@
      "status": "completed",
      "failure": null,
      "seconds": {
-      "teacher_fits": 1.492,
-      "sample": 0.074,
-      "propose": 3.366,
-      "refit": 2.561,
-      "total": 7.528
+      "teacher_fits": 1.009,
+      "sample": 0.054,
+      "propose": 1.527,
+      "refit": 1.838,
+      "total": 4.457
      },
      "fits": {
       "planned": 27,
@@ -42,8 +42,7 @@
       "converged": true,
       "objective": 332.74256511237604,
       "cross_fitted_rows": 100,
-      "error_vs_truth": 0.3677277288716345,
-      "error_vs_truth_full": null
+      "error_vs_truth": 0.3677277288716345
      },
      "proposal": {
       "label": "exploratory",
@@ -67,12 +66,67 @@
          "CRCL:power(2)",
          "CRCL:saturating(0.5)"
         ],
+        "rule_met": true,
+        "proposal": 1,
+        "class_support_recovered": false,
+        "nonconstant": true,
+        "error_vs_teacher": 0.15243177207480985,
+        "error_vs_truth": 0.33583848260789534,
+        "resamples_planned": 10,
+        "resamples_failed": 0,
+        "selected_class_support_frequency": 0.0,
+        "class_support_jaccard_median": 0.6666666666666666
+       },
+       {
+        "solver": "lasso",
+        "selected": [
+         "WT:power(2)",
+         "WT:saturating(1)",
+         "CRCL:power(2)",
+         "CRCL:saturating(0.5)"
+        ],
+        "rule_met": true,
+        "proposal": 0,
+        "class_support_recovered": false,
+        "nonconstant": true,
+        "error_vs_teacher": 0.17032246896618336,
+        "error_vs_truth": 0.3276118579526029,
+        "resamples_planned": 10,
+        "resamples_failed": 0,
+        "selected_class_support_frequency": 0.2,
+        "class_support_jaccard_median": 0.6666666666666666
+       }
+      ]
+     },
+     "sensitivity_one_se": {
+      "label": "exploratory",
+      "rows": {
+       "total": 122,
+       "fitted": 100,
+       "evaluated": 22,
+       "excluded": {},
+       "units": 100,
+       "failed_units": 0
+      },
+      "solvers": [
+       {
+        "solver": "stlsq",
+        "selected": [
+         "WT:log",
+         "WT:power(2)",
+         "WT:sqrt",
+         "WT:saturating(1)",
+         "CRCL:log",
+         "CRCL:power(2)",
+         "CRCL:saturating(0.5)"
+        ],
+        "rule_met": true,
         "proposal": 0,
         "class_support_recovered": false,
         "nonconstant": true,
         "error_vs_teacher": 0.15243177207480985,
         "error_vs_truth": 0.33583848260789534,
-        "resamples_planned": 20,
+        "resamples_planned": 10,
         "resamples_failed": 0,
         "selected_class_support_frequency": 0.1,
         "class_support_jaccard_median": 0.6666666666666666
@@ -85,12 +139,13 @@
          "CRCL:power(2)",
          "CRCL:saturating(0.5)"
         ],
+        "rule_met": true,
         "proposal": 1,
         "class_support_recovered": false,
         "nonconstant": true,
         "error_vs_teacher": 0.17032246896618336,
         "error_vs_truth": 0.3276118579526029,
-        "resamples_planned": 20,
+        "resamples_planned": 10,
         "resamples_failed": 0,
         "selected_class_support_frequency": 0.3,
         "class_support_jaccard_median": 0.75
@@ -101,6 +156,31 @@
      "entries": [
       {
        "name": "proposal_0",
+       "kind": "proposal",
+       "terms": [
+        "WT:power(2)",
+        "WT:saturating(1)",
+        "CRCL:power(2)",
+        "CRCL:saturating(0.5)"
+       ],
+       "status": "converged",
+       "failure": null,
+       "objective": 332.868489123563,
+       "held_out_score": 3.3954042173845007,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": 0.3535406287361314,
+       "coverage": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+       ]
+      },
+      {
+       "name": "proposal_1",
        "kind": "proposal",
        "terms": [
         "WT:log",
@@ -118,31 +198,6 @@
        "held_out_unavailable": null,
        "uncertainty_qualified": true,
        "error_vs_truth": 0.42005722080199226,
-       "coverage": [
-        true,
-        true,
-        true,
-        true,
-        true,
-        true
-       ]
-      },
-      {
-       "name": "proposal_1",
-       "kind": "proposal",
-       "terms": [
-        "WT:power(2)",
-        "WT:saturating(1)",
-        "CRCL:power(2)",
-        "CRCL:saturating(0.5)"
-       ],
-       "status": "converged",
-       "failure": null,
-       "objective": 332.868489123563,
-       "held_out_score": 3.3954042173845007,
-       "held_out_unavailable": null,
-       "uncertainty_qualified": true,
-       "error_vs_truth": 0.3535406287361314,
        "coverage": [
         true,
         true,
@@ -253,7 +308,113 @@
        "error_vs_truth": 0.19419541395260972,
        "coverage": null
       }
-     ]
+     ],
+     "curves": {
+      "WT": {
+       "grid": [
+        47.284000000000006,
+        54.01651875,
+        60.7490375,
+        67.48155625000001,
+        74.21407500000001,
+        80.94659375,
+        87.6791125,
+        94.41163125,
+        101.14415
+       ],
+       "truth": [
+        -0.2942424526209213,
+        -0.19440400461451646,
+        -0.10630800268170888,
+        -0.027480691686501073,
+        0.04384393512153874,
+        0.1089707690591093,
+        0.16889134429833502,
+        0.22437677692960517,
+        0.2760386137449209
+       ],
+       "teacher": [
+        -0.3375265761842,
+        -0.20880782427887828,
+        -0.10283954231696073,
+        -0.023154018655182112,
+        0.03240924971673672,
+        0.0724322876862685,
+        0.10351506915373596,
+        0.1299768765885961,
+        0.15431343968786387
+       ],
+       "proposal": [
+        -0.3259564655530679,
+        -0.2074690828790848,
+        -0.10843044667553023,
+        -0.02658316539909783,
+        0.03990861441850253,
+        0.09255321535955989,
+        0.13260135302455386,
+        0.1610988799840897,
+        0.17892708058856008
+       ],
+       "terms": [
+        "WT:power(2)",
+        "WT:saturating(1)",
+        "CRCL:power(2)",
+        "CRCL:saturating(0.5)"
+       ]
+      },
+      "CRCL": {
+       "grid": [
+        34.431,
+        49.69934374999999,
+        64.96768749999998,
+        80.23603124999997,
+        95.50437499999995,
+        110.77271874999995,
+        126.04106249999994,
+        141.30940624999994,
+        156.57774999999992
+       ],
+       "truth": [
+        -0.24489258507879774,
+        -0.13512097182985236,
+        -0.05728358072097181,
+        0.0007852263503582702,
+        0.04576789494804134,
+        0.08164001818133956,
+        0.11091488287723998,
+        0.13525918487750824,
+        0.155821805875792
+       ],
+       "teacher": [
+        -0.36818677402563343,
+        -0.1879228639085706,
+        -0.06922829481427724,
+        0.0008057610124237407,
+        0.04148538622652422,
+        0.06781834308938255,
+        0.08712186628441221,
+        0.10313772006269885,
+        0.11744843621390966
+       ],
+       "proposal": [
+        -0.31467117776848097,
+        -0.17020556152939145,
+        -0.07049253072929143,
+        0.0009404987848736704,
+        0.05314172867519789,
+        0.09149421336914194,
+        0.1194010073065507,
+        0.13911885914949038,
+        0.15220338400183314
+       ],
+       "terms": [
+        "WT:power(2)",
+        "WT:saturating(1)",
+        "CRCL:power(2)",
+        "CRCL:saturating(0.5)"
+       ]
+      }
+     }
     }
    ]
   },
@@ -280,11 +441,11 @@
      "status": "completed",
      "failure": null,
      "seconds": {
-      "teacher_fits": 1.532,
-      "sample": 0.074,
-      "propose": 15.108,
-      "refit": 3.684,
-      "total": 20.44
+      "teacher_fits": 1.053,
+      "sample": 0.053,
+      "propose": 4.441,
+      "refit": 1.424,
+      "total": 7.001
      },
      "fits": {
       "planned": 24,
@@ -295,10 +456,57 @@
       "converged": true,
       "objective": 318.76503099678354,
       "cross_fitted_rows": 100,
-      "error_vs_truth": 1.52608097121211,
-      "error_vs_truth_full": null
+      "error_vs_truth": 1.52608097121211
      },
      "proposal": {
+      "label": "exploratory",
+      "rows": {
+       "total": 122,
+       "fitted": 100,
+       "evaluated": 22,
+       "excluded": {},
+       "units": 100,
+       "failed_units": 0
+      },
+      "solvers": [
+       {
+        "solver": "stlsq",
+        "selected": [
+         "CRCL:linear",
+         "CRCL:saturating(0.5)"
+        ],
+        "rule_met": true,
+        "proposal": 0,
+        "class_support_recovered": false,
+        "nonconstant": true,
+        "error_vs_teacher": 0.6261592517196445,
+        "error_vs_truth": 1.3189634458465338,
+        "resamples_planned": 10,
+        "resamples_failed": 0,
+        "selected_class_support_frequency": 0.4,
+        "class_support_jaccard_median": 0.5
+       },
+       {
+        "solver": "lasso",
+        "selected": [
+         "WT:log",
+         "CRCL:linear",
+         "CRCL:saturating(0.5)"
+        ],
+        "rule_met": true,
+        "proposal": 1,
+        "class_support_recovered": false,
+        "nonconstant": true,
+        "error_vs_teacher": 0.6057015363861613,
+        "error_vs_truth": 1.3332440820228981,
+        "resamples_planned": 10,
+        "resamples_failed": 0,
+        "selected_class_support_frequency": 0.0,
+        "class_support_jaccard_median": 0.3333333333333333
+       }
+      ]
+     },
+     "sensitivity_one_se": {
       "label": "exploratory",
       "rows": {
        "total": 122,
@@ -317,14 +525,15 @@
          "CRCL:power(2)",
          "CRCL:saturating(0.5)"
         ],
+        "rule_met": true,
         "proposal": 0,
         "class_support_recovered": false,
         "nonconstant": true,
         "error_vs_teacher": 0.5840829396175513,
         "error_vs_truth": 1.3476635832611712,
-        "resamples_planned": 20,
+        "resamples_planned": 10,
         "resamples_failed": 0,
-        "selected_class_support_frequency": 0.7,
+        "selected_class_support_frequency": 0.6,
         "class_support_jaccard_median": 1.0
        },
        {
@@ -335,15 +544,16 @@
          "CRCL:power(2)",
          "CRCL:saturating(0.5)"
         ],
+        "rule_met": true,
         "proposal": 1,
         "class_support_recovered": false,
         "nonconstant": true,
         "error_vs_teacher": 0.6351406245499935,
         "error_vs_truth": 1.3124934931360221,
-        "resamples_planned": 20,
+        "resamples_planned": 10,
         "resamples_failed": 0,
-        "selected_class_support_frequency": 0.2,
-        "class_support_jaccard_median": 0.7083333333333333
+        "selected_class_support_frequency": 0.1,
+        "class_support_jaccard_median": 0.625
        }
       ]
      },
@@ -353,18 +563,16 @@
        "name": "proposal_0",
        "kind": "proposal",
        "terms": [
-        "CRCL:log",
         "CRCL:linear",
-        "CRCL:power(2)",
         "CRCL:saturating(0.5)"
        ],
        "status": "converged",
        "failure": null,
-       "objective": 319.74397290524854,
-       "held_out_score": 3.485843252810255,
+       "objective": 320.3484427907795,
+       "held_out_score": 3.385209887939891,
        "held_out_unavailable": null,
        "uncertainty_qualified": true,
-       "error_vs_truth": 0.705011051787077,
+       "error_vs_truth": 0.46836181964074286,
        "coverage": [
         true,
         true,
@@ -378,18 +586,17 @@
        "name": "proposal_1",
        "kind": "proposal",
        "terms": [
-        "WT:linear",
-        "WT:sqrt",
-        "CRCL:power(2)",
+        "WT:log",
+        "CRCL:linear",
         "CRCL:saturating(0.5)"
        ],
        "status": "converged",
        "failure": null,
-       "objective": 318.73967743425044,
-       "held_out_score": 3.4630234881334716,
+       "objective": 319.92228137675926,
+       "held_out_score": 3.383255964525002,
        "held_out_unavailable": null,
        "uncertainty_qualified": true,
-       "error_vs_truth": 0.7783232383969875,
+       "error_vs_truth": 0.5112488495254583,
        "coverage": [
         true,
         true,
@@ -403,17 +610,16 @@
        "name": "proposal_2",
        "kind": "proposal",
        "terms": [
-        "WT:exp(0.5)",
-        "CRCL:power(2)",
+        "CRCL:exp(0.5)",
         "CRCL:saturating(0.5)"
        ],
        "status": "converged",
        "failure": null,
-       "objective": 319.1147930091029,
-       "held_out_score": 3.3928285924219357,
+       "objective": 320.536578486042,
+       "held_out_score": 3.3568418067478945,
        "held_out_unavailable": null,
        "uncertainty_qualified": true,
-       "error_vs_truth": 0.6399765134153337,
+       "error_vs_truth": 0.3883974117834893,
        "coverage": [
         true,
         true,
@@ -488,7 +694,111 @@
        "error_vs_truth": 0.4144985621021992,
        "coverage": null
       }
-     ]
+     ],
+     "curves": {
+      "WT": {
+       "grid": [
+        47.284000000000006,
+        54.01651875,
+        60.7490375,
+        67.48155625000001,
+        74.21407500000001,
+        80.94659375,
+        87.6791125,
+        94.41163125,
+        101.14415
+       ],
+       "truth": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "teacher": [
+        -0.04673408845963712,
+        -0.01669452698883984,
+        0.002206745492417399,
+        0.0039977787239555,
+        -0.01090633238704509,
+        -0.0352188146047527,
+        -0.06332396639120913,
+        -0.09166732397245911,
+        -0.11835896744648908
+       ],
+       "proposal": [
+        0.04028502060149715,
+        0.026616041503021715,
+        0.014554732126482256,
+        0.0037624082482765873,
+        -0.006002715834813253,
+        -0.014919294063126889,
+        -0.02312307834532103,
+        -0.03071964293592889,
+        -0.03779271530151791
+       ],
+       "terms": [
+        "WT:log",
+        "CRCL:linear",
+        "CRCL:saturating(0.5)"
+       ]
+      },
+      "CRCL": {
+       "grid": [
+        34.431,
+        49.69934374999999,
+        64.96768749999998,
+        80.23603124999997,
+        95.50437499999995,
+        110.77271874999995,
+        126.04106249999994,
+        141.30940624999994,
+        156.57774999999992
+       ],
+       "truth": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "teacher": [
+        -0.11684690718040634,
+        -0.05166092913519777,
+        -0.013314211755553371,
+        6.364132736783534e-05,
+        -0.001165777069219502,
+        -0.008162371482076497,
+        -0.016851576178057232,
+        -0.025318509718350417,
+        -0.03295909599151646
+       ],
+       "proposal": [
+        -0.11576772403194331,
+        -0.054824552282652345,
+        -0.019405376896937016,
+        0.0002134052656587114,
+        0.009372857955639479,
+        0.011250544841811684,
+        0.00785525522711436,
+        0.0005191254766616082,
+        -0.009839580233822295
+       ],
+       "terms": [
+        "WT:log",
+        "CRCL:linear",
+        "CRCL:saturating(0.5)"
+       ]
+      }
+     }
     }
    ]
   }
@@ -516,13 +826,13 @@
   "supports": 5811,
   "sampled": 6,
   "sampled_failed": 0,
-  "sampled_seconds": 2.955,
-  "seconds_per_refit": 0.4925369651658305,
-  "enumeration_seconds": 2862.132304578641,
+  "sampled_seconds": 1.318,
+  "seconds_per_refit": 0.2196398333326215,
+  "enumeration_seconds": 1276.3270714958635,
   "extrapolated": true,
   "threads": 4
  },
  "mode": "smoke",
- "head": "aa5e5e58f7443228dba182eccee828108ced781f",
+ "head": "25ec74969fa275a4f0921fc9f46ec52a2b676154",
  "working_tree_dirty": true
 }

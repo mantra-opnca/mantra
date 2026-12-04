@@ -1,0 +1,1343 @@
+{
+ "schema_version": "mantra.effect-proposal/v1alpha1",
+ "maturity": "research",
+ "method": "SINDy-style sparse symbolic regression",
+ "surrogate": "SparseLibraryLeastSquares",
+ "label": "exploratory",
+ "samples_digest": "sha256:1963d95854d6cf463d182b9c12aa45a9615f16d7ed8c57c651180aa5140e6cac",
+ "teacher": {
+  "kind": "spline",
+  "model_hash": "79573fd9c913bfc750d47e3f6136301f30ef425104c6550368d0bf1f33802a70",
+  "fit_digest": "sha256:134dbc905aac71d1478d5c5a6e0d5b56caed98a6e19754ddd104ae92169788a7",
+  "events_digest": "223e1b3df260cc03924fdb8f7c244442dd38fb69d0e3dd82be0891c3007d61da",
+  "latent": "typical",
+  "cross_fitting": {
+   "folds": 2,
+   "seed": 1127,
+   "fits": [
+    {
+     "fold": 0,
+     "training_subjects": 12,
+     "converged": true,
+     "objective": 23.11302585646045
+    },
+    {
+     "fold": 1,
+     "training_subjects": 12,
+     "converged": true,
+     "objective": 43.730580162285136
+    }
+   ]
+  }
+ },
+ "target": {
+  "individual_parameter": "EFF_i",
+  "scope": "continuous",
+  "chart": {
+   "kind": "log"
+  },
+  "unit": "1",
+  "constant": "absorbed"
+ },
+ "inputs": [
+  {
+   "id": "WT",
+   "provenance": {
+    "kind": "baseline_covariate",
+    "covariate": "WT"
+   },
+   "unit": "kg",
+   "domain": {
+    "kind": "numeric",
+    "lower": 0.0
+   }
+  },
+  {
+   "id": "CRCL",
+   "provenance": {
+    "kind": "baseline_covariate",
+    "covariate": "CRCL"
+   },
+   "unit": "mL/min",
+   "domain": {
+    "kind": "numeric",
+    "lower": 0.0
+   }
+  }
+ ],
+ "resampling_unit": "subject",
+ "request": {
+  "schema_version": "mantra.effect-proposal-request/v1alpha1",
+  "library": {
+   "inputs": [
+    {
+     "input": "WT",
+     "reference": 70.0,
+     "scale": 20.0,
+     "terms": [
+      {
+       "kind": "log"
+      },
+      {
+       "kind": "linear",
+       "chart": "identity"
+      },
+      {
+       "kind": "power",
+       "p": 2.0
+      },
+      {
+       "kind": "sqrt"
+      },
+      {
+       "kind": "exp",
+       "rate": 0.5
+      },
+      {
+       "kind": "saturating",
+       "kappa": 1.0
+      }
+     ]
+    },
+    {
+     "input": "CRCL",
+     "reference": 80.0,
+     "scale": 30.0,
+     "terms": [
+      {
+       "kind": "log"
+      },
+      {
+       "kind": "linear",
+       "chart": "identity"
+      },
+      {
+       "kind": "power",
+       "p": 2.0
+      },
+      {
+       "kind": "sqrt"
+      },
+      {
+       "kind": "exp",
+       "rate": 0.5
+      },
+      {
+       "kind": "saturating",
+       "kappa": 0.5
+      },
+      {
+       "kind": "saturating",
+       "kappa": 2.0
+      }
+     ]
+    }
+   ],
+   "interactions": [],
+   "collinearity": 0.98
+  },
+  "rows": "observed",
+  "column_scale": "per_column_sd",
+  "weights": "none",
+  "solvers": [
+   {
+    "kind": "stlsq",
+    "thresholds": [
+     0.01,
+     0.02,
+     0.05,
+     0.1,
+     0.2,
+     0.4,
+     0.8
+    ],
+    "ridge": 0.01,
+    "max_iterations": 100
+   },
+   {
+    "kind": "lasso",
+    "lambdas": 30,
+    "min_ratio": 0.001,
+    "max_iterations": 500
+   }
+  ],
+  "complexity": {
+   "kind": "teacher_discrepancy",
+   "factor": 1.5
+  },
+  "resampling": {
+   "resamples": 20,
+   "seed": 1128,
+   "retain_min_frequency": 0.2,
+   "max_proposals": 3
+  },
+  "coefficient_prefix": "XI"
+ },
+ "rows": {
+  "total": 46,
+  "fitted": 24,
+  "evaluated": 22,
+  "excluded": {},
+  "units": 24,
+  "failed_units": 0
+ },
+ "input_ranges": [
+  {
+   "input": "WT",
+   "minimum": 40.563,
+   "maximum": 109.92
+  },
+  {
+   "input": "CRCL",
+   "minimum": 29.097,
+   "maximum": 180.0
+  }
+ ],
+ "library": [
+  {
+   "label": "WT:log",
+   "class": 0,
+   "scale": 0.24605827422184773,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  },
+  {
+   "label": "WT:linear",
+   "class": 0,
+   "scale": 0.8727123869862887,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  },
+  {
+   "label": "WT:power(2)",
+   "class": 0,
+   "scale": 0.5396821971857577,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  },
+  {
+   "label": "WT:sqrt",
+   "class": 0,
+   "scale": 0.1227623839089672,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  },
+  {
+   "label": "WT:exp(0.5)",
+   "class": 0,
+   "scale": 0.550059408448323,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  },
+  {
+   "label": "WT:saturating(1)",
+   "class": 0,
+   "scale": 0.06073859787838512,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  },
+  {
+   "label": "CRCL:log",
+   "class": 6,
+   "scale": 0.42865846336497965,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  },
+  {
+   "label": "CRCL:linear",
+   "class": 6,
+   "scale": 1.1523982295380863,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  },
+  {
+   "label": "CRCL:power(2)",
+   "class": 8,
+   "scale": 1.0877304411880124,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  },
+  {
+   "label": "CRCL:sqrt",
+   "class": 6,
+   "scale": 0.20855060855755986,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  },
+  {
+   "label": "CRCL:exp(0.5)",
+   "class": 8,
+   "scale": 1.0095526477375363,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  },
+  {
+   "label": "CRCL:saturating(0.5)",
+   "class": 6,
+   "scale": 0.0958987909352824,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  },
+  {
+   "label": "CRCL:saturating(2)",
+   "class": 6,
+   "scale": 0.08951570935674305,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  }
+ ],
+ "solvers": [
+  {
+   "solver": "stlsq",
+   "settings": [
+    0.01,
+    0.02,
+    0.05,
+    0.1,
+    0.2,
+    0.4,
+    0.8
+   ],
+   "path": [
+    {
+     "setting": null,
+     "terms": [],
+     "failure": null,
+     "criterion": 0.07858378634249943,
+     "standard_error": null,
+     "admissible": false
+    },
+    {
+     "setting": 0.01,
+     "terms": [
+      "WT:log",
+      "WT:linear",
+      "WT:power(2)",
+      "WT:sqrt",
+      "WT:exp(0.5)",
+      "WT:saturating(1)",
+      "CRCL:log",
+      "CRCL:linear",
+      "CRCL:power(2)",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)",
+      "CRCL:saturating(2)"
+     ],
+     "failure": null,
+     "criterion": 0.003230722517622667,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.02,
+     "terms": [
+      "WT:log",
+      "WT:linear",
+      "WT:power(2)",
+      "WT:exp(0.5)",
+      "WT:saturating(1)",
+      "CRCL:log",
+      "CRCL:linear",
+      "CRCL:power(2)",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)",
+      "CRCL:saturating(2)"
+     ],
+     "failure": null,
+     "criterion": 0.0036046408108995546,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.05,
+     "terms": [
+      "WT:log",
+      "WT:saturating(1)",
+      "CRCL:log",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.012211369178003098,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.1,
+     "terms": [
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.029530103391014275,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.2,
+     "terms": [],
+     "failure": null,
+     "criterion": 0.07858378634249943,
+     "standard_error": null,
+     "admissible": false
+    },
+    {
+     "setting": 0.4,
+     "terms": [],
+     "failure": null,
+     "criterion": 0.07858378634249943,
+     "standard_error": null,
+     "admissible": false
+    },
+    {
+     "setting": 0.8,
+     "terms": [],
+     "failure": null,
+     "criterion": 0.07858378634249943,
+     "standard_error": null,
+     "admissible": false
+    }
+   ],
+   "chosen": 4,
+   "selected": [
+    "CRCL:saturating(0.5)"
+   ],
+   "rule_met": true,
+   "stability": {
+    "planned": 20,
+    "completed": 20,
+    "failed": [],
+    "term_frequency": [
+     0.45,
+     0.0,
+     0.2,
+     0.05,
+     0.15,
+     0.35,
+     0.6,
+     0.45,
+     0.25,
+     0.05,
+     0.4,
+     0.95,
+     0.15
+    ],
+    "class_frequency": [
+     {
+      "class": 0,
+      "members": [
+       "WT:log",
+       "WT:linear",
+       "WT:power(2)",
+       "WT:sqrt",
+       "WT:exp(0.5)",
+       "WT:saturating(1)"
+      ],
+      "frequency": 0.45
+     },
+     {
+      "class": 6,
+      "members": [
+       "CRCL:log",
+       "CRCL:linear",
+       "CRCL:sqrt",
+       "CRCL:saturating(0.5)",
+       "CRCL:saturating(2)"
+      ],
+      "frequency": 0.95
+     },
+     {
+      "class": 8,
+      "members": [
+       "CRCL:power(2)",
+       "CRCL:exp(0.5)"
+      ],
+      "frequency": 0.45
+     }
+    ],
+    "supports": [
+     {
+      "terms": [
+       "CRCL:saturating(0.5)"
+      ],
+      "classes": [
+       6
+      ],
+      "frequency": 0.2
+     },
+     {
+      "terms": [
+       "CRCL:log",
+       "CRCL:saturating(0.5)"
+      ],
+      "classes": [
+       6
+      ],
+      "frequency": 0.15
+     },
+     {
+      "terms": [
+       "WT:log",
+       "WT:saturating(1)",
+       "CRCL:log",
+       "CRCL:linear",
+       "CRCL:power(2)",
+       "CRCL:exp(0.5)",
+       "CRCL:saturating(0.5)"
+      ],
+      "classes": [
+       0,
+       6,
+       8
+      ],
+      "frequency": 0.1
+     },
+     {
+      "terms": [
+       "WT:log"
+      ],
+      "classes": [
+       0
+      ],
+      "frequency": 0.05
+     },
+     {
+      "terms": [
+       "WT:log",
+       "CRCL:saturating(0.5)"
+      ],
+      "classes": [
+       0,
+       6
+      ],
+      "frequency": 0.05
+     },
+     {
+      "terms": [
+       "CRCL:linear",
+       "CRCL:exp(0.5)",
+       "CRCL:saturating(0.5)"
+      ],
+      "classes": [
+       6,
+       8
+      ],
+      "frequency": 0.05
+     },
+     {
+      "terms": [
+       "WT:log",
+       "WT:exp(0.5)",
+       "WT:saturating(1)",
+       "CRCL:saturating(0.5)"
+      ],
+      "classes": [
+       0,
+       6
+      ],
+      "frequency": 0.05
+     },
+     {
+      "terms": [
+       "CRCL:log",
+       "CRCL:linear",
+       "CRCL:exp(0.5)",
+       "CRCL:saturating(0.5)"
+      ],
+      "classes": [
+       6,
+       8
+      ],
+      "frequency": 0.05
+     },
+     {
+      "terms": [
+       "CRCL:log",
+       "CRCL:linear",
+       "CRCL:power(2)",
+       "CRCL:exp(0.5)",
+       "CRCL:saturating(0.5)"
+      ],
+      "classes": [
+       6,
+       8
+      ],
+      "frequency": 0.05
+     },
+     {
+      "terms": [
+       "CRCL:log",
+       "CRCL:linear",
+       "CRCL:exp(0.5)",
+       "CRCL:saturating(0.5)",
+       "CRCL:saturating(2)"
+      ],
+      "classes": [
+       6,
+       8
+      ],
+      "frequency": 0.05
+     },
+     {
+      "terms": [
+       "WT:log",
+       "WT:power(2)",
+       "WT:exp(0.5)",
+       "WT:saturating(1)",
+       "CRCL:log",
+       "CRCL:saturating(0.5)"
+      ],
+      "classes": [
+       0,
+       6
+      ],
+      "frequency": 0.05
+     },
+     {
+      "terms": [
+       "WT:log",
+       "WT:power(2)",
+       "WT:exp(0.5)",
+       "WT:saturating(1)",
+       "CRCL:log",
+       "CRCL:linear",
+       "CRCL:power(2)",
+       "CRCL:saturating(0.5)"
+      ],
+      "classes": [
+       0,
+       6,
+       8
+      ],
+      "frequency": 0.05
+     },
+     {
+      "terms": [
+       "WT:log",
+       "WT:power(2)",
+       "WT:saturating(1)",
+       "CRCL:log",
+       "CRCL:linear",
+       "CRCL:exp(0.5)",
+       "CRCL:saturating(0.5)",
+       "CRCL:saturating(2)"
+      ],
+      "classes": [
+       0,
+       6,
+       8
+      ],
+      "frequency": 0.05
+     },
+     {
+      "terms": [
+       "WT:log",
+       "WT:power(2)",
+       "WT:sqrt",
+       "WT:saturating(1)",
+       "CRCL:log",
+       "CRCL:linear",
+       "CRCL:power(2)",
+       "CRCL:sqrt",
+       "CRCL:exp(0.5)",
+       "CRCL:saturating(0.5)",
+       "CRCL:saturating(2)"
+      ],
+      "classes": [
+       0,
+       6,
+       8
+      ],
+      "frequency": 0.05
+     }
+    ],
+    "selected_class_support_frequency": 0.35,
+    "class_support_jaccard_median": 0.5
+   }
+  },
+  {
+   "solver": "lasso",
+   "settings": [
+    0.221480660445749,
+    0.17453701090327386,
+    0.1375432424381424,
+    0.1083904407580453,
+    0.08541668379678484,
+    0.06731230004983976,
+    0.05304520775799782,
+    0.0418020787286387,
+    0.03294197270387434,
+    0.025959799096769494,
+    0.020457523148435342,
+    0.016121475047195116,
+    0.012704468464317149,
+    0.01001170913259023,
+    0.007889690154068018,
+    0.006217440988629003,
+    0.004899631251951284,
+    0.003861136189149631,
+    0.0030427540164831087,
+    0.002397830988412543,
+    0.001889601794244607,
+    0.001489093667596777,
+    0.0011734747276545934,
+    0.0009247523956410406,
+    0.0007287476867550889,
+    0.0005742869047478941,
+    0.00045256465983919476,
+    0.0003566418973549079,
+    0.0002810503210615317,
+    0.00022148066044574903
+   ],
+   "path": [
+    {
+     "setting": null,
+     "terms": [],
+     "failure": null,
+     "criterion": 0.07858378634249943,
+     "standard_error": null,
+     "admissible": false
+    },
+    {
+     "setting": 0.221480660445749,
+     "terms": [],
+     "failure": null,
+     "criterion": 0.07858378634249943,
+     "standard_error": null,
+     "admissible": false
+    },
+    {
+     "setting": 0.17453701090327386,
+     "terms": [
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.029530103391014275,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.1375432424381424,
+     "terms": [
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.029530103391014275,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.1083904407580453,
+     "terms": [
+      "WT:log",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.012644683754213711,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.08541668379678484,
+     "terms": [
+      "WT:log",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.012644683754213711,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.06731230004983976,
+     "terms": [
+      "WT:log",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.012644683754213711,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.05304520775799782,
+     "terms": [
+      "WT:log",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.012644683754213711,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.0418020787286387,
+     "terms": [
+      "WT:log",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.012644683754213711,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.03294197270387434,
+     "terms": [
+      "WT:log",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.012644683754213711,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.025959799096769494,
+     "terms": [
+      "WT:log",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.012644683754213711,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.020457523148435342,
+     "terms": [
+      "WT:log",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.012644683754213711,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.016121475047195116,
+     "terms": [
+      "WT:log",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.0126101882790278,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.012704468464317149,
+     "terms": [
+      "WT:log",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.0126101882790278,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.01001170913259023,
+     "terms": [
+      "WT:log",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.0126101882790278,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.007889690154068018,
+     "terms": [
+      "WT:log",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.0126101882790278,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.006217440988629003,
+     "terms": [
+      "WT:log",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.0126101882790278,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.004899631251951284,
+     "terms": [
+      "WT:log",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.0126101882790278,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.003861136189149631,
+     "terms": [
+      "WT:log",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.0126101882790278,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.0030427540164831087,
+     "terms": [
+      "WT:log",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.0126101882790278,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.002397830988412543,
+     "terms": [
+      "WT:log",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.0126101882790278,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.001889601794244607,
+     "terms": [
+      "WT:log",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.0126101882790278,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.001489093667596777,
+     "terms": [
+      "WT:log",
+      "CRCL:linear",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.011738540552531254,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.0011734747276545934,
+     "terms": [
+      "WT:log",
+      "WT:power(2)",
+      "CRCL:linear",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.011595783617884726,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.0009247523956410406,
+     "terms": [
+      "WT:log",
+      "WT:power(2)",
+      "CRCL:linear",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)"
+     ],
+     "failure": null,
+     "criterion": 0.011595783617884726,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.0007287476867550889,
+     "terms": [
+      "WT:log",
+      "WT:power(2)",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)",
+      "CRCL:saturating(2)"
+     ],
+     "failure": null,
+     "criterion": 0.011259819032338676,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.0005742869047478941,
+     "terms": [
+      "WT:log",
+      "WT:power(2)",
+      "WT:exp(0.5)",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)",
+      "CRCL:saturating(2)"
+     ],
+     "failure": null,
+     "criterion": 0.009123238691568036,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.00045256465983919476,
+     "terms": [
+      "WT:log",
+      "WT:power(2)",
+      "WT:exp(0.5)",
+      "CRCL:log",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(0.5)",
+      "CRCL:saturating(2)"
+     ],
+     "failure": null,
+     "criterion": 0.007030106123113049,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.0003566418973549079,
+     "terms": [
+      "WT:log",
+      "WT:power(2)",
+      "WT:exp(0.5)",
+      "CRCL:log",
+      "CRCL:power(2)",
+      "CRCL:saturating(2)"
+     ],
+     "failure": null,
+     "criterion": 0.008109394443751057,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.0002810503210615317,
+     "terms": [
+      "WT:log",
+      "WT:power(2)",
+      "WT:exp(0.5)",
+      "CRCL:log",
+      "CRCL:power(2)",
+      "CRCL:saturating(2)"
+     ],
+     "failure": null,
+     "criterion": 0.008109394443751057,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.00022148066044574903,
+     "terms": [
+      "WT:power(2)",
+      "WT:exp(0.5)",
+      "WT:saturating(1)",
+      "CRCL:log",
+      "CRCL:power(2)",
+      "CRCL:exp(0.5)",
+      "CRCL:saturating(2)"
+     ],
+     "failure": null,
+     "criterion": 0.0060967446719935245,
+     "standard_error": null,
+     "admissible": true
+    }
+   ],
+   "chosen": 2,
+   "selected": [
+    "CRCL:saturating(0.5)"
+   ],
+   "rule_met": true,
+   "stability": {
+    "planned": 20,
+    "completed": 20,
+    "failed": [],
+    "term_frequency": [
+     0.2,
+     0.0,
+     0.0,
+     0.05,
+     0.1,
+     0.1,
+     0.15,
+     0.0,
+     0.0,
+     0.05,
+     0.0,
+     0.75,
+     0.0
+    ],
+    "class_frequency": [
+     {
+      "class": 0,
+      "members": [
+       "WT:log",
+       "WT:linear",
+       "WT:power(2)",
+       "WT:sqrt",
+       "WT:exp(0.5)",
+       "WT:saturating(1)"
+      ],
+      "frequency": 0.45
+     },
+     {
+      "class": 6,
+      "members": [
+       "CRCL:log",
+       "CRCL:linear",
+       "CRCL:sqrt",
+       "CRCL:saturating(0.5)",
+       "CRCL:saturating(2)"
+      ],
+      "frequency": 0.95
+     },
+     {
+      "class": 8,
+      "members": [
+       "CRCL:power(2)",
+       "CRCL:exp(0.5)"
+      ],
+      "frequency": 0.0
+     }
+    ],
+    "supports": [
+     {
+      "terms": [
+       "CRCL:saturating(0.5)"
+      ],
+      "classes": [
+       6
+      ],
+      "frequency": 0.5
+     },
+     {
+      "terms": [
+       "WT:exp(0.5)",
+       "CRCL:saturating(0.5)"
+      ],
+      "classes": [
+       0,
+       6
+      ],
+      "frequency": 0.1
+     },
+     {
+      "terms": [
+       "WT:log"
+      ],
+      "classes": [
+       0
+      ],
+      "frequency": 0.05
+     },
+     {
+      "terms": [
+       "CRCL:log"
+      ],
+      "classes": [
+       6
+      ],
+      "frequency": 0.05
+     },
+     {
+      "terms": [
+       "WT:log",
+       "CRCL:log"
+      ],
+      "classes": [
+       0,
+       6
+      ],
+      "frequency": 0.05
+     },
+     {
+      "terms": [
+       "WT:log",
+       "CRCL:sqrt"
+      ],
+      "classes": [
+       0,
+       6
+      ],
+      "frequency": 0.05
+     },
+     {
+      "terms": [
+       "WT:log",
+       "CRCL:saturating(0.5)"
+      ],
+      "classes": [
+       0,
+       6
+      ],
+      "frequency": 0.05
+     },
+     {
+      "terms": [
+       "WT:sqrt",
+       "CRCL:saturating(0.5)"
+      ],
+      "classes": [
+       0,
+       6
+      ],
+      "frequency": 0.05
+     },
+     {
+      "terms": [
+       "WT:saturating(1)",
+       "CRCL:log"
+      ],
+      "classes": [
+       0,
+       6
+      ],
+      "frequency": 0.05
+     },
+     {
+      "terms": [
+       "WT:saturating(1)",
+       "CRCL:saturating(0.5)"
+      ],
+      "classes": [
+       0,
+       6
+      ],
+      "frequency": 0.05
+     }
+    ],
+    "selected_class_support_frequency": 0.55,
+    "class_support_jaccard_median": 1.0
+   }
+  }
+ ],
+ "proposals": [
+  {
+   "index": 0,
+   "terms": [
+    "CRCL:saturating(0.5)"
+   ],
+   "classes": [
+    6
+   ],
+   "sources": [
+    {
+     "solver": "stlsq",
+     "selected": true,
+     "frequency": 0.2
+    },
+    {
+     "solver": "lasso",
+     "selected": true,
+     "frequency": 0.5
+    }
+   ],
+   "constant": -0.05391444697878821,
+   "constant_surrogate_standard_error": 0.03889721803224764,
+   "constant_parameter": null,
+   "coefficients": [
+    {
+     "parameter": "XI_1",
+     "term": "CRCL:saturating(0.5)",
+     "value": 2.3095250553806865,
+     "surrogate_standard_error": 0.3820392744529568
+    }
+   ],
+   "expression": {
+    "op": "exp",
+    "arg": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "XI_1"
+      },
+      {
+       "op": "subtract",
+       "left": {
+        "op": "divide",
+        "numerator": {
+         "op": "divide",
+         "numerator": {
+          "op": "covariate",
+          "id": "CRCL"
+         },
+         "denominator": {
+          "op": "constant",
+          "value": 80.0
+         }
+        },
+        "denominator": {
+         "op": "add",
+         "args": [
+          {
+           "op": "constant",
+           "value": 0.5
+          },
+          {
+           "op": "divide",
+           "numerator": {
+            "op": "covariate",
+            "id": "CRCL"
+           },
+           "denominator": {
+            "op": "constant",
+            "value": 80.0
+           }
+          }
+         ]
+        }
+       },
+       "right": {
+        "op": "constant",
+        "value": 0.6666666666666666
+       }
+      }
+     ]
+    }
+   },
+   "expression_text": "exp(XI_1 * (CRCL / 80.0 / (0.5 + CRCL / 80.0) - 0.6666666666666666))",
+   "lowering_refusal": null,
+   "approximation": {
+    "fitted": {
+     "rows": 24,
+     "rmse": 0.17184325238720977,
+     "relative": 0.6130078113661022
+    },
+    "evaluated_inside": {
+     "rows": 18,
+     "rmse": 0.13074155249519673,
+     "relative": 1.177459246734071
+    },
+    "evaluated_outside": {
+     "rows": 4,
+     "rmse": 0.5944112779971686,
+     "relative": 1.1354960511010792
+    }
+   }
+  }
+ ],
+ "unfitted_supports": []
+}

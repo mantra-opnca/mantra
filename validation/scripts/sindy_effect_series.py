@@ -176,7 +176,8 @@ def replicate(index, settings, work, seed):
                    "inputs_are_the_declared_series_values": sorted(
                        r["inputs"][0]["value"] for r in samples["rows"]) == declared}
     truth_at = truth(at["RENAL"])
-    request = proposal_request(LIBRARY, resamples=settings["resamples"], seed=seed + index)
+    request = proposal_request(LIBRARY, resamples=settings["resamples"], seed=seed + index,
+                               rule="teacher_discrepancy")
     write_json(work / "proposal.request.json", request)
     result, _ = run(["propose-effect", "propose", work / "samples.json",
                      work / "proposal.request.json", "--threads", settings["threads"],

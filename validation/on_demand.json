@@ -949,6 +949,13 @@
   "postre-smoke": {
    "class": "core"
   },
+  "sindy-effect-smoke": {
+   "class": "core"
+  },
+  "sindy-effect-study": {
+   "class": "record",
+   "note": "issue #227: the full tier the preregistered limits are applied to (protocol.json)"
+  },
   "postre-study": {
    "class": "record",
    "note": "issue #318 Layer B: the evidence Gate 1 reads (reference arm, tolerances, comparators)"

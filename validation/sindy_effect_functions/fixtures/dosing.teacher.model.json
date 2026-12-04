@@ -1,0 +1,354 @@
+{
+ "capability_requirements": [
+  "iiv.lognormal",
+  "pk.one_compartment",
+  "route.iv_bolus"
+ ],
+ "data_bindings": [],
+ "extensions": {},
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "components": [
+   {
+    "absorption_rate": null,
+    "administration": "iv_bolus",
+    "clearance": "CL_i",
+    "id": "PK",
+    "kind": "one_compartment_linear",
+    "volume": "V_i"
+   }
+  ],
+  "dose_values": {
+   "bioavailability": {
+    "id": "F_i",
+    "source": "individual"
+   }
+  },
+  "endpoints": [
+   {
+    "component": "PK",
+    "id": "DV",
+    "likelihood": {
+     "kind": "combined_normal",
+     "sigma_add": "SIGMA_ADD",
+     "sigma_prop": "SIGMA_PROP"
+    },
+    "prediction": "central_concentration"
+   }
+  ],
+  "id": "covariate-score-null",
+  "individual_parameters": [
+   {
+    "expression": {
+     "args": [
+      {
+       "id": "CL",
+       "op": "fixed"
+      },
+      {
+       "arg": {
+        "id": "ETA_CL",
+        "op": "random_effect"
+       },
+       "op": "exp"
+      }
+     ],
+     "op": "multiply"
+    },
+    "id": "CL_i",
+    "unit": {
+     "symbol": "L/h"
+    }
+   },
+   {
+    "expression": {
+     "args": [
+      {
+       "id": "V",
+       "op": "fixed"
+      },
+      {
+       "arg": {
+        "id": "ETA_V",
+        "op": "random_effect"
+       },
+       "op": "exp"
+      }
+     ],
+     "op": "multiply"
+    },
+    "id": "V_i",
+    "unit": {
+     "symbol": "L"
+    }
+   },
+   {
+    "expression": {
+     "denominator": {
+      "id": "V_i",
+      "op": "individual"
+     },
+     "numerator": {
+      "id": "central",
+      "op": "state"
+     },
+     "op": "divide"
+    },
+    "id": "CPRE_i",
+    "unit": {
+     "symbol": "mg/L"
+    }
+   },
+   {
+    "expression": {
+     "arg": {
+      "args": [
+       {
+        "args": [
+         {
+          "id": "P1",
+          "op": "fixed"
+         },
+         {
+          "denominator": {
+           "args": [
+            {
+             "op": "constant",
+             "value": 1.0
+            },
+            {
+             "denominator": {
+              "id": "CSCALE",
+              "op": "fixed"
+             },
+             "numerator": {
+              "id": "CPRE_i",
+              "op": "individual"
+             },
+             "op": "divide"
+            }
+           ],
+           "op": "add"
+          },
+          "numerator": {
+           "denominator": {
+            "id": "CSCALE",
+            "op": "fixed"
+           },
+           "numerator": {
+            "id": "CPRE_i",
+            "op": "individual"
+           },
+           "op": "divide"
+          },
+          "op": "divide"
+         }
+        ],
+        "op": "multiply"
+       },
+       {
+        "args": [
+         {
+          "id": "P2",
+          "op": "fixed"
+         },
+         {
+          "base": {
+           "denominator": {
+            "args": [
+             {
+              "op": "constant",
+              "value": 1.0
+             },
+             {
+              "denominator": {
+               "id": "CSCALE",
+               "op": "fixed"
+              },
+              "numerator": {
+               "id": "CPRE_i",
+               "op": "individual"
+              },
+              "op": "divide"
+             }
+            ],
+            "op": "add"
+           },
+           "numerator": {
+            "denominator": {
+             "id": "CSCALE",
+             "op": "fixed"
+            },
+            "numerator": {
+             "id": "CPRE_i",
+             "op": "individual"
+            },
+            "op": "divide"
+           },
+           "op": "divide"
+          },
+          "exponent": {
+           "op": "constant",
+           "value": 2.0
+          },
+          "op": "pow"
+         }
+        ],
+        "op": "multiply"
+       },
+       {
+        "args": [
+         {
+          "id": "P3",
+          "op": "fixed"
+         },
+         {
+          "base": {
+           "denominator": {
+            "args": [
+             {
+              "op": "constant",
+              "value": 1.0
+             },
+             {
+              "denominator": {
+               "id": "CSCALE",
+               "op": "fixed"
+              },
+              "numerator": {
+               "id": "CPRE_i",
+               "op": "individual"
+              },
+              "op": "divide"
+             }
+            ],
+            "op": "add"
+           },
+           "numerator": {
+            "denominator": {
+             "id": "CSCALE",
+             "op": "fixed"
+            },
+            "numerator": {
+             "id": "CPRE_i",
+             "op": "individual"
+            },
+            "op": "divide"
+           },
+           "op": "divide"
+          },
+          "exponent": {
+           "op": "constant",
+           "value": 3.0
+          },
+          "op": "pow"
+         }
+        ],
+        "op": "multiply"
+       }
+      ],
+      "op": "add"
+     },
+     "op": "exp"
+    },
+    "id": "F_i",
+    "unit": {
+     "symbol": "1"
+    }
+   }
+  ],
+  "parameters": [
+   {
+    "domain": "positive",
+    "id": "CL",
+    "role": "structural",
+    "unit": {
+     "symbol": "L/h"
+    },
+    "value": 3.0
+   },
+   {
+    "domain": "positive",
+    "id": "V",
+    "role": "structural",
+    "unit": {
+     "symbol": "L"
+    },
+    "value": 25.0
+   },
+   {
+    "domain": "positive",
+    "id": "SIGMA_ADD",
+    "role": "residual",
+    "unit": {
+     "symbol": "mg/L"
+    },
+    "value": 0.1
+   },
+   {
+    "domain": "positive",
+    "id": "SIGMA_PROP",
+    "role": "residual",
+    "unit": {
+     "symbol": "1"
+    },
+    "value": 0.2
+   },
+   {
+    "domain": "positive",
+    "id": "CSCALE",
+    "role": "structural",
+    "unit": {
+     "symbol": "mg/L"
+    },
+    "value": 2.0
+   },
+   {
+    "domain": "real",
+    "id": "P1",
+    "role": "structural",
+    "unit": {
+     "symbol": "1"
+    },
+    "value": -0.1
+   },
+   {
+    "domain": "real",
+    "id": "P2",
+    "role": "structural",
+    "unit": {
+     "symbol": "1"
+    },
+    "value": 0.0
+   },
+   {
+    "domain": "real",
+    "id": "P3",
+    "role": "structural",
+    "unit": {
+     "symbol": "1"
+    },
+    "value": 0.0
+   }
+  ],
+  "random_effects": [
+   {
+    "covariance": [
+     [
+      0.2,
+      0.0
+     ],
+     [
+      0.0,
+      0.1
+     ]
+    ],
+    "effects": [
+     "ETA_CL",
+     "ETA_V"
+    ],
+    "id": "IIV"
+   }
+  ]
+ }
+}

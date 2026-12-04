@@ -1,0 +1,2070 @@
+{
+ "schema_version": "mantra.effect-samples/v1alpha1",
+ "target": {
+  "individual_parameter": "F_i",
+  "scope": "event_scoped",
+  "chart": {
+   "kind": "log"
+  },
+  "unit": "1",
+  "constant": "absorbed"
+ },
+ "inputs": [
+  {
+   "id": "CPRE",
+   "provenance": {
+    "kind": "pre_event_state",
+    "individual_parameter": "CPRE_i"
+   },
+   "unit": "mg/L",
+   "domain": {
+    "kind": "numeric",
+    "lower": 0.0
+   }
+  }
+ ],
+ "resampling_unit": "subject",
+ "teacher": {
+  "kind": "rational_polynomial_expansion",
+  "model_hash": "006a1a4a3242622e4db35905a289844725ab5c653d7784de5e7aa27f8f03ace2",
+  "fit_digest": "sha256:fe88e79152007fca7b51b25ef51a7ec05ff3cea2a86f072f27b730e9d886fc4d",
+  "events_digest": "4f629082a8d2f0e6fdb4f94490660d7a3b92c06d95f5806ab32e4cf0e4aaa053",
+  "latent": "typical",
+  "cross_fitting": {
+   "folds": 2,
+   "seed": 1128,
+   "fits": [
+    {
+     "fold": 0,
+     "training_subjects": 8,
+     "converged": true,
+     "objective": 156.0931028245298
+    },
+    {
+     "fold": 1,
+     "training_subjects": 8,
+     "converged": true,
+     "objective": 67.34132790621486
+    }
+   ]
+  }
+ },
+ "rows": [
+  {
+   "unit": "s0001",
+   "context": {
+    "kind": "event",
+    "record": 0,
+    "time": 0.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.0
+   },
+   "fold": 0,
+   "teacher_sd": 0.0
+  },
+  {
+   "unit": "s0001",
+   "context": {
+    "kind": "event",
+    "record": 5,
+    "time": 6.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 3.4940755539720305
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.5383974005595312
+   },
+   "fold": 0,
+   "teacher_sd": 0.06706285143830115
+  },
+  {
+   "unit": "s0001",
+   "context": {
+    "kind": "event",
+    "record": 10,
+    "time": 12.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.0959302596235405
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.3736953284477934
+   },
+   "fold": 0,
+   "teacher_sd": 0.0566095530371899
+  },
+  {
+   "unit": "s0001",
+   "context": {
+    "kind": "event",
+    "record": 15,
+    "time": 18.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.3261639264752674
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.22967320851780704
+   },
+   "fold": 0,
+   "teacher_sd": 0.0417281098963527
+  },
+  {
+   "unit": "s0001",
+   "context": {
+    "kind": "event",
+    "record": 20,
+    "time": 24.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.9178332151254559
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.13487476531252401
+   },
+   "fold": 0,
+   "teacher_sd": 0.028080675122894604
+  },
+  {
+   "unit": "s0001",
+   "context": {
+    "kind": "event",
+    "record": 25,
+    "time": 30.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.844477295919079
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.4658490827338134
+   },
+   "fold": 0,
+   "teacher_sd": 0.05650844996936513
+  },
+  {
+   "unit": "s0002",
+   "context": {
+    "kind": "event",
+    "record": 30,
+    "time": 0.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.0
+   },
+   "fold": 1,
+   "teacher_sd": 0.0
+  },
+  {
+   "unit": "s0002",
+   "context": {
+    "kind": "event",
+    "record": 35,
+    "time": 6.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.468640337045457
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.31164037098915437
+   },
+   "fold": 1,
+   "teacher_sd": 0.05338739489211042
+  },
+  {
+   "unit": "s0002",
+   "context": {
+    "kind": "event",
+    "record": 40,
+    "time": 12.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 3.0421914551230858
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.3708700243698718
+   },
+   "fold": 1,
+   "teacher_sd": 0.05906170186677884
+  },
+  {
+   "unit": "s0002",
+   "context": {
+    "kind": "event",
+    "record": 45,
+    "time": 18.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 3.002071688042734
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.36644689558450266
+   },
+   "fold": 1,
+   "teacher_sd": 0.06007157970462426
+  },
+  {
+   "unit": "s0002",
+   "context": {
+    "kind": "event",
+    "record": 50,
+    "time": 24.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.457310444274175
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.16411798460701985
+   },
+   "fold": 1,
+   "teacher_sd": 0.04863267574780501
+  },
+  {
+   "unit": "s0002",
+   "context": {
+    "kind": "event",
+    "record": 55,
+    "time": 30.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.5803363663836414
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.1926278256730019
+   },
+   "fold": 1,
+   "teacher_sd": 0.040689724774228525
+  },
+  {
+   "unit": "s0003",
+   "context": {
+    "kind": "event",
+    "record": 60,
+    "time": 0.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.0
+   },
+   "fold": 0,
+   "teacher_sd": 0.0
+  },
+  {
+   "unit": "s0003",
+   "context": {
+    "kind": "event",
+    "record": 65,
+    "time": 6.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.5039716514923092
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.25323512082163074
+   },
+   "fold": 0,
+   "teacher_sd": 0.034779112961925415
+  },
+  {
+   "unit": "s0003",
+   "context": {
+    "kind": "event",
+    "record": 70,
+    "time": 12.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.4995690462328612
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.2576543772873522
+   },
+   "fold": 0,
+   "teacher_sd": 0.03907843343352638
+  },
+  {
+   "unit": "s0003",
+   "context": {
+    "kind": "event",
+    "record": 75,
+    "time": 18.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.6519173436292003
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.28692138762121117
+   },
+   "fold": 0,
+   "teacher_sd": 0.04156078964071187
+  },
+  {
+   "unit": "s0003",
+   "context": {
+    "kind": "event",
+    "record": 80,
+    "time": 24.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 3.362213861553135
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.5208980999733352
+   },
+   "fold": 0,
+   "teacher_sd": 0.06128517728372834
+  },
+  {
+   "unit": "s0003",
+   "context": {
+    "kind": "event",
+    "record": 85,
+    "time": 30.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.715659821850745
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.455021155752987
+   },
+   "fold": 0,
+   "teacher_sd": 0.05887075525208599
+  },
+  {
+   "unit": "s0004",
+   "context": {
+    "kind": "event",
+    "record": 90,
+    "time": 0.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.0
+   },
+   "fold": 1,
+   "teacher_sd": 0.0
+  },
+  {
+   "unit": "s0004",
+   "context": {
+    "kind": "event",
+    "record": 95,
+    "time": 6.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.0127755228904438
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.10231610302440944
+   },
+   "fold": 1,
+   "teacher_sd": 0.021484290422386712
+  },
+  {
+   "unit": "s0004",
+   "context": {
+    "kind": "event",
+    "record": 100,
+    "time": 12.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.9929519366847113
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.09472646833407355
+   },
+   "fold": 1,
+   "teacher_sd": 0.026347384645930408
+  },
+  {
+   "unit": "s0004",
+   "context": {
+    "kind": "event",
+    "record": 105,
+    "time": 18.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.3122093544699862
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.15016770632514348
+   },
+   "fold": 1,
+   "teacher_sd": 0.0339737489457104
+  },
+  {
+   "unit": "s0004",
+   "context": {
+    "kind": "event",
+    "record": 110,
+    "time": 24.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.3516513243239061
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.15560749601080784
+   },
+   "fold": 1,
+   "teacher_sd": 0.035918044712330136
+  },
+  {
+   "unit": "s0004",
+   "context": {
+    "kind": "event",
+    "record": 115,
+    "time": 30.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.6748052846350918
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.2078554297321081
+   },
+   "fold": 1,
+   "teacher_sd": 0.041381857725391505
+  },
+  {
+   "unit": "s0005",
+   "context": {
+    "kind": "event",
+    "record": 120,
+    "time": 0.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.0
+   },
+   "fold": 1,
+   "teacher_sd": 0.0
+  },
+  {
+   "unit": "s0005",
+   "context": {
+    "kind": "event",
+    "record": 125,
+    "time": 6.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.678791258045224
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.3337829558384374
+   },
+   "fold": 1,
+   "teacher_sd": 0.056561530189496556
+  },
+  {
+   "unit": "s0005",
+   "context": {
+    "kind": "event",
+    "record": 130,
+    "time": 12.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 3.1481901866207207
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.3801812552018488
+   },
+   "fold": 1,
+   "teacher_sd": 0.06035214306732509
+  },
+  {
+   "unit": "s0005",
+   "context": {
+    "kind": "event",
+    "record": 135,
+    "time": 18.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.850381361183912
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.2271753513539702
+   },
+   "fold": 1,
+   "teacher_sd": 0.05230951664446451
+  },
+  {
+   "unit": "s0005",
+   "context": {
+    "kind": "event",
+    "record": 140,
+    "time": 24.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.2932392001814668
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.29243131567939784
+   },
+   "fold": 1,
+   "teacher_sd": 0.05033761052267738
+  },
+  {
+   "unit": "s0005",
+   "context": {
+    "kind": "event",
+    "record": 145,
+    "time": 30.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 3.144917374844667
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.3800881885965964
+   },
+   "fold": 1,
+   "teacher_sd": 0.05971977882942167
+  },
+  {
+   "unit": "s0006",
+   "context": {
+    "kind": "event",
+    "record": 150,
+    "time": 0.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.0
+   },
+   "fold": 1,
+   "teacher_sd": 0.0
+  },
+  {
+   "unit": "s0006",
+   "context": {
+    "kind": "event",
+    "record": 155,
+    "time": 6.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.101509209997671
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.2682771954034112
+   },
+   "fold": 1,
+   "teacher_sd": 0.04720563452083773
+  },
+  {
+   "unit": "s0006",
+   "context": {
+    "kind": "event",
+    "record": 160,
+    "time": 12.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 3.2725980702495874
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.39100457858970616
+   },
+   "fold": 1,
+   "teacher_sd": 0.060706013600560604
+  },
+  {
+   "unit": "s0006",
+   "context": {
+    "kind": "event",
+    "record": 165,
+    "time": 18.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.967570569896118
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.3628624072682252
+   },
+   "fold": 1,
+   "teacher_sd": 0.06039278636797221
+  },
+  {
+   "unit": "s0006",
+   "context": {
+    "kind": "event",
+    "record": 170,
+    "time": 24.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.6200820147645647
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.19158605027819614
+   },
+   "fold": 1,
+   "teacher_sd": 0.04995158748654624
+  },
+  {
+   "unit": "s0006",
+   "context": {
+    "kind": "event",
+    "record": 175,
+    "time": 30.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 3.071578184251831
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.3748585333074253
+   },
+   "fold": 1,
+   "teacher_sd": 0.057342760854271396
+  },
+  {
+   "unit": "s0007",
+   "context": {
+    "kind": "event",
+    "record": 180,
+    "time": 0.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.0
+   },
+   "fold": 0,
+   "teacher_sd": 0.0
+  },
+  {
+   "unit": "s0007",
+   "context": {
+    "kind": "event",
+    "record": 185,
+    "time": 6.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.6342506712101403
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.05762173334313164
+   },
+   "fold": 0,
+   "teacher_sd": 0.009299711383527722
+  },
+  {
+   "unit": "s0007",
+   "context": {
+    "kind": "event",
+    "record": 190,
+    "time": 12.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.239983045812711
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.3873836015247018
+   },
+   "fold": 0,
+   "teacher_sd": 0.050812452388317136
+  },
+  {
+   "unit": "s0007",
+   "context": {
+    "kind": "event",
+    "record": 195,
+    "time": 18.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.3943002903377804
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.4089028527838244
+   },
+   "fold": 0,
+   "teacher_sd": 0.05271119034380617
+  },
+  {
+   "unit": "s0007",
+   "context": {
+    "kind": "event",
+    "record": 200,
+    "time": 24.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.9618877936003496
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.345128826799862
+   },
+   "fold": 0,
+   "teacher_sd": 0.0492373423165844
+  },
+  {
+   "unit": "s0007",
+   "context": {
+    "kind": "event",
+    "record": 205,
+    "time": 30.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.739826470684667
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.452675383392796
+   },
+   "fold": 0,
+   "teacher_sd": 0.055189394985028895
+  },
+  {
+   "unit": "s0008",
+   "context": {
+    "kind": "event",
+    "record": 210,
+    "time": 0.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.0
+   },
+   "fold": 0,
+   "teacher_sd": 0.0
+  },
+  {
+   "unit": "s0008",
+   "context": {
+    "kind": "event",
+    "record": 215,
+    "time": 6.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.0304990945410268
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.1493982352766662
+   },
+   "fold": 0,
+   "teacher_sd": 0.02201975785751656
+  },
+  {
+   "unit": "s0008",
+   "context": {
+    "kind": "event",
+    "record": 220,
+    "time": 12.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.6416185724653727
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.28397293202652396
+   },
+   "fold": 0,
+   "teacher_sd": 0.04025602184155806
+  },
+  {
+   "unit": "s0008",
+   "context": {
+    "kind": "event",
+    "record": 225,
+    "time": 18.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.6891164883070875
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.4461660802318401
+   },
+   "fold": 0,
+   "teacher_sd": 0.05454431155163453
+  },
+  {
+   "unit": "s0008",
+   "context": {
+    "kind": "event",
+    "record": 230,
+    "time": 24.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.3544994225708047
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.4052655216255325
+   },
+   "fold": 0,
+   "teacher_sd": 0.053824143433087474
+  },
+  {
+   "unit": "s0008",
+   "context": {
+    "kind": "event",
+    "record": 235,
+    "time": 30.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.522842392272579
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.4266603333437098
+   },
+   "fold": 0,
+   "teacher_sd": 0.05423367501438292
+  },
+  {
+   "unit": "s0009",
+   "context": {
+    "kind": "event",
+    "record": 240,
+    "time": 0.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.0
+   },
+   "fold": 1,
+   "teacher_sd": 0.0
+  },
+  {
+   "unit": "s0009",
+   "context": {
+    "kind": "event",
+    "record": 245,
+    "time": 6.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 3.1611256008217983
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.3781612952136842
+   },
+   "fold": 1,
+   "teacher_sd": 0.06307126473660604
+  },
+  {
+   "unit": "s0009",
+   "context": {
+    "kind": "event",
+    "record": 250,
+    "time": 12.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.8100769018786123
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.34737660955518945
+   },
+   "fold": 1,
+   "teacher_sd": 0.05916015514428141
+  },
+  {
+   "unit": "s0009",
+   "context": {
+    "kind": "event",
+    "record": 255,
+    "time": 18.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.6002315765326705
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.18915032967839038
+   },
+   "fold": 1,
+   "teacher_sd": 0.048785992695734984
+  },
+  {
+   "unit": "s0009",
+   "context": {
+    "kind": "event",
+    "record": 260,
+    "time": 24.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.6987146119456658
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.21067960145013598
+   },
+   "fold": 1,
+   "teacher_sd": 0.04284998636019388
+  },
+  {
+   "unit": "s0009",
+   "context": {
+    "kind": "event",
+    "record": 265,
+    "time": 30.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.5199836514736356
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.18188606755997674
+   },
+   "fold": 1,
+   "teacher_sd": 0.04059354552874096
+  },
+  {
+   "unit": "s0010",
+   "context": {
+    "kind": "event",
+    "record": 270,
+    "time": 0.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.0
+   },
+   "fold": 1,
+   "teacher_sd": 0.0
+  },
+  {
+   "unit": "s0010",
+   "context": {
+    "kind": "event",
+    "record": 275,
+    "time": 6.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.9762940678942913
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.3621424422366865
+   },
+   "fold": 1,
+   "teacher_sd": 0.060689940824352556
+  },
+  {
+   "unit": "s0010",
+   "context": {
+    "kind": "event",
+    "record": 280,
+    "time": 12.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.391947442680042
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.3012095050097883
+   },
+   "fold": 1,
+   "teacher_sd": 0.05551349173833747
+  },
+  {
+   "unit": "s0010",
+   "context": {
+    "kind": "event",
+    "record": 285,
+    "time": 18.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.7920362789246407
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.34698957821175647
+   },
+   "fold": 1,
+   "teacher_sd": 0.05666293822591861
+  },
+  {
+   "unit": "s0010",
+   "context": {
+    "kind": "event",
+    "record": 290,
+    "time": 24.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.326723219067593
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.14283698816357396
+   },
+   "fold": 1,
+   "teacher_sd": 0.04528849593112358
+  },
+  {
+   "unit": "s0010",
+   "context": {
+    "kind": "event",
+    "record": 295,
+    "time": 30.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.134575232868151
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.27373516425625377
+   },
+   "fold": 1,
+   "teacher_sd": 0.0470260974671973
+  },
+  {
+   "unit": "s0011",
+   "context": {
+    "kind": "event",
+    "record": 300,
+    "time": 0.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.0
+   },
+   "fold": 0,
+   "teacher_sd": 0.0
+  },
+  {
+   "unit": "s0011",
+   "context": {
+    "kind": "event",
+    "record": 305,
+    "time": 6.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.9636343738581608
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.48204624965813475
+   },
+   "fold": 0,
+   "teacher_sd": 0.060522014215355635
+  },
+  {
+   "unit": "s0011",
+   "context": {
+    "kind": "event",
+    "record": 310,
+    "time": 12.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.54413383579996
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.2772421495077626
+   },
+   "fold": 0,
+   "teacher_sd": 0.04928439240625171
+  },
+  {
+   "unit": "s0011",
+   "context": {
+    "kind": "event",
+    "record": 315,
+    "time": 18.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.9900388306349814
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.15359577404654692
+   },
+   "fold": 0,
+   "teacher_sd": 0.03191434400986785
+  },
+  {
+   "unit": "s0011",
+   "context": {
+    "kind": "event",
+    "record": 320,
+    "time": 24.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.9304659207229415
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.3350627842181359
+   },
+   "fold": 0,
+   "teacher_sd": 0.0443586398415286
+  },
+  {
+   "unit": "s0011",
+   "context": {
+    "kind": "event",
+    "record": 325,
+    "time": 30.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.9670220138380211
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.14910155510444398
+   },
+   "fold": 0,
+   "teacher_sd": 0.0323557461931547
+  },
+  {
+   "unit": "s0012",
+   "context": {
+    "kind": "event",
+    "record": 330,
+    "time": 0.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.0
+   },
+   "fold": 1,
+   "teacher_sd": 0.0
+  },
+  {
+   "unit": "s0012",
+   "context": {
+    "kind": "event",
+    "record": 335,
+    "time": 6.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.7901965655631726
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.34479486480049465
+   },
+   "fold": 1,
+   "teacher_sd": 0.05815384416083352
+  },
+  {
+   "unit": "s0012",
+   "context": {
+    "kind": "event",
+    "record": 340,
+    "time": 12.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.091807808831525
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.2631750991178814
+   },
+   "fold": 1,
+   "teacher_sd": 0.052375902620267284
+  },
+  {
+   "unit": "s0012",
+   "context": {
+    "kind": "event",
+    "record": 345,
+    "time": 18.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.4739926939051955
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.31325031865376834
+   },
+   "fold": 1,
+   "teacher_sd": 0.0529415304935239
+  },
+  {
+   "unit": "s0012",
+   "context": {
+    "kind": "event",
+    "record": 350,
+    "time": 24.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.5092887977813156
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.17620416344156006
+   },
+   "fold": 1,
+   "teacher_sd": 0.045010449524104865
+  },
+  {
+   "unit": "s0012",
+   "context": {
+    "kind": "event",
+    "record": 355,
+    "time": 30.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.647204391278034
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.33346190602232917
+   },
+   "fold": 1,
+   "teacher_sd": 0.05329705357065287
+  },
+  {
+   "unit": "s0013",
+   "context": {
+    "kind": "event",
+    "record": 360,
+    "time": 0.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.0
+   },
+   "fold": 0,
+   "teacher_sd": 0.0
+  },
+  {
+   "unit": "s0013",
+   "context": {
+    "kind": "event",
+    "record": 365,
+    "time": 6.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.2800108959071115
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.39078392501143905
+   },
+   "fold": 0,
+   "teacher_sd": 0.05032294577553423
+  },
+  {
+   "unit": "s0013",
+   "context": {
+    "kind": "event",
+    "record": 370,
+    "time": 12.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.4679871429353475
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.41902365472443226
+   },
+   "fold": 0,
+   "teacher_sd": 0.05349119325681398
+  },
+  {
+   "unit": "s0013",
+   "context": {
+    "kind": "event",
+    "record": 375,
+    "time": 18.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.7348482203536253
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.3074296949396598
+   },
+   "fold": 0,
+   "teacher_sd": 0.04743110600588313
+  },
+  {
+   "unit": "s0013",
+   "context": {
+    "kind": "event",
+    "record": 380,
+    "time": 24.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 3.22693764876822
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.5066527877374718
+   },
+   "fold": 0,
+   "teacher_sd": 0.05942586599087499
+  },
+  {
+   "unit": "s0013",
+   "context": {
+    "kind": "event",
+    "record": 385,
+    "time": 30.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.885179877725226
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.33733273456470314
+   },
+   "fold": 0,
+   "teacher_sd": 0.05255130202360278
+  },
+  {
+   "unit": "s0014",
+   "context": {
+    "kind": "event",
+    "record": 390,
+    "time": 0.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.0
+   },
+   "fold": 0,
+   "teacher_sd": 0.0
+  },
+  {
+   "unit": "s0014",
+   "context": {
+    "kind": "event",
+    "record": 395,
+    "time": 6.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.8078043083594426
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.31197902409504874
+   },
+   "fold": 0,
+   "teacher_sd": 0.04152884785237741
+  },
+  {
+   "unit": "s0014",
+   "context": {
+    "kind": "event",
+    "record": 400,
+    "time": 12.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.6165361367536812
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.43732899646209566
+   },
+   "fold": 0,
+   "teacher_sd": 0.05405640277108731
+  },
+  {
+   "unit": "s0014",
+   "context": {
+    "kind": "event",
+    "record": 405,
+    "time": 18.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.3691090492096922
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.4069839742212614
+   },
+   "fold": 0,
+   "teacher_sd": 0.05370571985490613
+  },
+  {
+   "unit": "s0014",
+   "context": {
+    "kind": "event",
+    "record": 410,
+    "time": 24.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 3.236469314051852
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.5090018766466531
+   },
+   "fold": 0,
+   "teacher_sd": 0.06048575726178468
+  },
+  {
+   "unit": "s0014",
+   "context": {
+    "kind": "event",
+    "record": 415,
+    "time": 30.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 3.176992876696932
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.5057324667983192
+   },
+   "fold": 0,
+   "teacher_sd": 0.06183057287950247
+  },
+  {
+   "unit": "s0015",
+   "context": {
+    "kind": "event",
+    "record": 420,
+    "time": 0.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.0
+   },
+   "fold": 1,
+   "teacher_sd": 0.0
+  },
+  {
+   "unit": "s0015",
+   "context": {
+    "kind": "event",
+    "record": 425,
+    "time": 6.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 3.534586574887648
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.40722717825564914
+   },
+   "fold": 1,
+   "teacher_sd": 0.06752514751098904
+  },
+  {
+   "unit": "s0015",
+   "context": {
+    "kind": "event",
+    "record": 430,
+    "time": 12.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.609169833299416
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.18544456343972096
+   },
+   "fold": 1,
+   "teacher_sd": 0.05458304656529207
+  },
+  {
+   "unit": "s0015",
+   "context": {
+    "kind": "event",
+    "record": 435,
+    "time": 18.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.5580195728239845
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.324354901570087
+   },
+   "fold": 1,
+   "teacher_sd": 0.05185988329518629
+  },
+  {
+   "unit": "s0015",
+   "context": {
+    "kind": "event",
+    "record": 440,
+    "time": 24.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.4978101787051843
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.314883361966331
+   },
+   "fold": 1,
+   "teacher_sd": 0.05456977274577382
+  },
+  {
+   "unit": "s0015",
+   "context": {
+    "kind": "event",
+    "record": 445,
+    "time": 30.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.417280559639759
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.1602824931184521
+   },
+   "fold": 1,
+   "teacher_sd": 0.04444400245325253
+  },
+  {
+   "unit": "s0016",
+   "context": {
+    "kind": "event",
+    "record": 450,
+    "time": 0.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 0.0
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": 0.0
+   },
+   "fold": 0,
+   "teacher_sd": 0.0
+  },
+  {
+   "unit": "s0016",
+   "context": {
+    "kind": "event",
+    "record": 455,
+    "time": 6.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 3.2206261627916115
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.5106997032976779
+   },
+   "fold": 0,
+   "teacher_sd": 0.06381131249365987
+  },
+  {
+   "unit": "s0016",
+   "context": {
+    "kind": "event",
+    "record": 460,
+    "time": 12.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.446231970929564
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.4209832227171898
+   },
+   "fold": 0,
+   "teacher_sd": 0.05702454125693901
+  },
+  {
+   "unit": "s0016",
+   "context": {
+    "kind": "event",
+    "record": 465,
+    "time": 18.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.863195923792983
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.46882377172457823
+   },
+   "fold": 0,
+   "teacher_sd": 0.05739352269290207
+  },
+  {
+   "unit": "s0016",
+   "context": {
+    "kind": "event",
+    "record": 470,
+    "time": 24.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 1.4533546779769806
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.2587814022011851
+   },
+   "fold": 0,
+   "teacher_sd": 0.0471560261534795
+  },
+  {
+   "unit": "s0016",
+   "context": {
+    "kind": "event",
+    "record": 475,
+    "time": 30.0,
+    "side": "before"
+   },
+   "inputs": [
+    {
+     "kind": "value",
+     "value": 2.750424547407875
+    }
+   ],
+   "output": {
+    "kind": "value",
+    "value": -0.4524793469902082
+   },
+   "fold": 0,
+   "teacher_sd": 0.053989133873239004
+  }
+ ]
+}

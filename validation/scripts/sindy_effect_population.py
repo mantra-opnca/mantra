@@ -14,7 +14,7 @@ import numpy as np
 
 from score_study_common import null_model
 from sindy_effect_common import (
-    MANTRA, REFIT_REQUEST_SCHEMA, SAMPLE_REQUEST_SCHEMA, SAMPLES_SCHEMA, class_support,
+    MANTRA, REFIT_REQUEST_SCHEMA, RULES, SAMPLE_REQUEST_SCHEMA, SAMPLES_SCHEMA, class_support,
     function_error, library_input, numeric_input, proposal_request, proposal_values, read_json,
     run, standard_terms, term, write_json)
 
@@ -284,38 +284,47 @@ def replicate(cell, index, settings, work, seed):
     out["teacher"]["error_vs_truth"] = (
         function_error(teacher_values[usable], truth_at[usable]) if usable.any() else None)
 
-    # The proposal.
-    request = proposal_request(LIBRARIES[cell["library"]], resamples=settings["resamples"],
-                               seed=seed + index, split=cell.get("split"))
-    write_json(work / "proposal.request.json", request)
+    # The proposal: under the teacher's own uncertainty (the primary rule, whose proposals are
+    # refitted), and with the teacher taken as exact (the sensitivity arm, proposed only).
+    truth_classes, by_rule = None, {}
     started = time.perf_counter()
-    result, _ = run(["propose-effect", "propose", work / "samples.json",
-                     work / "proposal.request.json", "--threads", settings["threads"],
-                     "--output", work / "proposal.json"])
+    for rule in RULES:
+        request = proposal_request(LIBRARIES[cell["library"]], resamples=settings["resamples"],
+                                   seed=seed + index, split=cell.get("split"), rule=rule)
+        write_json(work / f"proposal.{rule}.request.json", request)
+        result, _ = run(["propose-effect", "propose", work / "samples.json",
+                         work / f"proposal.{rule}.request.json", "--threads", settings["threads"],
+                         "--output", work / f"proposal.{rule}.json"])
+        if result.returncode != 0:
+            out.update(status="failed", failure=f"propose ({rule}): {result.stderr.strip()[-300:]}")
+            return out
+        document = read_json(work / f"proposal.{rule}.json")
+        truth_classes = None if truth["terms"] is None else class_support(document, truth["terms"])
+        solvers = []
+        for solver in document["solvers"]:
+            item = next(p for p in document["proposals"]
+                        if any(s["solver"] == solver["solver"] and s["selected"] for s in p["sources"]))
+            values = proposal_values(samples, request, item, at)
+            stability = solver["stability"]
+            selected = class_support(document, solver["selected"])
+            solvers.append({
+                "solver": solver["solver"], "selected": solver["selected"],
+                "rule_met": solver["rule_met"], "proposal": item["index"],
+                "class_support_recovered": None if truth_classes is None else selected == truth_classes,
+                "nonconstant": bool(solver["selected"]),
+                "error_vs_teacher": function_error(values[usable], teacher_values[usable]),
+                "error_vs_truth": function_error(values, truth_at),
+                "resamples_planned": stability["planned"],
+                "resamples_failed": len(stability["failed"]),
+                "selected_class_support_frequency": stability["selected_class_support_frequency"],
+                "class_support_jaccard_median": stability["class_support_jaccard_median"]})
+        by_rule[rule] = {"label": document["label"], "rows": document["rows"], "solvers": solvers}
     out["seconds"]["propose"] = round(time.perf_counter() - started, 3)
-    if result.returncode != 0:
-        out.update(status="failed", failure=f"propose: {result.stderr.strip()[-300:]}")
-        return out
-    proposal = read_json(work / "proposal.json")
-    truth_classes = None if truth["terms"] is None else class_support(proposal, truth["terms"])
-    out["proposal"] = {"label": proposal["label"], "rows": proposal["rows"], "solvers": []}
-    for solver in proposal["solvers"]:
-        item = next(p for p in proposal["proposals"]
-                    if any(s["solver"] == solver["solver"] and s["selected"] for s in p["sources"]))
-        values = proposal_values(samples, request, item, at)
-        stability = solver["stability"]
-        selected = class_support(proposal, solver["selected"])
-        out["proposal"]["solvers"].append({
-            "solver": solver["solver"], "selected": solver["selected"],
-            "proposal": item["index"],
-            "class_support_recovered": None if truth_classes is None else selected == truth_classes,
-            "nonconstant": bool(solver["selected"]),
-            "error_vs_teacher": function_error(values[usable], teacher_values[usable]),
-            "error_vs_truth": function_error(values, truth_at),
-            "resamples_planned": stability["planned"],
-            "resamples_failed": len(stability["failed"]),
-            "selected_class_support_frequency": stability["selected_class_support_frequency"],
-            "class_support_jaccard_median": stability["class_support_jaccard_median"]})
+    out["proposal"] = by_rule[RULES[0]]
+    out["sensitivity_one_se"] = by_rule["one_se"]
+    proposal = read_json(work / f"proposal.{RULES[0]}.json")
+    request = read_json(work / f"proposal.{RULES[0]}.request.json")
+    (work / "proposal.json").write_bytes((work / f"proposal.{RULES[0]}.json").read_bytes())
 
     # Stage B: the proposals beside the teacher, the null, the conventional forms and the truth.
     forms = dict(FORMS)
@@ -379,8 +388,35 @@ def replicate(cell, index, settings, work, seed):
                 row["coverage"] = interval_coverage(entry, covariance, samples, request, truth,
                                                     quantiles)
         out["entries"].append(row)
-    out["teacher"]["error_vs_truth_full"] = None
+    if index == 0:
+        out["curves"] = curves(samples, request, refits, out, truth, points, outside)
     return out
+
+
+def curves(samples, request, refits, out, truth, points, outside):
+    """For a figure: along each input with the other at its reference, the truth, the teacher
+    fitted on every subject, and the refitted primary proposal (the LASSO selection)."""
+    design = [r for r in samples["rows"] if r["context"]["kind"] == "design_point"]
+    primary = next(s["proposal"] for s in out["proposal"]["solvers"] if s["solver"] == "lasso")
+    entry = next(e for e in refits["entries"] if e["proposal"] == primary)
+    parameters = {p["id"]: p["value"] for p in entry["parameters"]}
+    item = {"constant": 0.0, "coefficients": [
+        {"term": p["term"], "value": parameters.get(p["id"], float("nan"))}
+        for p in entry["lowered"] if p["role"] == "coefficient"]}
+    result = {}
+    for column, name in enumerate(("WT", "CRCL")):
+        keep = [k for k, point in enumerate(points)
+                if not outside[k] and point[1 - column] == (CRCL_REF, WT_REF)[column]
+                and k // 11 == column]
+        at = {"WT": np.array([points[k][0] for k in keep]),
+              "CRCL": np.array([points[k][1] for k in keep])}
+        result[name] = {
+            "grid": at[name].tolist(), "truth": truth["f"](at).tolist(),
+            "teacher": [design[k]["output"].get("value") for k in keep],
+            "proposal": (proposal_values(samples, request, item, at).tolist()
+                         if entry["status"] != "failed" else None),
+            "terms": entry["terms"]}
+    return result
 
 
 def interval_coverage(entry, covariance, samples, request, truth, quantiles):

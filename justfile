@@ -1623,6 +1623,27 @@ postre-study:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_postre.py . --mode full
     python3 validation/scripts/render_postre.py . --mode full
 
+# Sparse-library proposals for empirical effect functions (issue #227, research), the every-commit
+# slice: the proposal engine on analytic functions against the study's own oracle, propose-then-refit
+# on two small simulated populations, the bioavailability target with its refused circular request,
+# a time-varying driver, and the committed example documents the schemas are checked against; writes
+# validation/sindy_effect_functions/README.smoke.md. `just sindy-effect-study` is the full tier.
+sindy-effect-smoke:
+    python3 validation/scripts/sindy_effect_evidence.py . --mode smoke
+    python3 validation/scripts/sindy_effect_evidence.py . --mode smoke --only fixtures
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_sindy_effect.py . --mode smoke
+    python3 validation/scripts/render_sindy_effect.py . --mode smoke
+    python3 validation/scripts/verify_sindy_effect.py . --mode smoke
+
+# Issue #227, the full tier (on demand; run it with `just on-demand sindy-effect-study`): every
+# fixture and cell of validation/sindy_effect_functions/protocol.json, whose limits the renderer
+# applies; writes the reports, figures and tables of validation/sindy_effect_functions/README.md.
+sindy-effect-study:
+    python3 validation/scripts/sindy_effect_evidence.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_sindy_effect.py . --mode full
+    python3 validation/scripts/render_sindy_effect.py . --mode full
+    python3 validation/scripts/verify_sindy_effect.py . --mode full
+
 # Issue #318, the many-covariate stage, smoke tier (every commit): one small scenario, one replicate;
 # effect sizes by the full model and FREM, on the bank and refitted, and the selection methods on
 # the bank; validation/postre/many/README.smoke.md. `just postre-many` is the full tier. About 20 s.
@@ -2104,6 +2125,7 @@ validation-serial:
     just design-simest-smoke
     just covariate-score-screening-smoke
     just postre-smoke
+    just sindy-effect-smoke
     just postre-many-smoke
     just critical-values-smoke
     just causal-er-smoke

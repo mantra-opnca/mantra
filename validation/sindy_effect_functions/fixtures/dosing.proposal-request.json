@@ -1,0 +1,72 @@
+{
+ "schema_version": "mantra.effect-proposal-request/v1alpha1",
+ "library": {
+  "inputs": [
+   {
+    "input": "CPRE",
+    "reference": 0.0,
+    "scale": 2.0,
+    "terms": [
+     {
+      "kind": "linear",
+      "chart": "identity"
+     },
+     {
+      "kind": "exp",
+      "rate": -0.25
+     },
+     {
+      "kind": "exp",
+      "rate": -0.5
+     },
+     {
+      "kind": "exp",
+      "rate": -1.0
+     },
+     {
+      "kind": "exp",
+      "rate": -2.0
+     }
+    ]
+   }
+  ],
+  "interactions": [],
+  "collinearity": 0.98
+ },
+ "rows": "observed",
+ "column_scale": "per_column_sd",
+ "weights": "none",
+ "solvers": [
+  {
+   "kind": "stlsq",
+   "thresholds": [
+    0.01,
+    0.02,
+    0.05,
+    0.1,
+    0.2,
+    0.4,
+    0.8
+   ],
+   "ridge": 0.01,
+   "max_iterations": 100
+  },
+  {
+   "kind": "lasso",
+   "lambdas": 30,
+   "min_ratio": 0.001,
+   "max_iterations": 500
+  }
+ ],
+ "complexity": {
+  "kind": "teacher_discrepancy",
+  "factor": 1.5
+ },
+ "resampling": {
+  "resamples": 20,
+  "seed": 1129,
+  "retain_min_frequency": 0.2,
+  "max_proposals": 3
+ },
+ "coefficient_prefix": "XI"
+}

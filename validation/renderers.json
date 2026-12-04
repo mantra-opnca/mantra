@@ -1231,5 +1231,24 @@
   "script": "render_segmented_iov_scaling.py",
   "args": [],
   "write": true
+ },
+ {
+  "script": "render_sindy_effect.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
+ },
+ {
+  "script": "render_sindy_effect.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/sindy_effect_functions/reports/engine.json"
+  ]
  }
 ]

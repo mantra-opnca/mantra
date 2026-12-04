@@ -1,0 +1,267 @@
+{
+  "$defs": {
+    "Comparator": {
+      "description": "A model the proposals are compared with, fitted and scored exactly as they are.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The flexible teacher itself, not distilled. Its held-out score reads the cross-fitting\nfold fits, where the request's folds are the ones they were made on.",
+          "properties": {
+            "kind": {
+              "const": "teacher",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The slot at its reference: no effect.",
+          "properties": {
+            "kind": {
+              "const": "null",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A prespecified conventional form: the slot's expression as text over the model's names and\nthe parameters it adds.",
+          "properties": {
+            "expression": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "form",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "parameters": {
+              "items": {
+                "$ref": "#/$defs/FormParameter"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "expression",
+            "parameters"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FormParameter": {
+      "additionalProperties": false,
+      "description": "A parameter a conventional form declares.",
+      "properties": {
+        "domain": {
+          "$ref": "#/$defs/ParameterDomain"
+        },
+        "id": {
+          "type": "string"
+        },
+        "unit": {
+          "description": "The parameter's unit; dimensionless where none is given.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "domain"
+      ],
+      "type": "object"
+    },
+    "HeldOut": {
+      "additionalProperties": false,
+      "properties": {
+        "folds": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "folds",
+        "seed"
+      ],
+      "type": "object"
+    },
+    "ParameterDomain": {
+      "oneOf": [
+        {
+          "enum": [
+            "real",
+            "nonnegative",
+            "positive"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "bounded": {
+              "properties": {
+                "lower": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "upper": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "lower",
+                "upper"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "bounded"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The open half-line `(lower, ∞)`, charted by the shifted log `ln(value - lower)` (issue\n#190: e.g. a transform shape parameter whose admissible set is bounded below at a value\nother than `0`). `Positive` is the `lower = 0` case, kept as its own variant so existing\npackages keep their canonical form.",
+          "properties": {
+            "greater_than": {
+              "properties": {
+                "lower": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "lower"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "greater_than"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The open half-line `(-∞, upper)`, charted by the reflected log `ln(upper - value)` (issue\n#109: an upper-only bounded parameter, the mirror image of `GreaterThan`).",
+          "properties": {
+            "less_than": {
+              "properties": {
+                "upper": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "upper"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "less_than"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ShapeTreatment": {
+      "description": "What becomes of a saturating term's `kappa` in the lowered model.",
+      "oneOf": [
+        {
+          "const": "held",
+          "description": "The literal the library declared.",
+          "type": "string"
+        },
+        {
+          "const": "estimated",
+          "description": "A positive parameter started at the declared value, which the refit estimates.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.effect-refit-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "comparators": {
+      "items": {
+        "$ref": "#/$defs/Comparator"
+      },
+      "type": "array"
+    },
+    "held_out": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HeldOut"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "max_iterations": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "proposals": {
+      "description": "Indices of the document's proposals to refit.",
+      "items": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.effect-refit-request/v1alpha1"
+    },
+    "shape": {
+      "$ref": "#/$defs/ShapeTreatment"
+    },
+    "uncertainty": {
+      "description": "Whether each full refit runs the default parameter-uncertainty step.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version",
+    "proposals",
+    "shape",
+    "max_iterations",
+    "comparators",
+    "uncertainty"
+  ],
+  "title": "MANTRA effect refit request",
+  "type": "object"
+}

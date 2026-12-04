@@ -1,0 +1,1146 @@
+{
+ "schema_version": "mantra.effect-proposal/v1alpha1",
+ "maturity": "research",
+ "method": "SINDy-style sparse symbolic regression",
+ "surrogate": "SparseLibraryLeastSquares",
+ "label": "exploratory",
+ "samples_digest": "sha256:240de0d88cba9c330bc98984b76d96764f9d2b140b8725098097cf726279b6cb",
+ "teacher": {
+  "kind": "rational_polynomial_expansion",
+  "model_hash": "006a1a4a3242622e4db35905a289844725ab5c653d7784de5e7aa27f8f03ace2",
+  "fit_digest": "sha256:fe88e79152007fca7b51b25ef51a7ec05ff3cea2a86f072f27b730e9d886fc4d",
+  "events_digest": "4f629082a8d2f0e6fdb4f94490660d7a3b92c06d95f5806ab32e4cf0e4aaa053",
+  "latent": "typical",
+  "cross_fitting": {
+   "folds": 2,
+   "seed": 1128,
+   "fits": [
+    {
+     "fold": 0,
+     "training_subjects": 8,
+     "converged": true,
+     "objective": 156.0931028245298
+    },
+    {
+     "fold": 1,
+     "training_subjects": 8,
+     "converged": true,
+     "objective": 67.34132790621486
+    }
+   ]
+  }
+ },
+ "target": {
+  "individual_parameter": "F_i",
+  "scope": "event_scoped",
+  "chart": {
+   "kind": "log"
+  },
+  "unit": "1",
+  "constant": "absorbed"
+ },
+ "inputs": [
+  {
+   "id": "CPRE",
+   "provenance": {
+    "kind": "pre_event_state",
+    "individual_parameter": "CPRE_i"
+   },
+   "unit": "mg/L",
+   "domain": {
+    "kind": "numeric",
+    "lower": 0.0
+   }
+  }
+ ],
+ "resampling_unit": "subject",
+ "request": {
+  "schema_version": "mantra.effect-proposal-request/v1alpha1",
+  "library": {
+   "inputs": [
+    {
+     "input": "CPRE",
+     "reference": 0.0,
+     "scale": 2.0,
+     "terms": [
+      {
+       "kind": "linear",
+       "chart": "identity"
+      },
+      {
+       "kind": "exp",
+       "rate": -0.25
+      },
+      {
+       "kind": "exp",
+       "rate": -0.5
+      },
+      {
+       "kind": "exp",
+       "rate": -1.0
+      },
+      {
+       "kind": "exp",
+       "rate": -2.0
+      }
+     ]
+    }
+   ],
+   "interactions": [],
+   "collinearity": 0.98
+  },
+  "rows": "observed",
+  "column_scale": "per_column_sd",
+  "weights": "none",
+  "solvers": [
+   {
+    "kind": "stlsq",
+    "thresholds": [
+     0.01,
+     0.02,
+     0.05,
+     0.1,
+     0.2,
+     0.4,
+     0.8
+    ],
+    "ridge": 0.01,
+    "max_iterations": 100
+   },
+   {
+    "kind": "lasso",
+    "lambdas": 30,
+    "min_ratio": 0.001,
+    "max_iterations": 500
+   }
+  ],
+  "complexity": {
+   "kind": "teacher_discrepancy",
+   "factor": 1.5
+  },
+  "resampling": {
+   "resamples": 20,
+   "seed": 1129,
+   "retain_min_frequency": 0.2,
+   "max_proposals": 3
+  },
+  "coefficient_prefix": "XI"
+ },
+ "rows": {
+  "total": 96,
+  "fitted": 96,
+  "evaluated": 0,
+  "excluded": {},
+  "units": 16,
+  "failed_units": 0
+ },
+ "input_ranges": [
+  {
+   "input": "CPRE",
+   "minimum": 0.0,
+   "maximum": 3.534586574887648
+  }
+ ],
+ "library": [
+  {
+   "label": "CPRE:linear",
+   "class": 0,
+   "scale": 0.5307018949552008,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  },
+  {
+   "label": "CPRE:exp(-0.25)",
+   "class": 0,
+   "scale": 0.10949357525251396,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  },
+  {
+   "label": "CPRE:exp(-0.5)",
+   "class": 0,
+   "scale": 0.1835131785002738,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  },
+  {
+   "label": "CPRE:exp(-1)",
+   "class": 0,
+   "scale": 0.2691357746584103,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  },
+  {
+   "label": "CPRE:exp(-2)",
+   "class": 0,
+   "scale": 0.33400814021700015,
+   "duplicate_of": null,
+   "undefined_rows": 0
+  }
+ ],
+ "solvers": [
+  {
+   "solver": "stlsq",
+   "settings": [
+    0.01,
+    0.02,
+    0.05,
+    0.1,
+    0.2,
+    0.4,
+    0.8
+   ],
+   "path": [
+    {
+     "setting": null,
+     "terms": [],
+     "failure": null,
+     "criterion": 0.025306020727794667,
+     "standard_error": null,
+     "admissible": false
+    },
+    {
+     "setting": 0.01,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)",
+      "CPRE:exp(-0.5)",
+      "CPRE:exp(-1)",
+      "CPRE:exp(-2)"
+     ],
+     "failure": null,
+     "criterion": 0.002125769630024547,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.02,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)",
+      "CPRE:exp(-0.5)",
+      "CPRE:exp(-1)",
+      "CPRE:exp(-2)"
+     ],
+     "failure": null,
+     "criterion": 0.002125769630024547,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.05,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.1,
+     "terms": [],
+     "failure": null,
+     "criterion": 0.025306020727794667,
+     "standard_error": null,
+     "admissible": false
+    },
+    {
+     "setting": 0.2,
+     "terms": [],
+     "failure": null,
+     "criterion": 0.025306020727794667,
+     "standard_error": null,
+     "admissible": false
+    },
+    {
+     "setting": 0.4,
+     "terms": [],
+     "failure": null,
+     "criterion": 0.025306020727794667,
+     "standard_error": null,
+     "admissible": false
+    },
+    {
+     "setting": 0.8,
+     "terms": [],
+     "failure": null,
+     "criterion": 0.025306020727794667,
+     "standard_error": null,
+     "admissible": false
+    }
+   ],
+   "chosen": 3,
+   "selected": [
+    "CPRE:linear",
+    "CPRE:exp(-0.25)"
+   ],
+   "rule_met": true,
+   "stability": {
+    "planned": 20,
+    "completed": 20,
+    "failed": [],
+    "term_frequency": [
+     0.75,
+     0.8,
+     0.35,
+     0.15,
+     0.15
+    ],
+    "class_frequency": [
+     {
+      "class": 0,
+      "members": [
+       "CPRE:linear",
+       "CPRE:exp(-0.25)",
+       "CPRE:exp(-0.5)",
+       "CPRE:exp(-1)",
+       "CPRE:exp(-2)"
+      ],
+      "frequency": 1.0
+     }
+    ],
+    "supports": [
+     {
+      "terms": [
+       "CPRE:linear",
+       "CPRE:exp(-0.25)"
+      ],
+      "classes": [
+       0
+      ],
+      "frequency": 0.4
+     },
+     {
+      "terms": [
+       "CPRE:linear"
+      ],
+      "classes": [
+       0
+      ],
+      "frequency": 0.2
+     },
+     {
+      "terms": [
+       "CPRE:exp(-0.25)",
+       "CPRE:exp(-0.5)"
+      ],
+      "classes": [
+       0
+      ],
+      "frequency": 0.2
+     },
+     {
+      "terms": [
+       "CPRE:linear",
+       "CPRE:exp(-0.25)",
+       "CPRE:exp(-0.5)",
+       "CPRE:exp(-1)",
+       "CPRE:exp(-2)"
+      ],
+      "classes": [
+       0
+      ],
+      "frequency": 0.15
+     },
+     {
+      "terms": [
+       "CPRE:exp(-0.25)"
+      ],
+      "classes": [
+       0
+      ],
+      "frequency": 0.05
+     }
+    ],
+    "selected_class_support_frequency": 1.0,
+    "class_support_jaccard_median": 1.0
+   }
+  },
+  {
+   "solver": "lasso",
+   "settings": [
+    0.1516719149531066,
+    0.11952448859694059,
+    0.0941908287950153,
+    0.07422673238962488,
+    0.058494100452512035,
+    0.04609605835520817,
+    0.03632582738171683,
+    0.028626433193006343,
+    0.022558954232274536,
+    0.017777499998783884,
+    0.014009492769598834,
+    0.01104012868372201,
+    0.008700132357228213,
+    0.006856106953254353,
+    0.005402929590537687,
+    0.00425775857339149,
+    0.0033553108115711417,
+    0.0026441402085601614,
+    0.002083704859297603,
+    0.0016420558662525477,
+    0.0012940160195255845,
+    0.001019744512475256,
+    0.0008036058712044696,
+    0.0006332786186480852,
+    0.000499052860621504,
+    0.00039327675111814605,
+    0.000309920281345402,
+    0.00024423152529643995,
+    0.00019246574535129404,
+    0.00015167191495310664
+   ],
+   "path": [
+    {
+     "setting": null,
+     "terms": [],
+     "failure": null,
+     "criterion": 0.025306020727794667,
+     "standard_error": null,
+     "admissible": false
+    },
+    {
+     "setting": 0.1516719149531066,
+     "terms": [],
+     "failure": null,
+     "criterion": 0.025306020727794667,
+     "standard_error": null,
+     "admissible": false
+    },
+    {
+     "setting": 0.11952448859694059,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.0941908287950153,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.07422673238962488,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.058494100452512035,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.04609605835520817,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.03632582738171683,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.028626433193006343,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.022558954232274536,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.017777499998783884,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.014009492769598834,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.01104012868372201,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.008700132357228213,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.006856106953254353,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.005402929590537687,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.00425775857339149,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.0033553108115711417,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.0026441402085601614,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.002083704859297603,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.0016420558662525477,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.0012940160195255845,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.001019744512475256,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.0008036058712044696,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.0006332786186480852,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.000499052860621504,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)"
+     ],
+     "failure": null,
+     "criterion": 0.002284178987090365,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.00039327675111814605,
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)",
+      "CPRE:exp(-2)"
+     ],
+     "failure": null,
+     "criterion": 0.0021676469091856977,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.000309920281345402,
+     "terms": [
+      "CPRE:exp(-0.25)",
+      "CPRE:exp(-2)"
+     ],
+     "failure": null,
+     "criterion": 0.0022605668406027353,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.00024423152529643995,
+     "terms": [
+      "CPRE:exp(-0.25)",
+      "CPRE:exp(-0.5)",
+      "CPRE:exp(-2)"
+     ],
+     "failure": null,
+     "criterion": 0.002165214743621744,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.00019246574535129404,
+     "terms": [
+      "CPRE:exp(-0.5)",
+      "CPRE:exp(-2)"
+     ],
+     "failure": null,
+     "criterion": 0.002226689971543886,
+     "standard_error": null,
+     "admissible": true
+    },
+    {
+     "setting": 0.00015167191495310664,
+     "terms": [
+      "CPRE:exp(-0.5)",
+      "CPRE:exp(-2)"
+     ],
+     "failure": null,
+     "criterion": 0.002226689971543886,
+     "standard_error": null,
+     "admissible": true
+    }
+   ],
+   "chosen": 29,
+   "selected": [
+    "CPRE:exp(-0.5)",
+    "CPRE:exp(-2)"
+   ],
+   "rule_met": true,
+   "stability": {
+    "planned": 20,
+    "completed": 20,
+    "failed": [],
+    "term_frequency": [
+     0.5,
+     0.45,
+     0.05,
+     0.0,
+     0.05
+    ],
+    "class_frequency": [
+     {
+      "class": 0,
+      "members": [
+       "CPRE:linear",
+       "CPRE:exp(-0.25)",
+       "CPRE:exp(-0.5)",
+       "CPRE:exp(-1)",
+       "CPRE:exp(-2)"
+      ],
+      "frequency": 1.0
+     }
+    ],
+    "supports": [
+     {
+      "terms": [
+       "CPRE:linear"
+      ],
+      "classes": [
+       0
+      ],
+      "frequency": 0.5
+     },
+     {
+      "terms": [
+       "CPRE:exp(-0.25)"
+      ],
+      "classes": [
+       0
+      ],
+      "frequency": 0.45
+     },
+     {
+      "terms": [
+       "CPRE:exp(-0.5)",
+       "CPRE:exp(-2)"
+      ],
+      "classes": [
+       0
+      ],
+      "frequency": 0.05
+     }
+    ],
+    "selected_class_support_frequency": 1.0,
+    "class_support_jaccard_median": 1.0
+   }
+  }
+ ],
+ "proposals": [
+  {
+   "index": 0,
+   "terms": [
+    "CPRE:linear",
+    "CPRE:exp(-0.25)"
+   ],
+   "classes": [
+    0
+   ],
+   "sources": [
+    {
+     "solver": "stlsq",
+     "selected": true,
+     "frequency": 0.4
+    }
+   ],
+   "constant": 0.005969197767851986,
+   "constant_surrogate_standard_error": 0.011803160587465653,
+   "constant_parameter": null,
+   "coefficients": [
+    {
+     "parameter": "XI_1",
+     "term": "CPRE:linear",
+     "value": -0.12508067184290336,
+     "surrogate_standard_error": 0.14830064632074744
+    },
+    {
+     "parameter": "XI_2",
+     "term": "CPRE:exp(-0.25)",
+     "value": 0.7801654150219123,
+     "surrogate_standard_error": 0.7187949963639044
+    }
+   ],
+   "expression": {
+    "op": "exp",
+    "arg": {
+     "op": "add",
+     "args": [
+      {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "XI_1"
+        },
+        {
+         "op": "divide",
+         "numerator": {
+          "op": "subtract",
+          "left": {
+           "op": "individual",
+           "id": "CPRE_i"
+          },
+          "right": {
+           "op": "fixed",
+           "id": "XI_REF_CPRE"
+          }
+         },
+         "denominator": {
+          "op": "fixed",
+          "id": "XI_SCALE_CPRE"
+         }
+        }
+       ]
+      },
+      {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "XI_2"
+        },
+        {
+         "op": "subtract",
+         "left": {
+          "op": "exp",
+          "arg": {
+           "op": "multiply",
+           "args": [
+            {
+             "op": "constant",
+             "value": -0.25
+            },
+            {
+             "op": "divide",
+             "numerator": {
+              "op": "subtract",
+              "left": {
+               "op": "individual",
+               "id": "CPRE_i"
+              },
+              "right": {
+               "op": "fixed",
+               "id": "XI_REF_CPRE"
+              }
+             },
+             "denominator": {
+              "op": "fixed",
+              "id": "XI_SCALE_CPRE"
+             }
+            }
+           ]
+          }
+         },
+         "right": {
+          "op": "constant",
+          "value": 1.0
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "expression_text": "exp(XI_1 * ((CPRE_i - XI_REF_CPRE) / XI_SCALE_CPRE) + XI_2 * (exp(-0.25 * ((CPRE_i - XI_REF_CPRE) / XI_SCALE_CPRE)) - 1.0))",
+   "lowering_refusal": null,
+   "approximation": {
+    "fitted": {
+     "rows": 96,
+     "rmse": 0.047793085138860464,
+     "relative": 0.30043680601309986
+    },
+    "evaluated_inside": null,
+    "evaluated_outside": null
+   }
+  },
+  {
+   "index": 1,
+   "terms": [
+    "CPRE:exp(-0.5)",
+    "CPRE:exp(-2)"
+   ],
+   "classes": [
+    0
+   ],
+   "sources": [
+    {
+     "solver": "lasso",
+     "selected": true,
+     "frequency": 0.05
+    }
+   ],
+   "constant": 0.002082121377876389,
+   "constant_surrogate_standard_error": 0.011886659080746383,
+   "constant_parameter": null,
+   "coefficients": [
+    {
+     "parameter": "XI_1",
+     "term": "CPRE:exp(-0.5)",
+     "value": 1.1099633760990706,
+     "surrogate_standard_error": 0.09251775496051282
+    },
+    {
+     "parameter": "XI_2",
+     "term": "CPRE:exp(-2)",
+     "value": -0.16446307079595512,
+     "surrogate_standard_error": 0.050831776942569934
+    }
+   ],
+   "expression": {
+    "op": "exp",
+    "arg": {
+     "op": "add",
+     "args": [
+      {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "XI_1"
+        },
+        {
+         "op": "subtract",
+         "left": {
+          "op": "exp",
+          "arg": {
+           "op": "multiply",
+           "args": [
+            {
+             "op": "constant",
+             "value": -0.5
+            },
+            {
+             "op": "divide",
+             "numerator": {
+              "op": "subtract",
+              "left": {
+               "op": "individual",
+               "id": "CPRE_i"
+              },
+              "right": {
+               "op": "fixed",
+               "id": "XI_REF_CPRE"
+              }
+             },
+             "denominator": {
+              "op": "fixed",
+              "id": "XI_SCALE_CPRE"
+             }
+            }
+           ]
+          }
+         },
+         "right": {
+          "op": "constant",
+          "value": 1.0
+         }
+        }
+       ]
+      },
+      {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "XI_2"
+        },
+        {
+         "op": "subtract",
+         "left": {
+          "op": "exp",
+          "arg": {
+           "op": "multiply",
+           "args": [
+            {
+             "op": "constant",
+             "value": -2.0
+            },
+            {
+             "op": "divide",
+             "numerator": {
+              "op": "subtract",
+              "left": {
+               "op": "individual",
+               "id": "CPRE_i"
+              },
+              "right": {
+               "op": "fixed",
+               "id": "XI_REF_CPRE"
+              }
+             },
+             "denominator": {
+              "op": "fixed",
+              "id": "XI_SCALE_CPRE"
+             }
+            }
+           ]
+          }
+         },
+         "right": {
+          "op": "constant",
+          "value": 1.0
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "expression_text": "exp(XI_1 * (exp(-0.5 * ((CPRE_i - XI_REF_CPRE) / XI_SCALE_CPRE)) - 1.0) + XI_2 * (exp(-2.0 * ((CPRE_i - XI_REF_CPRE) / XI_SCALE_CPRE)) - 1.0))",
+   "lowering_refusal": null,
+   "approximation": {
+    "fitted": {
+     "rows": 96,
+     "rmse": 0.047187815922586265,
+     "relative": 0.29663196375219264
+    },
+    "evaluated_inside": null,
+    "evaluated_outside": null
+   }
+  },
+  {
+   "index": 2,
+   "terms": [
+    "CPRE:linear"
+   ],
+   "classes": [
+    0
+   ],
+   "sources": [
+    {
+     "solver": "stlsq",
+     "selected": false,
+     "frequency": 0.2
+    },
+    {
+     "solver": "lasso",
+     "selected": false,
+     "frequency": 0.5
+    }
+   ],
+   "constant": -0.0009404116933675599,
+   "constant_surrogate_standard_error": 0.009948607305103588,
+   "constant_parameter": null,
+   "coefficients": [
+    {
+     "parameter": "XI_1",
+     "term": "CPRE:linear",
+     "value": -0.2857237285055203,
+     "surrogate_standard_error": 0.009347250268193543
+    }
+   ],
+   "expression": {
+    "op": "exp",
+    "arg": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "XI_1"
+      },
+      {
+       "op": "divide",
+       "numerator": {
+        "op": "subtract",
+        "left": {
+         "op": "individual",
+         "id": "CPRE_i"
+        },
+        "right": {
+         "op": "fixed",
+         "id": "XI_REF_CPRE"
+        }
+       },
+       "denominator": {
+        "op": "fixed",
+        "id": "XI_SCALE_CPRE"
+       }
+      }
+     ]
+    }
+   },
+   "expression_text": "exp(XI_1 * ((CPRE_i - XI_REF_CPRE) / XI_SCALE_CPRE))",
+   "lowering_refusal": null,
+   "approximation": {
+    "fitted": {
+     "rows": 96,
+     "rmse": 0.04809483465600589,
+     "relative": 0.3023336632861503
+    },
+    "evaluated_inside": null,
+    "evaluated_outside": null
+   }
+  }
+ ],
+ "unfitted_supports": []
+}

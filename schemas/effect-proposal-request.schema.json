@@ -1,0 +1,538 @@
+{
+  "$defs": {
+    "ColumnScale": {
+      "oneOf": [
+        {
+          "enum": [
+            "none"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "per_column_sd",
+          "description": "Each column divided by its standard deviation over the rows in use.",
+          "type": "string"
+        }
+      ]
+    },
+    "ComplexityRule": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The smallest support whose held-out squared error over folds of the resampling units is\nwithin one standard error (of the paired difference) of the path's minimum.",
+          "properties": {
+            "folds": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "one_se",
+              "type": "string"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "folds",
+            "seed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The minimum of `n ln(RSS / n) + ln(n) k` on the unpenalized fit.",
+          "properties": {
+            "kind": {
+              "const": "bic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The smallest support the teacher cannot be told apart from: its weighted mean squared\nresidual is at most `factor` times the rows' mean teacher variance (`teacher_sd^2`), the\ndiscrepancy principle. Every fitted row needs a `teacher_sd`. Where no support of the path\nis that close, the closest is chosen and the report says the rule was not met.",
+          "properties": {
+            "factor": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "teacher_discrepancy",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "factor"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Heredity": {
+      "description": "Which parents an interaction needs in a support.",
+      "enum": [
+        "strong",
+        "weak",
+        "none"
+      ],
+      "type": "string"
+    },
+    "InputChart": {
+      "description": "The chart a `linear` term reads its input on.",
+      "enum": [
+        "identity",
+        "log"
+      ],
+      "type": "string"
+    },
+    "InteractionSpec": {
+      "additionalProperties": false,
+      "description": "The product of two declared terms, each named `<input>:<term>`.",
+      "properties": {
+        "left": {
+          "type": "string"
+        },
+        "right": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "left",
+        "right"
+      ],
+      "type": "object"
+    },
+    "Library": {
+      "additionalProperties": false,
+      "properties": {
+        "collinearity": {
+          "description": "Columns whose absolute correlation over the rows in use is at or above this are one\nequivalence class.",
+          "format": "double",
+          "type": "number"
+        },
+        "heredity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Heredity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Required where an interaction is declared."
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/LibraryInput"
+          },
+          "type": "array"
+        },
+        "interactions": {
+          "description": "Second-order interactions; none is an empty list.",
+          "items": {
+            "$ref": "#/$defs/InteractionSpec"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "inputs",
+        "interactions",
+        "collinearity"
+      ],
+      "type": "object"
+    },
+    "LibraryInput": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "description": "A declared input of the samples.",
+          "type": "string"
+        },
+        "reference": {
+          "description": "The value every term of a numeric input is zero at, in the input's unit.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reference_level": {
+          "description": "A categorical input's reference level.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scale": {
+          "description": "The identity chart's scale, in the input's unit: needed by `linear` on the identity chart\nand by `exp`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "terms": {
+          "items": {
+            "$ref": "#/$defs/TermSpec"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "input",
+        "terms"
+      ],
+      "type": "object"
+    },
+    "Resampling": {
+      "additionalProperties": false,
+      "properties": {
+        "max_proposals": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "resamples": {
+          "description": "Bootstrap resamples of the units; zero runs none.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "retain_min_frequency": {
+          "description": "A support at or above this frequency is retained as a proposal.",
+          "format": "double",
+          "type": "number"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "resamples",
+        "seed",
+        "retain_min_frequency",
+        "max_proposals"
+      ],
+      "type": "object"
+    },
+    "RowSelection": {
+      "description": "Which rows the regression reads.",
+      "oneOf": [
+        {
+          "enum": [
+            "design_points",
+            "all"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "observed",
+          "description": "Subject and event rows; design points are evaluated, never fitted.",
+          "type": "string"
+        }
+      ]
+    },
+    "SolverSpec": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Sequentially thresholded least squares: one support per threshold, the thresholds on the\nscaled coefficients. `ridge` is added to the diagonal of the scaled columns' correlation\nmatrix in the thresholding iterations only, never in the reported fit.",
+          "properties": {
+            "kind": {
+              "const": "stlsq",
+              "type": "string"
+            },
+            "max_iterations": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ridge": {
+              "format": "double",
+              "type": "number"
+            },
+            "thresholds": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "thresholds",
+            "ridge",
+            "max_iterations"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The LASSO path: `lambdas` penalties, log-spaced from the smallest that empties the support\ndown to `min_ratio` of it.",
+          "properties": {
+            "kind": {
+              "const": "lasso",
+              "type": "string"
+            },
+            "lambdas": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_iterations": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "min_ratio": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lambdas",
+            "min_ratio",
+            "max_iterations"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Split": {
+      "additionalProperties": false,
+      "description": "A discovery and confirmation split of the units: the proposal reads the discovery units only.",
+      "properties": {
+        "discovery_fraction": {
+          "format": "double",
+          "type": "number"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "discovery_fraction",
+        "seed"
+      ],
+      "type": "object"
+    },
+    "TermSpec": {
+      "description": "One candidate function of one input. Every function is dimensionless and zero at the input's\nreference: with `x = z / reference` and `u = (z - reference) / scale`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`u`, or `ln x` on the log chart.",
+          "properties": {
+            "chart": {
+              "$ref": "#/$defs/InputChart"
+            },
+            "kind": {
+              "const": "linear",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "chart"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`x^p - 1`.",
+          "properties": {
+            "kind": {
+              "const": "power",
+              "type": "string"
+            },
+            "p": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "p"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln x`.",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`sqrt(x) - 1`.",
+          "properties": {
+            "kind": {
+              "const": "sqrt",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`exp(rate u) - 1`.",
+          "properties": {
+            "kind": {
+              "const": "exp",
+              "type": "string"
+            },
+            "rate": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "rate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`x / (kappa + x) - 1 / (kappa + 1)`.",
+          "properties": {
+            "kappa": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "saturating",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "kappa"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One indicator per level other than the reference level (a categorical input).",
+          "properties": {
+            "kind": {
+              "const": "contrasts",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Weights": {
+      "oneOf": [
+        {
+          "enum": [
+            "none"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "declared",
+          "description": "Each row's declared `weight`.",
+          "type": "string"
+        },
+        {
+          "const": "teacher_precision",
+          "description": "`1 / teacher_sd^2`.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.effect-proposal-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "coefficient_prefix": {
+      "description": "The prefix of the lowered parameters' ids: `<prefix>_0` the constant, `<prefix>_<k>` the\ncoefficients.",
+      "type": "string"
+    },
+    "column_scale": {
+      "$ref": "#/$defs/ColumnScale"
+    },
+    "complexity": {
+      "$ref": "#/$defs/ComplexityRule"
+    },
+    "library": {
+      "$ref": "#/$defs/Library"
+    },
+    "resampling": {
+      "$ref": "#/$defs/Resampling"
+    },
+    "rows": {
+      "$ref": "#/$defs/RowSelection"
+    },
+    "schema_version": {
+      "const": "mantra.effect-proposal-request/v1alpha1"
+    },
+    "solvers": {
+      "items": {
+        "$ref": "#/$defs/SolverSpec"
+      },
+      "type": "array"
+    },
+    "split": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Split"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "weights": {
+      "$ref": "#/$defs/Weights"
+    }
+  },
+  "required": [
+    "schema_version",
+    "library",
+    "rows",
+    "column_scale",
+    "weights",
+    "solvers",
+    "complexity",
+    "resampling",
+    "coefficient_prefix"
+  ],
+  "title": "MANTRA effect proposal request",
+  "type": "object"
+}

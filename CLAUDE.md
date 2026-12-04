@@ -557,6 +557,32 @@ replicate, `mie_be::replicate_seed`; reused seeds once gave every study the same
 pre-fit identifiability screen, declared gates and a selection, resumable from an NDJSON checkpoint. No NCA
 equivalence, posterior or regulatory claim. `validation/mie_bioequivalence/` is the evidence.
 
+**Sparse-library proposals for empirical effect functions** (issue #227, research,
+`docs/effect-discovery.md`, `mantra-effect-discovery`, `mantra propose-effect`) are SINDy-style
+sparse symbolic regression, never called SINDy: no dynamics are identified.
+- `sample` turns a fitted teacher (a network, a spline, a hand-written expansion) into typed samples
+  (`mantra.effect-samples/v1alpha1`): declared inputs and the target slot's value on its chart at
+  each subject's baseline, at design points, or at each selected event from the state before it. A
+  row is a value or a named state. An event-scoped target evaluated after its own event is refused
+  as `circular_evaluation_context`. A cross-fitted teacher is ordinary fits on each fold's training
+  events (`propose-effect folds`), whose jackknife spread is each row's `teacher_sd`.
+- `propose` reads samples and a request alone (the library has no default): the path of each solver
+  (`stlsq`, `lasso` through `mantra_fit::group_lasso`), a declared complexity rule
+  (`teacher_discrepancy`, the smallest support within the teacher's own uncertainty; `one_se` and
+  `bic`, which take the teacher as exact), the same selection on bootstrap resamples of the units,
+  equivalence classes by column correlation, and unpenalized coefficients on the surrogate
+  `SparseLibraryLeastSquares`, which is never a population objective.
+- `lower` writes a proposal into the target slot by authoring operations under the compile gate
+  (round trip through `expression_text` or refused), removes what only the old expression read (a
+  network and its weights, an unread driver, orphaned parameters), writes a typed input's reference
+  and scale as held parameters in its unit (the grammar has no literal with a unit), and refuses a
+  term with no value at a sampled context.
+- `refit` estimates lowered proposals and declared comparators (teacher, null, conventional forms)
+  as `LaplaceContinuous` by `rtr` with held-out scores over subject folds; a result is `exploratory`
+  unless the proposal read a discovery split, and no chi-square claim is attached to a selection.
+- `mantra-reference`'s `effect_discovery.rs` is the oracle;
+  `validation/sindy_effect_functions/` holds the preregistered protocol and the evidence.
+
 A **tuning sweep** (issue #176, `docs/tuning.md`, `mantra-tuning`, `mantra project tune`) runs
 declared modeling and analysis choices inside a project.
 - A `mantra.tuning-request/v1alpha1` pins the base revision, view and `fit` analysis by id and
@@ -1280,6 +1306,16 @@ crates/
                        per draw, paired residual-free metrics per virtual subject on keyed streams, the GMR) and the
                        decision (`decision.rs`: empirical interval, order-statistic Monte Carlo intervals, the
                        all-primary rule); `mantra-reference`'s `mie_be.rs` is the closed-form oracle
+  mantra-effect-discovery  sparse-library proposals for empirical effect functions (#227, research,
+                       docs/effect-discovery.md): typed samples of a fitted teacher (`samples.rs`,
+                       `sample.rs`: a continuous slot at subjects and design points, an event-scoped
+                       slot through the engine's output traces, cross-fitting from supplied fold fits),
+                       the library with its equivalence classes and typed expressions (`library.rs`),
+                       the solvers and the unpenalized fit (`solve.rs`), the complexity rules and
+                       bootstrap of the units (`select.rs`), the proposal document (`proposal.rs`),
+                       lowering by authoring operations (`lower.rs`) and the refit with comparators
+                       and held-out folds (`refit.rs`); `mantra propose-effect
+                       folds|sample|propose|lower|refit`
   mantra-benchmark     `mantra benchmark-fit` (#86, docs/benchmark-fit.md): a short strong-scaling probe of a
                        declared fit. It times each attempted outer iteration of the production fit driver
                        (`mantra_exec::progress::Observer::attempt_started` and the finalized-iteration report;

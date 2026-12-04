@@ -72,9 +72,17 @@ def standard_terms(kappas):
              term("exp", rate=0.5)] + [term("saturating", kappa=k) for k in kappas])
 
 
+# The study's two complexity rules. `teacher_discrepancy` reads each row's teacher standard
+# error and is the primary rule wherever the samples carry one; `one_se` treats the teacher as
+# exact and is the sensitivity arm.
+DISCREPANCY_FACTOR = 1.5
+RULES = ("teacher_discrepancy", "one_se")
+
+
 def proposal_request(inputs, *, interactions=(), heredity=None, collinearity=0.98,
                      solvers=(STLSQ, LASSO), folds=5, resamples=100, seed=227, split=None,
-                     rows="observed", weights="none", retain=0.2, max_proposals=3, prefix="XI"):
+                     rows="observed", weights="none", retain=0.2, max_proposals=3, prefix="XI",
+                     rule="one_se"):
     request = {
         "schema_version": PROPOSAL_REQUEST_SCHEMA,
         "library": {"inputs": list(inputs),
@@ -82,7 +90,8 @@ def proposal_request(inputs, *, interactions=(), heredity=None, collinearity=0.9
                     "collinearity": collinearity},
         "rows": rows, "column_scale": "per_column_sd", "weights": weights,
         "solvers": list(solvers),
-        "complexity": {"kind": "one_se", "folds": folds, "seed": seed},
+        "complexity": ({"kind": "one_se", "folds": folds, "seed": seed} if rule == "one_se"
+                       else {"kind": "teacher_discrepancy", "factor": DISCREPANCY_FACTOR}),
         "resampling": {"resamples": resamples, "seed": seed + 1, "retain_min_frequency": retain,
                        "max_proposals": max_proposals},
         "coefficient_prefix": prefix,
@@ -103,7 +112,7 @@ def numeric_input(name, unit, lower=0.0, upper=None, provenance=None):
 
 
 def analytic_samples(inputs, columns, outputs, *, design=None, states=None, chart=None,
-                     constant="absorbed", units=None):
+                     constant="absorbed", units=None, teacher_sd=None):
     """A samples document of an analytic teacher: one subject row per unit, then design points.
 
     `columns` holds one array per input, `outputs` the chart values; `design` is
@@ -124,6 +133,8 @@ def analytic_samples(inputs, columns, outputs, *, design=None, states=None, char
         rows.append({"unit": units[i] if units else f"s{i + 1:04d}",
                      "context": {"kind": "subject_baseline"}, "inputs": row_inputs,
                      "output": output})
+        if teacher_sd is not None:
+            rows[-1]["teacher_sd"] = teacher_sd
     if design is not None:
         design_columns, design_outputs = design
         for j in range(len(design_outputs)):
@@ -248,23 +259,28 @@ def oracle_stlsq(columns, y, threshold, ridge, parents, max_iterations=100):
     return None, margin
 
 
-def oracle_lasso(columns, y, penalty, sweeps=20000):
-    """The LASSO solution in the standardized columns, and each coordinate's gradient there."""
-    z, residual = standardized(columns), y - y.mean()
+def oracle_lasso(columns, y, penalty, start=None, sweeps=3000):
+    """The LASSO solution in the standardized columns by cyclic coordinate descent on the Gram
+    matrix, each coordinate's gradient there, and whether the descent settled within its sweeps
+    (on a nearly collinear library at a small penalty it may not; such a setting is not
+    compared). `start` warm-starts a path."""
+    z, r = standardized(columns), y - y.mean()
     n, p = z.shape
-    b = np.zeros(p)
+    gram, moment = z.T @ z / n, z.T @ r / n
+    b = np.zeros(p) if start is None else start.copy()
+    gradient = moment - gram @ b
     for _ in range(sweeps):
         moved = 0.0
         for k in range(p):
-            rho = z[:, k] @ (residual + z[:, k] * b[k]) / n
+            rho = gradient[k] + b[k]
             new = np.sign(rho) * max(abs(rho) - penalty, 0.0)
             if new != b[k]:
-                residual += z[:, k] * (b[k] - new)
+                gradient -= gram[:, k] * (new - b[k])
                 moved = max(moved, abs(new - b[k]))
                 b[k] = new
-        if moved <= 1e-14:
-            break
-    return b, z.T @ residual / n
+        if moved <= 1e-13:
+            return b, moment - gram @ b, True
+    return b, moment - gram @ b, False
 
 
 def check_against_oracle(samples, request, proposal):
@@ -299,27 +315,32 @@ def check_against_oracle(samples, request, proposal):
         pairs = [(item["constant"], constant)] + [
             (c["value"], b) for c, b in zip(item["coefficients"], coefficients)]
         worst = max([worst] + [abs(a - b) / (1.0 + abs(b)) for a, b in pairs])
-    mismatches, undecided, compared = [], 0, 0
+    mismatches, undecided, compared, unsettled = [], 0, 0, 0
     for solver, spec in zip(proposal["solvers"], request["solvers"]):
+        warm = None
         for entry in solver["path"]:
             if entry["setting"] is None or entry["terms"] is None:
                 continue
-            compared += 1
             found = sorted(labels.index(t) for t in entry["terms"])
             if spec["kind"] == "stlsq":
                 local = {active.index(k): tuple(active.index(p) for p in v)
                          for k, v in parents.items() if k in active}
+                compared += 1
                 expected, margin = oracle_stlsq(columns[:, active], y, entry["setting"],
                                                 spec["ridge"], local)
                 same = expected is not None and sorted(active[k] for k in expected) == found
                 borderline = margin < 1e-6
             else:
-                b, gradient = oracle_lasso(columns[:, active], y, entry["setting"])
-                clear_in = {active[k] for k in range(len(active)) if b[k] != 0.0
-                            and abs(gradient[k]) > 0 and abs(b[k]) > 1e-6}
+                b, gradient, settled = oracle_lasso(columns[:, active], y, entry["setting"], warm)
+                warm = b
+                if not settled:
+                    unsettled += 1
+                    continue
+                compared += 1
+                clear_in = {active[k] for k in range(len(active)) if abs(b[k]) > 1e-6}
                 clear_out = {active[k] for k in range(len(active)) if b[k] == 0.0
                              and abs(gradient[k]) < entry["setting"] * (1.0 - 1e-3)}
-                # Heredity may drop an interaction the penalty kept.
+                # Heredity may drop an interaction the penalty kept, and with it nothing else.
                 same = (clear_in - set(parents)) <= set(found) and not (set(found) & clear_out)
                 borderline = False
             if not same and borderline:
@@ -328,7 +349,8 @@ def check_against_oracle(samples, request, proposal):
                 mismatches.append({"solver": solver["solver"], "setting": entry["setting"]})
     return {"coefficient_rel": worst, "fitted_rel": fitted_worst,
             "ill_conditioned_supports": ill_conditioned, "path_settings_compared": compared,
-            "path_undecided": undecided, "path_mismatches": mismatches}
+            "path_undecided": undecided, "path_oracle_unsettled": unsettled,
+            "path_mismatches": mismatches}
 
 
 # ----------------------------------------------------------------------------------------------

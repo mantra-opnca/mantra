@@ -32,7 +32,7 @@ import sindy_effect_dosing as dosing  # noqa: E402
 import sindy_effect_population as population  # noqa: E402
 import sindy_effect_series as series  # noqa: E402
 from sindy_effect_common import (  # noqa: E402
-    LAYER, ROOT, LASSO, STLSQ, analytic_samples, check_against_oracle, class_support,
+    LAYER, ROOT, LASSO, RULES, STLSQ, analytic_samples, check_against_oracle, class_support,
     function_error, library_input, must, numeric_input, proposal_request, proposal_values,
     read_json, run, standard_terms, term, write_json)
 
@@ -175,60 +175,64 @@ def engine_replicate(name, fixture, noise, replicate, settings, work):
     samples = analytic_samples(
         [numeric_input(n, {"WT": "kg", "CRCL": "mL/min", "AGE": "a", "BSA": "m2"}[n]) for n in names],
         [observed[n] for n in names], teacher,
-        design=([grid[n] for n in names], design_truth), states=states)
-    request = proposal_request(
-        library["inputs"], interactions=library.get("interactions", ()),
-        heredity=library.get("heredity"), resamples=settings["resamples"],
-        seed=SEED + 1000 * replicate)
-    stem = f"{name}_{int(noise * 1000):03d}_{replicate}"
-    write_json(work / f"{stem}.samples.json", samples)
-    write_json(work / f"{stem}.request.json", request)
-    out = {"fixture": name, "kind": fixture["kind"], "noise": noise, "replicate": replicate,
-           "status": "completed", "failure": None, "solvers": []}
-    result, seconds = run(["propose-effect", "propose", work / f"{stem}.samples.json",
-                           work / f"{stem}.request.json", "--threads", settings["threads"],
-                           "--output", work / f"{stem}.proposal.json"])
-    out["seconds"] = round(seconds, 3)
-    if result.returncode != 0:
-        out.update(status="failed", failure=result.stderr.strip()[-400:])
-        return out
-    proposal = read_json(work / f"{stem}.proposal.json")
-    out["rows"] = proposal["rows"]
-    out["oracle"] = check_against_oracle(samples, request, proposal)
-    truth_classes = None if fixture["terms"] is None else class_support(proposal, fixture["terms"])
+        design=([grid[n] for n in names], design_truth), states=states,
+        teacher_sd=noise if noise > 0 else None)
     fitted_rows = [r for r in samples["rows"] if r["context"]["kind"] != "design_point"]
     usable = [k for k, r in enumerate(fitted_rows) if r["output"]["kind"] == "value"
               and all(v["kind"] == "value" for v in r["inputs"])]
     at = {n: observed[n][usable] for n in names}
-    for solver in proposal["solvers"]:
-        item = next(p for p in proposal["proposals"]
-                    if any(s["solver"] == solver["solver"] and s["selected"] for s in p["sources"]))
-        values_at = proposal_values(samples, request, item, at)
-        try:
-            extrapolated = proposal_values(samples, request, item, {n: grid[n][outside] for n in names})
-            beyond = function_error(extrapolated, design_truth[outside])
-        except (FloatingPointError, ValueError):
-            beyond = None
-        stability = solver["stability"]
-        selected_classes = class_support(proposal, solver["selected"])
-        out["solvers"].append({
-            "solver": solver["solver"],
-            "selected": solver["selected"],
-            "selected_classes": selected_classes,
-            "truth_classes": truth_classes,
-            "class_support_recovered": None if truth_classes is None
-            else selected_classes == truth_classes,
-            "nonconstant": bool(solver["selected"]),
-            "terms": len(solver["selected"]),
-            "error_vs_teacher": function_error(values_at, teacher[usable]),
-            "error_vs_truth": function_error(values_at, truth[usable]),
-            "error_vs_truth_outside": None if beyond is None or not np.isfinite(beyond) else beyond,
-            "resamples_planned": stability["planned"],
-            "resamples_failed": len(stability["failed"]),
-            "selected_class_support_frequency": stability["selected_class_support_frequency"],
-            "class_support_jaccard_median": stability["class_support_jaccard_median"],
-        })
-    return out
+    rows = []
+    # An exact teacher has no uncertainty for the discrepancy rule to read.
+    for rule in (RULES if noise > 0 else ("one_se",)):
+        request = proposal_request(
+            library["inputs"], interactions=library.get("interactions", ()),
+            heredity=library.get("heredity"), resamples=settings["resamples"],
+            seed=SEED + 1000 * replicate, rule=rule)
+        stem = f"{name}_{int(noise * 1000):03d}_{replicate}_{rule}"
+        write_json(work / f"{stem}.samples.json", samples)
+        write_json(work / f"{stem}.request.json", request)
+        out = {"fixture": name, "kind": fixture["kind"], "noise": noise, "replicate": replicate,
+               "rule": rule, "status": "completed", "failure": None, "solvers": []}
+        rows.append(out)
+        result, seconds = run(["propose-effect", "propose", work / f"{stem}.samples.json",
+                               work / f"{stem}.request.json", "--threads", settings["threads"],
+                               "--output", work / f"{stem}.proposal.json"])
+        out["seconds"] = round(seconds, 3)
+        if result.returncode != 0:
+            out.update(status="failed", failure=result.stderr.strip()[-400:])
+            continue
+        proposal = read_json(work / f"{stem}.proposal.json")
+        out["rows"] = proposal["rows"]
+        out["oracle"] = check_against_oracle(samples, request, proposal)
+        truth_classes = None if fixture["terms"] is None else class_support(proposal, fixture["terms"])
+        for solver in proposal["solvers"]:
+            item = next(p for p in proposal["proposals"]
+                        if any(s["solver"] == solver["solver"] and s["selected"] for s in p["sources"]))
+            values_at = proposal_values(samples, request, item, at)
+            beyond = function_error(
+                proposal_values(samples, request, item, {n: grid[n][outside] for n in names}),
+                design_truth[outside])
+            stability = solver["stability"]
+            selected_classes = class_support(proposal, solver["selected"])
+            out["solvers"].append({
+                "solver": solver["solver"],
+                "selected": solver["selected"],
+                "rule_met": solver["rule_met"],
+                "selected_classes": selected_classes,
+                "truth_classes": truth_classes,
+                "class_support_recovered": None if truth_classes is None
+                else selected_classes == truth_classes,
+                "nonconstant": bool(solver["selected"]),
+                "terms": len(solver["selected"]),
+                "error_vs_teacher": function_error(values_at, teacher[usable]),
+                "error_vs_truth": function_error(values_at, truth[usable]),
+                "error_vs_truth_outside": beyond if np.isfinite(beyond) else None,
+                "resamples_planned": stability["planned"],
+                "resamples_failed": len(stability["failed"]),
+                "selected_class_support_frequency": stability["selected_class_support_frequency"],
+                "class_support_jaccard_median": stability["class_support_jaccard_median"],
+            })
+    return rows
 
 
 def units_replicate(replicate, settings, work):
@@ -314,11 +318,11 @@ def thread_invariance(settings, work):
 
 def engine_experiment(settings, work):
     rows = []
-    for name in ENGINE_FIXTURES:
+    for name in settings.get("fixtures") or ENGINE_FIXTURES:
         fixture = ENGINE_FIXTURES[name]
         for noise in settings["noise"]:
             for replicate in range(settings["replicates"]):
-                rows.append(engine_replicate(name, fixture, noise, replicate, settings, work))
+                rows.extend(engine_replicate(name, fixture, noise, replicate, settings, work))
                 print(f"engine {name} noise {noise} replicate {replicate}: {rows[-1]['status']}",
                       flush=True)
     return {
@@ -326,8 +330,9 @@ def engine_experiment(settings, work):
         "units": settings["units"], "noise": settings["noise"],
         "replicates": settings["replicates"], "resamples": settings["resamples"],
         "solvers": [STLSQ, LASSO],
-        "fixtures": {name: {"kind": f["kind"], "terms": f["terms"]}
-                     for name, f in ENGINE_FIXTURES.items()},
+        "fixtures": {name: {"kind": ENGINE_FIXTURES[name]["kind"],
+                            "terms": ENGINE_FIXTURES[name]["terms"]}
+                     for name in settings.get("fixtures") or ENGINE_FIXTURES},
         "rows": rows,
         "units_change": [units_replicate(r, settings, work) for r in range(settings["replicates"])],
         "chart_change": [chart_replicate(r, settings, work) for r in range(min(3, settings["replicates"]))],
@@ -411,9 +416,56 @@ def series_experiment(settings, work):
 
 
 # ----------------------------------------------------------------------------------------------
+# The committed example documents
+
+
+FIXTURE_SETTINGS = {"threads": 2, "folds": 2, "resamples": 20, "network_iterations": 0,
+                    "dosing_subjects": 16}
+
+
+def fixtures_experiment(settings, work):
+    """One small covariate workflow and one bioavailability workflow, whose requests, samples,
+    proposals and refit report are the committed examples the schemas are checked against
+    (`fixtures/`). The same in both tiers: the size is fixed here, not by the mode."""
+    target = LAYER / "fixtures"
+    target.mkdir(exist_ok=True)
+    covariate = work / "covariate"
+    covariate.mkdir()
+    cell = {**population.BASE_CELL, "n": 24}
+    row = population.replicate(cell, 0, FIXTURE_SETTINGS, covariate, SEED + 900)
+    if row["status"] != "completed":
+        raise SystemExit(f"the covariate example failed: {row['failure']}")
+    for source, name in (("teacher.model.json", "covariate.teacher.model.json"),
+                         ("events.json", "covariate.events.json"),
+                         ("sample.request.json", "covariate.sample-request.json"),
+                         ("samples.json", "covariate.samples.json"),
+                         ("proposal.teacher_discrepancy.request.json", "covariate.proposal-request.json"),
+                         ("proposal.json", "covariate.proposal.json"),
+                         ("refit.request.json", "covariate.refit-request.json"),
+                         ("refits.json", "covariate.refit-report.json")):
+        write_json(target / name, read_json(covariate / source))
+    scratch = work / "dosing"
+    scratch.mkdir()
+    row = dosing.replicate("falling", 0, FIXTURE_SETTINGS, scratch, SEED + 901)
+    if row["status"] != "completed":
+        raise SystemExit(f"the bioavailability example failed: {row['failure']}")
+    for source, name in (("teacher.model.json", "dosing.teacher.model.json"),
+                         ("events.json", "dosing.events.json"),
+                         ("held.json", "dosing.held-request.json"),
+                         ("sample.request.json", "dosing.sample-request.json"),
+                         ("samples.json", "dosing.samples.json"),
+                         ("proposal.request.json", "dosing.proposal-request.json"),
+                         ("proposal.json", "dosing.proposal.json")):
+        write_json(target / name, read_json(scratch / source))
+    return None
+
+
+# ----------------------------------------------------------------------------------------------
 
 SETTINGS = {
-    "smoke": {"units": 80, "noise": [0.0, 0.1], "replicates": 1, "resamples": 20, "threads": 4,
+    "smoke": {"units": 80, "noise": [0.0, 0.1], "replicates": 1, "resamples": 10, "threads": 4,
+              "fixtures": ["power", "power_and_saturating", "interaction", "null", "states",
+                           "collinear_terms", "truth_absent"],
               "cells": ["base", "null"], "population_replicates": {"default": 1}, "folds": 2,
               "network_iterations": 200, "ebe_cells": ["base"], "enumeration_sample": 6,
               "dosing_subjects": 30, "dosing_replicates": 1, "series_subjects": 30,
@@ -431,7 +483,8 @@ SETTINGS = {
              "series_subjects": 80, "series_replicates": 10},
 }
 EXPERIMENTS = {"engine": engine_experiment, "population": population_experiment,
-               "dosing": dosing_experiment, "series": series_experiment}
+               "dosing": dosing_experiment, "series": series_experiment,
+               "fixtures": fixtures_experiment}
 
 
 def main():
@@ -444,10 +497,12 @@ def main():
     settings = SETTINGS[args.mode]
     np.seterr(all="ignore")
     with tempfile.TemporaryDirectory(prefix="sindy_effect_") as scratch:
-        for name in args.only or sorted(EXPERIMENTS):
+        for name in args.only or sorted(set(EXPERIMENTS) - {"fixtures"}):
             work = Path(scratch) / name
             work.mkdir()
             report = EXPERIMENTS[name](settings, work)
+            if report is None:
+                continue
             report["mode"] = args.mode
             evidence_provenance.stamp(report, ROOT)
             write_json(report_path(LAYER / "reports", name, args.mode), report)

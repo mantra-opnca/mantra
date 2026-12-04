@@ -1,0 +1,84 @@
+{
+ "schema_version": "mantra.effect-refit-request/v1alpha1",
+ "proposals": [
+  0
+ ],
+ "shape": "held",
+ "max_iterations": 300,
+ "comparators": [
+  {
+   "kind": "teacher"
+  },
+  {
+   "kind": "null"
+  },
+  {
+   "kind": "form",
+   "name": "allometric",
+   "expression": "exp(B_WT * log(covariate(WT) / 70))",
+   "parameters": [
+    {
+     "id": "B_WT",
+     "value": 0.5,
+     "domain": "real"
+    }
+   ]
+  },
+  {
+   "kind": "form",
+   "name": "power_both",
+   "expression": "exp(B_WT * log(covariate(WT) / 70) + B_CR * log(covariate(CRCL) / 80))",
+   "parameters": [
+    {
+     "id": "B_WT",
+     "value": 0.5,
+     "domain": "real"
+    },
+    {
+     "id": "B_CR",
+     "value": 0.3,
+     "domain": "real"
+    }
+   ]
+  },
+  {
+   "kind": "form",
+   "name": "linear_both",
+   "expression": "exp(B_WT * ((covariate(WT) - 70) / 20) + B_CR * ((covariate(CRCL) - 80) / 30))",
+   "parameters": [
+    {
+     "id": "B_WT",
+     "value": 0.1,
+     "domain": "real"
+    },
+    {
+     "id": "B_CR",
+     "value": 0.1,
+     "domain": "real"
+    }
+   ]
+  },
+  {
+   "kind": "form",
+   "name": "true_form",
+   "expression": "exp(T1 * log(covariate(WT) / 70) + T2 * (covariate(CRCL) / 80 / (0.5 + covariate(CRCL) / 80) - 0.6666666666666666))",
+   "parameters": [
+    {
+     "id": "T1",
+     "value": 0.5,
+     "domain": "real"
+    },
+    {
+     "id": "T2",
+     "value": 0.5,
+     "domain": "real"
+    }
+   ]
+  }
+ ],
+ "held_out": {
+  "folds": 2,
+  "seed": 1127
+ },
+ "uncertainty": true
+}

@@ -1,0 +1,142 @@
+{
+ "schema_version": "mantra.effect-sample-request/v1alpha1",
+ "target": {
+  "individual_parameter": "EFF_i",
+  "scope": "continuous",
+  "chart": {
+   "kind": "log"
+  },
+  "unit": "1",
+  "constant": "absorbed"
+ },
+ "inputs": [
+  {
+   "id": "WT",
+   "unit": "kg",
+   "domain": {
+    "kind": "numeric",
+    "lower": 0.0
+   },
+   "provenance": {
+    "kind": "baseline_covariate",
+    "covariate": "WT"
+   }
+  },
+  {
+   "id": "CRCL",
+   "unit": "mL/min",
+   "domain": {
+    "kind": "numeric",
+    "lower": 0.0
+   },
+   "provenance": {
+    "kind": "baseline_covariate",
+    "covariate": "CRCL"
+   }
+  }
+ ],
+ "contexts": [
+  {
+   "kind": "subject_baseline"
+  },
+  {
+   "kind": "design_points",
+   "points": [
+    [
+     46.5983,
+     80.0
+    ],
+    [
+     53.23929375,
+     80.0
+    ],
+    [
+     59.8802875,
+     80.0
+    ],
+    [
+     66.52128125,
+     80.0
+    ],
+    [
+     73.162275,
+     80.0
+    ],
+    [
+     79.80326875,
+     80.0
+    ],
+    [
+     86.4442625,
+     80.0
+    ],
+    [
+     93.08525624999999,
+     80.0
+    ],
+    [
+     99.72625,
+     80.0
+    ],
+    [
+     20.2815,
+     80.0
+    ],
+    [
+     219.84,
+     80.0
+    ],
+    [
+     70.0,
+     33.8978
+    ],
+    [
+     70.0,
+     46.23369375
+    ],
+    [
+     70.0,
+     58.5695875
+    ],
+    [
+     70.0,
+     70.90548125000001
+    ],
+    [
+     70.0,
+     83.241375
+    ],
+    [
+     70.0,
+     95.57726875
+    ],
+    [
+     70.0,
+     107.9131625
+    ],
+    [
+     70.0,
+     120.24905625
+    ],
+    [
+     70.0,
+     132.58495
+    ],
+    [
+     70.0,
+     14.5485
+    ],
+    [
+     70.0,
+     360.0
+    ]
+   ]
+  }
+ ],
+ "latent": "typical",
+ "teacher_kind": "spline",
+ "cross_fitting": {
+  "folds": 2,
+  "seed": 1127
+ }
+}

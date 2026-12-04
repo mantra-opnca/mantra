@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Draw the figures of `validation/sindy_effect_functions/` from the study's reports (issue
+#227): recovery on analytic functions, the base cell's learned functions, the held-out
+comparison by cell, and the bioavailability curve.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dashboard_style as style  # noqa: E402
+from evidence_tier import add_mode_argument, asset_path, report_path  # noqa: E402
+from sindy_effect_gates import (  # noqa: E402
+    best_conventional, engine_rows, held_out_difference, median)
+
+ARMS = [("lasso", None, "LASSO, teacher's uncertainty", style.TEAL),
+        ("stlsq", None, "thresholding, teacher's uncertainty", style.ORANGE),
+        ("lasso", "one_se", "LASSO, one-SE rule", style.PURPLE),
+        ("stlsq", "one_se", "thresholding, one-SE rule", style.PINK)]
+
+
+def recovery(engine, path):
+    """Share of replicates whose selected class support is the truth's, by teacher noise."""
+    fixtures = [name for name, f in engine["fixtures"].items() if f["terms"] is not None]
+    noises = [n for n in engine["noise"] if n > 0]
+    fig, axes = plt.subplots(1, len(noises), figsize=(5.2 * len(noises), 0.42 * len(fixtures) + 1.8),
+                             sharey=True, squeeze=False)
+    height = 0.8 / len(ARMS)
+    for ax, noise in zip(axes[0], noises):
+        for a, (solver, rule, label, colour) in enumerate(ARMS):
+            shares = []
+            for name in fixtures:
+                kind = engine["fixtures"][name]["kind"]
+                rows = [s for r, s in engine_rows(engine, kinds=(kind,), noisy=True, solver=solver,
+                                                  rule=rule)
+                        if r["fixture"] == name and r["noise"] == noise]
+                flags = [s["class_support_recovered"] if s else False for s in rows]
+                shares.append(np.mean(flags) if flags else np.nan)
+            ax.barh(np.arange(len(fixtures)) + (a - 1.5) * height, shares, height, color=colour,
+                    label=label)
+        ax.set_title(f"teacher noise {noise} on the chart")
+        ax.set_xlim(0, 1)
+        ax.set_xlabel("class support recovered (share of replicates)")
+        ax.grid(axis="x")
+    axes[0][0].set_yticks(np.arange(len(fixtures)), fixtures)
+    axes[0][0].invert_yaxis()
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=2, fontsize=8, frameon=False)
+    fig.tight_layout(rect=(0, 0.12 if len(noises) == 1 else 0.08, 1, 1))
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def functions(population, path):
+    """The base cell's first replicate along each input, the other at its reference."""
+    row = next((r for r in population["cells"]["base"]["rows"] if "curves" in r), None)
+    if row is None:
+        return False
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.2), sharey=True)
+    labels = {"WT": "body weight (kg)", "CRCL": "creatinine clearance (mL/min)"}
+    terms = None
+    for ax, (name, curve) in zip(axes, row["curves"].items()):
+        ax.plot(curve["grid"], curve["truth"], color=style.TEXT_LIGHT, lw=2, label="truth")
+        ax.plot(curve["grid"], curve["teacher"], color=style.ORANGE, lw=1.5, ls="--",
+                label="teacher (spline) fitted on every subject")
+        if curve["proposal"] is not None:
+            ax.plot(curve["grid"], curve["proposal"], color=style.TEAL, lw=1.8,
+                    label="refitted proposal")
+            terms = curve["terms"]
+        ax.set_xlabel(labels[name])
+        ax.grid(True)
+    axes[0].set_ylabel("log clearance effect")
+    handles, names = axes[0].get_legend_handles_labels()
+    fig.legend(handles, names, loc="lower center", ncol=3, fontsize=8, frameon=False)
+    fig.suptitle("proposal: " + (", ".join(terms) if terms else "constant"), fontsize=9,
+                 color=style.TEXT_MUTED)
+    fig.tight_layout(rect=(0, 0.07, 1, 0.97))
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return True
+
+
+def held_out(population, path):
+    """Per cell: the proposal's held-out score less each comparator's (median, interquartile)."""
+    cells = [(name, cell) for name, cell in population["cells"].items()
+             if cell["cell"]["truth"] != "null"]
+    comparators = [("true_form", "true form", style.TEXT_LIGHT),
+                   ("best_conventional", "best conventional form", style.PURPLE),
+                   ("teacher", "teacher", style.ORANGE)]
+    fig, ax = plt.subplots(figsize=(8.5, 0.45 * len(cells) + 1.8))
+    for c, (key, label, colour) in enumerate(comparators):
+        for k, (name, cell) in enumerate(cells):
+            entry = best_conventional(cell) if key == "best_conventional" else key
+            values = [held_out_difference(r, entry) for r in cell["rows"]] if entry else []
+            values = [v for v in values if v is not None]
+            if not values:
+                continue
+            y = k + (c - 1) * 0.22
+            low, high = np.percentile(values, [25, 75])
+            ax.plot([low, high], [y, y], color=colour, lw=1.5)
+            ax.plot(median(values), y, "o", color=colour, ms=5, label=label if k == 0 else None)
+    ax.axvline(0.0, color=style.TEXT_MUTED, lw=0.8)
+    ax.axvline(0.02, color=style.PINK, lw=0.8, ls=":", label="preregistered margin (0.02)")
+    ax.set_yticks(range(len(cells)), [name for name, _ in cells])
+    ax.invert_yaxis()
+    ax.set_xlabel("held-out score, proposal less comparator (nats per subject; median and "
+                  "interquartile range)")
+    ax.grid(axis="x")
+    handles, names = ax.get_legend_handles_labels()
+    fig.legend(handles, names, loc="lower center", ncol=4, fontsize=8, frameon=False)
+    fig.tight_layout(rect=(0, 0.1, 1, 1))
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def dosing(report, path):
+    row = next((r for r in report["rows"] if r["truth"] == "falling" and "curve" in r), None)
+    if row is None:
+        return False
+    curve = row["curve"]
+    fig, ax = plt.subplots(figsize=(6.2, 3.8))
+    c = np.array(curve["cpre"])
+    ax.plot(c, np.exp(curve["truth"]), color=style.TEXT_LIGHT, lw=2, label="truth")
+    ax.plot(c, np.exp(curve["teacher"]), ".", color=style.ORANGE, ms=3,
+            label="teacher at each dose (cross-fitted)")
+    if curve["proposal"] is not None:
+        ax.plot(c, np.exp(curve["proposal"]), color=style.TEAL, lw=1.8,
+                label="refitted proposal: " + ", ".join(curve["terms"] or ["constant"]))
+    ax.set_xlabel("concentration before the dose (mg/L)")
+    ax.set_ylabel("bioavailability")
+    ax.grid(True)
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return True
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("root", nargs="?", default=".")
+    add_mode_argument(parser)
+    args = parser.parse_args()
+    layer = Path(args.root) / "validation" / "sindy_effect_functions"
+    read = lambda name: json.loads(report_path(layer / "reports", name, args.mode).read_text())  # noqa: E731
+    asset = lambda stem: asset_path(layer / "assets", stem, "png", args.mode)  # noqa: E731
+    (layer / "assets").mkdir(exist_ok=True)
+    style.use()
+    recovery(read("engine"), asset("recovery"))
+    population = read("population")
+    functions(population, asset("functions"))
+    held_out(population, asset("held_out"))
+    dosing(read("dosing"), asset("dosing"))
+
+
+if __name__ == "__main__":
+    main()

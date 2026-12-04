@@ -1,0 +1,458 @@
+{
+  "$defs": {
+    "ConstantTreatment": {
+      "description": "What becomes of the library's constant when a proposal is lowered.",
+      "oneOf": [
+        {
+          "const": "lowered",
+          "description": "A parameter of the lowered expression.",
+          "type": "string"
+        },
+        {
+          "const": "absorbed",
+          "description": "Not lowered: the slot multiplies (or adds to) a typical value the refit estimates, so a\nsecond constant would not be identified.",
+          "type": "string"
+        }
+      ]
+    },
+    "ContextSpec": {
+      "description": "Where the teacher is evaluated.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Once per subject, at the subject's baseline covariates.",
+          "properties": {
+            "kind": {
+              "const": "subject_baseline",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "At declared points: one value per numeric input, in declaration order. Not observed.",
+          "properties": {
+            "kind": {
+              "const": "design_points",
+              "type": "string"
+            },
+            "points": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "points"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "At each record of the named classes, on the declared side of the record.",
+          "properties": {
+            "kind": {
+              "const": "events",
+              "type": "string"
+            },
+            "record_classes": {
+              "items": {
+                "$ref": "#/$defs/RecordClass"
+              },
+              "type": "array"
+            },
+            "side": {
+              "$ref": "#/$defs/EventSide"
+            }
+          },
+          "required": [
+            "kind",
+            "record_classes",
+            "side"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CrossFittingRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "folds": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "folds",
+        "seed"
+      ],
+      "type": "object"
+    },
+    "EventSide": {
+      "description": "The side of an event a row was evaluated on: the state before the record is applied, or after.",
+      "enum": [
+        "before",
+        "after"
+      ],
+      "type": "string"
+    },
+    "InputDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "domain": {
+          "$ref": "#/$defs/InputKind"
+        },
+        "id": {
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/InputProvenance"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "provenance",
+        "unit",
+        "domain"
+      ],
+      "type": "object"
+    },
+    "InputKind": {
+      "description": "A numeric input's declared bounds, or a categorical input's levels.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "numeric",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "upper": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "categorical",
+              "type": "string"
+            },
+            "levels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "levels"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InputProvenance": {
+      "description": "Where an input's values come from.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "baseline_covariate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A time-varying covariate at the row's event. The engine reads it under the model's own\nimputation rule through `read_through`, an individual parameter of the teacher model whose\nexpression is exactly `covariate(<covariate>)`; a lowered term reads the covariate itself.",
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "series_covariate",
+              "type": "string"
+            },
+            "read_through": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate",
+            "read_through"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An event-scoped individual parameter of the teacher model, evaluated from the state before\nthe event the row belongs to.",
+          "properties": {
+            "individual_parameter": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "pre_event_state",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "individual_parameter"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An endpoint's prediction at the row's record. Samples may carry one; the grammar has no\nslot expression that reads it, so a proposal over it cannot be lowered.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "prediction",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "LatentTreatment": {
+      "description": "Which random effects the teacher was evaluated at.",
+      "oneOf": [
+        {
+          "const": "typical",
+          "description": "Every random effect at zero.",
+          "type": "string"
+        },
+        {
+          "const": "conditional_modes",
+          "description": "Each subject's conditional mode.",
+          "type": "string"
+        }
+      ]
+    },
+    "RecordClass": {
+      "oneOf": [
+        {
+          "enum": [
+            "dose",
+            "infusion_start",
+            "infusion_stop",
+            "reset",
+            "series_event",
+            "covariate_value",
+            "observed",
+            "censored",
+            "aggregate",
+            "missing",
+            "excluded"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "observation",
+          "description": "Every observation-class state: observed, censored, aggregate, missing and excluded.",
+          "type": "string"
+        }
+      ]
+    },
+    "SlotScope": {
+      "description": "Whether the slot is evaluated once per subject or at each event it belongs to (#99).",
+      "enum": [
+        "continuous",
+        "event_scoped"
+      ],
+      "type": "string"
+    },
+    "Target": {
+      "additionalProperties": false,
+      "description": "The slot the function fills and how its value is stored.",
+      "properties": {
+        "chart": {
+          "$ref": "#/$defs/TargetChart"
+        },
+        "constant": {
+          "$ref": "#/$defs/ConstantTreatment"
+        },
+        "individual_parameter": {
+          "description": "The individual parameter whose expression is the function.",
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/SlotScope"
+        },
+        "unit": {
+          "description": "The unit of the natural value.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "individual_parameter",
+        "scope",
+        "chart",
+        "unit",
+        "constant"
+      ],
+      "type": "object"
+    },
+    "TargetChart": {
+      "description": "The chart the target's value is stored on.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln v`, for a positive target (a multiplicative effect).",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln((v - lower) / (upper - v))`, for a target inside `(lower, upper)` (a bioavailability).",
+          "properties": {
+            "kind": {
+              "const": "logit",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": "number"
+            },
+            "upper": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower",
+            "upper"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.effect-sample-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "contexts": {
+      "items": {
+        "$ref": "#/$defs/ContextSpec"
+      },
+      "type": "array"
+    },
+    "cross_fitting": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CrossFittingRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Each subject's rows are taken from the teacher fitted without that subject's fold. The\nfold fits are ordinary fits of the same model on the training subjects, supplied beside\nthe request."
+    },
+    "inputs": {
+      "items": {
+        "$ref": "#/$defs/InputDeclaration"
+      },
+      "type": "array"
+    },
+    "latent": {
+      "$ref": "#/$defs/LatentTreatment"
+    },
+    "schema_version": {
+      "const": "mantra.effect-sample-request/v1alpha1"
+    },
+    "target": {
+      "$ref": "#/$defs/Target"
+    },
+    "teacher_kind": {
+      "description": "What the teacher is, in the caller's words.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "target",
+    "inputs",
+    "contexts",
+    "latent",
+    "teacher_kind"
+  ],
+  "title": "MANTRA effect sample request",
+  "type": "object"
+}

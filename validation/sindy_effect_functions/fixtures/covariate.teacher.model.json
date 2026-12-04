@@ -1,0 +1,756 @@
+{
+ "capability_requirements": [
+  "iiv.lognormal",
+  "pk.one_compartment",
+  "route.iv_bolus",
+  "covariate.time_invariant"
+ ],
+ "data_bindings": [],
+ "extensions": {},
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "components": [
+   {
+    "absorption_rate": null,
+    "administration": "iv_bolus",
+    "clearance": "CL_i",
+    "id": "PK",
+    "kind": "one_compartment_linear",
+    "volume": "V_i"
+   }
+  ],
+  "endpoints": [
+   {
+    "component": "PK",
+    "id": "DV",
+    "likelihood": {
+     "kind": "combined_normal",
+     "sigma_add": "SIGMA_ADD",
+     "sigma_prop": "SIGMA_PROP"
+    },
+    "prediction": "central_concentration"
+   }
+  ],
+  "id": "covariate-score-null",
+  "individual_parameters": [
+   {
+    "expression": {
+     "args": [
+      {
+       "id": "CL",
+       "op": "fixed"
+      },
+      {
+       "id": "EFF_i",
+       "op": "individual"
+      },
+      {
+       "arg": {
+        "id": "ETA_CL",
+        "op": "random_effect"
+       },
+       "op": "exp"
+      }
+     ],
+     "op": "multiply"
+    },
+    "id": "CL_i",
+    "unit": {
+     "symbol": "L/h"
+    }
+   },
+   {
+    "expression": {
+     "args": [
+      {
+       "id": "V",
+       "op": "fixed"
+      },
+      {
+       "arg": {
+        "id": "ETA_V",
+        "op": "random_effect"
+       },
+       "op": "exp"
+      }
+     ],
+     "op": "multiply"
+    },
+    "id": "V_i",
+    "unit": {
+     "symbol": "L"
+    }
+   },
+   {
+    "expression": {
+     "args": [
+      {
+       "op": "constant",
+       "value": 1.0
+      },
+      {
+       "arg": {
+        "args": [
+         {
+          "args": [
+           {
+            "id": "S_WT_1",
+            "op": "fixed"
+           },
+           {
+            "left": {
+             "arg": {
+              "id": "WT",
+              "op": "covariate"
+             },
+             "op": "log"
+            },
+            "op": "subtract",
+            "right": {
+             "op": "constant",
+             "value": 4.248495242049359
+            }
+           }
+          ],
+          "op": "multiply"
+         },
+         {
+          "args": [
+           {
+            "id": "S_WT_2",
+            "op": "fixed"
+           },
+           {
+            "left": {
+             "denominator": {
+              "op": "constant",
+              "value": 0.4217191224966569
+             },
+             "numerator": {
+              "args": [
+               {
+                "args": [
+                 {
+                  "left": {
+                   "left": {
+                    "arg": {
+                     "id": "WT",
+                     "op": "covariate"
+                    },
+                    "op": "log"
+                   },
+                   "op": "subtract",
+                   "right": {
+                    "op": "constant",
+                    "value": 3.911740953713294
+                   }
+                  },
+                  "op": "max",
+                  "right": {
+                   "op": "constant",
+                   "value": 0.0
+                  }
+                 },
+                 {
+                  "left": {
+                   "left": {
+                    "arg": {
+                     "id": "WT",
+                     "op": "covariate"
+                    },
+                    "op": "log"
+                   },
+                   "op": "subtract",
+                   "right": {
+                    "op": "constant",
+                    "value": 3.911740953713294
+                   }
+                  },
+                  "op": "max",
+                  "right": {
+                   "op": "constant",
+                   "value": 0.0
+                  }
+                 },
+                 {
+                  "left": {
+                   "left": {
+                    "arg": {
+                     "id": "WT",
+                     "op": "covariate"
+                    },
+                    "op": "log"
+                   },
+                   "op": "subtract",
+                   "right": {
+                    "op": "constant",
+                    "value": 3.911740953713294
+                   }
+                  },
+                  "op": "max",
+                  "right": {
+                   "op": "constant",
+                   "value": 0.0
+                  }
+                 }
+                ],
+                "op": "multiply"
+               },
+               {
+                "args": [
+                 {
+                  "op": "constant",
+                  "value": -1.6047021080058739
+                 },
+                 {
+                  "args": [
+                   {
+                    "left": {
+                     "left": {
+                      "arg": {
+                       "id": "WT",
+                       "op": "covariate"
+                      },
+                      "op": "log"
+                     },
+                     "op": "subtract",
+                     "right": {
+                      "op": "constant",
+                      "value": 4.156454892092357
+                     }
+                    },
+                    "op": "max",
+                    "right": {
+                     "op": "constant",
+                     "value": 0.0
+                    }
+                   },
+                   {
+                    "left": {
+                     "left": {
+                      "arg": {
+                       "id": "WT",
+                       "op": "covariate"
+                      },
+                      "op": "log"
+                     },
+                     "op": "subtract",
+                     "right": {
+                      "op": "constant",
+                      "value": 4.156454892092357
+                     }
+                    },
+                    "op": "max",
+                    "right": {
+                     "op": "constant",
+                     "value": 0.0
+                    }
+                   },
+                   {
+                    "left": {
+                     "left": {
+                      "arg": {
+                       "id": "WT",
+                       "op": "covariate"
+                      },
+                      "op": "log"
+                     },
+                     "op": "subtract",
+                     "right": {
+                      "op": "constant",
+                      "value": 4.156454892092357
+                     }
+                    },
+                    "op": "max",
+                    "right": {
+                     "op": "constant",
+                     "value": 0.0
+                    }
+                   }
+                  ],
+                  "op": "multiply"
+                 }
+                ],
+                "op": "multiply"
+               },
+               {
+                "args": [
+                 {
+                  "op": "constant",
+                  "value": 0.6047021080058738
+                 },
+                 {
+                  "args": [
+                   {
+                    "left": {
+                     "left": {
+                      "arg": {
+                       "id": "WT",
+                       "op": "covariate"
+                      },
+                      "op": "log"
+                     },
+                     "op": "subtract",
+                     "right": {
+                      "op": "constant",
+                      "value": 4.561140000907434
+                     }
+                    },
+                    "op": "max",
+                    "right": {
+                     "op": "constant",
+                     "value": 0.0
+                    }
+                   },
+                   {
+                    "left": {
+                     "left": {
+                      "arg": {
+                       "id": "WT",
+                       "op": "covariate"
+                      },
+                      "op": "log"
+                     },
+                     "op": "subtract",
+                     "right": {
+                      "op": "constant",
+                      "value": 4.561140000907434
+                     }
+                    },
+                    "op": "max",
+                    "right": {
+                     "op": "constant",
+                     "value": 0.0
+                    }
+                   },
+                   {
+                    "left": {
+                     "left": {
+                      "arg": {
+                       "id": "WT",
+                       "op": "covariate"
+                      },
+                      "op": "log"
+                     },
+                     "op": "subtract",
+                     "right": {
+                      "op": "constant",
+                      "value": 4.561140000907434
+                     }
+                    },
+                    "op": "max",
+                    "right": {
+                     "op": "constant",
+                     "value": 0.0
+                    }
+                   }
+                  ],
+                  "op": "multiply"
+                 }
+                ],
+                "op": "multiply"
+               }
+              ],
+              "op": "add"
+             },
+             "op": "divide"
+            },
+            "op": "subtract",
+            "right": {
+             "op": "constant",
+             "value": 0.08758884586800772
+            }
+           }
+          ],
+          "op": "multiply"
+         }
+        ],
+        "op": "add"
+       },
+       "op": "exp"
+      },
+      {
+       "arg": {
+        "args": [
+         {
+          "args": [
+           {
+            "id": "S_CRCL_1",
+            "op": "fixed"
+           },
+           {
+            "left": {
+             "arg": {
+              "id": "CRCL",
+              "op": "covariate"
+             },
+             "op": "log"
+            },
+            "op": "subtract",
+            "right": {
+             "op": "constant",
+             "value": 4.382026634673881
+            }
+           }
+          ],
+          "op": "multiply"
+         },
+         {
+          "args": [
+           {
+            "id": "S_CRCL_2",
+            "op": "fixed"
+           },
+           {
+            "left": {
+             "denominator": {
+              "op": "constant",
+              "value": 1.330036258547738
+             },
+             "numerator": {
+              "args": [
+               {
+                "args": [
+                 {
+                  "left": {
+                   "left": {
+                    "arg": {
+                     "id": "CRCL",
+                     "op": "covariate"
+                    },
+                    "op": "log"
+                   },
+                   "op": "subtract",
+                   "right": {
+                    "op": "constant",
+                    "value": 3.68743171597905
+                   }
+                  },
+                  "op": "max",
+                  "right": {
+                   "op": "constant",
+                   "value": 0.0
+                  }
+                 },
+                 {
+                  "left": {
+                   "left": {
+                    "arg": {
+                     "id": "CRCL",
+                     "op": "covariate"
+                    },
+                    "op": "log"
+                   },
+                   "op": "subtract",
+                   "right": {
+                    "op": "constant",
+                    "value": 3.68743171597905
+                   }
+                  },
+                  "op": "max",
+                  "right": {
+                   "op": "constant",
+                   "value": 0.0
+                  }
+                 },
+                 {
+                  "left": {
+                   "left": {
+                    "arg": {
+                     "id": "CRCL",
+                     "op": "covariate"
+                    },
+                    "op": "log"
+                   },
+                   "op": "subtract",
+                   "right": {
+                    "op": "constant",
+                    "value": 3.68743171597905
+                   }
+                  },
+                  "op": "max",
+                  "right": {
+                   "op": "constant",
+                   "value": 0.0
+                  }
+                 }
+                ],
+                "op": "multiply"
+               },
+               {
+                "args": [
+                 {
+                  "op": "constant",
+                  "value": -1.8901863086384794
+                 },
+                 {
+                  "args": [
+                   {
+                    "left": {
+                     "left": {
+                      "arg": {
+                       "id": "CRCL",
+                       "op": "covariate"
+                      },
+                      "op": "log"
+                     },
+                     "op": "subtract",
+                     "right": {
+                      "op": "constant",
+                      "value": 4.230567025729591
+                     }
+                    },
+                    "op": "max",
+                    "right": {
+                     "op": "constant",
+                     "value": 0.0
+                    }
+                   },
+                   {
+                    "left": {
+                     "left": {
+                      "arg": {
+                       "id": "CRCL",
+                       "op": "covariate"
+                      },
+                      "op": "log"
+                     },
+                     "op": "subtract",
+                     "right": {
+                      "op": "constant",
+                      "value": 4.230567025729591
+                     }
+                    },
+                    "op": "max",
+                    "right": {
+                     "op": "constant",
+                     "value": 0.0
+                    }
+                   },
+                   {
+                    "left": {
+                     "left": {
+                      "arg": {
+                       "id": "CRCL",
+                       "op": "covariate"
+                      },
+                      "op": "log"
+                     },
+                     "op": "subtract",
+                     "right": {
+                      "op": "constant",
+                      "value": 4.230567025729591
+                     }
+                    },
+                    "op": "max",
+                    "right": {
+                     "op": "constant",
+                     "value": 0.0
+                    }
+                   }
+                  ],
+                  "op": "multiply"
+                 }
+                ],
+                "op": "multiply"
+               },
+               {
+                "args": [
+                 {
+                  "op": "constant",
+                  "value": 0.8901863086384793
+                 },
+                 {
+                  "args": [
+                   {
+                    "left": {
+                     "left": {
+                      "arg": {
+                       "id": "CRCL",
+                       "op": "covariate"
+                      },
+                      "op": "log"
+                     },
+                     "op": "subtract",
+                     "right": {
+                      "op": "constant",
+                      "value": 4.840703695413103
+                     }
+                    },
+                    "op": "max",
+                    "right": {
+                     "op": "constant",
+                     "value": 0.0
+                    }
+                   },
+                   {
+                    "left": {
+                     "left": {
+                      "arg": {
+                       "id": "CRCL",
+                       "op": "covariate"
+                      },
+                      "op": "log"
+                     },
+                     "op": "subtract",
+                     "right": {
+                      "op": "constant",
+                      "value": 4.840703695413103
+                     }
+                    },
+                    "op": "max",
+                    "right": {
+                     "op": "constant",
+                     "value": 0.0
+                    }
+                   },
+                   {
+                    "left": {
+                     "left": {
+                      "arg": {
+                       "id": "CRCL",
+                       "op": "covariate"
+                      },
+                      "op": "log"
+                     },
+                     "op": "subtract",
+                     "right": {
+                      "op": "constant",
+                      "value": 4.840703695413103
+                     }
+                    },
+                    "op": "max",
+                    "right": {
+                     "op": "constant",
+                     "value": 0.0
+                    }
+                   }
+                  ],
+                  "op": "multiply"
+                 }
+                ],
+                "op": "multiply"
+               }
+              ],
+              "op": "add"
+             },
+             "op": "divide"
+            },
+            "op": "subtract",
+            "right": {
+             "op": "constant",
+             "value": 0.24702206198479704
+            }
+           }
+          ],
+          "op": "multiply"
+         }
+        ],
+        "op": "add"
+       },
+       "op": "exp"
+      }
+     ],
+     "op": "multiply"
+    },
+    "id": "EFF_i",
+    "unit": {
+     "symbol": "1"
+    }
+   }
+  ],
+  "parameters": [
+   {
+    "domain": "positive",
+    "id": "CL",
+    "role": "structural",
+    "unit": {
+     "symbol": "L/h"
+    },
+    "value": 3.0
+   },
+   {
+    "domain": "positive",
+    "id": "V",
+    "role": "structural",
+    "unit": {
+     "symbol": "L"
+    },
+    "value": 25.0
+   },
+   {
+    "domain": "positive",
+    "id": "SIGMA_ADD",
+    "role": "residual",
+    "unit": {
+     "symbol": "mg/L"
+    },
+    "value": 0.1
+   },
+   {
+    "domain": "positive",
+    "id": "SIGMA_PROP",
+    "role": "residual",
+    "unit": {
+     "symbol": "1"
+    },
+    "value": 0.2
+   },
+   {
+    "domain": "real",
+    "id": "S_WT_1",
+    "role": "structural",
+    "unit": {
+     "symbol": "1"
+    },
+    "value": 0.0
+   },
+   {
+    "domain": "real",
+    "id": "S_WT_2",
+    "role": "structural",
+    "unit": {
+     "symbol": "1"
+    },
+    "value": 0.0
+   },
+   {
+    "domain": "real",
+    "id": "S_CRCL_1",
+    "role": "structural",
+    "unit": {
+     "symbol": "1"
+    },
+    "value": 0.0
+   },
+   {
+    "domain": "real",
+    "id": "S_CRCL_2",
+    "role": "structural",
+    "unit": {
+     "symbol": "1"
+    },
+    "value": 0.0
+   }
+  ],
+  "random_effects": [
+   {
+    "covariance": [
+     [
+      0.2,
+      0.0
+     ],
+     [
+      0.0,
+      0.1
+     ]
+    ],
+    "effects": [
+     "ETA_CL",
+     "ETA_V"
+    ],
+    "id": "IIV"
+   }
+  ]
+ }
+}

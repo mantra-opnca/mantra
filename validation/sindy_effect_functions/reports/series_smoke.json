@@ -2,7 +2,7 @@
  "schema_version": "mantra.effect-discovery-series-study/v1",
  "subjects": 30,
  "folds": 2,
- "resamples": 20,
+ "resamples": 10,
  "rows": [
   {
    "replicate": 0,
@@ -19,23 +19,20 @@
      "solver": "stlsq",
      "selected": [
       "RENAL:log",
-      "RENAL:sqrt",
-      "RENAL:exp(0.5)",
       "RENAL:saturating(0.5)"
      ],
-     "class_support_recovered": false,
-     "error_vs_truth": 0.0915503032103193,
-     "selected_class_support_frequency": 0.5
+     "class_support_recovered": true,
+     "error_vs_truth": 0.08901766679261207,
+     "selected_class_support_frequency": 1.0
     },
     {
      "solver": "lasso",
      "selected": [
       "RENAL:log",
-      "RENAL:sqrt",
       "RENAL:exp(0.5)"
      ],
      "class_support_recovered": false,
-     "error_vs_truth": 0.09133274202427044,
+     "error_vs_truth": 0.08779709827215958,
      "selected_class_support_frequency": 0.9
     }
    ],
@@ -45,32 +42,16 @@
      "kind": "proposal",
      "terms": [
       "RENAL:log",
-      "RENAL:sqrt",
-      "RENAL:exp(0.5)"
+      "RENAL:saturating(0.5)"
      ],
-     "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (sqrt(RENAL / 80.0) - 1.0) + XI_3 * (exp(0.5 * ((RENAL - 80.0) / 30.0)) - 1.0))",
+     "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
      "status": "converged",
      "failure": null,
-     "objective": -119.99912011996545,
-     "held_out_score": -3.2579834498485023
+     "objective": -120.24939378903423,
+     "held_out_score": -3.425544922179669
     },
     {
      "name": "proposal_1",
-     "kind": "proposal",
-     "terms": [
-      "RENAL:log",
-      "RENAL:sqrt",
-      "RENAL:exp(0.5)",
-      "RENAL:saturating(0.5)"
-     ],
-     "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (sqrt(RENAL / 80.0) - 1.0) + XI_3 * (exp(0.5 * ((RENAL - 80.0) / 30.0)) - 1.0) + XI_4 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
-     "status": "converged",
-     "failure": null,
-     "objective": -120.49667771408704,
-     "held_out_score": -2.9727234143033496
-    },
-    {
-     "name": "proposal_2",
      "kind": "proposal",
      "terms": [
       "RENAL:log",
@@ -116,6 +97,6 @@
   }
  ],
  "mode": "smoke",
- "head": "aa5e5e58f7443228dba182eccee828108ced781f",
+ "head": "25ec74969fa275a4f0921fc9f46ec52a2b676154",
  "working_tree_dirty": true
 }

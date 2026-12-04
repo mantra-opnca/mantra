@@ -19,7 +19,9 @@ from sindy_effect_common import (
 from sindy_effect_population import fit
 
 CL, V, OMEGA_CL, OMEGA_V, SIGMA_ADD, SIGMA_PROP = 4.0, 20.0, 0.09, 0.04, 0.05, 0.1
-C_SCALE, TAU, DOSES, OFFSETS = 2.0, 12.0, 6, [1.0, 4.0, 8.0, 11.5]
+# Doses six hours apart leave about a third of the last peak, so the concentration before a dose
+# spans several multiples of its scale.
+C_SCALE, TAU, DOSES, OFFSETS = 2.0, 6.0, 6, [0.5, 2.0, 4.0, 5.5]
 
 # ln F as a function of the pre-dose concentration, zero at an empty compartment.
 TRUTHS = {
@@ -233,7 +235,8 @@ def replicate(truth_name, index, settings, work, seed):
                    "largest_pre_dose_concentration": float(at["CPRE"].max())}
     out["teacher"]["error_vs_truth"] = function_error(teacher_values, truth_at)
 
-    proposal_spec = proposal_request(LIBRARY, resamples=settings["resamples"], seed=seed + index)
+    proposal_spec = proposal_request(LIBRARY, resamples=settings["resamples"], seed=seed + index,
+                               rule="teacher_discrepancy")
     write_json(work / "proposal.request.json", proposal_spec)
     result, _ = run(["propose-effect", "propose", work / "samples.json",
                      work / "proposal.request.json", "--threads", settings["threads"],
@@ -249,6 +252,7 @@ def replicate(truth_name, index, settings, work, seed):
                     if any(s["solver"] == solver["solver"] and s["selected"] for s in p["sources"]))
         out["solvers"].append({
             "solver": solver["solver"], "selected": solver["selected"],
+            "proposal": item["index"], "rule_met": solver["rule_met"],
             "class_support_recovered": class_support(proposal, solver["selected"]) == truth_classes,
             "nonconstant": bool(solver["selected"]),
             "error_vs_teacher": function_error(
@@ -297,4 +301,20 @@ def replicate(truth_name, index, settings, work, seed):
             elif entry["kind"] == "null":
                 row["error_vs_truth"] = function_error(np.zeros(len(truth_at)), truth_at)
         out["entries"].append(row)
+    if index == 0:
+        # For a figure: the sampled teacher, the truth and the first refitted proposal.
+        order = np.argsort(at["CPRE"])
+        primary = next(s["proposal"] for s in out["solvers"] if s["solver"] == "lasso")
+        first = next((e for e in read_json(work / "refits.json")["entries"]
+                      if e["proposal"] == primary and e["status"] != "failed"), None)
+        curve = None
+        if first is not None:
+            estimates = {p["id"]: p["value"] for p in first["parameters"]}
+            item = {"constant": 0.0, "coefficients": [
+                {"term": p["term"], "value": estimates[p["id"]]}
+                for p in first["lowered"] if p["role"] == "coefficient"]}
+            curve = proposal_values(samples, proposal_spec, item, at)[order].tolist()
+        out["curve"] = {"cpre": at["CPRE"][order].tolist(), "truth": truth_at[order].tolist(),
+                        "teacher": teacher_values[order].tolist(), "proposal": curve,
+                        "terms": first["terms"] if first else None}
     return out

@@ -1,0 +1,699 @@
+{
+  "$defs": {
+    "ConstantTreatment": {
+      "description": "What becomes of the library's constant when a proposal is lowered.",
+      "oneOf": [
+        {
+          "const": "lowered",
+          "description": "A parameter of the lowered expression.",
+          "type": "string"
+        },
+        {
+          "const": "absorbed",
+          "description": "Not lowered: the slot multiplies (or adds to) a typical value the refit estimates, so a\nsecond constant would not be identified.",
+          "type": "string"
+        }
+      ]
+    },
+    "CrossFitting": {
+      "additionalProperties": false,
+      "properties": {
+        "fits": {
+          "items": {
+            "$ref": "#/$defs/FoldFit"
+          },
+          "type": "array"
+        },
+        "folds": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "folds",
+        "seed",
+        "fits"
+      ],
+      "type": "object"
+    },
+    "EventSide": {
+      "description": "The side of an event a row was evaluated on: the state before the record is applied, or after.",
+      "enum": [
+        "before",
+        "after"
+      ],
+      "type": "string"
+    },
+    "FailedUnit": {
+      "additionalProperties": false,
+      "description": "A resampling unit the teacher could not be evaluated for at all.",
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "FoldFit": {
+      "additionalProperties": false,
+      "description": "One teacher fit of a cross-fitting fold.",
+      "properties": {
+        "converged": {
+          "type": "boolean"
+        },
+        "failure": {
+          "description": "Why the fold has no usable teacher.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fold": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "objective": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "training_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "fold",
+        "training_subjects",
+        "converged"
+      ],
+      "type": "object"
+    },
+    "InputDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "domain": {
+          "$ref": "#/$defs/InputKind"
+        },
+        "id": {
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/InputProvenance"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "provenance",
+        "unit",
+        "domain"
+      ],
+      "type": "object"
+    },
+    "InputKind": {
+      "description": "A numeric input's declared bounds, or a categorical input's levels.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "numeric",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "upper": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "categorical",
+              "type": "string"
+            },
+            "levels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "levels"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InputProvenance": {
+      "description": "Where an input's values come from.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "baseline_covariate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A time-varying covariate at the row's event. The engine reads it under the model's own\nimputation rule through `read_through`, an individual parameter of the teacher model whose\nexpression is exactly `covariate(<covariate>)`; a lowered term reads the covariate itself.",
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "series_covariate",
+              "type": "string"
+            },
+            "read_through": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate",
+            "read_through"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An event-scoped individual parameter of the teacher model, evaluated from the state before\nthe event the row belongs to.",
+          "properties": {
+            "individual_parameter": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "pre_event_state",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "individual_parameter"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An endpoint's prediction at the row's record. Samples may carry one; the grammar has no\nslot expression that reads it, so a proposal over it cannot be lowered.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "prediction",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InputValue": {
+      "description": "One input of one row.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "value",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "level",
+              "type": "string"
+            },
+            "level": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "level"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "state",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "state": {
+              "$ref": "#/$defs/RowState"
+            }
+          },
+          "required": [
+            "kind",
+            "state",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "LatentTreatment": {
+      "description": "Which random effects the teacher was evaluated at.",
+      "oneOf": [
+        {
+          "const": "typical",
+          "description": "Every random effect at zero.",
+          "type": "string"
+        },
+        {
+          "const": "conditional_modes",
+          "description": "Each subject's conditional mode.",
+          "type": "string"
+        }
+      ]
+    },
+    "Output": {
+      "description": "The teacher's output at a row, on the target chart.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "value",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "state",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "state": {
+              "$ref": "#/$defs/RowState"
+            }
+          },
+          "required": [
+            "kind",
+            "state",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RowContext": {
+      "description": "Where a row was evaluated.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A subject's own baseline inputs.",
+          "properties": {
+            "kind": {
+              "const": "subject_baseline",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A declared design point, not an observed subject.",
+          "properties": {
+            "index": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "design_point",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "index"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An event of a subject: its source record, its time on the events' axis, and the side of\nthe record the row was evaluated on.",
+          "properties": {
+            "kind": {
+              "const": "event",
+              "type": "string"
+            },
+            "record": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "side": {
+              "$ref": "#/$defs/EventSide"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "record",
+            "time",
+            "side"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RowState": {
+      "description": "Why a row has no value.",
+      "enum": [
+        "missing_input",
+        "unavailable_context",
+        "out_of_bounds"
+      ],
+      "type": "string"
+    },
+    "SampleRow": {
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "$ref": "#/$defs/RowContext"
+        },
+        "fold": {
+          "description": "The cross-fitting fold whose training fit produced the output.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "inputs": {
+          "description": "One per declared input, in declaration order.",
+          "items": {
+            "$ref": "#/$defs/InputValue"
+          },
+          "type": "array"
+        },
+        "output": {
+          "$ref": "#/$defs/Output"
+        },
+        "teacher_sd": {
+          "description": "The teacher's standard error at the row on the chart, where one was computed: under\ncross-fitting, the delete-a-fold jackknife over the fold teachers.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unit": {
+          "description": "The row's resampling unit (a subject id, or a declared group's).",
+          "type": "string"
+        },
+        "weight": {
+          "description": "A declared regression weight.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "unit",
+        "context",
+        "inputs",
+        "output"
+      ],
+      "type": "object"
+    },
+    "SlotScope": {
+      "description": "Whether the slot is evaluated once per subject or at each event it belongs to (#99).",
+      "enum": [
+        "continuous",
+        "event_scoped"
+      ],
+      "type": "string"
+    },
+    "Target": {
+      "additionalProperties": false,
+      "description": "The slot the function fills and how its value is stored.",
+      "properties": {
+        "chart": {
+          "$ref": "#/$defs/TargetChart"
+        },
+        "constant": {
+          "$ref": "#/$defs/ConstantTreatment"
+        },
+        "individual_parameter": {
+          "description": "The individual parameter whose expression is the function.",
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/SlotScope"
+        },
+        "unit": {
+          "description": "The unit of the natural value.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "individual_parameter",
+        "scope",
+        "chart",
+        "unit",
+        "constant"
+      ],
+      "type": "object"
+    },
+    "TargetChart": {
+      "description": "The chart the target's value is stored on.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln v`, for a positive target (a multiplicative effect).",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln((v - lower) / (upper - v))`, for a target inside `(lower, upper)` (a bioavailability).",
+          "properties": {
+            "kind": {
+              "const": "logit",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": "number"
+            },
+            "upper": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower",
+            "upper"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Teacher": {
+      "additionalProperties": false,
+      "description": "The flexible function that was sampled, by digest.",
+      "properties": {
+        "cross_fitting": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CrossFitting"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "events_digest": {
+          "type": "string"
+        },
+        "fit_digest": {
+          "type": "string"
+        },
+        "kind": {
+          "description": "What the teacher is, in the caller's words (`network`, `restricted_cubic_spline`, ...).",
+          "type": "string"
+        },
+        "latent": {
+          "$ref": "#/$defs/LatentTreatment"
+        },
+        "model_hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "model_hash",
+        "fit_digest",
+        "events_digest",
+        "latent"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.effect-samples/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "failed_units": {
+      "description": "Units with no row because their evaluation failed; they stay in every count of units.",
+      "items": {
+        "$ref": "#/$defs/FailedUnit"
+      },
+      "type": "array"
+    },
+    "inputs": {
+      "items": {
+        "$ref": "#/$defs/InputDeclaration"
+      },
+      "type": "array"
+    },
+    "resampling_unit": {
+      "description": "What a row's `unit` names (`subject`, or a group).",
+      "type": "string"
+    },
+    "rows": {
+      "items": {
+        "$ref": "#/$defs/SampleRow"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.effect-samples/v1alpha1"
+    },
+    "target": {
+      "$ref": "#/$defs/Target"
+    },
+    "teacher": {
+      "$ref": "#/$defs/Teacher"
+    }
+  },
+  "required": [
+    "schema_version",
+    "target",
+    "inputs",
+    "resampling_unit",
+    "teacher",
+    "rows"
+  ],
+  "title": "MANTRA typed effect samples",
+  "type": "object"
+}

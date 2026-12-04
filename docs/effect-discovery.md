@@ -49,7 +49,7 @@ without enumerating every candidate model, and does what it gains survive the re
 
 | Name | What it is |
 |:---|:---|
-| teacher | The flexible fitted function that is sampled: a declared network (#56), a spline term, or a hand-written expansion in ordinary expressions. |
+| teacher | The flexible fitted function that is sampled: a declared network (#56), a spline term, or a hand-written expansion in ordinary expressions. It is an estimate, and its samples carry its standard error where one was computed. |
 | typed samples | Rows pairing declared inputs with the teacher's output on a declared chart at declared evaluation contexts (`mantra.effect-samples/v1alpha1`). |
 | library | The request's list of candidate terms, each a function of the inputs with a reference, a domain and a scale. |
 | `SparseLibraryLeastSquares` | The surrogate the proposal step minimizes: weighted squared error of `Theta(z) xi` against the teacher's output on the target chart. It is a distillation loss, never a population objective, and no likelihood claim is made from it. |
@@ -87,8 +87,8 @@ seed and the events' fingerprint. The fold fits are ordinary fits of the same mo
 fold's training events (`propose-effect folds` writes them), made with whatever optimizer, prior
 and flags the teacher needs, and supplied beside the request: no fit setting hides in it. Each
 subject's rows take the output of the teacher fitted without that subject's fold, and the spread
-of the fold teachers at a row is its `teacher_sd`. A fold fit that was made on other subjects is
-refused. One that is missing or did not converge is recorded, and its fold's rows are
+of the fold teachers at a row gives its `teacher_sd`, their delete-a-fold jackknife standard
+error. A fold fit that was made on other subjects is refused. One that is missing or did not converge is recorded, and its fold's rows are
 `unavailable_context` with the reason; they stay in the denominators. A cross-fitted teacher is
 evaluated with every random effect at zero, since its fit has no conditional mode for a subject it
 never saw.
@@ -119,7 +119,9 @@ as `circular_evaluation_context`, at the sample request and again in any samples
 hand-made one cannot carry such a row either.
 
 A network cannot be this teacher (a call that reads the state is legal only in `generic_ode`
-dynamics), so the flexible function is a hand-written `tanh` expansion in ordinary expressions.
+dynamics), so the flexible function is a hand-written expansion in ordinary expressions. A model
+normalizes such a driver by a parameter in its unit, held by the fit, for the reason lowering
+does (section 9).
 
 A third target is a follow-up issue if it needs a model semantic, a likelihood, a derivative
 carrier or an optimizer that does not exist.
@@ -179,9 +181,22 @@ Every support either solver visits is then refitted without penalty, and only un
 coefficients are reported or lowered. Thresholds, penalties and the criterion are settings of the
 analysis request, never of a model.
 
-**Complexity rule**, declared: `one_se` (the smallest support whose held-out squared error over
-resampling-unit folds is within one standard error of the path's minimum, the standard error that
-of the paired difference) or `bic` (the Gaussian criterion on the unpenalized fit).
+**Complexity rule**, declared:
+
+- `teacher_discrepancy {factor}`: the smallest support the teacher cannot be told apart from. A
+  support is admitted where its weighted mean squared residual against the teacher is at most
+  `factor` times the fitted rows' mean teacher variance (`teacher_sd^2`), the discrepancy
+  principle. Every fitted row needs a `teacher_sd`. Where no support of the path is that close,
+  the closest is chosen and the report says the rule was not met (`rule_met: false`), which is
+  what a library that does not hold the function looks like.
+- `one_se`: the smallest support whose held-out squared error over resampling-unit folds is
+  within one standard error of the path's minimum, the standard error that of the paired
+  difference. It reads no teacher uncertainty: the teacher is taken as exact, and a support that
+  follows the teacher's own estimation error is admitted.
+- `bic`: the Gaussian criterion on the unpenalized fit, the teacher again taken as exact.
+
+A fitted teacher is an estimate, so `teacher_discrepancy` is the rule the study treats as primary
+wherever the samples carry the teacher's standard error, and `one_se` is its sensitivity arm.
 
 ## 7. Resampling and stability
 
