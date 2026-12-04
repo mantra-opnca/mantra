@@ -76,11 +76,11 @@ def main():
     # name those paths (`model`, `output`, and the `next`/`repair` commands of a draft's status, which
     # name the file to edit; issue #336) differ by construction and are masked; `frem construct`
     # writes its package into each side's own directory the same way (`package`), and `plot render`
-    # its figure (`output`). Nothing else is.
+    # and `plot frames` their figures (`output`). Nothing else is.
     own_path_keys = lambda command: (
         ("model", "output", "next", "repair") if command.startswith("model ")
         else ("package",) if command == "frem construct"
-        else ("output",) if command == "plot render"
+        else ("output",) if command in ("plot render", "plot frames")
         else ()
     )
     # `benchmark-fit` (issue #86) reports wall-clock times, and the statistics computed from them: the
