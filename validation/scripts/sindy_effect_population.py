@@ -263,7 +263,8 @@ def replicate(cell, index, settings, work, seed):
         "inputs": [numeric_input("WT", "kg"), numeric_input("CRCL", "mL/min")],
         "contexts": [{"kind": "subject_baseline"}, {"kind": "design_points", "points": points}],
         "latent": "typical", "teacher_kind": cell["teacher"],
-        "cross_fitting": {"folds": folds, "seed": seed + index}}
+        "cross_fitting": {"folds": folds, "seed": seed + index,
+                          "unconverged": "accept" if cell["teacher"] == "network" else "refuse"}}
     write_json(work / "sample.request.json", sample_request)
     started = time.perf_counter()
     result, _ = run(["propose-effect", "sample", teacher_model, work / "events.json",
@@ -332,7 +333,9 @@ def replicate(cell, index, settings, work, seed):
         forms["true_form"] = truth["form"]
     comparators = [{"kind": "teacher"}, {"kind": "null"}] + [
         {"kind": "form", "name": name, "expression": expression,
-         "parameters": [{"id": k, "value": v, "domain": "real"} for k, v in starts.items()]}
+         # The renal half-saturation is squared in its form and stays positive.
+         "parameters": [{"id": k, "value": v, "domain": "positive" if k == "T2" else "real"}
+                        for k, v in starts.items()]}
         for name, (expression, starts, _) in forms.items()]
     refit_request = {
         "schema_version": REFIT_REQUEST_SCHEMA,
@@ -576,13 +579,17 @@ def cells(settings):
         "library_misspecified": vary(library="misspecified"),
         "network_teacher": vary(teacher="network"),
         "confirmation_split": vary(n=200, split={"discovery_fraction": 0.5, "seed": 5}),
+        # Experiment 3: allometric weight and a renal factor that no library term is.
+        "realistic": vary(truth="allometric_hill"),
+        "realistic_network": vary(truth="allometric_hill", teacher="network"),
     }
     return {name: table[name] for name in settings["cells"]}
 
 
 def well_specified(cell):
-    return (cell["truth"] != "null" and cell["library"] == "standard"
-            and cell["teacher"] in ("spline", "network"))
+    """The library holds the truth and the teacher is not declared misspecified."""
+    return (cell["truth"] != "null" and TRUTHS[cell["truth"]]["terms"] is not None
+            and cell["library"] == "standard" and cell["teacher"] in ("spline", "network"))
 
 
 __all__ = ["BASE_CELL", "TRUTHS", "FORMS", "cells", "replicate", "ebe_control",

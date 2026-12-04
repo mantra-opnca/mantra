@@ -160,7 +160,7 @@ def replicate(index, settings, work, seed):
             "kind": "series_covariate", "covariate": "RENAL", "read_through": "RENAL_i"})],
         "contexts": [{"kind": "events", "record_classes": ["series_event"], "side": "after"}],
         "latent": "typical", "teacher_kind": "polynomial",
-        "cross_fitting": {"folds": folds, "seed": seed + index}})
+        "cross_fitting": {"folds": folds, "seed": seed + index, "unconverged": "refuse"}})
     result, _ = run(["propose-effect", "sample", model, work / "events.json",
                      work / "sample.request.json", "--fit", work / "teacher.fit.json", *flags,
                      "--threads", settings["threads"], "--output", work / "samples.json"])

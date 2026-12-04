@@ -949,6 +949,10 @@
   "postre-smoke": {
    "class": "core"
   },
+  "sindy-effect-dynamic-note": {
+   "class": "record",
+   "note": "issue #227: the optional weak-form feasibility note; no production claim"
+  },
   "sindy-effect-smoke": {
    "class": "core"
   },

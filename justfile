@@ -1644,6 +1644,12 @@ sindy-effect-study:
     python3 validation/scripts/render_sindy_effect.py . --mode full
     python3 validation/scripts/verify_sindy_effect.py . --mode full
 
+# Issue #227, the optional dynamic feasibility note (on demand; no production claim): weak-form and
+# implicit identification of a Michaelis-Menten right-hand side from sampled profiles, by NumPy
+# alone; writes validation/sindy_effect_functions/dynamic_note.md. About a minute.
+sindy-effect-dynamic-note:
+    python3 validation/scripts/sindy_effect_dynamic_note.py .
+
 # Issue #318, the many-covariate stage, smoke tier (every commit): one small scenario, one replicate;
 # effect sizes by the full model and FREM, on the bank and refitted, and the selection methods on
 # the bank; validation/postre/many/README.smoke.md. `just postre-many` is the full tier. About 20 s.

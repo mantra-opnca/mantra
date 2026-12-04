@@ -9,7 +9,7 @@ use crate::library::{CompiledLibrary, Design, TypedReference};
 use crate::request::ProposalRequest;
 use crate::samples::{
     canonical_digest, ConstantTreatment, EffectSamples, InputDeclaration, InputKind,
-    InputProvenance, InputValue, Target, TargetChart, Teacher,
+    InputProvenance, InputValue, RowContext, Target, TargetChart, Teacher,
 };
 use crate::select::{bootstrap_rows, select, Rules, Selection};
 use crate::solve::{fit_support, scales, settings, Regression};
@@ -268,9 +268,11 @@ fn median(mut values: Vec<f64>) -> Option<f64> {
 /// The discovery units of a declared split: the units sorted, shuffled by a keyed draw, the
 /// first `ceil(fraction n)` taken.
 fn discovery_units(samples: &EffectSamples, fraction: f64, seed: u64) -> BTreeSet<String> {
+    // A design point is no unit: it is evaluated, never split.
     let mut units: Vec<String> = samples
         .rows
         .iter()
+        .filter(|r| !matches!(r.context, RowContext::DesignPoint { .. }))
         .map(|r| r.unit.clone())
         .collect::<BTreeSet<_>>()
         .into_iter()
@@ -749,6 +751,7 @@ pub fn propose(
                 samples
                     .rows
                     .iter()
+                    .filter(|r| !matches!(r.context, RowContext::DesignPoint { .. }))
                     .map(|r| r.unit.clone())
                     .filter(|u| !d.contains(u))
                     .collect::<BTreeSet<_>>()

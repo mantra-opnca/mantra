@@ -83,6 +83,21 @@
   "symbolic_regression_network": "NumPy re-implementation of Wahlquist, Sundell and Soltesz (2024), labelled a re-implementation; synthetic data",
   "unavailable": []
  },
- "amendments": [],
- "frozen_digest": "eeefcd48bbe542ef61fba7cdccce45386960c3a8580c5624883b7a35b2e98e21"
+ "amendments": [
+  {
+   "date": "2026-12-04",
+   "by": "owner",
+   "scope": "which arm the limits gate, and one case the decision rule left uncovered; no limit changes",
+   "after": "the smoke tier, and before any full-tier run",
+   "changes": [
+    "The primary arm is the LASSO path under the `teacher_discrepancy` complexity rule (factor 1.5): the smallest support whose mean squared residual against the teacher is within 1.5 times the rows' mean teacher variance. Where a teacher is exact (noise 0 on analytic functions) it carries no uncertainty and the primary rule is `one_se`. The rule was added after the smoke tier showed that with the teacher taken as exact (`one_se`) the search follows the teacher's estimation error and proposes nonconstant functions under a null truth. The thresholding solver and the `one_se` rule on an uncertain teacher are reported against the same limits and gate nothing.",
+    "`relative_function_error_vs_teacher_max` is kept as written, although a proposal held to the teacher's uncertainty is by construction no closer to a noisy teacher than the teacher's own error (0 of 11 smoke runs met it). Its failure is reported; the share of runs in which the discrepancy rule was met is reported beside it and gates nothing.",
+    "The decision rule did not say what follows a failed engine or proposal limit where no no_go condition holds. It is `research_only`, with the failed limits named.",
+    "The thresholding solver's ridge is 0.01 of the scaled columns' unit diagonal (it was 1e-6 in the first smoke runs, where its path held nearly every term or none); a solver setting, not a limit.",
+    "Full-tier sizes: 30 replicates of each analytic fixture at each teacher noise with 30 resamples, the `one_se` sensitivity arm on the first 10; population cells of 10 replicates, 20 in the base and null cells, 40 under the confirmation split and 3 with the network teacher; 20 replicates of each bioavailability truth; 10 of the time-varying driver."
+   ],
+   "limits_unchanged": true
+  }
+ ],
+ "frozen_digest": "50389bb7764b5ea3938571e35a72c5996cd4e13a7aa5104b6f0ea34368f61cdb"
 }

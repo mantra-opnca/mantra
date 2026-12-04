@@ -358,7 +358,11 @@ def check_against_oracle(samples, request, proposal):
 
 
 def class_support(proposal, terms):
+    """The equivalence classes of `terms`; none where they are not all in the library (a truth
+    the library does not hold has no class support to recover)."""
     classes = {t["label"]: t["class"] for t in proposal["library"]}
+    if terms is None or any(t not in classes for t in terms):
+        return None
     return sorted({classes[t] for t in terms})
 
 

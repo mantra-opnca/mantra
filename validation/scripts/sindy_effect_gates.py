@@ -254,10 +254,12 @@ def evaluate(reports, protocol):
         decision = "no_go"
     elif every and all(v == "pass" for v in every):
         decision = "promote"
-    elif all(v == "pass" for v in groups["engine"] + groups["proposal"]) and groups["engine"]:
-        decision = "research_only"
-    else:
+    elif any(v == "not_evaluated" for v in every) or not every:
         decision = "not_decided"
+    else:
+        # A limit was not met and no no_go condition holds (the protocol's amendment of
+        # 2026-12-04 covers a failed engine or proposal limit).
+        decision = "research_only"
 
     # Stage C: only where every limit is met and a material gap remains in enough cells.
     trigger = limits["stage_c_trigger"]
@@ -267,4 +269,7 @@ def evaluate(reports, protocol):
     stage_c = {"cells": len(well), "cells_exceeding": exceeding,
                "triggered": decision == "promote" and bool(well)
                and len(exceeding) / len(well) >= trigger["cells_exceeding_fraction_min"]}
-    return {"gates": gates, "decision": decision, "no_go": no_go, "stage_c": stage_c}
+    return {"gates": gates, "decision": decision, "no_go": no_go, "stage_c": stage_c,
+            "not_met": [g["gate"] for g in gates if g["verdict"] == "fail"],
+            "rule_met": fraction([s["rule_met"] if s else False for s in summaries])
+            if summaries else (None, 0)}

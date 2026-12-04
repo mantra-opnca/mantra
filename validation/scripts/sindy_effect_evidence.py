@@ -182,8 +182,11 @@ def engine_replicate(name, fixture, noise, replicate, settings, work):
               and all(v["kind"] == "value" for v in r["inputs"])]
     at = {n: observed[n][usable] for n in names}
     rows = []
-    # An exact teacher has no uncertainty for the discrepancy rule to read.
-    for rule in (RULES if noise > 0 else ("one_se",)):
+    # An exact teacher has no uncertainty for the discrepancy rule to read; the one-SE
+    # sensitivity arm on an uncertain teacher runs on the first replicates only.
+    rules = ("one_se",) if noise == 0 else (
+        RULES if replicate < settings["sensitivity_replicates"] else RULES[:1])
+    for rule in rules:
         request = proposal_request(
             library["inputs"], interactions=library.get("interactions", ()),
             heredity=library.get("heredity"), resamples=settings["resamples"],
@@ -322,7 +325,13 @@ def engine_experiment(settings, work):
         fixture = ENGINE_FIXTURES[name]
         for noise in settings["noise"]:
             for replicate in range(settings["replicates"]):
-                rows.extend(engine_replicate(name, fixture, noise, replicate, settings, work))
+                try:
+                    rows.extend(engine_replicate(name, fixture, noise, replicate, settings, work))
+                except Exception as error:  # noqa: BLE001: a replicate that dies is kept, named
+                    rows.append({"fixture": name, "kind": fixture["kind"], "noise": noise,
+                                 "replicate": replicate, "rule": "teacher_discrepancy" if noise > 0
+                                 else "one_se", "status": "failed",
+                                 "failure": f"{type(error).__name__}: {error}", "solvers": []})
                 print(f"engine {name} noise {noise} replicate {replicate}: {rows[-1]['status']}",
                       flush=True)
     return {
@@ -357,7 +366,12 @@ def population_experiment(settings, work):
             scratch = work / f"{name}_{index}"
             scratch.mkdir()
             started = time.perf_counter()
-            rows.append(population.replicate(cell, index, settings, scratch, SEED + 17 * len(name)))
+            try:
+                rows.append(population.replicate(cell, index, settings, scratch, SEED + 17 * len(name)))
+            except Exception as error:  # noqa: BLE001: a replicate that dies is kept, named
+                rows.append({"replicate": index, "status": "failed", "seconds": {},
+                             "failure": f"{type(error).__name__}: {error}",
+                             "fits": {"planned": 0, "failed": 0, "unconverged": 0}})
             rows[-1]["seconds"]["total"] = round(time.perf_counter() - started, 3)
             print(f"population {name} replicate {index}: {rows[-1]['status']} "
                   f"({rows[-1]['seconds']['total']} s)", flush=True)
@@ -391,7 +405,12 @@ def dosing_experiment(settings, work):
         for index in range(settings["dosing_replicates"]):
             scratch = work / f"{truth}_{index}"
             scratch.mkdir()
-            rows.append(dosing.replicate(truth, index, settings, scratch, SEED + 400))
+            try:
+                rows.append(dosing.replicate(truth, index, settings, scratch, SEED + 400))
+            except Exception as error:  # noqa: BLE001: a replicate that dies is kept, named
+                rows.append({"truth": truth, "replicate": index, "status": "failed",
+                             "failure": f"{type(error).__name__}: {error}",
+                             "oracle": {"status": "failed", "failure": "the replicate died"}})
             print(f"dosing {truth} replicate {index}: {rows[-1]['status']}", flush=True)
     return {"schema_version": "mantra.effect-discovery-dosing-study/v1",
             "subjects": settings["dosing_subjects"], "folds": settings["folds"],
@@ -408,7 +427,11 @@ def series_experiment(settings, work):
     for index in range(settings["series_replicates"]):
         scratch = work / f"series_{index}"
         scratch.mkdir()
-        rows.append(series.replicate(index, settings, scratch, SEED + 500))
+        try:
+            rows.append(series.replicate(index, settings, scratch, SEED + 500))
+        except Exception as error:  # noqa: BLE001: a replicate that dies is kept, named
+            rows.append({"replicate": index, "status": "failed",
+                         "failure": f"{type(error).__name__}: {error}"})
         print(f"series replicate {index}: {rows[-1]['status']}", flush=True)
     return {"schema_version": "mantra.effect-discovery-series-study/v1",
             "subjects": settings["series_subjects"], "folds": settings["folds"],
@@ -464,20 +487,23 @@ def fixtures_experiment(settings, work):
 
 SETTINGS = {
     "smoke": {"units": 80, "noise": [0.0, 0.1], "replicates": 1, "resamples": 10, "threads": 4,
+              "sensitivity_replicates": 1,
               "fixtures": ["power", "power_and_saturating", "interaction", "null", "states",
                            "collinear_terms", "truth_absent"],
               "cells": ["base", "null"], "population_replicates": {"default": 1}, "folds": 2,
               "network_iterations": 200, "ebe_cells": ["base"], "enumeration_sample": 6,
               "dosing_subjects": 30, "dosing_replicates": 1, "series_subjects": 30,
               "series_replicates": 1},
-    "full": {"units": 100, "noise": [0.0, 0.05, 0.15], "replicates": 100, "resamples": 100,
-             "threads": 8,
+    "full": {"units": 100, "noise": [0.0, 0.05, 0.15], "replicates": 30, "resamples": 30,
+             "threads": 8, "sensitivity_replicates": 10,
              "cells": ["base", "null", "few_subjects", "many_subjects", "sparse_sampling",
                        "high_iiv", "high_residual", "correlated_inputs", "narrow_coverage",
                        "linear_and_exponential", "teacher_misspecified", "library_misspecified",
-                       "network_teacher", "confirmation_split"],
+                       "network_teacher", "confirmation_split", "realistic",
+                       "realistic_network"],
              "population_replicates": {"default": 10, "base": 20, "null": 20,
-                                       "confirmation_split": 40, "network_teacher": 5},
+                                       "confirmation_split": 40, "network_teacher": 3,
+                                       "realistic_network": 3},
              "folds": 5, "network_iterations": 3000, "ebe_cells": ["base", "sparse_sampling"],
              "enumeration_sample": 200, "dosing_subjects": 80, "dosing_replicates": 20,
              "series_subjects": 80, "series_replicates": 10},

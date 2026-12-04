@@ -24,8 +24,9 @@ def check(condition, message):
 
 
 def engine(report, settings):
-    planned = sum(len(RULES) if noise > 0 else 1 for noise in settings["noise"]) \
-        * len(settings.get("fixtures") or ENGINE_FIXTURES) * settings["replicates"]
+    sensitivity = min(settings["sensitivity_replicates"], settings["replicates"])
+    planned = sum(settings["replicates"] + (sensitivity if noise > 0 else 0)
+                  for noise in settings["noise"]) * len(settings.get("fixtures") or ENGINE_FIXTURES)
     check(len(report["rows"]) == planned, f"engine: {len(report['rows'])} rows for {planned} planned")
     for row in report["rows"]:
         where = f"engine {row['fixture']} noise {row['noise']} replicate {row['replicate']} {row['rule']}"

@@ -1040,7 +1040,7 @@
   {
     "dir": "sindy_effect_functions",
     "evidence": "Issue #227 (research; docs/effect-discovery.md is the decision record): SINDy-style sparse symbolic regression of typed effect functions, run as the preregistered `protocol.json` (frozen, its digest checked by the renderer). The proposal engine on analytic functions against the study's own NumPy oracle (unpenalized fits, thresholding and LASSO paths), with class-support recovery by teacher noise, rows in a named state counted by reason, a change of units leaving the search unchanged and the document the same at 1, 2 and 8 threads; propose-then-refit on simulated populations with a cross-fitted teacher (class recovery under the teacher's own uncertainty and with the teacher taken as exact, held-out scores against the true form, conventional forms, the teacher and the null, interval coverage under a confirmation split, the empirical-Bayes regression control, the cost against enumerating the library); a bioavailability read from the pre-dose concentration (the engine against an independent recursion, a constant-F control, the circular request refused, typed references held); a time-varying driver sampled at its series events; and the gate table and decision.",
-    "tier": "every commit (smoke); on demand (full)",
+    "tier": "every commit",
     "runs": "`just sindy-effect-smoke` in `just validation`; `just on-demand sindy-effect-study`"
   },
   {

@@ -36,6 +36,7 @@
  "teacher_kind": "rational_polynomial_expansion",
  "cross_fitting": {
   "folds": 2,
-  "seed": 1128
+  "seed": 1128,
+  "unconverged": "refuse"
  }
 }

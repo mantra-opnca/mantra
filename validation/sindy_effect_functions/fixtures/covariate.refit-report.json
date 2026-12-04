@@ -79,7 +79,7 @@
      {
       "id": "T2",
       "value": 0.5,
-      "domain": "real"
+      "domain": "positive"
      }
     ]
    }
@@ -954,7 +954,7 @@
    "proposal": null,
    "terms": null,
    "expression_text": "exp(T1 * log(covariate(WT) / 70) + T2 * (covariate(CRCL) / 80 / (0.5 + covariate(CRCL) / 80) - 0.6666666666666666))",
-   "model_hash": "add8158a3a5ef28d0c9ab00b0061ae0951047dc7c8ace635f9044f99fbde64ba",
+   "model_hash": "6d8ea426a7a35cc30de8258259629fe1737fa69fcc320f346727df35ec9000d5",
    "operations": [
     {
      "kind": "add_parameter",
@@ -969,7 +969,7 @@
      "id": "T2",
      "value": 0.5,
      "unit": "1",
-     "domain": "real",
+     "domain": "positive",
      "role": "structural"
     },
     {
@@ -1094,32 +1094,32 @@
    ],
    "status": "converged",
    "failure": null,
-   "objective": 76.72588914955041,
-   "iterations": 6,
+   "objective": 76.72588903592039,
+   "iterations": 7,
    "parameters": [
     {
      "id": "CL",
-     "value": 4.230086609233048
+     "value": 4.230087065847424
     },
     {
      "id": "V",
-     "value": 20.1830032506856
+     "value": 20.183003426228765
     },
     {
      "id": "SIGMA_ADD",
-     "value": 0.06394827430081176
+     "value": 0.06394827549140251
     },
     {
      "id": "SIGMA_PROP",
-     "value": 0.09865369008343067
+     "value": 0.09865368972605833
     },
     {
      "id": "T1",
-     "value": 0.4286653270312019
+     "value": 0.4286652636082752
     },
     {
      "id": "T2",
-     "value": 1.1020822821657716
+     "value": 1.1020832339738131
     }
    ],
    "boundary_diagnostics": [],
@@ -1132,12 +1132,12 @@
     ],
     "covariance": [
      [
-      0.05604184850492194,
-      0.004805859016660916
+      0.056041884238797836,
+      0.004805853770227206
      ],
      [
-      0.004805859016660916,
-      0.36113852608094693
+      0.004805853770227202,
+      0.3611387973651966
      ]
     ]
    },
@@ -1150,7 +1150,7 @@
       "training_converged": true,
       "failure": null,
       "failed_subjects": 0,
-      "nll": 61.76867404965498
+      "nll": 61.76866947807086
      },
      {
       "fold": 1,
@@ -1159,10 +1159,10 @@
       "training_converged": true,
       "failure": null,
       "failed_subjects": 0,
-      "nll": 86.77459339561166
+      "nll": 86.77459949819567
      }
     ],
-    "score": 6.189302810219444,
+    "score": 6.189302874011105,
     "unavailable": null
    }
   }

@@ -71,7 +71,7 @@
     {
      "id": "T2",
      "value": 0.5,
-     "domain": "real"
+     "domain": "positive"
     }
    ]
   }

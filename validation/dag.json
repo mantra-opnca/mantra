@@ -1030,6 +1030,11 @@
    "after": []
   },
   {
+   "command": "just sindy-effect-smoke",
+   "seconds": 66.0,
+   "after": []
+  },
+  {
    "command": "just postre-many-smoke",
    "seconds": 20.0,
    "after": []

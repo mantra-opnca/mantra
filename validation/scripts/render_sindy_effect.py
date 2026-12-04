@@ -86,6 +86,13 @@ def outcome_block(result, mode):
     lines = [f"**Decision: `{result['decision']}`**"]
     if result["no_go"]:
         lines.append("No-go conditions met: " + "; ".join(result["no_go"]) + ".")
+    if result["not_met"]:
+        lines.append("Limits not met: " + ", ".join(f"`{g}`" for g in result["not_met"]) + ".")
+    met, n = result["rule_met"]
+    if met is not None:
+        lines.append(f"The discrepancy rule was met (a support within 1.5 times the teacher's "
+                     f"variance was on the path) in {round(met * n)} of {n} primary runs with an "
+                     "uncertain teacher; this gates nothing.")
     stage = result["stage_c"]
     lines.append(
         f"Stage C (the alternating method): {'triggered' if stage['triggered'] else 'not triggered'}"

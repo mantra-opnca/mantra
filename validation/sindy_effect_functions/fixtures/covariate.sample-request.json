@@ -137,6 +137,7 @@
  "teacher_kind": "spline",
  "cross_fitting": {
   "folds": 2,
-  "seed": 1127
+  "seed": 1127,
+  "unconverged": "refuse"
  }
 }

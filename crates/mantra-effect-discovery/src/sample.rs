@@ -53,6 +53,19 @@ pub enum ContextSpec {
 pub struct CrossFittingRequest {
     pub folds: usize,
     pub seed: u64,
+    /// What becomes of a fold whose teacher fit did not meet its convergence test.
+    pub unconverged: UnconvergedTeacher,
+}
+
+/// A flexible teacher often stops short of its optimizer's test (a network's fits do, issue
+/// #103). Its function is still an estimate; whether it is read is declared.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum UnconvergedTeacher {
+    /// The fold has no teacher and its rows say so.
+    Refuse,
+    /// The fold's teacher is read as it stopped; the samples record that it did not converge.
+    Accept,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -644,7 +657,7 @@ pub fn sample(inputs: &SampleInputs, request: &SampleRequest) -> Result<EffectSa
                     }
                     record.converged = fit.converged;
                     record.objective = Some(fit.objective);
-                    if !fit.converged {
+                    if !fit.converged && cross.unconverged == UnconvergedTeacher::Refuse {
                         record.failure = Some("the fold's teacher fit did not converge".into());
                         None
                     } else {

@@ -88,8 +88,12 @@ fold's training events (`propose-effect folds` writes them), made with whatever 
 and flags the teacher needs, and supplied beside the request: no fit setting hides in it. Each
 subject's rows take the output of the teacher fitted without that subject's fold, and the spread
 of the fold teachers at a row gives its `teacher_sd`, their delete-a-fold jackknife standard
-error. A fold fit that was made on other subjects is refused. One that is missing or did not converge is recorded, and its fold's rows are
-`unavailable_context` with the reason; they stay in the denominators. A cross-fitted teacher is
+error. A fold fit that was made on other subjects is refused. One that is missing is recorded, and its fold's rows are `unavailable_context` with the
+reason; they stay in the denominators. What becomes of a fold fit that did not meet its
+convergence test is declared (`unconverged: refuse | accept`): refused, its rows are
+`unavailable_context`; accepted, its function is read as it stopped and the samples record that it
+did not converge. A flexible teacher often stops short of its optimizer's test (a network's fits
+do, #103), and its function is still an estimate. A cross-fitted teacher is
 evaluated with every random effect at zero, since its fit has no conditional mode for a subject it
 never saw.
 

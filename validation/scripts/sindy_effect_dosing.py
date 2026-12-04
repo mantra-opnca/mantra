@@ -210,7 +210,7 @@ def replicate(truth_name, index, settings, work, seed):
             "kind": "pre_event_state", "individual_parameter": "CPRE_i"})],
         "contexts": [{"kind": "events", "record_classes": ["dose"], "side": "before"}],
         "latent": "typical", "teacher_kind": "rational_polynomial_expansion",
-        "cross_fitting": {"folds": folds, "seed": seed + index}}
+        "cross_fitting": {"folds": folds, "seed": seed + index, "unconverged": "refuse"}}
     write_json(work / "sample.request.json", request)
     # The same target read after its own dose is the circular definition.
     circular = {**request, "contexts": [{"kind": "events", "record_classes": ["dose"], "side": "after"}]}

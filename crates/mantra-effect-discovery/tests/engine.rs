@@ -580,6 +580,15 @@ fn a_declared_split_reads_the_discovery_units_alone() {
     assert_eq!(proposal.rows.fitted, 30);
     assert_eq!(proposal.rows.excluded["confirmation_unit"], 30);
     assert_eq!(proposal.rows.confirmation_units.as_ref().unwrap().len(), 30);
+
+    // A design point is evaluated and is no unit of the split.
+    let mut with_design = samples.clone();
+    let mut point = row(999, &[70.0, 80.0], 0.0);
+    point.context = RowContext::DesignPoint { index: 0 };
+    with_design.rows.push(point);
+    let proposal = propose(&with_design, &req, None).unwrap();
+    assert_eq!(proposal.rows.confirmation_units.as_ref().unwrap().len(), 30);
+    assert_eq!((proposal.rows.fitted, proposal.rows.evaluated), (30, 1));
 }
 
 #[test]

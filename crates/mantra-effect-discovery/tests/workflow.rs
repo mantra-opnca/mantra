@@ -304,7 +304,11 @@ fn a_cross_fitted_teacher_gives_each_subject_the_fit_made_without_it() {
     let (package, population, fit) = covariate_teacher();
     let policy = RuntimePolicy::default();
     let mut request = covariate_sample_request();
-    request.cross_fitting = Some(CrossFittingRequest { folds: 2, seed: 3 });
+    request.cross_fitting = Some(CrossFittingRequest {
+        folds: 2,
+        seed: 3,
+        unconverged: UnconvergedTeacher::Refuse,
+    });
     let assignment = fold_assignment(&population, 2, 3, "events");
     let fold_fit = |fold: usize, iterations: usize| {
         let training = population.filter_subjects(|s| assignment[&s.subject.0] != fold);
@@ -356,6 +360,17 @@ fn a_cross_fitted_teacher_gives_each_subject_the_fit_made_without_it() {
     let proposal = propose(&samples, &covariate_proposal_request(), None).unwrap();
     assert_eq!(proposal.rows.excluded["unavailable_context"], 12);
     assert_eq!(proposal.rows.fitted, 12);
+
+    // Declared acceptable, the unconverged fold's teacher is read as it stopped, and the
+    // samples still say it did not converge.
+    request.cross_fitting.as_mut().unwrap().unconverged = UnconvergedTeacher::Accept;
+    let accepted = sample(&inputs, &request).unwrap();
+    let cross = accepted.teacher.cross_fitting.as_ref().unwrap();
+    assert!(!cross.fits[1].converged && cross.fits[1].failure.is_none());
+    assert!(accepted
+        .rows
+        .iter()
+        .all(|r| matches!(r.output, Output::Value { .. })));
 
     // A fit made on other subjects is refused, not read.
     let wrong = [Some(&zero), Some(&zero)];

@@ -5,10 +5,10 @@
 <!-- stamp:start -->
 Reports and the revision each was made at:
 
-- `engine`: `25ec7496` (working tree dirty)
-- `population`: `25ec7496` (working tree dirty)
-- `dosing`: `25ec7496` (working tree dirty)
-- `series`: `25ec7496` (working tree dirty)
+- `engine`: `b59e2b17` (working tree dirty)
+- `population`: `b59e2b17` (working tree dirty)
+- `dosing`: `b59e2b17` (working tree dirty)
+- `series`: `b59e2b17` (working tree dirty)
 <!-- stamp:end -->
 
 <!-- outcome:start -->
@@ -34,7 +34,7 @@ The smoke tier runs every experiment at a size that gates nothing. The limits be
 | refit | `held_out_vs_teacher_median` | <= 0.02 | -0.005 | pass | 1 |  |
 | refit | `relative_function_error_vs_truth_after_refit_met_fraction` | >= 0.8 within 0.2 | 0.000 | fail | 1 |  |
 | refit | `confirmation_split_interval_coverage` | in [0.88, 0.99] | n/a | not_evaluated | 0 | the cell is not in this tier |
-| operational | `wall_time_ratio_vs_enumeration` | <= 0.5 | 0.003 | pass | 5811 | enumeration extrapolated from a sample |
+| operational | `wall_time_ratio_vs_enumeration` | <= 0.5 | 0.004 | pass | 5811 | enumeration extrapolated from a sample |
 <!-- gates:end -->
 
 <!-- engine:start -->
@@ -113,18 +113,18 @@ Wall time on a machine that was not quiet; the fit counts are beside it. The enu
 
 | Quantity (base cell, medians) | Value |
 |:---|---:|
-| Teacher fits (every subject and each fold), s | 1.009 |
-| Sampling, s | 0.054 |
-| Proposal search under both rules, with resamples, s | 1.527 |
-| Refits and held-out training fits, s | 1.838 |
-| Discovery, total, s | 4.428 |
+| Teacher fits (every subject and each fold), s | 1.049 |
+| Sampling, s | 0.053 |
+| Proposal search under both rules, with resamples, s | 1.620 |
+| Refits and held-out training fits, s | 1.846 |
+| Discovery, total, s | 4.568 |
 | Population fits per replicate | 27 |
 | Library terms | 13 |
 | Supports up to the largest retained proposal's size | 5811 |
 | Supports refitted directly (a keyed sample) | 6 |
-| Seconds per direct refit | 0.220 |
-| Enumeration, s (extrapolated) | 1276.327 |
-| Discovery over enumeration | 0.003 |
+| Seconds per direct refit | 0.223 |
+| Enumeration, s (extrapolated) | 1298.123 |
+| Discovery over enumeration | 0.004 |
 | Threads | 4 |
 <!-- cost:end -->
 
