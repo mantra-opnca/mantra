@@ -56,6 +56,110 @@ transfers. `validation/scripts/model_authoring.py` runs every commit under `just
 | `validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json` | every individual parameter's printed expression re-parses to exactly itself (a no-op edit) | holds |
 <!-- claims:end -->
 
+## Authoring UX (issue #336)
+
+The same script holds the five behaviours issue #336 added to the command surface
+(`docs/model-authoring.md`). This is scripted evidence of what the tool does; it is **not** a
+study of authors. The issue's moderated study with experienced NONMEM, nlmixr2 and Pumas users
+was left out by the owner's decision, so nothing here says whether authors are faster, make fewer
+mistakes, or are misled by the new summaries.
+
+**Edits.** Each fixture is rebuilt a second time with the macros (`add-structural`,
+`--new-residual`) wherever a declaration is exactly one and writing it by macro keeps the
+fixture's declaration order (the semantic hash reads the order of the parameter, effect and
+individual-parameter lists), and by its own leaf elsewhere. Edits are counted after `mantra model
+new`. The covariate model's one eligible parameter comes after a parameter whose expression is not
+a named form, so no macro applies there and the count falls only by the residual declaration.
+
+<!-- ux-edits:start -->
+| Fixture | Edits, granular leaves | Edits, with macros | Macros used |
+|---|---:|---:|---:|
+| `fixtures/one_compartment_oral.model.json` | 14 | 6 | 3 |
+| `validation/basic/fixtures/simple_covariate.model.json` | 8 | 7 | 0 |
+| `fixtures/one_compartment_iv_bolus_michaelis_menten.model.json` | 8 | 4 | 2 |
+| `validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json` | 40 | 25 | 12 |
+<!-- ux-edits:end -->
+
+The oral one-compartment model with macros:
+
+<!-- ux-transcript:start -->
+```text
+mantra model new '$SCRATCH/one_compartment_oral.macro.model.json' --id oral-one-compartment
+mantra model add-structural '$SCRATCH/one_compartment_oral.macro.model.json' CL 4.0 --unit 'L/h' --domain positive --individual CL_i --mapping exponential --effect ETA_CL --block IIV --variance 0.09
+mantra model add-structural '$SCRATCH/one_compartment_oral.macro.model.json' V 20.0 --unit L --domain positive --individual V_i --mapping exponential --effect ETA_V --block IIV --variance 0.09
+mantra model add-structural '$SCRATCH/one_compartment_oral.macro.model.json' Ka 1.2 --unit '1/h' --domain positive --individual Ka_i --mapping exponential --effect ETA_KA --block IIV --variance 0.16
+mantra model set-covariance '$SCRATCH/one_compartment_oral.macro.model.json' ETA_CL ETA_V 0.01
+mantra model add-component '$SCRATCH/one_compartment_oral.macro.model.json' one_compartment_linear PK --set administration=extravascular_first_order --set clearance=CL_i --set volume=V_i --set absorption_rate=Ka_i
+mantra model add-endpoint '$SCRATCH/one_compartment_oral.macro.model.json' DV --component PK --prediction central_concentration --likelihood combined_normal --new-residual 'sigma_add=SIGMA_ADD=0.05:mg/L:nonnegative' --new-residual sigma_prop=SIGMA_PROP=0.1:1:nonnegative
+```
+<!-- ux-transcript:end -->
+
+**Claims.** A macro build is held to the committed fixture's hash, to the granular build's
+`show`, and to a third file written by replaying every report's `operations` with `mantra model
+apply`, byte for byte: a macro is its expansion.
+
+<!-- ux-claims:start -->
+| Part | Claim | Result |
+|---|---|---|
+| macros, `fixtures/one_compartment_oral.model.json` | the macro build compiles and is ready | holds |
+| macros, `fixtures/one_compartment_oral.model.json` | replaying every report's `operations` writes the same bytes as the macros did | holds |
+| macros, `fixtures/one_compartment_oral.model.json` | the report's `result_digest` is the SHA-256 of the file written | holds |
+| macros, `fixtures/one_compartment_oral.model.json` | its semantic hash is the committed fixture's and the granular build's | holds |
+| macros, `fixtures/one_compartment_oral.model.json` | `show` of the macro build is `show` of the granular build | holds |
+| macros, `validation/basic/fixtures/simple_covariate.model.json` | the macro build compiles and is ready | holds |
+| macros, `validation/basic/fixtures/simple_covariate.model.json` | replaying every report's `operations` writes the same bytes as the macros did | holds |
+| macros, `validation/basic/fixtures/simple_covariate.model.json` | the report's `result_digest` is the SHA-256 of the file written | holds |
+| macros, `validation/basic/fixtures/simple_covariate.model.json` | its semantic hash is the committed fixture's and the granular build's | holds |
+| macros, `validation/basic/fixtures/simple_covariate.model.json` | `show` of the macro build is `show` of the granular build | holds |
+| macros, `fixtures/one_compartment_iv_bolus_michaelis_menten.model.json` | the macro build compiles and is ready | holds |
+| macros, `fixtures/one_compartment_iv_bolus_michaelis_menten.model.json` | replaying every report's `operations` writes the same bytes as the macros did | holds |
+| macros, `fixtures/one_compartment_iv_bolus_michaelis_menten.model.json` | the report's `result_digest` is the SHA-256 of the file written | holds |
+| macros, `fixtures/one_compartment_iv_bolus_michaelis_menten.model.json` | its semantic hash is the committed fixture's and the granular build's | holds |
+| macros, `fixtures/one_compartment_iv_bolus_michaelis_menten.model.json` | `show` of the macro build is `show` of the granular build | holds |
+| macros, `validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json` | the macro build compiles and is ready | holds |
+| macros, `validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json` | replaying every report's `operations` writes the same bytes as the macros did | holds |
+| macros, `validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json` | the report's `result_digest` is the SHA-256 of the file written | holds |
+| macros, `validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json` | its semantic hash is the committed fixture's and the granular build's | holds |
+| macros, `validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json` | `show` of the macro build is `show` of the granular build | holds |
+| exit contract | an edit that applies exits 0 while its result does not compile | holds |
+| exit contract | its report says the model is not ready and lists every missing declaration | holds |
+| exit contract | `--require compiles` exits 1, prints no report and writes nothing | holds |
+| exit contract | `check` exits 1 on the draft and `status` exits 0 with the same status | holds |
+| exit contract | `--summary` is on stderr alone; without it stderr is empty and stdout is one JSON document | holds |
+| batch and preview | leaves appended to a batch leave the model byte for byte | holds |
+| batch and preview | a preview writes nothing and reports each operation's effect on the status | holds |
+| batch and preview | a commit under another digest is refused and writes nothing | holds |
+| batch and preview | the commit under the preview's digest writes exactly the previewed package | holds |
+| batch and preview | a list whose second operation fails names it and leaves the file byte for byte | holds |
+| intent review | every variance is reported as a variance with its standard deviation, every covariance with its correlation | holds |
+| intent review | each effect's entry is recognized by structure | holds |
+| intent review | each residual parameter carries the scale its likelihood reads it on | holds |
+| intent review | without events a covariate requires binding and no data section is written | holds |
+| intent review | with events that declare it the covariate is declared, the checks pass and the model is evaluated | holds |
+| intent review | with events that do not, it is refused by name and nothing is evaluated | holds |
+| intent review | record states are counted apart, and the evaluation is `mantra simulate`'s own predictions | holds |
+| explain | each of the 7 component and 20 likelihood kinds has an example whose operations compile under `--require compiles` | holds |
+| variance or SD | `--sd 0.3` stores variance 0.09, `--variance 0.3` stores 0.3, and the review of the latter reads sd 0.547723 | holds |
+<!-- ux-claims:end -->
+
+**Mistakes.** The five kinds of mistake the issue's acceptance names, each as the tool reports
+it: the path, the value found, what is allowed where that is finite, and a repair. None of them
+changed the model file.
+
+<!-- ux-mistakes:start -->
+| Mistake | Outcome | What the tool says | Result |
+|---|---|---|---|
+| a missing field | refused, exit 1, nothing written | Error: component kind `one_compartment_linear` is not complete: missing field `volume`; it requires `clearance`, `volume` and may take `absorption_rate`, `administration`, `initial_state`, `routes`<br>  scientific_model.components[id=PK].volume: `one_compartment_linear` requires `volume` (string, the id of a declared individual_parameter); see `mantra model explain component one_compartment_linear` | holds |
+| an invalid enumeration word | refused, exit 1, nothing written | Error: component kind `one_compartment_linear` is not complete: unknown variant `oral`, expected one of `iv_bolus`, `infusion`, `extravascular_first_order`, `oral_first_order`; it requires `clearance`, `volume` and may take `absorption_rate`, `administration`, `initial_state`, `routes`<br>  scientific_model.components[id=PK].administration: `oral` is not allowed for `administration` of `one_compartment_linear`; found "oral"; allowed: iv_bolus, infusion, extravascular_first_order; see `mantra model explain component one_compartment_linear` | holds |
+| an undeclared identifier in an expression | refused, exit 1, nothing written | Error: expression `CL * exp(ETA_CLX)`: column 10: `ETA_CLX` is not declared as a population parameter, random effect, individual parameter, covariate or state; write `covariate(ETA_CLX)` to read it as data, or declare it first | holds |
+| an undeclared identifier in a slot | reported in `status` | {"code": "undeclared_individual", "path": "scientific_model.components[id=PK].clearance", "message": "`CLX_i` is read here and is no declared individual parameter", "found": "CLX_i", "allowed": ["CL_i", "Ka_i", "V_i"], "repair": "mantra model add-individual $SCRATCH/mistakes.model.json CLX_i --unit UNIT --expression EXPRESSION"} | holds |
+| a unit mismatch | reported in `status` | {"code": "compiler", "path": "scientific_model.individual_parameters[id=CL_i]", "message": "validation error: unit check, individual parameter CL_i: declared L^3·T^-1 (scale 2.7777777777777787e-7) but the expression has L^3 (scale 1.0000000000000002e-3)", "repair": "mantra model set-expression $SCRATCH/mistakes.model.json CL_i --expression EXPRESSION", "operation": 1} | holds |
+| a mutually inconsistent set | refused, exit 1, nothing written | Error: `--variance 0.09` and `--sd 0.3` were both given; a random effect's spread is stated once, as a variance or as a standard deviation (allowed: one of --variance, --sd) | holds |
+<!-- ux-mistakes:end -->
+
+`reports/review_oral.json` and `reports/review_covariate_events.json` are two reviews as written,
+validated against `schemas/model-review.schema.json` by `just schemas-check`.
+
 ## Transcripts
 
 <!-- transcripts:start -->

@@ -64,13 +64,20 @@ nowhere under `--dry-run`, and prints one JSON report:
 
 ```text
 {"schema_version", "scientific_model", "model", "output", "operations", "diff",
- "compiles", "compile_error", "semantic_hash"}
+ "compiles", "compile_error", "semantic_hash", "status", "result_digest"}
 ```
+
+`status` is the draft's status (below), `result_digest` the SHA-256 of the bytes written, and a
+report gains `macro`, `batch` or `preview` where the edit was one (below). Every editing leaf also
+takes `--require compiles`, `--summary`, `--to-batch FILE`, `--preview` and `--expect-digest D`.
 
 ```text
 mantra model new MODEL [--id ID] [--template NAME] [--force]
 mantra model show MODEL [--format text|json]
 mantra model check MODEL                      # exits 1 when it does not compile
+mantra model status MODEL [--format json|text]  # what a draft lacks; exits 0
+mantra model review MODEL [--events EVENTS [--evaluate]] [--format json|text]
+mantra model explain component|likelihood|expression|operation [KIND] [--format json|text]
 mantra model kinds                            # component kinds with required and optional fields
 mantra model templates
 mantra model apply MODEL --op JSON|@FILE ...  # the vocabulary above
@@ -78,16 +85,27 @@ mantra model patch MODEL --patch JSON|@FILE   # RFC 6902
 mantra model add-parameter MODEL ID VALUE --unit U [--domain D] [--role structural|residual]
 mantra model set-parameter MODEL ID [--value] [--unit] [--domain]
 mantra model remove-parameter MODEL ID
-mantra model add-effect MODEL EFFECT --block B --variance V
+mantra model add-structural MODEL ID VALUE --unit U --individual ID_i
+    --mapping none|exponential|additive|proportional [--effect ETA --block B (--variance V | --sd S)]
+mantra model add-effect MODEL EFFECT --block B (--variance V | --sd S)
 mantra model remove-effect MODEL EFFECT
-mantra model set-covariance MODEL ROW COLUMN VALUE
+mantra model set-covariance MODEL ROW COLUMN (VALUE | --correlation R)
 mantra model add-individual MODEL ID --unit U --expression TEXT
 mantra model set-expression MODEL ID --expression TEXT
 mantra model remove-individual MODEL ID
 mantra model add-component MODEL KIND ID [--set KEY=VALUE]... [--state S]... [--derivative S=TEXT]...
                                          [--dosing SPEC] [--json JSON|@FILE] [--scaffold ID=VALUE:UNIT[:DOMAIN]]...
 mantra model add-endpoint MODEL ID --component C --prediction P --likelihood KIND [--residual KEY=ID]...
+                                         [--new-residual KEY=ID=VALUE:UNIT[:DOMAIN]]...
                                          [--likelihood-json JSON|@FILE] [--unit U]
+mantra model set-residual-error MODEL ENDPOINT --likelihood KIND [--residual KEY=ID]...
+                                         [--new-residual KEY=ID=VALUE:UNIT[:DOMAIN]]...
+mantra model add-covariate-effect MODEL INDIVIDUAL COVARIATE --form power|linear|exponential
+                                         --reference X --coefficient ID=VALUE:UNIT[:DOMAIN]
+mantra model add-covariate-term MODEL INDIVIDUAL COVARIATE --term linear|fractional_polynomial|
+    restricted_cubic_spline|treatment_contrasts --entry multiplicative|additive|chart
+    [--chart identity|log|logit:L,U] [--reference X] [--powers P,...] [--knots K,...]
+    [--levels L,...] [--reference-level L] --coefficient ID=VALUE:UNIT[:DOMAIN]...
 mantra model add-trajectory MODEL COVARIATE CURVE --unit U --form linear|exponential|logistic|emax|rcs [--knots K,...]
     --clock TEXT --parameter ID=VALUE:UNIT[:DOMAIN]... [--random-effect P=ETA:VARIANCE[:additive]]...
     --error ID=VALUE:UNIT --window START,END [--structural B1,B2] [--associated ETA,...] [--replace-covariate-reads]
@@ -135,7 +153,25 @@ mantra model show m.json
 ```
 
 Every step before the endpoint reports `compiles: false` with the compiler's reason; the last
-reports the hash. In R the same chain is
+reports the hash. With the macros below the same package, to the hash, is six edits:
+
+```text
+mantra model new m.json --id oral-one-compartment
+mantra model add-structural m.json CL 4.0 --unit L/h --individual CL_i --mapping exponential \
+    --effect ETA_CL --block IIV --variance 0.09
+mantra model add-structural m.json V 20.0 --unit L --individual V_i --mapping exponential \
+    --effect ETA_V --block IIV --variance 0.09
+mantra model add-structural m.json Ka 1.2 --unit 1/h --individual Ka_i --mapping exponential \
+    --effect ETA_KA --block IIV --variance 0.16
+mantra model set-covariance m.json ETA_CL ETA_V 0.01
+mantra model add-component m.json one_compartment_linear PK --set clearance=CL_i --set volume=V_i \
+    --set absorption_rate=Ka_i --set administration=extravascular_first_order
+mantra model add-endpoint m.json DV --component PK --prediction central_concentration \
+    --likelihood combined_normal --new-residual sigma_add=SIGMA_ADD=0.05:mg/L \
+    --new-residual sigma_prop=SIGMA_PROP=0.1:1 --require compiles
+```
+
+In R the granular chain is
 
 ```text
 mantra_model_new("m.json", id = "oral-one-compartment") |>
@@ -242,6 +278,129 @@ compile where its source did is refused the same way: nothing is renamed by gues
 `crates/mantra-authoring/src/tests.rs::rename_reaches_every_position_and_round_trips` renames every
 declared id of every class in every model fixture of the repository to a fresh name and back, and
 holds the package byte-identical and its compile status unchanged.
+
+## A draft's status, and when an edit is a model
+
+An edit that applies exits 0 whether or not its result compiles: a model is built in steps, and
+most steps of a build do not compile. So an exit status of 0 from an editing leaf means **the edit
+applied**, never that the model is ready. Three things say whether it is (issue #336):
+
+- **`status`**, in every edit's report, in `check`'s, in `show --format json` and from `mantra
+  model status`: `loadable`, `compiles` and `ready` apart (`ready` is exactly `compiles`: the
+  production compiler's answer, never this report's own), the compiler's message whole in
+  `compile_error`, and three lists. `missing` is every declaration the draft names and does not
+  have (no component, no random-effect block, no endpoint, an undeclared individual parameter,
+  population parameter, random effect or component), not only the one the compiler stops at;
+  `invalid` is the compiler's refusal where no missing declaration explains it (a unit mismatch, a
+  covariance that is not positive definite), placed at the declaration its sentence names;
+  `unread` is what is declared and nothing reads, which is no error. Each finding carries a
+  `code`, a `path` in the diff's form (`scientific_model.endpoints[id=DV].likelihood.sigma_add`),
+  what was `found`, what is `allowed` where that is a finite list, a `repair` command with
+  upper-case placeholders for what only the author knows, and, where a list of operations was
+  traced, the index of the `operation` that introduced it. `next` is the repair commands in order.
+  The reference pass reads the id positions `rename` classifies and is held to find nothing
+  missing in any committed model that compiles.
+- **`--require compiles`** on any editing leaf: a result that does not compile is refused with the
+  compiler's message and the findings, nothing is written, and the exit status is 1. A script
+  that must not go on with a draft says so on the edit that should have completed it.
+- **`mantra model check`** remains the gate: it exits 1 when the model does not compile.
+
+`--summary` prints the status for a person on stderr (`draft: does not compile; 2 missing, 0
+invalid`, the first finding, the next command); stdout is the one JSON report either way, and a
+binding or the explorer sees nothing new.
+
+A refused construction names the field: `add-component` and `add-endpoint` list, for each
+problem, the path, what was found, what is allowed and where to read more
+(`scientific_model.components[id=PK].administration: oral is not allowed for administration of
+one_compartment_linear; found "oral"; allowed: iv_bolus, infusion, extravascular_first_order; see
+mantra model explain component one_compartment_linear`).
+
+## `explain`: what a construction takes
+
+`mantra model explain component|likelihood|expression|operation [KIND]` says what a kind takes,
+from the grammar itself (`crates/mantra-authoring/src/explain.rs`): each field's type, whether it
+is required, its finite alternatives, the nested definitions it holds with their alternatives,
+and the class of declaration a string slot names (read from the table `rename` classifies
+positions by, so `clearance` names an individual parameter and `sigma_add` a population
+parameter). Two things the grammar does not hold are maintained beside it in
+`explain/notes.json` and held to it by tests: the scale a residual parameter is read on
+(`combined_normal`: `Var = sigma_add^2 + (sigma_prop pred)^2`, both standard deviations;
+`combined_sd_normal`: the standard deviations add) with its unit's role, and one example per
+component and likelihood kind, as typed operations on a named starting model, that compiles. The
+component examples also give their commands, which the CLI's tests run and hold to the same
+package. Without KIND it lists the kinds (seven components, twenty likelihoods, every expression
+node with its call syntax, every operation). Nothing is suggested from an id: `explain` never
+proposes a value because a parameter is called `CL`.
+
+## Macros
+
+A macro is one declaration an author thinks of as a unit, expanded into the operations above
+(`crates/mantra-authoring/src/macros.rs`). It is not an operation: the report's `operations` is
+the expansion, which `apply` and `project transform` replay to the same bytes, and `macro` records
+what was asked and what it resolved. A macro states what it will not guess:
+
+- `add-structural` declares a population parameter, its individual parameter and, unless
+  `--mapping none`, its random effect. `--mapping` is required: `exponential` (`P * exp(eta)`),
+  `additive` (`P + eta`), `proportional` (`P * (1 + eta)`) or `none`. A mapping that reads an
+  effect without one named, or `none` with one, is refused.
+- A random effect's spread is `--variance V` or `--sd S`, exactly one: both, or neither, is
+  refused. An SD is squared into the variance the package stores, and the report gives `given`,
+  `variance` and `sd`. No coefficient of variation is accepted and none is derived.
+- `set-covariance --correlation R` writes `R sqrt(v_row v_column)` at the variances the model
+  stores when the edit runs, and reports the covariance, the correlation and both variances.
+- `add-endpoint --new-residual FIELD=ID=VALUE:UNIT[:DOMAIN]` declares a residual parameter and
+  names it in the likelihood in the same edit; `set-residual-error` replaces an endpoint's
+  normal-family error the same way.
+
+`add-covariate-effect` and `add-covariate-term` are leaves for operations that had none; a term's
+`--entry`, its `--chart` and its `--reference` are stated, never defaulted.
+
+## Batches and previews
+
+`--to-batch FILE` on any editing leaf appends the leaf's operations to FILE and leaves the model
+alone. The edit is checked against the model with the file's operations applied, so a later leaf
+reads what an earlier one declared. `mantra model apply MODEL --op @FILE` commits the batch whole
+or not at all: a failing operation is named by its index with its JSON, and nothing is written.
+
+`--preview` writes nothing and adds to the report `preview.steps` (per operation: whether the
+package loads and compiles after it, the findings it `introduced` and the paths it `resolved`),
+the model's listing `before` and `after`, and, as in every report, `result_digest`.
+`--expect-digest D` refuses an edit whose bytes do not hash to D, so a commit under a preview's
+digest writes exactly the previewed package, and refuses if the model or the batch changed in
+between. The batch file is the operations, replayable as a revision by `mantra project transform
+--op @FILE`; no text of the model is stored anywhere.
+
+## The intent review
+
+`mantra model review MODEL` (`mantra.model-review/v1alpha1`,
+`crates/mantra-authoring/src/review.rs`) gathers the choices a valid model made, in the terms the
+compiler reads them, to be read against what was meant before anything is fit:
+
+- each individual parameter's expression with the parameters, effects and covariates it reads and
+  its `mapping`, recognized only where the expression is exactly a named form (`exp(ETA) * CL`
+  is `other`, not a guess);
+- each block's level and each effect's **variance, labelled a variance**, with its standard
+  deviation, and every nonzero covariance with its correlation: `0.3` typed where an SD of 0.3
+  was meant reads back as `variance 0.3 (sd 0.547723)`;
+- the component's slots with the expression behind each, its routes with where a dose lands and
+  the shapes accepted, and each dose quantity with whether the model or the dose record supplies
+  it (from the model map; `unavailable`, with the reason, where the model does not compile);
+- each endpoint's prediction, likelihood, definition and residual parameters with value, unit
+  and the scale the kind reads them on;
+- every covariate the model reads with what reads it and a `binding`: `requires_binding` unless
+  events are given. The review never assumes a column, a value or a carry-forward.
+
+With `--events EVENTS` each covariate is `declared` (as a covariate, a series or a measured
+covariate) or `refused`, and `data` reports the plan's covariate check, the unit boundary's
+verified and unverified statements, and the events by kind. `--evaluate` adds the model's
+predictions on those records, random effects at zero and no residual draw, by running this
+binary's own `simulate`: the record count, the count in each state (`observed`, `censored`,
+`aggregate`, `missing`, `excluded`, each listed even at zero; doses are events, not records), the
+prediction range and the first subject's first records. A refusal there is reported as one.
+
+The review is an audit aid and says so in its `notice`: it restates declarations; it verifies no
+scientific claim, and a summary can itself mislead. No study of authors using it has been run
+(issue #336's moderated study was left out by the owner's decision).
 
 ## What is deliberately not here
 

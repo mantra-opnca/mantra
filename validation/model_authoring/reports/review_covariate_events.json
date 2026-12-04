@@ -1,0 +1,248 @@
+{
+  "schema_version": "mantra.model-review/v1alpha1",
+  "notice": "An audit aid: it restates the model's declarations in the terms the compiler reads them. It does not verify that the model is the intended one, that its data are bound as intended, or any scientific claim.",
+  "scientific_model": "simple-covariate",
+  "semantic_hash": "9e2140b165b1cd4a8879dbaffb832819c9a51c5e63bd6e230e1dd01dc0e1d76f",
+  "status": {
+    "loadable": true,
+    "compiles": true,
+    "ready": true,
+    "compile_error": null,
+    "missing": [],
+    "invalid": [],
+    "unread": [],
+    "next": []
+  },
+  "parameters": [
+    {
+      "id": "CL",
+      "value": 4.0,
+      "unit": "L/h",
+      "domain": "positive",
+      "role": "structural",
+      "read_by": [
+        "CL_i"
+      ]
+    },
+    {
+      "id": "V",
+      "value": 20.0,
+      "unit": "L",
+      "domain": "positive",
+      "role": "structural",
+      "read_by": [
+        "V_i"
+      ]
+    },
+    {
+      "id": "SIGMA_ADD",
+      "value": 0.1,
+      "unit": "mg/L",
+      "domain": "nonnegative",
+      "role": "residual",
+      "read_by": [
+        "DV"
+      ]
+    }
+  ],
+  "individual_parameters": [
+    {
+      "id": "CL_i",
+      "unit": "L/h",
+      "expression": "CL * (WT / 70.0) * exp(ETA_CL)",
+      "parameters": [
+        "CL"
+      ],
+      "random_effects": [
+        "ETA_CL"
+      ],
+      "covariates": [
+        "WT"
+      ],
+      "mapping": "other"
+    },
+    {
+      "id": "V_i",
+      "unit": "L",
+      "expression": "V",
+      "parameters": [
+        "V"
+      ],
+      "random_effects": [],
+      "covariates": [],
+      "mapping": "none"
+    }
+  ],
+  "random_effects": [
+    {
+      "id": "IIV",
+      "level": "subject",
+      "declared_by": "covariance",
+      "effects": [
+        {
+          "id": "ETA_CL",
+          "variance": 0.09,
+          "sd": 0.3,
+          "read_by": [
+            "CL_i"
+          ]
+        }
+      ],
+      "correlations": []
+    }
+  ],
+  "components": [
+    {
+      "id": "PK",
+      "kind": "one_compartment_linear",
+      "slots": [
+        {
+          "slot": "clearance",
+          "individual": "CL_i",
+          "expression": "CL * (WT / 70.0) * exp(ETA_CL)"
+        },
+        {
+          "slot": "volume",
+          "individual": "V_i",
+          "expression": "V"
+        }
+      ],
+      "settings": {
+        "administration": "iv_bolus"
+      },
+      "routes": {
+        "state": "available",
+        "value": {
+          "routes": [
+            {
+              "route": "iv",
+              "lands_in": [
+                "central"
+              ],
+              "details": [
+                "accepts: intravenous bolus"
+              ]
+            }
+          ],
+          "dose_quantities": [
+            {
+              "quantity": "amount",
+              "source": "dose_record",
+              "equation": "amount from the dose record",
+              "routes": [
+                "iv"
+              ]
+            },
+            {
+              "quantity": "lag",
+              "source": "dose_record",
+              "equation": "lag from the dose record (0 where it gives none)",
+              "routes": [
+                "iv"
+              ]
+            },
+            {
+              "quantity": "bioavailability",
+              "source": "dose_record",
+              "equation": "bioavailability from the dose record (1 where it gives none)",
+              "routes": [
+                "iv"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "endpoints": [
+    {
+      "id": "DV",
+      "component": "PK",
+      "prediction": "central_concentration",
+      "unit": null,
+      "likelihood": "additive_normal",
+      "definition": "Var(y | pred) = sigma_add^2",
+      "residual_parameters": [
+        {
+          "field": "sigma_add",
+          "parameter": "SIGMA_ADD",
+          "value": 0.1,
+          "unit": "mg/L",
+          "scale": "sd",
+          "unit_role": "endpoint"
+        }
+      ]
+    }
+  ],
+  "covariates": [
+    {
+      "id": "WT",
+      "read_by": [
+        "CL_i"
+      ],
+      "binding": {
+        "state": "declared",
+        "detail": "a time-invariant covariate"
+      }
+    }
+  ],
+  "other_declarations": [],
+  "compilation_notices": [],
+  "data": {
+    "covariate_check": {
+      "state": "passed"
+    },
+    "evaluation": {
+      "first_records": [
+        {
+          "observation": 4.4,
+          "prediction": 4.334389498750908,
+          "record_state": "observed",
+          "time": 0.5
+        },
+        {
+          "observation": 3.05,
+          "prediction": 3.7573864653764297,
+          "record_state": "observed",
+          "time": 1.0
+        },
+        {
+          "observation": 1.5,
+          "prediction": 2.823590610038796,
+          "record_state": "observed",
+          "time": 2.0
+        }
+      ],
+      "first_subject": "heavy",
+      "prediction_range": [
+        2.823590610038796,
+        4.655313898520114
+      ],
+      "records": 9,
+      "records_by_state": {
+        "aggregate": 0,
+        "censored": 0,
+        "excluded": 0,
+        "missing": 0,
+        "observed": 9
+      },
+      "state": "evaluated",
+      "what": "population predictions on the events' records: random effects at zero, no residual draw"
+    },
+    "events": "validation/basic/fixtures/simple_covariate.events.json",
+    "events_by_kind": {
+      "covariate_value": 3,
+      "dose": 3,
+      "observation": 9
+    },
+    "unit_boundary": {
+      "state": "passed",
+      "unverified": [
+        "endpoint DV declares no unit, so its observations are not checked against the events' concentration/amount units"
+      ],
+      "verified": [
+        "clearance/volume: time unit agrees with `h`"
+      ]
+    }
+  }
+}

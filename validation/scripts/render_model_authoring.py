@@ -44,6 +44,48 @@ def transcripts_block(report):
     return "\n".join(parts)
 
 
+def cell(text):
+    return str(text).replace("|", "\\|").replace("\n", "<br>")
+
+
+def ux_edits_block(report):
+    rows = [[f"`{m['fixture']}`", str(m["granular_edits"]), str(m["macro_edits"]), str(m["macros_used"])]
+            for m in report["ux"]["macros"]]
+    return table(["Fixture", "Edits, granular leaves", "Edits, with macros", "Macros used"],
+                 ["---", "---:", "---:", "---:"], rows)
+
+
+def ux_claims_block(report):
+    ux = report["ux"]
+    rows = []
+    for m in ux["macros"]:
+        for claim in m["claims"]:
+            rows.append([f"macros, `{m['fixture']}`", claim["claim"], "holds" if claim["holds"] else "**fails**"])
+    for part, label in (("contract", "exit contract"), ("batch", "batch and preview"), ("review", "intent review")):
+        for claim in ux[part]["claims"]:
+            rows.append([label, claim["claim"], "holds" if claim["holds"] else "**fails**"])
+    e = ux["explain"]
+    rows.append(["explain", f"each of the {e['component_kinds']} component and {e['likelihood_kinds']} likelihood "
+                 "kinds has an example whose operations compile under `--require compiles`",
+                 "holds" if e["holds"] else "**fails**"])
+    s = ux["spread"]
+    rows.append(["variance or SD", f"`--sd 0.3` stores variance {s['sd_0.3']['stored_variance']}, `--variance 0.3` "
+                 f"stores {s['variance_0.3']['stored_variance']}, and the review of the latter reads sd "
+                 f"{s['review_of_variance_0.3']['sd']:.6f}", "holds" if s["holds"] else "**fails**"])
+    return table(["Part", "Claim", "Result"], ["---", "---", "---"], [[cell(c) for c in row] for row in rows])
+
+
+def ux_mistakes_block(report):
+    rows = [[cell(m["mistake"]), cell(m["outcome"]), cell(m["says"]), "holds" if m["holds"] else "**fails**"]
+            for m in report["ux"]["mistakes"]]
+    return table(["Mistake", "Outcome", "What the tool says", "Result"], ["---", "---", "---", "---"], rows)
+
+
+def ux_transcript_block(report):
+    oral = report["ux"]["macros"][0]
+    return "\n".join(["```text", *oral["commands"], "```"])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -55,6 +97,10 @@ def main():
         "summary": summary_block(report),
         "claims": claims_block(report),
         "transcripts": transcripts_block(report),
+        "ux-edits": ux_edits_block(report),
+        "ux-claims": ux_claims_block(report),
+        "ux-mistakes": ux_mistakes_block(report),
+        "ux-transcript": ux_transcript_block(report),
     }
     return render(root / "validation/model_authoring/README.md", blocks, args.check,
                   "python3 validation/scripts/render_model_authoring.py")

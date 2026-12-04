@@ -785,6 +785,31 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   back, round trip exact over every fixture. A component kind's slots come from the grammar's schema
   (`kinds`, the refusal naming every field, `--scaffold`), `new --template` starts from a compiling
   package, and `rename` classifies every string position or refuses by name.
+  Issue #336 (same doc) adds five behaviours, none a second language and none a new operation:
+  a **draft status** on every edit report, `check`, `show --format json` and `mantra model status`
+  (`status.rs`: `loadable`/`compiles`/`ready` apart, `ready` exactly the compiler's answer; every
+  missing declaration with its path, found value, finite alternatives and a repair command, read
+  from the id positions `rename` classifies and held to find nothing missing in any committed
+  model that compiles; the compiler's refusal a finding of its own, placed at the declaration its
+  sentence names, never hidden behind what is missing); an edit that applies still exits 0, and
+  `--require compiles` refuses a non-compiling result, writes nothing and exits 1 (under the load
+  gate, so the edit that completes a draft passes); `--summary` is stderr only (`Frontend::note`).
+  **`model explain`** (`explain.rs`) reads fields, types, enumerations and nested definitions from
+  the grammar's schema and reference classes from `rename`'s table; `explain/notes.json` holds
+  what the grammar cannot (a residual parameter's scale, one compiling example per component and
+  likelihood kind) and tests hold it to the grammar. **Macros** (`macros.rs`: `add-structural`,
+  `add-effect --sd`, `set-covariance --correlation`, `add-endpoint --new-residual`) expand to
+  existing operations, reported as those with a `macro` record of what was resolved; mapping and
+  variance-or-SD are stated or refused, never assumed. **Batches**: `--to-batch FILE` appends a
+  leaf's operations, `--preview` traces each operation's effect on the status
+  (`trace_operations`), and `--expect-digest` holds a commit to a preview's `result_digest`.
+  **`model review`** (`review.rs`, `mantra.model-review/v1alpha1`) restates what a model means
+  (each effect's entry recognized by structure or `other`, every variance labelled with its SD,
+  residual scales, routes and dose sources from the model map, every covariate
+  `requires_binding` unless `--events` shows otherwise; `--evaluate` runs the binary's own
+  `simulate` and counts record states apart): an audit aid, never a proof. The issue's moderated
+  user study was not run (owner's decision); `validation/model_authoring` holds the scripted
+  evidence (the oral model in 6 edits after `new` against 14).
   `show --view map` (#223, research prototype, `docs/model-map.md`, `mantra-authoring`'s
   `model_map.rs`) prints the compiled plan as an N2 matrix (row source -> column target) with a
   relation ledger, `mantra.model-map/v1alpha2`: presentation data, never in a package or its hash;
