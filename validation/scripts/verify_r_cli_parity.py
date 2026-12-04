@@ -73,11 +73,12 @@ def main():
     claim("every R bundle records the argv it ran", all(bundle["argv_recorded"] for bundle in bundles))
     claim("every R bundle verifies", all(bundle["r_bundle_valid"] for bundle in bundles))
     # A `mantra model` case edits a fixture into each side's own directory, so the two keys that
-    # name those paths (`model`, `output`) differ by construction and are masked; `frem construct`
+    # name those paths (`model`, `output`, and the `next`/`repair` commands of a draft's status, which
+    # name the file to edit; issue #336) differ by construction and are masked; `frem construct`
     # writes its package into each side's own directory the same way (`package`), and `plot render`
     # its figure (`output`). Nothing else is.
     own_path_keys = lambda command: (
-        ("model", "output") if command.startswith("model ")
+        ("model", "output", "next", "repair") if command.startswith("model ")
         else ("package",) if command == "frem construct"
         else ("output",) if command == "plot render"
         else ()
