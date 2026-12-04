@@ -467,6 +467,16 @@ def fixtures_experiment(settings, work):
                          ("refit.request.json", "covariate.refit-request.json"),
                          ("refits.json", "covariate.refit-report.json")):
         write_json(target / name, read_json(covariate / source))
+    # What the R/CLI parity cases of `sample` and `refit` read: the teacher's fit, and requests
+    # with no cross-fitting and no held-out folds, so each is one command on committed files.
+    write_json(target / "covariate.teacher.fit.json", read_json(covariate / "teacher.fit.json"))
+    request = read_json(covariate / "sample.request.json")
+    request.pop("cross_fitting", None)
+    write_json(target / "covariate.parity.sample-request.json", request)
+    request = read_json(covariate / "refit.request.json")
+    request.pop("held_out", None)
+    request["comparators"] = [{"kind": "null"}]
+    write_json(target / "covariate.parity.refit-request.json", request)
     scratch = work / "dosing"
     scratch.mkdir()
     row = dosing.replicate("falling", 0, FIXTURE_SETTINGS, scratch, SEED + 901)

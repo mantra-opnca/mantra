@@ -182,7 +182,10 @@ thresholds and penalties act on the scaled coefficients.
   `mantra_fit::group_lasso`'s proximal Newton solver on the least-squares loss, one block per term.
 
 Every support either solver visits is then refitted without penalty, and only unpenalized
-coefficients are reported or lowered. Thresholds, penalties and the criterion are settings of the
+coefficients are reported or lowered. That fit solves the centred, scaled normal equations and
+corrects the solution twice by its own residual taken from the columns, so a nearly collinear
+support keeps the digits its columns determine (the Gram matrix alone squares their condition
+number; the full tier's first run missed the oracle limit of `1e-8` by that). Thresholds, penalties and the criterion are settings of the
 analysis request, never of a model.
 
 **Complexity rule**, declared:

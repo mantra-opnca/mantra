@@ -1,0 +1,14 @@
+{
+ "schema_version": "mantra.effect-refit-request/v1alpha1",
+ "proposals": [
+  0
+ ],
+ "shape": "held",
+ "max_iterations": 300,
+ "comparators": [
+  {
+   "kind": "null"
+  }
+ ],
+ "uncertainty": true
+}

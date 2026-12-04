@@ -26,6 +26,7 @@ parity_cases <- function() {
   fx <- "fixtures"
   basic <- "validation/basic/fixtures"
   uncertainty <- "validation/geometric_uncertainty"
+  effect <- "validation/sindy_effect_functions/fixtures"
   composition <- "validation/model_composition/fixtures"
   parity <- "validation/r_cli_parity/fixtures"
   store <- "validation/project/fixtures/store"
@@ -744,6 +745,40 @@ parity_cases <- function() {
       function(out) c("causal-er", "validation/causal_er/fixtures/dose.model.json",
         "validation/causal_er/fixtures/dose.events.json", "validation/causal_er/fixtures/dose.request.json",
         "--fit", "validation/causal_er/fixtures/dose.fit.json")),
+    # `mantra propose-effect` (issue #227): each leaf on the committed covariate example. The
+    # folds' report names the directory it wrote into.
+    case("propose-effect-folds", "propose-effect folds",
+      function(out) mantra::mantra_propose_effect_folds(file.path(effect, "covariate.events.json"),
+        folds = 2, seed = 7, output_dir = file.path(out, "folds")),
+      function(out) c("propose-effect", "folds", file.path(effect, "covariate.events.json"),
+        "--folds", "2", "--seed", "7", "--output-dir", file.path(out, "folds")),
+      volatile = "^training_events$"),
+    case("propose-effect-sample", "propose-effect sample",
+      function(out) mantra::mantra_propose_effect_sample(file.path(effect, "covariate.teacher.model.json"),
+        file.path(effect, "covariate.events.json"), file.path(effect, "covariate.parity.sample-request.json"),
+        fit = file.path(effect, "covariate.teacher.fit.json")),
+      function(out) c("propose-effect", "sample", file.path(effect, "covariate.teacher.model.json"),
+        file.path(effect, "covariate.events.json"), file.path(effect, "covariate.parity.sample-request.json"),
+        "--fit", file.path(effect, "covariate.teacher.fit.json"))),
+    case("propose-effect-propose", "propose-effect propose",
+      function(out) mantra::mantra_propose_effect_propose(file.path(effect, "covariate.samples.json"),
+        file.path(effect, "covariate.proposal-request.json")),
+      function(out) c("propose-effect", "propose", file.path(effect, "covariate.samples.json"),
+        file.path(effect, "covariate.proposal-request.json"))),
+    case("propose-effect-lower", "propose-effect lower",
+      function(out) mantra::mantra_propose_effect_lower(file.path(effect, "covariate.teacher.model.json"),
+        file.path(effect, "covariate.proposal.json"), shape = "held"),
+      function(out) c("propose-effect", "lower", file.path(effect, "covariate.teacher.model.json"),
+        file.path(effect, "covariate.proposal.json"), "--shape", "held")),
+    case("propose-effect-refit", "propose-effect refit",
+      function(out) mantra::mantra_propose_effect_refit(file.path(effect, "covariate.teacher.model.json"),
+        file.path(effect, "covariate.events.json"), file.path(effect, "covariate.proposal.json"),
+        file.path(effect, "covariate.parity.refit-request.json"),
+        fit = file.path(effect, "covariate.teacher.fit.json")),
+      function(out) c("propose-effect", "refit", file.path(effect, "covariate.teacher.model.json"),
+        file.path(effect, "covariate.events.json"), file.path(effect, "covariate.proposal.json"),
+        file.path(effect, "covariate.parity.refit-request.json"),
+        "--fit", file.path(effect, "covariate.teacher.fit.json"))),
     case("uncertainty", "uncertainty",
       function(out) mantra::mantra_uncertainty(simple_model, simple_events,
         fit_result = mantra::mantra_read_result("validation/basic/reports/simple_population_fit.json", "fit"),
