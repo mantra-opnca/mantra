@@ -63,6 +63,8 @@ pub struct Transformed {
     pub compile_error: Option<String>,
     /// The scientific model's semantic hash, where it compiles.
     pub semantic_hash: Option<String>,
+    /// What the result still lacks where it does not compile (issue #336).
+    pub status: crate::status::DraftStatus,
 }
 
 pub(crate) type Step<T> = std::result::Result<T, String>;
@@ -145,13 +147,114 @@ pub fn apply_operations(
         Ok(()) => Some(package.semantic_hash().map_err(|e| whole(e.to_string()))?),
         Err(_) => None,
     };
+    let compile_error = compiled.err().map(|e| e.to_string());
+    let status = crate::status::draft_status(
+        &after,
+        &crate::render::Compilation {
+            compile_error: compile_error.clone(),
+            semantic_hash: semantic_hash.clone(),
+            notices: Vec::new(),
+        },
+    );
     Ok(Transformed {
         bytes,
         diff: diff(&before, &after),
-        compiles: compiled.is_ok(),
-        compile_error: compiled.err().map(|e| e.to_string()),
+        compiles: compile_error.is_none(),
+        compile_error,
         semantic_hash,
+        status,
     })
+}
+
+/// What one operation of a list did to the draft's status (issue #336).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TraceStep {
+    pub index: usize,
+    /// The operation's word.
+    pub operation: String,
+    /// Whether the package loads against the grammar after this operation. A list may pass
+    /// through a state that does not; its result must.
+    pub loadable: bool,
+    pub compiles: bool,
+    /// What this operation left missing or invalid that was not before it.
+    pub introduced: Vec<crate::status::Finding>,
+    /// The paths of what it repaired.
+    pub resolved: Vec<String>,
+}
+
+/// The status of the draft after each operation of `operations`, applied in order to `source`
+/// under [`Gate::Load`]: which operation introduced each finding and which repaired it. The
+/// trace reads the same applications [`apply_operations`] makes and changes nothing.
+pub fn trace_operations(
+    source: &[u8],
+    operations: &[TransformOperation],
+) -> std::result::Result<Vec<TraceStep>, TransformError> {
+    let mut document = package_document(source, Gate::Load)?;
+    let status_of = |document: &Value| -> Option<crate::status::DraftStatus> {
+        let package: mantra_model::ModelPackage = serde_json::from_value(document.clone()).ok()?;
+        Some(crate::status::package_status(&package))
+    };
+    let key = |f: &crate::status::Finding| (f.code.clone(), f.path.clone());
+    let mut before: Vec<crate::status::Finding> = status_of(&document)
+        .map(|s| s.blocking().cloned().collect())
+        .unwrap_or_default();
+    let mut steps = Vec::new();
+    for (index, operation) in operations.iter().enumerate() {
+        apply(&mut document, operation).map_err(|message| TransformError {
+            operation: Some(index),
+            message: format!("{}: {message}", operation.word()),
+        })?;
+        let status = status_of(&document);
+        let after: Vec<crate::status::Finding> = status
+            .as_ref()
+            .map(|s| s.blocking().cloned().collect())
+            .unwrap_or_default();
+        let had: BTreeSet<(String, String)> = before.iter().map(key).collect();
+        let has: BTreeSet<(String, String)> = after.iter().map(key).collect();
+        steps.push(TraceStep {
+            index,
+            operation: operation.word().to_string(),
+            loadable: status.is_some(),
+            compiles: status.as_ref().is_some_and(|s| s.compiles),
+            introduced: after
+                .iter()
+                .filter(|f| !had.contains(&key(f)))
+                .cloned()
+                .map(|mut f| {
+                    f.operation = Some(index);
+                    f
+                })
+                .collect(),
+            resolved: before
+                .iter()
+                .filter(|f| !has.contains(&key(f)))
+                .map(|f| f.path.clone())
+                .collect(),
+        });
+        // A state that does not load says nothing of what is missing: the comparison carries on
+        // from the last state that did.
+        if status.is_some() {
+            before = after;
+        }
+    }
+    Ok(steps)
+}
+
+/// The findings of `status` with the operation that introduced each, from a trace of the list
+/// that produced it.
+pub fn attribute(status: &mut crate::status::DraftStatus, steps: &[TraceStep]) {
+    for finding in status.missing.iter_mut().chain(&mut status.invalid) {
+        finding.operation = steps
+            .iter()
+            .rev()
+            .find(|s| {
+                s.introduced
+                    .iter()
+                    .any(|f| f.code == finding.code && f.path == finding.path)
+            })
+            .map(|s| s.index);
+    }
 }
 
 fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {

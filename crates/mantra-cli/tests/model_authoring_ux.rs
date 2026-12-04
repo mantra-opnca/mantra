@@ -1,0 +1,1165 @@
+//! The authoring behaviours of issue #336 through the binary: the draft status and the exit
+//! contract, `explain`, the macros, the batch and its preview, and the intent review.
+
+use serde_json::Value;
+use std::fs;
+use std::path::PathBuf;
+use std::process::{Command, Output};
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn scratch(label: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("mantra-model-ux-{label}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn mantra(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn json(args: &[&str]) -> Value {
+    let output = mantra(args);
+    assert!(
+        output.status.success(),
+        "mantra {}: {}\n{}",
+        args.join(" "),
+        String::from_utf8_lossy(&output.stderr),
+        String::from_utf8_lossy(&output.stdout)
+    );
+    serde_json::from_slice(&output.stdout).unwrap_or_else(|e| {
+        panic!(
+            "mantra {} printed no JSON: {e}\n{}",
+            args.join(" "),
+            String::from_utf8_lossy(&output.stdout)
+        )
+    })
+}
+
+fn failure(args: &[&str]) -> String {
+    let output = mantra(args);
+    assert!(
+        !output.status.success(),
+        "mantra {} succeeded",
+        args.join(" ")
+    );
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+fn text(args: &[&str]) -> String {
+    let output = mantra(args);
+    assert!(
+        output.status.success(),
+        "mantra {}: {}",
+        args.join(" "),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+fn hash_of(model: &str) -> String {
+    json(&["inspect-model", model])["semantic_hash"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+fn edit(args: &[&str]) -> Value {
+    let report = json(args);
+    assert_eq!(report["schema_version"], "mantra.model-package/v1alpha5");
+    report
+}
+
+fn new_empty(dir: &std::path::Path) -> String {
+    let m = dir.join("m.json").to_str().unwrap().to_string();
+    json(&["model", "new", &m, "--id", "draft"]);
+    m
+}
+
+/// A script that reads an edit's exit status alone cannot tell a draft from a model: the report's
+/// `status.ready` can, `--require compiles` makes the exit status say it, and `check` is the gate.
+#[test]
+fn an_applied_edit_is_not_a_ready_model_and_the_contract_says_which() {
+    let dir = scratch("contract");
+    let m = new_empty(&dir);
+    let report = edit(&[
+        "model",
+        "add-parameter",
+        &m,
+        "CL",
+        "4",
+        "--unit",
+        "L/h",
+        "--summary",
+    ]);
+    assert_eq!(report["compiles"], false);
+    let status = &report["status"];
+    assert_eq!(status["loadable"], true);
+    assert_eq!(status["compiles"], false);
+    assert_eq!(status["ready"], false);
+    let codes: Vec<&str> = status["missing"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["code"].as_str().unwrap())
+        .collect();
+    assert_eq!(codes, ["no_component", "no_random_effects", "no_endpoint"]);
+    // The next commands name this file, not a placeholder.
+    let next = status["next"][0].as_str().unwrap();
+    assert!(
+        next.starts_with(&format!("mantra model add-component {m} ")),
+        "{next}"
+    );
+    assert_eq!(status["unread"][0]["code"], "unread_parameter");
+
+    // `--summary` is on stderr; stdout stayed one JSON document (it parsed above).
+    let output = mantra(&[
+        "model",
+        "add-parameter",
+        &m,
+        "V",
+        "20",
+        "--unit",
+        "L",
+        "--summary",
+    ]);
+    assert!(output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("draft: does not compile; 3 missing, 0 invalid")
+            && stderr.contains("next: "),
+        "{stderr}"
+    );
+    serde_json::from_slice::<Value>(&output.stdout).unwrap();
+    // Without the flag, nothing is added to stderr.
+    let quiet = mantra(&["model", "add-parameter", &m, "Ka", "1", "--unit", "1/h"]);
+    assert!(
+        quiet.stderr.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&quiet.stderr)
+    );
+
+    // Under `--require compiles` the same kind of edit is refused, exits 1 and writes nothing.
+    let before = fs::read(&m).unwrap();
+    let output = mantra(&[
+        "model",
+        "add-parameter",
+        &m,
+        "Q",
+        "1",
+        "--unit",
+        "L/h",
+        "--require",
+        "compiles",
+    ]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("does not compile") && stderr.contains("`--require compiles` refused"),
+        "{stderr}"
+    );
+    assert_eq!(fs::read(&m).unwrap(), before);
+
+    // `status` reports and exits 0; `check` reports the same status and exits 1.
+    let status = json(&["model", "status", &m]);
+    assert_eq!(status["status"]["ready"], false);
+    let line = text(&["model", "status", &m, "--format", "text"]);
+    assert!(line.starts_with("draft: does not compile"), "{line}");
+    let check = mantra(&["model", "check", &m]);
+    assert_eq!(check.status.code(), Some(1));
+    let check: Value = serde_json::from_slice(&check.stdout).unwrap();
+    assert_eq!(check["status"], status["status"]);
+    assert_eq!(
+        json(&["model", "show", &m, "--format", "json"])["status"]["ready"],
+        false
+    );
+
+    // A model that compiles is ready, passes `--require compiles`, and has nothing next.
+    let ready = dir.join("ready.json");
+    let ready = ready.to_str().unwrap();
+    json(&["model", "new", ready, "--template", "one_compartment_oral"]);
+    let report = edit(&[
+        "model",
+        "set-parameter",
+        ready,
+        "CL",
+        "--value",
+        "5",
+        "--require",
+        "compiles",
+    ]);
+    assert_eq!(report["status"]["ready"], true);
+    assert_eq!(report["status"]["next"], serde_json::json!([]));
+    assert_eq!(
+        text(&["model", "status", ready, "--format", "text"]).trim(),
+        "model: compiles"
+    );
+}
+
+fn stderr_of(args: &[&str]) -> String {
+    let output = mantra(args);
+    assert_eq!(output.status.code(), Some(1), "mantra {}", args.join(" "));
+    assert!(output.stdout.is_empty(), "a refusal prints no report");
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// Splits a command line as a shell would for the simple quoting `explain` prints.
+fn words(command: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut current = String::new();
+    let mut quote = None;
+    let mut open = false;
+    for c in command.chars() {
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (Some(_), c) => current.push(c),
+            (None, '\'' | '"') => {
+                quote = Some(c);
+                open = true;
+            }
+            (None, ' ') => {
+                if open || !current.is_empty() {
+                    out.push(std::mem::take(&mut current));
+                    open = false;
+                }
+            }
+            (None, c) => current.push(c),
+        }
+    }
+    if open || !current.is_empty() {
+        out.push(current);
+    }
+    out
+}
+
+/// `explain` lists what the grammar has, and every example it prints is a model: its commands,
+/// run through this binary, build the package its typed operations build.
+#[test]
+fn explain_lists_the_grammar_and_its_examples_run() {
+    let dir = scratch("explain");
+    let components = json(&["model", "explain", "component"]);
+    assert_eq!(components["kinds"].as_array().unwrap().len(), 7);
+    let likelihoods = json(&["model", "explain", "likelihood"]);
+    assert_eq!(likelihoods["kinds"].as_array().unwrap().len(), 20);
+    assert!(
+        text(&["model", "explain", "expression", "--format", "text"]).contains("  exp: exp(arg)")
+    );
+    // `kinds` is the same listing it always printed.
+    let kinds = json(&["model", "kinds"]);
+    assert_eq!(
+        kinds["kinds"][0]["required"],
+        serde_json::json!(["clearance", "volume"])
+    );
+
+    let mut ran = 0;
+    for (topic, listing) in [("component", &components), ("likelihood", &likelihoods)] {
+        for entry in listing["kinds"].as_array().unwrap() {
+            let kind = entry["kind"].as_str().unwrap();
+            let explanation = json(&["model", "explain", topic, kind]);
+            assert_eq!(explanation["kind"], kind);
+            let example = &explanation["example"];
+            let base = example["base"].as_str().unwrap();
+            let start = |name: &str| -> String {
+                let path = dir.join(format!("{topic}-{kind}-{name}.json"));
+                let path = path.to_str().unwrap().to_string();
+                if base == "empty" {
+                    json(&["model", "new", &path, "--id", "example"]);
+                } else {
+                    json(&["model", "new", &path, "--id", "example", "--template", base]);
+                }
+                path
+            };
+            // The typed operations, in one edit that must compile.
+            let by_operations = start("ops");
+            let operations = example["operations"].to_string();
+            let report = edit(&[
+                "model",
+                "apply",
+                &by_operations,
+                "--op",
+                &operations,
+                "--require",
+                "compiles",
+            ]);
+            assert_eq!(report["status"]["ready"], true, "{kind}");
+            // The commands, where the example gives them: the same package.
+            let commands = example["commands"].as_array().cloned().unwrap_or_default();
+            if !commands.is_empty() {
+                let by_commands = start("commands");
+                let mut last = Value::Null;
+                for command in &commands {
+                    let argv: Vec<String> = words(command.as_str().unwrap())
+                        .into_iter()
+                        .skip(1)
+                        .map(|w| if w == "MODEL" { by_commands.clone() } else { w })
+                        .collect();
+                    let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
+                    last = edit(&argv);
+                }
+                assert_eq!(last["semantic_hash"], report["semantic_hash"], "{kind}");
+                assert_eq!(
+                    fs::read(&by_commands).unwrap(),
+                    fs::read(&by_operations).unwrap()
+                );
+                ran += 1;
+            }
+        }
+    }
+    assert_eq!(ran, 7, "every component kind's example gives its commands");
+    let text_view = text(&[
+        "model",
+        "explain",
+        "likelihood",
+        "combined_normal",
+        "--format",
+        "text",
+    ]);
+    assert!(text_view.contains("definition: Var(y | pred) = sigma_add^2 + (sigma_prop * pred)^2"));
+    assert!(text_view.contains("scale: sd, unit: endpoint"));
+    let unknown = failure(&["model", "explain", "likelihood", "normal"]);
+    assert!(
+        unknown.contains("`normal` is no likelihood kind; allowed: additive_normal"),
+        "{unknown}"
+    );
+}
+
+fn oral_in_six(m: &str) -> Value {
+    json(&["model", "new", m, "--id", "oral-one-compartment"]);
+    for (id, value, unit, eta, variance) in [
+        ("CL", "4.0", "L/h", "ETA_CL", "0.09"),
+        ("V", "20.0", "L", "ETA_V", "0.09"),
+        ("Ka", "1.2", "1/h", "ETA_KA", "0.16"),
+    ] {
+        let individual = format!("{id}_i");
+        edit(&[
+            "model",
+            "add-structural",
+            m,
+            id,
+            value,
+            "--unit",
+            unit,
+            "--individual",
+            &individual,
+            "--mapping",
+            "exponential",
+            "--effect",
+            eta,
+            "--block",
+            "IIV",
+            "--variance",
+            variance,
+        ]);
+    }
+    edit(&["model", "set-covariance", m, "ETA_CL", "ETA_V", "0.01"]);
+    edit(&[
+        "model",
+        "add-component",
+        m,
+        "one_compartment_linear",
+        "PK",
+        "--set",
+        "administration=extravascular_first_order",
+        "--set",
+        "clearance=CL_i",
+        "--set",
+        "volume=V_i",
+        "--set",
+        "absorption_rate=Ka_i",
+    ]);
+    edit(&[
+        "model",
+        "add-endpoint",
+        m,
+        "DV",
+        "--component",
+        "PK",
+        "--prediction",
+        "central_concentration",
+        "--likelihood",
+        "combined_normal",
+        "--new-residual",
+        "sigma_add=SIGMA_ADD=0.05:mg/L",
+        "--new-residual",
+        "sigma_prop=SIGMA_PROP=0.1:1",
+        "--require",
+        "compiles",
+    ])
+}
+
+/// The oral one-compartment model in six edits is the committed fixture, and a macro's report
+/// is its expansion: replaying `operations` writes the same bytes.
+#[test]
+fn the_macros_build_the_fixture_in_six_edits_and_are_their_expansions() {
+    let dir = scratch("macros");
+    let m = dir.join("six.json");
+    let m = m.to_str().unwrap();
+    let last = oral_in_six(m);
+    let fixture = "fixtures/one_compartment_oral.model.json";
+    assert_eq!(last["semantic_hash"].as_str().unwrap(), hash_of(fixture));
+    assert_eq!(
+        text(&["model", "show", m]),
+        text(&["model", "show", fixture])
+    );
+    let words: Vec<&str> = last["operations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(words, ["add_parameter", "add_parameter", "add_endpoint"]);
+
+    // Replaying a macro's operations is the macro.
+    let a = dir.join("a.json");
+    let b = dir.join("b.json");
+    let (a, b) = (a.to_str().unwrap(), b.to_str().unwrap());
+    json(&["model", "new", a, "--id", "x"]);
+    json(&["model", "new", b, "--id", "x"]);
+    let report = edit(&[
+        "model",
+        "add-structural",
+        a,
+        "CL",
+        "4",
+        "--unit",
+        "L/h",
+        "--individual",
+        "CL_i",
+        "--mapping",
+        "exponential",
+        "--effect",
+        "ETA_CL",
+        "--block",
+        "IIV",
+        "--sd",
+        "0.3",
+    ]);
+    assert_eq!(report["macro"]["name"], "add_structural");
+    assert_eq!(
+        report["macro"]["arguments"]["expression"],
+        "CL * exp(ETA_CL)"
+    );
+    let resolved = &report["macro"]["resolved"]["ETA_CL"];
+    assert_eq!(resolved["given"], "sd");
+    assert_eq!(resolved["sd"], 0.3);
+    assert_eq!(resolved["variance"], 0.3 * 0.3);
+    assert_eq!(report["operations"][1]["variance"], 0.3 * 0.3);
+    let replayed = edit(&[
+        "model",
+        "apply",
+        b,
+        "--op",
+        &report["operations"].to_string(),
+    ]);
+    assert!(replayed.get("macro").is_none());
+    assert_eq!(fs::read(a).unwrap(), fs::read(b).unwrap());
+    assert_eq!(replayed["result_digest"], report["result_digest"]);
+
+    // The SD-for-variance mistake: `--sd 0.3` and `--variance 0.3` are different models, and
+    // the report of each says both numbers.
+    let as_sd = edit(&[
+        "model",
+        "add-effect",
+        a,
+        "ETA_V",
+        "--block",
+        "IIV",
+        "--sd",
+        "0.3",
+        "--dry-run",
+    ]);
+    let as_variance = edit(&[
+        "model",
+        "add-effect",
+        a,
+        "ETA_V",
+        "--block",
+        "IIV",
+        "--variance",
+        "0.3",
+        "--dry-run",
+    ]);
+    assert_eq!(as_sd["operations"][0]["variance"], 0.3 * 0.3);
+    assert_eq!(as_variance["operations"][0]["variance"], 0.3);
+    assert_ne!(as_sd["result_digest"], as_variance["result_digest"]);
+    // A plain variance is the edit it always was: no macro in its report.
+    assert!(as_variance.get("macro").is_none());
+
+    // A correlation is resolved at the stored variances.
+    edit(&[
+        "model",
+        "add-effect",
+        a,
+        "ETA_V",
+        "--block",
+        "IIV",
+        "--variance",
+        "0.16",
+    ]);
+    let correlated = edit(&[
+        "model",
+        "set-covariance",
+        a,
+        "ETA_CL",
+        "ETA_V",
+        "--correlation",
+        "-0.5",
+    ]);
+    let expected = -0.5 * (0.3f64 * 0.3 * 0.16).sqrt();
+    assert_eq!(correlated["operations"][0]["value"], expected);
+    assert_eq!(correlated["macro"]["resolved"]["covariance"], expected);
+    assert_eq!(correlated["macro"]["resolved"]["variances"]["ETA_V"], 0.16);
+}
+
+/// The leaves for operations that had none write exactly the operation.
+#[test]
+fn the_covariate_and_residual_leaves_are_their_operations() {
+    let dir = scratch("leaves");
+    let m = dir.join("m.json");
+    let m = m.to_str().unwrap();
+    json(&["model", "new", m, "--template", "one_compartment_oral"]);
+    let term = edit(&[
+        "model",
+        "add-covariate-term",
+        m,
+        "CL_i",
+        "WT",
+        "--term",
+        "linear",
+        "--chart",
+        "log",
+        "--reference",
+        "70",
+        "--entry",
+        "multiplicative",
+        "--coefficient",
+        "BETA_WT=0.75:1",
+        "--dry-run",
+    ]);
+    let typed = serde_json::json!({
+        "kind": "add_covariate_term", "individual_parameter": "CL_i", "covariate": "WT",
+        "term": {"kind": "linear", "chart": {"kind": "log"}, "reference": 70.0},
+        "entry": "multiplicative",
+        "coefficients": [{"id": "BETA_WT", "value": 0.75, "unit": "1", "domain": "real"}]
+    });
+    assert_eq!(term["operations"][0], typed);
+    let applied = edit(&["model", "apply", m, "--op", &typed.to_string(), "--dry-run"]);
+    assert_eq!(applied["result_digest"], term["result_digest"]);
+    assert_eq!(term["status"]["ready"], true);
+
+    let spline = edit(&[
+        "model",
+        "add-covariate-term",
+        m,
+        "V_i",
+        "AGE",
+        "--term",
+        "restricted_cubic_spline",
+        "--chart",
+        "identity",
+        "--knots",
+        "30,50,70",
+        "--reference",
+        "50",
+        "--entry",
+        "multiplicative",
+        "--coefficient",
+        "B1=0:1",
+        "--coefficient",
+        "B2=0:1",
+        "--dry-run",
+    ]);
+    assert_eq!(
+        spline["operations"][0]["term"]["knots"],
+        serde_json::json!([30.0, 50.0, 70.0])
+    );
+    let contrasts = edit(&[
+        "model",
+        "add-covariate-term",
+        m,
+        "CL_i",
+        "SEX",
+        "--term",
+        "treatment_contrasts",
+        "--levels",
+        "F,M",
+        "--reference-level",
+        "F",
+        "--entry",
+        "multiplicative",
+        "--coefficient",
+        "B_M=0:1",
+        "--dry-run",
+    ]);
+    assert_eq!(contrasts["operations"][0]["term"]["reference_level"], "F");
+    // What a term needs is asked for by name, never assumed.
+    let no_chart = failure(&[
+        "model",
+        "add-covariate-term",
+        m,
+        "CL_i",
+        "WT",
+        "--term",
+        "linear",
+        "--reference",
+        "70",
+        "--entry",
+        "multiplicative",
+        "--coefficient",
+        "B=0:1",
+    ]);
+    assert!(no_chart.contains("states its `--chart` (allowed: identity, log, logit:LOWER,UPPER)"));
+    let no_entry = failure(&[
+        "model",
+        "add-covariate-term",
+        m,
+        "CL_i",
+        "WT",
+        "--term",
+        "linear",
+        "--chart",
+        "log",
+        "--reference",
+        "70",
+        "--coefficient",
+        "B=0:1",
+    ]);
+    assert!(no_entry.contains("--entry"), "{no_entry}");
+
+    let effect = edit(&[
+        "model",
+        "add-covariate-effect",
+        m,
+        "CL_i",
+        "WT",
+        "--form",
+        "power",
+        "--reference",
+        "70",
+        "--coefficient",
+        "THETA_WT=0.75:1:real",
+    ]);
+    assert_eq!(effect["operations"][0]["kind"], "add_covariate_effect");
+    assert_eq!(effect["status"]["ready"], true);
+
+    let residual = edit(&[
+        "model",
+        "set-residual-error",
+        m,
+        "DV",
+        "--likelihood",
+        "proportional_normal",
+        "--residual",
+        "sigma_prop=SIGMA_PROP",
+    ]);
+    assert_eq!(residual["operations"][0]["kind"], "set_residual_error");
+    assert_eq!(residual["status"]["ready"], true);
+    let declared = edit(&[
+        "model",
+        "set-residual-error",
+        m,
+        "DV",
+        "--likelihood",
+        "additive_normal",
+        "--new-residual",
+        "sigma_add=S_NEW=0.2:mg/L",
+    ]);
+    assert_eq!(
+        declared["operations"][0]["new_parameters"][0]["id"],
+        "S_NEW"
+    );
+    assert_eq!(declared["status"]["ready"], true);
+    let twice = failure(&[
+        "model",
+        "set-residual-error",
+        m,
+        "DV",
+        "--likelihood",
+        "additive_normal",
+        "--residual",
+        "sigma_add=S_NEW",
+        "--new-residual",
+        "sigma_add=S2=0.2:mg/L",
+    ]);
+    assert!(
+        twice.contains("allowed: one of the two for a field"),
+        "{twice}"
+    );
+}
+
+/// The five mistakes the issue names, each refused or reported with where, what was found,
+/// what is allowed and a repair.
+#[test]
+fn a_mistake_is_reported_with_its_path_value_choices_and_repair() {
+    let dir = scratch("errors");
+    let m = dir.join("m.json");
+    let m = m.to_str().unwrap();
+    json(&["model", "new", m, "--template", "one_compartment_oral"]);
+    let before = fs::read(m).unwrap();
+
+    // A missing field.
+    let missing = stderr_of(&[
+        "model",
+        "add-component",
+        m,
+        "one_compartment_linear",
+        "PK",
+        "--set",
+        "clearance=CL_i",
+    ]);
+    assert!(
+        missing.contains("scientific_model.components[id=PK].volume: `one_compartment_linear` requires `volume` (string, the id of a declared individual_parameter)")
+            && missing.contains("see `mantra model explain component one_compartment_linear`"),
+        "{missing}"
+    );
+
+    // An invalid enumeration word.
+    let invalid = stderr_of(&[
+        "model",
+        "add-component",
+        m,
+        "one_compartment_linear",
+        "PK",
+        "--set",
+        "clearance=CL_i",
+        "--set",
+        "volume=V_i",
+        "--set",
+        "administration=oral",
+    ]);
+    assert!(
+        invalid.contains("scientific_model.components[id=PK].administration: `oral` is not allowed for `administration` of `one_compartment_linear`; found \"oral\"; allowed: iv_bolus, infusion, extravascular_first_order"),
+        "{invalid}"
+    );
+    let likelihood = stderr_of(&[
+        "model",
+        "add-endpoint",
+        m,
+        "DV2",
+        "--component",
+        "PK",
+        "--prediction",
+        "central_concentration",
+        "--likelihood",
+        "combined_normal",
+        "--residual",
+        "sigma_add=SIGMA_ADD",
+    ]);
+    assert!(
+        likelihood.contains("scientific_model.endpoints[id=DV2].likelihood.sigma_prop: `combined_normal` requires `sigma_prop`"),
+        "{likelihood}"
+    );
+
+    // An undeclared identifier: refused in an expression, a finding in a slot.
+    let undeclared = stderr_of(&[
+        "model",
+        "set-expression",
+        m,
+        "CL_i",
+        "--expression",
+        "CL * exp(ETA_CLX)",
+    ]);
+    assert!(
+        undeclared.contains("column") && undeclared.contains("`ETA_CLX` is not declared"),
+        "{undeclared}"
+    );
+    let slot = edit(&[
+        "model",
+        "add-component",
+        m,
+        "one_compartment_linear",
+        "PK",
+        "--set",
+        "clearance=CLX_i",
+        "--set",
+        "volume=V_i",
+        "--set",
+        "administration=iv_bolus",
+        "--dry-run",
+    ]);
+    let finding = &slot["status"]["missing"][0];
+    assert_eq!(finding["code"], "undeclared_individual");
+    assert_eq!(
+        finding["path"],
+        "scientific_model.components[id=PK].clearance"
+    );
+    assert_eq!(finding["found"], "CLX_i");
+    assert_eq!(
+        finding["allowed"],
+        serde_json::json!(["CL_i", "Ka_i", "V_i"])
+    );
+    assert_eq!(
+        finding["repair"],
+        format!("mantra model add-individual {m} CLX_i --unit UNIT --expression EXPRESSION")
+    );
+
+    // A unit mismatch: the compiler's finding, at the declaration it names, with the operation.
+    let unit = edit(&[
+        "model",
+        "apply",
+        m,
+        "--dry-run",
+        "--op",
+        r#"[{"kind": "set_initial", "parameter": "V", "value": 21.0},
+            {"kind": "set_parameter", "id": "CL", "unit": "L"}]"#,
+    ]);
+    let finding = &unit["status"]["invalid"][0];
+    assert_eq!(finding["code"], "compiler");
+    assert_eq!(
+        finding["path"],
+        "scientific_model.individual_parameters[id=CL_i]"
+    );
+    assert_eq!(finding["operation"], 1);
+    assert!(finding["message"]
+        .as_str()
+        .unwrap()
+        .contains("declared L^3·T^-1"));
+    let refused = stderr_of(&[
+        "model",
+        "set-parameter",
+        m,
+        "CL",
+        "--unit",
+        "L",
+        "--require",
+        "compiles",
+    ]);
+    assert!(
+        refused.contains("unit check")
+            && refused.contains("scientific_model.individual_parameters[id=CL_i]"),
+        "{refused}"
+    );
+
+    // A mutually inconsistent set.
+    let both = stderr_of(&[
+        "model",
+        "add-effect",
+        m,
+        "ETA_X",
+        "--block",
+        "IIV",
+        "--variance",
+        "0.09",
+        "--sd",
+        "0.3",
+    ]);
+    assert!(
+        both.contains("both given") && both.contains("allowed: one of --variance, --sd"),
+        "{both}"
+    );
+    let neither = stderr_of(&["model", "add-effect", m, "ETA_X", "--block", "IIV"]);
+    assert!(neither.contains("none is assumed"), "{neither}");
+    let mapping = stderr_of(&[
+        "model",
+        "add-structural",
+        m,
+        "Q",
+        "1",
+        "--unit",
+        "L/h",
+        "--individual",
+        "Q_i",
+        "--mapping",
+        "none",
+        "--effect",
+        "ETA_Q",
+        "--block",
+        "IIV",
+        "--sd",
+        "0.3",
+    ]);
+    assert!(
+        mapping.contains("allowed: exponential, additive, proportional"),
+        "{mapping}"
+    );
+    let cell = stderr_of(&[
+        "model",
+        "set-covariance",
+        m,
+        "ETA_CL",
+        "ETA_V",
+        "0.01",
+        "--correlation",
+        "0.1",
+    ]);
+    assert!(
+        cell.contains("allowed: one of VALUE, --correlation"),
+        "{cell}"
+    );
+
+    assert_eq!(fs::read(m).unwrap(), before, "no refusal wrote anything");
+}
+
+fn sha256(path: &str) -> String {
+    let output = Command::new("shasum")
+        .args(["-a", "256", path])
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&output.stdout)
+        .split_whitespace()
+        .next()
+        .unwrap()
+        .to_string()
+}
+
+/// A batch is built leaf by leaf without touching the model, previewed, and committed whole;
+/// what is committed is what was previewed, and a list that fails writes nothing.
+#[test]
+fn a_batch_is_previewed_and_committed_whole_or_not_at_all() {
+    let dir = scratch("batch");
+    let m = dir.join("m.json");
+    let m = m.to_str().unwrap();
+    let ops = dir.join("ops.json");
+    let ops = ops.to_str().unwrap();
+    json(&["model", "new", m, "--id", "batched"]);
+    let empty = fs::read(m).unwrap();
+
+    let first = edit(&[
+        "model",
+        "add-structural",
+        m,
+        "CL",
+        "4",
+        "--unit",
+        "L/h",
+        "--individual",
+        "CL_i",
+        "--mapping",
+        "exponential",
+        "--effect",
+        "ETA_CL",
+        "--block",
+        "IIV",
+        "--sd",
+        "0.3",
+        "--to-batch",
+        ops,
+    ]);
+    assert_eq!(first["output"], Value::Null);
+    assert_eq!(first["batch"]["operations"], 3);
+    // A later leaf reads what the batch declared: `CL` exists only in the batch.
+    edit(&[
+        "model",
+        "add-individual",
+        m,
+        "V_i",
+        "--unit",
+        "L",
+        "--expression",
+        "CL * 5",
+        "--to-batch",
+        ops,
+    ]);
+    let third = edit(&[
+        "model",
+        "add-component",
+        m,
+        "one_compartment_linear",
+        "PK",
+        "--set",
+        "administration=iv_bolus",
+        "--set",
+        "clearance=CL_i",
+        "--set",
+        "volume=V_i",
+        "--to-batch",
+        ops,
+    ]);
+    assert_eq!(third["batch"]["operations"], 5);
+    assert_eq!(
+        fs::read(m).unwrap(),
+        empty,
+        "a batched edit leaves the model alone"
+    );
+    let at = format!("@{ops}");
+
+    // The preview: nothing written, each operation's effect, the listing before and after.
+    let preview = edit(&["model", "apply", m, "--op", &at, "--preview"]);
+    assert_eq!(preview["output"], Value::Null);
+    assert_eq!(fs::read(m).unwrap(), empty);
+    let steps = preview["preview"]["steps"].as_array().unwrap();
+    assert_eq!(steps.len(), 5);
+    assert_eq!(
+        steps[1]["resolved"],
+        serde_json::json!(["scientific_model.random_effects"])
+    );
+    // The wrong unit of `V_i = CL * 5` is the fourth operation's doing.
+    assert_eq!(steps[3]["introduced"][0]["code"], "compiler");
+    assert_eq!(steps[3]["introduced"][0]["operation"], 3);
+    assert_eq!(
+        steps[4]["resolved"],
+        serde_json::json!(["scientific_model.components"])
+    );
+    assert!(preview["preview"]["before"]
+        .as_str()
+        .unwrap()
+        .contains("parameters (0)"));
+    assert!(preview["preview"]["after"]
+        .as_str()
+        .unwrap()
+        .contains("CL_i = CL * exp(ETA_CL)"));
+    let invalid: Vec<&Value> = preview["status"]["invalid"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .collect();
+    assert_eq!(invalid[0]["operation"], 3);
+    assert_eq!(preview["status"]["ready"], false);
+    let digest = preview["result_digest"].as_str().unwrap().to_string();
+
+    // `--require compiles` refuses the whole batch and writes nothing.
+    let refused = stderr_of(&["model", "apply", m, "--op", &at, "--require", "compiles"]);
+    assert!(refused.contains("unit check"), "{refused}");
+    assert_eq!(fs::read(m).unwrap(), empty);
+    // A digest that is not the preview's refuses the commit.
+    let wrong = stderr_of(&[
+        "model",
+        "apply",
+        m,
+        "--op",
+        &at,
+        "--expect-digest",
+        &"0".repeat(64),
+    ]);
+    assert!(
+        wrong.contains("not the expected") && wrong.contains(&digest),
+        "{wrong}"
+    );
+    assert_eq!(fs::read(m).unwrap(), empty);
+
+    // The commit under the preview's digest writes exactly the previewed bytes.
+    let committed = edit(&["model", "apply", m, "--op", &at, "--expect-digest", &digest]);
+    assert_eq!(committed["result_digest"], digest);
+    assert_eq!(sha256(m), digest);
+    assert_eq!(committed["diff"], preview["diff"]);
+    assert_eq!(committed["status"], preview["status"]);
+    assert_eq!(
+        text(&["model", "show", m]),
+        preview["preview"]["after"].as_str().unwrap()
+    );
+    // The same operations no longer produce those bytes from the changed model.
+    let stale = failure(&["model", "apply", m, "--op", &at, "--expect-digest", &digest]);
+    assert!(!stale.is_empty());
+
+    // A list whose third operation fails names it and leaves the file byte for byte.
+    let before = fs::read(m).unwrap();
+    let failing = stderr_of(&[
+        "model",
+        "apply",
+        m,
+        "--op",
+        r#"[{"kind": "set_initial", "parameter": "CL", "value": 5.0},
+            {"kind": "set_parameter", "id": "CL", "unit": "L/h", "value": 6.0},
+            {"kind": "remove_parameter", "id": "NOPE"}]"#,
+    ]);
+    assert!(
+        failing.contains("operation 2: remove_parameter")
+            && failing.contains("\"id\":\"NOPE\"")
+            && failing.contains("nothing was written"),
+        "{failing}"
+    );
+    assert_eq!(fs::read(m).unwrap(), before);
+}
+
+/// The review's binding and evaluation sections come from outside the package: nothing is
+/// called bound without events, the events' own check decides, and every record state is
+/// counted apart.
+#[test]
+fn the_review_reads_the_data_only_from_events_it_is_given() {
+    let covariate_model = "validation/basic/fixtures/simple_covariate.model.json";
+    let covariate_events = "validation/basic/fixtures/simple_covariate.events.json";
+    let oral_model = "fixtures/one_compartment_oral.model.json";
+    let oral_events = "fixtures/one_compartment_oral.events.json";
+
+    let alone = json(&["model", "review", covariate_model]);
+    assert_eq!(alone["schema_version"], "mantra.model-review/v1alpha1");
+    assert_eq!(
+        alone["covariates"][0]["binding"],
+        serde_json::json!({"state": "requires_binding"})
+    );
+    assert!(alone.get("data").is_none());
+    assert!(alone["notice"]
+        .as_str()
+        .unwrap()
+        .starts_with("An audit aid"));
+
+    let bound = json(&[
+        "model",
+        "review",
+        covariate_model,
+        "--events",
+        covariate_events,
+        "--evaluate",
+    ]);
+    assert_eq!(bound["covariates"][0]["binding"]["state"], "declared");
+    assert_eq!(bound["data"]["covariate_check"]["state"], "passed");
+    assert_eq!(bound["data"]["unit_boundary"]["state"], "passed");
+    assert!(!bound["data"]["unit_boundary"]["unverified"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+    assert_eq!(bound["data"]["evaluation"]["state"], "evaluated");
+    assert_eq!(bound["data"]["evaluation"]["records"], 9);
+    assert_eq!(bound["data"]["events_by_kind"]["dose"], 3);
+
+    // Events that do not supply the covariate: refused by name, and nothing is evaluated on a
+    // value carried from anywhere else.
+    let refused = json(&[
+        "model",
+        "review",
+        covariate_model,
+        "--events",
+        oral_events,
+        "--evaluate",
+    ]);
+    assert_eq!(refused["covariates"][0]["binding"]["state"], "refused");
+    assert_eq!(refused["data"]["covariate_check"]["state"], "refused");
+    assert_eq!(refused["data"]["evaluation"]["state"], "refused");
+    assert!(refused["data"]["evaluation"]["reason"]
+        .as_str()
+        .unwrap()
+        .contains("WT"));
+
+    // Missing, censored and observed records are three counts, and doses are events, not records.
+    let states = json(&[
+        "model",
+        "review",
+        oral_model,
+        "--events",
+        oral_events,
+        "--evaluate",
+    ]);
+    let by_state = &states["data"]["evaluation"]["records_by_state"];
+    assert_eq!(by_state["observed"], 10);
+    assert_eq!(by_state["censored"], 1);
+    assert_eq!(by_state["missing"], 1);
+    assert_eq!(by_state["excluded"], 0);
+    assert_eq!(by_state["aggregate"], 0);
+    assert_eq!(states["data"]["events_by_kind"]["dose"], 2);
+    // The evaluation is this binary's own `simulate` of the same model and events.
+    let simulated = json(&["simulate", oral_model, oral_events]);
+    assert_eq!(
+        states["data"]["evaluation"]["first_records"][0]["prediction"],
+        simulated[0]["prediction"]
+    );
+    assert_eq!(
+        states["data"]["evaluation"]["records"],
+        simulated.as_array().unwrap().len()
+    );
+
+    let text_view = text(&["model", "review", oral_model, "--format", "text"]);
+    assert!(
+        text_view.contains("ETA_KA: variance 0.16 (sd 0.400000), read by Ka_i"),
+        "{text_view}"
+    );
+    let needs_events = failure(&["model", "review", oral_model, "--evaluate"]);
+    assert!(needs_events.contains("--events"), "{needs_events}");
+}

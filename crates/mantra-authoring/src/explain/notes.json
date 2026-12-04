@@ -1,0 +1,1986 @@
+{
+ "component": {
+  "one_compartment_linear": {
+   "example": {
+    "base": "empty",
+    "operations": [
+     {
+      "kind": "add_parameter",
+      "id": "CL",
+      "value": 4.0,
+      "unit": "L/h",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_random_effect",
+      "effect": "ETA_CL",
+      "block": "IIV",
+      "variance": 0.09
+     },
+     {
+      "kind": "add_individual",
+      "id": "CL_i",
+      "unit": "L/h",
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "kind": "add_parameter",
+      "id": "V",
+      "value": 20.0,
+      "unit": "L",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_individual",
+      "id": "V_i",
+      "unit": "L",
+      "expression": {
+       "op": "fixed",
+       "id": "V"
+      }
+     },
+     {
+      "kind": "set_component",
+      "component": {
+       "kind": "one_compartment_linear",
+       "id": "PK",
+       "administration": "iv_bolus",
+       "clearance": "CL_i",
+       "volume": "V_i",
+       "absorption_rate": null
+      }
+     },
+     {
+      "kind": "add_parameter",
+      "id": "SIGMA",
+      "value": 0.1,
+      "unit": "mg/L",
+      "domain": "nonnegative",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "additive_normal",
+        "sigma_add": "SIGMA"
+       }
+      }
+     }
+    ],
+    "commands": [
+     "mantra model add-structural MODEL CL 4 --unit L/h --individual CL_i --mapping exponential --effect ETA_CL --block IIV --sd 0.3",
+     "mantra model add-structural MODEL V 20 --unit L --individual V_i --mapping none",
+     "mantra model add-component MODEL one_compartment_linear PK --set administration=iv_bolus --set clearance=CL_i --set volume=V_i",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood additive_normal --new-residual sigma_add=SIGMA=0.1:mg/L"
+    ]
+   }
+  },
+  "generic_ode": {
+   "example": {
+    "base": "empty",
+    "operations": [
+     {
+      "kind": "add_parameter",
+      "id": "K",
+      "value": 0.2,
+      "unit": "1/h",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_random_effect",
+      "effect": "ETA_K",
+      "block": "IIV",
+      "variance": 0.09
+     },
+     {
+      "kind": "add_individual",
+      "id": "K_i",
+      "unit": "1/h",
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "K"
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_K"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "kind": "set_component",
+      "component": {
+       "kind": "generic_ode",
+       "id": "PK",
+       "compartments": [
+        "A"
+       ],
+       "derivatives": [
+        {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "negate",
+           "arg": {
+            "op": "individual",
+            "id": "K_i"
+           }
+          },
+          {
+           "op": "state",
+           "id": "A"
+          }
+         ]
+        }
+       ],
+       "dosing": {
+        "mode": "direct",
+        "dose_compartment": "A"
+       },
+       "state_units": {
+        "A": {
+         "symbol": "mg"
+        }
+       }
+      }
+     },
+     {
+      "kind": "add_parameter",
+      "id": "SIGMA",
+      "value": 0.1,
+      "unit": "mg",
+      "domain": "nonnegative",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": {
+        "compartment": {
+         "id": "A"
+        }
+       },
+       "likelihood": {
+        "kind": "additive_normal",
+        "sigma_add": "SIGMA"
+       }
+      }
+     }
+    ],
+    "commands": [
+     "mantra model add-structural MODEL K 0.2 --unit 1/h --individual K_i --mapping exponential --effect ETA_K --block IIV --sd 0.3",
+     "mantra model add-component MODEL generic_ode PK --state A --derivative 'A=-K_i * A' --dosing direct:A --set 'state_units={\"A\":{\"symbol\":\"mg\"}}'",
+     "mantra model add-endpoint MODEL DV --component PK --prediction compartment=A --likelihood additive_normal --new-residual sigma_add=SIGMA=0.1:mg"
+    ]
+   }
+  },
+  "mammillary_linear": {
+   "example": {
+    "base": "empty",
+    "operations": [
+     {
+      "kind": "add_parameter",
+      "id": "CL",
+      "value": 4.0,
+      "unit": "L/h",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_random_effect",
+      "effect": "ETA_CL",
+      "block": "IIV",
+      "variance": 0.09
+     },
+     {
+      "kind": "add_individual",
+      "id": "CL_i",
+      "unit": "L/h",
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "kind": "add_parameter",
+      "id": "V",
+      "value": 20.0,
+      "unit": "L",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_individual",
+      "id": "V_i",
+      "unit": "L",
+      "expression": {
+       "op": "fixed",
+       "id": "V"
+      }
+     },
+     {
+      "kind": "add_parameter",
+      "id": "Q",
+      "value": 2.0,
+      "unit": "L/h",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_individual",
+      "id": "Q_i",
+      "unit": "L/h",
+      "expression": {
+       "op": "fixed",
+       "id": "Q"
+      }
+     },
+     {
+      "kind": "add_parameter",
+      "id": "V2",
+      "value": 30.0,
+      "unit": "L",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_individual",
+      "id": "V2_i",
+      "unit": "L",
+      "expression": {
+       "op": "fixed",
+       "id": "V2"
+      }
+     },
+     {
+      "kind": "set_component",
+      "component": {
+       "kind": "mammillary_linear",
+       "id": "PK",
+       "dosing": {
+        "mode": "direct",
+        "route": "iv_bolus"
+       },
+       "central_clearance": "CL_i",
+       "central_volume": "V_i",
+       "peripherals": [
+        {
+         "clearance": "Q_i",
+         "volume": "V2_i"
+        }
+       ]
+      }
+     },
+     {
+      "kind": "add_parameter",
+      "id": "SIGMA",
+      "value": 0.1,
+      "unit": "mg/L",
+      "domain": "nonnegative",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "additive_normal",
+        "sigma_add": "SIGMA"
+       }
+      }
+     }
+    ],
+    "commands": [
+     "mantra model add-structural MODEL CL 4 --unit L/h --individual CL_i --mapping exponential --effect ETA_CL --block IIV --sd 0.3",
+     "mantra model add-structural MODEL V 20 --unit L --individual V_i --mapping none",
+     "mantra model add-structural MODEL Q 2 --unit L/h --individual Q_i --mapping none",
+     "mantra model add-structural MODEL V2 30 --unit L --individual V2_i --mapping none",
+     "mantra model add-component MODEL mammillary_linear PK --dosing direct:route=iv_bolus --set central_clearance=CL_i --set central_volume=V_i --set 'peripherals=[{\"clearance\":\"Q_i\",\"volume\":\"V2_i\"}]'",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood additive_normal --new-residual sigma_add=SIGMA=0.1:mg/L"
+    ]
+   }
+  },
+  "one_compartment_michaelis_menten": {
+   "example": {
+    "base": "empty",
+    "operations": [
+     {
+      "kind": "add_parameter",
+      "id": "VMAX",
+      "value": 10.0,
+      "unit": "mg/h",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_random_effect",
+      "effect": "ETA_VMAX",
+      "block": "IIV",
+      "variance": 0.09
+     },
+     {
+      "kind": "add_individual",
+      "id": "VMAX_i",
+      "unit": "mg/h",
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "VMAX"
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_VMAX"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "kind": "add_parameter",
+      "id": "KM",
+      "value": 5.0,
+      "unit": "mg",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_individual",
+      "id": "KM_i",
+      "unit": "mg",
+      "expression": {
+       "op": "fixed",
+       "id": "KM"
+      }
+     },
+     {
+      "kind": "add_parameter",
+      "id": "V",
+      "value": 20.0,
+      "unit": "L",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_individual",
+      "id": "V_i",
+      "unit": "L",
+      "expression": {
+       "op": "fixed",
+       "id": "V"
+      }
+     },
+     {
+      "kind": "set_component",
+      "component": {
+       "kind": "one_compartment_michaelis_menten",
+       "id": "PK",
+       "vmax": "VMAX_i",
+       "km": "KM_i",
+       "volume": "V_i"
+      }
+     },
+     {
+      "kind": "add_parameter",
+      "id": "SIGMA",
+      "value": 0.1,
+      "unit": "mg/L",
+      "domain": "nonnegative",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "additive_normal",
+        "sigma_add": "SIGMA"
+       }
+      }
+     }
+    ],
+    "commands": [
+     "mantra model add-structural MODEL VMAX 10 --unit mg/h --individual VMAX_i --mapping exponential --effect ETA_VMAX --block IIV --sd 0.3",
+     "mantra model add-structural MODEL KM 5 --unit mg --individual KM_i --mapping none",
+     "mantra model add-structural MODEL V 20 --unit L --individual V_i --mapping none",
+     "mantra model add-component MODEL one_compartment_michaelis_menten PK --set vmax=VMAX_i --set km=KM_i --set volume=V_i",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood additive_normal --new-residual sigma_add=SIGMA=0.1:mg/L"
+    ]
+   }
+  },
+  "one_compartment_zero_order_elimination": {
+   "example": {
+    "base": "empty",
+    "operations": [
+     {
+      "kind": "add_parameter",
+      "id": "K0",
+      "value": 2.0,
+      "unit": "mg/h",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_random_effect",
+      "effect": "ETA_K0",
+      "block": "IIV",
+      "variance": 0.09
+     },
+     {
+      "kind": "add_individual",
+      "id": "K0_i",
+      "unit": "mg/h",
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "K0"
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_K0"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "kind": "add_parameter",
+      "id": "V",
+      "value": 20.0,
+      "unit": "L",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_individual",
+      "id": "V_i",
+      "unit": "L",
+      "expression": {
+       "op": "fixed",
+       "id": "V"
+      }
+     },
+     {
+      "kind": "set_component",
+      "component": {
+       "kind": "one_compartment_zero_order_elimination",
+       "id": "PK",
+       "k0": "K0_i",
+       "volume": "V_i"
+      }
+     },
+     {
+      "kind": "add_parameter",
+      "id": "SIGMA",
+      "value": 0.1,
+      "unit": "mg/L",
+      "domain": "nonnegative",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "additive_normal",
+        "sigma_add": "SIGMA"
+       }
+      }
+     }
+    ],
+    "commands": [
+     "mantra model add-structural MODEL K0 2 --unit mg/h --individual K0_i --mapping exponential --effect ETA_K0 --block IIV --sd 0.3",
+     "mantra model add-structural MODEL V 20 --unit L --individual V_i --mapping none",
+     "mantra model add-component MODEL one_compartment_zero_order_elimination PK --set k0=K0_i --set volume=V_i",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood additive_normal --new-residual sigma_add=SIGMA=0.1:mg/L"
+    ]
+   }
+  },
+  "transit_absorption_linear": {
+   "example": {
+    "base": "empty",
+    "operations": [
+     {
+      "kind": "add_parameter",
+      "id": "CL",
+      "value": 4.0,
+      "unit": "L/h",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_random_effect",
+      "effect": "ETA_CL",
+      "block": "IIV",
+      "variance": 0.09
+     },
+     {
+      "kind": "add_individual",
+      "id": "CL_i",
+      "unit": "L/h",
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "CL"
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_CL"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "kind": "add_parameter",
+      "id": "V",
+      "value": 20.0,
+      "unit": "L",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_individual",
+      "id": "V_i",
+      "unit": "L",
+      "expression": {
+       "op": "fixed",
+       "id": "V"
+      }
+     },
+     {
+      "kind": "add_parameter",
+      "id": "KTR",
+      "value": 2.0,
+      "unit": "1/h",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_individual",
+      "id": "KTR_i",
+      "unit": "1/h",
+      "expression": {
+       "op": "fixed",
+       "id": "KTR"
+      }
+     },
+     {
+      "kind": "set_component",
+      "component": {
+       "kind": "transit_absorption_linear",
+       "id": "PK",
+       "central_clearance": "CL_i",
+       "central_volume": "V_i",
+       "absorption": {
+        "model": "transit",
+        "rate": "KTR_i",
+        "n": 3.0
+       }
+      }
+     },
+     {
+      "kind": "add_parameter",
+      "id": "SIGMA",
+      "value": 0.1,
+      "unit": "mg/L",
+      "domain": "nonnegative",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "additive_normal",
+        "sigma_add": "SIGMA"
+       }
+      }
+     }
+    ],
+    "commands": [
+     "mantra model add-structural MODEL CL 4 --unit L/h --individual CL_i --mapping exponential --effect ETA_CL --block IIV --sd 0.3",
+     "mantra model add-structural MODEL V 20 --unit L --individual V_i --mapping none",
+     "mantra model add-structural MODEL KTR 2 --unit 1/h --individual KTR_i --mapping none",
+     "mantra model add-component MODEL transit_absorption_linear PK --set central_clearance=CL_i --set central_volume=V_i --set 'absorption={\"model\":\"transit\",\"rate\":\"KTR_i\",\"n\":3.0}'",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood additive_normal --new-residual sigma_add=SIGMA=0.1:mg/L"
+    ]
+   }
+  },
+  "matrix_exponential": {
+   "example": {
+    "base": "empty",
+    "operations": [
+     {
+      "kind": "add_parameter",
+      "id": "K10",
+      "value": 0.2,
+      "unit": "1/h",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_random_effect",
+      "effect": "ETA_K10",
+      "block": "IIV",
+      "variance": 0.09
+     },
+     {
+      "kind": "add_individual",
+      "id": "K10_i",
+      "unit": "1/h",
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "K10"
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_K10"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "kind": "set_component",
+      "component": {
+       "kind": "matrix_exponential",
+       "id": "PK",
+       "compartments": [
+        "Central"
+       ],
+       "transfers": [],
+       "eliminations": [
+        {
+         "compartment": "Central",
+         "rate": "K10_i"
+        }
+       ],
+       "dose_compartment": "Central"
+      }
+     },
+     {
+      "kind": "add_parameter",
+      "id": "SIGMA",
+      "value": 0.1,
+      "unit": "mg",
+      "domain": "nonnegative",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": {
+        "compartment": {
+         "id": "Central"
+        }
+       },
+       "likelihood": {
+        "kind": "additive_normal",
+        "sigma_add": "SIGMA"
+       }
+      }
+     }
+    ],
+    "commands": [
+     "mantra model add-structural MODEL K10 0.2 --unit 1/h --individual K10_i --mapping exponential --effect ETA_K10 --block IIV --sd 0.3",
+     "mantra model add-component MODEL matrix_exponential PK --set 'compartments=[\"Central\"]' --set 'transfers=[]' --set 'eliminations=[{\"compartment\":\"Central\",\"rate\":\"K10_i\"}]' --set dose_compartment=Central",
+     "mantra model add-endpoint MODEL DV --component PK --prediction compartment=Central --likelihood additive_normal --new-residual sigma_add=SIGMA=0.1:mg"
+    ]
+   }
+  }
+ },
+ "likelihood": {
+  "additive_normal": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "set_residual_error",
+      "endpoint": "DV",
+      "likelihood": {
+       "kind": "additive_normal",
+       "sigma_add": "SIGMA_ADD"
+      }
+     }
+    ]
+   },
+   "definition": "Var(y | pred) = sigma_add^2",
+   "fields": {
+    "sigma_add": {
+     "scale": "sd",
+     "unit_role": "endpoint"
+    }
+   }
+  },
+  "proportional_normal": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "set_residual_error",
+      "endpoint": "DV",
+      "likelihood": {
+       "kind": "proportional_normal",
+       "sigma_prop": "SIGMA_PROP"
+      }
+     }
+    ]
+   },
+   "definition": "Var(y | pred) = (sigma_prop * pred)^2",
+   "fields": {
+    "sigma_prop": {
+     "scale": "sd_fraction_of_prediction",
+     "unit_role": "dimensionless"
+    }
+   }
+  },
+  "combined_normal": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "set_residual_error",
+      "endpoint": "DV",
+      "likelihood": {
+       "kind": "combined_normal",
+       "sigma_add": "S_ADD",
+       "sigma_prop": "S_PROP"
+      },
+      "new_parameters": [
+       {
+        "id": "S_ADD",
+        "value": 0.05,
+        "unit": "mg/L",
+        "domain": "nonnegative"
+       },
+       {
+        "id": "S_PROP",
+        "value": 0.1,
+        "unit": "1",
+        "domain": "nonnegative"
+       }
+      ]
+     }
+    ]
+   },
+   "definition": "Var(y | pred) = sigma_add^2 + (sigma_prop * pred)^2 (variances add)",
+   "fields": {
+    "sigma_add": {
+     "scale": "sd",
+     "unit_role": "endpoint"
+    },
+    "sigma_prop": {
+     "scale": "sd_fraction_of_prediction",
+     "unit_role": "dimensionless"
+    }
+   }
+  },
+  "combined_sd_normal": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "set_residual_error",
+      "endpoint": "DV",
+      "likelihood": {
+       "kind": "combined_sd_normal",
+       "sigma_add": "SIGMA_ADD",
+       "sigma_prop": "SIGMA_PROP"
+      }
+     }
+    ]
+   },
+   "definition": "SD(y | pred) = sigma_add + sigma_prop * |pred| (standard deviations add)",
+   "fields": {
+    "sigma_add": {
+     "scale": "sd",
+     "unit_role": "endpoint"
+    },
+    "sigma_prop": {
+     "scale": "sd_fraction_of_prediction",
+     "unit_role": "dimensionless"
+    }
+   }
+  },
+  "power_normal": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "set_residual_error",
+      "endpoint": "DV",
+      "likelihood": {
+       "kind": "power_normal",
+       "power": "POWER",
+       "sigma_prop": "SIGMA_PROP"
+      },
+      "new_parameters": [
+       {
+        "id": "POWER",
+        "value": 1.0,
+        "unit": "1",
+        "domain": "real"
+       }
+      ]
+     }
+    ]
+   },
+   "definition": "SD(y | pred) = sigma_prop * |pred|^power",
+   "fields": {
+    "sigma_prop": {
+     "scale": "sd_at_unit_prediction",
+     "unit_role": "dimensionless"
+    },
+    "power": {
+     "scale": "exponent",
+     "unit_role": "dimensionless"
+    }
+   }
+  },
+  "log_normal": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "remove_endpoint",
+      "id": "DV"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "SIGMA_LN",
+      "value": 0.2,
+      "unit": "1",
+      "domain": "nonnegative",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "log_normal",
+        "sigma_log": "SIGMA_LN"
+       }
+      }
+     }
+    ]
+   },
+   "definition": "ln y ~ Normal(ln pred, sigma_log^2)",
+   "fields": {
+    "sigma_log": {
+     "scale": "sd_of_log",
+     "unit_role": "dimensionless"
+    }
+   }
+  },
+  "poisson": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "remove_endpoint",
+      "id": "DV"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "poisson"
+       }
+      }
+     }
+    ]
+   },
+   "definition": "y ~ Poisson(pred)"
+  },
+  "negative_binomial": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "remove_endpoint",
+      "id": "DV"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "ALPHA",
+      "value": 0.5,
+      "unit": "1",
+      "domain": "positive",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "negative_binomial",
+        "alpha": "ALPHA"
+       }
+      }
+     }
+    ]
+   },
+   "fields": {
+    "alpha": {
+     "scale": "overdispersion",
+     "unit_role": "dimensionless"
+    }
+   }
+  },
+  "exponential_tte": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "remove_endpoint",
+      "id": "DV"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "exponential_tte"
+       }
+      }
+     }
+    ]
+   }
+  },
+  "bernoulli_logit": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "remove_endpoint",
+      "id": "DV"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "bernoulli_logit"
+       }
+      }
+     }
+    ]
+   }
+  },
+  "custom": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "remove_endpoint",
+      "id": "DV"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "SIGMA_ADD",
+      "value": 0.05,
+      "unit": "mg/L",
+      "domain": "nonnegative",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "custom",
+        "parameters": [
+         "SIGMA_ADD"
+        ],
+        "observed_nll": {
+         "op": "add",
+         "args": [
+          {
+           "op": "log",
+           "arg": {
+            "op": "fixed",
+            "id": "SIGMA_ADD"
+           }
+          },
+          {
+           "op": "multiply",
+           "args": [
+            {
+             "op": "constant",
+             "value": 0.5
+            },
+            {
+             "op": "divide",
+             "numerator": {
+              "op": "subtract",
+              "left": {
+               "op": "observation"
+              },
+              "right": {
+               "op": "prediction"
+              }
+             },
+             "denominator": {
+              "op": "fixed",
+              "id": "SIGMA_ADD"
+             }
+            },
+            {
+             "op": "divide",
+             "numerator": {
+              "op": "subtract",
+              "left": {
+               "op": "observation"
+              },
+              "right": {
+               "op": "prediction"
+              }
+             },
+             "denominator": {
+              "op": "fixed",
+              "id": "SIGMA_ADD"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   },
+   "definition": "the negative log-likelihood of one record, as an expression over `observation`, `prediction` and the listed parameters"
+  },
+  "distribution": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "remove_endpoint",
+      "id": "DV"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "distribution",
+        "family": "binomial",
+        "parameters": {
+         "n": {
+          "constant": {
+           "value": 10.0
+          }
+         },
+         "theta": {
+          "prediction": {
+           "link": "logit"
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "mixed_likelihood": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "remove_endpoint",
+      "id": "DV"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "LOGIT_ZERO",
+      "value": -0.7,
+      "unit": "1",
+      "domain": "real",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "mixed_likelihood",
+        "components": [
+         {
+          "kind": "distribution",
+          "family": "poisson",
+          "parameters": {
+           "lambda": {
+            "prediction": {
+             "link": "identity"
+            }
+           }
+          }
+         },
+         {
+          "kind": "point_mass",
+          "value": 0.0,
+          "weight": {
+           "residual": {
+            "id": "LOGIT_ZERO"
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  },
+  "observed_lag_likelihood": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "remove_endpoint",
+      "id": "DV"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "RHO",
+      "value": 0.35,
+      "unit": "1",
+      "domain": "real",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "observed_lag_likelihood",
+        "initial": {
+         "kind": "distribution",
+         "family": "poisson",
+         "parameters": {
+          "lambda": {
+           "prediction": {
+            "link": "identity"
+           }
+          }
+         }
+        },
+        "otherwise": {
+         "kind": "distribution",
+         "family": "poisson",
+         "parameters": {
+          "lambda": {
+           "lagged": {
+            "link": "identity",
+            "terms": [
+             {
+              "source": "lag",
+              "transform": "identity",
+              "coefficient": {
+               "residual": {
+                "id": "RHO"
+               }
+              }
+             }
+            ]
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "transform_both_sides": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "remove_endpoint",
+      "id": "DV"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "LAMBDA",
+      "value": 0.3,
+      "unit": "1",
+      "domain": "real",
+      "role": "residual"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "SIGMA_TBS",
+      "value": 0.15,
+      "unit": "1",
+      "domain": "nonnegative",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "transform_both_sides",
+        "transform": {
+         "kind": "box_cox",
+         "lambda": "LAMBDA"
+        },
+        "error": {
+         "kind": "additive_normal",
+         "sigma_add": "SIGMA_TBS"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "sample_size_scaled": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "remove_endpoint",
+      "id": "DV"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "SIGMA_ADD",
+      "value": 0.05,
+      "unit": "mg/L",
+      "domain": "nonnegative",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "sample_size_scaled",
+        "n": {
+         "kind": "event",
+         "statistic": "n"
+        },
+        "error": {
+         "kind": "additive_normal",
+         "sigma_add": "SIGMA_ADD"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "mbma_order_statistic_summary": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "remove_endpoint",
+      "id": "DV"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "SIGMA_ADD",
+      "value": 0.05,
+      "unit": "mg/L",
+      "domain": "nonnegative",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "mbma_order_statistic_summary",
+        "error": {
+         "kind": "additive_normal",
+         "sigma_add": "SIGMA_ADD"
+        },
+        "sample_size": "n",
+        "quantiles": [
+         {
+          "probability": 0.25,
+          "statistic": "q1"
+         },
+         {
+          "probability": 0.5
+         },
+         {
+          "probability": 0.75,
+          "statistic": "q3"
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  },
+  "mbma_truncated_summary": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "remove_endpoint",
+      "id": "DV"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "SIGMA_ADD",
+      "value": 0.05,
+      "unit": "mg/L",
+      "domain": "nonnegative",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "mbma_truncated_summary",
+        "error": {
+         "kind": "additive_normal",
+         "sigma_add": "SIGMA_ADD"
+        },
+        "sample_size": "n",
+        "censoring": {
+         "count": "n_censored",
+         "threshold": "lloq"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "hidden_markov_likelihood": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "remove_endpoint",
+      "id": "DV"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "BURST",
+      "value": 6.0,
+      "unit": "1",
+      "domain": "positive",
+      "role": "residual"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "PI",
+      "value": -0.7,
+      "unit": "1",
+      "domain": "real",
+      "role": "residual"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "T_CB",
+      "value": -1.4,
+      "unit": "1",
+      "domain": "real",
+      "role": "residual"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "T_BC",
+      "value": -0.6,
+      "unit": "1",
+      "domain": "real",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "hidden_markov_likelihood",
+        "states": [
+         {
+          "id": "calm",
+          "emission": {
+           "kind": "distribution",
+           "family": "poisson",
+           "parameters": {
+            "lambda": {
+             "shifted": {
+              "link": "identity",
+              "shift": {
+               "constant": {
+                "value": 0.0
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         {
+          "id": "cluster",
+          "emission": {
+           "kind": "distribution",
+           "family": "poisson",
+           "parameters": {
+            "lambda": {
+             "shifted": {
+              "link": "identity",
+              "shift": {
+               "residual": {
+                "id": "BURST"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        ],
+        "initial": [
+         {
+          "state": "calm"
+         },
+         {
+          "state": "cluster",
+          "logit": {
+           "residual": {
+            "id": "PI"
+           }
+          }
+         }
+        ],
+        "transitions": [
+         {
+          "from": "calm",
+          "to": [
+           {
+            "state": "calm"
+           },
+           {
+            "state": "cluster",
+            "logit": {
+             "residual": {
+              "id": "T_CB"
+             }
+            }
+           }
+          ]
+         },
+         {
+          "from": "cluster",
+          "to": [
+           {
+            "state": "calm",
+            "logit": {
+             "residual": {
+              "id": "T_BC"
+             }
+            }
+           },
+           {
+            "state": "cluster"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  },
+  "aggregate_likelihood": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "remove_endpoint",
+      "id": "DV"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "SIGMA_ADD",
+      "value": 0.05,
+      "unit": "mg/L",
+      "domain": "nonnegative",
+      "role": "residual"
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "aggregate_likelihood",
+        "terms": [
+         {
+          "id": "reported_mean",
+          "observation": {
+           "kind": "value"
+          },
+          "likelihood": {
+           "kind": "mbma_truncated_summary",
+           "error": {
+            "kind": "additive_normal",
+            "sigma_add": "SIGMA_ADD"
+           },
+           "sample_size": "n",
+           "censoring": {
+            "count": "n_blq",
+            "threshold": "lloq"
+           }
+          },
+          "when": {
+           "op": "has_summary",
+           "id": "sd"
+          }
+         },
+         {
+          "id": "reported_quartiles",
+          "observation": {
+           "kind": "value"
+          },
+          "likelihood": {
+           "kind": "mbma_order_statistic_summary",
+           "error": {
+            "kind": "additive_normal",
+            "sigma_add": "SIGMA_ADD"
+           },
+           "sample_size": "n",
+           "quantiles": [
+            {
+             "probability": 0.25,
+             "statistic": "q1"
+            },
+            {
+             "probability": 0.5
+            },
+            {
+             "probability": 0.75,
+             "statistic": "q3"
+            }
+           ]
+          },
+          "when": {
+           "op": "has_summary",
+           "id": "q1"
+          }
+         },
+         {
+          "id": "quartile_trial_blq_count",
+          "observation": {
+           "kind": "summary",
+           "statistic": "n_blq"
+          },
+          "likelihood": {
+           "kind": "custom",
+           "parameters": [
+            "SIGMA_ADD"
+           ],
+           "observed_nll": {
+            "op": "negate",
+            "arg": {
+             "op": "add",
+             "args": [
+              {
+               "op": "subtract",
+               "left": {
+                "op": "subtract",
+                "left": {
+                 "op": "lgamma",
+                 "arg": {
+                  "op": "add",
+                  "args": [
+                   {
+                    "op": "subtract",
+                    "left": {
+                     "op": "multiply",
+                     "args": [
+                      {
+                       "op": "constant",
+                       "value": 0.25
+                      },
+                      {
+                       "op": "add",
+                       "args": [
+                        {
+                         "op": "summary",
+                         "id": "n"
+                        },
+                        {
+                         "op": "constant",
+                         "value": 1.0
+                        }
+                       ]
+                      }
+                     ]
+                    },
+                    "right": {
+                     "op": "constant",
+                     "value": 1.0
+                    }
+                   },
+                   {
+                    "op": "constant",
+                    "value": 1.0
+                   }
+                  ]
+                 }
+                },
+                "right": {
+                 "op": "lgamma",
+                 "arg": {
+                  "op": "add",
+                  "args": [
+                   {
+                    "op": "observation"
+                   },
+                   {
+                    "op": "constant",
+                    "value": 1.0
+                   }
+                  ]
+                 }
+                }
+               },
+               "right": {
+                "op": "lgamma",
+                "arg": {
+                 "op": "add",
+                 "args": [
+                  {
+                   "op": "subtract",
+                   "left": {
+                    "op": "subtract",
+                    "left": {
+                     "op": "multiply",
+                     "args": [
+                      {
+                       "op": "constant",
+                       "value": 0.25
+                      },
+                      {
+                       "op": "add",
+                       "args": [
+                        {
+                         "op": "summary",
+                         "id": "n"
+                        },
+                        {
+                         "op": "constant",
+                         "value": 1.0
+                        }
+                       ]
+                      }
+                     ]
+                    },
+                    "right": {
+                     "op": "constant",
+                     "value": 1.0
+                    }
+                   },
+                   "right": {
+                    "op": "observation"
+                   }
+                  },
+                  {
+                   "op": "constant",
+                   "value": 1.0
+                  }
+                 ]
+                }
+               }
+              },
+              {
+               "op": "multiply",
+               "args": [
+                {
+                 "op": "observation"
+                },
+                {
+                 "op": "subtract",
+                 "left": {
+                  "op": "log_ndtr",
+                  "arg": {
+                   "op": "divide",
+                   "numerator": {
+                    "op": "subtract",
+                    "left": {
+                     "op": "summary",
+                     "id": "lloq"
+                    },
+                    "right": {
+                     "op": "prediction"
+                    }
+                   },
+                   "denominator": {
+                    "op": "fixed",
+                    "id": "SIGMA_ADD"
+                   }
+                  }
+                 },
+                 "right": {
+                  "op": "log_ndtr",
+                  "arg": {
+                   "op": "divide",
+                   "numerator": {
+                    "op": "subtract",
+                    "left": {
+                     "op": "summary",
+                     "id": "q1"
+                    },
+                    "right": {
+                     "op": "prediction"
+                    }
+                   },
+                   "denominator": {
+                    "op": "fixed",
+                    "id": "SIGMA_ADD"
+                   }
+                  }
+                 }
+                }
+               ]
+              },
+              {
+               "op": "multiply",
+               "args": [
+                {
+                 "op": "subtract",
+                 "left": {
+                  "op": "subtract",
+                  "left": {
+                   "op": "multiply",
+                   "args": [
+                    {
+                     "op": "constant",
+                     "value": 0.25
+                    },
+                    {
+                     "op": "add",
+                     "args": [
+                      {
+                       "op": "summary",
+                       "id": "n"
+                      },
+                      {
+                       "op": "constant",
+                       "value": 1.0
+                      }
+                     ]
+                    }
+                   ]
+                  },
+                  "right": {
+                   "op": "constant",
+                   "value": 1.0
+                  }
+                 },
+                 "right": {
+                  "op": "observation"
+                 }
+                },
+                {
+                 "op": "subtract",
+                 "left": {
+                  "op": "log",
+                  "arg": {
+                   "op": "subtract",
+                   "left": {
+                    "op": "exp",
+                    "arg": {
+                     "op": "log_ndtr",
+                     "arg": {
+                      "op": "divide",
+                      "numerator": {
+                       "op": "subtract",
+                       "left": {
+                        "op": "summary",
+                        "id": "q1"
+                       },
+                       "right": {
+                        "op": "prediction"
+                       }
+                      },
+                      "denominator": {
+                       "op": "fixed",
+                       "id": "SIGMA_ADD"
+                      }
+                     }
+                    }
+                   },
+                   "right": {
+                    "op": "exp",
+                    "arg": {
+                     "op": "log_ndtr",
+                     "arg": {
+                      "op": "divide",
+                      "numerator": {
+                       "op": "subtract",
+                       "left": {
+                        "op": "summary",
+                        "id": "lloq"
+                       },
+                       "right": {
+                        "op": "prediction"
+                       }
+                      },
+                      "denominator": {
+                       "op": "fixed",
+                       "id": "SIGMA_ADD"
+                      }
+                     }
+                    }
+                   }
+                  }
+                 },
+                 "right": {
+                  "op": "log_ndtr",
+                  "arg": {
+                   "op": "divide",
+                   "numerator": {
+                    "op": "subtract",
+                    "left": {
+                     "op": "summary",
+                     "id": "q1"
+                    },
+                    "right": {
+                     "op": "prediction"
+                    }
+                   },
+                   "denominator": {
+                    "op": "fixed",
+                    "id": "SIGMA_ADD"
+                   }
+                  }
+                 }
+                }
+               ]
+              }
+             ]
+            }
+           }
+          },
+          "when": {
+           "op": "has_summary",
+           "id": "q1"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

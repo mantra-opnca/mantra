@@ -205,6 +205,9 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
         ["scientific_model", "frem", "trajectories", "endpoint"] => {
             return Position::Id(IdClass::Endpoint)
         }
+        // A trajectory's measurement scale is a word of the grammar (`identity`, `log`), though
+        // `scale` elsewhere names a parameter (issue #336: found by the draft-status sweep).
+        ["scientific_model", "frem", "trajectories", "scale"] => return Position::Known,
         ["scientific_model", "frem", "trajectories", "effects" | "associated_effects"] => {
             return Position::Id(IdClass::RandomEffect)
         }
@@ -316,6 +319,15 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
     Position::Unknown
 }
 
+/// The class of id a string field holds, by its key path from the package root (issue #336:
+/// `model explain` says which declaration a slot names from the table a rename reads).
+pub(crate) fn reference_class(keys: &[&str], sibling_source: Option<&str>) -> Option<IdClass> {
+    match position(keys, sibling_source) {
+        Position::Id(class) => Some(class),
+        Position::Known | Position::Unknown => None,
+    }
+}
+
 /// The class of the keys of an object at `keys` (array levels marked `[]`), where the object is
 /// a map keyed by ids; an array's item is never one.
 fn map_key_position(keys: &[&str]) -> Option<Position> {
@@ -377,31 +389,18 @@ fn expression_position(op: &str, field: &str) -> Position {
     }
 }
 
+/// What the walk does with one classified string (or id-keyed map key) at `path`.
+type Visit<'a> = dyn FnMut(&mut String, Position, &str) -> Step<()> + 'a;
+
+/// The walk over a package document that classifies every string by where it sits. A rename and
+/// the reference listing (issue #336) are two visitors of the one walk.
 struct Renamer<'a> {
-    class: IdClass,
-    from: &'a str,
-    to: &'a str,
-    renamed: usize,
+    visit: &'a mut Visit<'a>,
 }
 
 impl Renamer<'_> {
     fn string(&mut self, s: &mut String, position: Position, path: &str) -> Step<()> {
-        if s != self.from {
-            return Ok(());
-        }
-        match position {
-            Position::Id(class) if class == self.class => {
-                *s = self.to.to_string();
-                self.renamed += 1;
-                Ok(())
-            }
-            Position::Id(_) | Position::Known => Ok(()),
-            Position::Unknown => Err(format!(
-                "`{}` also appears at `{path}`, a position this rename does not classify; nothing \
-                 was renamed",
-                self.from
-            )),
-        }
+        (self.visit)(s, position, path)
     }
 
     fn walk(&mut self, value: &mut Value, keys: &mut Vec<String>, path: &str) -> Step<()> {
@@ -542,13 +541,23 @@ pub(crate) fn rename(document: &mut Value, class: IdClass, from: &str, to: &str)
         return Err(format!("`{to}` is already a {} of the model", class.word()));
     }
     let mut renamed = document.clone();
-    let mut renamer = Renamer {
-        class,
-        from,
-        to,
-        renamed: 0,
+    let mut visit = |s: &mut String, position: Position, path: &str| -> Step<()> {
+        if s != from {
+            return Ok(());
+        }
+        match position {
+            Position::Id(found) if found == class => {
+                *s = to.to_string();
+                Ok(())
+            }
+            Position::Id(_) | Position::Known => Ok(()),
+            Position::Unknown => Err(format!(
+                "`{from}` also appears at `{path}`, a position this rename does not classify; \
+                 nothing was renamed"
+            )),
+        }
     };
-    renamer.walk(&mut renamed, &mut Vec::new(), "$")?;
+    Renamer { visit: &mut visit }.walk(&mut renamed, &mut Vec::new(), "$")?;
     if let Some(error) = compile_error(&renamed) {
         if compile_error(document).is_none() {
             return Err(format!(
@@ -558,6 +567,36 @@ pub(crate) fn rename(document: &mut Value, class: IdClass, from: &str, to: &str)
     }
     *document = renamed;
     Ok(())
+}
+
+/// One id read at one position of a package document: its class, and the path of the string
+/// (array members by index, as the rename's refusals name them).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct IdPosition {
+    pub path: String,
+    pub class: IdClass,
+    pub id: String,
+}
+
+/// Every string of the document that sits at an id position of a renameable class, declarations
+/// and references alike, in document order.
+pub(crate) fn id_positions(document: &Value) -> Vec<IdPosition> {
+    let mut out = Vec::new();
+    let mut visit = |s: &mut String, position: Position, path: &str| -> Step<()> {
+        if let Position::Id(class) = position {
+            out.push(IdPosition {
+                path: path.to_string(),
+                class,
+                id: s.clone(),
+            });
+        }
+        Ok(())
+    };
+    let mut copy = document.clone();
+    Renamer { visit: &mut visit }
+        .walk(&mut copy, &mut Vec::new(), "$")
+        .expect("a visitor that refuses nothing");
+    out
 }
 
 fn compile_error(document: &Value) -> Option<String> {

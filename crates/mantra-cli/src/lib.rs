@@ -4053,6 +4053,13 @@ PFIM; issue #49)",
                 "MANTRA model map tables (v1alpha1, a read-only migration input)",
             )?,
         ),
+        (
+            "model-review.schema.json",
+            contract_schema::<mantra_api::authoring::review::ModelReview>(
+                mantra_api::authoring::review::MODEL_REVIEW_SCHEMA,
+                "MANTRA model intent review",
+            )?,
+        ),
     ])
 }
 
@@ -4098,7 +4105,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 107] = [
+        let cases: [(&str, &[&str]); 108] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4517,6 +4524,13 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 "model-map-tables-v1alpha1.schema.json",
                 &["validation/model_map/fixtures/v1alpha1/mammillary_complex.tables.json"],
             ),
+            (
+                "model-review.schema.json",
+                &[
+                    "validation/model_authoring/reports/review_oral.json",
+                    "validation/model_authoring/reports/review_covariate_events.json",
+                ],
+            ),
             ("plot-render.schema.json", &["validation/plotting/fixtures/render_record.json"]),
             (
                 "theme-record.schema.json",
@@ -4649,6 +4663,10 @@ pub trait Frontend {
     fn warning(&self, message: &str);
     /// The environment a run bundle records.
     fn environment(&self) -> bundle::BundleEnvironment;
+    /// A line for a person that is neither the result nor a warning (issue #336: `mantra model
+    /// --summary`). The binary prints it on stderr; the default drops it, so a binding's or the
+    /// explorer's capture of a command is unchanged.
+    fn note(&self, _text: &str) {}
     /// Which of the process's streams are terminals, for where live status may go (issue #76).
     /// The default is no terminal: automatic status stays off.
     fn streams(&self) -> progress::Streams {
@@ -4737,6 +4755,10 @@ impl Frontend for Terminal {
 
     fn warning(&self, message: &str) {
         eprintln!("warning: {message}");
+    }
+
+    fn note(&self, text: &str) {
+        eprintln!("{text}");
     }
 
     fn environment(&self) -> bundle::BundleEnvironment {

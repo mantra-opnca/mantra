@@ -14,7 +14,9 @@ mod apply;
 pub mod capabilities;
 mod covariate_term;
 mod diff;
+pub mod explain;
 pub mod expression_text;
+pub mod macros;
 mod mixture;
 pub mod model_map;
 mod network;
@@ -22,12 +24,15 @@ mod operations;
 mod patch;
 mod rename;
 pub mod render;
+pub mod review;
+pub mod status;
 pub mod templates;
 mod trajectory;
 mod typed;
 
 pub use apply::{
-    apply_operations, package_document, Gate, TransformError, Transformed, NO_OP_MESSAGE_PREFIX,
+    apply_operations, attribute, package_document, trace_operations, Gate, TraceStep,
+    TransformError, Transformed, NO_OP_MESSAGE_PREFIX,
 };
 pub use covariate_term::{chart_coordinate, chart_factor, chart_value, term_functions, TermValue};
 pub use diff::{diff, ChangeKind, DiffEntry, ModelDiff};
@@ -36,6 +41,7 @@ pub use operations::{
     NetworkHiddenLayer, NewParameter, TrajectoryEffect, TrajectoryForm, TrajectoryMeasurement,
     TransformOperation,
 };
+pub use status::{draft_status, package_status, DraftStatus, Finding};
 
 #[cfg(test)]
 mod test_support;

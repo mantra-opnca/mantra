@@ -86,6 +86,7 @@ pub fn describe(package: &ModelPackage) -> Value {
         "compile_error": compilation.compile_error,
         "semantic_hash": compilation.semantic_hash,
         "notices": compilation.notices,
+        "status": crate::status::package_status(package),
         "package": serde_json::to_value(package).expect("a package serializes"),
         "text": text,
     })

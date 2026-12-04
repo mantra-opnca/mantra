@@ -1,0 +1,732 @@
+{
+  "$defs": {
+    "Binding": {
+      "description": "Whether anything has shown a covariate to be bound.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "No events were given: the model reads the covariate, and nothing here says what\nsupplies it. Never assumed bound, never carried forward.",
+          "properties": {
+            "state": {
+              "const": "requires_binding",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The events given declare it.",
+          "properties": {
+            "detail": {
+              "type": "string"
+            },
+            "state": {
+              "const": "declared",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "detail"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The events given do not supply it as the model reads it.",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "state": {
+              "const": "refused",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "BlockReview": {
+      "additionalProperties": false,
+      "properties": {
+        "correlations": {
+          "description": "Every nonzero off-diagonal cell, once.",
+          "items": {
+            "$ref": "#/$defs/CorrelationReview"
+          },
+          "type": "array"
+        },
+        "declared_by": {
+          "description": "`covariance` or `covariance_cholesky`: which the package declares the block by.",
+          "type": "string"
+        },
+        "effects": {
+          "items": {
+            "$ref": "#/$defs/EffectReview"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "level": {
+          "description": "`subject` unless the block declares another level."
+        },
+        "structure": true
+      },
+      "required": [
+        "id",
+        "level",
+        "declared_by",
+        "effects",
+        "correlations"
+      ],
+      "type": "object"
+    },
+    "ComponentReview": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "routes": {
+          "$ref": "#/$defs/FromPlan"
+        },
+        "settings": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The words the component sets (`administration`, a dosing `mode`).",
+          "type": "object"
+        },
+        "slots": {
+          "description": "Every slot that names an individual parameter.",
+          "items": {
+            "$ref": "#/$defs/SlotReview"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "slots",
+        "settings",
+        "routes"
+      ],
+      "type": "object"
+    },
+    "CorrelationReview": {
+      "additionalProperties": false,
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "correlation": {
+          "format": "double",
+          "type": "number"
+        },
+        "covariance": {
+          "description": "The number the package stores: a covariance.",
+          "format": "double",
+          "type": "number"
+        },
+        "row": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "row",
+        "column",
+        "covariance",
+        "correlation"
+      ],
+      "type": "object"
+    },
+    "CovariateReview": {
+      "additionalProperties": false,
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Binding"
+        },
+        "id": {
+          "type": "string"
+        },
+        "read_by": {
+          "description": "The individual parameters, derivatives and likelihoods that read it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "read_by",
+        "binding"
+      ],
+      "type": "object"
+    },
+    "DoseQuantityReview": {
+      "additionalProperties": false,
+      "properties": {
+        "equation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "quantity": {
+          "type": "string"
+        },
+        "routes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "source": {
+          "description": "`model_supplied`, `dose_record`, `depot_release` or `lag_spread`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "quantity",
+        "source",
+        "routes"
+      ],
+      "type": "object"
+    },
+    "DraftStatus": {
+      "additionalProperties": false,
+      "description": "What a draft is, apart from whether an edit applied.",
+      "properties": {
+        "compile_error": {
+          "description": "The compiler's own message, never shortened, where it refuses.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "compiles": {
+          "description": "The production compiler accepts the package.",
+          "type": "boolean"
+        },
+        "invalid": {
+          "description": "Declarations the draft has that the compiler refuses.",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "type": "array"
+        },
+        "loadable": {
+          "description": "The package loads against the grammar. Always true of a status that exists: a package\nthat does not load is refused before any status is read.",
+          "type": "boolean"
+        },
+        "missing": {
+          "description": "Declarations the draft names and does not have.",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "type": "array"
+        },
+        "next": {
+          "description": "The repair commands, in order, each once.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "ready": {
+          "description": "The model can be handed to a command that executes it: exactly `compiles`.",
+          "type": "boolean"
+        },
+        "unread": {
+          "description": "Declarations nothing reads. Never an error: a model is built in steps.",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "loadable",
+        "compiles",
+        "ready",
+        "missing",
+        "invalid",
+        "unread",
+        "next"
+      ],
+      "type": "object"
+    },
+    "EffectReview": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "read_by": {
+          "description": "The individual parameters that read the effect.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sd": {
+          "description": "Its square root, for reading against an intended standard deviation.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "variance": {
+          "description": "The number the package stores: a variance.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "read_by"
+      ],
+      "type": "object"
+    },
+    "EndpointReview": {
+      "additionalProperties": false,
+      "properties": {
+        "component": {
+          "type": "string"
+        },
+        "definition": {
+          "description": "What the kind computes, where `explain` holds its definition.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "likelihood": {
+          "type": "string"
+        },
+        "prediction": true,
+        "residual_parameters": {
+          "items": {
+            "$ref": "#/$defs/ResidualReview"
+          },
+          "type": "array"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "component",
+        "prediction",
+        "likelihood",
+        "residual_parameters"
+      ],
+      "type": "object"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "description": "One thing a draft lacks or declares wrongly.",
+      "properties": {
+        "allowed": {
+          "description": "What would be accepted there, where that is a finite list.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "code": {
+          "description": "A stable word for the kind of finding (`no_component`, `undeclared_individual`, `compiler`, ...).",
+          "type": "string"
+        },
+        "found": {
+          "description": "The value found at the path, where there is one."
+        },
+        "message": {
+          "type": "string"
+        },
+        "operation": {
+          "description": "The index of the operation that introduced it, where a list of operations was traced.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "Where: a path in the structural diff's form (`scientific_model.endpoints[id=DV].likelihood.sigma_add`).",
+          "type": "string"
+        },
+        "repair": {
+          "description": "A command that repairs it, with upper-case placeholders for what only the author knows.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "path",
+        "message"
+      ],
+      "type": "object"
+    },
+    "FromPlan": {
+      "description": "A section the compiled plan supplies, or why it is absent.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "state": {
+              "const": "available",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RoutesReview"
+            }
+          },
+          "required": [
+            "state",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The model does not compile, so the plan-derived section cannot be read.",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "state": {
+              "const": "unavailable",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IndividualReview": {
+      "additionalProperties": false,
+      "properties": {
+        "covariates": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "expression": {
+          "description": "The expression as text.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "mapping": {
+          "description": "How the random effect enters, where the expression is exactly one of the named forms\nover one parameter and at most one effect (`none`, `exponential`, `additive`,\n`proportional`); `other` for every other expression. Read from the expression's\nstructure, never from an id.",
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "random_effects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "unit",
+        "expression",
+        "parameters",
+        "random_effects",
+        "covariates",
+        "mapping"
+      ],
+      "type": "object"
+    },
+    "ParameterReview": {
+      "additionalProperties": false,
+      "properties": {
+        "domain": true,
+        "id": {
+          "type": "string"
+        },
+        "read_by": {
+          "description": "The individual parameters and endpoints that read it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "role": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "unit",
+        "domain",
+        "role",
+        "read_by"
+      ],
+      "type": "object"
+    },
+    "ResidualReview": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "scale": {
+          "description": "The scale the likelihood kind reads the parameter on (`sd`, ...), where the kind fixes it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit_role": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "field",
+        "parameter"
+      ],
+      "type": "object"
+    },
+    "RouteReview": {
+      "additionalProperties": false,
+      "properties": {
+        "details": {
+          "description": "What the compiled route table says of it (the dose shapes it accepts).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "lands_in": {
+          "description": "Where a dose of this route lands.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "route": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "route",
+        "lands_in",
+        "details"
+      ],
+      "type": "object"
+    },
+    "RoutesReview": {
+      "additionalProperties": false,
+      "properties": {
+        "dose_quantities": {
+          "items": {
+            "$ref": "#/$defs/DoseQuantityReview"
+          },
+          "type": "array"
+        },
+        "routes": {
+          "items": {
+            "$ref": "#/$defs/RouteReview"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "routes",
+        "dose_quantities"
+      ],
+      "type": "object"
+    },
+    "SlotReview": {
+      "additionalProperties": false,
+      "properties": {
+        "expression": {
+          "description": "The individual parameter's expression, where it is declared.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "individual": {
+          "type": "string"
+        },
+        "slot": {
+          "description": "The path of the slot within the component.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slot",
+        "individual"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.model-review/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "compilation_notices": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "components": {
+      "items": {
+        "$ref": "#/$defs/ComponentReview"
+      },
+      "type": "array"
+    },
+    "covariates": {
+      "items": {
+        "$ref": "#/$defs/CovariateReview"
+      },
+      "type": "array"
+    },
+    "data": {
+      "description": "What a front end adds from outside the package: the events it was given, the unit\nboundary, a representative evaluation."
+    },
+    "endpoints": {
+      "items": {
+        "$ref": "#/$defs/EndpointReview"
+      },
+      "type": "array"
+    },
+    "individual_parameters": {
+      "items": {
+        "$ref": "#/$defs/IndividualReview"
+      },
+      "type": "array"
+    },
+    "notice": {
+      "type": "string"
+    },
+    "other_declarations": {
+      "description": "The optional sections the model declares beyond those reviewed above, by name: read them\nwith `mantra model show`.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "parameters": {
+      "items": {
+        "$ref": "#/$defs/ParameterReview"
+      },
+      "type": "array"
+    },
+    "random_effects": {
+      "items": {
+        "$ref": "#/$defs/BlockReview"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.model-review/v1alpha1"
+    },
+    "scientific_model": {
+      "type": "string"
+    },
+    "semantic_hash": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "$ref": "#/$defs/DraftStatus"
+    }
+  },
+  "required": [
+    "schema_version",
+    "notice",
+    "scientific_model",
+    "status",
+    "parameters",
+    "individual_parameters",
+    "random_effects",
+    "components",
+    "endpoints",
+    "covariates",
+    "other_declarations",
+    "compilation_notices"
+  ],
+  "title": "MANTRA model intent review",
+  "type": "object"
+}

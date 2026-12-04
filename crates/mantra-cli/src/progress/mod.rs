@@ -43,6 +43,11 @@ impl Frontend for Guarded<'_> {
         self.reporter.warning(message);
     }
 
+    fn note(&self, text: &str) {
+        self.reporter.before_print(false);
+        self.inner.note(text);
+    }
+
     fn environment(&self) -> crate::bundle::BundleEnvironment {
         self.inner.environment()
     }

@@ -48,6 +48,24 @@ pub fn template(name: &str) -> Option<&'static Template> {
     TEMPLATES.iter().find(|t| t.name == name)
 }
 
+/// The model `mantra model new` writes without a template: every list empty, to be built up.
+pub fn empty_document(id: &str) -> serde_json::Value {
+    serde_json::json!({
+        "schema_version": mantra_model::MODEL_PACKAGE_SCHEMA,
+        "scientific_model": {
+            "id": id,
+            "parameters": [],
+            "random_effects": [],
+            "individual_parameters": [],
+            "components": [],
+            "endpoints": []
+        },
+        "data_bindings": [],
+        "capability_requirements": [],
+        "extensions": {}
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

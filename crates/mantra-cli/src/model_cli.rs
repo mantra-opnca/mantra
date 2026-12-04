@@ -6,14 +6,20 @@
 //! structural diff and the compile status. An expression is given as text (`CL * exp(ETA_CL)`)
 //! and parsed against the model's declarations; the package stores the typed graph, never the
 //! text. `docs/model-authoring.md` is the surface.
+//!
+//! Issue #336 added, on the same operations: the draft's `status` in every report and the
+//! `--require compiles` exit contract, `explain`, the macros (`add-structural`, `--sd`,
+//! `--correlation`, `--new-residual`), batches with `--preview` and `--expect-digest`, and the
+//! intent `review`.
 
 use super::{Ctx, Exit};
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Args, Subcommand};
 use mantra_api::authoring::{
-    self, expression_text, model_map, render, templates, DoseSlot, Gate, IdClass, ModelDiff,
-    TransformOperation,
+    self, explain, expression_text, macros, macros::MacroRecord, model_map, render, templates,
+    DoseSlot, DraftStatus, Gate, IdClass, ModelDiff, TransformOperation,
 };
+use mantra_api::bundle;
 use mantra_api::jobs::write_file_atomically;
 use mantra_api::model::{
     DoseValueSource, Endpoint, ModelPackage, ParameterDomain, ParameterRole, StructuralComponent,
@@ -35,6 +41,62 @@ pub struct Target {
     /// Print the report and write nothing.
     #[arg(long)]
     pub dry_run: bool,
+    /// Refuse the edit, write nothing and exit 1 unless its result meets this (issue #336):
+    /// `compiles` requires the result to compile. Without it an edit that applies exits 0
+    /// whether or not the result compiles, and the report's `status.ready` says which.
+    #[arg(long, value_parser = ["compiles"])]
+    pub require: Option<String>,
+    /// Also print the draft's status for a person on stderr: what is missing and what to run
+    /// next. stdout is the report alone either way.
+    #[arg(long)]
+    pub summary: bool,
+    /// Append the edit's operations to this batch file and leave the model as it is (issue
+    /// #336): the edit is checked against the model with the file's operations applied, so a
+    /// batch is built one leaf at a time and committed whole with `apply --op @FILE`.
+    #[arg(long, value_name = "FILE", conflicts_with_all = ["output", "dry_run"])]
+    pub to_batch: Option<PathBuf>,
+    /// Write nothing and add to the report what each operation did to the draft's status,
+    /// the model's listing before and after, and the digest of the bytes a commit would write.
+    #[arg(long)]
+    pub preview: bool,
+    /// Refuse the edit unless the bytes it would write have this digest (a preview's
+    /// `result_digest`): what is committed is what was previewed.
+    #[arg(long, value_name = "SHA256")]
+    pub expect_digest: Option<String>,
+}
+
+impl Target {
+    /// The operations the batch file holds so far.
+    fn batched(&self) -> Result<Vec<TransformOperation>> {
+        match &self.to_batch {
+            Some(path) if path.exists() => parse_operations(&[format!("@{}", path.display())]),
+            _ => Ok(Vec::new()),
+        }
+    }
+
+    /// The package an edit of this target starts from: the model, with the batch file's
+    /// operations applied where the edit goes to a batch.
+    fn source(&self) -> Result<Vec<u8>> {
+        let bytes = read(&self.model)?;
+        let batched = self.batched()?;
+        if batched.is_empty() {
+            return Ok(bytes);
+        }
+        Ok(authoring::apply_operations(&bytes, &batched, Gate::Load)
+            .map_err(|e| {
+                anyhow!(
+                    "the batch `{}` no longer applies to {}: {e}",
+                    self.to_batch.as_deref().unwrap_or(Path::new("")).display(),
+                    self.model.display()
+                )
+            })?
+            .bytes)
+    }
+
+    /// Whether the edit is refused unless its result compiles.
+    fn requires_compiling(&self) -> bool {
+        self.require.as_deref() == Some("compiles")
+    }
 }
 
 const ID_CLASSES: [&str; 8] = [
@@ -97,6 +159,43 @@ pub enum ModelCommand {
     },
     /// Compiles the model and reports the outcome; fails when it does not compile.
     Check { model: PathBuf },
+    /// Reports what a model under construction still lacks (issue #336): whether it loads,
+    /// whether it compiles, every missing declaration with a command that adds it. Exits 0
+    /// either way; `check` is the gate.
+    Status {
+        model: PathBuf,
+        #[arg(long, default_value = "json", value_parser = ["json", "text"])]
+        format: String,
+    },
+    /// Says what a construction of the grammar takes (issue #336): a component kind, a
+    /// likelihood kind, an expression node or a typed operation, with each field's type, its
+    /// finite alternatives, the declaration a slot names, a residual parameter's scale, the
+    /// commands that write it and a minimal example that compiles. Without KIND, the kinds.
+    Explain {
+        #[arg(value_parser = ["component", "likelihood", "expression", "operation"])]
+        topic: String,
+        kind: Option<String>,
+        #[arg(long, default_value = "json", value_parser = ["json", "text"])]
+        format: String,
+    },
+    /// Reviews what a model means before it is fit (issue #336): how each random effect enters,
+    /// every variance with its standard deviation and every covariance with its correlation,
+    /// each slot, route and dose quantity, each residual parameter with the scale its likelihood
+    /// reads it on, and every covariate the model reads. Without `--events` a covariate
+    /// `requires_binding`; with them the events' declarations, the covariate check and the unit
+    /// boundary are read, and `--evaluate` adds the model's predictions on those records at
+    /// zero random effects, counted by record state. An audit aid, not a proof.
+    Review {
+        model: PathBuf,
+        /// A canonical event document to read the model's data against.
+        #[arg(long)]
+        events: Option<PathBuf>,
+        /// With `--events`: evaluate the model on them (random effects at zero, no residual).
+        #[arg(long, requires = "events")]
+        evaluate: bool,
+        #[arg(long, default_value = "json", value_parser = ["json", "text"])]
+        format: String,
+    },
     /// Lists the structural component kinds with the fields each requires and may take.
     Kinds,
     /// Lists the templates `new --template` starts from.
@@ -246,8 +345,13 @@ pub enum ModelCommand {
         effect: String,
         #[arg(long)]
         block: String,
+        /// The effect's variance. Exactly one of `--variance` and `--sd` is given.
         #[arg(long)]
-        variance: f64,
+        variance: Option<f64>,
+        /// The effect's standard deviation (issue #336): squared into the variance the package
+        /// stores, both reported.
+        #[arg(long)]
+        sd: Option<f64>,
     },
     /// Removes a random effect and its row and column; an emptied block goes with it.
     RemoveEffect {
@@ -261,7 +365,109 @@ pub enum ModelCommand {
         target: Target,
         row: String,
         column: String,
+        /// The covariance. Exactly one of VALUE and `--correlation` is given.
+        value: Option<f64>,
+        /// The cell as a correlation (issue #336): written as the covariance it is at the
+        /// variances the model stores now (the correlation times the square root of their
+        /// product), all three reported.
+        #[arg(long, allow_hyphen_values = true)]
+        correlation: Option<f64>,
+    },
+    /// Declares a structural population parameter with its individual parameter and, unless
+    /// `--mapping none`, its random effect (issue #336): one edit that expands to
+    /// `add-parameter`, `add-effect` and `add-individual`, reported as those operations. How the
+    /// effect enters and whether its spread is a variance or a standard deviation are stated,
+    /// never assumed.
+    AddStructural {
+        #[command(flatten)]
+        target: Target,
+        id: String,
         value: f64,
+        #[arg(long)]
+        unit: String,
+        #[arg(long, default_value = "positive")]
+        domain: String,
+        /// The individual parameter's id.
+        #[arg(long)]
+        individual: String,
+        /// `none` (`P_i = P`), `exponential` (`P * exp(eta)`), `additive` (`P + eta`) or
+        /// `proportional` (`P * (1 + eta)`).
+        #[arg(long, value_parser = ["none", "exponential", "additive", "proportional"])]
+        mapping: String,
+        #[arg(long)]
+        effect: Option<String>,
+        #[arg(long)]
+        block: Option<String>,
+        #[arg(long)]
+        variance: Option<f64>,
+        #[arg(long)]
+        sd: Option<f64>,
+    },
+    /// Replaces an endpoint's residual error with one of the built-in normal kinds (issue
+    /// #336), naming its parameters by `--residual FIELD=ID` or declaring them by
+    /// `--new-residual FIELD=ID=VALUE:UNIT[:DOMAIN]`; a parameter no likelihood reads afterwards
+    /// is removed.
+    SetResidualError {
+        #[command(flatten)]
+        target: Target,
+        endpoint: String,
+        #[arg(long)]
+        likelihood: Option<String>,
+        #[arg(long = "residual", value_name = "FIELD=ID")]
+        residuals: Vec<String>,
+        #[arg(long = "new-residual", value_name = "FIELD=ID=VALUE:UNIT[:DOMAIN]")]
+        new_residuals: Vec<String>,
+        #[arg(long)]
+        likelihood_json: Option<String>,
+    },
+    /// Adds a covariate effect to an individual parameter (issue #336; the operation
+    /// `add_covariate_effect`): `power` `(c / reference)^theta`, `linear`
+    /// `1 + theta (c - reference)` or `exponential` `exp(theta (c - reference))`.
+    AddCovariateEffect {
+        #[command(flatten)]
+        target: Target,
+        individual: String,
+        covariate: String,
+        #[arg(long, value_parser = ["power", "linear", "exponential"])]
+        form: String,
+        #[arg(long, allow_hyphen_values = true)]
+        reference: f64,
+        #[arg(long, value_name = "ID=VALUE:UNIT[:DOMAIN]")]
+        coefficient: String,
+    },
+    /// Adds a covariate term to an individual parameter (issue #336; the operation
+    /// `add_covariate_term`): functions of the covariate on a chart, each with a coefficient,
+    /// entering as `--entry` says.
+    AddCovariateTerm {
+        #[command(flatten)]
+        target: Target,
+        individual: String,
+        covariate: String,
+        #[arg(long, value_parser = ["linear", "fractional_polynomial", "restricted_cubic_spline", "treatment_contrasts"])]
+        term: String,
+        /// How the term enters: `multiplicative`, `additive`, or `chart` (a
+        /// `bounded_variability` parameter). Never assumed.
+        #[arg(long, value_parser = ["multiplicative", "additive", "chart"])]
+        entry: String,
+        /// `identity`, `log` or `logit:LOWER,UPPER` (linear and spline terms).
+        #[arg(long)]
+        chart: Option<String>,
+        #[arg(long, allow_hyphen_values = true)]
+        reference: Option<f64>,
+        /// A fractional polynomial's powers.
+        #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
+        powers: Vec<f64>,
+        /// A spline's knots, in chart coordinates.
+        #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
+        knots: Vec<f64>,
+        /// A categorical covariate's levels.
+        #[arg(long, value_delimiter = ',')]
+        levels: Vec<String>,
+        #[arg(long)]
+        reference_level: Option<String>,
+        /// One per coefficient the term carries, in order.
+        #[arg(long = "coefficient", value_name = "ID=VALUE:UNIT[:DOMAIN]")]
+        coefficients: Vec<String>,
     },
     /// Declares an individual parameter from an expression written as text.
     AddIndividual {
@@ -329,6 +535,10 @@ pub enum ModelCommand {
         likelihood: Option<String>,
         #[arg(long = "residual", value_name = "KEY=ID")]
         residuals: Vec<String>,
+        /// Declares a residual parameter and names it in the likelihood in the same edit
+        /// (issue #336).
+        #[arg(long = "new-residual", value_name = "FIELD=ID=VALUE:UNIT[:DOMAIN]")]
+        new_residuals: Vec<String>,
         #[arg(long)]
         likelihood_json: Option<String>,
         #[arg(long)]
@@ -432,6 +642,9 @@ impl ModelCommand {
             Self::New { .. } => "model-new",
             Self::Show { .. } => "model-show",
             Self::Check { .. } => "model-check",
+            Self::Status { .. } => "model-status",
+            Self::Explain { .. } => "model-explain",
+            Self::Review { .. } => "model-review",
             Self::Kinds => "model-kinds",
             Self::Templates => "model-templates",
             Self::Apply { .. } => "model-apply",
@@ -442,6 +655,10 @@ impl ModelCommand {
             Self::AddEffect { .. } => "model-add-effect",
             Self::RemoveEffect { .. } => "model-remove-effect",
             Self::SetCovariance { .. } => "model-set-covariance",
+            Self::AddStructural { .. } => "model-add-structural",
+            Self::SetResidualError { .. } => "model-set-residual-error",
+            Self::AddCovariateEffect { .. } => "model-add-covariate-effect",
+            Self::AddCovariateTerm { .. } => "model-add-covariate-term",
             Self::AddIndividual { .. } => "model-add-individual",
             Self::SetExpression { .. } => "model-set-expression",
             Self::RemoveIndividual { .. } => "model-remove-individual",
@@ -468,7 +685,8 @@ impl ModelCommand {
 pub fn result_kind(command: &str) -> &'static str {
     match command {
         "model show" => "text",
-        "model check" | "model kinds" | "model templates" => "report",
+        "model check" | "model status" | "model explain" | "model review" | "model kinds"
+        | "model templates" => "report",
         // `plot render` writes the image it is given with `--output` and prints its rendering
         // record (issue #87): `--output` is not the report's destination.
         "plot render" => "file",
@@ -489,6 +707,20 @@ struct EditReport {
     compiles: bool,
     compile_error: Option<String>,
     semantic_hash: Option<String>,
+    /// What the result is apart from the edit having applied (issue #336): `ready` is whether
+    /// a command that executes a model can take it.
+    status: DraftStatus,
+    /// The macro `operations` is the expansion of, with what it resolved (issue #336).
+    #[serde(rename = "macro", skip_serializing_if = "Option::is_none")]
+    expanded: Option<MacroRecord>,
+    /// The SHA-256 of the package bytes the edit wrote, or would write (issue #336).
+    result_digest: String,
+    /// The batch file the operations were appended to, with how many it now holds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    batch: Option<Value>,
+    /// Under `--preview`: each operation's effect on the status, and the listing before and after.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    preview: Option<Value>,
 }
 
 fn print<T: serde::Serialize>(ctx: &Ctx<'_>, value: &T) -> Result<()> {
@@ -805,49 +1037,198 @@ fn parse_prediction(text: &str) -> Result<Value> {
 
 /// The fields a component kind requires and may take, from the grammar's schema.
 fn kind_fields() -> Vec<(String, Vec<String>, Vec<String>)> {
-    let schema = serde_json::to_value(schemars::schema_for!(StructuralComponent)).unwrap();
-    let mut out = Vec::new();
-    for variant in schema["oneOf"].as_array().into_iter().flatten() {
-        let Some(kind) = variant["properties"]["kind"]["const"].as_str() else {
-            continue;
-        };
-        let required: Vec<String> = variant["required"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .filter(|f| *f != "kind" && *f != "id")
-            .map(String::from)
-            .collect();
-        let optional: Vec<String> = variant["properties"]
-            .as_object()
-            .into_iter()
-            .flat_map(|p| p.keys())
-            .filter(|f| *f != "kind" && *f != "id" && !required.contains(f))
-            .cloned()
-            .collect();
-        out.push((kind.to_string(), required, optional));
-    }
-    out
+    explain::component_fields(&explain::Grammar::new())
+}
+
+/// What is wrong with `value` as a construction of `topic`, as the lines of a refusal: the
+/// field, what was found, what is allowed and where to read more (issue #336).
+fn diagnosis(topic: explain::Topic, value: &Value, path: &str) -> String {
+    explain::refusal(&explain::Grammar::new().diagnose(topic, value, path))
 }
 
 /// Applies `operations` to the target and prints the report.
 fn edit(ctx: &Ctx<'_>, target: &Target, operations: Vec<TransformOperation>) -> Result<Exit> {
-    let bytes = read(&target.model)?;
-    let out =
-        authoring::apply_operations(&bytes, &operations, Gate::Load).map_err(|e| anyhow!("{e}"))?;
+    edit_expanded(ctx, target, operations, None)
+}
+
+/// Applies a macro's expansion and reports the macro beside its operations.
+fn expand(ctx: &Ctx<'_>, target: &Target, expansion: macros::Expansion) -> Result<Exit> {
+    edit_expanded(ctx, target, expansion.operations, Some(expansion.record))
+}
+
+/// `FIELD=ID=VALUE:UNIT[:DOMAIN]`: a residual parameter an endpoint's edit declares, and the
+/// likelihood field that names it.
+fn parse_new_residual(text: &str) -> Result<(String, authoring::NewParameter)> {
+    let form = "FIELD=ID=VALUE:UNIT[:DOMAIN]";
+    let (field, rest) = text
+        .split_once('=')
+        .ok_or_else(|| anyhow!("`{text}` is not {form}"))?;
+    Ok((field.to_string(), parse_new_parameter(rest, "nonnegative")?))
+}
+
+/// `ID=VALUE:UNIT[:DOMAIN]` as a parameter an operation adds, the domain a word of the grammar.
+fn parse_new_parameter(text: &str, default_domain: &str) -> Result<authoring::NewParameter> {
+    let form = "ID=VALUE:UNIT[:DOMAIN]";
+    let (id, rest) = text
+        .split_once('=')
+        .ok_or_else(|| anyhow!("`{text}` is not {form}"))?;
+    let mut parts = rest.splitn(3, ':');
+    let value = parts
+        .next()
+        .and_then(|v| v.parse::<f64>().ok())
+        .ok_or_else(|| anyhow!("`{text}` is not {form}: VALUE is a number"))?;
+    let unit = parts
+        .next()
+        .filter(|u| !u.is_empty())
+        .ok_or_else(|| anyhow!("`{text}` is not {form}: UNIT is required"))?;
+    Ok(authoring::NewParameter {
+        id: id.to_string(),
+        value,
+        unit: unit.to_string(),
+        domain: parts.next().unwrap_or(default_domain).to_string(),
+    })
+}
+
+/// The likelihood an endpoint edit names: `--likelihood-json` or `{"kind": KIND}`, then each
+/// `FIELD=ID`.
+fn likelihood_value(
+    likelihood: &Option<String>,
+    likelihood_json: &Option<String>,
+    named: &[(String, String)],
+) -> Result<Value> {
+    let mut value: Value = match (likelihood_json, likelihood) {
+        (Some(text), _) => {
+            serde_json::from_str(&text_or_file(text)?).context("--likelihood-json is not JSON")?
+        }
+        (None, Some(kind)) => json!({ "kind": kind }),
+        (None, None) => {
+            bail!("an endpoint names its likelihood: --likelihood KIND or --likelihood-json")
+        }
+    };
+    for (field, id) in named {
+        value[field.as_str()] = json!(id);
+    }
+    Ok(value)
+}
+
+/// Likelihood fields with the parameter id each names.
+type NamedFields = Vec<(String, String)>;
+
+/// `--residual FIELD=ID` entries and `--new-residual` declarations as the fields they name.
+fn residual_fields(
+    residuals: &[String],
+    new_residuals: &[String],
+) -> Result<(NamedFields, Vec<authoring::NewParameter>)> {
+    let mut named = Vec::new();
+    for entry in residuals {
+        let (field, id) = entry
+            .split_once('=')
+            .ok_or_else(|| anyhow!("`{entry}` is not KEY=ID"))?;
+        named.push((field.to_string(), id.to_string()));
+    }
+    let mut declared = Vec::new();
+    for entry in new_residuals {
+        let (field, parameter) = parse_new_residual(entry)?;
+        if named.iter().any(|(f, _)| *f == field) {
+            bail!(
+                "`{field}` is named by `--residual` and declared by `--new-residual`; allowed: \
+                 one of the two for a field"
+            );
+        }
+        named.push((field, parameter.id.clone()));
+        declared.push(parameter);
+    }
+    Ok((named, declared))
+}
+
+fn edit_expanded(
+    ctx: &Ctx<'_>,
+    target: &Target,
+    operations: Vec<TransformOperation>,
+    expanded: Option<MacroRecord>,
+) -> Result<Exit> {
+    let bytes = target.source()?;
+    // Always the load gate: the compile gate would also refuse a source that does not compile
+    // yet, and the edit that completes a draft is the one `--require compiles` is for.
+    let mut out = authoring::apply_operations(&bytes, &operations, Gate::Load).map_err(|e| {
+        let at = e
+            .operation
+            .and_then(|i| serde_json::to_string(&operations[i]).ok())
+            .map(|op| format!("\n  operation {}: {op}", e.operation.unwrap_or(0)))
+            .unwrap_or_default();
+        anyhow!("{e}{at}\nnothing was written")
+    })?;
+    // Which operation left each finding: traced where a list is previewed or does not compile.
+    let steps = if target.preview || (operations.len() > 1 && !out.compiles) {
+        authoring::trace_operations(&bytes, &operations).map_err(|e| anyhow!("{e}"))?
+    } else {
+        Vec::new()
+    };
+    authoring::attribute(&mut out.status, &steps);
+    if target.requires_compiling() && !out.compiles {
+        let status = out.status.for_model(&target.model.display().to_string());
+        let findings: Vec<authoring::Finding> = status.blocking().cloned().collect();
+        bail!(
+            "the edit's result does not compile: {}{}\n`--require compiles` refused the edit and \
+             wrote nothing; without it the edit applies and its report's `status` lists what the \
+             draft lacks",
+            out.compile_error.unwrap_or_default(),
+            authoring::explain::refusal(&findings)
+        );
+    }
+    let result_digest = bundle::compute_sha256(&out.bytes);
+    if let Some(expected) = &target.expect_digest {
+        if !expected.eq_ignore_ascii_case(&result_digest) {
+            bail!(
+                "the edit would write a package with digest {result_digest}, not the expected \
+                 {expected}: the model or the operations changed since the preview; nothing was \
+                 written"
+            );
+        }
+    }
     let destination = target
         .output
         .clone()
         .unwrap_or_else(|| target.model.clone());
-    let output = if target.dry_run {
+    let mut batch = None;
+    let output = if let Some(path) = &target.to_batch {
+        let mut all = target.batched()?;
+        all.extend(operations.iter().cloned());
+        if !target.preview {
+            let mut text = serde_json::to_vec_pretty(&all)?;
+            text.push(b'\n');
+            write_file_atomically(path, &text)
+                .with_context(|| format!("write {}", path.display()))?;
+        }
+        batch = Some(json!({ "path": path.display().to_string(), "operations": all.len() }));
+        None
+    } else if target.dry_run || target.preview {
         None
     } else {
         write_file_atomically(&destination, &out.bytes)
             .with_context(|| format!("write {}", destination.display()))?;
         Some(destination.display().to_string())
     };
+    let preview = if target.preview {
+        let listing = |bytes: &[u8]| -> Result<String> {
+            let package: ModelPackage = serde_json::from_value(
+                authoring::package_document(bytes, Gate::Load).map_err(|e| anyhow!("{e}"))?,
+            )?;
+            Ok(render::render(&package))
+        };
+        Some(json!({
+            "steps": steps,
+            "before": listing(&bytes)?,
+            "after": listing(&out.bytes)?,
+        }))
+    } else {
+        None
+    };
     let document: Value = serde_json::from_slice(&out.bytes)?;
+    let status = out.status.for_model(&destination.display().to_string());
+    if target.summary {
+        ctx.frontend.note(&status.summary());
+    }
     print(
         ctx,
         &EditReport {
@@ -866,9 +1247,195 @@ fn edit(ctx: &Ctx<'_>, target: &Target, operations: Vec<TransformOperation>) -> 
             compiles: out.compiles,
             compile_error: out.compile_error,
             semantic_hash: out.semantic_hash,
+            status,
+            expanded,
+            result_digest,
+            batch,
+            preview,
         },
     )?;
     Ok(Exit::Success)
+}
+
+/// A frontend that keeps a nested command's stdout (issue #336: `model review --evaluate` runs
+/// this binary's own `simulate`), passes its warnings on and prints nothing itself.
+struct Captured<'a> {
+    parent: &'a dyn crate::Frontend,
+    stdout: std::cell::RefCell<String>,
+}
+
+impl crate::Frontend for Captured<'_> {
+    fn stdout(&self, text: &str) {
+        self.stdout.borrow_mut().push_str(text);
+    }
+    fn warning(&self, message: &str) {
+        self.parent.warning(message);
+    }
+    fn environment(&self) -> bundle::BundleEnvironment {
+        self.parent.environment()
+    }
+}
+
+/// What the events say of the model's data (issue #336): each covariate's declaration, the
+/// plan's covariate check, the unit boundary, and, on request, the model's own predictions on
+/// the events' records with every record state counted apart.
+fn review_against_events(
+    ctx: &Ctx<'_>,
+    package: &ModelPackage,
+    review: &mut authoring::review::ModelReview,
+    model: &Path,
+    events: &Path,
+    evaluate: bool,
+) -> Result<()> {
+    use authoring::review::Binding;
+    let bytes = read(events)?;
+    let document = mantra_api::data::load_event_document(&bytes)
+        .map_err(|e| anyhow!("{}: {e}", events.display()))?
+        .document;
+    let declarations = document.declarations();
+    let declared = |id: &str| -> Option<&'static str> {
+        if declarations.covariates.iter().any(|c| c.id == id) {
+            Some("a time-invariant covariate")
+        } else if declarations.series.iter().any(|c| c.id == id) {
+            Some("a series")
+        } else if declarations.measured_covariates.iter().any(|c| c.id == id) {
+            Some("a measured covariate")
+        } else {
+            None
+        }
+    };
+    for covariate in &mut review.covariates {
+        covariate.binding = match declared(&covariate.id) {
+            Some(what) => Binding::Declared {
+                detail: what.to_string(),
+            },
+            None => Binding::Refused {
+                reason: format!(
+                    "{} declares no covariate, series or measured covariate `{}`",
+                    events.display(),
+                    covariate.id
+                ),
+            },
+        };
+    }
+    let raw: Value = serde_json::from_slice(&bytes)?;
+    let mut events_by_kind = std::collections::BTreeMap::<String, usize>::new();
+    for record in raw["records"].as_array().into_iter().flatten() {
+        *events_by_kind
+            .entry(record["kind"].as_str().unwrap_or("unknown").to_string())
+            .or_default() += 1;
+    }
+    let mut data = json!({
+        "events": events.display().to_string(),
+        "events_by_kind": events_by_kind,
+    });
+    match package.compile() {
+        Err(e) => {
+            data["plan"] = json!({ "state": "unavailable", "reason": e.to_string() });
+        }
+        Ok(plan) => {
+            data["covariate_check"] =
+                match mantra_api::engine::covariates::validate_plan_against_declarations(
+                    &plan,
+                    &declarations,
+                ) {
+                    Ok(()) => json!({ "state": "passed" }),
+                    Err(e) => {
+                        // The plan's own check is the authority: where it refuses a covariate the
+                        // events declare, the declaration is not what the model reads.
+                        let message = e.to_string();
+                        for covariate in &mut review.covariates {
+                            if matches!(covariate.binding, Binding::Declared { .. })
+                                && message.contains(&format!("`{}`", covariate.id))
+                            {
+                                covariate.binding = Binding::Refused {
+                                    reason: message.clone(),
+                                };
+                            }
+                        }
+                        json!({ "state": "refused", "reason": message })
+                    }
+                };
+            data["unit_boundary"] =
+                match mantra_api::engine::unit_boundary::validate_events_against_plan(
+                    &plan, &document,
+                ) {
+                    Ok(report) => json!({
+                        "state": "passed",
+                        "verified": report.verified,
+                        "unverified": report.unverified,
+                    }),
+                    Err(e) => json!({ "state": "refused", "reason": e.to_string() }),
+                };
+        }
+    }
+    if evaluate {
+        let nested = Captured {
+            parent: ctx.frontend,
+            stdout: std::cell::RefCell::new(String::new()),
+        };
+        let argv = vec![
+            "mantra".to_string(),
+            "simulate".to_string(),
+            model.display().to_string(),
+            events.display().to_string(),
+        ];
+        data["evaluation"] = match crate::run_args(argv, &nested) {
+            Ok(Exit::Success) => {
+                let records: Vec<Value> = serde_json::from_str(&nested.stdout.borrow())
+                    .context("`mantra simulate` printed no record list")?;
+                // Every state is counted, present or not: a state with no record says so.
+                let mut by_state = std::collections::BTreeMap::<String, usize>::new();
+                for state in ["observed", "censored", "aggregate", "missing", "excluded"] {
+                    by_state.insert(state.to_string(), 0);
+                }
+                let mut low = f64::INFINITY;
+                let mut high = f64::NEG_INFINITY;
+                for record in &records {
+                    *by_state
+                        .entry(
+                            record["record_state"]
+                                .as_str()
+                                .unwrap_or("unknown")
+                                .to_string(),
+                        )
+                        .or_default() += 1;
+                    if let Some(prediction) = record["prediction"].as_f64() {
+                        low = low.min(prediction);
+                        high = high.max(prediction);
+                    }
+                }
+                let first_subject = records.first().map(|r| r["subject"].clone());
+                let sample: Vec<Value> = records
+                    .iter()
+                    .filter(|r| Some(&r["subject"]) == first_subject.as_ref())
+                    .take(6)
+                    .map(|r| {
+                        json!({
+                            "time": r["time"],
+                            "prediction": r["prediction"],
+                            "observation": r["observation"],
+                            "record_state": r["record_state"],
+                        })
+                    })
+                    .collect();
+                json!({
+                    "state": "evaluated",
+                    "what": "population predictions on the events' records: random effects at \
+                             zero, no residual draw",
+                    "records": records.len(),
+                    "records_by_state": by_state,
+                    "prediction_range": if records.is_empty() { Value::Null } else { json!([low, high]) },
+                    "first_subject": first_subject,
+                    "first_records": sample,
+                })
+            }
+            Ok(_) => json!({ "state": "refused", "reason": "`mantra simulate` did not succeed" }),
+            Err(e) => json!({ "state": "refused", "reason": format!("{e:#}") }),
+        };
+    }
+    review.data = Some(data);
+    Ok(())
 }
 
 pub(crate) fn load_package(path: &Path) -> Result<ModelPackage> {
@@ -906,20 +1473,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
                     })?;
                     serde_json::from_str(template.bytes)?
                 }
-                None => json!({
-                    "schema_version": MODEL_PACKAGE_SCHEMA,
-                    "scientific_model": {
-                        "id": id,
-                        "parameters": [],
-                        "random_effects": [],
-                        "individual_parameters": [],
-                        "components": [],
-                        "endpoints": []
-                    },
-                    "data_bindings": [],
-                    "capability_requirements": [],
-                    "extensions": {}
-                }),
+                None => templates::empty_document(&id),
             };
             document["scientific_model"]["id"] = json!(id);
             let package: ModelPackage = serde_json::from_value(document)?;
@@ -942,6 +1496,12 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
                     compiles: compilation.compile_error.is_none(),
                     compile_error: compilation.compile_error,
                     semantic_hash: compilation.semantic_hash,
+                    status: authoring::package_status(&package)
+                        .for_model(&model.display().to_string()),
+                    expanded: None,
+                    result_digest: bundle::compute_sha256(&bytes),
+                    batch: None,
+                    preview: None,
                 },
             )?;
             Ok(Exit::Success)
@@ -997,6 +1557,8 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
                     "compile_error": compilation.compile_error,
                     "semantic_hash": compilation.semantic_hash,
                     "notices": compilation.notices,
+                    "status": authoring::package_status(&package)
+                        .for_model(&model.display().to_string()),
                 }),
             )?;
             Ok(if compiles {
@@ -1004,6 +1566,92 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             } else {
                 Exit::Failure
             })
+        }
+        ModelCommand::Status { model, format } => {
+            let package = load_package(&model)?;
+            let status =
+                authoring::package_status(&package).for_model(&model.display().to_string());
+            if format == "text" {
+                ctx.frontend.stdout(&status.summary());
+            } else {
+                print(
+                    ctx,
+                    &json!({
+                        "model": model.display().to_string(),
+                        "scientific_model": package.scientific_model.id.0,
+                        "status": status,
+                    }),
+                )?;
+            }
+            Ok(Exit::Success)
+        }
+        ModelCommand::Explain {
+            topic,
+            kind,
+            format,
+        } => {
+            let topic = explain::Topic::parse(&topic).expect("clap restricts the topic");
+            let grammar = explain::Grammar::new();
+            match kind {
+                None => {
+                    let listing = explain::listing(&grammar, topic);
+                    if format == "text" {
+                        let mut out = format!("{} kinds:\n", topic.word());
+                        for entry in listing["kinds"].as_array().into_iter().flatten() {
+                            let summary = entry["summary"].as_str().unwrap_or("");
+                            let first = summary.split(". ").next().unwrap_or("");
+                            out.push_str(&format!(
+                                "  {}{}\n",
+                                entry["kind"].as_str().unwrap_or(""),
+                                if first.is_empty() {
+                                    String::new()
+                                } else {
+                                    format!(": {first}")
+                                }
+                            ));
+                        }
+                        ctx.frontend.stdout(out.trim_end());
+                    } else {
+                        print(ctx, &listing)?;
+                    }
+                }
+                Some(kind) => {
+                    let explanation = grammar.explain(topic, &kind).ok_or_else(|| {
+                        anyhow!(
+                            "`{kind}` is no {} kind; allowed: {}",
+                            topic.word(),
+                            grammar.kinds(topic).join(", ")
+                        )
+                    })?;
+                    if format == "text" {
+                        ctx.frontend
+                            .stdout(explain::render(&explanation).trim_end());
+                    } else {
+                        print(ctx, &explanation)?;
+                    }
+                }
+            }
+            Ok(Exit::Success)
+        }
+        ModelCommand::Review {
+            model,
+            events,
+            evaluate,
+            format,
+        } => {
+            let package = load_package(&model)?;
+            let mut review = authoring::review::review(&package);
+            review.status = review.status.for_model(&model.display().to_string());
+            if let Some(events) = &events {
+                review_against_events(ctx, &package, &mut review, &model, events, evaluate)?;
+            }
+            if format == "text" {
+                ctx.frontend
+                    .stdout(authoring::review::render(&review).trim_end());
+            } else {
+                print(ctx, &review)?;
+            }
+            Ok(Exit::Success)
         }
         ModelCommand::Kinds => {
             let kinds: Vec<Value> = kind_fields()
@@ -1178,15 +1826,191 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             effect,
             block,
             variance,
-        } => edit(
-            ctx,
-            &target,
-            vec![TransformOperation::AddRandomEffect {
-                effect,
-                block,
-                variance,
-            }],
-        ),
+            sd,
+        } => {
+            let spread = macros::Spread::of(variance, sd).map_err(|e| anyhow!("{e}"))?;
+            match spread {
+                // A variance is the operation's own argument: the edit as it always was.
+                macros::Spread::Variance(variance) => edit(
+                    ctx,
+                    &target,
+                    vec![TransformOperation::AddRandomEffect {
+                        effect,
+                        block,
+                        variance,
+                    }],
+                ),
+                macros::Spread::Sd(_) => expand(
+                    ctx,
+                    &target,
+                    macros::random_effect(&effect, &block, spread).map_err(|e| anyhow!("{e}"))?,
+                ),
+            }
+        }
+        ModelCommand::AddStructural {
+            target,
+            id,
+            value,
+            unit,
+            domain,
+            individual,
+            mapping,
+            effect,
+            block,
+            variance,
+            sd,
+        } => {
+            let mapping = macros::Mapping::parse(&mapping).expect("clap restricts the mapping");
+            let variability = match (effect, block) {
+                (Some(effect), Some(block)) => Some(macros::Variability {
+                    effect,
+                    block,
+                    spread: macros::Spread::of(variance, sd).map_err(|e| anyhow!("{e}"))?,
+                }),
+                (None, None) => {
+                    if variance.is_some() || sd.is_some() {
+                        bail!(
+                            "`--variance`/`--sd` state a random effect's spread, and no \
+                             `--effect ID --block BLOCK` names one"
+                        );
+                    }
+                    None
+                }
+                _ => {
+                    bail!("a random effect is named by `--effect ID` and `--block BLOCK` together")
+                }
+            };
+            let expansion = macros::structural_parameter(
+                &id,
+                value,
+                &unit,
+                parse_domain(&domain)?,
+                &individual,
+                mapping,
+                variability,
+            )
+            .map_err(|e| anyhow!("{e}"))?;
+            expand(ctx, &target, expansion)
+        }
+        ModelCommand::SetResidualError {
+            target,
+            endpoint,
+            likelihood,
+            residuals,
+            new_residuals,
+            likelihood_json,
+        } => {
+            let (named, new_parameters) = residual_fields(&residuals, &new_residuals)?;
+            let likelihood = likelihood_value(&likelihood, &likelihood_json, &named)?;
+            edit(
+                ctx,
+                &target,
+                vec![TransformOperation::SetResidualError {
+                    endpoint,
+                    likelihood,
+                    new_parameters,
+                }],
+            )
+        }
+        ModelCommand::AddCovariateEffect {
+            target,
+            individual,
+            covariate,
+            form,
+            reference,
+            coefficient,
+        } => {
+            let operation = json!({
+                "kind": "add_covariate_effect",
+                "individual_parameter": individual,
+                "covariate": covariate,
+                "form": form,
+                "reference": reference,
+                "coefficient": parse_new_parameter(&coefficient, "real")?,
+            });
+            edit(ctx, &target, vec![serde_json::from_value(operation)?])
+        }
+        ModelCommand::AddCovariateTerm {
+            target,
+            individual,
+            covariate,
+            term,
+            entry,
+            chart,
+            reference,
+            powers,
+            knots,
+            levels,
+            reference_level,
+            coefficients,
+        } => {
+            let chart_value = |chart: &Option<String>| -> Result<Value> {
+                let text = chart.as_deref().ok_or_else(|| {
+                    anyhow!(
+                        "a `{term}` term states its `--chart` (allowed: identity, log, \
+                         logit:LOWER,UPPER)"
+                    )
+                })?;
+                Ok(match text.split_once(':') {
+                    None if text == "identity" || text == "log" => json!({ "kind": text }),
+                    Some(("logit", bounds)) => {
+                        let bounds: Vec<f64> = bounds
+                            .split(',')
+                            .map(|b| b.trim().parse::<f64>())
+                            .collect::<std::result::Result<_, _>>()
+                            .map_err(|_| anyhow!("`{text}` is not logit:LOWER,UPPER"))?;
+                        let [lower, upper] = bounds[..] else {
+                            bail!("`{text}` is not logit:LOWER,UPPER");
+                        };
+                        json!({ "kind": "logit", "lower": lower, "upper": upper })
+                    }
+                    _ => {
+                        bail!("`{text}` is not a chart (allowed: identity, log, logit:LOWER,UPPER)")
+                    }
+                })
+            };
+            let reference_value = || -> Result<f64> {
+                reference.ok_or_else(|| anyhow!("a `{term}` term states its `--reference` value"))
+            };
+            let term_value = match term.as_str() {
+                "linear" => json!({
+                    "kind": "linear",
+                    "chart": chart_value(&chart)?,
+                    "reference": reference_value()?,
+                }),
+                "fractional_polynomial" => json!({
+                    "kind": "fractional_polynomial",
+                    "powers": powers,
+                    "reference": reference_value()?,
+                }),
+                "restricted_cubic_spline" => json!({
+                    "kind": "restricted_cubic_spline",
+                    "chart": chart_value(&chart)?,
+                    "knots": knots,
+                    "reference": reference_value()?,
+                }),
+                _ => json!({
+                    "kind": "treatment_contrasts",
+                    "levels": levels,
+                    "reference_level": reference_level.ok_or_else(|| {
+                        anyhow!("a `treatment_contrasts` term states its `--reference-level`")
+                    })?,
+                }),
+            };
+            let coefficients: Vec<authoring::NewParameter> = coefficients
+                .iter()
+                .map(|c| parse_new_parameter(c, "real"))
+                .collect::<Result<_>>()?;
+            let operation = json!({
+                "kind": "add_covariate_term",
+                "individual_parameter": individual,
+                "covariate": covariate,
+                "term": term_value,
+                "entry": entry,
+                "coefficients": coefficients,
+            });
+            edit(ctx, &target, vec![serde_json::from_value(operation)?])
+        }
         ModelCommand::RemoveEffect { target, effect } => edit(
             ctx,
             &target,
@@ -1197,18 +2021,35 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             row,
             column,
             value,
-        } => edit(
-            ctx,
-            &target,
-            vec![TransformOperation::SetCovariance { row, column, value }],
-        ),
+            correlation,
+        } => match (value, correlation) {
+            (Some(value), None) => edit(
+                ctx,
+                &target,
+                vec![TransformOperation::SetCovariance { row, column, value }],
+            ),
+            (None, Some(correlation)) => {
+                let document = authoring::package_document(&target.source()?, Gate::Load)
+                    .map_err(|e| anyhow!("{e}"))?;
+                let expansion = macros::correlation(&document, &row, &column, correlation)
+                    .map_err(|e| anyhow!("{e}"))?;
+                expand(ctx, &target, expansion)
+            }
+            (Some(value), Some(correlation)) => bail!(
+                "a covariance `{value}` and `--correlation {correlation}` were both given; a cell \
+                 is stated once (allowed: one of VALUE, --correlation)"
+            ),
+            (None, None) => bail!(
+                "a cell is stated as a covariance VALUE or as `--correlation R`; neither was given"
+            ),
+        },
         ModelCommand::AddIndividual {
             target,
             id,
             unit,
             expression,
         } => {
-            let expression = parse_expression(&expression, &declarations(&read(&target.model)?)?)?;
+            let expression = parse_expression(&expression, &declarations(&target.source()?)?)?;
             edit(
                 ctx,
                 &target,
@@ -1224,7 +2065,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             id,
             expression,
         } => {
-            let expression = parse_expression(&expression, &declarations(&read(&target.model)?)?)?;
+            let expression = parse_expression(&expression, &declarations(&target.source()?)?)?;
             edit(
                 ctx,
                 &target,
@@ -1250,7 +2091,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             json: whole,
             scaffold,
         } => {
-            let bytes = read(&target.model)?;
+            let bytes = target.source()?;
             let mut operations = Vec::new();
             for entry in &scaffold {
                 let (parameter, value, unit, domain) = parse_scaffold(entry)?;
@@ -1328,10 +2169,15 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             let component: StructuralComponent = serde_json::from_value(component.clone())
                 .map_err(|e| {
                     let fields = kind_fields().into_iter().find(|(k, ..)| *k == kind);
+                    let found = diagnosis(
+                        explain::Topic::Component,
+                        &component,
+                        &format!("scientific_model.components[id={id}]"),
+                    );
                     match fields {
                         Some((_, required, optional)) => anyhow!(
                             "component kind `{kind}` is not complete: {e}; it requires {} and may \
-                             take {}",
+                             take {}{found}",
                             required
                                 .iter()
                                 .map(|f| format!("`{f}`"))
@@ -1345,7 +2191,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
                         ),
                         None => anyhow!(
                             "`{kind}` is not a component kind; `mantra model kinds` lists them \
-                             ({e})"
+                             ({e}){found}"
                         ),
                     }
                 })?;
@@ -1359,23 +2205,24 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             prediction,
             likelihood,
             residuals,
+            new_residuals,
             likelihood_json,
             unit,
         } => {
-            let mut likelihood_value: Value = match (&likelihood_json, &likelihood) {
-                (Some(text), _) => serde_json::from_str(&text_or_file(text)?)
-                    .context("--likelihood-json is not JSON")?,
-                (None, Some(kind)) => json!({ "kind": kind }),
-                (None, None) => bail!(
-                    "an endpoint names its likelihood: --likelihood KIND or --likelihood-json"
-                ),
-            };
-            for entry in &residuals {
-                let (key, value) = entry
-                    .split_once('=')
-                    .ok_or_else(|| anyhow!("`{entry}` is not KEY=ID"))?;
-                likelihood_value[key] = json!(value);
-            }
+            let (named, new_parameters) = residual_fields(&residuals, &new_residuals)?;
+            let likelihood_value = likelihood_value(&likelihood, &likelihood_json, &named)?;
+            let mut operations: Vec<TransformOperation> = new_parameters
+                .into_iter()
+                .map(|p| {
+                    Ok(TransformOperation::AddParameter {
+                        id: p.id,
+                        value: p.value,
+                        unit: p.unit,
+                        domain: parse_domain(&p.domain)?,
+                        role: ParameterRole::Residual,
+                    })
+                })
+                .collect::<Result<_>>()?;
             let mut endpoint = json!({
                 "id": id,
                 "component": component,
@@ -1385,13 +2232,18 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             if let Some(unit) = unit {
                 endpoint["unit"] = json!({ "symbol": unit });
             }
-            let endpoint: Endpoint = serde_json::from_value(endpoint)
-                .map_err(|e| anyhow!("the endpoint is not one the grammar accepts: {e}"))?;
-            edit(
-                ctx,
-                &target,
-                vec![TransformOperation::AddEndpoint { endpoint }],
-            )
+            let endpoint: Endpoint = serde_json::from_value(endpoint).map_err(|e| {
+                anyhow!(
+                    "the endpoint is not one the grammar accepts: {e}{}",
+                    diagnosis(
+                        explain::Topic::Likelihood,
+                        &likelihood_value,
+                        &format!("scientific_model.endpoints[id={id}].likelihood"),
+                    )
+                )
+            })?;
+            operations.push(TransformOperation::AddEndpoint { endpoint });
+            edit(ctx, &target, operations)
         }
         ModelCommand::RemoveEndpoint { target, id } => edit(
             ctx,
@@ -1431,7 +2283,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             structural,
             replace_covariate_reads,
         } => {
-            let clock = parse_expression(&clock, &declarations(&read(&target.model)?)?)?;
+            let clock = parse_expression(&clock, &declarations(&target.source()?)?)?;
             let numbers = |text: &str, what: &str| -> Result<Vec<f64>> {
                 text.split(',')
                     .map(|v| {
