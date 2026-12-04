@@ -1,6 +1,6 @@
 # Segmented IOV with inferred breakpoints (issue #293)
 
-Status: **stages 1 and 2 and the engine IMM implemented (issue #293, 2026-12-03); stage 3 evaluated and not qualified (RQ5), awaiting gate G3.**
+Status: **stages 1 and 2 and the engine IMM implemented (issue #293, 2026-12-03). Stage 3 is a research evaluator only: gate G3 (2026-12-03) declined to ship it after RQ5 found its Laplace term over the cut times not qualified.**
 Gate G0 (2026-12-02) froze the grammar of section 2 and the declared `inadmissible_count` rule of
 section 3, and chose to build the sequential IMM as an engine analysis as well as the independent
 comparator (section 10). Gate G1 made the exact occasion closure opt-in for ordinary occasion fits
@@ -355,7 +355,10 @@ and reports, per count:
 - the separated timing modes;
 - whether the mode sits on a record.
 
-There is no fitter: whether one is built is gate G3's question. **RQ5** (`validation/segmented_iov`
+There is no fitter. **Gate G3 (2026-12-03): not shipped.** `--ordered-time` stays a research
+evaluator, unqualified, with no fitter; Stage 1 is the production objective. Where continuous change
+times matter, declare every record a candidate: with dense sampling Stage 1's exact enumeration over
+the record grid approximates the continuous law (below). **RQ5** (`validation/segmented_iov`
 section 7) found the Laplace term in the cut times **not qualified**. Against the exact integral over
 them on a linear-Gaussian fixture, it errs by up to 1.28 nats in a count and 0.34 in a subject's
 mixture, at sparse and dense sampling alike. Three-node adaptive Gauss-Hermite does no better. The

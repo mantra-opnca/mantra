@@ -208,6 +208,39 @@ comparison ranks only fits under one prior (`CheckRule::PopulationPrior`). `mant
 covariance; caller's degrees of freedom; events reuse refused) complete it.
 `validation/population_prior/` is the evidence.
 
+**Segmented IOV with inferred breakpoints** (issue #293, `docs/segmented-iov.md`,
+`validation/segmented_iov`): a random-effect block at `level: inferred_occasion` (`max_breakpoints`, a
+fixed or fitted `count_law`, `location_law: uniform_over_admissible_cut_sets`, `inadmissible_count:
+renormalize|error`, never defaulted) is an occasion effect whose boundaries are unknown. Every
+admissible cut set among a `mantra.segmentation-request/v1alpha1`'s candidate records is marginalized
+exactly as `SegmentedIovMixtureLaplace`: the log-sum-exp of occasion Laplace terms under `ln p_K - ln
+N_K - ln sum_A p`. It is never `LaplaceContinuous`. The pieces:
+
+- **Evaluation.** `mantra-engine`'s `segmentation.rs` enumerates the cut sets and gives the prior;
+  `mantra-information`'s `segmented_mixture_closure.rs` evaluates the objective, its occasion terms
+  through the exact log-determinant closure (`occasion_exact_closure.rs`; `--occasion-logdet exact`
+  opt-in for ordinary occasion fits), and `segmentation_report.rs` reports it (`mantra
+  inspect-segmentation`).
+- **Fitting.** `mantra-fit`'s `segmented_fit.rs` fits by an exact-Hessian trust region (`mantra fit
+  --segmentation-request`). A fitted count law that reaches a face of its simplex refits on that face
+  by its KKT condition (`segmented_count_face.rs`).
+- **Uncertainty and diagnostics.** The uncertainty is the observed Hessian's inverse. A collapsing
+  variance is named by the objective's empirical score information in chart units, since the
+  objective has no expected information.
+- **The comparator.** `SegmentedIovProfileMap` selects each subject's segmentation; its uncertainty is
+  refused.
+- **Simulation** (`mantra simulate --segmentation-request`) draws each subject's segmentation from
+  its prior.
+- **The sequential IMM** (`mantra imm`, `mantra-engine`'s `imm.rs`, Bayard and Jelliffe) filters each
+  subject over an NPAG stage's support named by digest. Each interval is restarted from the mixed
+  amounts as a literal `initial_state` at a `StateStart` and scored by the plan's own observation
+  term. It is exact with one point (the restart reproduces the uninterrupted likelihood), and checked
+  against `validation/scripts/imm_reference.py`.
+- **Stage 3** (continuous cut times, `--ordered-time`, `ordered_time.rs`: each count desugared into a
+  single-level model whose occasion effect switches by a `select` on the time clock at
+  order-statistic cut times) is a research evaluator only. Gate G3 declined it: its Laplace term over
+  the cut times errs by up to 1.28 nats against the exact integral (RQ5).
+
 A **held interior covariance cell** (issue #209, `docs/model-ir.md` "Held parameters",
 `mantra_model::held::HeldTarget::CovarianceCell`) holds one `Cov(a, b)` at its declared number while both
 variances are fit: a slice of the covariance cone, not an index exclusion, so its chart
