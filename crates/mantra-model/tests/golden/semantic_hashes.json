@@ -520,6 +520,8 @@
   "validation/segmented_iov/fixtures/linear_level.model.json": "4d1d6fcf42beef4740262c23faf780c62ed55b19c5e3865b5a61f29588b47e45",
   "validation/segmented_iov/fixtures/linear_slope.model.json": "b69f9c9392fba99666a3e9e1d08cc7a3b9d08a2151bd12d7338d83d73ceab429",
   "validation/segmented_iov/fixtures/michaelis_menten.model.json": "7ef4d4b910cecf8532ead4af41e1d671145d269f5d1d3a7788bb8a953883d6a6",
+  "validation/sindy_effect_functions/fixtures/covariate.teacher.model.json": "949a2b4c768d638b24a0d67781a24c0145f8b3f50b48ebd154a89c7cdf640ef9",
+  "validation/sindy_effect_functions/fixtures/dosing.teacher.model.json": "5f78f50c8af41b56cb6db62eaa703a8e299316a097e2b3bb239c9e731b83d5ce",
   "validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.model.json": "147db681d496bec0f5aa81a2a3d72650b82adac3624fb96844a40a064afb2c25",
   "validation/surfaces/fixtures/simple.model.json": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
   "validation/tbs_likelihoods/fixtures/one_compartment_tbs_box_cox.model.json": "1a3f6ccc1f4c434dd85af1b573faed493a039e86d9dceb7e0b2ef1cface510af",
