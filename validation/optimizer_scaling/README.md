@@ -151,8 +151,9 @@ The dimension that grows for `SegmentedIovMixtureLaplace` is not the chart but t
 segmentations each subject sums: every admissible cut set among the candidates, up to `Kmax`
 cuts. On the 300-subject cohort of `validation/large_scale/README.md` section 4b, one exact closure
 (value, gradient and Hessian) is timed at every thread for `Kmax` from 1 to 3. The candidates are
-the doses, then every record. The time per segmentation stays of one order while the count grows
-about a hundredfold: the cost is linear in the number of segmentations, which is what the request's
+the doses, then every record. The count grows 61-fold, from 1200 to 73 500, and the time per segmentation rises
+less than threefold, from 0.026 to 0.071 ms: a segmentation with more cuts has a wider latent
+vector. The cost is otherwise linear in the number of segmentations, which is what the request's
 `max_configurations` cap bounds.
 
 <!-- segmented-iov-cost:start -->
