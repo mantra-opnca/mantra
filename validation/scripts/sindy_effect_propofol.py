@@ -46,7 +46,7 @@ CACHE = ROOT / "target" / "sindy_effect_propofol"
 WT_REF, AGE_REF = 70.0, 35.0
 SETTINGS = {
     "smoke": {"subjects": 60, "folds": 2, "resamples": 10, "threads": 8, "iterations": 150},
-    "full": {"subjects": 400, "folds": 3, "resamples": 30, "threads": 8, "iterations": 600},
+    "full": {"subjects": 1033, "folds": 3, "resamples": 30, "threads": 8, "iterations": 600},
 }
 
 LIBRARY = [library_input("WT", WT_REF, 20.0, standard_terms([0.1, 1.0])),
@@ -159,8 +159,10 @@ def sized(name, exponent, eta=None):
 
 
 def base_model():
-    """Three compartments, effects on clearance and the central volume, a combined error. Starts
-    near the Eleveld adult values (L/min, L)."""
+    """Three compartments, a random effect on clearance alone, a combined error. Starts near the
+    Eleveld adult values (L/min, L). A second effect on the central volume was tried: two of
+    sixty subjects' conditional Hessians went nearly singular against the prior and every fit's
+    trust region collapsed short of a stationary point, so the example keeps one."""
     return {"schema_version": "mantra.model-package/v1alpha5", "scientific_model": {
         "id": "propofol-three-compartment",
         "parameters": [parameter("CL", 1.8, "L/min"), parameter("V1", 6.0, "L"),
@@ -168,14 +170,13 @@ def base_model():
                        parameter("Q3", 1.0, "L/min"), parameter("V3", 270.0, "L"),
                        parameter("SIGMA_ADD", 0.05, "mg/L", "residual"),
                        parameter("SIGMA_PROP", 0.2, "1", "residual")],
-        "random_effects": [{"id": "IIV", "effects": ["ETA_CL", "ETA_V1"],
-                            "covariance": [[0.1, 0.0], [0.0, 0.3]]}],
+        "random_effects": [{"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.1]]}],
         "individual_parameters": [
             individual("EFF_i", "1", {"op": "constant", "value": 1.0}),
             individual("CL_i", "L/min", {"op": "multiply", "args": [
                 fixed("CL"), {"op": "individual", "id": "EFF_i"},
                 {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}}]}),
-            individual("V1_i", "L", sized("V1", 1.0, "ETA_V1")),
+            individual("V1_i", "L", sized("V1", 1.0)),
             individual("Q2_i", "L/min", sized("Q2", 0.75)), individual("V2_i", "L", sized("V2", 1.0)),
             individual("Q3_i", "L/min", sized("Q3", 0.75)), individual("V3_i", "L", sized("V3", 1.0))],
         "components": [{"kind": "mammillary_linear", "id": "PK",

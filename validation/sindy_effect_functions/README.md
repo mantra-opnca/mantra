@@ -339,8 +339,9 @@ Not run (`just on-demand sindy-effect-srnet`).
 
 The data of Eleveld et al. as redistributed by Wahlquist et al., fetched at a pinned commit and
 digest and never committed. A three-compartment model with fixed allometric sizes on the volumes
-(exponent 1) and inter-compartmental clearances (0.75); the one learned slot is clearance, its
-teacher a restricted cubic spline of weight and of age. The proposal is refitted beside the null,
+(exponent 1) and inter-compartmental clearances (0.75) and a random effect on clearance alone
+(with a second on the central volume, two subjects' Laplace terms went nearly singular and no fit
+reached a stationary point); the one learned slot is clearance, its teacher a restricted cubic spline of weight and of age. The proposal is refitted beside the null,
 an allometric power, and the product of the paper's Eq. 10 expressions for `k10` and `V1` with
 its coefficients re-estimated. This is one slot with random effects, where the paper learns six
 parameter maps with none: a comparison of functional form on clearance, not a reproduction.
