@@ -2004,6 +2004,12 @@
    "recipe": "segmented-iov-full",
    "working_tree_dirty": false
   },
+  "validation/segmented_iov/reports/ordered_time.json": {
+   "finished": "2026-12-04T03:51:31Z",
+   "head": "ce3055b7249c8839031c555c0dec02820daa7e1e",
+   "recipe": "segmented-iov-ordered-time",
+   "working_tree_dirty": false
+  },
   "validation/sir/reports/external_oracle.json": {
    "finished": "2026-11-13T14:40:36Z",
    "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",

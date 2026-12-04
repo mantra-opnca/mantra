@@ -1770,6 +1770,13 @@
    ],
    "seconds": 21.3
   },
+  "segmented-iov-ordered-time": {
+   "head": "ce3055b7249c8839031c555c0dec02820daa7e1e",
+   "reports": [
+    "validation/segmented_iov/reports/ordered_time.json"
+   ],
+   "seconds": 389.4
+  },
   "segmented-iov-scaling": {
    "head": "9eff24bceb0354a0d1726bc1ff8d3da66bfec5ae",
    "reports": [
