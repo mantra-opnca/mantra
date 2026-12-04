@@ -157,7 +157,14 @@ vector. The cost is otherwise linear in the number of segmentations, which is wh
 `max_configurations` cap bounds.
 
 <!-- segmented-iov-cost:start -->
-Not yet run at this revision: `just segmented-iov-scaling` writes it.
+| Candidates | Kmax | Segmentations | Closure (s) | Per segmentation (ms) |
+|---|---:|---:|---:|---:|
+| doses | 1 | 1200 | 0.03 | 0.024 |
+| doses | 2 | 2100 | 0.08 | 0.036 |
+| doses | 3 | 2400 | 0.11 | 0.046 |
+| every record | 1 | 4200 | 0.11 | 0.026 |
+| every record | 2 | 24000 | 1.02 | 0.043 |
+| every record | 3 | 73500 | 4.80 | 0.065 |
 <!-- segmented-iov-cost:end -->
 
 ## History

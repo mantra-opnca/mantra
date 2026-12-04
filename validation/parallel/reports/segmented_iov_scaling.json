@@ -1,0 +1,163 @@
+{
+  "closure_sweep": [
+    {
+      "max_abs_difference_from_one_thread": 0.0,
+      "median_s": 0.739866542,
+      "samples_s": [
+        0.741852125,
+        0.739866542,
+        0.730624334
+      ],
+      "threads": 1
+    },
+    {
+      "max_abs_difference_from_one_thread": 0.0,
+      "median_s": 0.382928166,
+      "samples_s": [
+        0.382928166,
+        0.37575375,
+        0.398765459
+      ],
+      "threads": 2
+    },
+    {
+      "max_abs_difference_from_one_thread": 0.0,
+      "median_s": 0.201772292,
+      "samples_s": [
+        0.210850792,
+        0.201772292,
+        0.201146083
+      ],
+      "threads": 4
+    },
+    {
+      "max_abs_difference_from_one_thread": 0.0,
+      "median_s": 0.110951375,
+      "samples_s": [
+        0.116043667,
+        0.110951375,
+        0.108111917
+      ],
+      "threads": 8
+    },
+    {
+      "max_abs_difference_from_one_thread": 0.0,
+      "median_s": 0.081244042,
+      "samples_s": [
+        0.087864958,
+        0.081244042,
+        0.079586042
+      ],
+      "threads": 14
+    }
+  ],
+  "cohort": {
+    "records": 4800,
+    "segmentations": 2100,
+    "subjects": 300,
+    "true_counts": [
+      160,
+      84,
+      56
+    ]
+  },
+  "cost_by_segmentations": [
+    {
+      "candidates": "doses",
+      "closure_s": 0.028612208,
+      "max_breakpoints": 1,
+      "per_segmentation_ms": 0.023843506666666667,
+      "segmentations": 1200
+    },
+    {
+      "candidates": "doses",
+      "closure_s": 0.075167167,
+      "max_breakpoints": 2,
+      "per_segmentation_ms": 0.03579388904761904,
+      "segmentations": 2100
+    },
+    {
+      "candidates": "doses",
+      "closure_s": 0.109563292,
+      "max_breakpoints": 3,
+      "per_segmentation_ms": 0.04565137166666667,
+      "segmentations": 2400
+    },
+    {
+      "candidates": "every_record",
+      "closure_s": 0.107875333,
+      "max_breakpoints": 1,
+      "per_segmentation_ms": 0.025684603095238095,
+      "segmentations": 4200
+    },
+    {
+      "candidates": "every_record",
+      "closure_s": 1.020682666,
+      "max_breakpoints": 2,
+      "per_segmentation_ms": 0.042528444416666665,
+      "segmentations": 24000
+    },
+    {
+      "candidates": "every_record",
+      "closure_s": 4.797838125,
+      "max_breakpoints": 3,
+      "per_segmentation_ms": 0.06527670918367347,
+      "segmentations": 73500
+    }
+  ],
+  "fit_bitwise_identical": true,
+  "fits": [
+    {
+      "converged": true,
+      "estimates": {
+        "CL": 3.939761793429676,
+        "SIGMA_ADD": 0.20205062844755595,
+        "V": 19.99738122695997,
+        "omega2": 0.09887049810576938,
+        "pi2": 0.08381643321837566
+      },
+      "iterations": 10,
+      "objective": 422.9713628475097,
+      "seconds": 7.666053833,
+      "threads": 1
+    },
+    {
+      "converged": true,
+      "estimates": {
+        "CL": 3.939761793429676,
+        "SIGMA_ADD": 0.20205062844755595,
+        "V": 19.99738122695997,
+        "omega2": 0.09887049810576938,
+        "pi2": 0.08381643321837566
+      },
+      "iterations": 10,
+      "objective": 422.9713628475097,
+      "seconds": 0.8623945,
+      "threads": 14
+    }
+  ],
+  "hardware": {
+    "arch": "aarch64",
+    "available_parallelism": 14,
+    "os": "macos",
+    "widest_threads": 14
+  },
+  "head": "9eff24bceb0354a0d1726bc1ff8d3da66bfec5ae",
+  "issue": 293,
+  "objective": "SegmentedIovMixtureLaplace",
+  "objective_at_truth": 423.71428827738856,
+  "schema": "mantra.validation.segmented-iov-scaling/v1",
+  "truth": {
+    "CL": 4.0,
+    "SIGMA_ADD": 0.2,
+    "V": 20.0,
+    "count": [
+      0.5,
+      0.3,
+      0.2
+    ],
+    "omega2": 0.09,
+    "pi2": 0.09
+  },
+  "working_tree_dirty": false
+}

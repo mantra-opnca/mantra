@@ -263,7 +263,17 @@ one-thread result. `just segmented-iov-scaling` (on demand,
 `crates/mantra-fit/examples/segmented_iov_scaling.rs`) writes this section.
 
 <!-- segmented-iov:start -->
-Not yet run at this revision: `just segmented-iov-scaling` writes it.
+| Threads | Median closure (s) | Speed-up | Efficiency | Largest difference from one thread |
+|---:|---:|---:|---:|---:|
+| 1 | 0.740 | 1.00x | 100.0% | 0.0e+00 |
+| 2 | 0.383 | 1.93x | 96.6% | 0.0e+00 |
+| 4 | 0.202 | 3.67x | 91.7% | 0.0e+00 |
+| 8 | 0.111 | 6.67x | 83.4% | 0.0e+00 |
+| 14 | 0.081 | 9.11x | 65.0% | 0.0e+00 |
+
+- **Amdahl fit.** Serial time 0.025 s, parallel fraction 0.9657.
+- **The fit.** 7.7 s on one thread, 0.9 s on 14 (8.89x), 10 iterations; the two results are bitwise identical.
+- **Peak live Rust heap, one thread.** 1.93 MiB for one closure, 3.73 MiB for the fit.
 <!-- segmented-iov:end -->
 
 ## 7. Reproducibility

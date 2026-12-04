@@ -124,7 +124,15 @@ study's start with the count law fixed at the truth's. Its thread scaling is
 `validation/parallel/README.md` section 6b.
 
 <!-- segmented-iov:start -->
-Not yet run at this revision: `just segmented-iov-scaling` writes it.
+300 subjects, 4800 records, 2100 admissible segmentations; true counts K = 0, 1, 2 in 160, 84 and 56 subjects. The fit converged in 10 iterations at objective 422.971, against 423.714 at the truth.
+
+| Parameter | Truth | Estimate | Relative error |
+|---|---:|---:|---:|
+| CL | 4 | 3.94 | -1.5% |
+| V | 20 | 20 | -0.0% |
+| sigma | 0.2 | 0.2021 | +1.0% |
+| omega^2 | 0.09 | 0.09887 | +9.9% |
+| pi^2 | 0.09 | 0.08382 | -6.9% |
 <!-- segmented-iov:end -->
 
 ## 5. Reproducibility

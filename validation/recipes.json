@@ -1763,6 +1763,14 @@
    ],
    "seconds": 2724.5
   },
+  "segmented-iov-scaling": {
+   "head": "9eff24bceb0354a0d1726bc1ff8d3da66bfec5ae",
+   "reports": [
+    "validation/parallel/reports/segmented_iov_scaling.json",
+    "validation/parallel/reports/segmented_iov_scaling_memory.json"
+   ],
+   "seconds": 43.2
+  },
   "segmented-iov-segmented-lme": {
    "head": "f48b350f6886275dac7784e22752bb0feb2fe5da",
    "reports": [

@@ -1,0 +1,19 @@
+{
+  "closure": {
+    "baseline_live_bytes": 1281386,
+    "metric": "rust_global_allocator_live_bytes",
+    "peak_incremental_bytes": 2024150,
+    "peak_live_bytes": 3305536
+  },
+  "fit": {
+    "baseline_live_bytes": 1393289,
+    "metric": "rust_global_allocator_live_bytes",
+    "peak_incremental_bytes": 3910521,
+    "peak_live_bytes": 5303810
+  },
+  "head": "9eff24bceb0354a0d1726bc1ff8d3da66bfec5ae",
+  "issue": 293,
+  "schema": "mantra.validation.segmented-iov-scaling-memory/v1",
+  "threads": 1,
+  "working_tree_dirty": false
+}
