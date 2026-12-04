@@ -5,7 +5,7 @@
 //! A proposal is evidence about a function. It is not a model: `lower` makes one, by recorded
 //! authoring operations.
 
-use crate::library::{CompiledLibrary, Design};
+use crate::library::{CompiledLibrary, Design, TypedReference};
 use crate::request::ProposalRequest;
 use crate::samples::{
     canonical_digest, ConstantTreatment, EffectSamples, InputDeclaration, InputKind,
@@ -45,6 +45,8 @@ pub struct RowAccounting {
     /// Rows that take no part, by reason.
     pub excluded: BTreeMap<String, usize>,
     pub units: usize,
+    /// Units the samples carry no row for, their evaluation having failed.
+    pub failed_units: usize,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub confirmation_units: Option<Vec<String>>,
 }
@@ -60,6 +62,10 @@ pub struct TermReport {
     /// The earlier term whose column this one repeats over the fitted rows. Such a term is not
     /// searched: the two cannot be told apart by these samples.
     pub duplicate_of: Option<String>,
+    /// The sampled contexts whose inputs lie outside the term's domain. The regression leaves
+    /// them out; a slot holding the term would have no value there, so a proposal with such a
+    /// term is not lowered.
+    pub undefined_rows: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -280,21 +286,26 @@ fn fixed(id: &str) -> Expression {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 /// The slot's expression for a support: the chart's inverse of the constant plus each
-/// coefficient times its term.
-fn slot_expression(
+/// coefficient times its term. `shape` names the parameter that replaces a saturating factor's
+/// literal `kappa`.
+pub fn slot_expression(
     library: &CompiledLibrary,
-    samples: &EffectSamples,
+    inputs: &[InputDeclaration],
+    chart: TargetChart,
     support: &[usize],
     constant_parameter: Option<&str>,
     coefficient_parameters: &[String],
+    shape: &dyn Fn(&crate::library::Factor) -> Option<String>,
+    typed: &dyn Fn(usize) -> Option<TypedReference>,
 ) -> Result<Expression> {
     let mut args: Vec<Expression> = constant_parameter.map(fixed).into_iter().collect();
     for (&term, parameter) in support.iter().zip(coefficient_parameters) {
         args.push(Expression::Multiply {
             args: vec![
                 fixed(parameter),
-                library.expression(term, &samples.inputs, None)?,
+                library.expression(term, inputs, shape, typed)?,
             ],
         });
     }
@@ -303,7 +314,7 @@ fn slot_expression(
         1 => args.pop().expect("one argument"),
         _ => Expression::Add { args },
     };
-    Ok(match samples.target.chart {
+    Ok(match chart {
         TargetChart::Identity => predictor,
         TargetChart::Log => Expression::Exp {
             arg: Box::new(predictor),
@@ -333,17 +344,34 @@ fn slot_expression(
     })
 }
 
+/// The parameters that carry the reference and scale of input `index`, where the input is a
+/// quantity with a unit the model types: a state-derived driver. A covariate keeps the literal
+/// the covariate terms of the grammar already write.
+pub fn typed_reference(
+    inputs: &[InputDeclaration],
+    prefix: &str,
+    index: usize,
+) -> Option<TypedReference> {
+    let input = &inputs[index];
+    (matches!(input.provenance, InputProvenance::PreEventState { .. }) && input.unit != "1").then(
+        || TypedReference {
+            reference: format!("{prefix}_REF_{}", input.id),
+            scale: format!("{prefix}_SCALE_{}", input.id),
+        },
+    )
+}
+
 /// What a printed expression's bare names resolve against: the lowered parameters and the
 /// inputs' leaves.
-fn declarations(samples: &EffectSamples, parameters: &[String]) -> Declarations {
+pub fn declarations(inputs: &[InputDeclaration], parameters: &[String]) -> Declarations {
     let mut out = Declarations {
         parameters: parameters.iter().cloned().collect(),
         ..Declarations::default()
     };
-    for input in &samples.inputs {
+    for input in inputs {
         match &input.provenance {
             InputProvenance::BaselineCovariate { covariate }
-            | InputProvenance::SeriesCovariate { covariate } => {
+            | InputProvenance::SeriesCovariate { covariate, .. } => {
                 out.covariates.insert(covariate.clone());
             }
             InputProvenance::PreEventState {
@@ -381,7 +409,7 @@ pub fn propose(
 ) -> Result<EffectProposal> {
     samples.validate()?;
     request.validate(samples)?;
-    let mut library = CompiledLibrary::build(samples, request)?;
+    let mut library = CompiledLibrary::build(&samples.inputs, request)?;
     let discovery = request
         .split
         .as_ref()
@@ -617,14 +645,22 @@ pub fn propose(
             .collect();
         let expression = slot_expression(
             &library,
-            samples,
+            &samples.inputs,
+            samples.target.chart,
             &support,
             constant_parameter.as_deref(),
             &parameters,
+            &|_| None,
+            &|input| typed_reference(&samples.inputs, prefix, input),
         );
         let mut declared = parameters.clone();
         declared.extend(constant_parameter.clone());
-        let names = declarations(samples, &declared);
+        for input in 0..samples.inputs.len() {
+            if let Some(typed) = typed_reference(&samples.inputs, prefix, input) {
+                declared.extend([typed.reference, typed.scale]);
+            }
+        }
+        let names = declarations(&samples.inputs, &declared);
         let (expression, expression_text, lowering_refusal) = match expression {
             Ok(e) => {
                 let text = expression_text::print(&e, &names);
@@ -702,6 +738,7 @@ pub fn propose(
             evaluated: design.evaluation.len(),
             excluded: design.excluded.clone(),
             units: design.units.len(),
+            failed_units: samples.failed_units.len(),
             confirmation_units: discovery.as_ref().map(|d| {
                 samples
                     .rows
@@ -731,6 +768,7 @@ pub fn propose(
                 scale: scale[k],
                 duplicate_of: (design.duplicate_of[k] != k)
                     .then(|| library.terms[design.duplicate_of[k]].label.clone()),
+                undefined_rows: design.undefined_rows[k],
             })
             .collect(),
         solvers: solver_reports,

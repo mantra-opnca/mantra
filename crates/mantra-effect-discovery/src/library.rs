@@ -91,15 +91,19 @@ fn invalid(message: String) -> MantraError {
 }
 
 impl CompiledLibrary {
-    /// The request's library resolved against the samples' inputs.
-    pub fn build(samples: &EffectSamples, request: &ProposalRequest) -> Result<Self> {
+    /// The request's library resolved against the samples' declared inputs.
+    pub fn build(inputs: &[InputDeclaration], request: &ProposalRequest) -> Result<Self> {
         let mut terms = Vec::new();
         for entry in &request.library.inputs {
-            let input = samples
-                .inputs
+            let input = inputs
                 .iter()
                 .position(|i| i.id == entry.input)
-                .expect("validated");
+                .ok_or_else(|| {
+                    invalid(format!(
+                        "the library names input {:?}, which is not declared",
+                        entry.input
+                    ))
+                })?;
             let reference = entry.reference.unwrap_or(1.0);
             let scale = entry.scale.unwrap_or(1.0);
             for spec in &entry.terms {
@@ -130,7 +134,7 @@ impl CompiledLibrary {
                     }
                     TermSpec::Contrasts => {
                         let crate::samples::InputKind::Categorical { levels } =
-                            &samples.inputs[input].domain
+                            &inputs[input].domain
                         else {
                             unreachable!("validated")
                         };
@@ -200,6 +204,25 @@ impl CompiledLibrary {
             .collect()
     }
 
+    /// The terms that have no value at a row whose inputs all have one.
+    pub fn undefined_terms(&self, row: &SampleRow) -> Vec<usize> {
+        if row
+            .inputs
+            .iter()
+            .any(|input| matches!(input, InputValue::State { .. }))
+        {
+            return Vec::new();
+        }
+        (0..self.terms.len())
+            .filter(|&k| {
+                self.terms[k]
+                    .factors
+                    .iter()
+                    .any(|factor| factor.value(&row.inputs[factor.input]).is_err())
+            })
+            .collect()
+    }
+
     /// `support` with every interaction the heredity rule does not admit removed.
     pub fn enforce_heredity(&self, support: &mut Vec<usize>) {
         loop {
@@ -227,17 +250,25 @@ impl CompiledLibrary {
     }
 
     /// A term's typed expression over the model's leaves. `shape` names the parameter that
-    /// replaces a saturating term's literal `kappa`, where the refit estimates it.
+    /// replaces a saturating factor's literal `kappa`, where the refit estimates it.
     pub fn expression(
         &self,
         term: usize,
         inputs: &[InputDeclaration],
-        shape: Option<&str>,
+        shape: &dyn Fn(&Factor) -> Option<String>,
+        typed: &dyn Fn(usize) -> Option<TypedReference>,
     ) -> Result<Expression> {
         let factors = self.terms[term]
             .factors
             .iter()
-            .map(|factor| factor_expression(factor, &inputs[factor.input], shape))
+            .map(|factor| {
+                factor_expression(
+                    factor,
+                    &inputs[factor.input],
+                    shape(factor).as_deref(),
+                    typed(factor.input).as_ref(),
+                )
+            })
             .collect::<Result<Vec<_>>>()?;
         Ok(if factors.len() == 1 {
             factors.into_iter().next().expect("one factor")
@@ -255,15 +286,25 @@ fn boxed(e: Expression) -> Box<Expression> {
     Box::new(e)
 }
 
+/// The parameters that carry a typed input's reference and scale. The grammar has no literal
+/// with a unit, so a quantity with one is normalized by a parameter in its unit, which a fit
+/// holds at the declared value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedReference {
+    pub reference: String,
+    pub scale: String,
+}
+
 fn factor_expression(
     factor: &Factor,
     input: &InputDeclaration,
     shape: Option<&str>,
+    typed: Option<&TypedReference>,
 ) -> Result<Expression> {
     let id = |s: &str| SemanticId(s.to_string());
     let leaf = match &input.provenance {
         InputProvenance::BaselineCovariate { covariate }
-        | InputProvenance::SeriesCovariate { covariate } => Expression::Covariate { id: id(covariate) },
+        | InputProvenance::SeriesCovariate { covariate, .. } => Expression::Covariate { id: id(covariate) },
         InputProvenance::PreEventState {
             individual_parameter,
         } => Expression::Individual {
@@ -276,16 +317,26 @@ fn factor_expression(
             )))
         }
     };
+    let reference = || match typed {
+        Some(t) => Expression::Fixed {
+            id: id(&t.reference),
+        },
+        None => constant(factor.reference),
+    };
+    let scale = || match typed {
+        Some(t) => Expression::Fixed { id: id(&t.scale) },
+        None => constant(factor.scale),
+    };
     let x = || Expression::Divide {
         numerator: boxed(leaf.clone()),
-        denominator: boxed(constant(factor.reference)),
+        denominator: boxed(reference()),
     };
     let u = || Expression::Divide {
         numerator: boxed(Expression::Subtract {
             left: boxed(leaf.clone()),
-            right: boxed(constant(factor.reference)),
+            right: boxed(reference()),
         }),
-        denominator: boxed(constant(factor.scale)),
+        denominator: boxed(scale()),
     };
     let less = |e: Expression, c: f64| Expression::Subtract {
         left: boxed(e),
@@ -337,7 +388,7 @@ fn factor_expression(
         }
         Function::Indicator(level) => {
             let (InputProvenance::BaselineCovariate { covariate }
-            | InputProvenance::SeriesCovariate { covariate }) = &input.provenance
+            | InputProvenance::SeriesCovariate { covariate, .. }) = &input.provenance
             else {
                 return Err(invalid(format!(
                     "input {:?} is categorical and not a covariate; a level cannot be lowered",
@@ -379,6 +430,9 @@ pub struct Design {
     pub classes: Vec<usize>,
     /// The first term whose column each term's repeats over the rows (itself where none does).
     pub duplicate_of: Vec<usize>,
+    /// Per term, the sampled contexts (fitted or not, whatever the output's state) whose inputs
+    /// lie outside the term's domain: where a slot holding the term would have no value.
+    pub undefined_rows: Vec<usize>,
 }
 
 /// Two columns at or above this absolute correlation are the same column to rounding. A support
@@ -415,12 +469,16 @@ impl Design {
             excluded: BTreeMap::new(),
             classes: Vec::new(),
             duplicate_of: Vec::new(),
+            undefined_rows: vec![0; library.terms.len()],
         };
         let mut unit_index: BTreeMap<&str, usize> = BTreeMap::new();
         let exclude = |design: &mut Design, reason: String| {
             *design.excluded.entry(reason).or_insert(0) += 1;
         };
         for (index, row) in samples.rows.iter().enumerate() {
+            for term in library.undefined_terms(row) {
+                design.undefined_rows[term] += 1;
+            }
             if let Some((state, _)) = EffectSamples::row_state(row) {
                 exclude(&mut design, state.word().to_string());
                 continue;

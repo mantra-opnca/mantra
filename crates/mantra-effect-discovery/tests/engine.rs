@@ -55,6 +55,7 @@ fn samples_of(inputs: Vec<InputDeclaration>, rows: Vec<SampleRow>) -> EffectSamp
             cross_fitting: None,
         },
         rows,
+        failed_units: Vec::new(),
     }
 }
 
@@ -185,7 +186,7 @@ fn the_unpenalized_fit_the_thresholded_support_and_the_lasso_path_agree_with_the
     }
     let mut req = request(standard_library(), vec![stlsq(), lasso()]);
     req.weights = Weights::Declared;
-    let library = CompiledLibrary::build(&samples, &req).unwrap();
+    let library = CompiledLibrary::build(&samples.inputs, &req).unwrap();
     let design = Design::build(&samples, &library, &req, None).unwrap();
     let active = design.active();
     assert_eq!(active.len(), 6, "no term of this library repeats another");

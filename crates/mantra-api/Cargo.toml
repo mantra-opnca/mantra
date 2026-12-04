@@ -18,6 +18,7 @@ mantra-benchmark = { path = "../mantra-benchmark" }
 mantra-causal-er = { path = "../mantra-causal-er" }
 mantra-postre = { path = "../mantra-postre" }
 mantra-evidence = { path = "../mantra-evidence" }
+mantra-effect-discovery = { path = "../mantra-effect-discovery" }
 mantra-fit = { path = "../mantra-fit" }
 mantra-frem = { path = "../mantra-frem" }
 mantra-geometry = { path = "../mantra-geometry" }

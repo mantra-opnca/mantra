@@ -88,9 +88,12 @@ pub enum InputProvenance {
     BaselineCovariate {
         covariate: String,
     },
-    /// A time-varying covariate, read at the row's event under the model's own imputation rule.
+    /// A time-varying covariate at the row's event. The engine reads it under the model's own
+    /// imputation rule through `read_through`, an individual parameter of the teacher model whose
+    /// expression is exactly `covariate(<covariate>)`; a lowered term reads the covariate itself.
     SeriesCovariate {
         covariate: String,
+        read_through: String,
     },
     /// An event-scoped individual parameter of the teacher model, evaluated from the state before
     /// the event the row belongs to.
@@ -166,6 +169,22 @@ pub enum Output {
     State { state: RowState, reason: String },
 }
 
+/// The side of an event a row was evaluated on: the state before the record is applied, or after.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EventSide {
+    Before,
+    After,
+}
+
+/// A resampling unit the teacher could not be evaluated for at all.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FailedUnit {
+    pub unit: String,
+    pub reason: String,
+}
+
 /// Where a row was evaluated.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -174,8 +193,13 @@ pub enum RowContext {
     SubjectBaseline,
     /// A declared design point, not an observed subject.
     DesignPoint { index: usize },
-    /// An event of a subject: its source record and its time on the events' axis.
-    Event { record: usize, time: f64 },
+    /// An event of a subject: its source record, its time on the events' axis, and the side of
+    /// the record the row was evaluated on.
+    Event {
+        record: usize,
+        time: f64,
+        side: EventSide,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -254,6 +278,9 @@ pub struct EffectSamples {
     pub resampling_unit: String,
     pub teacher: Teacher,
     pub rows: Vec<SampleRow>,
+    /// Units with no row because their evaluation failed; they stay in every count of units.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failed_units: Vec<FailedUnit>,
 }
 
 fn invalid(message: String) -> MantraError {
@@ -344,6 +371,20 @@ impl EffectSamples {
                         "row {index}: the output is not finite; a context with no value is a state"
                     )));
                 }
+            }
+            if self.target.scope == SlotScope::EventScoped
+                && matches!(
+                    row.context,
+                    RowContext::Event {
+                        side: EventSide::After,
+                        ..
+                    }
+                )
+            {
+                return Err(invalid(format!(
+                    "row {index}: circular_evaluation_context: the target {:?} applies to the event it is evaluated at, so an input read after that event is applied would be defined by the value it defines",
+                    self.target.individual_parameter
+                )));
             }
             if row.weight.is_some_and(|w| !(w.is_finite() && w > 0.0)) {
                 return Err(invalid(format!(

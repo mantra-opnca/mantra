@@ -12,14 +12,20 @@
 //! identified.
 
 pub mod library;
+pub mod lower;
 pub mod proposal;
+pub mod refit;
 pub mod request;
+pub mod sample;
 pub mod samples;
 pub mod select;
 pub mod solve;
 
+pub use lower::*;
 pub use proposal::*;
+pub use refit::*;
 pub use request::*;
+pub use sample::*;
 pub use samples::*;
 
 /// What the method is called in every report.

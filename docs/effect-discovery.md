@@ -21,18 +21,23 @@ scope (section 12).
 
 ```sh
 mantra fit teacher.model.json events.json --output teacher-fit.json
+# A cross-fitted teacher: the same model fitted on each fold's training events.
+mantra propose-effect folds events.json --folds 5 --seed 1 --output-dir folds --output folds.json
+mantra fit teacher.model.json folds/fold_0.train.events.json --output folds/fit_0.json   # and 1..4
 mantra propose-effect sample teacher.model.json events.json sample.request.json \
-    --fit teacher-fit.json --output samples.json
+    --fit teacher-fit.json [--fold-fit 0=folds/fit_0.json ...] --output samples.json
 mantra propose-effect propose samples.json proposal.request.json --output proposal.json
-mantra propose-effect lower teacher.model.json proposal.json --proposal 0 \
-    --output proposed.model.json [--operations ops.json]
+mantra propose-effect lower teacher.model.json proposal.json --proposal 0 --shape held \
+    --fit teacher-fit.json --output proposed.model.json \
+    [--operations ops.json] [--held-request held.json]
 mantra propose-effect refit teacher.model.json events.json proposal.json refit.request.json \
-    --fit teacher-fit.json --output refits.json [--models DIR]
+    --fit teacher-fit.json [--fold-fit ...] --output refits.json [--models DIR]
 ```
 
 `sample` is the only step that knows what the target is. `propose` reads typed samples and a
 request and nothing else: no model, no events, no fit. `lower` and `refit` return to the model
-through the authoring operations.
+through the authoring operations. The requests are `mantra.effect-sample-request/v1alpha1`,
+`mantra.effect-proposal-request/v1alpha1` and `mantra.effect-refit-request/v1alpha1`.
 
 ## 1. The question
 
@@ -55,15 +60,18 @@ without enumerating every candidate model, and does what it gains survive the re
 
 A samples document declares:
 
-- **Inputs**, each with its provenance: `baseline_covariate`, `series_covariate` (read at a declared
-  event context under the model's own imputation rule), `pre_event_state` (a named event-scoped
-  individual parameter of the teacher model, evaluated from the state before the event it belongs
-  to), or `prediction`. Each carries its unit and its declared domain.
+- **Inputs**, each with its provenance: `baseline_covariate`; `series_covariate` (read at a
+  declared event context under the model's own imputation rule, through a named individual
+  parameter of the teacher model whose expression is exactly that covariate, so the engine and no
+  second interpolator reads it); `pre_event_state` (a named event-scoped individual parameter of
+  the teacher model, evaluated from the state before the event it belongs to); or `prediction`,
+  which samples may carry and which no adapter produces and no slot expression can read, so a
+  proposal over it is refused at lowering. Each carries its unit and its declared domain.
 - **The target**: the slot the function fills (an individual parameter, by id), its chart
   (`identity`, `log`, `logit {lower, upper}`) and its unit. The output is stored on the chart.
 - **The evaluation contexts**: `subject_baseline` (one row per subject), `design_point` (a declared
-  grid, marked as not observed), or `event` (one row per named event of a subject, with its time
-  and record).
+  grid, marked as not observed), or `event` (one row per record of the named classes of a subject,
+  with its time, its record and the side of the record it was evaluated on).
 - **The resampling unit** of every row (the subject, or a declared group).
 - **The teacher**: its kind, the model and fit digests, the events digest, whether each row's
   output was cross-fitted and from which fold, and the teacher's uncertainty at the row where one
@@ -73,11 +81,17 @@ A row is a value or a named state: `missing_input`, `unavailable_context` (for e
 dose, which has no pre-dose concentration history under the declared driver) or `out_of_bounds`.
 A state is never a number. Rows in a state are counted by reason and take no part in a regression.
 
-**Cross-fitting.** A request for a cross-fitted teacher declares the folds (subjects dealt by
-`mantra_engine::rng::leave_subjects_out_folds`) and the fit settings; the teacher is refitted on
-each training set from the package's start and sampled at the held-out subjects. A training fit
-that fails or does not converge is recorded, and its fold's rows are `unavailable_context` with the
-reason; they stay in the denominators.
+**Cross-fitting.** A request for a cross-fitted teacher declares the folds and the seed; the
+subjects are dealt by `mantra_engine::rng::leave_subjects_out_folds` on a stream keyed by the
+seed and the events' fingerprint. The fold fits are ordinary fits of the same model on each
+fold's training events (`propose-effect folds` writes them), made with whatever optimizer, prior
+and flags the teacher needs, and supplied beside the request: no fit setting hides in it. Each
+subject's rows take the output of the teacher fitted without that subject's fold, and the spread
+of the fold teachers at a row is its `teacher_sd`. A fold fit that was made on other subjects is
+refused. One that is missing or did not converge is recorded, and its fold's rows are
+`unavailable_context` with the reason; they stay in the denominators. A cross-fitted teacher is
+evaluated with every random effect at zero, since its fit has no conditional mode for a subject it
+never saw.
 
 **Not accepted as samples.** Empirical Bayes estimates and per-subject parameter estimates are not
 a teacher: they are shrunken toward the population value, correlated with the observation design
@@ -100,8 +114,9 @@ screen refuses it.
 `CPRE_i = state(central) / V_i`). Both are evaluated by the engine at each dose, from the state
 after every earlier event and before this one, at the subject's conditional mode. The causal order
 is the grammar's own: a proposal is lowered into the same event-scoped slot and reads the same
-pre-event driver. An input declared at the post-application state of the event the target applies
-to is refused as `circular_evaluation_context`, and no adapter can produce such a row.
+pre-event driver. An event-scoped target evaluated on the `after` side of its own event is refused
+as `circular_evaluation_context`, at the sample request and again in any samples document, so a
+hand-made one cannot carry such a row either.
 
 A network cannot be this teacher (a call that reads the state is legal only in `generic_ode`
 dynamics), so the flexible function is a hand-written `tanh` expansion in ordinary expressions.
@@ -204,14 +219,33 @@ units, in which case only discovery units were read and the label is `discovery_
 parse back to the same graph, and a term with no grammar form is refused: there is no lossy
 lowering. The output is a new package, the operations and the diff; the source is never changed.
 
-**Refit.** Each retained proposal is estimated under `LaplaceContinuous` by `rtr`, every other
-parameter started from the teacher fit's estimate by the shared estimate transfer. The surrogate's
-coefficients are a start and nothing more. The report gives, per proposal, the fit (objective,
+- **What the old expression alone read is removed.** A network the old expression called and
+  nothing calls any longer goes with its weights, and so does every population parameter the old
+  expression read that the new model names nowhere. Left declared and unread they would carry no
+  information, and a refit would refuse them.
+- **A typed input's reference is a held parameter.** The grammar has no literal with a unit. A
+  covariate's reference is the literal the grammar's covariate terms already write; a
+  state-derived driver has a unit the model checks, so its reference (and its scale, where a term
+  reads one) is a parameter in that unit, `<prefix>_REF_<input>` and `<prefix>_SCALE_<input>`,
+  which a fit holds at the declared value. `lower --held-request` writes the held-parameter
+  request such a model is fitted under, and `refit` applies it.
+- **A term must have a value wherever the slot is evaluated.** The regression leaves out a row
+  outside a term's domain; the slot is evaluated at every context. Each term's report counts the
+  sampled contexts it has no value at (`undefined_rows`: a logarithm of a pre-dose concentration at
+  a first dose), and a proposal holding such a term is not lowered.
+
+**Refit.** Each retained proposal is lowered into the teacher's model at the teacher fit's
+estimates and estimated under `LaplaceContinuous` by `rtr`, so every other parameter starts where
+the teacher left it. The surrogate's coefficients are a start and nothing more. The report gives, per proposal, the fit (objective,
 convergence, conditional-Hessian audit, Omega, residual parameters, uncertainty), the held-out
 score where folds are declared (each fold's training fit, then the held-out subjects' Laplace
-terms at the transferred estimates), and the same for the comparators the request names: the
-teacher, the null (the slot at its reference value) and declared conventional forms. A refit that
-fails or does not converge is kept, named and counted.
+terms at the training fit's estimates), and the same for the comparators the request names: the
+teacher (not refitted; its held-out score reads its own cross-fitting fold fits where the request's
+folds and seed are theirs, and is unavailable by name otherwise), the null (the slot at its
+reference value) and declared conventional forms, each an expression as text with the parameters
+it adds. A refit that fails or does not converge is kept, named and counted. The report carries
+the natural covariance of the parameters each lowering added, from the refit's own uncertainty
+report, and `--models` writes every entry's package and fit.
 
 **Post-selection semantics.** The same observations chose the expression and estimated it, so an
 interval or a likelihood-ratio statement from an `exploratory` refit is not a confirmatory claim,

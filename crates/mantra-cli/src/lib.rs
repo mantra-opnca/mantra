@@ -15,6 +15,7 @@ mod benchmark_fit_cli;
 mod causal_er_cli;
 pub mod decomposition_cli;
 mod design_mie_be_cli;
+pub mod effect_discovery_cli;
 pub mod figure_cli;
 mod fitted;
 pub mod frem_cli;
@@ -209,6 +210,7 @@ impl Command {
             Command::Model { action } => (action.name(), true),
             Command::Frem { action } => (action.name(), true),
             Command::Postre { action } => (action.name(), true),
+            Command::ProposeEffect { action } => (action.name(), true),
             Command::Prior { action } => (action.name(), true),
             Command::Plot { action } => (action.name(), true),
             Command::Job { action } => (action.name(), true),
@@ -2131,6 +2133,16 @@ enum Command {
     Postre {
         #[command(subcommand)]
         action: postre_cli::PostreCommand,
+    },
+    /// Sparse-library proposals for empirical effect functions (issue #227,
+    /// `docs/effect-discovery.md`; research): sample a fitted teacher's effect function into
+    /// typed rows, propose compact expressions from a declared library by SINDy-style sparse
+    /// symbolic regression, lower a proposal into a model package and refit it under the
+    /// population objective. A proposal is evidence about a function, never a model or a
+    /// population estimate.
+    ProposeEffect {
+        #[command(subcommand)]
+        action: effect_discovery_cli::ProposeEffectCommand,
     },
     /// Population priors (issue #202, `docs/population-priors.md`): check a prior against a
     /// model, simulate what it implies for the data, and make one from an earlier fit. A fit reads
@@ -8185,6 +8197,9 @@ fn run(
         }
         Command::Postre { action } => {
             return postre_cli::run(ctx, action, generic_ode_solver);
+        }
+        Command::ProposeEffect { action } => {
+            return effect_discovery_cli::run(ctx, action, generic_ode_solver);
         }
         Command::CausalEr {
             runtime,

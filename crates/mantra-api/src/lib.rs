@@ -4,6 +4,7 @@ pub use mantra_causal_er as causal_er;
 pub use mantra_data as data;
 pub use mantra_design as design;
 pub use mantra_engine as engine;
+pub use mantra_effect_discovery as effect_discovery;
 pub use mantra_evidence as evidence;
 pub use mantra_exec as exec;
 pub use mantra_explore as explore;
