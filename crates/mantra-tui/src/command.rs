@@ -154,8 +154,8 @@ pub const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "model",
         title: "model",
-        description: "the selected model: its listing or map; or edit it as a draft with any `mantra model` leaf (set-parameter CL --value 5 sets CL's value, its initial estimate), then draft, undo (the last edit), revert, check, save [PATH], reload; new PATH, kinds, templates",
-        argument: Some("[listing|map|draft|LEAF ARGS...|undo|revert|save [PATH]|reload|check|new PATH|kinds|templates|revise|commit [--note T] [--name N]]"),
+        description: "the selected model: its listing or map; or edit it as a draft with any `mantra model` leaf (set-parameter CL --value 5 sets CL's value, its initial estimate), then draft, undo (the last edit), revert, check, status (what the draft lacks), review (what it means), save [PATH], reload; new PATH, kinds, templates, explain TOPIC [KIND]",
+        argument: Some("[listing|map|draft|LEAF ARGS...|undo|revert|save [PATH]|reload|check|status|review|new PATH|kinds|templates|explain TOPIC [KIND]|revise|commit [--note T] [--name N]]"),
         requires_argument: false,
     },
     CommandSpec {

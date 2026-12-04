@@ -345,6 +345,43 @@ fn an_edit_is_the_clis_edit_and_undo_revert_and_dry_run_leave_what_they_should()
     assert!(shown.contains("MODEL OUTPUT"), "{shown}");
     app.run_command("model", "templates").unwrap();
     assert!(!app.model_output.is_empty());
+    // The status, the review and `explain` (issue #336) are the CLI's leaves too: read on the
+    // draft, as text, and never an edit.
+    let said = app.run_command("model", "status").unwrap();
+    assert_eq!(
+        said,
+        "model status: what `mantra model status` says of the draft"
+    );
+    assert_eq!(app.model_output.trim(), "model: compiles");
+    app.run_command("model", "review").unwrap();
+    assert!(
+        app.model_output.contains("An audit aid")
+            && app.model_output.contains("mapping: exponential"),
+        "{}",
+        app.model_output
+    );
+    // The draft's CL is the edited 6, not the file's value: the review read the draft.
+    app.run_command("model", "review --format json").unwrap();
+    let review: serde_json::Value = serde_json::from_str(&app.model_output).unwrap();
+    let cl = review["parameters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == "CL")
+        .unwrap();
+    assert_eq!(cl["value"], 6.0);
+    app.run_command("model", "explain likelihood combined_normal")
+        .unwrap();
+    assert!(
+        app.model_output.contains("scale: sd"),
+        "{}",
+        app.model_output
+    );
+    assert_eq!(
+        app.draft().unwrap().steps.len(),
+        1,
+        "reading is not an edit"
+    );
     app.run_command("model", "draft").unwrap();
     assert_eq!(app.view, MainView::Model(ModelView::Draft));
     app.run_command("model", "diff").unwrap();

@@ -12,7 +12,16 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The `mantra model` leaves that edit nothing and take no draft.
-pub const READING_LEAVES: [&str; 5] = ["new", "show", "check", "kinds", "templates"];
+pub const READING_LEAVES: [&str; 8] = [
+    "new",
+    "show",
+    "check",
+    "kinds",
+    "templates",
+    "explain",
+    "status",
+    "review",
+];
 
 /// What the CLI printed, kept instead of written to a terminal.
 #[derive(Default)]
@@ -199,6 +208,18 @@ impl Draft {
         });
         self.entry = entry;
         Ok((report, true))
+    }
+
+    /// Runs a `mantra model` leaf that edits nothing (`status`, `review`) on the working copy
+    /// of the draft and returns what it printed, the copy's path given as `MODEL`.
+    pub fn read(&self, leaf: &str, rest: &[String]) -> Result<String, String> {
+        let copy = self.working_copy();
+        std::fs::write(&copy, &self.current)
+            .map_err(|e| format!("write {}: {e}", copy.display()))?;
+        let mut argv = vec![leaf.to_string(), copy.display().to_string()];
+        argv.extend(rest.iter().cloned());
+        let place = |text: String| text.replace(&copy.display().to_string(), "MODEL");
+        run_model_leaf(&argv).map(place).map_err(place)
     }
 
     fn reparse(&mut self) -> Result<(), String> {

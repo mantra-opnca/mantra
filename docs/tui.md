@@ -395,6 +395,13 @@ scrollable text in the main column:
   the theme's charset. A model that does not compile has no
   map: the panel and the status line give the projection's refusal and point at the listing.
 
+`model status` and `model review` (issue #336) run the CLI's own leaves on the draft where
+there is one (the file otherwise) and show what they print on the output page, as text unless
+`--format json` is asked for: what the draft still lacks with the commands that add it, and what
+the model means (how each effect enters, each variance with its standard deviation, each residual
+scale, each covariate it reads). `model explain TOPIC [KIND]` prints what a component, likelihood,
+expression node or operation takes. None of them is an edit.
+
 Any other word after `model` is a `mantra model` leaf with the CLI's own arguments, the model
 path left out: `model set-parameter CL --value 5`, `model set-expression CL_i --expression "CL *
 (WT / 70) ^ 0.75 * exp(ETA_CL)"`, `model add-effect …`, `model rename --class parameter Ka KA`,

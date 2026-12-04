@@ -1093,7 +1093,39 @@ impl App {
                     name.map(|n| format!(" as {n}")).unwrap_or_default()
                 ))
             }
-            "kinds" | "templates" => {
+            // The draft's status and intent review (issue #336): the CLI's own leaves, read on
+            // the draft where there is one, as text unless a format is asked for.
+            "status" | "review" => {
+                let path = self.editable_model()?;
+                let mut rest: Vec<String> = words.iter().skip(1).cloned().collect();
+                if !rest.iter().any(|w| w.starts_with("--format")) {
+                    rest.extend(["--format".to_string(), "text".to_string()]);
+                }
+                let on_draft = self.drafts.contains_key(&path);
+                let printed = match self.drafts.get(&path) {
+                    Some(draft) => draft.read(first, &rest),
+                    None => {
+                        let mut argv = vec![first.to_string(), path.display().to_string()];
+                        argv.extend(rest);
+                        crate::draft::run_model_leaf(&argv)
+                    }
+                }
+                .map_err(|e| format!("model {first}: {e}"))?;
+                self.model_output = printed;
+                self.view = MainView::Model(ModelView::Output);
+                self.focus = Focus::Plot;
+                self.model_scroll = (0, 0);
+                Ok(format!(
+                    "model {first}: what `mantra model {first}` says of {}",
+                    if on_draft { "the draft" } else { "the file" }
+                ))
+            }
+            "kinds" | "templates" | "explain" => {
+                let mut words = words.clone();
+                // `explain` reads as text here unless a format is asked for.
+                if first == "explain" && !words.iter().any(|w| w.starts_with("--format")) {
+                    words.extend(["--format".to_string(), "text".to_string()]);
+                }
                 self.model_output = crate::draft::run_model_leaf(&words)
                     .map_err(|e| format!("model {first}: {e}"))?;
                 self.view = MainView::Model(ModelView::Output);
