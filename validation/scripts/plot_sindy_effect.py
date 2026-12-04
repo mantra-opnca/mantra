@@ -107,8 +107,12 @@ def held_out(population, path):
     ax.axvline(0.02, color=style.PINK, lw=0.8, ls=":", label="preregistered margin (0.02)")
     ax.set_yticks(range(len(cells)), [name for name, _ in cells])
     ax.invert_yaxis()
-    ax.set_xlabel("held-out score, proposal less comparator (nats per subject; median and "
-                  "interquartile range)")
+    # The network cells lie orders of magnitude from the rest: linear within the margin's scale.
+    ax.set_xscale("symlog", linthresh=0.05, linscale=1.5)
+    ax.set_xticks([-10, -1, -0.1, -0.02, 0, 0.02, 0.1, 1],
+                  ["-10", "-1", "-0.1", "-0.02", "0", "0.02", "0.1", "1"])
+    ax.set_xlabel("held-out score, proposal less comparator (nats per subject)\n"
+                  "median and interquartile range; axis linear within 0.05, logarithmic beyond")
     ax.grid(axis="x")
     handles, names = ax.get_legend_handles_labels()
     fig.legend(handles, names, loc="lower center", ncol=4, fontsize=8, frameon=False)

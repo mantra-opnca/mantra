@@ -1,0 +1,957 @@
+{
+ "schema_version": "mantra.effect-discovery-series-study/v1",
+ "subjects": 80,
+ "folds": 5,
+ "resamples": 30,
+ "rows": [
+  {
+   "replicate": 0,
+   "status": "completed",
+   "failure": null,
+   "oracle_largest_relative": 1.5133078675838452e-15,
+   "rows": {
+    "total": 240,
+    "usable": 240,
+    "inputs_are_the_declared_series_values": true
+   },
+   "solvers": [
+    {
+     "solver": "stlsq",
+     "selected": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.012863391429580753,
+     "selected_class_support_frequency": 1.0
+    },
+    {
+     "solver": "lasso",
+     "selected": [
+      "RENAL:log"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.008529271657355288,
+     "selected_class_support_frequency": 1.0
+    }
+   ],
+   "entries": [
+    {
+     "name": "proposal_0",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0))",
+     "status": "converged",
+     "failure": null,
+     "objective": -298.4302044697863,
+     "held_out_score": -3.613007959783288
+    },
+    {
+     "name": "proposal_1",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
+     "status": "converged",
+     "failure": null,
+     "objective": -298.5822924542836,
+     "held_out_score": -3.597605238641008
+    },
+    {
+     "name": "teacher",
+     "kind": "teacher",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": -298.7396561499985,
+     "held_out_score": -3.58998435083821
+    },
+    {
+     "name": "null",
+     "kind": "null",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": 168.26878486614228,
+     "held_out_score": 2.287365462314041
+    },
+    {
+     "name": "true_form",
+     "kind": "form",
+     "terms": null,
+     "expression": "exp(T1 * log(covariate(RENAL) / 80))",
+     "status": "converged",
+     "failure": null,
+     "objective": -298.43020419477455,
+     "held_out_score": -3.6130078476229768
+    }
+   ]
+  },
+  {
+   "replicate": 1,
+   "status": "completed",
+   "failure": null,
+   "oracle_largest_relative": 1.200734551145007e-15,
+   "rows": {
+    "total": 240,
+    "usable": 240,
+    "inputs_are_the_declared_series_values": true
+   },
+   "solvers": [
+    {
+     "solver": "stlsq",
+     "selected": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.04848681945012006,
+     "selected_class_support_frequency": 1.0
+    },
+    {
+     "solver": "lasso",
+     "selected": [
+      "RENAL:saturating(0.5)",
+      "RENAL:saturating(2)"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.04844126494927383,
+     "selected_class_support_frequency": 1.0
+    }
+   ],
+   "entries": [
+    {
+     "name": "proposal_0",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
+     "status": "converged",
+     "failure": null,
+     "objective": -374.0252893506501,
+     "held_out_score": -4.512856130847882
+    },
+    {
+     "name": "proposal_1",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:saturating(0.5)",
+      "RENAL:saturating(2)"
+     ],
+     "expression": "exp(XI_1 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666) + XI_2 * (RENAL / 80.0 / (2.0 + RENAL / 80.0) - 0.3333333333333333))",
+     "status": "converged",
+     "failure": null,
+     "objective": -374.2530174859194,
+     "held_out_score": -4.517419604769456
+    },
+    {
+     "name": "proposal_2",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:saturating(0.5)"
+     ],
+     "expression": "exp(XI_1 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
+     "status": "converged",
+     "failure": null,
+     "objective": -373.31126403901214,
+     "held_out_score": -4.512956451384378
+    },
+    {
+     "name": "teacher",
+     "kind": "teacher",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": -374.24557575493594,
+     "held_out_score": -4.496423238860192
+    },
+    {
+     "name": "null",
+     "kind": "null",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": 147.34113463752905,
+     "held_out_score": 1.982403157328886
+    },
+    {
+     "name": "true_form",
+     "kind": "form",
+     "terms": null,
+     "expression": "exp(T1 * log(covariate(RENAL) / 80))",
+     "status": "converged",
+     "failure": null,
+     "objective": -373.1414739422855,
+     "held_out_score": -4.51143126513103
+    }
+   ]
+  },
+  {
+   "replicate": 2,
+   "status": "completed",
+   "failure": null,
+   "oracle_largest_relative": 1.7255074688082118e-15,
+   "rows": {
+    "total": 240,
+    "usable": 240,
+    "inputs_are_the_declared_series_values": true
+   },
+   "solvers": [
+    {
+     "solver": "stlsq",
+     "selected": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.014754077155547685,
+     "selected_class_support_frequency": 1.0
+    },
+    {
+     "solver": "lasso",
+     "selected": [
+      "RENAL:log"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.01088147068556681,
+     "selected_class_support_frequency": 1.0
+    }
+   ],
+   "entries": [
+    {
+     "name": "proposal_0",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0))",
+     "status": "converged",
+     "failure": null,
+     "objective": -386.18815352699323,
+     "held_out_score": -4.65860285222018
+    },
+    {
+     "name": "proposal_1",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
+     "status": "converged",
+     "failure": null,
+     "objective": -386.33846226887874,
+     "held_out_score": -4.65007851207085
+    },
+    {
+     "name": "teacher",
+     "kind": "teacher",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": -386.91773399356634,
+     "held_out_score": -4.537810641123577
+    },
+    {
+     "name": "null",
+     "kind": "null",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": 5.915793408966619,
+     "held_out_score": 0.2918764235692447
+    },
+    {
+     "name": "true_form",
+     "kind": "form",
+     "terms": null,
+     "expression": "exp(T1 * log(covariate(RENAL) / 80))",
+     "status": "converged",
+     "failure": null,
+     "objective": -386.1881535270391,
+     "held_out_score": -4.658602417316568
+    }
+   ]
+  },
+  {
+   "replicate": 3,
+   "status": "completed",
+   "failure": null,
+   "oracle_largest_relative": 1.6951688008897644e-15,
+   "rows": {
+    "total": 240,
+    "usable": 240,
+    "inputs_are_the_declared_series_values": true
+   },
+   "solvers": [
+    {
+     "solver": "stlsq",
+     "selected": [
+      "RENAL:log"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.01502284491162146,
+     "selected_class_support_frequency": 0.8666666666666667
+    },
+    {
+     "solver": "lasso",
+     "selected": [
+      "RENAL:log",
+      "RENAL:power(2)"
+     ],
+     "class_support_recovered": false,
+     "error_vs_truth": 0.031095240008948394,
+     "selected_class_support_frequency": 0.3
+    }
+   ],
+   "entries": [
+    {
+     "name": "proposal_0",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0))",
+     "status": "converged",
+     "failure": null,
+     "objective": -429.8808004839524,
+     "held_out_score": -5.2518112045395435
+    },
+    {
+     "name": "proposal_1",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log",
+      "RENAL:power(2)"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * ((RENAL / 80.0) ^ 2.0 - 1.0))",
+     "status": "converged",
+     "failure": null,
+     "objective": -431.03549626391487,
+     "held_out_score": -5.253614567198113
+    },
+    {
+     "name": "proposal_2",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
+     "status": "converged",
+     "failure": null,
+     "objective": -430.1106929400228,
+     "held_out_score": -5.251344399762095
+    },
+    {
+     "name": "teacher",
+     "kind": "teacher",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": -431.81732682863304,
+     "held_out_score": -5.233027095315331
+    },
+    {
+     "name": "null",
+     "kind": "null",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": 50.26730903354309,
+     "held_out_score": 0.7307418688678694
+    },
+    {
+     "name": "true_form",
+     "kind": "form",
+     "terms": null,
+     "expression": "exp(T1 * log(covariate(RENAL) / 80))",
+     "status": "converged",
+     "failure": null,
+     "objective": -429.8808004840088,
+     "held_out_score": -5.2518107563606735
+    }
+   ]
+  },
+  {
+   "replicate": 4,
+   "status": "completed",
+   "failure": null,
+   "oracle_largest_relative": 1.6278884871785076e-15,
+   "rows": {
+    "total": 240,
+    "usable": 240,
+    "inputs_are_the_declared_series_values": true
+   },
+   "solvers": [
+    {
+     "solver": "stlsq",
+     "selected": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.0652095540871233,
+     "selected_class_support_frequency": 1.0
+    },
+    {
+     "solver": "lasso",
+     "selected": [
+      "RENAL:log",
+      "RENAL:saturating(2)"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.07882849323006727,
+     "selected_class_support_frequency": 1.0
+    }
+   ],
+   "entries": [
+    {
+     "name": "proposal_0",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
+     "status": "converged",
+     "failure": null,
+     "objective": -359.56359730208266,
+     "held_out_score": -4.366118002371243
+    },
+    {
+     "name": "proposal_1",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log",
+      "RENAL:saturating(2)"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (2.0 + RENAL / 80.0) - 0.3333333333333333))",
+     "status": "converged",
+     "failure": null,
+     "objective": -361.48909432833455,
+     "held_out_score": -4.4313004252228225
+    },
+    {
+     "name": "proposal_2",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0))",
+     "status": "converged",
+     "failure": null,
+     "objective": -357.39463815470634,
+     "held_out_score": -4.381222638535407
+    },
+    {
+     "name": "teacher",
+     "kind": "teacher",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": -361.6202591356214,
+     "held_out_score": -4.394578572404889
+    },
+    {
+     "name": "null",
+     "kind": "null",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": 13.947609958682026,
+     "held_out_score": 0.2616753812523523
+    },
+    {
+     "name": "true_form",
+     "kind": "form",
+     "terms": null,
+     "expression": "exp(T1 * log(covariate(RENAL) / 80))",
+     "status": "converged",
+     "failure": null,
+     "objective": -357.39463815787377,
+     "held_out_score": -4.381222684036521
+    }
+   ]
+  },
+  {
+   "replicate": 5,
+   "status": "completed",
+   "failure": null,
+   "oracle_largest_relative": 1.1340448005344757e-15,
+   "rows": {
+    "total": 240,
+    "usable": 240,
+    "inputs_are_the_declared_series_values": true
+   },
+   "solvers": [
+    {
+     "solver": "stlsq",
+     "selected": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.037634117058641336,
+     "selected_class_support_frequency": 1.0
+    },
+    {
+     "solver": "lasso",
+     "selected": [
+      "RENAL:log"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.037100128072845066,
+     "selected_class_support_frequency": 1.0
+    }
+   ],
+   "entries": [
+    {
+     "name": "proposal_0",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0))",
+     "status": "converged",
+     "failure": null,
+     "objective": -355.56138872826585,
+     "held_out_score": -4.375033036367508
+    },
+    {
+     "name": "proposal_1",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
+     "status": "converged",
+     "failure": null,
+     "objective": -355.7214565023918,
+     "held_out_score": -4.359991155935534
+    },
+    {
+     "name": "proposal_2",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log",
+      "RENAL:sqrt",
+      "RENAL:saturating(0.5)",
+      "RENAL:saturating(2)"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (sqrt(RENAL / 80.0) - 1.0) + XI_3 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666) + XI_4 * (RENAL / 80.0 / (2.0 + RENAL / 80.0) - 0.3333333333333333))",
+     "status": "converged",
+     "failure": null,
+     "objective": -357.14364732955386,
+     "held_out_score": -4.362809205599417
+    },
+    {
+     "name": "teacher",
+     "kind": "teacher",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": -356.45737835975103,
+     "held_out_score": -4.354999486284455
+    },
+    {
+     "name": "null",
+     "kind": "null",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": 99.00369972790203,
+     "held_out_score": 1.3866962332283386
+    },
+    {
+     "name": "true_form",
+     "kind": "form",
+     "terms": null,
+     "expression": "exp(T1 * log(covariate(RENAL) / 80))",
+     "status": "converged",
+     "failure": null,
+     "objective": -355.5613887366077,
+     "held_out_score": -4.375033194455929
+    }
+   ]
+  },
+  {
+   "replicate": 6,
+   "status": "completed",
+   "failure": null,
+   "oracle_largest_relative": 1.6987529758986827e-15,
+   "rows": {
+    "total": 240,
+    "usable": 240,
+    "inputs_are_the_declared_series_values": true
+   },
+   "solvers": [
+    {
+     "solver": "stlsq",
+     "selected": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.014840653367154984,
+     "selected_class_support_frequency": 1.0
+    },
+    {
+     "solver": "lasso",
+     "selected": [
+      "RENAL:log"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.0025732107856035525,
+     "selected_class_support_frequency": 1.0
+    }
+   ],
+   "entries": [
+    {
+     "name": "proposal_0",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0))",
+     "status": "converged",
+     "failure": null,
+     "objective": -369.63786984445585,
+     "held_out_score": -4.4162372398245555
+    },
+    {
+     "name": "proposal_1",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
+     "status": "converged",
+     "failure": null,
+     "objective": -369.91000180936607,
+     "held_out_score": -4.396563317143779
+    },
+    {
+     "name": "teacher",
+     "kind": "teacher",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": -371.1942485006708,
+     "held_out_score": -4.407273306177219
+    },
+    {
+     "name": "null",
+     "kind": "null",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": 95.73034607847934,
+     "held_out_score": 1.5949996325883957
+    },
+    {
+     "name": "true_form",
+     "kind": "form",
+     "terms": null,
+     "expression": "exp(T1 * log(covariate(RENAL) / 80))",
+     "status": "converged",
+     "failure": null,
+     "objective": -369.6378695298587,
+     "held_out_score": -4.416237235517232
+    }
+   ]
+  },
+  {
+   "replicate": 7,
+   "status": "completed",
+   "failure": null,
+   "oracle_largest_relative": 1.853413762923776e-15,
+   "rows": {
+    "total": 240,
+    "usable": 240,
+    "inputs_are_the_declared_series_values": true
+   },
+   "solvers": [
+    {
+     "solver": "stlsq",
+     "selected": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.01587532502977438,
+     "selected_class_support_frequency": 1.0
+    },
+    {
+     "solver": "lasso",
+     "selected": [
+      "RENAL:log"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.015778840587367306,
+     "selected_class_support_frequency": 1.0
+    }
+   ],
+   "entries": [
+    {
+     "name": "proposal_0",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0))",
+     "status": "converged",
+     "failure": null,
+     "objective": -402.04790302114674,
+     "held_out_score": -4.849400799124567
+    },
+    {
+     "name": "proposal_1",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
+     "status": "converged",
+     "failure": null,
+     "objective": -402.1714551252179,
+     "held_out_score": -4.8349187260692945
+    },
+    {
+     "name": "teacher",
+     "kind": "teacher",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": -402.28507111498027,
+     "held_out_score": -4.788580671243512
+    },
+    {
+     "name": "null",
+     "kind": "null",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": 10.966923313059356,
+     "held_out_score": 0.36738026971243654
+    },
+    {
+     "name": "true_form",
+     "kind": "form",
+     "terms": null,
+     "expression": "exp(T1 * log(covariate(RENAL) / 80))",
+     "status": "converged",
+     "failure": null,
+     "objective": -402.0479030034203,
+     "held_out_score": -4.849400775998278
+    }
+   ]
+  },
+  {
+   "replicate": 8,
+   "status": "completed",
+   "failure": null,
+   "oracle_largest_relative": 1.7743664498283116e-15,
+   "rows": {
+    "total": 240,
+    "usable": 240,
+    "inputs_are_the_declared_series_values": true
+   },
+   "solvers": [
+    {
+     "solver": "stlsq",
+     "selected": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.004484984067207742,
+     "selected_class_support_frequency": 1.0
+    },
+    {
+     "solver": "lasso",
+     "selected": [
+      "RENAL:log"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.004204265188329394,
+     "selected_class_support_frequency": 1.0
+    }
+   ],
+   "entries": [
+    {
+     "name": "proposal_0",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0))",
+     "status": "converged",
+     "failure": null,
+     "objective": -354.91364664677224,
+     "held_out_score": -4.319169750574258
+    },
+    {
+     "name": "proposal_1",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
+     "status": "converged",
+     "failure": null,
+     "objective": -354.9172663383159,
+     "held_out_score": -4.31470585317796
+    },
+    {
+     "name": "teacher",
+     "kind": "teacher",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": -354.96698395401296,
+     "held_out_score": -4.296427257773556
+    },
+    {
+     "name": "null",
+     "kind": "null",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": 88.48646585849939,
+     "held_out_score": 1.2839562390131
+    },
+    {
+     "name": "true_form",
+     "kind": "form",
+     "terms": null,
+     "expression": "exp(T1 * log(covariate(RENAL) / 80))",
+     "status": "converged",
+     "failure": null,
+     "objective": -354.9136462891974,
+     "held_out_score": -4.319170188602923
+    }
+   ]
+  },
+  {
+   "replicate": 9,
+   "status": "completed",
+   "failure": null,
+   "oracle_largest_relative": 1.1434179961600406e-15,
+   "rows": {
+    "total": 240,
+    "usable": 240,
+    "inputs_are_the_declared_series_values": true
+   },
+   "solvers": [
+    {
+     "solver": "stlsq",
+     "selected": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.056375594522528945,
+     "selected_class_support_frequency": 1.0
+    },
+    {
+     "solver": "lasso",
+     "selected": [
+      "RENAL:log"
+     ],
+     "class_support_recovered": true,
+     "error_vs_truth": 0.055472889783218855,
+     "selected_class_support_frequency": 1.0
+    }
+   ],
+   "entries": [
+    {
+     "name": "proposal_0",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0))",
+     "status": "converged",
+     "failure": null,
+     "objective": -253.89887058693728,
+     "held_out_score": -3.0571379434194186
+    },
+    {
+     "name": "proposal_1",
+     "kind": "proposal",
+     "terms": [
+      "RENAL:log",
+      "RENAL:saturating(0.5)"
+     ],
+     "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
+     "status": "converged",
+     "failure": null,
+     "objective": -253.89890824594048,
+     "held_out_score": -3.0070563956519765
+    },
+    {
+     "name": "teacher",
+     "kind": "teacher",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": -256.04849349788583,
+     "held_out_score": -3.0595659280434844
+    },
+    {
+     "name": "null",
+     "kind": "null",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": 235.99573045005897,
+     "held_out_score": 3.1202793137235054
+    },
+    {
+     "name": "true_form",
+     "kind": "form",
+     "terms": null,
+     "expression": "exp(T1 * log(covariate(RENAL) / 80))",
+     "status": "converged",
+     "failure": null,
+     "objective": -253.89887058681128,
+     "held_out_score": -3.057138166357608
+    }
+   ]
+  }
+ ],
+ "mode": "full",
+ "head": "d9dd928fb7e3531bf14644e6720a5dd51b6025bb",
+ "working_tree_dirty": false
+}

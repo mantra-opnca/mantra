@@ -12,14 +12,46 @@ is the full tier. [`README.smoke.md`](README.smoke.md) is the every-commit slice
 experiment at a size that gates nothing.
 
 <!-- stamp:start -->
+Reports and the revision each was made at:
+
+- `engine`: `d9dd928f`
+- `population`: `d9dd928f`
+- `dosing`: `d9dd928f`
+- `series`: `d9dd928f`
 <!-- stamp:end -->
 
 ## Outcome
 
 <!-- outcome:start -->
+**Decision: `research_only`**
+
+Limits not met: `oracle_coefficient_rel`, `relative_function_error_vs_teacher_met_fraction`, `refit_converged_fraction`, `relative_function_error_vs_truth_after_refit_met_fraction`.
+
+The discrepancy rule was met (a support within 1.5 times the teacher's variance was on the path) in 741 of 743 primary runs with an uncertain teacher; this gates nothing.
+
+Stage C (the alternating method): not triggered (1 of 11 well-specified cells exceed the preregistered held-out gap, and the trigger also requires every limit to be met).
 <!-- outcome:end -->
 
 <!-- gates:start -->
+| Group | Gate | Declared | Value | Verdict | n | Note |
+|:---|---:|---:|---:|---:|---:|---:|
+| engine | `oracle_coefficient_rel` | <= 1e-08 | 3.58e-08 | fail | 1760 | 10 path settings differ from the oracle |
+| engine | `noiseless_planted_class_support_recovered_fraction` | = 1.0 | 1.000 | pass | 330 |  |
+| engine | `units_change_identical_support_fraction` | = 1.0 | 1.000 | pass | 30 |  |
+| engine | `units_change_coefficient_rel` | <= 1e-10 | 3.27e-14 | pass | 30 |  |
+| engine | `thread_invariance` | bitwise at 1, 2 and 8 threads | yes | pass | 3 |  |
+| proposal | `relative_function_error_vs_teacher_met_fraction` | >= 0.9 within 0.1 | 0.016 | fail | 743 |  |
+| proposal | `selected_class_support_bootstrap_frequency_median` | >= 0.6 | 1.000 | pass | 743 |  |
+| proposal | `class_support_jaccard_under_resampling_median` | >= 0.7 | 1.000 | pass | 743 |  |
+| proposal | `null_nonconstant_proposal_rate` | <= 0.1 | 0.075 | pass | 80 |  |
+| proposal | `confident_wrong_equation_rate (truth absent)` | <= 0.1 | 0.000 | pass | 60 |  |
+| refit | `refit_converged_fraction` | >= 0.95 | 0.990 | fail | 9810 | 3 replicates did not complete |
+| refit | `held_out_deficit_vs_true_form_median` | <= 0.02 | 6.94e-09 | pass | 143 |  |
+| refit | `held_out_vs_best_conventional_form_median` | <= 0.02 | -0.001 | pass | 143 |  |
+| refit | `held_out_vs_teacher_median` | <= 0.02 | -0.017 | pass | 143 |  |
+| refit | `relative_function_error_vs_truth_after_refit_met_fraction` | >= 0.8 within 0.2 | 0.385 | fail | 143 |  |
+| refit | `confirmation_split_interval_coverage` | in [0.88, 0.99] | 0.950 | pass | 240 |  |
+| operational | `wall_time_ratio_vs_enumeration` | <= 0.5 | 0.006 | pass | 8177 | enumeration extrapolated from a sample |
 <!-- gates:end -->
 
 The primary arm is the LASSO path under the `teacher_discrepancy` rule, which admits the smallest
@@ -61,6 +93,21 @@ term or none. No full-tier result was seen before that choice.
 ## Figures
 
 <!-- figures:start -->
+![Class-support recovery on analytic functions by teacher noise, for each solver and complexity rule.](assets/recovery.png)
+
+Class-support recovery on analytic functions by teacher noise, for each solver and complexity rule.
+
+![The base cell's first replicate: the truth, the teacher fitted on every subject and the refitted proposal along each input.](assets/functions.png)
+
+The base cell's first replicate: the truth, the teacher fitted on every subject and the refitted proposal along each input.
+
+![Held-out score of the refitted proposal against the true form, the best conventional form and the teacher, by cell (nats per subject; below zero favours the proposal).](assets/held_out.png)
+
+Held-out score of the refitted proposal against the true form, the best conventional form and the teacher, by cell (nats per subject; below zero favours the proposal).
+
+![Bioavailability against the pre-dose concentration: truth, teacher samples and the refitted proposal.](assets/dosing.png)
+
+Bioavailability against the pre-dose concentration: truth, teacher samples and the refitted proposal.
 <!-- figures:end -->
 
 ## 1. The engine on analytic functions
@@ -71,9 +118,74 @@ the truth on the chart over the fitted rows, relative to the truth's standard de
 0.1 chart units where the truth is constant).
 
 <!-- engine:start -->
+| Fixture | Kind | Teacher noise | LASSO: class support recovered | LASSO: error vs truth | Thresholding: recovered | Thresholding: error vs truth | LASSO, one-SE rule: recovered | LASSO, one-SE: error vs truth |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|
+| linear | well_specified | 0.0 | 30/30 | 2.1e-16 | 3/30 | 7.19e-14 |  |  |
+| linear | well_specified | 0.05 | 30/30 | 0.014 | 9/30 | 0.025 | 10/10 | 0.014 |
+| linear | well_specified | 0.15 | 29/30 | 0.059 | 13/30 | 0.076 | 9/10 | 0.073 |
+| power | well_specified | 0.0 | 30/30 | 3.12e-16 | 30/30 | 3.15e-14 |  |  |
+| power | well_specified | 0.05 | 30/30 | 0.031 | 29/30 | 0.034 | 10/10 | 0.036 |
+| power | well_specified | 0.15 | 30/30 | 0.108 | 18/30 | 0.188 | 10/10 | 0.071 |
+| exponential | well_specified | 0.0 | 30/30 | 3.59e-16 | 30/30 | 3.59e-16 |  |  |
+| exponential | well_specified | 0.05 | 30/30 | 0.021 | 30/30 | 0.021 | 9/10 | 0.021 |
+| exponential | well_specified | 0.15 | 29/30 | 0.061 | 28/30 | 0.061 | 8/10 | 0.068 |
+| saturating | well_specified | 0.0 | 30/30 | 2.77e-16 | 30/30 | 2.55e-15 |  |  |
+| saturating | well_specified | 0.05 | 30/30 | 0.057 | 26/30 | 0.066 | 9/10 | 0.052 |
+| saturating | well_specified | 0.15 | 18/30 | 0.234 | 11/30 | 0.335 | 10/10 | 0.148 |
+| power_and_saturating | well_specified | 0.0 | 30/30 | 5.44e-15 | 30/30 | 2.45e-14 |  |  |
+| power_and_saturating | well_specified | 0.05 | 30/30 | 0.043 | 24/30 | 0.048 | 7/10 | 0.047 |
+| power_and_saturating | well_specified | 0.15 | 15/30 | 0.261 | 14/30 | 0.201 | 9/10 | 0.141 |
+| interaction | well_specified | 0.0 | 30/30 | 3.43e-16 | 30/30 | 3.43e-16 |  |  |
+| interaction | well_specified | 0.05 | 30/30 | 0.044 | 30/30 | 0.044 | 9/10 | 0.050 |
+| interaction | well_specified | 0.15 | 2/30 | 0.325 | 4/30 | 0.310 | 9/10 | 0.156 |
+| correlated_inputs | well_specified | 0.0 | 30/30 | 2.63e-16 | 30/30 | 2.63e-16 |  |  |
+| correlated_inputs | well_specified | 0.05 | 30/30 | 0.042 | 30/30 | 0.042 | 10/10 | 0.038 |
+| correlated_inputs | well_specified | 0.15 | 28/30 | 0.096 | 27/30 | 0.101 | 7/10 | 0.082 |
+| boundary | well_specified | 0.0 | 30/30 | 2.92e-16 | 17/30 | 2.79e-12 |  |  |
+| boundary | well_specified | 0.05 | 30/30 | 0.044 | 21/30 | 0.068 | 10/10 | 0.037 |
+| boundary | well_specified | 0.15 | 29/30 | 0.130 | 10/30 | 0.210 | 10/10 | 0.119 |
+| weak | well_specified | 0.0 | 30/30 | 3.01e-16 | 1/30 | 1.000 |  |  |
+| weak | well_specified | 0.05 | 1/30 | 1.006 | 0/30 | 1.006 | 7/10 | 0.281 |
+| weak | well_specified | 0.15 | 0/30 | 1.146 | 0/30 | 1.146 | 0/10 | 1.210 |
+| null | null | 0.0 | 30/30 | 0.000 | 30/30 | 0.000 |  |  |
+| null | null | 0.05 | 30/30 | 0.022 | 30/30 | 0.022 | 9/10 | 0.035 |
+| null | null | 0.15 | 30/30 | 0.116 | 30/30 | 0.116 | 10/10 | 0.126 |
+| states | well_specified | 0.0 | 30/30 | 3.14e-16 | 30/30 | 3.26e-14 |  |  |
+| states | well_specified | 0.05 | 29/30 | 0.046 | 30/30 | 0.057 | 10/10 | 0.054 |
+| states | well_specified | 0.15 | 29/30 | 0.133 | 25/30 | 0.169 | 10/10 | 0.119 |
+| collinear_terms | adversarial | 0.0 | 30/30 | 2.87e-16 | 30/30 | 9.26e-11 |  |  |
+| collinear_terms | adversarial | 0.05 | 30/30 | 0.033 | 30/30 | 0.063 | 9/10 | 0.030 |
+| collinear_terms | adversarial | 0.15 | 30/30 | 0.112 | 27/30 | 0.126 | 10/10 | 0.089 |
+| truth_absent | adversarial | 0.0 | truth absent | 0.201 | truth absent | 0.192 |  |  |
+| truth_absent | adversarial | 0.05 | truth absent | 0.170 | truth absent | 0.167 | truth absent | 0.168 |
+| truth_absent | adversarial | 0.15 | truth absent | 0.183 | truth absent | 0.183 | truth absent | 0.196 |
+| overcomplete | adversarial | 0.0 | 24/30 | 8.69e-15 | 30/30 | 5.03e-14 |  |  |
+| overcomplete | adversarial | 0.05 | 27/30 | 0.051 | 24/30 | 0.052 | 8/10 | 0.057 |
+| overcomplete | adversarial | 0.15 | 14/30 | 0.211 | 6/30 | 0.262 | 6/10 | 0.112 |
+| nonsmooth | adversarial | 0.0 | truth absent | 0.478 | truth absent | 0.443 |  |  |
+| nonsmooth | adversarial | 0.05 | truth absent | 0.480 | truth absent | 0.378 | truth absent | 0.500 |
+| nonsmooth | adversarial | 0.15 | truth absent | 0.550 | truth absent | 0.493 | truth absent | 0.550 |
+| input_error | adversarial | 0.0 | 28/30 | 0.459 | 14/30 | 0.459 |  |  |
+| input_error | adversarial | 0.05 | 0/30 | 0.452 | 0/30 | 0.444 | 9/10 | 0.450 |
+| input_error | adversarial | 0.15 | 17/30 | 0.479 | 4/30 | 0.481 | 8/10 | 0.467 |
 <!-- engine:end -->
 
 <!-- invariance:start -->
+| Quantity | Value |
+|:---|---:|
+| Engine runs (completed / planned) | 1760/1760 |
+| Largest coefficient difference from the oracle (well-conditioned supports) | 3.58e-08 |
+| Largest fitted-value difference from the oracle | 0.068 |
+| Proposals on a support with condition number above 1e4 | 434 |
+| Path settings whose support differs from the oracle's | 10/52308 |
+| Path settings undecided (within rounding of a threshold) | 0 |
+| LASSO path settings the oracle's coordinate descent did not settle on (not compared) | 12728 |
+| Documents identical at 1, 2 and 8 threads | yes |
+| Change of units, lasso: identical support | 30/30 |
+| Change of units, lasso: largest coefficient difference | 3.27e-14 |
+| Change of units, stlsq: identical support | 30/30 |
+| Change of units, stlsq: largest coefficient difference | 0.002 |
+| Change of an input's chart: another library, another search (terms differ) | 3/3 |
 <!-- invariance:end -->
 
 ## 2. Populations: propose, then refit
@@ -83,16 +195,63 @@ subject over the cross-fitting folds (lower is better, so a negative number favo
 proposal); the preregistered margin is 0.02.
 
 <!-- population:start -->
+| Cell | Replicates completed | Teacher error vs truth | Class support recovered (null: nonconstant) | Selected class-support frequency | Refit error vs truth | Held-out vs true form | Held-out vs best conventional | Held-out vs teacher | Held-out vs null |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| base | 20/20 | 0.415 | 15/20 | 1.000 | 0.277 | 1.63e-05 | -0.001 (power_both) | -0.012 | -0.199 |
+| null | 20/20 | 0.864 | 6/20 | 1.000 | 0.000 | n/a | -0.005 (allometric) | -0.033 | 0.000 |
+| few_subjects | 10/10 | 0.713 | 4/10 | 0.783 | 0.629 | -0.003 | -0.003 (power_both) | -0.067 | -0.152 |
+| many_subjects | 10/10 | 0.219 | 10/10 | 1.000 | 0.169 | 0.000543 | -0.000238 (power_both) | -0.008 | -0.209 |
+| sparse_sampling | 8/10 | 0.307 | 5/8 | 1.000 | 0.269 | -6.23e-08 | -0.0009 (power_both) | -0.011 | -0.168 |
+| high_iiv | 10/10 | 0.642 | 2/10 | 0.917 | 0.604 | -0.004 | -0.005 (power_both) | -0.030 | -0.027 |
+| high_residual | 10/10 | 0.462 | 5/10 | 0.950 | 0.378 | 0.002 | -0.000136 (power_both) | -0.015 | -0.139 |
+| correlated_inputs | 10/10 | 0.250 | 9/10 | 0.867 | 0.150 | 8.07e-08 | -0.00028 (power_both) | -0.009 | -0.271 |
+| narrow_coverage | 10/10 | 0.449 | 2/10 | 1.000 | 0.347 | -0.002 | -0.002 (power_both) | -0.021 | -0.148 |
+| linear_and_exponential | 10/10 | 0.261 | 9/10 | 1.000 | 0.163 | 0.000906 | -0.020 (linear_both) | -0.029 | -0.543 |
+| teacher_misspecified | 10/10 | 0.576 | 0/10 | 1.000 | 0.553 | 0.065 | 0.066 (power_both) | -0.011 | -0.182 |
+| library_misspecified | 10/10 | 0.297 | n/a | 0.933 | 0.294 | 0.005 | 0.005 (power_both) | -0.011 | -0.221 |
+| network_teacher | 3/3 | 37.673 | 0/3 | 1.000 | 1.003 | 0.116 | 0.110 (power_both) | -1.363 | 0.000 |
+| confirmation_split | 40/40 | 0.245 | 37/40 | 1.000 | 0.201 | -9.63e-08 | -9.25e-05 (power_both) | n/a | -0.209 |
+| realistic | 10/10 | 0.233 | n/a | 1.000 | 0.227 | 0.006 | -0.005 (power_both) | -0.018 | -0.243 |
+| realistic_network | 2/3 | 27.549 | n/a | 1.000 | 1.060 | 0.237 | 0.233 (power_both) | -0.239 | 0.000 |
 <!-- population:end -->
 
 ### The teacher's uncertainty against the teacher taken as exact
 
 <!-- sensitivity:start -->
+Each entry: class support recovered (in the null cell, nonconstant proposals) over completed replicates; median number of terms.
+
+| Cell | LASSO, teacher's uncertainty | Thresholding, teacher's uncertainty | LASSO, one-SE | Thresholding, one-SE |
+|:---|---:|---:|---:|---:|
+| base | 15/20; 2.00 | 11/20; 3.50 | 9/20; 3.50 | 9/20; 8.00 |
+| null | 6/20; 0.00 | 6/20; 0.00 | 20/20; 4.00 | 17/20; 5.00 |
+| few_subjects | 4/10; 1.50 | 3/10; 5.00 | 7/10; 3.00 | 4/10; 4.50 |
+| many_subjects | 10/10; 2.00 | 9/10; 5.50 | 5/10; 4.00 | 5/10; 7.00 |
+| sparse_sampling | 5/8; 2.00 | 5/8; 4.50 | 4/8; 4.00 | 5/8; 6.50 |
+| high_iiv | 2/10; 1.00 | 2/10; 2.00 | 2/10; 3.00 | 2/10; 6.00 |
+| high_residual | 5/10; 2.00 | 3/10; 4.50 | 6/10; 3.00 | 4/10; 4.50 |
+| correlated_inputs | 9/10; 2.00 | 5/10; 6.00 | 5/10; 2.50 | 4/10; 7.00 |
+| narrow_coverage | 2/10; 1.00 | 7/10; 4.50 | 7/10; 4.00 | 6/10; 8.00 |
+| linear_and_exponential | 9/10; 2.00 | 7/10; 5.50 | 6/10; 4.50 | 4/10; 8.50 |
+| teacher_misspecified | 0/10; 1.00 | 0/10; 2.00 | 1/10; 1.00 | 0/10; 3.00 |
+| library_misspecified | n/a; 2.00 | n/a; 4.00 | n/a; 4.00 | n/a; 4.50 |
+| network_teacher | 0/3; 0 | 0/3; 0 | 0/3; 0 | 0/3; 0 |
+| confirmation_split | 37/40; 2.00 | 29/40; 5.00 | 29/40; 3.00 | 23/40; 7.00 |
+| realistic | n/a; 2.00 | n/a; 5.00 | n/a; 3.50 | n/a; 8.00 |
+| realistic_network | n/a; 0.00 | n/a; 0.00 | n/a; 0.00 | n/a; 0.00 |
 <!-- sensitivity:end -->
 
 ### The base cell's entries
 
 <!-- entries:start -->
+| Entry (base cell) | Converged | Median objective | Median held-out score | Median error vs truth | Uncertainty qualified |
+|:---|---:|---:|---:|---:|---:|
+| proposal (primary) | 20/20 | 329.836 | 3.3875 | 0.277 | 20/20 |
+| teacher | 20/20 | 328.657 | 3.3962 | n/a | 20/20 |
+| null | 20/20 | 346.281 | 3.5429 | 1.010 | 20/20 |
+| allometric | 20/20 | 333.184 | 3.4093 | 0.560 | 20/20 |
+| power_both | 20/20 | 330.730 | 3.3899 | 0.202 | 20/20 |
+| linear_both | 20/20 | 331.765 | 3.4043 | 0.386 | 20/20 |
+| true_form | 20/20 | 330.508 | 3.3886 | 0.197 | 20/20 |
 <!-- entries:end -->
 
 ### The control: regression on empirical Bayes estimates
@@ -101,16 +260,41 @@ The decision record does not accept empirical Bayes estimates as a teacher. This
 same search on the null model's clearance modes as though they were the function.
 
 <!-- control:start -->
+| Cell | Completed | EBE regression: class support recovered | EBE regression: error vs truth | Refitted proposal: error vs truth |
+|:---|---:|---:|---:|---:|
+| base | 10/10 | 7/10 | 0.323 | 0.277 |
+| sparse_sampling | 10/10 | 3/10 | 1.002 | 0.269 |
 <!-- control:end -->
 
 ### Cost against enumerating the library
 
 <!-- cost:start -->
+Wall time on a machine that was not quiet; the fit counts are beside it. The enumeration refits carry no held-out folds or uncertainty step, which favours it.
+
+| Quantity (base cell, medians) | Value |
+|:---|---:|
+| Teacher fits (every subject and each fold), s | 1.823 |
+| Sampling, s | 0.089 |
+| Proposal search under both rules, with resamples, s | 1.638 |
+| Refits and held-out training fits, s | 1.724 |
+| Discovery, total, s | 5.339 |
+| Population fits per replicate | 54.000 |
+| Library terms | 13 |
+| Supports up to the largest retained proposal's size | 8177 |
+| Supports refitted directly (a keyed sample) | 200 |
+| Seconds per direct refit | 0.108 |
+| Enumeration, s (extrapolated) | 885.167 |
+| Discovery over enumeration | 0.006 |
+| Threads | 8 |
 <!-- cost:end -->
 
 ## 3. Bioavailability from the pre-dose concentration
 
 <!-- dosing:start -->
+| Truth | Completed | Engine vs recursion (largest relative) | Circular request refused | Class support recovered (constant: nonconstant) | Refit error vs truth | Held-out vs true form | Held-out vs Emax form | Held-out vs teacher | Held-out vs constant F |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| falling | 20/20 | 9.88e-16 | 20/20 | 20/20 | 0.026 | -2.31e-08 | -0.128 | -0.020 | -11.213 |
+| constant | 20/20 | 9.14e-16 | 20/20 | 1/20 | 0.000 | -0.007 | -0.006 | -0.029 | 0.000 |
 <!-- dosing:end -->
 
 The lowered slot reads the same pre-dose driver as the teacher. The driver has a unit and the
@@ -121,6 +305,9 @@ refit holds. A request to evaluate the target after its own dose is refused as
 ## 4. A time-varying driver
 
 <!-- series:start -->
+| Completed | Engine vs closed form (largest relative) | Sampled inputs are the declared series values | Class support recovered | Proposal error vs truth | Held-out vs true form |
+|:---|---:|---:|---:|---:|---:|
+| 10/10 | 1.85e-15 | 10/10 | 9/10 | 0.023 | -1.37e-08 |
 <!-- series:end -->
 
 ## What is not claimed
@@ -131,3 +318,5 @@ refit holds. A request to evaluate the target after its own dose is refused as
   confirmatory statement. No chi-square reference is attached to a selected expression.
 - Anything about neural components beyond their use as a teacher (#56, #103 and #177 stay `gen:X`).
 - Reproduction of any external tool or data set: every population here is simulated.
+
+<!-- evidence-tier: full -->
