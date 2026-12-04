@@ -1,0 +1,39 @@
+{
+  "$defs": {
+    "WindowStart": {
+      "description": "Where a subject's window starts. Its end is the subject's last record.",
+      "oneOf": [
+        {
+          "const": "state_start",
+          "description": "The subject's state start (event time zero without one).",
+          "type": "string"
+        },
+        {
+          "const": "first_dose",
+          "description": "The subject's first dose.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.ordered-time-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What Stage 3 is asked to evaluate.",
+  "properties": {
+    "min_separation": {
+      "description": "The smallest distance between consecutive cuts and from a cut to the window's ends, in the\nevents' time unit: a domain restriction, not an optimizer epsilon.",
+      "format": "double",
+      "type": "number"
+    },
+    "window_start": {
+      "$ref": "#/$defs/WindowStart"
+    }
+  },
+  "required": [
+    "window_start",
+    "min_separation"
+  ],
+  "title": "MANTRA ordered-time request: the window and minimum separation of a Stage 3 segmented IOV analysis (issue #293)",
+  "type": "object"
+}

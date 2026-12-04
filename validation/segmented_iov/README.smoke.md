@@ -189,4 +189,25 @@ Refitting each replicate with `Kmax = 3` lowers the objective by 9.7 on average,
 ![IMM and segmented profiles](assets/imm-smoke.png)
 <!-- imm_figure:end -->
 
+<!-- ordered_time:start -->
+Each count's term, `-ln p_K(y)`, and the error of each approximation against the exact integral:
+
+| Design | Subject | K | Exact | Laplace error | AGQ (3 nodes) error | Mode on a record | Separated modes | Failed seeds |
+|---|---|---:|---:|---:|---:|---|---:|---:|
+| sparse | s0 | 1 | 7.694 | +0.441 | – | yes | 1 | 0 / 9 |
+| sparse | s0 | 2 | 8.404 | -0.246 | – | yes | 1 | 30 / 36 |
+| sparse | s1 | 1 | 8.631 | +0.096 | – | no | 0 | 0 / 9 |
+| sparse | s1 | 2 | 8.640 | +0.891 | – | yes | 2 | 3 / 36 |
+| sparse | s2 | 1 | 36.817 | -0.439 | – | no | 0 | 0 / 9 |
+| sparse | s2 | 2 | 13.204 | -0.105 | – | no | 0 | 1 / 36 |
+
+The mixture over counts, and its difference from the exact one:
+
+| Design | Subject | Exact Stage 3 mixture | Laplace | Stage 1 (record grid) |
+|---|---|---:|---:|---:|
+| sparse | s0 | 7.075 | +0.044 | +0.050 |
+| sparse | s1 | 9.328 | +0.342 | +0.120 |
+| sparse | s2 | 14.814 | -0.105 | -1.281 |
+<!-- ordered_time:end -->
+
 <!-- evidence-tier: smoke -->

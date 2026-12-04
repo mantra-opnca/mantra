@@ -540,6 +540,89 @@ The scores:
 ![IMM and segmented profiles](assets/imm.png)
 <!-- imm_figure:end -->
 
+## 7. Stage 3: continuous cut times (RQ5, gate G3)
+
+`SegmentedIovOrderedTimeLaplace` (`docs/segmented-iov.md` section 7) puts each count's cut times in
+the latent vector as `u ~ N(0, I_K)` pushed onto the window's uniform order statistics, and takes
+each count's Laplace term over every latent effect. `mantra inspect-segmentation --ordered-time`
+evaluates it from seeded searches. Each count is desugared into a single-level model whose
+occasion effect switches by a `select` on the time clock (`crates/mantra-engine/src/ordered_time.rs`).
+
+`validation/scripts/segmented_iov_ordered_time.py` (on demand, `just segmented-iov-ordered-time`; a
+smoke slice every commit) qualifies it. On section 2's `linear_slope` fixture the subject and
+occasion effects integrate exactly given the cut times. The exact Stage 3 marginal of each count is
+then an integral over the cut times alone, computed by adaptive quadrature in one or two dimensions,
+with the sample times as breakpoints (the integrand's kinks). There are two designs: a sample every
+2 h (section 2's) and every 0.5 h over the same window. With no cut, the desugared model is exact
+(the verify script holds `K = 0` to `1e-6`). With cuts, the integral is over the cut times alone, so
+every difference is the Laplace approximation in `u`.
+
+<!-- ordered_time:start -->
+Each count's term, `-ln p_K(y)`, and the error of each approximation against the exact integral:
+
+| Design | Subject | K | Exact | Laplace error | AGQ (3 nodes) error | Mode on a record | Separated modes | Failed seeds |
+|---|---|---:|---:|---:|---:|---|---:|---:|
+| sparse | s0 | 1 | 7.694 | +0.441 | +0.622 | yes | 1 | 0 / 9 |
+| sparse | s0 | 2 | 8.404 | -0.246 | +0.890 | yes | 1 | 30 / 36 |
+| sparse | s1 | 1 | 8.631 | +0.096 | +0.015 | no | 0 | 0 / 9 |
+| sparse | s1 | 2 | 8.640 | +0.891 | +0.792 | yes | 2 | 3 / 36 |
+| sparse | s2 | 1 | 36.817 | -0.439 | -0.032 | no | 0 | 0 / 9 |
+| sparse | s2 | 2 | 13.204 | -0.105 | +0.070 | no | 0 | 1 / 36 |
+| sparse | s3 | 1 | 9.610 | +0.153 | +0.167 | no | 0 | 0 / 9 |
+| sparse | s3 | 2 | 10.325 | +0.194 | +0.891 | yes | 1 | 5 / 36 |
+| sparse | s4 | 1 | 5.010 | +0.586 | +0.403 | no | 0 | 0 / 9 |
+| sparse | s4 | 2 | 5.781 | +0.839 | +0.685 | no | 1 | 0 / 36 |
+| sparse | s5 | 1 | 15.472 | +0.196 | +0.103 | no | 0 | 0 / 9 |
+| sparse | s5 | 2 | 9.660 | -0.277 | +0.051 | yes | 0 | 10 / 36 |
+| dense | s0 | 1 | 14.377 | +0.737 | +0.978 | no | 0 | 0 / 34 |
+| dense | s0 | 2 | 15.243 | +1.284 | +1.563 | yes | 3 | 0 / 64 |
+| dense | s1 | 1 | 10.715 | +0.065 | +0.002 | no | 0 | 0 / 34 |
+| dense | s1 | 2 | 11.254 | +0.601 | +1.193 | no | 2 | 0 / 64 |
+| dense | s2 | 1 | 80.903 | +0.214 | +0.024 | no | 0 | 0 / 34 |
+| dense | s2 | 2 | 20.753 | -0.068 | +0.015 | no | 0 | 14 / 64 |
+| dense | s3 | 1 | 10.950 | -0.038 | +0.068 | no | 0 | 0 / 34 |
+| dense | s3 | 2 | 11.540 | +0.823 | +1.252 | no | 1 | 1 / 64 |
+| dense | s4 | 1 | 11.684 | +0.812 | +0.773 | no | 0 | 0 / 34 |
+| dense | s4 | 2 | 12.948 | +0.815 | +0.669 | yes | 2 | 2 / 64 |
+| dense | s5 | 1 | 25.847 | -0.148 | -0.003 | no | 0 | 0 / 34 |
+| dense | s5 | 2 | 20.712 | +0.350 | +0.198 | yes | 1 | 0 / 64 |
+
+The mixture over counts, and its difference from the exact one:
+
+| Design | Subject | Exact Stage 3 mixture | Laplace | Stage 1 (record grid) |
+|---|---|---:|---:|---:|
+| sparse | s0 | 7.075 | +0.044 | +0.050 |
+| sparse | s1 | 9.328 | +0.342 | +0.120 |
+| sparse | s2 | 14.814 | -0.105 | -1.281 |
+| sparse | s3 | 10.532 | +0.162 | +1.072 |
+| sparse | s4 | 4.223 | +0.088 | +0.041 |
+| sparse | s5 | 11.265 | -0.276 | -1.050 |
+| dense | s0 | 13.584 | +0.103 | +0.003 |
+| dense | s1 | 11.591 | +0.188 | +0.045 |
+| dense | s2 | 22.362 | -0.068 | -0.069 |
+| dense | s3 | 11.840 | +0.131 | +0.012 |
+| dense | s4 | 10.540 | +0.065 | -0.003 |
+| dense | s5 | 22.312 | +0.345 | -0.021 |
+<!-- ordered_time:end -->
+
+**Not qualified.** The Laplace term in the cut times errs by up to 1.28 nats in a count, and by up
+to 0.34 in a subject's mixture, on both designs. Adaptive Gauss-Hermite with three nodes per effect
+does no better, because it too is centred at the mode. The causes are the ones section 7
+anticipated:
+
+- **The timing posterior is broad and kinked.** Seen through records 0.5 to 2 h apart, a change is
+  located only to within a few hours. The likelihood in a cut time has a kink at every record it
+  crosses, and the best mode often sits on one.
+- **Counts of two have several timing modes.** Seeds land in separated modes, and some searches end
+  where the conditional Hessian has no factor (a named failure, never a term).
+- **Sampling more densely does not help.** More records mean more kinks, not a more concentrated
+  posterior.
+
+**Stage 1 approximates the continuous model where sampling is dense.** With every record a
+candidate, Stage 1's exact enumeration over the record grid is within 0.07 nats of the exact
+continuous mixture on the dense design. On the sparse design the two laws differ by up to 1.3 nats:
+two models rather than an error, a change placed between records against one placed on them.
+
 ## What is not claimed
 
 - No NONMEM or other compatibility. The objective is named for what it is.

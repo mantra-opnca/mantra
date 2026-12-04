@@ -1,0 +1,738 @@
+{
+  "schema": "mantra.validation.segmented-iov-ordered-time/v1",
+  "issue": 293,
+  "mode": "full",
+  "model": {
+    "R": 1.0,
+    "omega2": 0.04,
+    "pi2": 0.09,
+    "sigma": 0.3
+  },
+  "count_law": [
+    0.5,
+    0.3,
+    0.2
+  ],
+  "min_separation": 0.5,
+  "designs": {
+    "sparse": {
+      "times": [
+        0.0,
+        2.0,
+        4.0,
+        6.0,
+        8.0,
+        10.0,
+        12.0,
+        14.0,
+        16.0,
+        18.0
+      ],
+      "subjects": [
+        {
+          "subject": "s0",
+          "counts": [
+            {
+              "count": 0,
+              "exact_nll": 6.623379794526032,
+              "quadrature_relative_error": 0.0,
+              "laplace_nll": 6.62337979452609,
+              "agq3_nll": 6.623379794525998,
+              "laplace_error": 5.773159728050814e-14,
+              "agq3_error": -3.4638958368304884e-14,
+              "cut_times": [],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 1
+            },
+            {
+              "count": 1,
+              "exact_nll": 7.693561277544083,
+              "quadrature_relative_error": 3.37851167813173e-14,
+              "laplace_nll": 8.135041318530861,
+              "agq3_nll": 8.315479411995007,
+              "laplace_error": 0.44148004098677873,
+              "agq3_error": 0.6219181344509241,
+              "cut_times": [
+                11.999991724866506
+              ],
+              "at_record": true,
+              "separated_modes": 1,
+              "failed_seeds": 0,
+              "seeds": 9
+            },
+            {
+              "count": 2,
+              "exact_nll": 8.403763089833546,
+              "quadrature_relative_error": 5.660063873185505e-09,
+              "laplace_nll": 8.158134541909057,
+              "agq3_nll": 9.29409794173856,
+              "laplace_error": -0.24562854792448974,
+              "agq3_error": 0.8903348519050134,
+              "cut_times": [
+                5.9999990834149175,
+                11.999415615172095
+              ],
+              "at_record": true,
+              "separated_modes": 1,
+              "failed_seeds": 30,
+              "seeds": 36
+            }
+          ],
+          "exact_mixture_nll": 7.074995779613511,
+          "laplace_mixture_nll": 7.118882288735276,
+          "stage1_mixture_nll": 7.125088619963764
+        },
+        {
+          "subject": "s1",
+          "counts": [
+            {
+              "count": 0,
+              "exact_nll": 50.305147530925595,
+              "quadrature_relative_error": 0.0,
+              "laplace_nll": 50.30514753092608,
+              "agq3_nll": 50.30514753092599,
+              "laplace_error": 4.831690603168681e-13,
+              "agq3_error": 3.979039320256561e-13,
+              "cut_times": [],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 1
+            },
+            {
+              "count": 1,
+              "exact_nll": 8.631255269267252,
+              "quadrature_relative_error": 1.31333288693887e-14,
+              "laplace_nll": 8.72681337031966,
+              "agq3_nll": 8.64581432847717,
+              "laplace_error": 0.0955581010524078,
+              "agq3_error": 0.014559059209918956,
+              "cut_times": [
+                9.086757161904892
+              ],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 9
+            },
+            {
+              "count": 2,
+              "exact_nll": 8.639649971940512,
+              "quadrature_relative_error": 4.716906730829669e-09,
+              "laplace_nll": 9.530504703565107,
+              "agq3_nll": 9.432039363830595,
+              "laplace_error": 0.8908547316245947,
+              "agq3_error": 0.7923893918900831,
+              "cut_times": [
+                8.000000519292287,
+                10.788285914772072
+              ],
+              "at_record": true,
+              "separated_modes": 2,
+              "failed_seeds": 3,
+              "seeds": 36
+            }
+          ],
+          "exact_mixture_nll": 9.32775187912703,
+          "laplace_mixture_nll": 9.66961575140735,
+          "stage1_mixture_nll": 9.44745848248674
+        },
+        {
+          "subject": "s2",
+          "counts": [
+            {
+              "count": 0,
+              "exact_nll": 42.46900479449709,
+              "quadrature_relative_error": 0.0,
+              "laplace_nll": 42.469004794497394,
+              "agq3_nll": 42.46900479449734,
+              "laplace_error": 3.055333763768431e-13,
+              "agq3_error": 2.4868995751603507e-13,
+              "cut_times": [],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 1
+            },
+            {
+              "count": 1,
+              "exact_nll": 36.81707169384951,
+              "quadrature_relative_error": 3.489802428734148e-13,
+              "laplace_nll": 36.37789484525856,
+              "agq3_nll": 36.78524881511346,
+              "laplace_error": -0.43917684859095374,
+              "agq3_error": -0.03182287873605105,
+              "cut_times": [
+                14.000020668990127
+              ],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 9
+            },
+            {
+              "count": 2,
+              "exact_nll": 13.204365816331382,
+              "quadrature_relative_error": 1.3761469434855564e-13,
+              "laplace_nll": 13.099842150825559,
+              "agq3_nll": 13.273926387302778,
+              "laplace_error": -0.10452366550582326,
+              "agq3_error": 0.06956057097139556,
+              "cut_times": [
+                5.660161942945835,
+                11.960033957137512
+              ],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 1,
+              "seeds": 36
+            }
+          ],
+          "exact_mixture_nll": 14.813803728681583,
+          "laplace_mixture_nll": 14.709280063142655,
+          "stage1_mixture_nll": 13.532343431944659
+        },
+        {
+          "subject": "s3",
+          "counts": [
+            {
+              "count": 0,
+              "exact_nll": 20.222924686684813,
+              "quadrature_relative_error": 0.0,
+              "laplace_nll": 20.222924686685147,
+              "agq3_nll": 20.22292468668506,
+              "laplace_error": 3.339550858072471e-13,
+              "agq3_error": 2.4868995751603507e-13,
+              "cut_times": [],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 1
+            },
+            {
+              "count": 1,
+              "exact_nll": 9.610008647417404,
+              "quadrature_relative_error": 1.4748753341089118e-14,
+              "laplace_nll": 9.762532298426162,
+              "agq3_nll": 9.77710330760447,
+              "laplace_error": 0.15252365100875842,
+              "agq3_error": 0.16709466018706642,
+              "cut_times": [
+                2.8310279910947385
+              ],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 9
+            },
+            {
+              "count": 2,
+              "exact_nll": 10.324875649553734,
+              "quadrature_relative_error": 7.006329445101846e-09,
+              "laplace_nll": 10.51848909351083,
+              "agq3_nll": 11.216131983954105,
+              "laplace_error": 0.193613443957096,
+              "agq3_error": 0.8912563344003708,
+              "cut_times": [
+                1.8544930599842564,
+                4.000003027345049
+              ],
+              "at_record": true,
+              "separated_modes": 1,
+              "failed_seeds": 5,
+              "seeds": 36
+            }
+          ],
+          "exact_mixture_nll": 10.53165435748537,
+          "laplace_mixture_nll": 10.694123107607492,
+          "stage1_mixture_nll": 11.603447616904404
+        },
+        {
+          "subject": "s4",
+          "counts": [
+            {
+              "count": 0,
+              "exact_nll": 3.72670508031747,
+              "quadrature_relative_error": 0.0,
+              "laplace_nll": 3.7267050803175374,
+              "agq3_nll": 3.7267050803174486,
+              "laplace_error": 6.750155989720952e-14,
+              "agq3_error": -2.1316282072803006e-14,
+              "cut_times": [],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 1
+            },
+            {
+              "count": 1,
+              "exact_nll": 5.009852191911496,
+              "quadrature_relative_error": 1.3178606788734492e-14,
+              "laplace_nll": 5.596110580900483,
+              "agq3_nll": 5.4128241410163405,
+              "laplace_error": 0.5862583889889867,
+              "agq3_error": 0.40297194910484446,
+              "cut_times": [
+                9.213584741718263
+              ],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 9
+            },
+            {
+              "count": 2,
+              "exact_nll": 5.781204645370666,
+              "quadrature_relative_error": 9.14512565717276e-09,
+              "laplace_nll": 6.620033844091444,
+              "agq3_nll": 6.465882847428195,
+              "laplace_error": 0.8388291987207781,
+              "agq3_error": 0.6846782020575288,
+              "cut_times": [
+                6.000012124564335,
+                12.194674386551934
+              ],
+              "at_record": false,
+              "separated_modes": 1,
+              "failed_seeds": 0,
+              "seeds": 36
+            }
+          ],
+          "exact_mixture_nll": 4.223002601237364,
+          "laplace_mixture_nll": 4.3112796917946925,
+          "stage1_mixture_nll": 4.264310092664334
+        },
+        {
+          "subject": "s5",
+          "counts": [
+            {
+              "count": 0,
+              "exact_nll": 45.0620931318038,
+              "quadrature_relative_error": 0.0,
+              "laplace_nll": 45.06209313180388,
+              "agq3_nll": 45.06209313180378,
+              "laplace_error": 7.815970093361102e-14,
+              "agq3_error": -2.1316282072803006e-14,
+              "cut_times": [],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 1
+            },
+            {
+              "count": 1,
+              "exact_nll": 15.471602627680724,
+              "quadrature_relative_error": 4.5469424682417e-14,
+              "laplace_nll": 15.667892373149948,
+              "agq3_nll": 15.574548578845608,
+              "laplace_error": 0.19628974546922429,
+              "agq3_error": 0.10294595116488381,
+              "cut_times": [
+                5.7198621621690195
+              ],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 9
+            },
+            {
+              "count": 2,
+              "exact_nll": 9.659867277462748,
+              "quadrature_relative_error": 4.480216830649171e-10,
+              "laplace_nll": 9.382376196402099,
+              "agq3_nll": 9.71064931529712,
+              "laplace_error": -0.27749108106064924,
+              "agq3_error": 0.05078203783437196,
+              "cut_times": [
+                7.636070945844925,
+                14.000000191035502
+              ],
+              "at_record": true,
+              "separated_modes": 0,
+              "failed_seeds": 10,
+              "seeds": 36
+            }
+          ],
+          "exact_mixture_nll": 11.264826883010702,
+          "laplace_mixture_nll": 10.9890233640367,
+          "stage1_mixture_nll": 10.214675681358148
+        }
+      ]
+    },
+    "dense": {
+      "times": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        5.5,
+        6.0,
+        6.5,
+        7.0,
+        7.5,
+        8.0,
+        8.5,
+        9.0,
+        9.5,
+        10.0,
+        10.5,
+        11.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        13.5,
+        14.0,
+        14.5,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0
+      ],
+      "subjects": [
+        {
+          "subject": "s0",
+          "counts": [
+            {
+              "count": 0,
+              "exact_nll": 13.081112186445253,
+              "quadrature_relative_error": 0.0,
+              "laplace_nll": 13.081112186446166,
+              "agq3_nll": 13.081112186446084,
+              "laplace_error": 9.130474154517287e-13,
+              "agq3_error": 8.313350008393172e-13,
+              "cut_times": [],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 1
+            },
+            {
+              "count": 1,
+              "exact_nll": 14.377427278391636,
+              "quadrature_relative_error": 1.110223024625157e-14,
+              "laplace_nll": 15.114077475271776,
+              "agq3_nll": 15.355870601656083,
+              "laplace_error": 0.7366501968801398,
+              "agq3_error": 0.9784433232644467,
+              "cut_times": [
+                5.441851776026997
+              ],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 34
+            },
+            {
+              "count": 2,
+              "exact_nll": 15.243494582090356,
+              "quadrature_relative_error": 1.1102230246251565e-14,
+              "laplace_nll": 16.52761302372194,
+              "agq3_nll": 16.80655505527929,
+              "laplace_error": 1.284118441631584,
+              "agq3_error": 1.5630604731889335,
+              "cut_times": [
+                6.284720063280353,
+                10.000000742113588
+              ],
+              "at_record": true,
+              "separated_modes": 3,
+              "failed_seeds": 0,
+              "seeds": 64
+            }
+          ],
+          "exact_mixture_nll": 13.583520816597877,
+          "laplace_mixture_nll": 13.686879864981695,
+          "stage1_mixture_nll": 13.586782580607434
+        },
+        {
+          "subject": "s1",
+          "counts": [
+            {
+              "count": 0,
+              "exact_nll": 232.9890772161192,
+              "quadrature_relative_error": 0.0,
+              "laplace_nll": 232.98907721611798,
+              "agq3_nll": 232.98907721611758,
+              "laplace_error": -1.2221335055073723e-12,
+              "agq3_error": -1.6200374375330284e-12,
+              "cut_times": [],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 1
+            },
+            {
+              "count": 1,
+              "exact_nll": 10.715178497715964,
+              "quadrature_relative_error": 1.1102230246251569e-14,
+              "laplace_nll": 10.77969229049863,
+              "agq3_nll": 10.716925901179236,
+              "laplace_error": 0.064513792782666,
+              "agq3_error": 0.001747403463271624,
+              "cut_times": [
+                9.16957470331304
+              ],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 34
+            },
+            {
+              "count": 2,
+              "exact_nll": 11.254124016656784,
+              "quadrature_relative_error": 1.1102230246251564e-14,
+              "laplace_nll": 11.855305027158483,
+              "agq3_nll": 12.447480603010053,
+              "laplace_error": 0.6011810105016995,
+              "agq3_error": 1.1933565863532696,
+              "cut_times": [
+                5.273168263539223,
+                8.96641093313894
+              ],
+              "at_record": false,
+              "separated_modes": 2,
+              "failed_seeds": 0,
+              "seeds": 64
+            }
+          ],
+          "exact_mixture_nll": 11.590632959906145,
+          "laplace_mixture_nll": 11.778773124921681,
+          "stage1_mixture_nll": 11.635394664924453
+        },
+        {
+          "subject": "s2",
+          "counts": [
+            {
+              "count": 0,
+              "exact_nll": 126.89707226518323,
+              "quadrature_relative_error": 0.0,
+              "laplace_nll": 126.89707226517778,
+              "agq3_nll": 126.89707226517795,
+              "laplace_error": -5.4427573559223674e-12,
+              "agq3_error": -5.272227099339943e-12,
+              "cut_times": [],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 1
+            },
+            {
+              "count": 1,
+              "exact_nll": 80.9030156181044,
+              "quadrature_relative_error": 1.1102717810187097e-14,
+              "laplace_nll": 81.11743401693674,
+              "agq3_nll": 80.92688682240353,
+              "laplace_error": 0.21441839883233627,
+              "agq3_error": 0.023871204299126703,
+              "cut_times": [
+                2.0791203520284807
+              ],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 34
+            },
+            {
+              "count": 2,
+              "exact_nll": 20.75273051068855,
+              "quadrature_relative_error": 1.1102230246251569e-14,
+              "laplace_nll": 20.684984318676335,
+              "agq3_nll": 20.76732902881762,
+              "laplace_error": -0.06774619201221554,
+              "agq3_error": 0.01459851812906976,
+              "cut_times": [
+                5.111585064224488,
+                12.766559034014177
+              ],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 14,
+              "seeds": 64
+            }
+          ],
+          "exact_mixture_nll": 22.36216842312265,
+          "laplace_mixture_nll": 22.294422231110435,
+          "stage1_mixture_nll": 22.293380180517467
+        },
+        {
+          "subject": "s3",
+          "counts": [
+            {
+              "count": 0,
+              "exact_nll": 48.43191573385446,
+              "quadrature_relative_error": 0.0,
+              "laplace_nll": 48.43191573385443,
+              "agq3_nll": 48.43191573385481,
+              "laplace_error": -2.842170943040401e-14,
+              "agq3_error": 3.481659405224491e-13,
+              "cut_times": [],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 1
+            },
+            {
+              "count": 1,
+              "exact_nll": 10.950246496946288,
+              "quadrature_relative_error": 1.1102230246251567e-14,
+              "laplace_nll": 10.911819266311662,
+              "agq3_nll": 11.018363671236155,
+              "laplace_error": -0.0384272306346265,
+              "agq3_error": 0.06811717428986697,
+              "cut_times": [
+                2.8990089141914845
+              ],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 34
+            },
+            {
+              "count": 2,
+              "exact_nll": 11.540203592264646,
+              "quadrature_relative_error": 1.1102230246251562e-14,
+              "laplace_nll": 12.36337398652078,
+              "agq3_nll": 12.792548086355579,
+              "laplace_error": 0.8231703942561346,
+              "agq3_error": 1.2523444940909325,
+              "cut_times": [
+                1.169766619986933,
+                2.615459002124934
+              ],
+              "at_record": false,
+              "separated_modes": 1,
+              "failed_seeds": 1,
+              "seeds": 64
+            }
+          ],
+          "exact_mixture_nll": 11.839724393063113,
+          "laplace_mixture_nll": 11.970707576019084,
+          "stage1_mixture_nll": 11.851281172914556
+        },
+        {
+          "subject": "s4",
+          "counts": [
+            {
+              "count": 0,
+              "exact_nll": 9.967244602430288,
+              "quadrature_relative_error": 0.0,
+              "laplace_nll": 9.96724460243107,
+              "agq3_nll": 9.967244602430966,
+              "laplace_error": 7.815970093361102e-13,
+              "agq3_error": 6.785683126508957e-13,
+              "cut_times": [],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 1
+            },
+            {
+              "count": 1,
+              "exact_nll": 11.684498997515098,
+              "quadrature_relative_error": 1.1150964780454439e-14,
+              "laplace_nll": 12.496636140491104,
+              "agq3_nll": 12.457995191365594,
+              "laplace_error": 0.812137142976006,
+              "agq3_error": 0.7734961938504963,
+              "cut_times": [
+                8.000625270768666
+              ],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 34
+            },
+            {
+              "count": 2,
+              "exact_nll": 12.948340432986491,
+              "quadrature_relative_error": 1.1102230246251569e-14,
+              "laplace_nll": 13.763293698328372,
+              "agq3_nll": 13.617293778414805,
+              "laplace_error": 0.814953265341881,
+              "agq3_error": 0.6689533454283136,
+              "cut_times": [
+                4.989505561659583,
+                11.000005079153379
+              ],
+              "at_record": true,
+              "separated_modes": 2,
+              "failed_seeds": 2,
+              "seeds": 64
+            }
+          ],
+          "exact_mixture_nll": 10.53991906766193,
+          "laplace_mixture_nll": 10.605138516124784,
+          "stage1_mixture_nll": 10.537058443955072
+        },
+        {
+          "subject": "s5",
+          "counts": [
+            {
+              "count": 0,
+              "exact_nll": 161.1390973954438,
+              "quadrature_relative_error": 0.0,
+              "laplace_nll": 161.13909739544553,
+              "agq3_nll": 161.1390973954454,
+              "laplace_error": 1.7337242752546445e-12,
+              "agq3_error": 1.5916157281026244e-12,
+              "cut_times": [],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 1
+            },
+            {
+              "count": 1,
+              "exact_nll": 25.847419792984912,
+              "quadrature_relative_error": 1.1102230246251565e-14,
+              "laplace_nll": 25.699321079063346,
+              "agq3_nll": 25.844092056614393,
+              "laplace_error": -0.14809871392156637,
+              "agq3_error": -0.0033277363705188634,
+              "cut_times": [
+                6.542849588823188
+              ],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 34
+            },
+            {
+              "count": 2,
+              "exact_nll": 20.71176857838134,
+              "quadrature_relative_error": 1.1102230246251564e-14,
+              "laplace_nll": 21.06203348270568,
+              "agq3_nll": 20.909524570332547,
+              "laplace_error": 0.3502649043243409,
+              "agq3_error": 0.1977559919512082,
+              "cut_times": [
+                7.021093877163611,
+                15.00000177836962
+              ],
+              "at_record": true,
+              "separated_modes": 1,
+              "failed_seeds": 0,
+              "seeds": 64
+            }
+          ],
+          "exact_mixture_nll": 22.31242037350586,
+          "laplace_mixture_nll": 22.65704999212549,
+          "stage1_mixture_nll": 22.2913302716097
+        }
+      ]
+    }
+  }
+}

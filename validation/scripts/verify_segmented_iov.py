@@ -221,6 +221,35 @@ def main():
             delays = [arms[n]["summary"]["median_detection_delay_h"] for n in arms if n.startswith("imm_")]
             check((round(min(delays)), round(max(delays))) == (19, 26), f"IMM delays {delays}")
 
+    # Section 7: with no cut the desugared model is exact on the linear-Gaussian fixture, and the
+    # oracle's quadrature is converged.
+    ordered_path = report_path(layer / "reports", "ordered_time", args.mode)
+    if ordered_path.exists():
+        ordered = json.loads(ordered_path.read_text())
+        for design, d in ordered["designs"].items():
+            for s in d["subjects"]:
+                for c in s["counts"]:
+                    if c["count"] == 0:
+                        check(abs(c["laplace_error"]) < 1e-6, f"{design}/{s['subject']}: K = 0 off")
+                    check(c["quadrature_relative_error"] < 1e-6,
+                          f"{design}/{s['subject']}/K={c['count']}: quadrature error")
+        if args.mode == "full":
+            counts = [c for d in ordered["designs"].values() for s in d["subjects"]
+                      for c in s["counts"] if c["count"] > 0]
+            mixtures = {design: [s["laplace_mixture_nll"] - s["exact_mixture_nll"] for s in d["subjects"]]
+                        for design, d in ordered["designs"].items()}
+            stage1 = {design: [s["stage1_mixture_nll"] - s["exact_mixture_nll"] for s in d["subjects"]]
+                      for design, d in ordered["designs"].items()}
+            check(round(max(abs(c["laplace_error"]) for c in counts), 2) == 1.28, "count error")
+            check(round(max(abs(v) for m in mixtures.values() for v in m), 2) == 0.34, "mixture error")
+            check(max(abs(c["agq3_error"]) for c in counts) >= max(abs(c["laplace_error"]) for c in counts),
+                  "AGQ 3 is stated as doing no better")
+            check(round(max(abs(v) for v in stage1["dense"]), 2) == 0.07, "dense Stage 1")
+            check(round(max(abs(v) for v in stage1["sparse"]), 1) == 1.3, "sparse Stage 1")
+            check(any(c["at_record"] for c in counts), "a mode on a record")
+            check(any(c["separated_modes"] for c in counts if c["count"] == 2), "separated modes")
+            check(any(c["failed_seeds"] for c in counts if c["count"] == 2), "failed seeds")
+
     scenarios = calibration["scenarios"]
     for name, scenario in scenarios.items():
         for arm, row in scenario["summary"]["arms"].items():

@@ -1,0 +1,295 @@
+{
+  "$defs": {
+    "GridFactor": {
+      "description": "Which factor `A` with `A A^T = H^-1` scales the adaptive grid, `eta_k = eta_hat + sqrt(2) A x_k`.\n\nA tensor Gauss-Hermite grid is not rotation-invariant, so two factors of the same `H^-1` give\ndifferent finite-`n` objectives (they agree at `n = 1` and in the limit). Both depend on the\norder of the random effects. The choice is part of the analysis request and of every number's\ndeclaration: compare values, likelihood-ratio statistics and differences of objective values only\nat the same `(n, grid factor, eta order)`.",
+      "oneOf": [
+        {
+          "const": "lower_cholesky_of_inverse",
+          "description": "`A` is the lower Cholesky factor of `H^-1` (MANTRA's default; lower triangular).",
+          "type": "string"
+        },
+        {
+          "const": "inverse_transpose_cholesky",
+          "description": "`A = L_H^-T` with `H = L_H L_H^T` the lower Cholesky factor of `H` (upper triangular): the\nconvention of FeRx's `ferx-core`.",
+          "type": "string"
+        }
+      ]
+    },
+    "MarginalApproximation": {
+      "description": "How the subject-level marginal integral of the population objective is approximated.",
+      "oneOf": [
+        {
+          "description": "The one-node Laplace term `Q(eta_hat) + 1/2 ln|H| - q/2 ln 2 pi` (default).",
+          "properties": {
+            "kind": {
+              "const": "laplace_continuous",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The adaptive tensor-product Gauss-Hermite rule centred at the conditional mode and scaled\nby the exact observed conditional Hessian, with `nodes_per_dimension` nodes per random\neffect (`n^q` nodes per subject).",
+          "properties": {
+            "grid_factor": {
+              "$ref": "#/$defs/GridFactor",
+              "description": "Absent (the default) is the lower Cholesky factor of `H^-1`; see [`GridFactor`]."
+            },
+            "kind": {
+              "const": "adaptive_gauss_hermite_continuous",
+              "type": "string"
+            },
+            "nodes_per_dimension": {
+              "format": "uint",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "nodes_per_dimension"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The one-node Laplace term at the exact conditional mode with the conditional Hessian\nreplaced by the expected information of the observations there plus the prior's,\n`Q(eta_hat) + 1/2 ln|Omega^-1 + sum_j w_j g_j g_j^T| - q/2 ln 2 pi`, `g_j` the record's\nprediction gradient in eta and `w_j` its Fisher weight (issue #222, `docs/lower-laplace.md`).",
+          "properties": {
+            "kind": {
+              "const": "laplace_expected_curvature_continuous",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OrderedTimeCount": {
+      "additionalProperties": false,
+      "properties": {
+        "admissible": {
+          "description": "Whether the count fits the window (`L' > 0`).",
+          "type": "boolean"
+        },
+        "at_record": {
+          "description": "A cut time at the best mode within `1e-6` of a record's time: a mode at a kink of the\nlikelihood in the cut times, where the curvature differs on each side and the Laplace term\nis not qualified (section 7).",
+          "type": "boolean"
+        },
+        "count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cut_times": {
+          "description": "The cut times at that mode.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "failed_seeds": {
+          "description": "Seeds whose search ended at a block with no Laplace term (no Cholesky factor of its\nconditional Hessian), or failed otherwise, each with its reason.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "laplace_nll": {
+          "description": "The Laplace term at the best mode the seeds reached; `None` where none did.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "seeds": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "separated_modes": {
+          "description": "Modes the seeds reached whose cut times differ from the best's by more than the\nseparation threshold and whose Laplace term is within 2 of it: a timing posterior with more\nthan one important mode, where the Laplace term around one is not qualified.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "count",
+        "admissible",
+        "cut_times",
+        "seeds",
+        "failed_seeds",
+        "separated_modes",
+        "at_record"
+      ],
+      "type": "object"
+    },
+    "OrderedTimeFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "OrderedTimeRequest": {
+      "additionalProperties": false,
+      "description": "What Stage 3 is asked to evaluate.",
+      "properties": {
+        "min_separation": {
+          "description": "The smallest distance between consecutive cuts and from a cut to the window's ends, in the\nevents' time unit: a domain restriction, not an optimizer epsilon.",
+          "format": "double",
+          "type": "number"
+        },
+        "window_start": {
+          "$ref": "#/$defs/WindowStart"
+        }
+      },
+      "required": [
+        "window_start",
+        "min_separation"
+      ],
+      "type": "object"
+    },
+    "OrderedTimeSubject": {
+      "additionalProperties": false,
+      "properties": {
+        "counts": {
+          "items": {
+            "$ref": "#/$defs/OrderedTimeCount"
+          },
+          "type": "array"
+        },
+        "mixture_nll": {
+          "format": "double",
+          "type": "number"
+        },
+        "posterior_by_count": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "prior_by_count": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "window": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "window",
+        "counts",
+        "prior_by_count",
+        "posterior_by_count",
+        "mixture_nll"
+      ],
+      "type": "object"
+    },
+    "WindowStart": {
+      "description": "Where a subject's window starts. Its end is the subject's last record.",
+      "oneOf": [
+        {
+          "const": "state_start",
+          "description": "The subject's state start (event time zero without one).",
+          "type": "string"
+        },
+        {
+          "const": "first_dose",
+          "description": "The subject's first dose.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.ordered-time-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The report.",
+  "properties": {
+    "approximation": {
+      "$ref": "#/$defs/MarginalApproximation",
+      "description": "Each count's marginal approximation: the Laplace term, or adaptive Gauss-Hermite over every\nlatent effect (the cut times' `u` included) as its reference."
+    },
+    "count_probabilities": {
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": "array"
+    },
+    "failed_subjects": {
+      "items": {
+        "$ref": "#/$defs/OrderedTimeFailure"
+      },
+      "type": "array"
+    },
+    "max_breakpoints": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "mixture_objective": {
+      "format": "double",
+      "type": "number"
+    },
+    "objective": {
+      "type": "string"
+    },
+    "request": {
+      "$ref": "#/$defs/OrderedTimeRequest"
+    },
+    "schema_version": {
+      "const": "mantra.ordered-time-report/v1alpha1"
+    },
+    "subjects": {
+      "items": {
+        "$ref": "#/$defs/OrderedTimeSubject"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "objective",
+    "approximation",
+    "request",
+    "max_breakpoints",
+    "count_probabilities",
+    "mixture_objective",
+    "subjects",
+    "failed_subjects"
+  ],
+  "title": "MANTRA ordered-time report: each count's Laplace term from seeded searches over the cut times, and the mixture over counts (issue #293)",
+  "type": "object"
+}

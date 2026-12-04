@@ -1,6 +1,6 @@
 # Segmented IOV with inferred breakpoints (issue #293)
 
-Status: **stages 1 and 2 and the engine IMM implemented (issue #293, 2026-12-03); stage 3 in progress.**
+Status: **stages 1 and 2 and the engine IMM implemented (issue #293, 2026-12-03); stage 3 evaluated and not qualified (RQ5), awaiting gate G3.**
 Gate G0 (2026-12-02) froze the grammar of section 2 and the declared `inadmissible_count` rule of
 section 3, and chose to build the sequential IMM as an engine analysis as well as the independent
 comparator (section 10). Gate G1 made the exact occasion closure opt-in for ordinary occasion fits
@@ -335,6 +335,33 @@ tau_k = a + k delta + y_k
   named. Laplace around one of several important modes is not qualified; the reference is adaptive
   Gauss-Hermite in `u` and, for `K <= 2`, an independent numerical integral over `tau`.
 - **Separate result.** Stage 3 never overwrites a Stage 1 result under Stage 1's name.
+
+**As built (2026-12-03; gate G3 pending).** The owner chose to **desugar** each count rather than
+add a moving switch to every occasion kernel loop. `crates/mantra-engine/src/ordered_time.rs`:
+
+- lowers the component to the `generic_ode` it solves;
+- builds one subject-level block: the original effects, the occasion block repeated `K + 1` times as
+  `same` replicas of its first copy, and the `u_k` at unit variance, held;
+- rewrites every read of an occasion effect as the nested `select` on the time clock;
+- builds the cut times from the bijection over per-subject window covariates.
+
+The moving switch's exact derivatives and its collision refusal are then issue #303's. With no cut,
+the desugared model is Stage 1's no-cut model to `1e-8` (`crates/mantra-information/tests/
+ordered_time.rs`). `mantra inspect-segmentation --ordered-time` evaluates it from seeded searches
+and reports, per count:
+
+- the best mode's Laplace term and cut times;
+- the failed seeds;
+- the separated timing modes;
+- whether the mode sits on a record.
+
+There is no fitter: whether one is built is gate G3's question. **RQ5** (`validation/segmented_iov`
+section 7) found the Laplace term in the cut times **not qualified**. Against the exact integral over
+them on a linear-Gaussian fixture, it errs by up to 1.28 nats in a count and 0.34 in a subject's
+mixture, at sparse and dense sampling alike. Three-node adaptive Gauss-Hermite does no better. The
+timing posterior is broad and kinked at the records, and counts of two have separated modes. Where
+sampling is dense, Stage 1's enumeration over the record grid is within 0.07 nats of the exact
+continuous mixture.
 
 ## 8. Research questions and gates
 

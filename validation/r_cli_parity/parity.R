@@ -326,6 +326,15 @@ parity_cases <- function() {
         "fixtures/one_compartment_oral_segmented_iov.model.json", iov_events,
         "--segmentation-request",
         "fixtures/one_compartment_oral_segmented_iov.segmentation-request.json", "--top", "3")),
+    case("inspect-segmentation (ordered time)", "inspect-segmentation",
+      function(out) mantra::mantra_inspect_segmentation(
+        "validation/segmented_iov/fixtures/michaelis_menten.model.json",
+        "validation/segmented_iov/fixtures/michaelis_menten.events.json",
+        ordered_time = "validation/segmented_iov/fixtures/michaelis_menten.ordered-time.json"),
+      function(out) c("inspect-segmentation",
+        "validation/segmented_iov/fixtures/michaelis_menten.model.json",
+        "validation/segmented_iov/fixtures/michaelis_menten.events.json",
+        "--ordered-time", "validation/segmented_iov/fixtures/michaelis_menten.ordered-time.json")),
     case("imm", "imm",
       function(out) mantra::mantra_imm(
         "validation/segmented_iov/fixtures/imm.model.json",

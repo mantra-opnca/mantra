@@ -1009,8 +1009,21 @@ enum Command {
     InspectSegmentation {
         model: PathBuf,
         events: PathBuf,
-        #[arg(long)]
-        segmentation_request: PathBuf,
+        /// The request of a Stage 1 analysis (finite candidate cuts).
+        #[arg(long, required_unless_present = "ordered_time")]
+        segmentation_request: Option<PathBuf>,
+        /// Stage 3 instead (`SegmentedIovOrderedTimeLaplace`, `docs/segmented-iov.md` section 7):
+        /// an ordered-time request (`window_start`, `min_separation`). Each count is desugared
+        /// into a single-level model whose cut times are the latent `u` pushed onto the window's
+        /// uniform order statistics, evaluated from seeded searches; the report gives each
+        /// subject's Laplace term, cut times, failed seeds and separated timing modes per count, and
+        /// the mixture over counts.
+        #[arg(long, conflicts_with = "segmentation_request")]
+        ordered_time: Option<PathBuf>,
+        /// With --ordered-time: adaptive Gauss-Hermite over every latent effect, this many nodes per
+        /// effect, in place of the Laplace term (the qualification reference).
+        #[arg(long, requires = "ordered_time")]
+        agq_nodes: Option<usize>,
         /// How many segmentations of largest posterior each subject lists.
         #[arg(long, default_value_t = 5)]
         top: usize,
@@ -3492,6 +3505,22 @@ PFIM; issue #49)",
             )?,
         ),
         (
+            "ordered-time-request.schema.json",
+            contract_schema::<engine::ordered_time::OrderedTimeRequest>(
+                engine::ordered_time::ORDERED_TIME_REQUEST_SCHEMA,
+                "MANTRA ordered-time request: the window and minimum separation of a Stage 3 \
+                 segmented IOV analysis (issue #293)",
+            )?,
+        ),
+        (
+            "ordered-time-report.schema.json",
+            contract_schema::<engine::ordered_time::OrderedTimeReport>(
+                engine::ordered_time::ORDERED_TIME_REPORT_SCHEMA,
+                "MANTRA ordered-time report: each count's Laplace term from seeded searches over the \
+                 cut times, and the mixture over counts (issue #293)",
+            )?,
+        ),
+        (
             "imm-request.schema.json",
             contract_schema::<engine::imm::ImmRequest>(
                 engine::imm::IMM_REQUEST_SCHEMA,
@@ -4069,7 +4098,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 106] = [
+        let cases: [(&str, &[&str]); 107] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4232,6 +4261,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "imm-request.schema.json",
                 &["validation/segmented_iov/fixtures/imm.imm-request.json"],
+            ),
+            (
+                "ordered-time-request.schema.json",
+                &["validation/segmented_iov/fixtures/michaelis_menten.ordered-time.json"],
             ),
             (
                 "parameter-uncertainty-request.schema.json",
@@ -5707,10 +5740,42 @@ fn run(
             model: source,
             events,
             segmentation_request,
+            ordered_time,
+            agq_nodes,
             top,
             output,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
+            if let Some(path) = ordered_time {
+                let request: engine::ordered_time::OrderedTimeRequest = read_json(&path)?;
+                let document = load_events(&events)?.document;
+                let time_unit = document
+                    .units
+                    .as_ref()
+                    .map(|u| u.time.clone())
+                    .ok_or_else(|| anyhow::anyhow!("the events declare no time unit"))?;
+                let approximation = match agq_nodes {
+                    None => model::MarginalApproximation::LaplaceContinuous,
+                    Some(n) => {
+                        model::MarginalApproximation::from_nodes(n).map_err(anyhow::Error::msg)?
+                    }
+                };
+                let report = engine::ordered_time::ordered_time_report(
+                    &package,
+                    &population,
+                    &request,
+                    &time_unit,
+                    &model::RuntimePolicy {
+                        generic_ode_solver,
+                        ..model::RuntimePolicy::default()
+                    },
+                    approximation,
+                )
+                .map_err(anyhow::Error::msg)?;
+                ctx.write_json(&report, output.as_deref())?;
+                return Ok(Exit::Success);
+            }
+            let segmentation_request = segmentation_request.expect("clap requires one");
             let plan = ctx.compile_checked(&package, &population)?;
             let request = engine::segmentation::SegmentationRequest::from_slice(
                 &std::fs::read(&segmentation_request).with_context(|| {

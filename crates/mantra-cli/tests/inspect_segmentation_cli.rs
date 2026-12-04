@@ -238,3 +238,59 @@ fn a_segmented_fit_reading_a_series_covariate_reports_its_uncertainty() {
         .any(|c| c == "THETA"));
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// Stage 3 (`--ordered-time`, issue #293): every count of every subject is reported with its
+/// seeds, and the flag excludes a Stage 1 request.
+#[test]
+fn the_ordered_time_report_lists_every_count_and_excludes_a_stage_one_request() {
+    let dir = std::env::temp_dir().join(format!("mantra-ordered-time-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let request = dir.join("ordered-time.json");
+    std::fs::write(
+        &request,
+        br#"{"window_start": "state_start", "min_separation": 1.0}"#,
+    )
+    .unwrap();
+    let model = "validation/segmented_iov/fixtures/michaelis_menten.model.json";
+    let events = "validation/segmented_iov/fixtures/michaelis_menten.events.json";
+    let output = run(&[
+        "inspect-segmentation",
+        model,
+        events,
+        "--ordered-time",
+        request.to_str().unwrap(),
+    ]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["objective"], "SegmentedIovOrderedTimeLaplace");
+    for subject in report["subjects"].as_array().unwrap() {
+        let counts = subject["counts"].as_array().unwrap();
+        assert_eq!(
+            counts.len() as u64,
+            report["max_breakpoints"].as_u64().unwrap() + 1
+        );
+        assert_eq!(counts[0]["seeds"], 1);
+        let posterior: f64 = subject["posterior_by_count"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p.as_f64().unwrap())
+            .sum();
+        assert!((posterior - 1.0).abs() < 1e-12);
+    }
+    let output = run(&[
+        "inspect-segmentation",
+        model,
+        events,
+        "--ordered-time",
+        request.to_str().unwrap(),
+        "--segmentation-request",
+        "validation/segmented_iov/fixtures/michaelis_menten.segmentation-request.json",
+    ]);
+    assert!(!output.status.success());
+    std::fs::remove_dir_all(&dir).ok();
+}

@@ -793,6 +793,9 @@
   "segmented-iov-imm": {
    "class": "core"
   },
+  "segmented-iov-ordered-time": {
+   "class": "core"
+  },
   "segmented-iov-scaling": {
    "class": "heavy"
   },

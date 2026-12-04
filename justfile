@@ -555,6 +555,7 @@ segmented-iov:
     python3 validation/scripts/segmented_iov_calibration.py . --mode smoke
     python3 validation/scripts/segmented_iov_critical_care.py . --mode smoke
     python3 validation/scripts/segmented_iov_imm.py . --mode smoke
+    python3 validation/scripts/segmented_iov_ordered_time.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_segmented_iov.py . --mode smoke
     python3 validation/scripts/render_segmented_iov.py . --mode smoke
     python3 validation/scripts/verify_segmented_iov.py . --mode smoke
@@ -587,6 +588,14 @@ segmented-iov-imm:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/segmented_iov_imm.py . --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_segmented_iov.py . --mode full
+    python3 validation/scripts/render_segmented_iov.py . --mode full
+
+# On demand (issue #293, RQ5, gate G3): Stage 3's Laplace term in the cut times against the exact integral
+# over them on the linear-slope fixture, a sparse and a dense design, adaptive Gauss-Hermite beside it.
+# Writes validation/segmented_iov/reports/ordered_time.json and README.md section 7. About 9 minutes.
+segmented-iov-ordered-time:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/segmented_iov_ordered_time.py . --mode full
     python3 validation/scripts/render_segmented_iov.py . --mode full
 
 # On demand (issue #293): segmented IOV against Muggeo et al.'s segmented mixed model (CRAN `segmented`'s

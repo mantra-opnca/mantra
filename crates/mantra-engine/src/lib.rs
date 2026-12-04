@@ -72,6 +72,7 @@ pub mod occasion_population;
 pub mod occasions;
 pub mod ode;
 mod one_compartment_lanes;
+pub mod ordered_time;
 pub mod output_trace;
 #[cfg(test)]
 mod posterior_variance;

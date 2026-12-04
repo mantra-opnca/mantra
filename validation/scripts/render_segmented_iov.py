@@ -260,7 +260,38 @@ def imm_blocks(report, recipe):
             "imm_figure": f"![IMM and segmented profiles](assets/{asset_name('imm', 'png', report['mode'])})"}
 
 
-def blocks(oracle, exact, calibration, mode, critical_care, segmented_lme, imm=None):
+def ordered_time_block(report, recipe):
+    if report is None:
+        return NOT_RUN.format(recipe=recipe)
+
+    def signed(value):
+        return "–" if value is None else f"{value:+.3f}"
+
+    rows = []
+    for design, d in report["designs"].items():
+        for s in d["subjects"]:
+            for c in s["counts"]:
+                if c["count"] == 0:
+                    continue
+                rows.append([design, s["subject"], c["count"], f"{c['exact_nll']:.3f}",
+                             signed(c["laplace_error"]), signed(c["agq3_error"]),
+                             "yes" if c["at_record"] else "no", c["separated_modes"],
+                             f"{c['failed_seeds']} / {c['seeds']}"])
+    per_count = table(["Design", "Subject", "K", "Exact", "Laplace error", "AGQ (3 nodes) error",
+                       "Mode on a record", "Separated modes", "Failed seeds"],
+                      ["---", "---", "---:", "---:", "---:", "---:", "---", "---:", "---:"], rows)
+    rows = [[design, s["subject"], f"{s['exact_mixture_nll']:.3f}",
+             signed(s["laplace_mixture_nll"] - s["exact_mixture_nll"]),
+             signed(s["stage1_mixture_nll"] - s["exact_mixture_nll"])]
+            for design, d in report["designs"].items() for s in d["subjects"]]
+    mixture = table(["Design", "Subject", "Exact Stage 3 mixture", "Laplace", "Stage 1 (record grid)"],
+                    ["---", "---", "---:", "---:", "---:"], rows)
+    return ("Each count's term, `-ln p_K(y)`, and the error of each approximation against the exact "
+            f"integral:\n\n{per_count}\n\nThe mixture over counts, and its difference from the exact "
+            f"one:\n\n{mixture}")
+
+
+def blocks(oracle, exact, calibration, mode, critical_care, segmented_lme, imm=None, ordered=None):
     design = calibration["design"]
     figure = asset_name("calibration", "png", mode)
     return {
@@ -282,6 +313,8 @@ def blocks(oracle, exact, calibration, mode, critical_care, segmented_lme, imm=N
             f"![Critical-care profiles by arm](assets/{asset_name('critical-care', 'png', mode)})"),
         **({"segmented_lme": segmented_lme_block(segmented_lme)} if mode == "full" else {}),
         **imm_blocks(imm, "segmented-iov-imm" if mode == "full" else "segmented-iov"),
+        "ordered_time": ordered_time_block(
+            ordered, "segmented-iov-ordered-time" if mode == "full" else "segmented-iov"),
     }
 
 
@@ -301,7 +334,9 @@ def main():
     critical_care = optional(report_path(layer / "reports", "critical_care", args.mode))
     segmented_lme = optional(layer / "reports/segmented_lme.json")
     imm = optional(report_path(layer / "reports", "imm", args.mode))
-    rendered = blocks(oracle, exact, calibration, args.mode, critical_care, segmented_lme, imm)
+    ordered = optional(report_path(layer / "reports", "ordered_time", args.mode))
+    rendered = blocks(oracle, exact, calibration, args.mode, critical_care, segmented_lme, imm,
+                      ordered)
     if args.check:
         check_readme_blocks(layer, args.mode, rendered, TITLE, RECIPE, Path(__file__).name)
         return

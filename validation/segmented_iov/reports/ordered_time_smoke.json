@@ -1,0 +1,200 @@
+{
+  "schema": "mantra.validation.segmented-iov-ordered-time/v1",
+  "issue": 293,
+  "mode": "smoke",
+  "model": {
+    "R": 1.0,
+    "omega2": 0.04,
+    "pi2": 0.09,
+    "sigma": 0.3
+  },
+  "count_law": [
+    0.5,
+    0.3,
+    0.2
+  ],
+  "min_separation": 0.5,
+  "designs": {
+    "sparse": {
+      "times": [
+        0.0,
+        2.0,
+        4.0,
+        6.0,
+        8.0,
+        10.0,
+        12.0,
+        14.0,
+        16.0,
+        18.0
+      ],
+      "subjects": [
+        {
+          "subject": "s0",
+          "counts": [
+            {
+              "count": 0,
+              "exact_nll": 6.623379794526042,
+              "quadrature_relative_error": 0.0,
+              "laplace_nll": 6.62337979452609,
+              "agq3_nll": null,
+              "laplace_error": 4.796163466380676e-14,
+              "agq3_error": null,
+              "cut_times": [],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 1
+            },
+            {
+              "count": 1,
+              "exact_nll": 7.693561277544082,
+              "quadrature_relative_error": 3.3783681029205734e-14,
+              "laplace_nll": 8.135041318530861,
+              "agq3_nll": null,
+              "laplace_error": 0.4414800409867796,
+              "agq3_error": null,
+              "cut_times": [
+                11.999991724866506
+              ],
+              "at_record": true,
+              "separated_modes": 1,
+              "failed_seeds": 0,
+              "seeds": 9
+            },
+            {
+              "count": 2,
+              "exact_nll": 8.403763089833546,
+              "quadrature_relative_error": 5.660063697873655e-09,
+              "laplace_nll": 8.158134541909057,
+              "agq3_nll": null,
+              "laplace_error": -0.24562854792448974,
+              "agq3_error": null,
+              "cut_times": [
+                5.9999990834149175,
+                11.999415615172095
+              ],
+              "at_record": true,
+              "separated_modes": 1,
+              "failed_seeds": 30,
+              "seeds": 36
+            }
+          ],
+          "exact_mixture_nll": 7.074995779613519,
+          "laplace_mixture_nll": 7.118882288735276,
+          "stage1_mixture_nll": 7.125088619963764
+        },
+        {
+          "subject": "s1",
+          "counts": [
+            {
+              "count": 0,
+              "exact_nll": 50.30514753092565,
+              "quadrature_relative_error": 0.0,
+              "laplace_nll": 50.30514753092608,
+              "agq3_nll": null,
+              "laplace_error": 4.263256414560601e-13,
+              "agq3_error": null,
+              "cut_times": [],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 1
+            },
+            {
+              "count": 1,
+              "exact_nll": 8.631255269267252,
+              "quadrature_relative_error": 1.3134102302137764e-14,
+              "laplace_nll": 8.72681337031966,
+              "agq3_nll": null,
+              "laplace_error": 0.0955581010524078,
+              "agq3_error": null,
+              "cut_times": [
+                9.086757161904892
+              ],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 9
+            },
+            {
+              "count": 2,
+              "exact_nll": 8.63964997194051,
+              "quadrature_relative_error": 4.7169069297409566e-09,
+              "laplace_nll": 9.530504703565107,
+              "agq3_nll": null,
+              "laplace_error": 0.8908547316245965,
+              "agq3_error": null,
+              "cut_times": [
+                8.000000519292287,
+                10.788285914772072
+              ],
+              "at_record": true,
+              "separated_modes": 2,
+              "failed_seeds": 3,
+              "seeds": 36
+            }
+          ],
+          "exact_mixture_nll": 9.32775187912703,
+          "laplace_mixture_nll": 9.66961575140735,
+          "stage1_mixture_nll": 9.44745848248674
+        },
+        {
+          "subject": "s2",
+          "counts": [
+            {
+              "count": 0,
+              "exact_nll": 42.4690047944971,
+              "quadrature_relative_error": 0.0,
+              "laplace_nll": 42.469004794497394,
+              "agq3_nll": null,
+              "laplace_error": 2.913225216616411e-13,
+              "agq3_error": null,
+              "cut_times": [],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 1
+            },
+            {
+              "count": 1,
+              "exact_nll": 36.81707169384951,
+              "quadrature_relative_error": 3.4885722190736743e-13,
+              "laplace_nll": 36.37789484525856,
+              "agq3_nll": null,
+              "laplace_error": -0.43917684859095374,
+              "agq3_error": null,
+              "cut_times": [
+                14.000020668990127
+              ],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 0,
+              "seeds": 9
+            },
+            {
+              "count": 2,
+              "exact_nll": 13.204365816331382,
+              "quadrature_relative_error": 1.3761861723809952e-13,
+              "laplace_nll": 13.099842150825559,
+              "agq3_nll": null,
+              "laplace_error": -0.10452366550582326,
+              "agq3_error": null,
+              "cut_times": [
+                5.660161942945835,
+                11.960033957137512
+              ],
+              "at_record": false,
+              "separated_modes": 0,
+              "failed_seeds": 1,
+              "seeds": 36
+            }
+          ],
+          "exact_mixture_nll": 14.813803728681583,
+          "laplace_mixture_nll": 14.709280063142655,
+          "stage1_mixture_nll": 13.532343431944659
+        }
+      ]
+    }
+  }
+}
