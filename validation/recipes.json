@@ -1702,11 +1702,11 @@
    "seconds": 1502.2
   },
   "r-cli-parity": {
-   "head": "72240548b11568e180a4819a9ef6c430d1e1f2fa",
+   "head": "07a5c79e03365987b0575e89eed7e7f400911557",
    "reports": [
     "validation/r_cli_parity/reports/r_cli_parity.json"
    ],
-   "seconds": 571.3
+   "seconds": 55.1
   },
   "remote-slurm": {
    "head": "ddb7d12067856ae45db495650e95484e29db04fc",

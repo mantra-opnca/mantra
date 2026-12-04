@@ -77,15 +77,15 @@ two path keys.
 <!-- summary:start -->
 |  |  |
 |---|---|
-| Cases identical | 132 / 132 |
-| CLI subcommands covered (all but `schema`) | 103 / 103 |
+| Cases identical | 167 / 167 |
+| CLI subcommands covered (all but `schema`) | 132 / 132 |
 | Run bundles compared | 21 |
-| Cases with keys masked | `model-new`, `model-apply`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-add-trajectory`, `model-relate`, `model-remove-relation`, `model-add-mixture`, `model-remove-mixture`, `model-remove-endpoint`, `model-set-dose-value`, `model-rename`, `frem-construct`, `design-sampling`, `benchmark-fit`, `fit (first-order recovery)`, `fit-pipeline`, `fit (iterative two-stage)`, `fit-pipeline (iterative two-stage)`, `plot render` |
+| Cases with keys masked | `model-new`, `model-apply`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-structural`, `model-set-correlation`, `model-set-residual-error`, `model-add-covariate-effect`, `model-add-covariate-term`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-add-trajectory`, `model-relate`, `model-remove-relation`, `model-add-mixture`, `model-add-network`, `model-remove-mixture`, `model-remove-endpoint`, `model-set-dose-value`, `model-rename`, `postre-bank`, `frem-construct`, `design-sampling`, `benchmark-fit`, `fit (first-order recovery)`, `fit-pipeline`, `fit (iterative two-stage)`, `fit-pipeline (iterative two-stage)`, `plot frames`, `plot render html`, `plot render` |
 | `mantra` CLI version | 0.1.0 |
 | R package version | 0.1.0 |
 | R | R version 4.6.1 (2026-06-24) |
-| MANTRA revision | `72240548b11568e180a4819a9ef6c430d1e1f2fa` |
-| `bindings/r` revision | `a8bee6cb4616d3a9ea734c1907d4ebd701dd8639` |
+| MANTRA revision | `07a5c79e03365987b0575e89eed7e7f400911557` |
+| `bindings/r` revision | `2e15dac38872b983c821b57e07292c79445c4659` |
 <!-- summary:end -->
 
 ![R/CLI parity matrix](assets/r-cli-parity.svg)
@@ -95,33 +95,43 @@ two path keys.
 |---|---|---|---|---|---|
 | bind-data | `bind-data` | identical | 1 / 1 identical | — | — |
 | validate-data | `validate-data` | identical | — | — | — |
-| model-new | `model new` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-new | `model new` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-show | `model show` | identical | — | — | — |
 | model-show-json | `model show` | identical | — | — | — |
 | model-check | `model check` | identical | — | — | — |
 | model-kinds | `model kinds` | identical | — | — | — |
 | model-templates | `model templates` | identical | — | — | — |
-| model-apply | `model apply` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-patch | `model patch` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-add-parameter | `model add-parameter` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-set-parameter | `model set-parameter` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-remove-parameter | `model remove-parameter` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-add-effect | `model add-effect` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-remove-effect | `model remove-effect` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-set-covariance | `model set-covariance` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-add-individual | `model add-individual` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-set-expression | `model set-expression` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-remove-individual | `model remove-individual` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-add-component | `model add-component` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-add-endpoint | `model add-endpoint` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-add-trajectory | `model add-trajectory` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-relate | `model relate` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-remove-relation | `model remove-relation` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-add-mixture | `model add-mixture` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-remove-mixture | `model remove-mixture` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-remove-endpoint | `model remove-endpoint` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-set-dose-value | `model set-dose-value` | identical | 1 / 1 identical | — | `model`, `output` |
-| model-rename | `model rename` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-apply | `model apply` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-patch | `model patch` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-add-parameter | `model add-parameter` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-set-parameter | `model set-parameter` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-remove-parameter | `model remove-parameter` | identical | 1 / 1 identical | — | `model`, `next`, `output`, `repair` |
+| model-add-effect | `model add-effect` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-remove-effect | `model remove-effect` | identical | 1 / 1 identical | — | `model`, `next`, `output`, `repair` |
+| model-set-covariance | `model set-covariance` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-status | `model status` | identical | — | — | — |
+| model-explain | `model explain` | identical | — | — | — |
+| model-explain-listing | `model explain` | identical | — | — | — |
+| model-review | `model review` | identical | — | — | — |
+| model-add-structural | `model add-structural` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-set-correlation | `model set-covariance` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-set-residual-error | `model set-residual-error` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-add-covariate-effect | `model add-covariate-effect` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-add-covariate-term | `model add-covariate-term` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-add-individual | `model add-individual` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-set-expression | `model set-expression` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-remove-individual | `model remove-individual` | identical | 1 / 1 identical | — | `model`, `next`, `output`, `repair` |
+| model-add-component | `model add-component` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-add-endpoint | `model add-endpoint` | identical | 1 / 1 identical | — | `model`, `next`, `output`, `repair` |
+| model-add-trajectory | `model add-trajectory` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-relate | `model relate` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-remove-relation | `model remove-relation` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-add-mixture | `model add-mixture` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-add-network | `model add-network` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-remove-mixture | `model remove-mixture` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-remove-endpoint | `model remove-endpoint` | identical | 1 / 1 identical | — | `model`, `next`, `output`, `repair` |
+| model-set-dose-value | `model set-dose-value` | identical | 1 / 1 identical | — | `model`, `next`, `output`, `repair` |
+| model-rename | `model rename` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | inspect-model | `inspect-model` | identical | — | — | — |
 | compose | `compose` | identical | 1 / 1 identical | — | — |
 | compose-stage | `compose-stage` | identical | 2 / 2 identical | — | — |
@@ -129,12 +139,27 @@ two path keys.
 | lower-model | `lower-model` | identical | 1 / 1 identical | — | — |
 | units | `units` | identical | — | — | — |
 | inspect-occasions | `inspect-occasions` | identical | — | — | — |
+| inspect-segmentation | `inspect-segmentation` | identical | — | — | — |
+| inspect-segmentation (ordered time) | `inspect-segmentation` | identical | — | — | — |
+| imm | `imm` | identical | — | — | — |
+| model-events | `model-events` | identical | — | — | — |
 | simulate (eta-zero template) | `simulate` | identical | — | — | — |
 | simulate (stochastic) | `simulate` | identical | — | — | — |
 | simulate (parameter uncertainty) | `simulate` | identical | — | 6 / 6 files; manifest identical; verifies: yes | — |
 | screen-models (dry run) | `screen-models` | identical | — | — | — |
 | screen-models | `screen-models` | identical | — | 39 / 39 files; manifest identical; verifies: yes | — |
 | screen-covariates | `screen-covariates` | identical | — | 10 / 10 files; manifest identical; verifies: yes | — |
+| postre-bank | `postre bank` | identical | — | — | `wall_seconds` |
+| postre-check | `postre check` | identical | — | — | — |
+| postre-surface | `postre surface` | identical | — | — | — |
+| postre-select | `postre select` | identical | — | — | — |
+| postre-stepwise | `postre stepwise` | identical | — | — | — |
+| postre-lasso | `postre lasso` | identical | — | — | — |
+| postre-search | `postre search` | identical | — | — | — |
+| postre-full-model | `postre full-model` | identical | — | — | — |
+| postre-frem | `postre frem` | identical | — | — | — |
+| postre-projpred | `postre projpred` | identical | — | — | — |
+| postre-refit | `postre refit` | identical | — | — | — |
 | frem-construct | `frem construct` | identical | 1 / 1 identical | — | `package` |
 | frem-report | `frem report` | identical | — | — | — |
 | prior-check | `prior check` | identical | — | — | — |
@@ -166,6 +191,9 @@ two path keys.
 | identifiability (pre-fit design) | `identifiability` | identical | — | — | — |
 | identifiability (post-fit) | `identifiability` | identical | — | — | — |
 | benchmark-fit | `benchmark-fit` | identical | — | — | `finish_seconds`, `fit_seconds`, `max`, `median`, `median_attempt_seconds`, `min`, `parallel_efficiency`, `preparation_seconds`, `q1`, `q3`, `seconds`, `setup_seconds`, `speedup_vs_one_thread` |
+| mie-be | `mie-be` | identical | — | — | — |
+| design-mie-be | `design-mie-be` | identical | — | — | — |
+| causal-er | `causal-er` | identical | — | — | — |
 | uncertainty | `uncertainty` | identical | — | 6 / 6 files; manifest identical; verifies: yes | — |
 | sir | `sir` | identical | 1 / 1 identical | — | — |
 | fit | `fit` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
@@ -191,7 +219,14 @@ two path keys.
 | plot shrinkage | `plot shrinkage` | identical | — | — | — |
 | plot random-effects | `plot random-effects` | identical | — | — | — |
 | plot comparison | `plot comparison` | identical | — | — | — |
+| plot model-map | `plot model-map` | identical | — | — | — |
 | plot slice | `plot slice` | identical | — | — | — |
+| plot slice vectors | `plot slice` | identical | — | — | — |
+| plot vectors | `plot vectors` | identical | — | — | — |
+| plot surface | `plot surface` | identical | — | — | — |
+| plot surface vectors | `plot surface` | identical | — | — | — |
+| plot frames | `plot frames` | identical | 3 / 3 identical | — | `output` |
+| plot render html | `plot render` | identical | 1 / 1 identical | — | `output` |
 | plot sensitivity | `plot sensitivity` | identical | — | — | — |
 | plot simulation | `plot simulation` | identical | — | — | — |
 | plot trace | `plot trace` | identical | — | — | — |
