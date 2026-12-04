@@ -473,6 +473,8 @@ validation/mie_bioequivalence/reports/study_smoke.json
 validation/mixed_likelihoods/reports/evidence.json
 validation/mixture_geometry/reports/evidence.json
 validation/model_authoring/reports/model_authoring.json
+validation/model_authoring/reports/review_covariate_events.json
+validation/model_authoring/reports/review_oral.json
 validation/model_composition/reports/error_matrix.json
 validation/model_composition/reports/flatten_oracle_smoke.json
 validation/model_composition/reports/lowering_oracle.json
