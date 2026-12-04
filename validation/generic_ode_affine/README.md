@@ -56,10 +56,10 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | verdict | packages |
 |:--|--:|
 | affine | 26 |
-| affine, with constant input | 36 |
+| affine, with constant input | 38 |
 | not affine | 82 |
 | does not compile | 3 |
-| **total** | 147 |
+| **total** | 149 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -211,6 +211,8 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/saddle_reset/fixtures/ode_symmetric.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
 | `validation/saddle_reset/fixtures/ode_tied.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
 | `validation/saddle_reset/fixtures/ode_truth.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
+| `validation/segmented_iov/fixtures/linear_level.model.json` | 1 | affine, with constant input | 0 rates, 1 constant terms |
+| `validation/segmented_iov/fixtures/linear_slope.model.json` | 1 | affine, with constant input | 0 rates, 1 constant terms |
 | `validation/segmented_iov/fixtures/michaelis_menten.model.json` | 1 | not affine | state in a denominator in dCentral/dt |
 | `validation/transit_absorption/fixtures/transit_population_control.model.json` | 1 | not affine | transit input |
 | `validation/transit_absorption/fixtures/transit_population_initial.model.json` | 1 | not affine | transit input |

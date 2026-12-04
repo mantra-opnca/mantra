@@ -1780,6 +1780,24 @@
       ]
     },
     {
+      "path": "validation/segmented_iov/fixtures/linear_level.model.json",
+      "model": "segmented-iov-exact-linear-level",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/segmented_iov/fixtures/linear_slope.model.json",
+      "model": "segmented-iov-exact-linear-slope",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 1
+    },
+    {
       "path": "validation/segmented_iov/fixtures/michaelis_menten.model.json",
       "model": "segmented-iov-oracle-michaelis-menten",
       "compartments": 1,

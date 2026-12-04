@@ -707,7 +707,11 @@ validation/saddle_reset/reports/study_smoke.json
 validation/saem/reports/evidence.json
 validation/saem/reports/records.json
 validation/segmented_iov/reports/calibration_smoke.json
+validation/segmented_iov/reports/critical_care_smoke.json
+validation/segmented_iov/reports/exact.json
+validation/segmented_iov/reports/imm_smoke.json
 validation/segmented_iov/reports/oracle.json
+validation/segmented_iov/reports/ordered_time_smoke.json
 validation/simulation/reports/oral_simulation_parameter_uncertainty.json
 validation/simulation/reports/oral_simulation_replicates.json
 validation/simulation/reports/parameter_uncertainty_source.json

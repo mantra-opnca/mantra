@@ -2626,6 +2626,19 @@
     },
     {
       "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/large_scale/fixtures/segmented_iov_cohort.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved random effect KAPPA_CL",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
         "extravascular instantaneous"
       ],
       "compartments": [
@@ -4733,6 +4746,32 @@
       "smallest_prediction_at_modes": 0.1906458350634194,
       "status": "lowered",
       "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus",
+        "intravenous finite-duration"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/segmented_iov/fixtures/imm.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 28.952301013115164,
+        "generic_ode": 28.95230101311516,
+        "relative_gap": 1.1861237897031284e-16
+      },
+      "max_relative_gap": {
+        "conditional_nll": 3.607787483700712e-16,
+        "gradient": 8.575058112953667e-14,
+        "hessian": 1.2669412322946965e-13,
+        "prediction": 1.4189374730541377e-14
+      },
+      "smallest_prediction_at_modes": 0.2451768244394682,
+      "status": "lowered",
+      "subjects": 3
     },
     {
       "accepted_shapes": [
