@@ -322,3 +322,80 @@ fn the_component_listing_is_what_kinds_prints() {
         ]
     );
 }
+
+/// The text view leaves nothing of an explanation out: every field, every finite choice, every
+/// nested definition with its alternatives and every command of the example is on the page,
+/// for every kind of every topic.
+#[test]
+fn the_text_view_states_every_field_choice_and_alternative_of_every_kind() {
+    let grammar = Grammar::default();
+    let mut explained = 0;
+    for topic in Topic::ALL {
+        let kinds = grammar.kinds(topic);
+        let listed = listing(&grammar, topic);
+        assert_eq!(listed["kinds"].as_array().unwrap().len(), kinds.len());
+        for kind in kinds {
+            let e = grammar
+                .explain(topic, &kind)
+                .unwrap_or_else(|| panic!("{} {kind} is listed and not explained", topic.word()));
+            let text = render(&e);
+            assert!(
+                text.starts_with(&format!("{} {kind}\n", topic.word())),
+                "{text}"
+            );
+            let stated = |f: &Field| {
+                assert!(
+                    text.contains(&format!(
+                        "{}{}: {}",
+                        f.name,
+                        if f.required { "" } else { " (optional)" },
+                        f.kind
+                    )),
+                    "{kind}.{}: {text}",
+                    f.name
+                );
+                if !f.choices.is_empty() {
+                    assert!(
+                        text.contains(&format!("[{}]", f.choices.join(" | "))),
+                        "{kind}.{}",
+                        f.name
+                    );
+                }
+                if let Some(scale) = &f.scale {
+                    assert!(
+                        text.contains(&format!("scale: {scale}")),
+                        "{kind}.{}",
+                        f.name
+                    );
+                }
+            };
+            e.fields.iter().for_each(&stated);
+            for (name, variants) in &e.definitions {
+                assert!(text.contains(&format!("  {name}:\n")), "{kind}: {name}");
+                for v in variants {
+                    if let Some((field, word)) = &v.tag {
+                        assert!(
+                            text.contains(&format!("{field} = {word}")),
+                            "{kind}: {name}"
+                        );
+                    }
+                    v.fields.iter().for_each(&stated);
+                }
+            }
+            if let Some(syntax) = &e.syntax {
+                assert!(text.contains(&format!("syntax: {syntax}")));
+            }
+            for command in &e.route.commands {
+                assert!(text.contains(command.as_str()), "{kind}: {command}");
+            }
+            if let Some(example) = &e.example {
+                assert!(text.contains(&format!("example (from `{}`)", example.base)));
+                if example.commands.is_empty() {
+                    assert!(text.contains("mantra model apply MODEL --op '["), "{text}");
+                }
+            }
+            explained += 1;
+        }
+    }
+    assert!(explained > 100, "{explained}");
+}

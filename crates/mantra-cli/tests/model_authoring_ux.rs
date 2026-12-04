@@ -1163,3 +1163,275 @@ fn the_review_reads_the_data_only_from_events_it_is_given() {
     let needs_events = failure(&["model", "review", oral_model, "--evaluate"]);
     assert!(needs_events.contains("--events"), "{needs_events}");
 }
+
+/// What a leaf cannot build from its arguments it refuses in its own words: each covariate term
+/// states what its kind needs, a random effect is named whole or not at all, and a trajectory's
+/// lists are read as what they are.
+fn refs(args: &[String]) -> Vec<&str> {
+    args.iter().map(String::as_str).collect()
+}
+
+#[test]
+fn a_leaf_refuses_arguments_it_cannot_build_from_by_name() {
+    let dir = scratch("refusals");
+    let m = dir.join("m.json");
+    let m = m.to_str().unwrap();
+    json(&["model", "new", m, "--template", "one_compartment_oral"]);
+    let term = |rest: &[&str]| -> Vec<String> {
+        let mut args = vec!["model", "add-covariate-term", m, "CL_i", "WT"];
+        args.extend_from_slice(rest);
+        args.push("--dry-run");
+        args.into_iter().map(String::from).collect()
+    };
+    let coefficient = ["--entry", "multiplicative", "--coefficient", "B=0.1:1"];
+
+    let mut logit = vec![
+        "--term",
+        "linear",
+        "--chart",
+        "logit:0,200",
+        "--reference",
+        "70",
+    ];
+    logit.extend_from_slice(&coefficient);
+    let report = edit(&refs(&term(&logit)));
+    assert_eq!(
+        report["operations"][0]["term"]["chart"],
+        serde_json::json!({"kind": "logit", "lower": 0.0, "upper": 200.0})
+    );
+
+    let mut polynomial = vec![
+        "--term",
+        "fractional_polynomial",
+        "--powers",
+        "-0.5,1",
+        "--reference",
+        "70",
+        "--entry",
+        "multiplicative",
+        "--coefficient",
+        "B1=0.1:1",
+        "--coefficient",
+        "B2=0.1:1",
+    ];
+    let report = edit(&refs(&term(&polynomial)));
+    assert_eq!(
+        report["operations"][0]["term"],
+        serde_json::json!({"kind": "fractional_polynomial", "powers": [-0.5, 1.0], "reference": 70.0})
+    );
+    polynomial.truncate(4);
+    polynomial.extend_from_slice(&coefficient);
+    let no_reference = failure(&refs(&term(&polynomial)));
+    assert!(
+        no_reference.contains("a `fractional_polynomial` term states its `--reference` value"),
+        "{no_reference}"
+    );
+
+    let mut contrasts = vec![
+        "--term",
+        "treatment_contrasts",
+        "--levels",
+        "1,2",
+        "--reference-level",
+        "1",
+    ];
+    contrasts.extend_from_slice(&coefficient);
+    let report = edit(&refs(&term(&contrasts)));
+    assert_eq!(
+        report["operations"][0]["term"]["kind"],
+        "treatment_contrasts"
+    );
+    assert_eq!(report["operations"][0]["term"]["reference_level"], "1");
+    let mut no_level = vec!["--term", "treatment_contrasts", "--levels", "1,2"];
+    no_level.extend_from_slice(&coefficient);
+    let refused = failure(&refs(&term(&no_level)));
+    assert!(
+        refused.contains("states its `--reference-level`"),
+        "{refused}"
+    );
+
+    for (chart, says) in [
+        (
+            None,
+            "a `linear` term states its `--chart` (allowed: identity, log, logit:LOWER,UPPER)",
+        ),
+        (
+            Some("sqrt"),
+            "`sqrt` is not a chart (allowed: identity, log, logit:LOWER,UPPER)",
+        ),
+        (Some("logit:0"), "`logit:0` is not logit:LOWER,UPPER"),
+        (Some("logit:a,b"), "`logit:a,b` is not logit:LOWER,UPPER"),
+    ] {
+        let mut args = vec!["--term", "linear", "--reference", "70"];
+        if let Some(chart) = chart {
+            args.extend_from_slice(&["--chart", chart]);
+        }
+        args.extend_from_slice(&coefficient);
+        let refused = failure(&refs(&term(&args)));
+        assert!(refused.contains(says), "{chart:?}: {refused}");
+    }
+
+    // A random effect is `--effect` and `--block` together, and a spread belongs to one.
+    let structural = |rest: &[&str]| -> String {
+        let mut args = vec![
+            "model",
+            "add-structural",
+            m,
+            "Q",
+            "2",
+            "--unit",
+            "L/h",
+            "--individual",
+            "Q_i",
+            "--mapping",
+            "exponential",
+        ];
+        args.extend_from_slice(rest);
+        failure(&args)
+    };
+    let half = structural(&["--effect", "ETA_Q", "--variance", "0.1"]);
+    assert!(
+        half.contains("`--effect ID` and `--block BLOCK` together"),
+        "{half}"
+    );
+    let orphan = structural(&["--sd", "0.3"]);
+    assert!(
+        orphan.contains("no `--effect ID --block BLOCK` names one"),
+        "{orphan}"
+    );
+
+    // A batch written against an earlier model is refused once the model has moved under it.
+    let batch = dir.join("batch.json");
+    let batch = batch.to_str().unwrap();
+    let parameter = ["model", "add-parameter", m, "Q", "2", "--unit", "L/h"];
+    let mut to_batch = parameter.to_vec();
+    to_batch.extend_from_slice(&["--to-batch", batch]);
+    json(&to_batch);
+    json(&parameter);
+    let stale = failure(&[
+        "model",
+        "add-parameter",
+        m,
+        "Q2",
+        "2",
+        "--unit",
+        "L/h",
+        "--to-batch",
+        batch,
+    ]);
+    assert!(stale.contains("no longer applies to"), "{stale}");
+    assert!(stale.contains(batch), "{stale}");
+
+    // A trajectory's lists.
+    let t = dir.join("t.json");
+    fs::copy(
+        root().join("validation/frem/longitudinal/fixtures/weight_pk/pk_interpolated.model.json"),
+        &t,
+    )
+    .unwrap();
+    let t = t.to_str().unwrap();
+    let trajectory = |form: &[&str], effect: &str, window: &str, origin: &str| -> String {
+        let mut args = vec![
+            "model",
+            "add-trajectory",
+            t,
+            "BW",
+            "BW_i",
+            "--unit",
+            "kg",
+            "--clock",
+            "time(h)",
+            "--parameter",
+            "BW0=3.2:kg",
+            "--parameter",
+            "BWSLOPE=0.001:kg/h:real",
+            "--error",
+            "SIGMA_BW=0.1:kg",
+            "--dry-run",
+        ];
+        args.extend_from_slice(form);
+        args.extend_from_slice(&["--random-effect", effect, "--window", window]);
+        args.extend_from_slice(&["--time-origin", origin]);
+        failure(&args)
+    };
+    let linear = ["--form", "linear"];
+    let good = "BW0=ETA_BW0:0.01";
+    for (refused, says) in [
+        (
+            trajectory(&["--form", "rcs"], good, "0,672", "0"),
+            "`--form rcs` needs `--knots`",
+        ),
+        (
+            trajectory(
+                &["--form", "linear", "--knots", "0,1,2"],
+                good,
+                "0,672",
+                "0",
+            ),
+            "`--knots` belongs to `--form rcs`",
+        ),
+        (
+            trajectory(&["--form", "rcs", "--knots", "0,x"], good, "0,672", "0"),
+            "--knots `0,x` is a comma-separated list of numbers",
+        ),
+        (
+            trajectory(&linear, "BW0", "0,672", "0"),
+            "`BW0` is not PARAMETER=EFFECT:VARIANCE",
+        ),
+        (
+            trajectory(&linear, "BW0=ETA:x", "0,672", "0"),
+            "`BW0=ETA:x` is not PARAMETER=EFFECT",
+        ),
+        (
+            trajectory(&linear, "BW0=ETA:0.1:squared", "0,672", "0"),
+            "the entry is `multiplicative` or `additive`",
+        ),
+        (
+            trajectory(&linear, good, "0", "0"),
+            "`--window` is START,END",
+        ),
+        (
+            trajectory(&linear, good, "0,672", "birth"),
+            "`--time-origin` is a time or `state_start`",
+        ),
+    ] {
+        assert!(refused.contains(says), "{says}: {refused}");
+    }
+}
+
+/// A draft that does not compile is still reviewed against events: its covariates are read from
+/// the events' declarations, a series and a time-invariant covariate named apart, and the plan's
+/// own checks say they are unavailable rather than passing.
+#[test]
+fn a_draft_is_reviewed_against_events_without_its_plan() {
+    let dir = scratch("review-draft");
+    let m = dir.join("m.json");
+    fs::copy(
+        root().join("validation/basic/fixtures/simple_covariate.model.json"),
+        &m,
+    )
+    .unwrap();
+    let m = m.to_str().unwrap();
+    let removed = edit(&["model", "remove-endpoint", m, "DV"]);
+    assert_eq!(removed["status"]["ready"], false);
+    let events = "validation/basic/fixtures/simple_covariate.events.json";
+    let draft = json(&["model", "review", m, "--events", events]);
+    assert_eq!(draft["status"]["ready"], false);
+    assert_eq!(draft["covariates"][0]["binding"]["state"], "declared");
+    assert_eq!(draft["data"]["plan"]["state"], "unavailable");
+    assert!(draft["data"].get("covariate_check").is_none());
+    assert!(draft["data"].get("evaluation").is_none());
+    let text_view = text(&["model", "review", m, "--events", events, "--format", "text"]);
+    assert!(
+        text_view.contains("declared by the events ("),
+        "{text_view}"
+    );
+    assert!(
+        text_view.contains("\"state\": \"unavailable\""),
+        "{text_view}"
+    );
+    assert!(
+        text_view.contains("population parameters (stored values)"),
+        "{text_view}"
+    );
+}

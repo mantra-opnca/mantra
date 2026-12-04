@@ -199,3 +199,39 @@ fn a_compiler_refusal_about_a_declaration_is_placed_at_it_and_never_hidden() {
     assert!(mentions("unknown individual CLX here", "CLX"));
     assert!(!mentions("unknown individual CLX_i here", "CLX"));
 }
+
+/// An endpoint that names a component the model does not have is told how to add one, and the
+/// summary of a draft whose only word is the compiler's prints that word.
+#[test]
+fn an_undeclared_component_has_a_repair_and_a_bare_compiler_refusal_is_summarized() {
+    let out = patched(json!([
+        {"op": "replace", "path": "/scientific_model/endpoints/0/component", "value": "PKX"}
+    ]));
+    let finding = out
+        .status
+        .missing
+        .iter()
+        .find(|f| f.code == "undeclared_component")
+        .unwrap_or_else(|| panic!("{:#?}", out.status));
+    assert_eq!(finding.found, Some(json!("PKX")));
+    assert_eq!(finding.allowed, ["PK"]);
+    assert_eq!(
+        finding.repair.as_deref(),
+        Some("mantra model add-component MODEL KIND PKX --set FIELD=VALUE")
+    );
+
+    let bare = DraftStatus {
+        loadable: true,
+        compiles: false,
+        ready: false,
+        compile_error: Some("the kernel refuses it".into()),
+        missing: Vec::new(),
+        invalid: Vec::new(),
+        unread: Vec::new(),
+        next: Vec::new(),
+    };
+    assert_eq!(
+        bare.summary(),
+        "draft: does not compile; 0 missing, 0 invalid\n  compiler: the kernel refuses it"
+    );
+}

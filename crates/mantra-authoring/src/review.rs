@@ -637,6 +637,22 @@ pub fn render(review: &ModelReview) -> String {
         "\nstatus\n  {}",
         review.status.summary().replace('\n', "\n  ")
     );
+    out.push_str("\npopulation parameters (stored values)\n");
+    for p in &review.parameters {
+        let _ = writeln!(
+            out,
+            "  {} = {} [{}]  role: {}, read by {}",
+            p.id,
+            p.value,
+            p.unit,
+            p.role,
+            if p.read_by.is_empty() {
+                "nothing reviewed here".to_string()
+            } else {
+                p.read_by.join(", ")
+            }
+        );
+    }
     out.push_str("\nindividual parameters (how each random effect enters)\n");
     for i in &review.individual_parameters {
         let _ = writeln!(

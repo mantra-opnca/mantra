@@ -236,3 +236,65 @@ fn optional_sections_beyond_the_review_are_named_not_dropped() {
     );
     assert!(render(&report).contains("also declared (see `mantra model show`)"));
 }
+
+/// What a front end learned from the events is printed as it was recorded: a declared
+/// covariate with its detail, a refused one with the refusal, and the data section whole.
+#[test]
+fn a_binding_and_the_data_section_are_printed_as_recorded() {
+    let mut report = review(&package(&fixture(
+        "validation/basic/fixtures/simple_covariate.model.json",
+    )));
+    report.covariates[0].binding = Binding::Declared {
+        detail: "a series in kg".into(),
+    };
+    report.data =
+        Some(json!({"events": "trial.events.json", "records": {"observed": 12, "censored": 3}}));
+    let text = render(&report);
+    assert!(
+        text.contains("WT: read by CL_i; declared by the events (a series in kg)"),
+        "{text}"
+    );
+    assert!(
+        text.contains("\ndata\n  {\n    \"events\": \"trial.events.json\""),
+        "{text}"
+    );
+    assert!(text.contains("\"censored\": 3"));
+    report.covariates[0].binding = Binding::Refused {
+        reason: "covariate `WT` is not declared".into(),
+    };
+    assert!(render(&report).contains("WT: read by CL_i; REFUSED: covariate `WT` is not declared"));
+    assert_eq!(
+        serde_json::to_value(&report.covariates[0].binding).unwrap()["state"],
+        "refused"
+    );
+}
+
+/// Every model the repository holds prints: each parameter, effect, endpoint and covariate the
+/// review lists is on the page.
+#[test]
+fn the_text_view_names_everything_the_review_lists() {
+    for path in model_files() {
+        let bytes = std::fs::read(&path).unwrap();
+        let Ok(loaded) = mantra_model::load_model_package(&bytes) else {
+            continue;
+        };
+        let report = review(&loaded.package);
+        let text = render(&report);
+        assert!(text.contains(REVIEW_NOTICE), "{}", path.display());
+        for id in report
+            .parameters
+            .iter()
+            .map(|p| &p.id)
+            .chain(report.endpoints.iter().map(|e| &e.id))
+            .chain(report.covariates.iter().map(|c| &c.id))
+            .chain(
+                report
+                    .random_effects
+                    .iter()
+                    .flat_map(|b| b.effects.iter().map(|e| &e.id)),
+            )
+        {
+            assert!(text.contains(id.as_str()), "{}: {id}", path.display());
+        }
+    }
+}
