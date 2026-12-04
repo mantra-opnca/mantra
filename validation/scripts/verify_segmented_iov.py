@@ -189,6 +189,37 @@ def main():
         for name, worst in imm["reference"].items():
             for key, value in worst.items():
                 check(value < 1e-10, f"IMM {name}: {key} differs from the reference by {value}")
+        if args.mode == "full":
+            arms = imm["arms"]
+
+            def score(name):
+                return round(arms[name]["summary"]["log_score"], 1)
+
+            stated = [(score("imm_stable_training_p0"), -656.5), (score("imm_stable_training_p0.2"), -417.5),
+                      (score("imm_test_cohort_p0.05"), -365.0), (score("imm_test_cohort_p0.2"), -376.5),
+                      (score("segmented_mixture"), -374.6), (score("no_change"), -407.6)]
+            for got, want in stated:
+                check(got == want, f"IMM section: the page states {want}, the report gives {got}")
+            best = max((n for n in arms if n.startswith("imm_test_cohort")), key=score)
+            check(best == "imm_test_cohort_p0.05", f"the best test-support filter is {best}")
+            worst = max(max(w.values()) for w in imm["reference"].values())
+            check(round(worst, 14) <= 1.2e-13, f"the largest reference difference {worst}")
+            seg = arms["segmented_mixture"]["summary"]
+            check(seg["patients_with_a_false_switch"] == 0 and seg["unchanged_patients"] == 16,
+                  "segmented false switches")
+            check((seg["detected"], seg["changes"]) == (10, 18), "segmented detections")
+            check(round(seg["median_detection_delay_h"]) == 22, "segmented detection delay")
+            check(round(seg["trajectory_rmse"], 3) == 0.112, "segmented trajectory error")
+            false_test = [arms[n]["summary"]["patients_with_a_false_switch"]
+                          for n in arms if n.startswith("imm_test_cohort")]
+            false_stable = [arms[n]["summary"]["patients_with_a_false_switch"]
+                            for n in arms if n.startswith("imm_stable_training")]
+            check((min(false_test), max(false_test)) == (2, 3), f"test false switches {false_test}")
+            check((min(false_stable), max(false_stable)) == (6, 10), f"stable false switches {false_stable}")
+            rmse = [arms[n]["summary"]["trajectory_rmse"] for n in arms if n.startswith("imm_")]
+            check((round(min(rmse), 3), round(max(rmse), 3)) == (0.159, 0.201), f"IMM rmse {rmse}")
+            delays = [arms[n]["summary"]["median_detection_delay_h"] for n in arms if n.startswith("imm_")]
+            check((round(min(delays)), round(max(delays))) == (19, 26), f"IMM delays {delays}")
 
     scenarios = calibration["scenarios"]
     for name, scenario in scenarios.items():

@@ -458,7 +458,18 @@ across updates by its own solution) and its own mixing, scoring and update. The 
 largest absolute difference over every patient and update:
 
 <!-- imm_reference:start -->
-Not yet run at this revision: `just segmented-iov-imm` writes it.
+| Filter | Filtered probability | Predictive log density | Predictive mean |
+|---|---:|---:|---:|
+| IMM, stable cohort support (53 points), p_jump 0 | 6.4e-14 | 1.2e-13 | 7.1e-14 |
+| IMM, stable cohort support (53 points), p_jump 0.02 | 5.2e-14 | 1.0e-13 | 7.8e-14 |
+| IMM, stable cohort support (53 points), p_jump 0.05 | 4.5e-14 | 8.1e-14 | 4.6e-14 |
+| IMM, stable cohort support (53 points), p_jump 0.1 | 4.4e-14 | 5.5e-14 | 6.4e-14 |
+| IMM, stable cohort support (53 points), p_jump 0.2 | 3.0e-14 | 6.4e-14 | 6.4e-14 |
+| IMM, test cohort support (26 points), p_jump 0 | 5.4e-15 | 5.3e-15 | 2.8e-14 |
+| IMM, test cohort support (26 points), p_jump 0.02 | 5.7e-15 | 6.2e-15 | 2.1e-14 |
+| IMM, test cohort support (26 points), p_jump 0.05 | 4.9e-15 | 1.2e-14 | 2.1e-14 |
+| IMM, test cohort support (26 points), p_jump 0.1 | 4.7e-15 | 6.2e-15 | 2.1e-14 |
+| IMM, test cohort support (26 points), p_jump 0.2 | 4.4e-15 | 4.9e-15 | 1.8e-14 |
 <!-- imm_reference:end -->
 
 **The arms.** Each is scored under its own information set:
@@ -487,11 +498,46 @@ The scores:
   `log CL` between updates, or any prefix reaching that Bayes factor.
 
 <!-- imm:start -->
-Not yet run at this revision: `just segmented-iov-imm` writes it.
+60 stable training patients, 30 test patients.
+
+| Arm | Records scored | Log score | log CL error (RMSE) | Changes detected | Median delay (h) | Patients with a false switch |
+|---|---:|---:|---:|---:|---:|---:|
+| IMM, stable cohort support (53 points), p_jump 0 | 176 | -656.5 | 0.201 | 7 / 18 | 21.1 | 6 / 16 |
+| IMM, stable cohort support (53 points), p_jump 0.02 | 176 | -446.7 | 0.185 | 10 / 18 | 20.0 | 9 / 16 |
+| IMM, stable cohort support (53 points), p_jump 0.05 | 176 | -433.7 | 0.185 | 10 / 18 | 19.2 | 10 / 16 |
+| IMM, stable cohort support (53 points), p_jump 0.1 | 176 | -424.3 | 0.186 | 10 / 18 | 19.2 | 10 / 16 |
+| IMM, stable cohort support (53 points), p_jump 0.2 | 176 | -417.5 | 0.187 | 12 / 18 | 19.2 | 10 / 16 |
+| IMM, test cohort support (26 points), p_jump 0 | 176 | -381.1 | 0.179 | 6 / 18 | 25.2 | 3 / 16 |
+| IMM, test cohort support (26 points), p_jump 0.02 | 176 | -365.7 | 0.167 | 8 / 18 | 25.7 | 2 / 16 |
+| IMM, test cohort support (26 points), p_jump 0.05 | 176 | -365.0 | 0.164 | 9 / 18 | 20.8 | 2 / 16 |
+| IMM, test cohort support (26 points), p_jump 0.1 | 176 | -367.6 | 0.161 | 9 / 18 | 20.8 | 3 / 16 |
+| IMM, test cohort support (26 points), p_jump 0.2 | 176 | -376.5 | 0.159 | 9 / 18 | 20.8 | 3 / 16 |
+| segmented mixture (prefixes) | 176 | -374.6 | 0.112 | 10 / 18 | 22.2 | 0 / 16 |
+| no change, LaplaceContinuous (prefixes) | 176 | -407.6 | – | – | – | – |
 <!-- imm:end -->
 
-<!-- imm_figure:start -->
+- **The engine is the independent filter**, to rounding (at most `1.2e-13`), at every jump
+  probability and on both supports, the mixing of amounts across an update included.
+- **The jump probability matters most where the support lacks the post-change states.** On the
+  stable cohort's support, the multiple-model filter (`p_jump = 0`) scores -656.5. A jump of 0.2
+  raises it to -417.5, because only a jump reaches a point that fits a changed clearance. That is
+  Macdonald et al.'s observation that the jump setting materially changes the result. On the test
+  cohort's support the points are there, the score is best at `p_jump = 0.05` (-365.0), and it
+  falls again as jumps grow (-376.5 at 0.2).
+- **The segmented mixture predicts between the two** (-374.6) without a support built from the
+  patients being scored, and better than the no-change model (-407.6). It never switched falsely:
+  0 of 16 unchanged patients reached a Bayes factor of 3 on any prefix. Under the IMM's switch rule,
+  2 to 3 unchanged patients switched on the test cohort's support and 6 to 10 on the stable one's.
+  The two rules differ, and each is stated above.
+- **Smoothed against filtered.** The segmented fit's clearance at the records, from every record,
+  is within 0.112 in `log CL` (RMSE). The IMM's, from the records up to each update, is within 0.159
+  to 0.201. The difference is in what each has seen, not only in the method.
+- **Detection is slow for both.** A change is seen about a day after it happens: a median of 19 to 26
+  h for the IMM, and 22 h for the segmented mixture, which detects 10 of 18 changes. Monitoring is
+  a trough before most doses and a peak after every third.
 
+<!-- imm_figure:start -->
+![IMM and segmented profiles](assets/imm.png)
 <!-- imm_figure:end -->
 
 ## What is not claimed

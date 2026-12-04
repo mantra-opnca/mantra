@@ -1992,6 +1992,12 @@
    "recipe": "segmented-iov-full",
    "working_tree_dirty": false
   },
+  "validation/segmented_iov/reports/imm.json": {
+   "finished": "2026-12-04T01:43:21Z",
+   "head": "8b26dd6d3b9a95e1b82ea1d8c0a12aed75a80a86",
+   "recipe": "segmented-iov-imm",
+   "working_tree_dirty": false
+  },
   "validation/segmented_iov/reports/oracle.json": {
    "finished": "2026-12-03T23:46:50Z",
    "head": "f430b320ec2b3dffd75bccacc33f2f177d6fdbb1",
