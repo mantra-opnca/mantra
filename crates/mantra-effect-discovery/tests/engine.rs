@@ -1,0 +1,625 @@
+//! The proposal engine against its independent oracle (`mantra-reference`'s
+//! `effect_discovery.rs`) and against planted truths.
+
+use mantra_effect_discovery::library::{CompiledLibrary, Design};
+use mantra_effect_discovery::solve::{fit_support, path, scales, settings, Regression};
+use mantra_effect_discovery::*;
+use mantra_reference::effect_discovery as oracle;
+use mantra_types::math::ln;
+
+/// A small deterministic stream; the tests need spread, not randomness.
+struct Stream(u64);
+
+impl Stream {
+    fn uniform(&mut self) -> f64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        ((self.0 >> 11) as f64 + 0.5) / (1u64 << 53) as f64
+    }
+}
+
+fn numeric(id: &str) -> InputDeclaration {
+    InputDeclaration {
+        id: id.into(),
+        provenance: InputProvenance::BaselineCovariate {
+            covariate: id.into(),
+        },
+        unit: "1".into(),
+        domain: InputKind::Numeric {
+            lower: Some(0.0),
+            upper: None,
+        },
+    }
+}
+
+fn samples_of(inputs: Vec<InputDeclaration>, rows: Vec<SampleRow>) -> EffectSamples {
+    EffectSamples {
+        schema_version: SAMPLES_SCHEMA.into(),
+        target: Target {
+            individual_parameter: "EFF_i".into(),
+            scope: SlotScope::Continuous,
+            chart: TargetChart::Log,
+            unit: "1".into(),
+            constant: ConstantTreatment::Absorbed,
+        },
+        inputs,
+        resampling_unit: "subject".into(),
+        teacher: Teacher {
+            kind: "analytic".into(),
+            model_hash: "none".into(),
+            fit_digest: "none".into(),
+            events_digest: "none".into(),
+            latent: LatentTreatment::Typical,
+            cross_fitting: None,
+        },
+        rows,
+    }
+}
+
+fn row(unit: usize, inputs: &[f64], output: f64) -> SampleRow {
+    SampleRow {
+        unit: format!("s{unit:03}"),
+        context: RowContext::SubjectBaseline,
+        inputs: inputs
+            .iter()
+            .map(|&value| InputValue::Value { value })
+            .collect(),
+        output: Output::Value { value: output },
+        weight: None,
+        fold: None,
+        teacher_sd: None,
+    }
+}
+
+/// Weight in (40, 110) and renal function in (20, 130), `n` subjects, the output `f(wt, crcl)`.
+fn two_inputs(n: usize, seed: u64, f: impl Fn(f64, f64) -> f64) -> EffectSamples {
+    let mut stream = Stream(seed);
+    let rows = (0..n)
+        .map(|i| {
+            let wt = 40.0 + 70.0 * stream.uniform();
+            let crcl = 20.0 + 110.0 * stream.uniform();
+            row(i, &[wt, crcl], f(wt, crcl))
+        })
+        .collect();
+    samples_of(vec![numeric("WT"), numeric("CRCL")], rows)
+}
+
+fn library_input(input: &str, reference: f64, scale: f64, terms: Vec<TermSpec>) -> LibraryInput {
+    LibraryInput {
+        input: input.into(),
+        reference: Some(reference),
+        scale: Some(scale),
+        reference_level: None,
+        terms,
+    }
+}
+
+fn request(inputs: Vec<LibraryInput>, solvers: Vec<SolverSpec>) -> ProposalRequest {
+    ProposalRequest {
+        schema_version: REQUEST_SCHEMA.into(),
+        library: Library {
+            inputs,
+            interactions: Vec::new(),
+            heredity: None,
+            collinearity: 0.999,
+        },
+        rows: RowSelection::Observed,
+        column_scale: ColumnScale::PerColumnSd,
+        weights: Weights::None,
+        solvers,
+        complexity: ComplexityRule::OneSe { folds: 5, seed: 11 },
+        resampling: Resampling {
+            resamples: 20,
+            seed: 5,
+            retain_min_frequency: 0.2,
+            max_proposals: 4,
+        },
+        split: None,
+        coefficient_prefix: "XI".into(),
+    }
+}
+
+fn stlsq() -> SolverSpec {
+    SolverSpec::Stlsq {
+        thresholds: vec![0.005, 0.02, 0.05, 0.1, 0.2, 0.4],
+        ridge: 1e-8,
+        max_iterations: 50,
+    }
+}
+
+fn lasso() -> SolverSpec {
+    SolverSpec::Lasso {
+        lambdas: 25,
+        min_ratio: 1e-3,
+        max_iterations: 200,
+    }
+}
+
+fn standard_library() -> Vec<LibraryInput> {
+    vec![
+        library_input(
+            "WT",
+            70.0,
+            20.0,
+            vec![
+                TermSpec::Log,
+                TermSpec::Linear {
+                    chart: InputChart::Identity,
+                },
+                TermSpec::Power { p: 2.0 },
+            ],
+        ),
+        library_input(
+            "CRCL",
+            80.0,
+            30.0,
+            vec![
+                TermSpec::Log,
+                TermSpec::Saturating { kappa: 0.5 },
+                TermSpec::Sqrt,
+            ],
+        ),
+    ]
+}
+
+fn close(a: f64, b: f64, tolerance: f64) {
+    assert!(
+        (a - b).abs() <= tolerance * (1.0 + b.abs()),
+        "{a} against {b}"
+    );
+}
+
+#[test]
+fn the_unpenalized_fit_the_thresholded_support_and_the_lasso_path_agree_with_the_oracle() {
+    let mut stream = Stream(99);
+    let mut samples = two_inputs(60, 3, |wt, crcl| {
+        0.75 * ln(wt / 70.0) + 0.4 * ((crcl / 80.0).sqrt() - 1.0)
+    });
+    for r in &mut samples.rows {
+        if let Output::Value { value } = &mut r.output {
+            *value += 0.05 * (stream.uniform() - 0.5);
+        }
+        r.weight = Some(0.5 + stream.uniform());
+    }
+    let mut req = request(standard_library(), vec![stlsq(), lasso()]);
+    req.weights = Weights::Declared;
+    let library = CompiledLibrary::build(&samples, &req).unwrap();
+    let design = Design::build(&samples, &library, &req, None).unwrap();
+    let active = design.active();
+    assert_eq!(active.len(), 6, "no term of this library repeats another");
+    let reg = Regression {
+        columns: &design.columns,
+        y: &design.y,
+        weights: &design.weights,
+        active: &active,
+    };
+    let rows: Vec<usize> = (0..design.rows.len()).collect();
+    let scale = scales(&reg, &rows, ColumnScale::PerColumnSd).unwrap();
+    let columns: Vec<&[f64]> = design.columns.iter().map(Vec::as_slice).collect();
+
+    // The unpenalized fit of a support.
+    let support = [0usize, 2, 5];
+    let fit = fit_support(&reg, &rows, &support, &scale).unwrap();
+    let picked: Vec<&[f64]> = support.iter().map(|&k| columns[k]).collect();
+    let (constant, coefficients, rss) =
+        oracle::least_squares(&picked, &design.y, &design.weights).unwrap();
+    close(fit.intercept, constant, 1e-9);
+    for (a, b) in fit.coefficients.iter().zip(&coefficients) {
+        close(*a, *b, 1e-9);
+    }
+    close(fit.weighted_rss, rss, 1e-9);
+
+    // Each threshold's support.
+    let grid = settings(&req.solvers[0], &reg, &rows, &scale);
+    let mut distinct = std::collections::BTreeSet::new();
+    for point in path(&req.solvers[0], &reg, &rows, &scale, &library, &grid) {
+        let expected = oracle::stlsq(
+            &columns,
+            &design.y,
+            &design.weights,
+            true,
+            point.setting,
+            1e-8,
+            50,
+        );
+        assert_eq!(
+            point.support.clone().ok(),
+            expected,
+            "threshold {}",
+            point.setting
+        );
+        distinct.insert(point.support.unwrap());
+    }
+    assert!(
+        distinct.len() >= 3,
+        "the thresholds must tell supports apart"
+    );
+
+    // The LASSO path: the grid's top is the oracle's largest penalty, and each support is the
+    // oracle solution's.
+    let grid = settings(&req.solvers[1], &reg, &rows, &scale);
+    close(
+        grid[0],
+        oracle::lasso_largest_penalty(&columns, &design.y, &design.weights, true),
+        1e-12,
+    );
+    let mut sizes = std::collections::BTreeSet::new();
+    for point in path(&req.solvers[1], &reg, &rows, &scale, &library, &grid) {
+        let b = oracle::lasso(&columns, &design.y, &design.weights, true, point.setting);
+        // A coefficient the oracle holds at rounding is on neither side of the support.
+        let certain: Vec<usize> = (0..b.len()).filter(|&k| b[k].abs() > 1e-9).collect();
+        let possible: Vec<usize> = (0..b.len()).filter(|&k| b[k] != 0.0).collect();
+        let support = point.support.unwrap();
+        assert!(
+            certain.iter().all(|k| support.contains(k))
+                && support.iter().all(|k| possible.contains(k)),
+            "penalty {}: {support:?} against the oracle's {possible:?}",
+            point.setting
+        );
+        sizes.insert(support.len());
+    }
+    assert!(
+        sizes.len() >= 3,
+        "the path must pass through several support sizes"
+    );
+}
+
+#[test]
+fn a_planted_support_is_recovered_by_both_solvers_and_its_coefficients_are_unpenalized() {
+    let samples = two_inputs(80, 7, |wt, crcl| {
+        0.75 * ln(wt / 70.0) + 1.2 * (crcl / 80.0 / (0.5 + crcl / 80.0) - 1.0 / 1.5)
+    });
+    let proposal = propose(
+        &samples,
+        &request(standard_library(), vec![stlsq(), lasso()]),
+        Some(2),
+    )
+    .unwrap();
+    for solver in &proposal.solvers {
+        assert_eq!(
+            solver.selected,
+            ["WT:log", "CRCL:saturating(0.5)"],
+            "{}",
+            solver.solver
+        );
+        assert_eq!(solver.stability.planned, 20);
+        assert_eq!(solver.stability.completed, 20);
+    }
+    let first = &proposal.proposals[0];
+    assert_eq!(first.sources.len(), 2, "both solvers selected it");
+    // A LASSO coefficient would be shrunk; the reported one is the least-squares one.
+    close(first.coefficients[0].value, 0.75, 1e-9);
+    close(first.coefficients[1].value, 1.2, 1e-9);
+    assert!(first.approximation.fitted.rmse < 1e-10);
+    assert_eq!(
+        first.constant_parameter, None,
+        "the slot absorbs the constant"
+    );
+    assert_eq!(
+        first.expression_text.as_deref(),
+        Some("exp(XI_1 * log(WT / 70.0) + XI_2 * (CRCL / 80.0 / (0.5 + CRCL / 80.0) - 0.6666666666666666))")
+    );
+    assert_eq!(proposal.label, ProposalLabel::Exploratory);
+    assert_eq!(proposal.method, "SINDy-style sparse symbolic regression");
+    assert_eq!(proposal.surrogate, "SparseLibraryLeastSquares");
+}
+
+#[test]
+fn a_null_function_selects_the_constant_alone() {
+    let mut stream = Stream(4);
+    let mut samples = two_inputs(80, 8, |_, _| 0.0);
+    for r in &mut samples.rows {
+        r.output = Output::Value {
+            value: 0.02 * (stream.uniform() - 0.5),
+        };
+    }
+    let proposal = propose(
+        &samples,
+        &request(standard_library(), vec![stlsq(), lasso()]),
+        None,
+    )
+    .unwrap();
+    for solver in &proposal.solvers {
+        assert!(
+            solver.selected.is_empty(),
+            "{}: {:?}",
+            solver.solver,
+            solver.selected
+        );
+    }
+    assert_eq!(
+        proposal.proposals[0].expression_text.as_deref(),
+        Some("exp(0.0)")
+    );
+}
+
+#[test]
+fn a_change_of_units_leaves_the_search_unchanged() {
+    let f = |wt: f64, crcl: f64| 0.75 * ln(wt / 70.0) + 0.3 * ((crcl - 80.0) / 30.0);
+    let mut noisy = two_inputs(70, 21, f);
+    let mut stream = Stream(2);
+    for r in &mut noisy.rows {
+        if let Output::Value { value } = &mut r.output {
+            *value += 0.1 * (stream.uniform() - 0.5);
+        }
+    }
+    // Weight in grams, renal function in a unit 0.06 as large: values, references and scales
+    // move together.
+    let mut rescaled = noisy.clone();
+    for r in &mut rescaled.rows {
+        for (value, factor) in r.inputs.iter_mut().zip([1000.0, 0.06]) {
+            if let InputValue::Value { value } = value {
+                *value *= factor;
+            }
+        }
+    }
+    let mut library = standard_library();
+    let base = propose(
+        &noisy,
+        &request(library.clone(), vec![stlsq(), lasso()]),
+        None,
+    )
+    .unwrap();
+    for (entry, factor) in library.iter_mut().zip([1000.0, 0.06]) {
+        entry.reference = entry.reference.map(|r| r * factor);
+        entry.scale = entry.scale.map(|s| s * factor);
+    }
+    let moved = propose(&rescaled, &request(library, vec![stlsq(), lasso()]), None).unwrap();
+    for (a, b) in base.solvers.iter().zip(&moved.solvers) {
+        assert_eq!(a.selected, b.selected);
+        assert_eq!(
+            a.stability
+                .supports
+                .iter()
+                .map(|s| (&s.terms, s.frequency))
+                .collect::<Vec<_>>(),
+            b.stability
+                .supports
+                .iter()
+                .map(|s| (&s.terms, s.frequency))
+                .collect::<Vec<_>>()
+        );
+    }
+    for (a, b) in base.proposals.iter().zip(&moved.proposals) {
+        assert_eq!(a.terms, b.terms);
+        for (x, y) in a.coefficients.iter().zip(&b.coefficients) {
+            close(x.value, y.value, 1e-10);
+        }
+    }
+}
+
+#[test]
+fn collinear_terms_are_one_class_and_a_repeated_column_is_searched_once() {
+    // `log` and `linear` on the log chart are the same function; `power(0.01)` is nearly it.
+    let samples = two_inputs(60, 13, |wt, _| 0.75 * ln(wt / 70.0));
+    let library = vec![
+        library_input(
+            "WT",
+            70.0,
+            20.0,
+            vec![
+                TermSpec::Log,
+                TermSpec::Linear {
+                    chart: InputChart::Log,
+                },
+                TermSpec::Power { p: 0.01 },
+            ],
+        ),
+        library_input("CRCL", 80.0, 30.0, vec![TermSpec::Log]),
+    ];
+    let proposal = propose(&samples, &request(library, vec![stlsq()]), None).unwrap();
+    let classes: Vec<usize> = proposal.library.iter().map(|t| t.class).collect();
+    assert_eq!(classes, [0, 0, 0, 3]);
+    let stability = &proposal.solvers[0].stability;
+    let weight_class = stability
+        .class_frequency
+        .iter()
+        .find(|c| c.class == 0)
+        .unwrap();
+    assert_eq!(weight_class.members.len(), 3);
+    assert!(weight_class.frequency >= 0.95, "{}", weight_class.frequency);
+    // `linear_log` repeats `log` and is named beside it, never searched; the irrelevant input's
+    // class is not selected.
+    assert_eq!(proposal.library[1].duplicate_of.as_deref(), Some("WT:log"));
+    assert_eq!(proposal.library[2].duplicate_of, None);
+    assert!(stability.term_frequency[1] == 0.0);
+    assert_eq!(proposal.proposals[0].terms, ["WT:log"]);
+    assert_eq!(proposal.proposals[0].classes, [0]);
+    assert!(proposal.unfitted_supports.is_empty());
+}
+
+#[test]
+fn an_interaction_needs_its_parents_under_strong_heredity() {
+    let f = |wt: f64, crcl: f64| 0.8 * ln(wt / 70.0) * ln(crcl / 80.0);
+    let samples = two_inputs(80, 17, f);
+    let library = vec![
+        library_input("WT", 70.0, 20.0, vec![TermSpec::Log]),
+        library_input("CRCL", 80.0, 30.0, vec![TermSpec::Log]),
+    ];
+    let mut req = request(library, vec![stlsq()]);
+    req.library.interactions = vec![InteractionSpec {
+        left: "WT:log".into(),
+        right: "CRCL:log".into(),
+    }];
+    // No heredity rule is a refusal, not a default.
+    let refusal = propose(&samples, &req, None).unwrap_err().to_string();
+    assert!(refusal.contains("no heredity rule"), "{refusal}");
+
+    req.library.heredity = Some(Heredity::None);
+    let free = propose(&samples, &req, None).unwrap();
+    assert_eq!(free.solvers[0].selected, ["WT:log*CRCL:log"]);
+
+    req.library.heredity = Some(Heredity::Strong);
+    let strong = propose(&samples, &req, None).unwrap();
+    let selected = &strong.solvers[0].selected;
+    assert!(
+        selected.is_empty() || selected.len() == 3,
+        "an interaction without both parents was selected: {selected:?}"
+    );
+    for entry in &strong.solvers[0].path {
+        let terms = entry.terms.as_ref().unwrap();
+        if terms.iter().any(|t| t.contains('*')) {
+            assert_eq!(terms.len(), 3, "{terms:?}");
+        }
+    }
+}
+
+#[test]
+fn a_row_in_a_state_is_counted_by_reason_and_never_fitted() {
+    let mut samples = two_inputs(60, 23, |wt, _| 0.75 * ln(wt / 70.0));
+    samples.rows[0].inputs[1] = InputValue::State {
+        state: RowState::MissingInput,
+        reason: "CRCL was not measured".into(),
+    };
+    samples.rows[1].output = Output::State {
+        state: RowState::UnavailableContext,
+        reason: "the fold's teacher fit did not converge".into(),
+    };
+    samples.rows[2].output = Output::State {
+        state: RowState::UnavailableContext,
+        reason: "the fold's teacher fit did not converge".into(),
+    };
+    // A zero weight is inside the declared bounds and outside the log term's domain.
+    samples.rows[3].inputs[0] = InputValue::Value { value: 0.0 };
+    let proposal = propose(&samples, &request(standard_library(), vec![stlsq()]), None).unwrap();
+    assert_eq!(proposal.rows.total, 60);
+    assert_eq!(proposal.rows.fitted, 56);
+    assert_eq!(proposal.rows.excluded["missing_input"], 1);
+    assert_eq!(proposal.rows.excluded["unavailable_context"], 2);
+    assert_eq!(proposal.rows.excluded["out_of_bounds:WT:log"], 1);
+
+    // A number standing for a missing value is refused.
+    samples.rows[4].inputs[0] = InputValue::Value { value: f64::NAN };
+    let refusal = propose(&samples, &request(standard_library(), vec![stlsq()]), None)
+        .unwrap_err()
+        .to_string();
+    assert!(refusal.contains("a missing value is a state"), "{refusal}");
+}
+
+#[test]
+fn a_failed_resample_stays_in_the_denominator() {
+    // One unit alone carries the level `B`: a resample without it has a constant column.
+    let mut samples = two_inputs(12, 31, |wt, _| 0.75 * ln(wt / 70.0));
+    samples.inputs.push(InputDeclaration {
+        id: "SITE".into(),
+        provenance: InputProvenance::BaselineCovariate {
+            covariate: "SITE".into(),
+        },
+        unit: "1".into(),
+        domain: InputKind::Categorical {
+            levels: vec!["A".into(), "B".into()],
+        },
+    });
+    for (k, r) in samples.rows.iter_mut().enumerate() {
+        r.inputs.push(InputValue::Level {
+            level: if k == 0 { "B" } else { "A" }.into(),
+        });
+    }
+    let mut library = vec![library_input("WT", 70.0, 20.0, vec![TermSpec::Log])];
+    library.push(LibraryInput {
+        input: "SITE".into(),
+        reference: None,
+        scale: None,
+        reference_level: Some("A".into()),
+        terms: vec![TermSpec::Contrasts],
+    });
+    let mut req = request(library, vec![stlsq()]);
+    req.complexity = ComplexityRule::Bic;
+    req.resampling.resamples = 40;
+    let proposal = propose(&samples, &req, None).unwrap();
+    let stability = &proposal.solvers[0].stability;
+    assert_eq!(stability.planned, 40);
+    assert!(
+        !stability.failed.is_empty(),
+        "some resample must miss the unit"
+    );
+    assert_eq!(stability.completed + stability.failed.len(), 40);
+    assert!(stability.failed[0]
+        .reason
+        .contains("constant over the rows"));
+    let total: f64 = stability.supports.iter().map(|s| s.frequency).sum();
+    close(total, stability.completed as f64 / 40.0, 1e-12);
+}
+
+#[test]
+fn the_document_is_the_same_at_any_thread_count() {
+    let mut stream = Stream(41);
+    let mut samples = two_inputs(50, 37, |wt, crcl| {
+        0.75 * ln(wt / 70.0) + 0.4 * ((crcl / 80.0).sqrt() - 1.0)
+    });
+    for r in &mut samples.rows {
+        if let Output::Value { value } = &mut r.output {
+            *value += 0.2 * (stream.uniform() - 0.5);
+        }
+    }
+    let req = request(standard_library(), vec![stlsq(), lasso()]);
+    let documents: Vec<String> = [1, 2, 8]
+        .iter()
+        .map(|&threads| {
+            serde_json::to_string(&propose(&samples, &req, Some(threads)).unwrap()).unwrap()
+        })
+        .collect();
+    assert_eq!(documents[0], documents[1]);
+    assert_eq!(documents[0], documents[2]);
+}
+
+#[test]
+fn a_declared_split_reads_the_discovery_units_alone() {
+    let samples = two_inputs(60, 43, |wt, _| 0.75 * ln(wt / 70.0));
+    let mut req = request(standard_library(), vec![stlsq()]);
+    req.split = Some(Split {
+        discovery_fraction: 0.5,
+        seed: 3,
+    });
+    let proposal = propose(&samples, &req, None).unwrap();
+    assert_eq!(proposal.label, ProposalLabel::DiscoverySplit);
+    assert_eq!(proposal.rows.fitted, 30);
+    assert_eq!(proposal.rows.excluded["confirmation_unit"], 30);
+    assert_eq!(proposal.rows.confirmation_units.as_ref().unwrap().len(), 30);
+}
+
+#[test]
+fn a_prediction_input_is_proposed_over_and_refused_at_lowering() {
+    let mut samples = two_inputs(60, 47, |wt, _| 0.75 * ln(wt / 70.0));
+    samples.inputs[0].provenance = InputProvenance::Prediction {
+        endpoint: "conc".into(),
+    };
+    let proposal = propose(&samples, &request(standard_library(), vec![stlsq()]), None).unwrap();
+    let first = &proposal.proposals[0];
+    assert_eq!(first.terms, ["WT:log"]);
+    assert!(first.expression.is_none());
+    assert!(first
+        .lowering_refusal
+        .as_ref()
+        .unwrap()
+        .contains("no slot expression of the grammar reads a prediction"));
+}
+
+#[test]
+fn design_points_are_evaluated_apart_inside_and_outside_the_fitted_range() {
+    // The truth is a square root; the library holds the log alone, which fits the observed range
+    // closely and leaves it outside.
+    let f = |wt: f64, _: f64| (wt / 70.0).sqrt() - 1.0;
+    let mut samples = two_inputs(60, 53, f);
+    for (index, wt) in [50.0, 70.0, 90.0, 5.0, 300.0].into_iter().enumerate() {
+        let mut point = row(1000 + index, &[wt, 80.0], f(wt, 80.0));
+        point.context = RowContext::DesignPoint { index };
+        samples.rows.push(point);
+    }
+    let library = vec![library_input("WT", 70.0, 20.0, vec![TermSpec::Log])];
+    let proposal = propose(&samples, &request(library, vec![stlsq()]), None).unwrap();
+    assert_eq!(proposal.rows.fitted, 60);
+    assert_eq!(proposal.rows.evaluated, 5);
+    let approximation = &proposal.proposals[0].approximation;
+    let inside = approximation.evaluated_inside.as_ref().unwrap();
+    let outside = approximation.evaluated_outside.as_ref().unwrap();
+    assert_eq!((inside.rows, outside.rows), (3, 2));
+    assert!(
+        outside.rmse > 5.0 * inside.rmse,
+        "{} against {}",
+        outside.rmse,
+        inside.rmse
+    );
+}

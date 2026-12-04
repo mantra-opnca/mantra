@@ -6,6 +6,7 @@ pub mod causal_er;
 pub mod derived_events;
 pub mod diagnostics;
 pub mod distributions;
+pub mod effect_discovery;
 pub mod em;
 pub mod frem;
 pub mod frem_trajectory;

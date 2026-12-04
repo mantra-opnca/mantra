@@ -1848,6 +1848,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "mantra-effect-discovery"
+version = "0.1.0"
+dependencies = [
+ "mantra-authoring",
+ "mantra-data",
+ "mantra-engine",
+ "mantra-exec",
+ "mantra-fit",
+ "mantra-model",
+ "mantra-reference",
+ "mantra-types",
+ "schemars",
+ "serde",
+ "serde_json",
+ "serde_json_canonicalizer",
+ "sha2",
+]
+
+[[package]]
 name = "mantra-engine"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,30 @@
+//! `mantra propose-effect` (issue #227, research): SINDy-style sparse symbolic regression of a
+//! typed empirical effect function.
+//!
+//! A flexible fitted function (the teacher) is sampled into typed rows, a sparse search over a
+//! declared library of terms proposes compact expressions, and each retained proposal is lowered
+//! into a model package through the authoring operations and refitted under the population
+//! objective. The proposal step minimizes a least-squares distillation loss
+//! ([`SURROGATE_NAME`]), never a population objective; only a refit makes a population claim.
+//! `docs/effect-discovery.md` is the decision record.
+//!
+//! This is not SINDy: no state derivative is regressed and no dynamical right-hand side is
+//! identified.
+
+pub mod library;
+pub mod proposal;
+pub mod request;
+pub mod samples;
+pub mod select;
+pub mod solve;
+
+pub use proposal::*;
+pub use request::*;
+pub use samples::*;
+
+/// What the method is called in every report.
+pub const METHOD_NAME: &str = "SINDy-style sparse symbolic regression";
+/// The surrogate the proposal step minimizes.
+pub const SURROGATE_NAME: &str = "SparseLibraryLeastSquares";
+/// The crate's maturity, carried by every report.
+pub const MATURITY: &str = "research";

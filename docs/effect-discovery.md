@@ -128,11 +128,11 @@ is dimensionless and zero at the reference:
 | `interaction` | the product of two terms' functions | declared order and heredity |
 | `contrasts` | one indicator per non-reference level | categorical input |
 
-- A change of units moves `z`, `r` and `s` together and leaves every column, and so the search,
-  unchanged to the bit. A change of an input's chart (identity to log) is a different library and
-  is reported as a different search.
-- A term whose domain a row leaves makes that row `out_of_bounds` for the supports containing it,
-  named and counted.
+- A change of units moves `z`, `r` and `s` together and leaves every column unchanged up to the
+  rounding of one division, and so the search unchanged. A change of an input's chart (identity
+  to log) is a different library and is reported as a different search.
+- A row outside the domain of any library term is `out_of_bounds`, counted under that term's name,
+  and takes no part: every support is fitted on the same rows.
 - Interactions are bounded by `max_order` (two in this study) and a heredity rule (`strong`: both
   parents in the support; `weak`: one; `none`), which the solvers enforce on the support.
 - `saturating` takes declared `kappa` values. In the regression each is a column; in the lowered
@@ -142,10 +142,13 @@ is dimensionless and zero at the reference:
   the expression, as for `logit F`) or `absorbed` (not lowered: the slot multiplies a typical value
   that the refit estimates, so a second constant would not be identified).
 
-**Equivalence classes.** Terms that are the same function are one class (`log` and `linear` on the
-log chart), and so are columns whose correlation over the samples is at or above the request's
-`collinearity` threshold. Selection frequencies are reported per term and per class, and recovery
-is judged per class.
+**Equivalence classes.** Terms whose columns' absolute correlation over the fitted rows is at or
+above the request's `collinearity` threshold are one class, by single linkage. Selection
+frequencies are reported per term and per class, and recovery is judged per class. The classes do
+not change the search, with one exception: a term whose column repeats an earlier term's to
+rounding (correlation at or above `1 - 1e-12`, as `log` and `linear` on the log chart) is named
+`duplicate_of` that term and is not searched, since these samples cannot tell the two apart and a
+support holding both has no unpenalized fit. The library's order decides which is read.
 
 ## 6. Solvers
 
