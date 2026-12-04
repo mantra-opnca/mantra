@@ -1,0 +1,300 @@
+# Sparse-library proposals for empirical effect functions
+
+Issue #227 (`gen:G3`, research). This page is the decision record: it fixes the artifacts, the
+adapters, the library contract, the solvers, the resampling unit, the complexity rule, the
+post-selection semantics and the exclusions before any of them is tuned. The thresholds are
+preregistered in `validation/sindy_effect_functions/protocol.json`.
+
+**Maturity: research.** Nothing here is promoted. The study's outcome, a go or a no-go for a
+separate capability issue, is recorded in `validation/sindy_effect_functions/README.md`; a negative
+result is a valid one.
+
+**What it is called.** SINDy identifies a dynamical right-hand side by sparse regression of state
+derivatives on a library of candidate functions. A covariate map `log CL_typ = f(z)` has no time
+derivative, and neither has an event-scoped map `logit F_d = g(C_pre,d)`. What is reused is the
+library and the sparsity, so the method is **SINDy-style sparse symbolic regression** in every
+report and never SINDy. A state-derived input makes the sampling context part of the contract; it
+does not make the target a dynamical right-hand side. Discovery of unknown ODE dynamics is not in
+scope (section 12).
+
+## Commands
+
+```sh
+mantra fit teacher.model.json events.json --output teacher-fit.json
+mantra propose-effect sample teacher.model.json events.json sample.request.json \
+    --fit teacher-fit.json --output samples.json
+mantra propose-effect propose samples.json proposal.request.json --output proposal.json
+mantra propose-effect lower teacher.model.json proposal.json --proposal 0 \
+    --output proposed.model.json [--operations ops.json]
+mantra propose-effect refit teacher.model.json events.json proposal.json refit.request.json \
+    --fit teacher-fit.json --output refits.json [--models DIR]
+```
+
+`sample` is the only step that knows what the target is. `propose` reads typed samples and a
+request and nothing else: no model, no events, no fit. `lower` and `refit` return to the model
+through the authoring operations.
+
+## 1. The question
+
+Given a flexible estimate of a typed effect function, can a sparse search over a declared library
+propose a compact expression that MANTRA compiles, refits under `LaplaceContinuous` and validates,
+without enumerating every candidate model, and does what it gains survive the refit?
+
+## 2. Names
+
+| Name | What it is |
+|:---|:---|
+| teacher | The flexible fitted function that is sampled: a declared network (#56), a spline term, or a hand-written expansion in ordinary expressions. |
+| typed samples | Rows pairing declared inputs with the teacher's output on a declared chart at declared evaluation contexts (`mantra.effect-samples/v1alpha1`). |
+| library | The request's list of candidate terms, each a function of the inputs with a reference, a domain and a scale. |
+| `SparseLibraryLeastSquares` | The surrogate the proposal step minimizes: weighted squared error of `Theta(z) xi` against the teacher's output on the target chart. It is a distillation loss, never a population objective, and no likelihood claim is made from it. |
+| proposal | One support with its coefficients, expression and diagnostics (`mantra.effect-proposal/v1alpha1`). Not a model. |
+| refit | A lowered proposal estimated under `LaplaceContinuous`; the only place a population claim is made. |
+
+## 3. Typed samples
+
+A samples document declares:
+
+- **Inputs**, each with its provenance: `baseline_covariate`, `series_covariate` (read at a declared
+  event context under the model's own imputation rule), `pre_event_state` (a named event-scoped
+  individual parameter of the teacher model, evaluated from the state before the event it belongs
+  to), or `prediction`. Each carries its unit and its declared domain.
+- **The target**: the slot the function fills (an individual parameter, by id), its chart
+  (`identity`, `log`, `logit {lower, upper}`) and its unit. The output is stored on the chart.
+- **The evaluation contexts**: `subject_baseline` (one row per subject), `design_point` (a declared
+  grid, marked as not observed), or `event` (one row per named event of a subject, with its time
+  and record).
+- **The resampling unit** of every row (the subject, or a declared group).
+- **The teacher**: its kind, the model and fit digests, the events digest, whether each row's
+  output was cross-fitted and from which fold, and the teacher's uncertainty at the row where one
+  was computed (the spread across cross-fitting folds or subject-bootstrap teacher fits).
+
+A row is a value or a named state: `missing_input`, `unavailable_context` (for example the first
+dose, which has no pre-dose concentration history under the declared driver) or `out_of_bounds`.
+A state is never a number. Rows in a state are counted by reason and take no part in a regression.
+
+**Cross-fitting.** A request for a cross-fitted teacher declares the folds (subjects dealt by
+`mantra_engine::rng::leave_subjects_out_folds`) and the fit settings; the teacher is refitted on
+each training set from the package's start and sampled at the held-out subjects. A training fit
+that fails or does not converge is recorded, and its fold's rows are `unavailable_context` with the
+reason; they stay in the denominators.
+
+**Not accepted as samples.** Empirical Bayes estimates and per-subject parameter estimates are not
+a teacher: they are shrunken toward the population value, correlated with the observation design
+and uncertain. The study runs regression on them only as the named control
+`ebe_regression_control`.
+
+## 4. Adapters
+
+An adapter obtains typed samples from artifacts and lowers a proposal into a slot. Everything else
+is shared.
+
+**Covariate effect.** The teacher model exposes the effect as its own individual parameter (for
+example `EFF_i = network(EFF, [covariate(WT), covariate(CRCL)], EFFECT)`, read by `CL_i`). The
+adapter evaluates it at each subject's covariates with every random effect at zero, or at a
+declared design. A covariate whose declaration admits missing states is refused, as the score
+screen refuses it.
+
+**Dose value.** The target is an event-scoped individual parameter that a `dose_values` slot reads
+(#99), and the input is another event-scoped individual parameter (for example
+`CPRE_i = state(central) / V_i`). Both are evaluated by the engine at each dose, from the state
+after every earlier event and before this one, at the subject's conditional mode. The causal order
+is the grammar's own: a proposal is lowered into the same event-scoped slot and reads the same
+pre-event driver. An input declared at the post-application state of the event the target applies
+to is refused as `circular_evaluation_context`, and no adapter can produce such a row.
+
+A network cannot be this teacher (a call that reads the state is legal only in `generic_ode`
+dynamics), so the flexible function is a hand-written `tanh` expansion in ordinary expressions.
+
+A third target is a follow-up issue if it needs a model semantic, a likelihood, a derivative
+carrier or an optimizer that does not exist.
+
+## 5. The library
+
+The library is a scientific prior. It is part of the request, and there is no default.
+
+Each input enters a term through a declared reference `r` and, on the identity chart, a declared
+scale `s`. Terms are functions of `x = z / r` (positive inputs) or `u = (z - r) / s`, so every term
+is dimensionless and zero at the reference:
+
+| Term | Function | Needs |
+|:---|:---|:---|
+| `linear` | `u`, or `ln x` on the log chart | |
+| `power {p}` | `x^p - 1` | `z > 0` |
+| `log` | `ln x` | `z > 0` |
+| `sqrt` | `sqrt(x) - 1` | `z >= 0` |
+| `exp {rate}` | `exp(rate u) - 1` | |
+| `saturating {kappa}` | `x / (kappa + x) - 1 / (kappa + 1)` | `z >= 0`, declared `kappa > 0` |
+| `interaction` | the product of two terms' functions | declared order and heredity |
+| `contrasts` | one indicator per non-reference level | categorical input |
+
+- A change of units moves `z`, `r` and `s` together and leaves every column, and so the search,
+  unchanged to the bit. A change of an input's chart (identity to log) is a different library and
+  is reported as a different search.
+- A term whose domain a row leaves makes that row `out_of_bounds` for the supports containing it,
+  named and counted.
+- Interactions are bounded by `max_order` (two in this study) and a heredity rule (`strong`: both
+  parents in the support; `weak`: one; `none`), which the solvers enforce on the support.
+- `saturating` takes declared `kappa` values. In the regression each is a column; in the lowered
+  model `kappa` is a literal, or an estimated positive parameter where the refit request declares
+  `shape: estimated`.
+- The constant is always a column. A target slot declares whether it is `lowered` (a parameter of
+  the expression, as for `logit F`) or `absorbed` (not lowered: the slot multiplies a typical value
+  that the refit estimates, so a second constant would not be identified).
+
+**Equivalence classes.** Terms that are the same function are one class (`log` and `linear` on the
+log chart), and so are columns whose correlation over the samples is at or above the request's
+`collinearity` threshold. Selection frequencies are reported per term and per class, and recovery
+is judged per class.
+
+## 6. Solvers
+
+Columns are scaled as the request declares (`per_column_sd` over the rows in use, or `none`), and
+thresholds and penalties act on the scaled coefficients.
+
+- **Sequentially thresholded least squares** (`stlsq`): least squares, coefficients below the
+  threshold removed, repeated to a fixed support, over a declared grid of thresholds.
+- **LASSO** (`lasso`), the convex comparator: the path over a declared penalty grid by
+  `mantra_fit::group_lasso`'s proximal Newton solver on the least-squares loss, one block per term.
+
+Every support either solver visits is then refitted without penalty, and only unpenalized
+coefficients are reported or lowered. Thresholds, penalties and the criterion are settings of the
+analysis request, never of a model.
+
+**Complexity rule**, declared: `one_se` (the smallest support whose held-out squared error over
+resampling-unit folds is within one standard error of the path's minimum, the standard error that
+of the paired difference) or `bic` (the Gaussian criterion on the unpenalized fit).
+
+## 7. Resampling and stability
+
+The resampling unit is the samples' own (the subject, unless a group is declared); rows are never
+resampled singly. For each of the declared number of bootstrap resamples of the units, the whole
+selection (path, complexity rule, unpenalized refit) is repeated. The report gives every term's and
+class's selection frequency, each distinct support with its frequency, and the supports retained as
+proposals: the full-sample selection and every support at or above `retain_min_frequency`, up to
+`max_proposals`. Correlated columns therefore show as competing supports, never as one equation.
+
+A resample whose regression fails (a singular design after its rows are drawn, a path with no
+admissible support) is counted by reason and stays in the denominator.
+
+Draws are keyed by `(seed, resample)` and the resamples run through `mantra_exec::map_outer`; a
+report is bitwise identical at any thread count.
+
+## 8. The proposal artifact
+
+`mantra.effect-proposal/v1alpha1` holds, per proposal: the expression as the typed graph and as
+text, the active terms with unpenalized coefficients and their least-squares standard errors on
+the surrogate (labelled as such), the library and transforms, selection frequency, approximation
+error against the teacher (root mean square on the chart, relative to the teacher's own spread,
+over the observed rows and apart over design rows outside the observed range), the inputs'
+observed ranges, and the count of rows by state. The document carries the samples' digest and
+through it the model, fit and events digests, the request, and every failed resample.
+
+It is labelled `exploratory` unless the request declared a discovery and confirmation split of the
+units, in which case only discovery units were read and the label is `discovery_split`.
+
+## 9. Lowering and refit
+
+**Lowering.** A proposal becomes authoring operations (#59): an `add_parameter` per coefficient
+(named `<prefix>_<k>`, real, dimensionless, started at the surrogate's estimate) and one
+`set_expression` on the target slot, applied under the compile gate. The expression must print and
+parse back to the same graph, and a term with no grammar form is refused: there is no lossy
+lowering. The output is a new package, the operations and the diff; the source is never changed.
+
+**Refit.** Each retained proposal is estimated under `LaplaceContinuous` by `rtr`, every other
+parameter started from the teacher fit's estimate by the shared estimate transfer. The surrogate's
+coefficients are a start and nothing more. The report gives, per proposal, the fit (objective,
+convergence, conditional-Hessian audit, Omega, residual parameters, uncertainty), the held-out
+score where folds are declared (each fold's training fit, then the held-out subjects' Laplace
+terms at the transferred estimates), and the same for the comparators the request names: the
+teacher, the null (the slot at its reference value) and declared conventional forms. A refit that
+fails or does not converge is kept, named and counted.
+
+**Post-selection semantics.** The same observations chose the expression and estimated it, so an
+interval or a likelihood-ratio statement from an `exploratory` refit is not a confirmatory claim,
+and no chi-square reference is attached to a selected expression (#195 is the place for
+hypothesis-specific critical values). With a declared split the refit reads only the confirmation
+units and is labelled `confirmation_split`.
+
+## 10. Stage C, the alternating method
+
+Not built unless triggered. The trigger is preregistered: Stages A and B pass their gates and the
+held-out deficit of propose-then-refit against the refitted true form exceeds the protocol's
+`stage_c_trigger` in more than its declared share of cells. A prototype would alternate a support
+update, a coefficient and population update, a refresh of the conditional modes and an evaluation
+of the refreshed objective, with the surrogate of each block named, an unpenalized refit before any
+objective comparison, and promotion only on a measured advantage at matched validation quality.
+
+## 11. Assessment and gates
+
+`validation/sindy_effect_functions/protocol.json` is committed before any run, with the digest of
+its content; a later change is a dated amendment. The experiments:
+
+1. **Engine on analytic samples.** Linear, power, exponential, saturating, rational, an interaction
+   beside an irrelevant input, correlated inputs, support near a domain boundary, extrapolation,
+   null and weak effects, rows in each named state; and the adversarial set: collinear terms, a
+   truth absent from the library, an overcomplete library, a nonsmooth truth, input measurement
+   error, units and chart changes.
+2. **Population covariate study.** A closed-form one-compartment generator independent of the
+   engine; teachers a cross-fitted network and a restricted cubic spline; subject count,
+   observation richness, IIV, residual noise, input correlation and coverage, teacher and library
+   misspecification varied. Arms: the sparse library under both solvers, prespecified conventional
+   forms, the covariate score screen (#85), the teacher undistilled, the null, and
+   `ebe_regression_control`.
+3. **Realistic example.** A synthetic nonlinear clearance model (allometric weight, saturating
+   renal function), stated as synthetic; the symbolic-regression network of Wahlquist, Sundell and
+   Soltesz as a NumPy re-implementation labelled as one; PySINDy on demand as a comparator, never
+   an oracle.
+4. **Bioavailability from a pre-dose concentration.** Repeated dosing, a constant-F null, an
+   independent oracle, and the circular proposal refused.
+5. **A time-varying driver**, sampled at declared event contexts.
+
+**Gates.** A: the engine reproduces its oracle and planted supports; approximation error; class
+stability under resampling and exact invariance under a change of units; the null control. B:
+refit convergence; held-out score against the true form, the conventional forms and the teacher;
+function recovery; cost against enumeration, discovery and every refit and teacher fit counted;
+interval coverage under a confirmation split. Every failed fit, resample and replicate is in its
+denominator.
+
+**Decision.** `promote` (every gate passes; a capability issue is opened), `research_only` (the A
+gates pass and a B gate fails), or `no_go`: the support changes under a change of units or
+materially under resampling, the gain over the conventional forms is gone after the refit, a
+failure is not accounted for, or the confirmation-split coverage fails.
+
+## 12. What is not claimed
+
+- That a selected expression is causal, biologically true, identified by the observations, or valid
+  outside the inputs' observed range. "Interpretable" means a compact declared expression.
+- That symbolic discovery is calibrated. Selection frequencies are stability summaries, not
+  posterior probabilities.
+- Anything about neural components beyond their use as a teacher: #56, #103 and #177 stay `gen:X`.
+- Discovery of ODE right-hand sides. `validation/sindy_effect_functions/dynamic_note.md` is a short
+  feasibility note on weak-form identification and makes no production claim.
+- Compatibility with, or reproduction of, any external tool or data set. The realistic example is
+  synthetic.
+
+## 13. Rejected alternatives
+
+| Alternative | Why not |
+|:---|:---|
+| Regress on EBEs or per-subject estimates as truth | Shrunken, design-correlated, uncertain; kept only as a named control. |
+| A global default library | The library is a prior on the answer; a hidden one is an undeclared analysis choice. |
+| A generic untyped column regressor | Loses provenance, domain, chart, context and the resampling unit, which the refit and the refusals need. |
+| Lowering through generated source or a second expression language | The grammar is the only model boundary; lowering is authoring operations. |
+| Reporting penalized coefficients | A penalty biases them; every support is refitted without one. |
+| A proposal that is an `ExecutableModelPlan` | A proposal is evidence about a function, not a model; the model is made by a recorded, reviewable lowering. |
+| Stage C by default | A support-changing step is not a step on `LaplaceContinuous`; it needs a measured advantage first. |
+
+## References
+
+- Brunton SL, Proctor JL, Kutz JN. Discovering governing equations from data by sparse
+  identification of nonlinear dynamical systems. *PNAS*. 2016;113(15):3932-3937.
+- Fasel U, Kutz JN, Brunton BW, Brunton SL. Ensemble-SINDy. *Proc R Soc A*. 2022;478:20210904.
+- Messenger DA, Bortz DM. Weak SINDy: Galerkin-based data-driven model selection. *Multiscale
+  Model Simul*. 2021;19(3):1474-1497.
+- Mangan NM, Brunton SL, Proctor JL, Kutz JN. Inferring biological networks by sparse
+  identification of nonlinear dynamics. *IEEE Trans Mol Biol Multi-Scale Commun*. 2016;2(1):52-63.
+- Wahlquist Y, Sundell J, Soltesz K. Learning pharmacometric covariate model structures with
+  symbolic regression networks. *J Pharmacokinet Pharmacodyn*. 2024;51:155-167.
+- Kaptanoglu AA, et al. PySINDy. *J Open Source Softw*. 2022;7(69):3994.
+- Meinshausen N, Bühlmann P. Stability selection. *J R Stat Soc B*. 2010;72(4):417-473.

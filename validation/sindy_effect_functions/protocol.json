@@ -1,0 +1,88 @@
+{
+ "schema_version": "mantra.effect-discovery-protocol/v1",
+ "status": "frozen",
+ "note": "Issue #227 (docs/effect-discovery.md section 11). Preregistered and frozen before the proposal engine existed and before any sample was drawn. A changed limit is an amendment with its date and reason, never an edit. `frozen_digest` is the SHA-256 of this document without that field (sorted keys), which render_sindy_effect.py checks. Rates are over planned replicates, resamples and refits; one that failed counts in its denominator as failed. Limits apply to the full tier; the smoke tier reports the same quantities and gates nothing.",
+ "names": {
+  "method": "SINDy-style sparse symbolic regression",
+  "proposal_surrogate": "SparseLibraryLeastSquares",
+  "refit_objective": "LaplaceContinuous"
+ },
+ "definitions": {
+  "relative_function_error": "root mean square of (candidate - reference) on the target chart over the rows named, divided by the reference's standard deviation over the same rows; where the reference is constant (a null truth), divided by 0.1 chart units",
+  "class_support": "the set of equivalence classes (docs/effect-discovery.md section 5) of a support's terms, the constant left out",
+  "identifiable_fixture": "an analytic fixture whose true terms are in the library and in no equivalence class with another library term",
+  "well_specified_cell": "a population cell whose true function is in the span of the library and whose teacher is not declared misspecified",
+  "held_out_score": "mean over held-out subjects of the Laplace negative log-likelihood term at estimates transferred from the training fit, in nats per subject; lower is better"
+ },
+ "engine_limits": {
+  "oracle_coefficient_rel": 1e-08,
+  "noiseless_planted_class_support_recovered_fraction": 1.0,
+  "units_change_identical_support_fraction": 1.0,
+  "units_change_coefficient_rel": 1e-10,
+  "thread_invariance": "bitwise at 1, 2 and 8 threads"
+ },
+ "proposal_limits": {
+  "relative_function_error_vs_teacher_max": 0.1,
+  "relative_function_error_vs_teacher_met_fraction_min": 0.9,
+  "selected_class_support_bootstrap_frequency_median_min": 0.6,
+  "class_support_jaccard_under_resampling_median_min": 0.7,
+  "null_nonconstant_proposal_rate_max": 0.1,
+  "applies_to": "non-adversarial fixtures and well-specified cells; adversarial cases are reported against the same limits and gate nothing, except that a truth absent from the library must not yield a selected class support with bootstrap frequency above 0.9 and relative function error above 0.25 together in more than 10% of replicates (a confident wrong equation)"
+ },
+ "refit_limits": {
+  "refit_converged_fraction_min": 0.95,
+  "held_out_deficit_vs_true_form_nats_per_subject_median_max": 0.02,
+  "held_out_noninferiority_margin_vs_best_conventional_form_nats_per_subject": 0.02,
+  "held_out_noninferiority_margin_vs_teacher_nats_per_subject": 0.02,
+  "relative_function_error_vs_truth_after_refit_max": 0.2,
+  "relative_function_error_vs_truth_after_refit_met_fraction_min": 0.8,
+  "confirmation_split_interval_coverage_range": [
+   0.88,
+   0.99
+  ],
+  "confirmation_split_interval": "nominal 95% delta-method interval of the refitted function on the chart at the 10th, 50th and 90th percentile of each input, from the refit's qualified uncertainty report; an unqualified report counts as not covering"
+ },
+ "operational_limits": {
+  "wall_time_ratio_vs_enumeration_max": 0.5,
+  "enumeration": "direct LaplaceContinuous refits of every support of the same library up to the size of the largest retained proposal, heredity respected, on the same machine and thread count; where the count exceeds 200 the cost is the measured mean of a keyed sample of 200 times the count, stated as extrapolated",
+  "counted_in_discovery": [
+   "every teacher fit, cross-fitting folds included",
+   "sampling",
+   "the proposal search and its resamples",
+   "every refit and every held-out training fit"
+  ],
+  "also_reported": [
+   "population fits and objective evaluations per arm",
+   "peak resident memory"
+  ],
+  "note": "wall time is measured on a machine that is not quiet; the fit and evaluation counts are reported beside it and a ratio within 20% of the limit is called undecided"
+ },
+ "stage_c_trigger": {
+  "requires": "every proposal, refit and operational limit met",
+  "held_out_deficit_vs_true_form_nats_per_subject": 0.02,
+  "cells_exceeding_fraction_min": 0.2,
+  "note": "the deficit is the median over a cell's replicates; the trigger asks whether a material gap remains although the gates pass on the pooled medians"
+ },
+ "accounting": {
+  "rule": "every planned replicate, cross-fitting fold, resample, refit and comparator fit appears in its report as completed or failed with a reason; verify_sindy_effect.py recounts them from the reports and fails on a difference",
+  "ebe_regression_control": "reported; gates nothing"
+ },
+ "decision": {
+  "promote": "every engine, proposal, refit and operational limit met; a capability issue is opened",
+  "research_only": "engine and proposal limits met; a refit or operational limit not met and no no_go condition holds",
+  "no_go": [
+   "units_change_identical_support_fraction below 1",
+   "class_support_jaccard_under_resampling_median below 0.5",
+   "held-out noninferiority against the best conventional form fails",
+   "the accounting recount fails",
+   "confirmation-split coverage outside its range"
+  ]
+ },
+ "comparators": {
+  "pysindy": "on demand, optional dependency group, comparator only",
+  "symbolic_regression_network": "NumPy re-implementation of Wahlquist, Sundell and Soltesz (2024), labelled a re-implementation; synthetic data",
+  "unavailable": []
+ },
+ "amendments": [],
+ "frozen_digest": "eeefcd48bbe542ef61fba7cdccce45386960c3a8580c5624883b7a35b2e98e21"
+}
