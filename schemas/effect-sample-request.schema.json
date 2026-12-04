@@ -96,11 +96,16 @@
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
+        },
+        "unconverged": {
+          "$ref": "#/$defs/UnconvergedTeacher",
+          "description": "What becomes of a fold whose teacher fit did not meet its convergence test."
         }
       },
       "required": [
         "folds",
-        "seed"
+        "seed",
+        "unconverged"
       ],
       "type": "object"
     },
@@ -400,6 +405,21 @@
             "upper"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "UnconvergedTeacher": {
+      "description": "A flexible teacher often stops short of its optimizer's test (a network's fits do, issue\n#103). Its function is still an estimate; whether it is read is declared.",
+      "oneOf": [
+        {
+          "const": "refuse",
+          "description": "The fold has no teacher and its rows say so.",
+          "type": "string"
+        },
+        {
+          "const": "accept",
+          "description": "The fold's teacher is read as it stopped; the samples record that it did not converge.",
+          "type": "string"
         }
       ]
     }
