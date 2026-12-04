@@ -5,10 +5,10 @@
 <!-- stamp:start -->
 Reports and the revision each was made at:
 
-- `engine`: `cec8ade3` (working tree dirty)
-- `population`: `cec8ade3` (working tree dirty)
-- `dosing`: `cec8ade3` (working tree dirty)
-- `series`: `cec8ade3` (working tree dirty)
+- `engine`: `e6de0f13` (working tree dirty)
+- `population`: `e6de0f13` (working tree dirty)
+- `dosing`: `e6de0f13` (working tree dirty)
+- `series`: `e6de0f13` (working tree dirty)
 <!-- stamp:end -->
 
 <!-- outcome:start -->
@@ -18,10 +18,10 @@ The smoke tier runs every experiment at a size that gates nothing. The limits be
 <!-- gates:start -->
 | Group | Gate | Declared | Value | Verdict | n | Note |
 |:---|---:|---:|---:|---:|---:|---:|
-| engine | `oracle_coefficient_rel` | <= 1e-08 | 3.02e-11 | pass | 21 | 0 path settings differ from the oracle |
+| engine | `oracle_coefficient_rel` | <= 1e-08 | 9.27e-13 | pass | 21 | 0 path settings differ from the oracle |
 | engine | `noiseless_planted_class_support_recovered_fraction` | = 1.0 | 1.000 | pass | 5 |  |
 | engine | `units_change_identical_support_fraction` | = 1.0 | 1.000 | pass | 1 |  |
-| engine | `units_change_coefficient_rel` | <= 1e-10 | 3.19e-16 | pass | 1 |  |
+| engine | `units_change_coefficient_rel` | <= 1e-10 | 0.000 | pass | 1 |  |
 | engine | `thread_invariance` | bitwise at 1, 2 and 8 threads | yes | pass | 3 |  |
 | proposal | `relative_function_error_vs_teacher_met_fraction` | >= 0.9 within 0.1 | 0.000 | fail | 5 |  |
 | proposal | `selected_class_support_bootstrap_frequency_median` | >= 0.6 | 1.000 | pass | 5 |  |
@@ -34,23 +34,23 @@ The smoke tier runs every experiment at a size that gates nothing. The limits be
 | refit | `held_out_vs_teacher_median` | <= 0.02 | -0.005 | pass | 1 |  |
 | refit | `relative_function_error_vs_truth_after_refit_met_fraction` | >= 0.8 within 0.2 | 0.000 | fail | 1 |  |
 | refit | `confirmation_split_interval_coverage` | in [0.88, 0.99] | n/a | not_evaluated | 0 | the cell is not in this tier |
-| operational | `wall_time_ratio_vs_enumeration` | <= 0.5 | 0.004 | pass | 5811 | enumeration extrapolated from a sample |
+| operational | `wall_time_ratio_vs_enumeration` | <= 0.5 | 0.003 | pass | 5811 | enumeration extrapolated from a sample |
 <!-- gates:end -->
 
 <!-- engine:start -->
 | Fixture | Kind | Teacher noise | LASSO: class support recovered | LASSO: error vs truth | Thresholding: recovered | Thresholding: error vs truth | LASSO, one-SE rule: recovered | LASSO, one-SE: error vs truth |
 |:---|---:|---:|---:|---:|---:|---:|---:|---:|
-| power | well_specified | 0.0 | 1/1 | 6.15e-16 | 1/1 | 1.24e-14 |  |  |
+| power | well_specified | 0.0 | 1/1 | 2.33e-17 | 1/1 | 1.15e-16 |  |  |
 | power | well_specified | 0.1 | 1/1 | 0.126 | 1/1 | 0.182 | 1/1 | 0.126 |
-| power_and_saturating | well_specified | 0.0 | 1/1 | 4.44e-14 | 1/1 | 3.76e-14 |  |  |
+| power_and_saturating | well_specified | 0.0 | 1/1 | 9.67e-17 | 1/1 | 9.67e-17 |  |  |
 | power_and_saturating | well_specified | 0.1 | 1/1 | 0.082 | 1/1 | 0.167 | 1/1 | 0.083 |
-| interaction | well_specified | 0.0 | 1/1 | 3.45e-16 | 1/1 | 3.45e-16 |  |  |
+| interaction | well_specified | 0.0 | 1/1 | 4.09e-17 | 1/1 | 4.09e-17 |  |  |
 | interaction | well_specified | 0.1 | 0/1 | 0.341 | 0/1 | 0.341 | 1/1 | 0.139 |
 | null | null | 0.0 | 1/1 | 0.000 | 1/1 | 0.000 |  |  |
 | null | null | 0.1 | 1/1 | 0.279 | 1/1 | 0.279 | 1/1 | 0.279 |
-| states | well_specified | 0.0 | 1/1 | 1.71e-16 | 1/1 | 4.44e-14 |  |  |
+| states | well_specified | 0.0 | 1/1 | 5.74e-17 | 1/1 | 1.42e-16 |  |  |
 | states | well_specified | 0.1 | 1/1 | 0.133 | 1/1 | 0.137 | 1/1 | 0.133 |
-| collinear_terms | adversarial | 0.0 | 1/1 | 8.88e-16 | 1/1 | 2.55e-11 |  |  |
+| collinear_terms | adversarial | 0.0 | 1/1 | 7.68e-18 | 1/1 | 1.04e-16 |  |  |
 | collinear_terms | adversarial | 0.1 | 1/1 | 0.077 | 1/1 | 0.136 | 1/1 | 0.077 |
 | truth_absent | adversarial | 0.0 | truth absent | 0.193 | truth absent | 0.197 |  |  |
 | truth_absent | adversarial | 0.1 | truth absent | 0.178 | truth absent | 0.179 | truth absent | 0.178 |
@@ -60,17 +60,17 @@ The smoke tier runs every experiment at a size that gates nothing. The limits be
 | Quantity | Value |
 |:---|---:|
 | Engine runs (completed / planned) | 21/21 |
-| Largest coefficient difference from the oracle (well-conditioned supports) | 3.02e-11 |
-| Largest fitted-value difference from the oracle | 5.84e-05 |
+| Largest coefficient difference from the oracle (well-conditioned supports) | 9.27e-13 |
+| Largest fitted-value difference from the oracle | 6.15e-10 |
 | Proposals on a support with condition number above 1e4 | 6 |
 | Path settings whose support differs from the oracle's | 0/666 |
 | Path settings undecided (within rounding of a threshold) | 0 |
 | LASSO path settings the oracle's coordinate descent did not settle on (not compared) | 111 |
 | Documents identical at 1, 2 and 8 threads | yes |
 | Change of units, lasso: identical support | 1/1 |
-| Change of units, lasso: largest coefficient difference | 3.19e-16 |
+| Change of units, lasso: largest coefficient difference | 0.000 |
 | Change of units, stlsq: identical support | 1/1 |
-| Change of units, stlsq: largest coefficient difference | 1.81e-12 |
+| Change of units, stlsq: largest coefficient difference | 2.09e-14 |
 | Change of an input's chart: another library, another search (terms differ) | 1/1 |
 <!-- invariance:end -->
 
@@ -113,18 +113,18 @@ Wall time on a machine that was not quiet; the fit counts are beside it. The enu
 
 | Quantity (base cell, medians) | Value |
 |:---|---:|
-| Teacher fits (every subject and each fold), s | 1.076 |
-| Sampling, s | 0.057 |
-| Proposal search under both rules, with resamples, s | 1.647 |
-| Refits and held-out training fits, s | 1.929 |
-| Discovery, total, s | 4.709 |
+| Teacher fits (every subject and each fold), s | 1.006 |
+| Sampling, s | 0.054 |
+| Proposal search under both rules, with resamples, s | 1.613 |
+| Refits and held-out training fits, s | 1.820 |
+| Discovery, total, s | 4.493 |
 | Population fits per replicate | 27 |
 | Library terms | 13 |
 | Supports up to the largest retained proposal's size | 5811 |
 | Supports refitted directly (a keyed sample) | 6 |
-| Seconds per direct refit | 0.225 |
-| Enumeration, s (extrapolated) | 1305.346 |
-| Discovery over enumeration | 0.004 |
+| Seconds per direct refit | 0.224 |
+| Enumeration, s (extrapolated) | 1304.002 |
+| Discovery over enumeration | 0.003 |
 | Threads | 4 |
 <!-- cost:end -->
 

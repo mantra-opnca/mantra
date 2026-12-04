@@ -326,6 +326,77 @@ def series_block(series):
                   "Proposal error vs truth", "Held-out vs true form"], rows)
 
 
+def optional(layer, stem):
+    path = layer / "reports" / f"{stem}.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def revision(report):
+    dirty = " (working tree dirty)" if report.get("working_tree_dirty") else ""
+    return f"Run at `{str(report.get('head'))[:8]}`{dirty}."
+
+
+def pysindy_block(report):
+    if report is None:
+        return "Not run (`just on-demand sindy-effect-pysindy`)."
+    versions = report["versions"]
+    lines = [revision(report), "", table(["Quantity", "Value"], [
+        ["PySINDy / scikit-learn / NumPy",
+         f"{versions['pysindy']} / {versions['scikit_learn']} / {versions['numpy']}"],
+        ["Fixtures compared", ", ".join(report["fixtures"])],
+        ["Fixtures left out (interactions or repeated columns)", ", ".join(report["left_out"]) or "none"],
+        ["Path settings giving the same support", f"{report['same_support']}/{report['compared']}"]])]
+    return "\n".join(lines)
+
+
+def srnet_block(report):
+    if report is None:
+        return "Not run (`just on-demand sindy-effect-srnet`)."
+    rows = []
+    for row in report["rows"]:
+        if row.get("status") != "completed":
+            rows.append([row["replicate"], row.get("status"), "", "", "", "", "",
+                         (row.get("failure") or "")[:80]])
+            continue
+        refit, study = row.get("refit", {}), row.get("study", {})
+        primary = study.get(study.get("primary"), {})
+        rows.append([row["replicate"], row["status"], row.get("parameters_left", ""),
+                     number(row.get("error_vs_truth")), refit.get("status", ""),
+                     number(refit.get("held_out_score"), 4), number(primary.get("held_out_score"), 4),
+                     number(study.get("true_form", {}).get("held_out_score"), 4)])
+    done = sum(r.get("status") == "completed" for r in report["rows"])
+    return "\n".join([
+        revision(report) + f" {report['method'][0].upper()}{report['method'][1:]}. "
+        f"Replicates completed: {done}/{len(report['rows'])}.", "",
+        table(["Replicate", "Status", "Parameters kept", "Network error vs truth", "Refit",
+               "Refitted network: held-out", "Primary proposal: held-out", "True form: held-out"], rows)])
+
+
+def propofol_block(report):
+    if report is None:
+        return "Not run (`just on-demand sindy-effect-propofol`)."
+    source, data, fits = report["source"], report.get("data", {}), report["fits"]
+    lines = [revision(report), "", table(["Quantity", "Value"], [
+        ["Source", f"`{source['repository']}` at `{source['commit'][:8]}`, `{source['file']}` "
+                   f"({source['licence']}); fetched, never committed"],
+        ["Subjects used / in the file", f"{data.get('subjects', 'n/a')}/{source['subjects_in_file']}"],
+        ["Observations / doses", f"{data.get('observations', 'n/a')} / {data.get('doses', 'n/a')}"],
+        ["Weight range (kg); age range (y)",
+         f"{data.get('weight_range', 'n/a')}; {data.get('age_range', 'n/a')}"],
+        ["Status", report["status"] + (f": {report['failure']}" if report["failure"] else "")],
+        ["Fits planned / failed / not converged",
+         f"{fits['planned']} / {fits['failed']} / {fits['unconverged']}"],
+        ["Teacher (spline on weight and age) converged", report.get("teacher", {}).get("converged", "n/a")]])]
+    if report.get("entries"):
+        lines += ["", table(["Entry", "Terms", "Status", "Objective", "Held-out score",
+                             "Folds unavailable", "Uncertainty qualified"],
+                            [[e["name"], ", ".join(e["terms"] or []) or "", e["status"],
+                              number(e["objective"], 6), number(e["held_out_score"], 4),
+                              e["held_out_unavailable"], e["uncertainty_qualified"]]
+                             for e in report["entries"]])]
+    return "\n".join(lines)
+
+
 def figures_block(mode, layer):
     captions = [
         ("recovery", "Class-support recovery on analytic functions by teacher noise, for each "
@@ -374,6 +445,10 @@ def main():
         "series": series_block(reports["series"]),
         "figures": figures_block(args.mode, layer),
     }
+    if args.mode == "full":
+        blocks["pysindy"] = pysindy_block(optional(layer, "pysindy"))
+        blocks["srnet"] = srnet_block(optional(layer, "srnet"))
+        blocks["propofol"] = propofol_block(optional(layer, "propofol"))
     if args.check:
         check_readme_blocks(layer, args.mode, blocks, TITLE, FULL_RECIPE, "render_sindy_effect.py")
     else:

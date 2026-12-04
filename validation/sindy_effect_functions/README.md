@@ -310,6 +310,45 @@ refit holds. A request to evaluate the target after its own dose is refused as
 | 10/10 | 1.85e-15 | 10/10 | 9/10 | 0.023 | -1.37e-08 |
 <!-- series:end -->
 
+## 5. Comparators and a published data set (on demand)
+
+These three runs gate nothing: the protocol's limits are applied to sections 1 to 4 alone.
+
+### PySINDy's thresholded least squares
+
+PySINDy is a comparator, never an oracle and never a dependency of the engine (the optional
+`comparators` dependency group). It is given the engine's standardized columns, thresholds and
+ridge, and the supports are compared along the path.
+
+<!-- pysindy:start -->
+Not run (`just on-demand sindy-effect-pysindy`).
+<!-- pysindy:end -->
+
+### The symbolic regression network of Wahlquist, Sundell and Soltesz (2024)
+
+A NumPy re-implementation from the paper's description, not the authors' Julia code, run on this
+study's `realistic` cell: a deterministic model with no random effect, trained on the median
+absolute logarithmic error and pruned by salience. The pruned network is then written as an
+expression and refitted under `LaplaceContinuous` beside the study's entries.
+
+<!-- srnet:start -->
+Not run (`just on-demand sindy-effect-srnet`).
+<!-- srnet:end -->
+
+### Propofol: clearance against weight and age
+
+The data of Eleveld et al. as redistributed by Wahlquist et al., fetched at a pinned commit and
+digest and never committed. A three-compartment model with fixed allometric sizes on the volumes
+(exponent 1) and inter-compartmental clearances (0.75); the one learned slot is clearance, its
+teacher a restricted cubic spline of weight and of age. The proposal is refitted beside the null,
+an allometric power, and the product of the paper's Eq. 10 expressions for `k10` and `V1` with
+its coefficients re-estimated. This is one slot with random effects, where the paper learns six
+parameter maps with none: a comparison of functional form on clearance, not a reproduction.
+
+<!-- propofol:start -->
+Not run (`just on-demand sindy-effect-propofol`).
+<!-- propofol:end -->
+
 ## What is not claimed
 
 - That a selected expression is causal, biologically true, identified by the observations or valid
@@ -317,6 +356,7 @@ refit holds. A request to evaluate the target after its own dose is refused as
 - That selection frequencies are probabilities, or that an interval from an exploratory refit is a
   confirmatory statement. No chi-square reference is attached to a selected expression.
 - Anything about neural components beyond their use as a teacher (#56, #103 and #177 stay `gen:X`).
-- Reproduction of any external tool or data set: every population here is simulated.
+- Reproduction of any external tool or result: every population in sections 1 to 4 is simulated,
+  and section 5 states what each comparison is.
 
 <!-- evidence-tier: full -->

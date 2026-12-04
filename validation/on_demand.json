@@ -953,8 +953,20 @@
    "class": "record",
    "note": "issue #227: the optional weak-form feasibility note; no production claim"
   },
+  "sindy-effect-propofol": {
+   "class": "record",
+   "note": "issue #227: the bounded propofol example; fetches the published data, never committed"
+  },
+  "sindy-effect-pysindy": {
+   "class": "record",
+   "note": "issue #227: PySINDy as a comparator, in the optional comparators dependency group"
+  },
   "sindy-effect-smoke": {
    "class": "core"
+  },
+  "sindy-effect-srnet": {
+   "class": "record",
+   "note": "issue #227: the re-implemented symbolic regression network as a comparator"
   },
   "sindy-effect-study": {
    "class": "record",

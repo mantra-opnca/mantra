@@ -209,7 +209,7 @@
       "CPRE:exp(-2)"
      ],
      "failure": null,
-     "criterion": 0.002125769630024547,
+     "criterion": 0.0021257696300242862,
      "standard_error": null,
      "admissible": true
     },
@@ -223,7 +223,7 @@
       "CPRE:exp(-2)"
      ],
      "failure": null,
-     "criterion": 0.002125769630024547,
+     "criterion": 0.0021257696300242862,
      "standard_error": null,
      "admissible": true
     },
@@ -234,7 +234,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -416,7 +416,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -427,7 +427,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -438,7 +438,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -449,7 +449,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -460,7 +460,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -471,7 +471,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -482,7 +482,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -493,7 +493,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -504,7 +504,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -515,7 +515,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -526,7 +526,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -537,7 +537,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -548,7 +548,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -559,7 +559,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -570,7 +570,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -581,7 +581,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -592,7 +592,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -603,7 +603,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -614,7 +614,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -625,7 +625,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -636,7 +636,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -647,7 +647,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -658,7 +658,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -669,7 +669,7 @@
       "CPRE:exp(-0.25)"
      ],
      "failure": null,
-     "criterion": 0.002284178987090365,
+     "criterion": 0.0022841789870903656,
      "standard_error": null,
      "admissible": true
     },
@@ -681,7 +681,7 @@
       "CPRE:exp(-2)"
      ],
      "failure": null,
-     "criterion": 0.0021676469091856977,
+     "criterion": 0.0021676469091856925,
      "standard_error": null,
      "admissible": true
     },
@@ -813,21 +813,21 @@
      "frequency": 0.4
     }
    ],
-   "constant": 0.005969197767851986,
+   "constant": 0.005969197767852985,
    "constant_surrogate_standard_error": 0.011803160587465653,
    "constant_parameter": null,
    "coefficients": [
     {
      "parameter": "XI_1",
      "term": "CPRE:linear",
-     "value": -0.12508067184290336,
+     "value": -0.12508067184287672,
      "surrogate_standard_error": 0.14830064632074744
     },
     {
      "parameter": "XI_2",
      "term": "CPRE:exp(-0.25)",
-     "value": 0.7801654150219123,
-     "surrogate_standard_error": 0.7187949963639044
+     "value": 0.7801654150220411,
+     "surrogate_standard_error": 0.7187949963639045
     }
    ],
    "expression": {
@@ -916,8 +916,8 @@
    "approximation": {
     "fitted": {
      "rows": 96,
-     "rmse": 0.047793085138860464,
-     "relative": 0.30043680601309986
+     "rmse": 0.04779308513886047,
+     "relative": 0.3004368060130999
     },
     "evaluated_inside": null,
     "evaluated_outside": null
@@ -939,20 +939,20 @@
      "frequency": 0.05
     }
    ],
-   "constant": 0.002082121377876389,
+   "constant": 0.0020821213778765,
    "constant_surrogate_standard_error": 0.011886659080746383,
    "constant_parameter": null,
    "coefficients": [
     {
      "parameter": "XI_1",
      "term": "CPRE:exp(-0.5)",
-     "value": 1.1099633760990706,
+     "value": 1.1099633760990673,
      "surrogate_standard_error": 0.09251775496051282
     },
     {
      "parameter": "XI_2",
      "term": "CPRE:exp(-2)",
-     "value": -0.16446307079595512,
+     "value": -0.16446307079595343,
      "surrogate_standard_error": 0.050831776942569934
     }
    ],
@@ -1088,15 +1088,15 @@
      "frequency": 0.5
     }
    ],
-   "constant": -0.0009404116933675599,
-   "constant_surrogate_standard_error": 0.009948607305103588,
+   "constant": -0.0009404116933677265,
+   "constant_surrogate_standard_error": 0.00994860730510359,
    "constant_parameter": null,
    "coefficients": [
     {
      "parameter": "XI_1",
      "term": "CPRE:linear",
-     "value": -0.2857237285055203,
-     "surrogate_standard_error": 0.009347250268193543
+     "value": -0.28572372850552014,
+     "surrogate_standard_error": 0.009347250268193545
     }
    ],
    "expression": {
@@ -1134,8 +1134,8 @@
    "approximation": {
     "fitted": {
      "rows": 96,
-     "rmse": 0.04809483465600589,
-     "relative": 0.3023336632861503
+     "rmse": 0.0480948346560059,
+     "relative": 0.30233366328615036
     },
     "evaluated_inside": null,
     "evaluated_outside": null

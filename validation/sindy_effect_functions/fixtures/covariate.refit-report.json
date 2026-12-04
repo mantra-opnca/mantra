@@ -3,7 +3,7 @@
  "maturity": "research",
  "objective_name": "LaplaceContinuous",
  "label": "exploratory",
- "proposal_digest": "sha256:257ba4c3175c3b8f330d834c36e7a60f6dc4b5828215fa50242c88e3348b52c0",
+ "proposal_digest": "sha256:0c3342143dad4d43005e4700bf64147f3633d73549e8934271c7c19e85758946",
  "teacher_fit_digest": "sha256:134dbc905aac71d1478d5c5a6e0d5b56caed98a6e19754ddd104ae92169788a7",
  "subjects": 24,
  "request": {

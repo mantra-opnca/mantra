@@ -98,9 +98,9 @@
      "class_support_recovered": true,
      "nonconstant": true,
      "terms": 2,
-     "error_vs_teacher": 1.235499668791583e-14,
-     "error_vs_truth": 1.235499668791583e-14,
-     "error_vs_truth_outside": 1.1134071529994627e-13,
+     "error_vs_teacher": 1.1507546212517436e-16,
+     "error_vs_truth": 1.1507546212517436e-16,
+     "error_vs_truth_outside": 2.319020276284785e-16,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
@@ -121,16 +121,16 @@
      "class_support_recovered": true,
      "nonconstant": true,
      "terms": 1,
-     "error_vs_teacher": 6.153008346320809e-16,
-     "error_vs_truth": 6.153008346320809e-16,
-     "error_vs_truth_outside": 5.885527620767379e-16,
+     "error_vs_teacher": 2.3286514596687957e-17,
+     "error_vs_truth": 2.3286514596687957e-17,
+     "error_vs_truth_outside": 3.2406129112045293e-18,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 0.069,
+   "seconds": 0.07,
    "rows": {
     "total": 105,
     "fitted": 80,
@@ -140,8 +140,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 3.5122451693402167e-12,
-    "fitted_rel": 5.615552217540167e-14,
+    "coefficient_rel": 1.3413439204161158e-14,
+    "fitted_rel": 3.2871525175844883e-15,
     "ill_conditioned_supports": 0,
     "path_settings_compared": 37,
     "path_undecided": 0,
@@ -174,8 +174,8 @@
      "nonconstant": true,
      "terms": 1,
      "error_vs_teacher": 0.5217642729305813,
-     "error_vs_truth": 0.18177806010668346,
-     "error_vs_truth_outside": 0.6814755564900457,
+     "error_vs_truth": 0.1817780601066835,
+     "error_vs_truth_outside": 0.6814755564900453,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 0.3,
@@ -197,15 +197,15 @@
      "nonconstant": true,
      "terms": 1,
      "error_vs_teacher": 0.5180591807921694,
-     "error_vs_truth": 0.12597099861558103,
-     "error_vs_truth_outside": 0.2830963901982973,
+     "error_vs_truth": 0.12597099861558095,
+     "error_vs_truth_outside": 0.2830963901982974,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 0.348,
+   "seconds": 0.356,
    "rows": {
     "total": 105,
     "fitted": 80,
@@ -215,8 +215,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 1.4364200213169658e-15,
-    "fitted_rel": 1.1568553456794387e-15,
+    "coefficient_rel": 1.841798978172898e-16,
+    "fitted_rel": 8.676415092595791e-16,
     "ill_conditioned_supports": 0,
     "path_settings_compared": 26,
     "path_undecided": 0,
@@ -260,9 +260,9 @@
      "class_support_recovered": false,
      "nonconstant": true,
      "terms": 11,
-     "error_vs_teacher": 0.4913397390718138,
-     "error_vs_truth": 0.22162662716247994,
-     "error_vs_truth_outside": 126.25053863887632,
+     "error_vs_teacher": 0.49133973907158573,
+     "error_vs_truth": 0.22162664020578057,
+     "error_vs_truth_outside": 126.27343352701432,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 0.6,
@@ -284,15 +284,15 @@
      "nonconstant": true,
      "terms": 1,
      "error_vs_teacher": 0.5180591807921694,
-     "error_vs_truth": 0.12597099861558103,
-     "error_vs_truth_outside": 0.2830963901982973,
+     "error_vs_truth": 0.12597099861558095,
+     "error_vs_truth_outside": 0.2830963901982974,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 0.9,
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 1.764,
+   "seconds": 1.749,
    "rows": {
     "total": 105,
     "fitted": 80,
@@ -302,8 +302,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 1.4364200213169658e-15,
-    "fitted_rel": 1.3809272105609444e-06,
+    "coefficient_rel": 1.841798978172898e-16,
+    "fitted_rel": 6.148486604739088e-10,
     "ill_conditioned_supports": 1,
     "path_settings_compared": 26,
     "path_undecided": 0,
@@ -341,18 +341,19 @@
      "class_support_recovered": true,
      "nonconstant": true,
      "terms": 5,
-     "error_vs_teacher": 3.762241480405488e-14,
-     "error_vs_truth": 3.762241480405488e-14,
-     "error_vs_truth_outside": 7.841234037493901e-13,
+     "error_vs_teacher": 9.666827180588484e-17,
+     "error_vs_truth": 9.666827180588484e-17,
+     "error_vs_truth_outside": 1.775008243972246e-16,
      "resamples_planned": 10,
      "resamples_failed": 0,
-     "selected_class_support_frequency": 1.0,
+     "selected_class_support_frequency": 0.9,
      "class_support_jaccard_median": 1.0
     },
     {
      "solver": "lasso",
      "selected": [
       "WT:log",
+      "WT:sqrt",
       "WT:saturating(1)",
       "CRCL:log",
       "CRCL:saturating(0.5)"
@@ -368,17 +369,17 @@
      ],
      "class_support_recovered": true,
      "nonconstant": true,
-     "terms": 4,
-     "error_vs_teacher": 4.44082536703062e-14,
-     "error_vs_truth": 4.44082536703062e-14,
-     "error_vs_truth_outside": 9.220961141283612e-13,
+     "terms": 5,
+     "error_vs_teacher": 9.666827180588484e-17,
+     "error_vs_truth": 9.666827180588484e-17,
+     "error_vs_truth_outside": 1.775008243972246e-16,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 2.434,
+   "seconds": 2.438,
    "rows": {
     "total": 105,
     "fitted": 80,
@@ -388,8 +389,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 3.021143417585322e-11,
-    "fitted_rel": 1.9331785928095324e-13,
+    "coefficient_rel": 1.6344687830956058e-14,
+    "fitted_rel": 3.702816139459599e-15,
     "ill_conditioned_supports": 0,
     "path_settings_compared": 12,
     "path_undecided": 0,
@@ -428,8 +429,8 @@
      "nonconstant": true,
      "terms": 5,
      "error_vs_teacher": 0.42814066739455126,
-     "error_vs_truth": 0.16682318530662543,
-     "error_vs_truth_outside": 20.918128869225885,
+     "error_vs_truth": 0.16682318530662146,
+     "error_vs_truth_outside": 20.91812886927989,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 0.2,
@@ -453,16 +454,16 @@
      "class_support_recovered": true,
      "nonconstant": true,
      "terms": 2,
-     "error_vs_teacher": 0.41968385812111536,
-     "error_vs_truth": 0.08191003776969735,
-     "error_vs_truth_outside": 0.05437116740868598,
+     "error_vs_teacher": 0.4196838581211153,
+     "error_vs_truth": 0.08191003776969732,
+     "error_vs_truth_outside": 0.05437116740868595,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 0.102,
+   "seconds": 0.099,
    "rows": {
     "total": 105,
     "fitted": 80,
@@ -472,8 +473,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 1.7137845748746428e-11,
-    "fitted_rel": 8.220810501874529e-13,
+    "coefficient_rel": 1.708386547934987e-13,
+    "fitted_rel": 8.950256398339172e-15,
     "ill_conditioned_supports": 0,
     "path_settings_compared": 31,
     "path_undecided": 0,
@@ -512,8 +513,8 @@
      "nonconstant": true,
      "terms": 5,
      "error_vs_teacher": 0.42814066739455126,
-     "error_vs_truth": 0.16682318530662543,
-     "error_vs_truth_outside": 20.918128869225885,
+     "error_vs_truth": 0.16682318530662146,
+     "error_vs_truth_outside": 20.91812886927989,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 0.2,
@@ -539,8 +540,8 @@
      "nonconstant": true,
      "terms": 3,
      "error_vs_teacher": 0.4194729670425228,
-     "error_vs_truth": 0.08311318901691006,
-     "error_vs_truth_outside": 0.08646352243308392,
+     "error_vs_truth": 0.08311318901690981,
+     "error_vs_truth_outside": 0.08646352243307984,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 0.6,
@@ -557,8 +558,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 1.7137845748746428e-11,
-    "fitted_rel": 8.220810501874529e-13,
+    "coefficient_rel": 1.708386547934987e-13,
+    "fitted_rel": 1.3425384597508757e-14,
     "ill_conditioned_supports": 0,
     "path_settings_compared": 31,
     "path_undecided": 0,
@@ -596,9 +597,9 @@
      "class_support_recovered": true,
      "nonconstant": true,
      "terms": 3,
-     "error_vs_teacher": 3.4530479552571745e-16,
-     "error_vs_truth": 3.4530479552571745e-16,
-     "error_vs_truth_outside": 7.014189396539297e-16,
+     "error_vs_teacher": 4.091155146364071e-17,
+     "error_vs_truth": 4.091155146364071e-17,
+     "error_vs_truth_outside": 1.81514459495314e-17,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
@@ -625,16 +626,16 @@
      "class_support_recovered": true,
      "nonconstant": true,
      "terms": 3,
-     "error_vs_teacher": 3.4530479552571745e-16,
-     "error_vs_truth": 3.4530479552571745e-16,
-     "error_vs_truth_outside": 7.014189396539297e-16,
+     "error_vs_teacher": 4.091155146364071e-17,
+     "error_vs_truth": 4.091155146364071e-17,
+     "error_vs_truth_outside": 1.81514459495314e-17,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 0.022,
+   "seconds": 0.019,
    "rows": {
     "total": 105,
     "fitted": 80,
@@ -644,8 +645,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 8.141635513917819e-16,
-    "fitted_rel": 4.68047651135822e-15,
+    "coefficient_rel": 6.661338147750943e-16,
+    "fitted_rel": 4.96414175447084e-15,
     "ill_conditioned_supports": 0,
     "path_settings_compared": 37,
     "path_undecided": 0,
@@ -682,7 +683,7 @@
      "nonconstant": true,
      "terms": 2,
      "error_vs_teacher": 0.43539084405206974,
-     "error_vs_truth": 0.3408077203454872,
+     "error_vs_truth": 0.34080772034548695,
      "error_vs_truth_outside": 0.8339949992038155,
      "resamples_planned": 10,
      "resamples_failed": 0,
@@ -709,7 +710,7 @@
      "nonconstant": true,
      "terms": 2,
      "error_vs_teacher": 0.43539084405206974,
-     "error_vs_truth": 0.3408077203454872,
+     "error_vs_truth": 0.34080772034548695,
      "error_vs_truth_outside": 0.8339949992038155,
      "resamples_planned": 10,
      "resamples_failed": 0,
@@ -717,7 +718,7 @@
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 0.013,
+   "seconds": 0.01,
    "rows": {
     "total": 105,
     "fitted": 80,
@@ -727,8 +728,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 1.633789590552459e-15,
-    "fitted_rel": 9.039714502115117e-15,
+    "coefficient_rel": 1.8237651243376287e-15,
+    "fitted_rel": 9.701157026660126e-15,
     "ill_conditioned_supports": 0,
     "path_settings_compared": 37,
     "path_undecided": 0,
@@ -766,9 +767,9 @@
      "class_support_recovered": true,
      "nonconstant": true,
      "terms": 3,
-     "error_vs_teacher": 0.3383956092435915,
-     "error_vs_truth": 0.13898445130645995,
-     "error_vs_truth_outside": 0.10740130764911393,
+     "error_vs_teacher": 0.3383956092435916,
+     "error_vs_truth": 0.1389844513064594,
+     "error_vs_truth_outside": 0.10740130764911325,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
@@ -795,16 +796,16 @@
      "class_support_recovered": true,
      "nonconstant": true,
      "terms": 3,
-     "error_vs_teacher": 0.3383956092435915,
-     "error_vs_truth": 0.13898445130645995,
-     "error_vs_truth_outside": 0.10740130764911393,
+     "error_vs_teacher": 0.3383956092435916,
+     "error_vs_truth": 0.1389844513064594,
+     "error_vs_truth_outside": 0.10740130764911325,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 0.4,
      "class_support_jaccard_median": 0.75
     }
    ],
-   "seconds": 0.023,
+   "seconds": 0.02,
    "rows": {
     "total": 105,
     "fitted": 80,
@@ -814,8 +815,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 1.633789590552459e-15,
-    "fitted_rel": 9.039714502115117e-15,
+    "coefficient_rel": 1.8237651243376287e-15,
+    "fitted_rel": 9.701157026660126e-15,
     "ill_conditioned_supports": 0,
     "path_settings_compared": 37,
     "path_undecided": 0,
@@ -867,7 +868,7 @@
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 0.044,
+   "seconds": 0.037,
    "rows": {
     "total": 105,
     "fitted": 80,
@@ -930,7 +931,7 @@
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 1.237,
+   "seconds": 1.178,
    "rows": {
     "total": 105,
     "fitted": 80,
@@ -993,7 +994,7 @@
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 8.297,
+   "seconds": 8.26,
    "rows": {
     "total": 105,
     "fitted": 80,
@@ -1037,9 +1038,9 @@
      "class_support_recovered": true,
      "nonconstant": true,
      "terms": 2,
-     "error_vs_teacher": 4.442986270061289e-14,
-     "error_vs_truth": 4.442986270061289e-14,
-     "error_vs_truth_outside": 3.5374831812600675e-13,
+     "error_vs_teacher": 1.4157690714124977e-16,
+     "error_vs_truth": 1.4157690714124977e-16,
+     "error_vs_truth_outside": 2.672277864927324e-17,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
@@ -1060,16 +1061,16 @@
      "class_support_recovered": true,
      "nonconstant": true,
      "terms": 1,
-     "error_vs_teacher": 1.7106920913501797e-16,
-     "error_vs_truth": 1.7106920913501797e-16,
-     "error_vs_truth_outside": 1.1907874557354256e-16,
+     "error_vs_teacher": 5.740447953162116e-17,
+     "error_vs_truth": 5.740447953162116e-17,
+     "error_vs_truth_outside": 6.481225822409059e-18,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 0.068,
+   "seconds": 0.065,
    "rows": {
     "total": 105,
     "fitted": 68,
@@ -1082,8 +1083,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 1.127509880285343e-11,
-    "fitted_rel": 2.099381142550812e-13,
+    "coefficient_rel": 1.5728340205849948e-14,
+    "fitted_rel": 4.016673104370176e-15,
     "ill_conditioned_supports": 0,
     "path_settings_compared": 37,
     "path_undecided": 0,
@@ -1117,8 +1118,8 @@
      "nonconstant": true,
      "terms": 2,
      "error_vs_teacher": 0.48174126620909324,
-     "error_vs_truth": 0.1372049106672554,
-     "error_vs_truth_outside": 0.21481593445074867,
+     "error_vs_truth": 0.1372049106672491,
+     "error_vs_truth_outside": 0.21481593445051833,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
@@ -1140,15 +1141,15 @@
      "nonconstant": true,
      "terms": 1,
      "error_vs_teacher": 0.48297700882570477,
-     "error_vs_truth": 0.1326657428396724,
-     "error_vs_truth_outside": 0.11341488028605788,
+     "error_vs_truth": 0.13266574283967225,
+     "error_vs_truth_outside": 0.11341488028605776,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 0.169,
+   "seconds": 0.16,
    "rows": {
     "total": 105,
     "fitted": 68,
@@ -1161,8 +1162,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 6.23823471790491e-13,
-    "fitted_rel": 9.515154178248244e-14,
+    "coefficient_rel": 2.7415526516621425e-14,
+    "fitted_rel": 9.657171404789263e-15,
     "ill_conditioned_supports": 0,
     "path_settings_compared": 36,
     "path_undecided": 0,
@@ -1196,8 +1197,8 @@
      "nonconstant": true,
      "terms": 2,
      "error_vs_teacher": 0.48174126620909324,
-     "error_vs_truth": 0.1372049106672554,
-     "error_vs_truth_outside": 0.21481593445074867,
+     "error_vs_truth": 0.1372049106672491,
+     "error_vs_truth_outside": 0.21481593445051833,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 0.7,
@@ -1219,15 +1220,15 @@
      "nonconstant": true,
      "terms": 1,
      "error_vs_teacher": 0.48297700882570477,
-     "error_vs_truth": 0.1326657428396724,
-     "error_vs_truth_outside": 0.11341488028605788,
+     "error_vs_truth": 0.13266574283967225,
+     "error_vs_truth_outside": 0.11341488028605776,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 0.764,
+   "seconds": 0.756,
    "rows": {
     "total": 105,
     "fitted": 68,
@@ -1240,8 +1241,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 6.23823471790491e-13,
-    "fitted_rel": 9.515154178248244e-14,
+    "coefficient_rel": 2.7415526516621425e-14,
+    "fitted_rel": 9.657171404789263e-15,
     "ill_conditioned_supports": 0,
     "path_settings_compared": 36,
     "path_undecided": 0,
@@ -1275,9 +1276,9 @@
      "class_support_recovered": true,
      "nonconstant": true,
      "terms": 3,
-     "error_vs_teacher": 2.5549612116698286e-11,
-     "error_vs_truth": 2.5549612116698286e-11,
-     "error_vs_truth_outside": 3.412581158756503e-10,
+     "error_vs_teacher": 1.0445370846574654e-16,
+     "error_vs_truth": 1.0445370846574654e-16,
+     "error_vs_truth_outside": 1.6203064556022647e-18,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
@@ -1298,16 +1299,16 @@
      "class_support_recovered": true,
      "nonconstant": true,
      "terms": 1,
-     "error_vs_teacher": 8.884852224390972e-16,
-     "error_vs_truth": 8.884852224390972e-16,
-     "error_vs_truth_outside": 9.365329263811198e-16,
+     "error_vs_teacher": 7.676132440692997e-18,
+     "error_vs_truth": 7.676132440692997e-18,
+     "error_vs_truth_outside": 1.6203064556022647e-18,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 0.042,
+   "seconds": 0.04,
    "rows": {
     "total": 105,
     "fitted": 80,
@@ -1317,8 +1318,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 2.5376526277146434e-16,
-    "fitted_rel": 2.365686399061048e-09,
+    "coefficient_rel": 1.2688263138573217e-16,
+    "fitted_rel": 2.552726667438329e-15,
     "ill_conditioned_supports": 2,
     "path_settings_compared": 37,
     "path_undecided": 0,
@@ -1352,9 +1353,9 @@
      "class_support_recovered": true,
      "nonconstant": true,
      "terms": 3,
-     "error_vs_teacher": 0.3740199667651941,
-     "error_vs_truth": 0.13609228216792593,
-     "error_vs_truth_outside": 0.7843342886636582,
+     "error_vs_teacher": 0.37401996676518756,
+     "error_vs_truth": 0.13609228727439002,
+     "error_vs_truth_outside": 0.7843343427232876,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 0.7,
@@ -1376,15 +1377,15 @@
      "nonconstant": true,
      "terms": 1,
      "error_vs_teacher": 0.38608286413851073,
-     "error_vs_truth": 0.07668252313678914,
-     "error_vs_truth_outside": 0.05856872474462672,
+     "error_vs_truth": 0.0766825231367893,
+     "error_vs_truth_outside": 0.058568724744626856,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 0.052,
+   "seconds": 0.05,
    "rows": {
     "total": 105,
     "fitted": 80,
@@ -1394,8 +1395,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 2.150891452679338e-16,
-    "fitted_rel": 3.20006706523744e-08,
+    "coefficient_rel": 5.377228631698345e-16,
+    "fitted_rel": 9.70230115967355e-13,
     "ill_conditioned_supports": 1,
     "path_settings_compared": 37,
     "path_undecided": 0,
@@ -1429,9 +1430,9 @@
      "class_support_recovered": true,
      "nonconstant": true,
      "terms": 3,
-     "error_vs_teacher": 0.3740199667651941,
-     "error_vs_truth": 0.13609228216792593,
-     "error_vs_truth_outside": 0.7843342886636582,
+     "error_vs_teacher": 0.37401996676518756,
+     "error_vs_truth": 0.13609228727439002,
+     "error_vs_truth_outside": 0.7843343427232876,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 0.6,
@@ -1453,15 +1454,15 @@
      "nonconstant": true,
      "terms": 1,
      "error_vs_teacher": 0.38608286413851073,
-     "error_vs_truth": 0.07668252313678914,
-     "error_vs_truth_outside": 0.05856872474462672,
+     "error_vs_truth": 0.0766825231367893,
+     "error_vs_truth_outside": 0.058568724744626856,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 0.8,
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 0.524,
+   "seconds": 0.512,
    "rows": {
     "total": 105,
     "fitted": 80,
@@ -1471,8 +1472,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 2.150891452679338e-16,
-    "fitted_rel": 3.20006706523744e-08,
+    "coefficient_rel": 5.377228631698345e-16,
+    "fitted_rel": 9.70230115967355e-13,
     "ill_conditioned_supports": 1,
     "path_settings_compared": 37,
     "path_undecided": 0,
@@ -1504,9 +1505,9 @@
      "class_support_recovered": null,
      "nonconstant": true,
      "terms": 3,
-     "error_vs_teacher": 0.19657865928942547,
-     "error_vs_truth": 0.19657865928942547,
-     "error_vs_truth_outside": 8.652212043975625,
+     "error_vs_teacher": 0.19657865928942678,
+     "error_vs_truth": 0.19657865928942678,
+     "error_vs_truth_outside": 8.652212043952643,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 0.9,
@@ -1530,16 +1531,16 @@
      "class_support_recovered": null,
      "nonconstant": true,
      "terms": 5,
-     "error_vs_teacher": 0.1926932171247271,
-     "error_vs_truth": 0.1926932171247271,
-     "error_vs_truth_outside": 8.419855345181917,
+     "error_vs_teacher": 0.1926932171247262,
+     "error_vs_truth": 0.1926932171247262,
+     "error_vs_truth_outside": 8.419855345118055,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 1.96,
+   "seconds": 1.97,
    "rows": {
     "total": 105,
     "fitted": 80,
@@ -1549,8 +1550,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 1.0466813327699732e-11,
-    "fitted_rel": 9.0166123139692e-12,
+    "coefficient_rel": 3.265873818481156e-14,
+    "fitted_rel": 4.189192496886348e-13,
     "ill_conditioned_supports": 0,
     "path_settings_compared": 33,
     "path_undecided": 0,
@@ -1589,9 +1590,9 @@
      "class_support_recovered": null,
      "nonconstant": true,
      "terms": 9,
-     "error_vs_teacher": 0.20447565150725755,
-     "error_vs_truth": 0.1787103253011354,
-     "error_vs_truth_outside": 233.53876512810612,
+     "error_vs_teacher": 0.20447565105977797,
+     "error_vs_truth": 0.17871149916916165,
+     "error_vs_truth_outside": 233.7771086812407,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
@@ -1615,16 +1616,16 @@
      "class_support_recovered": null,
      "nonconstant": true,
      "terms": 5,
-     "error_vs_teacher": 0.2049186531359775,
-     "error_vs_truth": 0.1779626379975122,
-     "error_vs_truth_outside": 5.765980553236083,
+     "error_vs_teacher": 0.20491865313597804,
+     "error_vs_truth": 0.17796263799751022,
+     "error_vs_truth_outside": 5.7659805532384105,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 1.0,
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 0.291,
+   "seconds": 0.286,
    "rows": {
     "total": 105,
     "fitted": 80,
@@ -1634,8 +1635,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 1.7058312742575021e-12,
-    "fitted_rel": 5.838870212835398e-05,
+    "coefficient_rel": 9.273201532224786e-13,
+    "fitted_rel": 1.0587448234512797e-10,
     "ill_conditioned_supports": 1,
     "path_settings_compared": 31,
     "path_undecided": 0,
@@ -1666,9 +1667,9 @@
      "class_support_recovered": null,
      "nonconstant": true,
      "terms": 2,
-     "error_vs_teacher": 0.3026170345093039,
-     "error_vs_truth": 0.2880780268105078,
-     "error_vs_truth_outside": 0.7867799690377573,
+     "error_vs_teacher": 0.30261703450930383,
+     "error_vs_truth": 0.28807802681050776,
+     "error_vs_truth_outside": 0.7867799690377638,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 0.7,
@@ -1692,16 +1693,16 @@
      "class_support_recovered": null,
      "nonconstant": true,
      "terms": 5,
-     "error_vs_teacher": 0.2049186531359775,
-     "error_vs_truth": 0.1779626379975122,
-     "error_vs_truth_outside": 5.765980553236083,
+     "error_vs_teacher": 0.20491865313597804,
+     "error_vs_truth": 0.17796263799751022,
+     "error_vs_truth_outside": 5.7659805532384105,
      "resamples_planned": 10,
      "resamples_failed": 0,
      "selected_class_support_frequency": 0.8,
      "class_support_jaccard_median": 1.0
     }
    ],
-   "seconds": 1.643,
+   "seconds": 1.623,
    "rows": {
     "total": 105,
     "fitted": 80,
@@ -1711,8 +1712,8 @@
     "failed_units": 0
    },
    "oracle": {
-    "coefficient_rel": 4.959537890357968e-12,
-    "fitted_rel": 3.6589011569745575e-12,
+    "coefficient_rel": 2.85439960616131e-14,
+    "fitted_rel": 5.3296351992288024e-14,
     "ill_conditioned_supports": 0,
     "path_settings_compared": 31,
     "path_undecided": 0,
@@ -1733,7 +1734,7 @@
       "WT:saturating(1)",
       "CRCL:saturating(0.5)"
      ],
-     "coefficient_rel": 1.8134358739210558e-12,
+     "coefficient_rel": 2.092962665461597e-14,
      "approximation_rel": 6.275258606012606e-17
     },
     {
@@ -1743,8 +1744,8 @@
       "WT:saturating(1)",
       "CRCL:saturating(0.5)"
      ],
-     "coefficient_rel": 3.18667780766658e-16,
-     "approximation_rel": 3.7611395516730983e-17
+     "coefficient_rel": 0.0,
+     "approximation_rel": 1.2537131838910327e-17
     }
    ]
   }
@@ -1775,6 +1776,6 @@
   "bitwise_identical": true
  },
  "mode": "smoke",
- "head": "cec8ade3b5d26ecdc1dfc8f0c0afb3b11a64b4cf",
+ "head": "e6de0f13d68a2f1b85cc2c2957784d4e1decd2d2",
  "working_tree_dirty": true
 }

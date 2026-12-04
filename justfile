@@ -1650,6 +1650,28 @@ sindy-effect-study:
 sindy-effect-dynamic-note:
     python3 validation/scripts/sindy_effect_dynamic_note.py .
 
+# Issue #227, a comparator (on demand): the symbolic regression network of Wahlquist et al. (2024),
+# re-implemented in NumPy on the study's `realistic` cell and refitted beside its entries; writes
+# validation/sindy_effect_functions/reports/srnet.json. A re-implementation, never their code.
+sindy-effect-srnet MODE="full":
+    python3 validation/scripts/sindy_effect_srnet.py . --mode {{MODE}}
+    python3 validation/scripts/render_sindy_effect.py . --mode full
+
+# Issue #227, a comparator (on demand): PySINDy's thresholded least squares on the analytic
+# fixtures, support by support along the engine's path. PySINDy lives in the optional `comparators`
+# dependency group and is never an oracle; writes reports/pysindy.json.
+sindy-effect-pysindy:
+    uv run --group comparators python3 validation/scripts/sindy_effect_pysindy.py .
+    python3 validation/scripts/render_sindy_effect.py . --mode full
+
+# Issue #227, a bounded example on the published propofol data of Eleveld et al. as redistributed by
+# Wahlquist et al. (on demand; the file is fetched at a pinned commit and digest into target/, never
+# committed): a spline teacher on clearance against weight and age in a three-compartment model,
+# proposed, lowered and refitted beside the paper's Eq. 10 form. One slot; no reproduction claim.
+sindy-effect-propofol MODE="full":
+    python3 validation/scripts/sindy_effect_propofol.py . --mode {{MODE}}
+    python3 validation/scripts/render_sindy_effect.py . --mode full
+
 # Issue #318, the many-covariate stage, smoke tier (every commit): one small scenario, one replicate;
 # effect sizes by the full model and FREM, on the bank and refitted, and the selection methods on
 # the bank; validation/postre/many/README.smoke.md. `just postre-many` is the full tier. About 20 s.

@@ -324,7 +324,7 @@
       "CRCL:saturating(2)"
      ],
      "failure": null,
-     "criterion": 0.003230722517622667,
+     "criterion": 0.0032307218987351564,
      "standard_error": null,
      "admissible": true
     },
@@ -344,7 +344,7 @@
       "CRCL:saturating(2)"
      ],
      "failure": null,
-     "criterion": 0.0036046408108995546,
+     "criterion": 0.003604640810899206,
      "standard_error": null,
      "admissible": true
     },
@@ -357,7 +357,7 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.012211369178003098,
+     "criterion": 0.012211369178003086,
      "standard_error": null,
      "admissible": true
     },
@@ -820,7 +820,7 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.0126101882790278,
+     "criterion": 0.012610188279027797,
      "standard_error": null,
      "admissible": true
     },
@@ -832,7 +832,7 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.0126101882790278,
+     "criterion": 0.012610188279027797,
      "standard_error": null,
      "admissible": true
     },
@@ -844,7 +844,7 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.0126101882790278,
+     "criterion": 0.012610188279027797,
      "standard_error": null,
      "admissible": true
     },
@@ -856,7 +856,7 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.0126101882790278,
+     "criterion": 0.012610188279027797,
      "standard_error": null,
      "admissible": true
     },
@@ -868,7 +868,7 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.0126101882790278,
+     "criterion": 0.012610188279027797,
      "standard_error": null,
      "admissible": true
     },
@@ -880,7 +880,7 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.0126101882790278,
+     "criterion": 0.012610188279027797,
      "standard_error": null,
      "admissible": true
     },
@@ -892,7 +892,7 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.0126101882790278,
+     "criterion": 0.012610188279027797,
      "standard_error": null,
      "admissible": true
     },
@@ -904,7 +904,7 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.0126101882790278,
+     "criterion": 0.012610188279027797,
      "standard_error": null,
      "admissible": true
     },
@@ -916,7 +916,7 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.0126101882790278,
+     "criterion": 0.012610188279027797,
      "standard_error": null,
      "admissible": true
     },
@@ -928,7 +928,7 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.0126101882790278,
+     "criterion": 0.012610188279027797,
      "standard_error": null,
      "admissible": true
     },
@@ -941,7 +941,7 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.011738540552531254,
+     "criterion": 0.011738540552531257,
      "standard_error": null,
      "admissible": true
     },
@@ -955,7 +955,7 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.011595783617884726,
+     "criterion": 0.011595783617884721,
      "standard_error": null,
      "admissible": true
     },
@@ -969,7 +969,7 @@
       "CRCL:saturating(0.5)"
      ],
      "failure": null,
-     "criterion": 0.011595783617884726,
+     "criterion": 0.011595783617884721,
      "standard_error": null,
      "admissible": true
     },
@@ -983,7 +983,7 @@
       "CRCL:saturating(2)"
      ],
      "failure": null,
-     "criterion": 0.011259819032338676,
+     "criterion": 0.01125981903233868,
      "standard_error": null,
      "admissible": true
     },
@@ -998,7 +998,7 @@
       "CRCL:saturating(2)"
      ],
      "failure": null,
-     "criterion": 0.009123238691568036,
+     "criterion": 0.009123238691568029,
      "standard_error": null,
      "admissible": true
     },
@@ -1014,7 +1014,7 @@
       "CRCL:saturating(2)"
      ],
      "failure": null,
-     "criterion": 0.007030106123113049,
+     "criterion": 0.007030106123112998,
      "standard_error": null,
      "admissible": true
     },
@@ -1029,7 +1029,7 @@
       "CRCL:saturating(2)"
      ],
      "failure": null,
-     "criterion": 0.008109394443751057,
+     "criterion": 0.008109394443751052,
      "standard_error": null,
      "admissible": true
     },
@@ -1044,7 +1044,7 @@
       "CRCL:saturating(2)"
      ],
      "failure": null,
-     "criterion": 0.008109394443751057,
+     "criterion": 0.008109394443751052,
      "standard_error": null,
      "admissible": true
     },
@@ -1060,7 +1060,7 @@
       "CRCL:saturating(2)"
      ],
      "failure": null,
-     "criterion": 0.0060967446719935245,
+     "criterion": 0.006096744671993528,
      "standard_error": null,
      "admissible": true
     }
