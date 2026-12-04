@@ -139,6 +139,9 @@ fn normal(reg: &Regression, rows: &[usize], terms: &[usize], scale: &[f64]) -> N
     }
 }
 
+/// Corrections of a support's normal-equation solution by its own residual.
+const REFINEMENTS: usize = 2;
+
 /// The unpenalized fit of `support` on `rows`; an error names why there is none.
 pub fn fit_support(
     reg: &Regression,
@@ -153,7 +156,28 @@ pub fn fit_support(
     } else {
         let lower = mantra_model::cholesky(&n.gram)
             .map_err(|_| "the support's columns are collinear over the rows".to_string())?;
-        let scaled = mantra_engine::solve_cholesky(&lower, &n.moment).map_err(|e| e.to_string())?;
+        let mut scaled =
+            mantra_engine::solve_cholesky(&lower, &n.moment).map_err(|e| e.to_string())?;
+        // The Gram matrix squares the columns' condition number. Correcting the solution by the
+        // residual taken from the columns themselves (the corrected seminormal equations)
+        // returns the digits a factorization of the columns would keep.
+        for _ in 0..REFINEMENTS {
+            let m = &n.moments;
+            let mut gradient = vec![0.0; p];
+            for &i in rows {
+                let z = |a: usize| (reg.columns[support[a]][i] - m.means[a]) / scale[support[a]];
+                let fitted: f64 = (0..p).map(|a| z(a) * scaled[a]).sum();
+                let r = reg.weights[i] / m.total * (reg.y[i] - m.y_mean - fitted);
+                for (a, g) in gradient.iter_mut().enumerate() {
+                    *g += z(a) * r;
+                }
+            }
+            let step =
+                mantra_engine::solve_cholesky(&lower, &gradient).map_err(|e| e.to_string())?;
+            for (b, d) in scaled.iter_mut().zip(step) {
+                *b += d;
+            }
+        }
         let inverse = inverse_from_cholesky(&lower).map_err(|e| e.to_string())?;
         (scaled, inverse)
     };

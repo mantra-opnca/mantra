@@ -5,10 +5,10 @@
 <!-- stamp:start -->
 Reports and the revision each was made at:
 
-- `engine`: `b59e2b17` (working tree dirty)
-- `population`: `b59e2b17` (working tree dirty)
-- `dosing`: `b59e2b17` (working tree dirty)
-- `series`: `b59e2b17` (working tree dirty)
+- `engine`: `cec8ade3` (working tree dirty)
+- `population`: `cec8ade3` (working tree dirty)
+- `dosing`: `cec8ade3` (working tree dirty)
+- `series`: `cec8ade3` (working tree dirty)
 <!-- stamp:end -->
 
 <!-- outcome:start -->
@@ -113,17 +113,17 @@ Wall time on a machine that was not quiet; the fit counts are beside it. The enu
 
 | Quantity (base cell, medians) | Value |
 |:---|---:|
-| Teacher fits (every subject and each fold), s | 1.049 |
-| Sampling, s | 0.053 |
-| Proposal search under both rules, with resamples, s | 1.620 |
-| Refits and held-out training fits, s | 1.846 |
-| Discovery, total, s | 4.568 |
+| Teacher fits (every subject and each fold), s | 1.076 |
+| Sampling, s | 0.057 |
+| Proposal search under both rules, with resamples, s | 1.647 |
+| Refits and held-out training fits, s | 1.929 |
+| Discovery, total, s | 4.709 |
 | Population fits per replicate | 27 |
 | Library terms | 13 |
 | Supports up to the largest retained proposal's size | 5811 |
 | Supports refitted directly (a keyed sample) | 6 |
-| Seconds per direct refit | 0.223 |
-| Enumeration, s (extrapolated) | 1298.123 |
+| Seconds per direct refit | 0.225 |
+| Enumeration, s (extrapolated) | 1305.346 |
 | Discovery over enumeration | 0.004 |
 | Threads | 4 |
 <!-- cost:end -->

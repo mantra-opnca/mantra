@@ -11,8 +11,8 @@
    "status": "completed",
    "failure": null,
    "seconds": {
-    "teacher_fits": 0.987,
-    "refit": 1.31
+    "teacher_fits": 1.063,
+    "refit": 1.307
    },
    "oracle": {
     "status": "completed",
@@ -918,8 +918,8 @@
    "status": "completed",
    "failure": null,
    "seconds": {
-    "teacher_fits": 0.783,
-    "refit": 1.632
+    "teacher_fits": 0.781,
+    "refit": 1.624
    },
    "oracle": {
     "status": "completed",
@@ -1809,6 +1809,6 @@
   }
  ],
  "mode": "smoke",
- "head": "b59e2b17b98f0fd6c28aee195d06f1c481b8e707",
+ "head": "cec8ade3b5d26ecdc1dfc8f0c0afb3b11a64b4cf",
  "working_tree_dirty": true
 }

@@ -698,3 +698,41 @@ fn the_discrepancy_rule_takes_the_smallest_support_within_the_teachers_uncertain
         "{refusal}"
     );
 }
+
+/// A support whose columns are nearly collinear keeps the digits its columns determine: the
+/// Gram matrix alone squares their condition number and loses half of them.
+#[test]
+fn a_nearly_collinear_support_is_fitted_to_the_digits_its_columns_keep() {
+    let n = 200;
+    let x: Vec<f64> = (0..n).map(|i| (i as f64 / n as f64) * 2.0 - 1.0).collect();
+    let nearly: Vec<f64> = x
+        .iter()
+        .enumerate()
+        .map(|(i, v)| v + 4e-4 * mantra_types::math::sin(0.7 * i as f64))
+        .collect();
+    let y: Vec<f64> = (0..n)
+        .map(|i| {
+            0.3 + 1.5 * x[i] - 0.8 * nearly[i] + 0.05 * mantra_types::math::cos(1.3 * i as f64)
+        })
+        .collect();
+    let columns = vec![x, nearly];
+    let weights = vec![1.0; n];
+    let teacher_variance = vec![f64::NAN; n];
+    let active = [0usize, 1];
+    let reg = Regression {
+        columns: &columns,
+        y: &y,
+        weights: &weights,
+        teacher_variance: &teacher_variance,
+        active: &active,
+    };
+    let rows: Vec<usize> = (0..n).collect();
+    let scale = scales(&reg, &rows, ColumnScale::PerColumnSd).unwrap();
+    let fit = fit_support(&reg, &rows, &[0, 1], &scale).unwrap();
+    let picked: Vec<&[f64]> = columns.iter().map(Vec::as_slice).collect();
+    let (constant, coefficients, _) = oracle::least_squares(&picked, &y, &weights).unwrap();
+    close(fit.intercept, constant, 1e-11);
+    for (a, b) in fit.coefficients.iter().zip(&coefficients) {
+        close(*a, *b, 1e-11);
+    }
+}
