@@ -164,7 +164,7 @@ impl SolverSpec {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ComplexityRule {
     /// The smallest support whose held-out squared error over folds of the resampling units is
@@ -172,6 +172,11 @@ pub enum ComplexityRule {
     OneSe { folds: usize, seed: u64 },
     /// The minimum of `n ln(RSS / n) + ln(n) k` on the unpenalized fit.
     Bic,
+    /// The smallest support the teacher cannot be told apart from: its weighted mean squared
+    /// residual is at most `factor` times the rows' mean teacher variance (`teacher_sd^2`), the
+    /// discrepancy principle. Every fitted row needs a `teacher_sd`. Where no support of the path
+    /// is that close, the closest is chosen and the report says the rule was not met.
+    TeacherDiscrepancy { factor: f64 },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -406,10 +411,18 @@ impl ProposalRequest {
                 }
             }
         }
-        if let ComplexityRule::OneSe { folds, .. } = self.complexity {
-            if folds < 2 {
-                return Err(invalid("the one_se rule needs at least two folds".into()));
+        match self.complexity {
+            ComplexityRule::OneSe { folds, .. } if folds < 2 => {
+                return Err(invalid("the one_se rule needs at least two folds".into()))
             }
+            ComplexityRule::TeacherDiscrepancy { factor }
+                if !(factor.is_finite() && factor > 0.0) =>
+            {
+                return Err(invalid(
+                    "the teacher_discrepancy rule needs a positive factor".into(),
+                ))
+            }
+            _ => {}
         }
         let r = &self.resampling;
         if !(r.retain_min_frequency > 0.0 && r.retain_min_frequency <= 1.0) || r.max_proposals == 0

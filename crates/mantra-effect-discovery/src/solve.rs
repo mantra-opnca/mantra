@@ -21,6 +21,8 @@ pub struct Regression<'a> {
     pub columns: &'a [Vec<f64>],
     pub y: &'a [f64],
     pub weights: &'a [f64],
+    /// Each row's teacher variance (`teacher_sd^2`); not a number where the row carries none.
+    pub teacher_variance: &'a [f64],
     /// The terms a search reads: every term whose column repeats no earlier term's.
     pub active: &'a [usize],
 }

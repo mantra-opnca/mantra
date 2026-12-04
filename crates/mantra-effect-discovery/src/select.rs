@@ -29,6 +29,9 @@ pub struct Selection {
     pub path: Vec<PathEntry>,
     pub chosen: usize,
     pub support: Vec<usize>,
+    /// Whether the chosen support meets the rule. `teacher_discrepancy` chooses the closest
+    /// support where none is within the teacher's uncertainty, and says so here.
+    pub rule_met: bool,
 }
 
 /// What a selection reads besides the rows.
@@ -131,6 +134,29 @@ pub fn select(
                 entry.admissible = true;
             }
         }
+        ComplexityRule::TeacherDiscrepancy { factor } => {
+            let total: f64 = rows.iter().map(|&i| reg.weights[i]).sum();
+            let variance: f64 = rows
+                .iter()
+                .map(|&i| reg.weights[i] * reg.teacher_variance[i])
+                .sum::<f64>()
+                / total;
+            if !variance.is_finite() {
+                return Err(
+                    "the teacher_discrepancy rule needs a teacher_sd on every fitted row".into(),
+                );
+            }
+            for entry in &mut entries {
+                if entry.failure.is_some() {
+                    continue;
+                }
+                let support = entry.support.as_ref().expect("no failure");
+                let fit = fit_support(reg, rows, support, &scale).expect("fitted above");
+                let discrepancy = fit.weighted_rss / total;
+                entry.criterion = Some(discrepancy);
+                entry.admissible = discrepancy <= factor * variance;
+            }
+        }
         ComplexityRule::OneSe { folds: k, seed } => {
             let assignment = folds(unit, rows, k, seed, resample);
             if assignment.len() < k {
@@ -220,14 +246,25 @@ pub fn select(
             }
         }
     }
+    // Where no support is within the teacher's uncertainty, the closest one is chosen.
+    let rule_met = entries.iter().any(|e| e.admissible);
+    let eligible = |e: usize| {
+        entries[e].admissible
+            || (!rule_met
+                && matches!(rules.complexity, ComplexityRule::TeacherDiscrepancy { .. })
+                && entries[e].criterion.is_some())
+    };
     let chosen = (0..entries.len())
-        .filter(|&e| entries[e].admissible)
+        .filter(|&e| eligible(e))
         .min_by(|&a, &b| {
-            let size = |e: usize| entries[e].support.as_ref().expect("admissible").len();
-            let criterion = |e: usize| entries[e].criterion.expect("admissible");
+            let size = |e: usize| entries[e].support.as_ref().expect("scored").len();
+            let criterion = |e: usize| entries[e].criterion.expect("scored");
             match rules.complexity {
-                // The smallest admissible support, then the better held-out error.
-                ComplexityRule::OneSe { .. } => size(a)
+                ComplexityRule::TeacherDiscrepancy { .. } if !rule_met => {
+                    criterion(a).total_cmp(&criterion(b))
+                }
+                // The smallest admissible support, then the better criterion.
+                ComplexityRule::OneSe { .. } | ComplexityRule::TeacherDiscrepancy { .. } => size(a)
                     .cmp(&size(b))
                     .then(criterion(a).total_cmp(&criterion(b))),
                 ComplexityRule::Bic => criterion(a)
@@ -236,11 +273,12 @@ pub fn select(
             }
         })
         .ok_or_else(|| "no support of the path has an unpenalized fit".to_string())?;
-    let support = entries[chosen].support.clone().expect("admissible");
+    let support = entries[chosen].support.clone().expect("scored");
     Ok(Selection {
         path: entries,
         chosen,
         support,
+        rule_met,
     })
 }
 

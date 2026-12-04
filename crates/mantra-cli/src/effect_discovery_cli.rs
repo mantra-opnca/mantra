@@ -343,7 +343,7 @@ pub(crate) fn run(
             if let Some(path) = operations {
                 write_json_file(&lowered.operations, &path)?;
             }
-            match (discovery::held_request(None, &lowered.held()), held_request) {
+            match (discovery::held_request(None, None, &lowered.held()), held_request) {
                 (Some(request), Some(path)) => write_json_file(&request, &path)?,
                 (Some(_), None) => bail!(
                     "the lowered model holds {} at declared values; name where the held-parameter request is written with --held-request",

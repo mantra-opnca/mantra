@@ -38,6 +38,9 @@ pub struct FormParameter {
     pub id: String,
     pub value: f64,
     pub domain: ParameterDomain,
+    /// The parameter's unit; dimensionless where none is given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
 }
 
 /// A model the proposals are compared with, fitted and scored exactly as they are.
@@ -236,7 +239,7 @@ fn fit_model(
     max_iterations: usize,
 ) -> Result<(ModelPackage, FitResult)> {
     let package = load_model_package(bytes)?.package;
-    let held = held_request(inputs.fit.held.as_ref(), held);
+    let held = held_request(Some(&package), inputs.fit.held.as_ref(), held);
     let plan = compile_with_held(&package, held.as_ref(), population)?;
     let config = FitConfig {
         max_iterations,
@@ -262,7 +265,7 @@ fn score_held_out(
 ) -> Result<(f64, usize)> {
     let mut at = package.clone();
     at.scientific_model = fitted.model.clone();
-    let held = held_request(inputs.fit.held.as_ref(), held);
+    let held = held_request(Some(&at), inputs.fit.held.as_ref(), held);
     let plan = compile_with_held(&at, held.as_ref(), held_out)?;
     let evaluation = mantra_engine::evaluate_population(&plan, held_out, inputs.policy)?;
     Ok((
@@ -437,7 +440,7 @@ pub fn refit(
                     .map(|p| SlotParameter {
                         id: &p.id,
                         value: p.value,
-                        unit: "1",
+                        unit: p.unit.as_deref().unwrap_or("1"),
                         domain: p.domain,
                     })
                     .collect();

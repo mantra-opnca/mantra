@@ -679,10 +679,12 @@ pub fn sample(inputs: &SampleInputs, request: &SampleRequest) -> Result<EffectSa
                     Output::State { .. } => None,
                 })
                 .collect();
+            // The delete-a-fold jackknife standard error of the teacher at the row.
             if values.len() >= 2 {
-                let mean = values.iter().sum::<f64>() / values.len() as f64;
-                let variance = values.iter().map(|v| (v - mean).powi(2)).sum::<f64>()
-                    / (values.len() - 1) as f64;
+                let k = values.len() as f64;
+                let mean = values.iter().sum::<f64>() / k;
+                let variance =
+                    (k - 1.0) / k * values.iter().map(|v| (v - mean).powi(2)).sum::<f64>();
                 row.teacher_sd = Some(variance.sqrt());
             }
             // A design point is no subject: it keeps the full teacher's value.

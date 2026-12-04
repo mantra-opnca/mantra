@@ -69,19 +69,31 @@ pub fn held_ids(parameters: &[LoweredParameter]) -> Vec<String> {
         .collect()
 }
 
-/// `base` with `ids` held as well: the request a fit of a lowered model runs under.
+/// The held-parameter request a fit of a lowered `package` runs under: `base`'s targets that
+/// the package still declares (a parameter the lowering removed is no longer there to hold),
+/// and `ids` held as well.
 pub fn held_request(
+    package: Option<&mantra_model::ModelPackage>,
     base: Option<&mantra_model::held::HeldParameterRequest>,
     ids: &[String],
 ) -> Option<mantra_model::held::HeldParameterRequest> {
-    let mut held = base.map(|b| b.held.clone()).unwrap_or_default();
-    held.extend(
-        ids.iter()
-            .map(|id| mantra_model::held::HeldTarget::Parameter {
-                id: mantra_types::SemanticId(id.clone()),
-            }),
-    );
-    (!held.is_empty()).then(|| mantra_model::held::HeldParameterRequest::new(held))
+    use mantra_model::held::{HeldParameterRequest, HeldTarget};
+    let declared = |id: &mantra_types::SemanticId| {
+        package.is_none_or(|p| p.scientific_model.parameters.iter().any(|q| &q.id == id))
+    };
+    let mut held: Vec<HeldTarget> = base
+        .map(|b| b.held.clone())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|target| match target {
+            HeldTarget::Parameter { id } => declared(id),
+            _ => true,
+        })
+        .collect();
+    held.extend(ids.iter().map(|id| HeldTarget::Parameter {
+        id: mantra_types::SemanticId(id.clone()),
+    }));
+    (!held.is_empty()).then(|| HeldParameterRequest::new(held))
 }
 
 fn invalid(message: String) -> MantraError {
@@ -270,9 +282,9 @@ fn walk(value: &serde_json::Value, visit: &mut dyn FnMut(&serde_json::Value)) {
 /// The operations that give `slot` a new expression in the package `source`: one
 /// `add_parameter` per declared parameter, the slot's `set_expression`, and the removal of what
 /// only the old expression read. A network the old expression called and nothing calls any
-/// longer is removed with its weights, and so is every population parameter the old expression
-/// read that the new model names nowhere; a parameter left declared and unread would have no
-/// information in a refit.
+/// longer is removed with its weights, and so are an individual parameter the old expression
+/// read that nothing names any longer and every population parameter it read that the new model
+/// names nowhere; a parameter left declared and unread would have no information in a refit.
 pub fn slot_operations(
     source: &[u8],
     slot: &str,
@@ -333,6 +345,46 @@ pub fn slot_operations(
             networks.remove(index);
         }
     }
+    // An individual parameter the old expression read, and nothing names any longer, goes too
+    // (an event-scoped driver no dose value reaches would not compile), and what it read becomes
+    // a candidate in turn.
+    let mut drivers: Vec<String> = Vec::new();
+    walk(&old, &mut |node| {
+        if node["op"] == "individual" {
+            drivers.extend(node["id"].as_str().map(String::from));
+        }
+    });
+    let mut removed_individuals: Vec<String> = Vec::new();
+    while let Some(id) = drivers.pop() {
+        let Some(position) = model["individual_parameters"]
+            .as_array()
+            .and_then(|list| list.iter().position(|p| p["id"] == id.as_str()))
+        else {
+            continue;
+        };
+        let mut without = model.clone();
+        let entry = without["individual_parameters"]
+            .as_array_mut()
+            .expect("an array")
+            .remove(position);
+        let mut still_named = false;
+        walk(&without, &mut |node| {
+            still_named |= node.as_str() == Some(id.as_str());
+        });
+        if still_named || id == slot {
+            continue;
+        }
+        walk(&entry["expression"], &mut |node| {
+            if node["op"] == "fixed" {
+                read.extend(node["id"].as_str().map(String::from));
+            }
+            if node["op"] == "individual" {
+                drivers.extend(node["id"].as_str().map(String::from));
+            }
+        });
+        *model = without;
+        removed_individuals.push(id);
+    }
     // A candidate is unread where no string of the new model names it outside its declaration.
     let declared: Vec<String> = model["parameters"]
         .as_array()
@@ -382,6 +434,11 @@ pub fn slot_operations(
                 .collect(),
         });
     }
+    operations.extend(
+        removed_individuals
+            .into_iter()
+            .map(|id| TransformOperation::RemoveIndividual { id }),
+    );
     operations.extend(orphans.map(|id| TransformOperation::RemoveParameter { id }));
     Ok(operations)
 }

@@ -132,6 +132,10 @@ pub struct SolverReport {
     pub path: Vec<PathReport>,
     pub chosen: usize,
     pub selected: Vec<String>,
+    /// Whether the selected support meets the complexity rule; false where
+    /// `teacher_discrepancy` found no support within the teacher's uncertainty and took the
+    /// closest.
+    pub rule_met: bool,
     pub stability: Stability,
 }
 
@@ -421,6 +425,7 @@ pub fn propose(
         columns: &design.columns,
         y: &design.y,
         weights: &design.weights,
+        teacher_variance: &design.teacher_variance,
         active: &active,
     };
     let rows: Vec<usize> = (0..design.rows.len()).collect();
@@ -550,6 +555,7 @@ pub fn propose(
                 .collect(),
             chosen: full.chosen,
             selected: labels(&full.support),
+            rule_met: full.rule_met,
             stability: Stability {
                 planned,
                 completed: planned - failed.len(),

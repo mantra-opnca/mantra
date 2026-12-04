@@ -194,6 +194,7 @@ fn the_unpenalized_fit_the_thresholded_support_and_the_lasso_path_agree_with_the
         columns: &design.columns,
         y: &design.y,
         weights: &design.weights,
+        teacher_variance: &design.teacher_variance,
         active: &active,
     };
     let rows: Vec<usize> = (0..design.rows.len()).collect();
@@ -622,5 +623,69 @@ fn design_points_are_evaluated_apart_inside_and_outside_the_fitted_range() {
         "{} against {}",
         outside.rmse,
         inside.rmse
+    );
+}
+
+#[test]
+fn the_discrepancy_rule_takes_the_smallest_support_within_the_teachers_uncertainty() {
+    // A null function seen through a teacher whose error has standard deviation 0.1.
+    let mut stream = Stream(61);
+    let mut samples = two_inputs(120, 59, |_, _| 0.0);
+    for r in &mut samples.rows {
+        r.output = Output::Value {
+            value: 0.35 * (stream.uniform() - 0.5),
+        };
+        r.teacher_sd = Some(0.1);
+    }
+    let mut req = request(standard_library(), vec![stlsq(), lasso()]);
+    req.complexity = ComplexityRule::TeacherDiscrepancy { factor: 1.5 };
+    let proposal = propose(&samples, &req, None).unwrap();
+    for solver in &proposal.solvers {
+        assert!(solver.selected.is_empty(), "{:?}", solver.selected);
+        assert!(solver.rule_met);
+    }
+
+    // A planted function: the constant alone is outside the teacher's uncertainty, the planted
+    // term inside it, and nothing larger is taken.
+    for r in &mut samples.rows {
+        let InputValue::Value { value: wt } = r.inputs[0] else {
+            panic!()
+        };
+        if let Output::Value { value } = &mut r.output {
+            *value += 0.75 * ln(wt / 70.0);
+        }
+    }
+    let planted = propose(&samples, &req, None).unwrap();
+    for solver in &planted.solvers {
+        assert!(solver.rule_met && !solver.selected.is_empty());
+        assert!(
+            solver.selected.iter().any(|label| label.starts_with("WT:")),
+            "{}: {:?}",
+            solver.solver,
+            solver.selected
+        );
+    }
+    // The LASSO path reaches the teacher's uncertainty with terms of weight alone, and the rule
+    // stops there: the irrelevant input is not taken.
+    let lasso_terms = &planted.solvers[1].selected;
+    assert!(
+        lasso_terms.len() <= 2 && lasso_terms.iter().all(|label| label.starts_with("WT:")),
+        "{lasso_terms:?}"
+    );
+
+    // A teacher declared far more certain than it is: no support is that close, the closest is
+    // taken, and the report says the rule was not met.
+    for r in &mut samples.rows {
+        r.teacher_sd = Some(1e-6);
+    }
+    let overconfident = propose(&samples, &req, None).unwrap();
+    assert!(overconfident.solvers.iter().all(|s| !s.rule_met));
+
+    // The rule cannot run on rows that carry no teacher uncertainty.
+    samples.rows[3].teacher_sd = None;
+    let refusal = propose(&samples, &req, None).unwrap_err().to_string();
+    assert!(
+        refusal.contains("needs a teacher_sd on every fitted row"),
+        "{refusal}"
     );
 }

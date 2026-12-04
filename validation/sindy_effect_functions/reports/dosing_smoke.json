@@ -1,0 +1,297 @@
+{
+ "schema_version": "mantra.effect-discovery-dosing-study/v1",
+ "subjects": 30,
+ "folds": 2,
+ "resamples": 20,
+ "replicates": 1,
+ "rows": [
+  {
+   "truth": "falling",
+   "replicate": 0,
+   "status": "completed",
+   "failure": null,
+   "seconds": {
+    "teacher_fits": 1.126,
+    "refit": 3.143
+   },
+   "oracle": {
+    "status": "completed",
+    "failure": null,
+    "rows": 720,
+    "largest_relative": 5.338649621545681e-16
+   },
+   "teacher": {
+    "converged": true,
+    "fold_fits_failed": 0,
+    "error_vs_truth": 0.23470494953107207
+   },
+   "circular_proposal_refused": true,
+   "rows": {
+    "total": 180,
+    "usable": 180,
+    "largest_pre_dose_concentration": 1.2949091225233036
+   },
+   "solvers": [
+    {
+     "solver": "stlsq",
+     "selected": [
+      "CPRE:exp(-0.5)",
+      "CPRE:exp(-1)",
+      "CPRE:exp(-2)"
+     ],
+     "class_support_recovered": true,
+     "nonconstant": true,
+     "error_vs_teacher": 0.18631386007320122,
+     "error_vs_truth": 0.1628722579775753,
+     "selected_class_support_frequency": 1.0,
+     "class_support_jaccard_median": 1.0
+    },
+    {
+     "solver": "lasso",
+     "selected": [
+      "CPRE:exp(-1)"
+     ],
+     "class_support_recovered": true,
+     "nonconstant": true,
+     "error_vs_teacher": 0.18971369892314952,
+     "error_vs_truth": 0.15982254901562212,
+     "selected_class_support_frequency": 1.0,
+     "class_support_jaccard_median": 1.0
+    }
+   ],
+   "entries": [
+    {
+     "name": "proposal_0",
+     "kind": "proposal",
+     "terms": [
+      "CPRE:exp(-1)"
+     ],
+     "expression": "exp(XI_1 * (exp(-1.0 * ((CPRE_i - XI_REF_CPRE) / XI_SCALE_CPRE)) - 1.0))",
+     "status": "converged",
+     "failure": null,
+     "objective": 87.55941018348747,
+     "held_out_score": 3.018914680289862,
+     "held_out_unavailable": null,
+     "held": [
+      "XI_REF_CPRE",
+      "XI_SCALE_CPRE"
+     ],
+     "error_vs_truth": 0.05462804871409473
+    },
+    {
+     "name": "proposal_1",
+     "kind": "proposal",
+     "terms": [
+      "CPRE:exp(-0.5)",
+      "CPRE:exp(-1)",
+      "CPRE:exp(-2)"
+     ],
+     "expression": "exp(XI_1 * (exp(-0.5 * ((CPRE_i - XI_REF_CPRE) / XI_SCALE_CPRE)) - 1.0) + XI_2 * (exp(-1.0 * ((CPRE_i - XI_REF_CPRE) / XI_SCALE_CPRE)) - 1.0) + XI_3 * (exp(-2.0 * ((CPRE_i - XI_REF_CPRE) / XI_SCALE_CPRE)) - 1.0))",
+     "status": "converged",
+     "failure": null,
+     "objective": 86.51150160120278,
+     "held_out_score": 3.6649926066870817,
+     "held_out_unavailable": null,
+     "held": [
+      "XI_REF_CPRE",
+      "XI_SCALE_CPRE"
+     ],
+     "error_vs_truth": 0.13956437068316632
+    },
+    {
+     "name": "proposal_2",
+     "kind": "proposal",
+     "terms": [
+      "CPRE:linear",
+      "CPRE:exp(-0.25)",
+      "CPRE:exp(-0.5)",
+      "CPRE:exp(-1)",
+      "CPRE:exp(-2)"
+     ],
+     "expression": "exp(XI_1 * ((CPRE_i - XI_REF_CPRE) / XI_SCALE_CPRE) + XI_2 * (exp(-0.25 * ((CPRE_i - XI_REF_CPRE) / XI_SCALE_CPRE)) - 1.0) + XI_3 * (exp(-0.5 * ((CPRE_i - XI_REF_CPRE) / XI_SCALE_CPRE)) - 1.0) + XI_4 * (exp(-1.0 * ((CPRE_i - XI_REF_CPRE) / XI_SCALE_CPRE)) - 1.0) + XI_5 * (exp(-2.0 * ((CPRE_i - XI_REF_CPRE) / XI_SCALE_CPRE)) - 1.0))",
+     "status": "converged",
+     "failure": null,
+     "objective": 83.44387536039531,
+     "held_out_score": 2.9775269080379494,
+     "held_out_unavailable": null,
+     "held": [
+      "XI_REF_CPRE",
+      "XI_SCALE_CPRE"
+     ],
+     "error_vs_truth": 0.1250951744859777
+    },
+    {
+     "name": "teacher",
+     "kind": "teacher",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": 86.46706264532733,
+     "held_out_score": 3.2363080458635953,
+     "held_out_unavailable": null,
+     "held": [],
+     "error_vs_truth": null
+    },
+    {
+     "name": "null",
+     "kind": "null",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": 207.18636198427578,
+     "held_out_score": 7.031796273355116,
+     "held_out_unavailable": null,
+     "held": [],
+     "error_vs_truth": 1.9431794488057468
+    },
+    {
+     "name": "true_form",
+     "kind": "form",
+     "terms": null,
+     "expression": "exp(T1 * (exp(negate(0.5 * (CPRE_i / CSCALE))) - 1))",
+     "status": "converged",
+     "failure": null,
+     "objective": 86.53830684022479,
+     "held_out_score": 2.988494003033528,
+     "held_out_unavailable": null,
+     "held": [],
+     "error_vs_truth": 0.16708401358389982
+    },
+    {
+     "name": "emax",
+     "kind": "form",
+     "terms": null,
+     "expression": "1 / (1 + CPRE_i / T50)",
+     "status": "converged",
+     "failure": null,
+     "objective": 87.28521982703896,
+     "held_out_score": 3.0216249108396425,
+     "held_out_unavailable": null,
+     "held": [],
+     "error_vs_truth": 0.2543437910945129
+    }
+   ]
+  },
+  {
+   "truth": "constant",
+   "replicate": 0,
+   "status": "completed",
+   "failure": null,
+   "seconds": {
+    "teacher_fits": 0.886,
+    "refit": 1.264
+   },
+   "oracle": {
+    "status": "completed",
+    "failure": null,
+    "rows": 720,
+    "largest_relative": 3.6499359503724906e-16
+   },
+   "teacher": {
+    "converged": true,
+    "fold_fits_failed": 0,
+    "error_vs_truth": 0.18319413049701105
+   },
+   "circular_proposal_refused": true,
+   "rows": {
+    "total": 180,
+    "usable": 180,
+    "largest_pre_dose_concentration": 1.437579535151458
+   },
+   "solvers": [
+    {
+     "solver": "stlsq",
+     "selected": [],
+     "class_support_recovered": true,
+     "nonconstant": false,
+     "error_vs_teacher": 1.0,
+     "error_vs_truth": 0.02836027847174203,
+     "selected_class_support_frequency": 0.95,
+     "class_support_jaccard_median": 1.0
+    },
+    {
+     "solver": "lasso",
+     "selected": [],
+     "class_support_recovered": true,
+     "nonconstant": false,
+     "error_vs_teacher": 1.0,
+     "error_vs_truth": 0.02836027847174203,
+     "selected_class_support_frequency": 0.95,
+     "class_support_jaccard_median": 1.0
+    }
+   ],
+   "entries": [
+    {
+     "name": "proposal_0",
+     "kind": "proposal",
+     "terms": [],
+     "expression": "exp(0.0)",
+     "status": "converged",
+     "failure": null,
+     "objective": 168.55549980927609,
+     "held_out_score": 5.935824659836055,
+     "held_out_unavailable": null,
+     "held": [],
+     "error_vs_truth": 0.0
+    },
+    {
+     "name": "teacher",
+     "kind": "teacher",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": 166.67929318813032,
+     "held_out_score": 6.134982553203552,
+     "held_out_unavailable": null,
+     "held": [],
+     "error_vs_truth": null
+    },
+    {
+     "name": "null",
+     "kind": "null",
+     "terms": null,
+     "expression": null,
+     "status": "converged",
+     "failure": null,
+     "objective": 168.55549980927609,
+     "held_out_score": 5.935824659836055,
+     "held_out_unavailable": null,
+     "held": [],
+     "error_vs_truth": 0.0
+    },
+    {
+     "name": "true_form",
+     "kind": "form",
+     "terms": null,
+     "expression": "exp(T1 * (exp(negate(0.5 * (CPRE_i / CSCALE))) - 1))",
+     "status": "converged",
+     "failure": null,
+     "objective": 166.98506902989786,
+     "held_out_score": 6.033282826749471,
+     "held_out_unavailable": null,
+     "held": [],
+     "error_vs_truth": 0.1154188770284543
+    },
+    {
+     "name": "emax",
+     "kind": "form",
+     "terms": null,
+     "expression": "1 / (1 + CPRE_i / T50)",
+     "status": "converged",
+     "failure": null,
+     "objective": 168.55549981363464,
+     "held_out_score": 5.935824638963961,
+     "held_out_unavailable": null,
+     "held": [],
+     "error_vs_truth": 1.3156583759885318e-10
+    }
+   ]
+  }
+ ],
+ "mode": "smoke",
+ "head": "aa5e5e58f7443228dba182eccee828108ced781f",
+ "working_tree_dirty": true
+}

@@ -562,7 +562,7 @@ fn a_bioavailability_is_sampled_at_each_dose_from_the_state_before_it_and_lowere
         (reference.value, reference.unit.symbol.as_str()),
         (2.0, "mg/L")
     );
-    let held = held_request(None, &lowered.held()).unwrap();
+    let held = held_request(Some(&after), None, &lowered.held()).unwrap();
     let plan =
         mantra_fit::uncertainty::compile_with_held(&after, Some(&held), &population).unwrap();
     let refitted = fit_with_optimizer(
@@ -605,6 +605,31 @@ fn a_bioavailability_is_sampled_at_each_dose_from_the_state_before_it_and_lowere
         refusal.contains("has no value at 6 sampled contexts"),
         "{refusal}"
     );
+
+    // The null of this slot reads no driver: the pre-dose concentration goes with the old
+    // expression, since an event-scoped parameter no dose value reaches does not compile.
+    let null_operations = slot_operations(
+        &source,
+        "F_i",
+        &mantra_model::Expression::Constant { value: 1.0 },
+        &[],
+    )
+    .unwrap();
+    assert!(null_operations
+        .iter()
+        .any(|op| matches!(op, TransformOperation::RemoveIndividual { id } if id == "CPRE_i")));
+    let null = apply_operations(&source, &null_operations, Gate::Compile).unwrap();
+    let null = load_model_package(&null.bytes).unwrap().package;
+    assert!(null
+        .scientific_model
+        .individual_parameters
+        .iter()
+        .all(|p| p.id.0 != "CPRE_i"));
+    assert!(null
+        .scientific_model
+        .parameters
+        .iter()
+        .all(|p| p.id.0 != "C50"));
 
     // A state-derived input cannot be lowered into a slot that is not event-scoped.
     let mut continuous = proposal.clone();

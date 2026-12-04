@@ -217,7 +217,8 @@ pub struct SampleRow {
     /// The cross-fitting fold whose training fit produced the output.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fold: Option<usize>,
-    /// The teacher's standard deviation at the row on the chart, where one was computed.
+    /// The teacher's standard error at the row on the chart, where one was computed: under
+    /// cross-fitting, the delete-a-fold jackknife over the fold teachers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub teacher_sd: Option<f64>,
 }

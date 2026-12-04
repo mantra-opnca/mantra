@@ -423,6 +423,8 @@ pub struct Design {
     pub columns: Vec<Vec<f64>>,
     pub y: Vec<f64>,
     pub weights: Vec<f64>,
+    /// Each fitted row's `teacher_sd^2`; not a number where the row carries none.
+    pub teacher_variance: Vec<f64>,
     pub evaluation: Vec<EvaluationRow>,
     /// Rows that take no part, by reason.
     pub excluded: BTreeMap<String, usize>,
@@ -465,6 +467,7 @@ impl Design {
             columns: vec![Vec::new(); library.terms.len()],
             y: Vec::new(),
             weights: Vec::new(),
+            teacher_variance: Vec::new(),
             evaluation: Vec::new(),
             excluded: BTreeMap::new(),
             classes: Vec::new(),
@@ -536,6 +539,9 @@ impl Design {
             design.unit.push(unit);
             design.y.push(y);
             design.weights.push(weight);
+            design
+                .teacher_variance
+                .push(row.teacher_sd.map_or(f64::NAN, |sd| sd * sd));
             for (column, value) in design.columns.iter_mut().zip(values) {
                 column.push(value);
             }

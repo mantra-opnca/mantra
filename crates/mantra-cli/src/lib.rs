@@ -3003,6 +3003,48 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "effect-sample-request.schema.json",
+            contract_schema::<mantra_api::effect_discovery::SampleRequest>(
+                mantra_api::effect_discovery::SAMPLE_REQUEST_SCHEMA,
+                "MANTRA effect sample request",
+            )?,
+        ),
+        (
+            "effect-samples.schema.json",
+            contract_schema::<mantra_api::effect_discovery::EffectSamples>(
+                mantra_api::effect_discovery::SAMPLES_SCHEMA,
+                "MANTRA typed effect samples",
+            )?,
+        ),
+        (
+            "effect-proposal-request.schema.json",
+            contract_schema::<mantra_api::effect_discovery::ProposalRequest>(
+                mantra_api::effect_discovery::REQUEST_SCHEMA,
+                "MANTRA effect proposal request",
+            )?,
+        ),
+        (
+            "effect-proposal.schema.json",
+            contract_schema::<mantra_api::effect_discovery::EffectProposal>(
+                mantra_api::effect_discovery::PROPOSAL_SCHEMA,
+                "MANTRA effect proposal",
+            )?,
+        ),
+        (
+            "effect-refit-request.schema.json",
+            contract_schema::<mantra_api::effect_discovery::RefitRequest>(
+                mantra_api::effect_discovery::REFIT_REQUEST_SCHEMA,
+                "MANTRA effect refit request",
+            )?,
+        ),
+        (
+            "effect-refit-report.schema.json",
+            contract_schema::<mantra_api::effect_discovery::RefitReport>(
+                mantra_api::effect_discovery::REFIT_REPORT_SCHEMA,
+                "MANTRA effect refit report",
+            )?,
+        ),
+        (
             "causal-er-request.schema.json",
             contract_schema::<mantra_api::causal_er::CausalErRequest>(
                 mantra_api::causal_er::CAUSAL_ER_REQUEST_SCHEMA,
@@ -4117,7 +4159,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 108] = [
+        let cases: [(&str, &[&str]); 114] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4394,6 +4436,42 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "screening-candidate-graph.schema.json",
                 &["fixtures/screening/simple_small.candidate-graph.json"],
+            ),
+            (
+                "effect-sample-request.schema.json",
+                &[
+                    "validation/sindy_effect_functions/fixtures/covariate.sample-request.json",
+                    "validation/sindy_effect_functions/fixtures/dosing.sample-request.json",
+                ],
+            ),
+            (
+                "effect-samples.schema.json",
+                &[
+                    "validation/sindy_effect_functions/fixtures/covariate.samples.json",
+                    "validation/sindy_effect_functions/fixtures/dosing.samples.json",
+                ],
+            ),
+            (
+                "effect-proposal-request.schema.json",
+                &[
+                    "validation/sindy_effect_functions/fixtures/covariate.proposal-request.json",
+                    "validation/sindy_effect_functions/fixtures/dosing.proposal-request.json",
+                ],
+            ),
+            (
+                "effect-proposal.schema.json",
+                &[
+                    "validation/sindy_effect_functions/fixtures/covariate.proposal.json",
+                    "validation/sindy_effect_functions/fixtures/dosing.proposal.json",
+                ],
+            ),
+            (
+                "effect-refit-request.schema.json",
+                &["validation/sindy_effect_functions/fixtures/covariate.refit-request.json"],
+            ),
+            (
+                "effect-refit-report.schema.json",
+                &["validation/sindy_effect_functions/fixtures/covariate.refit-report.json"],
             ),
             (
                 "causal-er-request.schema.json",

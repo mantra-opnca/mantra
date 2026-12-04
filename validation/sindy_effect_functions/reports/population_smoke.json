@@ -1,0 +1,528 @@
+{
+ "schema_version": "mantra.effect-discovery-population-study/v1",
+ "folds": 2,
+ "resamples": 20,
+ "threads": 4,
+ "cells": {
+  "base": {
+   "cell": {
+    "n": 100,
+    "times": "rich",
+    "omega_cl": 0.09,
+    "sigma_prop": 0.1,
+    "correlation": 0.0,
+    "crcl_range": [
+     20.0,
+     180.0
+    ],
+    "truth": "power_and_saturating",
+    "teacher": "spline",
+    "library": "standard"
+   },
+   "well_specified": true,
+   "planned": 1,
+   "rows": [
+    {
+     "replicate": 0,
+     "status": "completed",
+     "failure": null,
+     "seconds": {
+      "teacher_fits": 1.492,
+      "sample": 0.074,
+      "propose": 3.366,
+      "refit": 2.561,
+      "total": 7.528
+     },
+     "fits": {
+      "planned": 27,
+      "failed": 0,
+      "unconverged": 0
+     },
+     "teacher": {
+      "converged": true,
+      "objective": 332.74256511237604,
+      "cross_fitted_rows": 100,
+      "error_vs_truth": 0.3677277288716345,
+      "error_vs_truth_full": null
+     },
+     "proposal": {
+      "label": "exploratory",
+      "rows": {
+       "total": 122,
+       "fitted": 100,
+       "evaluated": 22,
+       "excluded": {},
+       "units": 100,
+       "failed_units": 0
+      },
+      "solvers": [
+       {
+        "solver": "stlsq",
+        "selected": [
+         "WT:log",
+         "WT:power(2)",
+         "WT:sqrt",
+         "WT:saturating(1)",
+         "CRCL:log",
+         "CRCL:power(2)",
+         "CRCL:saturating(0.5)"
+        ],
+        "proposal": 0,
+        "class_support_recovered": false,
+        "nonconstant": true,
+        "error_vs_teacher": 0.15243177207480985,
+        "error_vs_truth": 0.33583848260789534,
+        "resamples_planned": 20,
+        "resamples_failed": 0,
+        "selected_class_support_frequency": 0.1,
+        "class_support_jaccard_median": 0.6666666666666666
+       },
+       {
+        "solver": "lasso",
+        "selected": [
+         "WT:power(2)",
+         "WT:saturating(1)",
+         "CRCL:power(2)",
+         "CRCL:saturating(0.5)"
+        ],
+        "proposal": 1,
+        "class_support_recovered": false,
+        "nonconstant": true,
+        "error_vs_teacher": 0.17032246896618336,
+        "error_vs_truth": 0.3276118579526029,
+        "resamples_planned": 20,
+        "resamples_failed": 0,
+        "selected_class_support_frequency": 0.3,
+        "class_support_jaccard_median": 0.75
+       }
+      ]
+     },
+     "refit_label": "exploratory",
+     "entries": [
+      {
+       "name": "proposal_0",
+       "kind": "proposal",
+       "terms": [
+        "WT:log",
+        "WT:power(2)",
+        "WT:sqrt",
+        "WT:saturating(1)",
+        "CRCL:log",
+        "CRCL:power(2)",
+        "CRCL:saturating(0.5)"
+       ],
+       "status": "converged",
+       "failure": null,
+       "objective": 331.99699459620257,
+       "held_out_score": 3.4379076816204535,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": 0.42005722080199226,
+       "coverage": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+       ]
+      },
+      {
+       "name": "proposal_1",
+       "kind": "proposal",
+       "terms": [
+        "WT:power(2)",
+        "WT:saturating(1)",
+        "CRCL:power(2)",
+        "CRCL:saturating(0.5)"
+       ],
+       "status": "converged",
+       "failure": null,
+       "objective": 332.868489123563,
+       "held_out_score": 3.3954042173845007,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": 0.3535406287361314,
+       "coverage": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+       ]
+      },
+      {
+       "name": "proposal_2",
+       "kind": "proposal",
+       "terms": [
+        "WT:saturating(1)",
+        "CRCL:saturating(0.5)"
+       ],
+       "status": "converged",
+       "failure": null,
+       "objective": 334.2866370464851,
+       "held_out_score": 3.394481626655939,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": 0.19394443887099178,
+       "coverage": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+       ]
+      },
+      {
+       "name": "teacher",
+       "kind": "teacher",
+       "terms": null,
+       "status": "converged",
+       "failure": null,
+       "objective": 332.74256511237604,
+       "held_out_score": 3.4003468864560826,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": null,
+       "coverage": null
+      },
+      {
+       "name": "null",
+       "kind": "null",
+       "terms": null,
+       "status": "converged",
+       "failure": null,
+       "objective": 357.94253272742657,
+       "held_out_score": 3.6259151364384086,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": 1.0299135401108157,
+       "coverage": null
+      },
+      {
+       "name": "allometric",
+       "kind": "form",
+       "terms": null,
+       "status": "converged",
+       "failure": null,
+       "objective": 346.40963041716105,
+       "held_out_score": 3.512222392524931,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": 0.5633184839785398,
+       "coverage": null
+      },
+      {
+       "name": "power_both",
+       "kind": "form",
+       "terms": null,
+       "status": "converged",
+       "failure": null,
+       "objective": 334.72213122920596,
+       "held_out_score": 3.3998680503880108,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": 0.19455172424830877,
+       "coverage": null
+      },
+      {
+       "name": "linear_both",
+       "kind": "form",
+       "terms": null,
+       "status": "converged",
+       "failure": null,
+       "objective": 338.81783087063167,
+       "held_out_score": 3.4410680971715544,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": 0.4072127100713492,
+       "coverage": null
+      },
+      {
+       "name": "true_form",
+       "kind": "form",
+       "terms": null,
+       "status": "converged",
+       "failure": null,
+       "objective": 334.3230129767177,
+       "held_out_score": 3.394784337984498,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": 0.19419541395260972,
+       "coverage": null
+      }
+     ]
+    }
+   ]
+  },
+  "null": {
+   "cell": {
+    "n": 100,
+    "times": "rich",
+    "omega_cl": 0.09,
+    "sigma_prop": 0.1,
+    "correlation": 0.0,
+    "crcl_range": [
+     20.0,
+     180.0
+    ],
+    "truth": "null",
+    "teacher": "spline",
+    "library": "standard"
+   },
+   "well_specified": false,
+   "planned": 1,
+   "rows": [
+    {
+     "replicate": 0,
+     "status": "completed",
+     "failure": null,
+     "seconds": {
+      "teacher_fits": 1.532,
+      "sample": 0.074,
+      "propose": 15.108,
+      "refit": 3.684,
+      "total": 20.44
+     },
+     "fits": {
+      "planned": 24,
+      "failed": 0,
+      "unconverged": 0
+     },
+     "teacher": {
+      "converged": true,
+      "objective": 318.76503099678354,
+      "cross_fitted_rows": 100,
+      "error_vs_truth": 1.52608097121211,
+      "error_vs_truth_full": null
+     },
+     "proposal": {
+      "label": "exploratory",
+      "rows": {
+       "total": 122,
+       "fitted": 100,
+       "evaluated": 22,
+       "excluded": {},
+       "units": 100,
+       "failed_units": 0
+      },
+      "solvers": [
+       {
+        "solver": "stlsq",
+        "selected": [
+         "CRCL:log",
+         "CRCL:linear",
+         "CRCL:power(2)",
+         "CRCL:saturating(0.5)"
+        ],
+        "proposal": 0,
+        "class_support_recovered": false,
+        "nonconstant": true,
+        "error_vs_teacher": 0.5840829396175513,
+        "error_vs_truth": 1.3476635832611712,
+        "resamples_planned": 20,
+        "resamples_failed": 0,
+        "selected_class_support_frequency": 0.7,
+        "class_support_jaccard_median": 1.0
+       },
+       {
+        "solver": "lasso",
+        "selected": [
+         "WT:linear",
+         "WT:sqrt",
+         "CRCL:power(2)",
+         "CRCL:saturating(0.5)"
+        ],
+        "proposal": 1,
+        "class_support_recovered": false,
+        "nonconstant": true,
+        "error_vs_teacher": 0.6351406245499935,
+        "error_vs_truth": 1.3124934931360221,
+        "resamples_planned": 20,
+        "resamples_failed": 0,
+        "selected_class_support_frequency": 0.2,
+        "class_support_jaccard_median": 0.7083333333333333
+       }
+      ]
+     },
+     "refit_label": "exploratory",
+     "entries": [
+      {
+       "name": "proposal_0",
+       "kind": "proposal",
+       "terms": [
+        "CRCL:log",
+        "CRCL:linear",
+        "CRCL:power(2)",
+        "CRCL:saturating(0.5)"
+       ],
+       "status": "converged",
+       "failure": null,
+       "objective": 319.74397290524854,
+       "held_out_score": 3.485843252810255,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": 0.705011051787077,
+       "coverage": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+       ]
+      },
+      {
+       "name": "proposal_1",
+       "kind": "proposal",
+       "terms": [
+        "WT:linear",
+        "WT:sqrt",
+        "CRCL:power(2)",
+        "CRCL:saturating(0.5)"
+       ],
+       "status": "converged",
+       "failure": null,
+       "objective": 318.73967743425044,
+       "held_out_score": 3.4630234881334716,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": 0.7783232383969875,
+       "coverage": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+       ]
+      },
+      {
+       "name": "proposal_2",
+       "kind": "proposal",
+       "terms": [
+        "WT:exp(0.5)",
+        "CRCL:power(2)",
+        "CRCL:saturating(0.5)"
+       ],
+       "status": "converged",
+       "failure": null,
+       "objective": 319.1147930091029,
+       "held_out_score": 3.3928285924219357,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": 0.6399765134153337,
+       "coverage": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+       ]
+      },
+      {
+       "name": "teacher",
+       "kind": "teacher",
+       "terms": null,
+       "status": "converged",
+       "failure": null,
+       "objective": 318.76503099678354,
+       "held_out_score": 3.4975505236269857,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": null,
+       "coverage": null
+      },
+      {
+       "name": "null",
+       "kind": "null",
+       "terms": null,
+       "status": "converged",
+       "failure": null,
+       "objective": 321.2669483765266,
+       "held_out_score": 3.3356284038199884,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": 0.0,
+       "coverage": null
+      },
+      {
+       "name": "allometric",
+       "kind": "form",
+       "terms": null,
+       "status": "converged",
+       "failure": null,
+       "objective": 320.7960693761506,
+       "held_out_score": 3.3337620052858496,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": 0.2720204153253259,
+       "coverage": null
+      },
+      {
+       "name": "power_both",
+       "kind": "form",
+       "terms": null,
+       "status": "converged",
+       "failure": null,
+       "objective": 320.27293405983994,
+       "held_out_score": 3.3304226037028792,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": 0.3971575525599262,
+       "coverage": null
+      },
+      {
+       "name": "linear_both",
+       "kind": "form",
+       "terms": null,
+       "status": "converged",
+       "failure": null,
+       "objective": 320.17833849681006,
+       "held_out_score": 3.334789041725978,
+       "held_out_unavailable": null,
+       "uncertainty_qualified": true,
+       "error_vs_truth": 0.4144985621021992,
+       "coverage": null
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "ebe_regression_control": {
+  "base": [
+   {
+    "replicate": 0,
+    "status": "completed",
+    "failure": null,
+    "selected": [
+     "WT:saturating(1)",
+     "CRCL:saturating(0.5)"
+    ],
+    "class_support_recovered": true,
+    "error_vs_truth": 0.35491855294516444
+   }
+  ]
+ },
+ "enumeration": {
+  "status": "completed",
+  "failure": null,
+  "library_terms": 13,
+  "largest_support": 7,
+  "supports": 5811,
+  "sampled": 6,
+  "sampled_failed": 0,
+  "sampled_seconds": 2.955,
+  "seconds_per_refit": 0.4925369651658305,
+  "enumeration_seconds": 2862.132304578641,
+  "extrapolated": true,
+  "threads": 4
+ },
+ "mode": "smoke",
+ "head": "aa5e5e58f7443228dba182eccee828108ced781f",
+ "working_tree_dirty": true
+}
