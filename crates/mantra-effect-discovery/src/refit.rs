@@ -66,6 +66,10 @@ pub enum Comparator {
 pub struct HeldOut {
     pub folds: usize,
     pub seed: u64,
+    /// Whether each fold lists its held-out subjects' terms, for a score over a declared
+    /// subgroup of them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub subject_terms: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -134,6 +138,16 @@ pub struct FoldScore {
     pub failed_subjects: usize,
     /// The sum of the held-out subjects' Laplace terms at the training fit's estimates.
     pub nll: Option<f64>,
+    /// Each held-out subject's term of that sum, where the request asks for them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject_terms: Option<Vec<SubjectTerm>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectTerm {
+    pub subject: String,
+    pub nll: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -262,14 +276,21 @@ fn score_held_out(
     held: &[String],
     held_out: &SegmentedPopulation,
     inputs: &RefitInputs,
-) -> Result<(f64, usize)> {
+) -> Result<(Vec<SubjectTerm>, usize)> {
     let mut at = package.clone();
     at.scientific_model = fitted.model.clone();
     let held = held_request(Some(&at), inputs.fit.held.as_ref(), held);
     let plan = compile_with_held(&at, held.as_ref(), held_out)?;
     let evaluation = mantra_engine::evaluate_population(&plan, held_out, inputs.policy)?;
     Ok((
-        evaluation.subjects.iter().map(|s| s.laplace_nll).sum(),
+        evaluation
+            .subjects
+            .iter()
+            .map(|s| SubjectTerm {
+                subject: s.subject.0.clone(),
+                nll: s.laplace_nll,
+            })
+            .collect(),
         evaluation.failed_subjects,
     ))
 }
@@ -525,6 +546,7 @@ pub fn refit(
                 failure: None,
                 failed_subjects: 0,
                 nll: None,
+                subject_terms: None,
             };
             let trained: std::result::Result<(ModelPackage, FitResult), String> =
                 match (&candidate.model, candidate.kind) {
@@ -566,9 +588,12 @@ pub fn refit(
                         &held_out,
                         inputs,
                     ) {
-                        Ok((nll, failed)) => {
-                            score.nll = Some(nll);
+                        Ok((terms, failed)) => {
+                            score.nll = Some(terms.iter().map(|t| t.nll).sum());
                             score.failed_subjects = failed;
+                            if request.held_out.as_ref().is_some_and(|h| h.subject_terms) {
+                                score.subject_terms = Some(terms);
+                            }
                         }
                         Err(error) => score.failure = Some(error.to_string()),
                     }

@@ -2970,6 +2970,16 @@
             "null"
           ]
         },
+        "subject_terms": {
+          "description": "Each held-out subject's term of that sum, where the request asks for them.",
+          "items": {
+            "$ref": "#/$defs/SubjectTerm"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "training_converged": {
           "type": [
             "boolean",
@@ -3285,6 +3295,10 @@
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
+        },
+        "subject_terms": {
+          "description": "Whether each fold lists its held-out subjects' terms, for a score over a declared\nsubgroup of them.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -6323,6 +6337,23 @@
           "type": "object"
         }
       ]
+    },
+    "SubjectTerm": {
+      "additionalProperties": false,
+      "properties": {
+        "nll": {
+          "format": "double",
+          "type": "number"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "nll"
+      ],
+      "type": "object"
     },
     "SwitchSmoothing": {
       "additionalProperties": false,

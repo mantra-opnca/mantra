@@ -103,6 +103,10 @@
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
+        },
+        "subject_terms": {
+          "description": "Whether each fold lists its held-out subjects' terms, for a score over a declared\nsubgroup of them.",
+          "type": "boolean"
         }
       },
       "required": [

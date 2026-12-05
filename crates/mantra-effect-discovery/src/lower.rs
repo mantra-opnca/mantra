@@ -177,15 +177,17 @@ pub fn lowered_expression(
             held: false,
         });
     }
-    // One shape parameter per distinct (input, kappa) the support reads.
-    let mut shapes: Vec<(usize, f64, String)> = Vec::new();
+    // One shape parameter per distinct saturating function of an input the support reads.
+    let mut shapes: Vec<(usize, Function, String)> = Vec::new();
     if shape == ShapeTreatment::Estimated {
         for &term in &support {
             for factor in &library.terms[term].factors {
-                if let Function::Saturating(kappa) = factor.function {
+                if let Function::Saturating(kappa) | Function::LogSaturating(kappa) =
+                    factor.function
+                {
                     if !shapes
                         .iter()
-                        .any(|(i, k, _)| *i == factor.input && *k == kappa)
+                        .any(|(i, f, _)| *i == factor.input && *f == factor.function)
                     {
                         let id = format!("{prefix}_K{}", shapes.len() + 1);
                         parameters.push(LoweredParameter {
@@ -196,7 +198,7 @@ pub fn lowered_expression(
                             unit: "1".into(),
                             held: false,
                         });
-                        shapes.push((factor.input, kappa, id));
+                        shapes.push((factor.input, factor.function.clone(), id));
                     }
                 }
             }
@@ -238,9 +240,9 @@ pub fn lowered_expression(
         }
     }
     let shape_of = |factor: &Factor| match factor.function {
-        Function::Saturating(kappa) => shapes
+        Function::Saturating(_) | Function::LogSaturating(_) => shapes
             .iter()
-            .find(|(i, k, _)| *i == factor.input && *k == kappa)
+            .find(|(i, f, _)| *i == factor.input && *f == factor.function)
             .map(|(_, _, id)| id.clone()),
         _ => None,
     };

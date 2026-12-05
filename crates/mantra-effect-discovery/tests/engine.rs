@@ -268,6 +268,63 @@ fn the_unpenalized_fit_the_thresholded_support_and_the_lasso_path_agree_with_the
     );
 }
 
+/// A maturation on a log chart is the logarithm of a saturating factor. A library that offers
+/// only the saturating factor itself does not hold it; one that offers its logarithm does, with
+/// the factor's exponent as the coefficient.
+#[test]
+fn a_planted_maturation_is_recovered_as_a_log_saturating_term_and_not_by_a_saturating_one() {
+    let truth = |wt: f64, crcl: f64| {
+        let x = crcl / 80.0;
+        0.75 * ln(wt / 70.0) + 1.5 * ln(x * 1.25 / (0.25 + x))
+    };
+    let samples = two_inputs(80, 7, truth);
+    let library = |maturation: TermSpec| {
+        vec![
+            library_input(
+                "WT",
+                70.0,
+                20.0,
+                vec![TermSpec::Log, TermSpec::Power { p: 2.0 }],
+            ),
+            library_input("CRCL", 80.0, 30.0, vec![TermSpec::Log, maturation]),
+        ]
+    };
+    let with = propose(
+        &samples,
+        &request(
+            library(TermSpec::LogSaturating { kappa: 0.25 }),
+            vec![stlsq(), lasso()],
+        ),
+        Some(2),
+    )
+    .unwrap();
+    for solver in &with.solvers {
+        assert_eq!(
+            solver.selected,
+            ["WT:log", "CRCL:log_saturating(0.25)"],
+            "{}",
+            solver.solver
+        );
+    }
+    let first = &with.proposals[0];
+    close(first.coefficients[0].value, 0.75, 1e-9);
+    close(first.coefficients[1].value, 1.5, 1e-9);
+    assert!(first.approximation.fitted.rmse < 1e-10);
+    let without = propose(
+        &samples,
+        &request(
+            library(TermSpec::Saturating { kappa: 0.25 }),
+            vec![stlsq(), lasso()],
+        ),
+        Some(2),
+    )
+    .unwrap();
+    assert!(without
+        .proposals
+        .iter()
+        .all(|p| p.approximation.fitted.rmse > 1e-3));
+}
+
 #[test]
 fn a_planted_support_is_recovered_by_both_solvers_and_its_coefficients_are_unpenalized() {
     let samples = two_inputs(80, 7, |wt, crcl| {

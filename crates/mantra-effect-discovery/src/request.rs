@@ -34,6 +34,9 @@ pub enum TermSpec {
     Exp { rate: f64 },
     /// `x / (kappa + x) - 1 / (kappa + 1)`.
     Saturating { kappa: f64 },
+    /// `ln(x / (kappa + x)) + ln(kappa + 1)`: on a log chart, the target multiplied by a
+    /// saturating factor (a maturation), which no sum of the other terms is.
+    LogSaturating { kappa: f64 },
     /// One indicator per level other than the reference level (a categorical input).
     Contrasts,
 }
@@ -53,6 +56,7 @@ impl TermSpec {
             TermSpec::Sqrt => "sqrt".into(),
             TermSpec::Exp { rate } => format!("exp({rate})"),
             TermSpec::Saturating { kappa } => format!("saturating({kappa})"),
+            TermSpec::LogSaturating { kappa } => format!("log_saturating({kappa})"),
             TermSpec::Contrasts => "contrasts".into(),
         }
     }
@@ -352,7 +356,7 @@ impl ProposalRequest {
                                     entry.input
                                 )))
                             }
-                            TermSpec::Saturating { kappa }
+                            TermSpec::Saturating { kappa } | TermSpec::LogSaturating { kappa }
                                 if !(kappa.is_finite() && *kappa > 0.0) =>
                             {
                                 return Err(invalid(format!(

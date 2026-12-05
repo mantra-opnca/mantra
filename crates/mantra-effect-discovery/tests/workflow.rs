@@ -219,7 +219,7 @@ fn a_covariate_teacher_is_sampled_recovered_lowered_and_refitted() {
             {"kind": "form", "name": "allometric",
              "expression": "exp(B_WT * log(covariate(WT) / 70))",
              "parameters": [{"id": "B_WT", "value": 0.75, "domain": "real"}]}],
-        "held_out": {"folds": 2, "seed": 9},
+        "held_out": {"folds": 2, "seed": 9, "subject_terms": true},
         "uncertainty": true
     }))
     .unwrap();
@@ -265,6 +265,12 @@ fn a_covariate_teacher_is_sampled_recovered_lowered_and_refitted() {
         24
     );
     assert!(held.score.is_some());
+    // Asked for, each fold lists its held-out subjects' terms, and they are its sum.
+    for fold in &held.folds {
+        let terms = fold.subject_terms.as_ref().unwrap();
+        assert_eq!(terms.len(), fold.held_out_subjects);
+        assert_eq!(terms.iter().map(|t| t.nll).sum::<f64>(), fold.nll.unwrap());
+    }
     // The teacher has no fold fits here, and says so; nothing is scored in their place.
     let teacher_held = teacher.held_out.as_ref().unwrap();
     assert!(teacher_held.score.is_none());
@@ -697,6 +703,67 @@ fn an_estimated_shape_becomes_a_positive_parameter_of_the_lowered_model() {
     assert_eq!((shape.id.as_str(), shape.value), ("XI_K1", 1.0));
     assert!(estimated.expression_text.contains("XI_K1 + WT / 70.0"));
     assert!(estimated.expression_text.contains("1.0 / (XI_K1 + 1.0)"));
+    let after = load_model_package(&estimated.bytes).unwrap().package;
+    let declared = after
+        .scientific_model
+        .parameters
+        .iter()
+        .find(|p| p.id.0 == "XI_K1")
+        .unwrap();
+    assert_eq!(declared.domain, ParameterDomain::Positive);
+    after.compile().unwrap();
+}
+
+#[test]
+fn a_log_saturating_term_lowers_to_the_logarithm_of_its_factor_with_a_shape_of_its_own() {
+    let (package, population, fit) = covariate_teacher();
+    let policy = RuntimePolicy::default();
+    let inputs = SampleInputs {
+        package: &package,
+        fit: &fit,
+        population: &population,
+        event_fingerprint: "events",
+        policy: &policy,
+        fold_fits: &[],
+        threads: None,
+    };
+    let samples = sample(&inputs, &covariate_sample_request()).unwrap();
+    let mut request = covariate_proposal_request();
+    request.library.inputs[0].terms = vec![TermSpec::LogSaturating { kappa: 1.0 }];
+    request.library.inputs[1].terms = vec![TermSpec::Linear {
+        chart: InputChart::Identity,
+    }];
+    let proposal = propose(&samples, &request, None).unwrap();
+    let index = proposal
+        .proposals
+        .iter()
+        .position(|p| p.terms.iter().any(|t| t == "WT:log_saturating(1)"))
+        .expect("the weight effect is strong enough to be selected");
+    let mut fitted = package.clone();
+    fitted.scientific_model = fit.model.clone();
+    let source = serde_json::to_vec(&fitted).unwrap();
+    let held = lower(&source, &proposal, index, ShapeTreatment::Held).unwrap();
+    assert!(held.parameters.iter().all(|p| p.role != "shape"));
+    let estimated = lower(&source, &proposal, index, ShapeTreatment::Estimated).unwrap();
+    let shape = estimated
+        .parameters
+        .iter()
+        .find(|p| p.role == "shape")
+        .unwrap();
+    assert_eq!((shape.id.as_str(), shape.value), ("XI_K1", 1.0));
+    assert!(
+        held.expression_text
+            .contains("log((WT / 70.0) * 2.0 / (1.0 + WT / 70.0))"),
+        "{}",
+        held.expression_text
+    );
+    assert!(
+        estimated
+            .expression_text
+            .contains("log((WT / 70.0) * (XI_K1 + 1.0) / (XI_K1 + WT / 70.0))"),
+        "{}",
+        estimated.expression_text
+    );
     let after = load_model_package(&estimated.bytes).unwrap().package;
     let declared = after
         .scientific_model

@@ -49,10 +49,27 @@ SETTINGS = {
     "full": {"subjects": 1033, "folds": 3, "resamples": 30, "threads": 8, "iterations": 600},
 }
 
-LIBRARY = [library_input("WT", WT_REF, 20.0, standard_terms([0.1, 1.0])),
-           library_input("AGE", AGE_REF, 20.0, [term("log"), term("linear", chart="identity"),
-                                                term("sqrt"), term("saturating", kappa=0.05),
-                                                term("saturating", kappa=1.0)])]
+AGE_TERMS = [term("log"), term("linear", chart="identity"), term("sqrt"),
+             term("saturating", kappa=0.05), term("saturating", kappa=1.0)]
+# Half-maturation at about 3 months, 1 year and 3 years of postnatal age (kappa is in units of
+# the reference age). The data carry postnatal age alone.
+MATURATION_KAPPAS = [0.007, 0.03, 0.09]
+LIBRARIES = {
+    "standard": [library_input("WT", WT_REF, 20.0, standard_terms([0.1, 1.0])),
+                 library_input("AGE", AGE_REF, 20.0, AGE_TERMS)],
+    "maturation": [library_input("WT", WT_REF, 20.0, standard_terms([0.1, 1.0])),
+                   library_input("AGE", AGE_REF, 20.0, AGE_TERMS + [
+                       term("log_saturating", kappa=k) for k in MATURATION_KAPPAS])],
+}
+# Each arm: its library and what the refit does with a saturating term's kappa. The comparators
+# are refitted once, with the first arm.
+ARMS = [("standard", "standard", "held"), ("maturation", "maturation", "held"),
+        ("maturation_estimated", "maturation", "estimated")]
+# Age bands (years, upper bound exclusive) over which the held-out terms are also averaged.
+AGE_BANDS = [("under 2 y", 0.0, 2.0), ("2 to 11 y", 2.0, 12.0), ("12 to 17 y", 12.0, 18.0),
+             ("18 to 64 y", 18.0, 65.0), ("65 y and over", 65.0, float("inf"))]
+# Low quantiles first, so the teacher's curve is read where the children are.
+DESIGN_QUANTILES = [0.005, 0.02] + list(np.linspace(0.05, 0.95, 9))
 
 # Forms over the clearance slot: expression, starts (id, value, domain).
 WT, AGE = "(covariate(WT) / 160)", "(covariate(AGE) / 88)"
@@ -64,6 +81,11 @@ PAPER_AT_REFERENCE = (_A1 * _W + 1) * abs(_C[0] * _A + _C[1] * _W + _C[2] * _W *
 FORMS = {
     "allometric": ("(covariate(WT) / 70) ^ B_WT", [("B_WT", 0.75, "real")]),
     # Eq. 10a times Eq. 10h, `CL = k10 V1`, each divided by its constant so the scale is `CL`'s.
+    # The conventional paediatric form: an allometric power times a maturation in postnatal age
+    # with its half-maturation age estimated, one at the reference age.
+    "allometric_maturation": (
+        "(covariate(WT) / 70) ^ B_WT * (covariate(AGE) / 35) * (K_MAT + 1) / (K_MAT + covariate(AGE) / 35)",
+        [("B_WT", 0.75, "real"), ("K_MAT", 0.03, "positive")]),
     "paper_eq10_form": (
         f"(A1 * {WT} + 1) * abs(C1 * {AGE} + C2 * {WT} + C3 * {WT} * {WT} + C4 * {AGE} * {WT} + 1)"
         f" / {PAPER_AT_REFERENCE!r}",
@@ -226,7 +248,7 @@ def main():
     ids = sorted({r["ID"] for r in rows}, key=int)
     rng = np.random.default_rng(2271)
     chosen = sorted(rng.choice(ids, size=min(settings["subjects"], len(ids)), replace=False).tolist(), key=int)
-    report = {"schema_version": "mantra.effect-discovery-propofol/v1", "mode": args.mode,
+    report = {"schema_version": "mantra.effect-discovery-propofol/v2", "mode": args.mode,
               "source": {"repository": REPOSITORY, "commit": COMMIT, "file": DATA, "sha256": SHA256,
                          "licence": "MIT", "subjects_in_file": len(ids)},
               "settings": settings, "status": "completed", "failure": None, "seconds": {},
@@ -272,9 +294,31 @@ def main():
         report["seconds"]["teacher_fits"] = round(time.perf_counter() - started, 1)
         report["teacher"] = {"converged": teacher["converged"], "objective": teacher["objective"]}
 
+        # Each subject's age, and the bands the held-out terms are averaged over.
+        age_of = {r["subject"]: r["value"] for r in document["records"]
+                  if r["kind"] == "covariate_value" and r["covariate"] == "AGE"}
+        weight_of = {r["subject"]: r["value"] for r in document["records"]
+                     if r["kind"] == "covariate_value" and r["covariate"] == "WT"}
+        band_of = {s: next(name for name, low, high in AGE_BANDS if low <= a < high)
+                   for s, a in age_of.items()}
+
+        def median_of(values, name):
+            inside = [values[s] for s in band_of if band_of[s] == name]
+            return float(np.median(inside)) if inside else None
+
+        report["age_bands"] = [
+            {"band": name, "subjects": sum(b == name for b in band_of.values()),
+             "median_age": median_of(age_of, name), "median_weight": median_of(weight_of, name)}
+            for name, _, _ in AGE_BANDS]
+
         # Design points along each covariate, the other at its reference, inside the data.
-        points = [[float(w), AGE_REF] for w in np.quantile(covariates["WT"], np.linspace(0.05, 0.95, 9))]
-        points += [[WT_REF, float(a)] for a in np.quantile(covariates["AGE"], np.linspace(0.05, 0.95, 9))]
+        m = len(DESIGN_QUANTILES)
+        points = [[float(w), AGE_REF] for w in np.quantile(covariates["WT"], DESIGN_QUANTILES)]
+        points += [[WT_REF, float(a)] for a in np.quantile(covariates["AGE"], DESIGN_QUANTILES)]
+        # And one at each age band's median weight and age: where the subjects are, which a slice
+        # at the other input's reference is not for a child.
+        occupied = [b for b in report["age_bands"] if b["subjects"]]
+        points += [[b["median_weight"], b["median_age"]] for b in occupied]
         write_json(work / "sample.request.json", {
             "schema_version": SAMPLE_REQUEST_SCHEMA,
             "target": {"individual_parameter": "EFF_i", "scope": "continuous", "chart": {"kind": "log"},
@@ -290,71 +334,95 @@ def main():
             report.update(status="failed", failure=f"sample: {result.stderr.strip()[-300:]}")
             return finish(report, args.mode)
         samples = read_json(work / "samples.json")
+        design = [r["output"].get("value") for r in samples["rows"] if r["context"]["kind"] == "design_point"]
         report["teacher"]["curves"] = {
-            "WT": {"grid": [p[0] for p in points[:9]],
-                   "teacher": [r["output"].get("value") for r in samples["rows"]
-                               if r["context"]["kind"] == "design_point"][:9]},
-            "AGE": {"grid": [p[1] for p in points[9:]],
-                    "teacher": [r["output"].get("value") for r in samples["rows"]
-                                if r["context"]["kind"] == "design_point"][9:]}}
+            "WT": {"grid": [p[0] for p in points[:m]], "teacher": design[:m]},
+            "AGE": {"grid": [p[1] for p in points[m:2 * m]], "teacher": design[m:2 * m]},
+            "bands": {"band": [b["band"] for b in occupied], "points": points[2 * m:],
+                      "teacher": design[2 * m:]}}
 
-        report["proposals"] = {}
-        for rule in RULES:
-            request = proposal_request(LIBRARY, resamples=settings["resamples"], seed=2273, rule=rule)
-            write_json(work / f"proposal.{rule}.request.json", request)
-            result, _ = run(["propose-effect", "propose", work / "samples.json",
-                             work / f"proposal.{rule}.request.json", "--threads", settings["threads"],
-                             "--output", work / f"proposal.{rule}.json"])
-            if result.returncode != 0:
-                report.update(status="failed", failure=f"propose ({rule}): {result.stderr.strip()[-300:]}")
-                return finish(report, args.mode)
-            document_ = read_json(work / f"proposal.{rule}.json")
-            report["proposals"][rule] = [
-                {"solver": s["solver"], "selected": s["selected"], "rule_met": s["rule_met"],
-                 "selected_class_support_frequency": s["stability"]["selected_class_support_frequency"],
-                 "class_support_jaccard_median": s["stability"]["class_support_jaccard_median"],
-                 "supports": s["stability"]["supports"][:4]}
-                for s in document_["solvers"]]
-        proposal = read_json(work / f"proposal.{RULES[0]}.json")
-        report["proposal_expressions"] = [{"index": p["index"], "terms": p["terms"],
-                                           "expression": p["expression_text"],
-                                           "error_vs_teacher": p["approximation"]["fitted"]["relative"]}
-                                          for p in proposal["proposals"]]
+        def by_band(held):
+            """Held-out nats per subject in each age band; none where a fold was not scored."""
+            terms = [t for f in held["folds"] for t in (f.get("subject_terms") or [])]
+            if held["score"] is None or len(terms) != len(band_of):
+                return None
+            return {name: (float(np.mean([t["nll"] for t in terms if band_of[t["subject"]] == name]))
+                           if any(band_of[t["subject"]] == name for t in terms) else None)
+                    for name, _, _ in AGE_BANDS}
+
         comparators = [{"kind": "teacher"}, {"kind": "null"}] + [
             {"kind": "form", "name": name, "expression": expression,
              "parameters": [{"id": i, "value": v, "domain": d} for i, v, d in starts]}
             for name, (expression, starts) in FORMS.items()]
-        write_json(work / "refit.request.json", {
-            "schema_version": REFIT_REQUEST_SCHEMA,
-            "proposals": [p["index"] for p in proposal["proposals"]], "shape": "held",
-            "max_iterations": settings["iterations"], "comparators": comparators,
-            "held_out": {"folds": folds, "seed": 2272}, "uncertainty": True})
-        started = time.perf_counter()
-        result, _ = run(["propose-effect", "refit", model, work / "events.json",
-                         work / f"proposal.{RULES[0]}.json", work / "refit.request.json",
-                         "--fit", work / "teacher.fit.json", *flags, "--threads", settings["threads"],
-                         "--output", work / "refits.json"])
-        report["seconds"]["refit"] = round(time.perf_counter() - started, 1)
-        if result.returncode != 0:
-            report.update(status="failed", failure=f"refit: {result.stderr.strip()[-300:]}")
-            return finish(report, args.mode)
-        report["entries"] = []
-        for entry in read_json(work / "refits.json")["entries"]:
-            held = entry["held_out"]
-            if entry["kind"] != "teacher":
-                report["fits"]["planned"] += 1 + len(held["folds"])
-                report["fits"]["failed"] += (entry["status"] == "failed") + sum(
-                    f["failure"] is not None for f in held["folds"])
-                report["fits"]["unconverged"] += (entry["status"] == "unconverged") + sum(
-                    f["training_converged"] is False for f in held["folds"])
-            report["entries"].append({
-                "name": entry["name"], "kind": entry["kind"], "terms": entry["terms"],
-                "expression": entry["expression_text"], "status": entry["status"],
-                "failure": entry["failure"], "objective": entry["objective"],
-                "held_out_score": held["score"], "held_out_unavailable": held["unavailable"],
-                "uncertainty_qualified": entry["uncertainty_qualified"],
-                "parameters": {p["id"]: p["value"] for p in entry["parameters"]
-                               if p["id"].startswith(("XI_", "B_", "A1", "C"))}})
+        report["arms"], report["entries"] = {}, []
+        report["seconds"]["refit"] = 0.0
+        proposed = {}
+        for position, (arm, library, shape) in enumerate(ARMS):
+            if library not in proposed:
+                found = {}
+                for rule in RULES:
+                    request = proposal_request(LIBRARIES[library], resamples=settings["resamples"],
+                                               seed=2273, rule=rule)
+                    write_json(work / f"proposal.{library}.{rule}.request.json", request)
+                    result, _ = run(["propose-effect", "propose", work / "samples.json",
+                                     work / f"proposal.{library}.{rule}.request.json",
+                                     "--threads", settings["threads"],
+                                     "--output", work / f"proposal.{library}.{rule}.json"])
+                    if result.returncode != 0:
+                        report.update(status="failed",
+                                      failure=f"propose ({library}, {rule}): {result.stderr.strip()[-300:]}")
+                        return finish(report, args.mode)
+                    found[rule] = [
+                        {"solver": s["solver"], "selected": s["selected"], "rule_met": s["rule_met"],
+                         "selected_class_support_frequency": s["stability"]["selected_class_support_frequency"],
+                         "class_support_jaccard_median": s["stability"]["class_support_jaccard_median"],
+                         "supports": s["stability"]["supports"][:4]}
+                        for s in read_json(work / f"proposal.{library}.{rule}.json")["solvers"]]
+                proposed[library] = found
+            proposal = read_json(work / f"proposal.{library}.{RULES[0]}.json")
+            report["arms"][arm] = {
+                "library": library, "shape": shape,
+                "library_terms": [f"{e['input']}:{t['kind']}" + (f"({t['kappa']})" if "kappa" in t else "")
+                                  for e in LIBRARIES[library] for t in e["terms"]],
+                "proposals": proposed[library],
+                "proposal_expressions": [
+                    {"index": p["index"], "terms": p["terms"], "expression": p["expression_text"],
+                     "error_vs_teacher": p["approximation"]["fitted"]["relative"]}
+                    for p in proposal["proposals"]]}
+            write_json(work / f"refit.{arm}.request.json", {
+                "schema_version": REFIT_REQUEST_SCHEMA,
+                "proposals": [p["index"] for p in proposal["proposals"]], "shape": shape,
+                "max_iterations": settings["iterations"],
+                "comparators": comparators if position == 0 else [],
+                "held_out": {"folds": folds, "seed": 2272, "subject_terms": True}, "uncertainty": True})
+            started = time.perf_counter()
+            result, _ = run(["propose-effect", "refit", model, work / "events.json",
+                             work / f"proposal.{library}.{RULES[0]}.json", work / f"refit.{arm}.request.json",
+                             "--fit", work / "teacher.fit.json", *flags, "--threads", settings["threads"],
+                             "--output", work / f"refits.{arm}.json"])
+            report["seconds"]["refit"] = round(report["seconds"]["refit"] + time.perf_counter() - started, 1)
+            if result.returncode != 0:
+                report.update(status="failed", failure=f"refit ({arm}): {result.stderr.strip()[-300:]}")
+                return finish(report, args.mode)
+            for entry in read_json(work / f"refits.{arm}.json")["entries"]:
+                held = entry["held_out"]
+                if entry["kind"] != "teacher":
+                    report["fits"]["planned"] += 1 + len(held["folds"])
+                    report["fits"]["failed"] += (entry["status"] == "failed") + sum(
+                        f["failure"] is not None for f in held["folds"])
+                    report["fits"]["unconverged"] += (entry["status"] == "unconverged") + sum(
+                        f["training_converged"] is False for f in held["folds"])
+                report["entries"].append({
+                    "name": f"{arm}.{entry['name']}" if entry["kind"] == "proposal" else entry["name"],
+                    "kind": entry["kind"],
+                    "arm": arm if entry["kind"] == "proposal" else None, "terms": entry["terms"],
+                    "expression": entry["expression_text"], "status": entry["status"],
+                    "failure": entry["failure"], "objective": entry["objective"],
+                    "held_out_score": held["score"], "held_out_unavailable": held["unavailable"],
+                    "held_out_by_age_band": by_band(held),
+                    "uncertainty_qualified": entry["uncertainty_qualified"],
+                    "parameters": {p["id"]: p["value"] for p in entry["parameters"]
+                                   if p["id"].startswith(("XI_", "B_", "A1", "C", "K_"))}})
     return finish(report, args.mode)
 
 

@@ -24,6 +24,8 @@ pub enum Function {
     Exp(f64),
     /// `x / (kappa + x) - 1 / (kappa + 1)`, `x = z / reference`.
     Saturating(f64),
+    /// `ln(x / (kappa + x)) + ln(kappa + 1)`, `x = z / reference`.
+    LogSaturating(f64),
     /// 1 at the level, else 0.
     Indicator(String),
 }
@@ -56,7 +58,12 @@ impl Factor {
                     Function::Saturating(kappa) if x >= 0.0 => {
                         Ok(x / (kappa + x) - 1.0 / (kappa + 1.0))
                     }
-                    Function::LogRatio | Function::Power(_) => Err("needs a positive input"),
+                    Function::LogSaturating(kappa) if x > 0.0 => {
+                        Ok(math::ln(x * (kappa + 1.0) / (kappa + x)))
+                    }
+                    Function::LogRatio | Function::Power(_) | Function::LogSaturating(_) => {
+                        Err("needs a positive input")
+                    }
                     Function::Sqrt | Function::Saturating(_) => {
                         Err("needs an input that is not negative")
                     }
@@ -131,6 +138,9 @@ impl CompiledLibrary {
                     TermSpec::Exp { rate } => terms.push(single(Function::Exp(*rate), label)),
                     TermSpec::Saturating { kappa } => {
                         terms.push(single(Function::Saturating(*kappa), label))
+                    }
+                    TermSpec::LogSaturating { kappa } => {
+                        terms.push(single(Function::LogSaturating(*kappa), label))
                     }
                     TermSpec::Contrasts => {
                         let crate::samples::InputKind::Categorical { levels } =
@@ -384,6 +394,28 @@ fn factor_expression(
                     }),
                 }),
                 right: boxed(at_reference),
+            }
+        }
+        Function::LogSaturating(kappa) => {
+            let k = || match shape {
+                Some(parameter) => Expression::Fixed { id: id(parameter) },
+                None => constant(*kappa),
+            };
+            let k_plus_one = match shape {
+                Some(_) => Expression::Add {
+                    args: vec![k(), constant(1.0)],
+                },
+                None => constant(kappa + 1.0),
+            };
+            Expression::Log {
+                arg: boxed(Expression::Divide {
+                    numerator: boxed(Expression::Multiply {
+                        args: vec![x(), k_plus_one],
+                    }),
+                    denominator: boxed(Expression::Add {
+                        args: vec![k(), x()],
+                    }),
+                }),
             }
         }
         Function::Indicator(level) => {

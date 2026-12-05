@@ -163,15 +163,21 @@ def propofol(report, path):
     curves = report.get("teacher", {}).get("curves")
     if report.get("status") != "completed" or not curves:
         return False
-    best = min((e for e in report["entries"] if e["kind"] == "proposal"
-                and e["held_out_score"] is not None), key=lambda e: e["held_out_score"], default=None)
+    def best(arms):
+        scored = [e for e in report["entries"] if e["kind"] == "proposal" and e.get("arm") in arms
+                  and e["held_out_score"] is not None]
+        return min(scored, key=lambda e: e["held_out_score"], default=None)
+
+    named = lambda name: next((e for e in report["entries"] if e["name"] == name), None)  # noqa: E731
     drawn = [(e, label, colour, dash) for e, label, colour, dash in [
-        (best, "refitted proposal (best held-out score)", style.TEAL, "-"),
-        (next((e for e in report["entries"] if e["name"] == "allometric"), None),
-         "allometric power, refitted", style.PURPLE, "--"),
-        (next((e for e in report["entries"] if e["name"] == "paper_eq10_form"), None),
-         "paper's Eq. 10 form, refitted", style.PINK, ":")] if e is not None and e["expression"]]
-    fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.9), sharey=True)
+        (best({"standard"}), "proposal, standard library", style.TEAL, "-"),
+        (best({"maturation", "maturation_estimated"}), "proposal, library with a maturation term",
+         style.BLUE, "-"),
+        (named("allometric_maturation"), "allometric power times a maturation", style.PURPLE, "--"),
+        (named("paper_eq10_form"), "paper's Eq. 10 form", style.PINK, ":")]
+        if e is not None and e["expression"] and e["status"] != "failed"]
+    bands = curves.get("bands")
+    fig, axes = plt.subplots(1, 3 if bands else 2, figsize=(14.0 if bands else 9.6, 4.1), sharey=True)
     panels = [("WT", "body weight (kg)", lambda x: (x, PROPOFOL_REFERENCE["AGE"])),
               ("AGE", "age (y)", lambda x: (PROPOFOL_REFERENCE["WT"], x))]
     for ax, (name, label, point) in zip(axes, panels):
@@ -181,13 +187,24 @@ def propofol(report, path):
             ax.plot(fine, [math.exp(propofol_log_multiplier(entry, *point(x))) for x in fine],
                     dash, color=colour, lw=1.8, label=text)
         ax.plot(grid, np.exp(curves[name]["teacher"]), "o", color=style.ORANGE, ms=5,
-                label="spline teacher at its design points")
+                label="spline teacher at its design points", zorder=5)
         ax.set_xscale("log")
         ax.set_xlabel(f"{label}, the other input at its reference")
         ax.grid(True)
+    if bands:
+        ax, places = axes[2], np.arange(len(bands["band"]))
+        for entry, text, colour, dash in drawn:
+            ax.plot(places, [math.exp(propofol_log_multiplier(entry, w, a)) for w, a in bands["points"]],
+                    dash, color=colour, lw=1.4, marker="s", ms=4)
+        ax.plot(places, np.exp(bands["teacher"]), "o", color=style.ORANGE, ms=6, zorder=5)
+        ax.set_xticks(places)
+        ax.set_xticklabels([f"{name}\n{w:.0f} kg, {a:.2g} y" for name, (w, a) in
+                            zip(bands["band"], bands["points"])], fontsize=7)
+        ax.set_xlabel("at each age band's median weight and age")
+        ax.grid(True)
     axes[0].set_ylabel("clearance relative to 70 kg, 35 y")
     axes[0].set_yscale("log")
-    axes[1].legend(fontsize=8)
+    axes[1].legend(fontsize=8, title="each refitted; best held-out score of its arm", title_fontsize=7)
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)

@@ -146,6 +146,7 @@ is dimensionless and zero at the reference:
 | `sqrt` | `sqrt(x) - 1` | `z >= 0` |
 | `exp {rate}` | `exp(rate u) - 1` | |
 | `saturating {kappa}` | `x / (kappa + x) - 1 / (kappa + 1)` | `z >= 0`, declared `kappa > 0` |
+| `log_saturating {kappa}` | `ln(x / (kappa + x)) + ln(kappa + 1)` | `z > 0`, declared `kappa > 0` |
 | `interaction` | the product of two terms' functions | declared order and heredity |
 | `contrasts` | one indicator per non-reference level | categorical input |
 
@@ -156,9 +157,13 @@ is dimensionless and zero at the reference:
   and takes no part: every support is fitted on the same rows.
 - Interactions are bounded by `max_order` (two in this study) and a heredity rule (`strong`: both
   parents in the support; `weak`: one; `none`), which the solvers enforce on the support.
-- `saturating` takes declared `kappa` values. In the regression each is a column; in the lowered
-  model `kappa` is a literal, or an estimated positive parameter where the refit request declares
-  `shape: estimated`.
+- `saturating` and `log_saturating` take declared `kappa` values. In the regression each is a
+  column; in the lowered model `kappa` is a literal, or an estimated positive parameter where the
+  refit request declares `shape: estimated`.
+- `log_saturating` is the logarithm of a saturating factor. On a log chart it multiplies the
+  target by `x / (kappa + x)` raised to its coefficient, which goes to zero with the input: a
+  maturation in age, where `kappa` is the half-maturation age over the reference. `saturating`
+  added on a log chart stays bounded there and cannot stand in for it.
 - The constant is always a column. A target slot declares whether it is `lowered` (a parameter of
   the expression, as for `logit F`) or `absorbed` (not lowered: the slot multiplies a typical value
   that the refit estimates, so a second constant would not be identified).

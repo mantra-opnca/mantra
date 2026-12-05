@@ -173,6 +173,8 @@ def term_function(spec, z, reference, scale):
         return np.exp(spec["rate"] * u) - 1.0
     if kind == "saturating":
         return x / (spec["kappa"] + x) - 1.0 / (spec["kappa"] + 1.0)
+    if kind == "log_saturating":
+        return np.log(x / (spec["kappa"] + x)) + np.log(spec["kappa"] + 1.0)
     raise ValueError(kind)
 
 
@@ -186,6 +188,8 @@ def term_label(name, spec):
         word = f"exp({number(spec['rate'])})"
     if kind == "saturating":
         word = f"saturating({number(spec['kappa'])})"
+    if kind == "log_saturating":
+        word = f"log_saturating({number(spec['kappa'])})"
     return f"{name}:{word}"
 
 

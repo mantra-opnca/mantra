@@ -391,13 +391,41 @@ def propofol_block(report):
         ["Fits planned / failed / not converged",
          f"{fits['planned']} / {fits['failed']} / {fits['unconverged']}"],
         ["Teacher (spline on weight and age) converged", yes_no(report.get("teacher", {}).get("converged"))]])]
+    bands = [b for b in report.get("age_bands", []) if b["subjects"]]
+    if bands:
+        lines += ["", "Subjects by age band:", "", table(
+            ["Age band", "Subjects", "Median age (y)", "Median weight (kg)"],
+            [[b["band"], b["subjects"], number(b["median_age"], 2), number(b["median_weight"], 1)]
+             for b in bands])]
+    if report.get("arms"):
+        lines += ["", "The arms. Each proposal is the LASSO path's under the teacher's uncertainty; "
+                      "`shape` is what the refit does with a saturating term's half-value.", "",
+                  table(["Arm", "Age terms offered beyond the standard ones", "Shape", "Selected (LASSO)",
+                         "Selected (thresholding)"],
+                        [[name, ", ".join(t.split(":", 1)[1] for t in arm["library_terms"]
+                                          if "log_saturating" in t) or "none", arm["shape"],
+                          *[", ".join(next((s["selected"] for s in arm["proposals"]["teacher_discrepancy"]
+                                            if s["solver"] == solver), [])) or "constant"
+                            for solver in ("lasso", "stlsq")]]
+                         for name, arm in report["arms"].items()])]
     if report.get("entries"):
-        lines += ["", table(["Entry", "Terms", "Status", "Objective", "Held-out score",
-                             "Folds unavailable", "Uncertainty qualified"],
-                            [[e["name"], ", ".join(e["terms"] or []) or "", e["status"],
-                              number(e["objective"], 6), number(e["held_out_score"], 4),
-                              e["held_out_unavailable"] or "none", yes_no(e["uncertainty_qualified"])]
-                             for e in report["entries"]])]
+        names = [b["band"] for b in bands]
+        lines += ["", "Held-out scores are nats per held-out subject, lower better, over all subjects "
+                      "and within each age band.", "",
+                  table(["Entry", "Terms", "Status", "Objective", "Held-out", *names,
+                         "Uncertainty qualified"],
+                        [[e["name"], ", ".join(e["terms"] or []) or "", e["status"],
+                          number(e["objective"], 3), number(e["held_out_score"], 4),
+                          *[number((e.get("held_out_by_age_band") or {}).get(n), 3) for n in names],
+                          yes_no(e["uncertainty_qualified"])]
+                         for e in report["entries"]])]
+        shapes = [(e["name"], k, v) for e in report["entries"] for k, v in e["parameters"].items()
+                  if k.startswith(("XI_K", "K_"))]
+        if shapes:
+            lines += ["", "Estimated half-values (an age term's in units of the 35-year reference, a "
+                          "weight term's of 70 kg):", "",
+                      table(["Entry", "Parameter", "Estimate"],
+                            [[name, f"`{k}`", number(v, 4)] for name, k, v in shapes])]
     return "\n".join(lines)
 
 

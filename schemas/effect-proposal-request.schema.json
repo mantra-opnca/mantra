@@ -441,6 +441,25 @@
         },
         {
           "additionalProperties": false,
+          "description": "`ln(x / (kappa + x)) + ln(kappa + 1)`: on a log chart, the target multiplied by a\nsaturating factor (a maturation), which no sum of the other terms is.",
+          "properties": {
+            "kappa": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "log_saturating",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "kappa"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "One indicator per level other than the reference level (a categorical input).",
           "properties": {
             "kind": {
