@@ -155,7 +155,7 @@ the true functional form.
 - Draw stepwise selected the same pairs as SCM in 10 of 11 scenarios (it differs on strm_2 phase1 covm_4).
 - Exact truth: SCM 9, draw stepwise 9, draw LASSO 2 of 11.
 - Wall time over the 11 scenarios: SCM 12.3 h, draw bank and stepwise 0.95 h.
-- Run at `a15340d8`; SCM reused from `stratified_6e91ea8e.json` (run at `6e91ea8e`).
+- Run at `34c752b7`; SCM reused from `stratified_6e91ea8e.json` (run at `6e91ea8e`).
 <!-- stratified_headline:end -->
 
 ![Selections against the truth by method and scenario, and each method's wall time on every scenario](assets/stratified.png)
@@ -211,7 +211,19 @@ default schedule one fit of a phase-1 scenario's base model took 176 s on twelve
 fitted 19 structures on that scenario, about an hour against 41 s under Laplace refits.
 
 <!-- stratified_conventional:start -->
-Not recorded by the run this page reads.
+| scenario | COSSAC (Laplace refits) | SAMBA (Laplace refits) | covSAMBA (Laplace refits) |
+|---|---|---|---|
+| strm_2 phase1 covm_2 | +KA~WHITE +V~ALT +V~HISP | +V~ALT +V~ASIAN | +V~ALT +V~ASIAN |
+| strm_2 phase1 covm_3 | +V~ALT +V~ASIAN | +V~ALT +V~ASIAN | +V~ALT |
+| strm_2 phase1 covm_4 | +V~ALT +V~ASIAN -CL~AGE | +KA~ALBUMIN +KA~HEIGHT +V~ALT +V~ASIAN -CL~AGE | +V~ALT +V~ASIAN -CL~AGE |
+| strm_2 pooled covm_1 | +CL~BILIRUBIN +V~HISP | exact | exact |
+| strm_2 pooled covm_3 | +V~HISP | +KA~ASIAN +V~HISP | exact |
+| strm_1 pooled covm_3 | exact | +KA~ASIAN +V~FAT +V~HISP | exact |
+| strm_2 pooled covm_6 | +V~HISP | exact | exact |
+| strm_2 pooled covm_12 | +V~HISP | exact | exact |
+| strm_2 pooled covm_15 | +CL~BILIRUBIN +CL~WHITE | +V~ALBUMIN | +CL~WHITE |
+| strm_2 pooled covm_24 | +CL~WHITE | exact | exact |
+| strm_2 pooled covm_28 | +V~FAT +V~HISP -CL~AGE -CL~CLCR -V~WEIGHT | +V~CLCR -CL~AGE -CL~CLCR -V~WEIGHT | +V~CLCR -CL~AGE -CL~CLCR -V~WEIGHT |
 <!-- stratified_conventional:end -->
 
 Beside upstream's withdrawn results, on the columns its two versions agree on, by structural model.
@@ -220,7 +232,17 @@ search space that also held each continuous covariate's logarithm, and its "corr
 asks for the true functional form.
 
 <!-- stratified_agreement:start -->
-Not recorded by the run this page reads.
+| structural model | method | beside | scenarios | failed here | both recorded | TPR, here - upstream | TNR, here - upstream | PPV, here - upstream | exact truth, here/upstream | same verdict on the truth | iRSE50, here/upstream | wall time here (h) | upstream's time (h) |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| strm_1 | COSSAC (Laplace refits) | cossac (upstream) | 1 | 0 | 1 | +0.50 | +0.00 | +0.00 | 1/0 | 0 | 1/0 | 0.00 | 0.75 |
+| strm_1 | SAMBA (Laplace refits) | covsamba (upstream) | 1 | 0 | 1 | +0.00 | -0.06 | -0.60 | 0/1 | 0 | 0/0 | 0.00 | 0.10 |
+| strm_1 | covSAMBA (Laplace refits) | covsamba (upstream) | 1 | 0 | 1 | +0.00 | +0.00 | +0.00 | 1/1 | 1 | 1/0 | 0.00 | 0.10 |
+| strm_2 | COSSAC (Laplace refits) | cossac (upstream) | 10 | 0 | 10 | +0.52 | -0.03 | -0.28 | 0/1 | 9 | 10/0 | 0.32 | 18.51 |
+| strm_2 | SAMBA (Laplace refits) | covsamba (upstream) | 10 | 0 | 10 | +0.06 | -0.02 | -0.31 | 4/5 | 5 | 7/0 | 0.04 | 2.38 |
+| strm_2 | covSAMBA (Laplace refits) | covsamba (upstream) | 10 | 0 | 10 | +0.06 | -0.01 | -0.22 | 5/5 | 6 | 10/0 | 0.02 | 2.38 |
+| all | COSSAC (Laplace refits) | cossac (upstream) | 11 | 0 | 11 | +0.52 | -0.03 | -0.25 | 1/1 | 9 | 11/0 | 0.33 | 19.27 |
+| all | SAMBA (Laplace refits) | covsamba (upstream) | 11 | 0 | 11 | +0.05 | -0.02 | -0.34 | 4/6 | 5 | 7/0 | 0.04 | 2.48 |
+| all | covSAMBA (Laplace refits) | covsamba (upstream) | 11 | 0 | 11 | +0.05 | -0.01 | -0.20 | 6/6 | 7 | 11/0 | 0.02 | 2.48 |
 <!-- stratified_agreement:end -->
 
 <!-- stratified_summary:start -->
@@ -240,6 +262,9 @@ Not recorded by the run this page reads.
 | draw projpred (CV Gaussian, best size) | 2 | 0.72 | 0.95 | 0.05 | 0.38 | 0 | 1.98 |
 | EBE regression | 0 | 0.89 | 0.96 | 0.04 | 0.41 | 0 | 0.00 |
 | score screen | 0 | 0.83 | 0.89 | 0.11 | 0.21 | 3 | 0.46 |
+| COSSAC (Laplace refits) | 1 | 0.89 | 0.97 | 0.03 | 0.52 | 0 | 0.33 |
+| SAMBA (Laplace refits) | 4 | 0.89 | 0.97 | 0.03 | 0.62 | 0 | 0.04 |
+| covSAMBA (Laplace refits) | 6 | 0.89 | 0.99 | 0.01 | 0.77 | 0 | 0.02 |
 | covSAMBA (upstream) | 6 | 0.84 | 1.00 | 0.00 | 0.97 | 0 |  |
 | COSSAC (upstream) | 1 | 0.38 | 1.00 | 0.00 | 0.78 | 0 |  |
 <!-- stratified_summary:end -->
@@ -276,6 +301,9 @@ fitted once by `mantra fit`, with the base model and the true model beside them:
 | draw projpred (CV Gaussian, best size) | 11 | +10.1 | 4/11 | 43.6 | 72.5 | 36.9 | 49.7 |
 | EBE regression | 11 | +1.2 | 4/11 | 43.2 | 73.0 | 36.8 | 49.5 |
 | score screen | 8 | +18.1 | 0/8 | 44.0 | 73.5 | 36.7 | 49.7 |
+| COSSAC (Laplace refits) | 11 | -1.1 | 11/11 | 43.3 | 72.7 | 36.9 | 49.6 |
+| SAMBA (Laplace refits) | 11 | +1.2 | 7/11 | 43.4 | 72.7 | 36.9 | 49.8 |
+| covSAMBA (Laplace refits) | 11 | -1.2 | 11/11 | 43.4 | 72.6 | 36.9 | 49.7 |
 <!-- stratified_statistics:end -->
 
 - **Draw stepwise and SCM agree.** Draw stepwise reaches SCM's selection without refitting a model.

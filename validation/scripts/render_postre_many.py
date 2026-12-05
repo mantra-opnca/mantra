@@ -79,6 +79,7 @@ def main():
         if value > IDENTITY_TOLERANCE:
             fail(f"on complete data the {key} full model and FREM differ by {value} in an effect")
     effect_rows, selection_rows, cost_rows = [], [], []
+    selecting = {entry["method"] for entry in study["summary"] if entry.get("selection") is not None}
     for entry in study["summary"]:
         if entry["planned"] != study["replicates"]:
             fail(f"{entry['scenario']} {entry['method']}: {entry['planned']} planned, not {study['replicates']}")
@@ -93,6 +94,10 @@ def main():
             selection_rows.append([f"`{entry['scenario']}`", METHODS[entry["method"]], str(entry["planned"]),
                                    str(entry["failed"]), fmt(selection["tpr"]), fmt(selection["fpr"]),
                                    fmt(selection["exact"])])
+        elif entry["method"] in selecting and entry["failed"] == entry["planned"]:
+            # A search that failed in every run keeps its row and its denominator.
+            selection_rows.append([f"`{entry['scenario']}`", METHODS[entry["method"]], str(entry["planned"]),
+                                   str(entry["failed"]), "", "", ""])
     for method, label in [("base_fit", "base model fit"), ("bank", "draw bank build"), *METHODS.items()]:
         values = [row["seconds"][method] for row in rows if method in row["seconds"]]
         fits = [row["fits"][method] for row in rows if method in row.get("fits", {})]

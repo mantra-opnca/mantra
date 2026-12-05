@@ -136,6 +136,10 @@ The base fit is a converged single-level fit. The request is
 - `candidates`: the groups, in the score screen's vocabulary, over every location the fitted plan
   proves (a mu-referenced parameter, or one with no random effect that is `theta` on its chart).
   The `marginalize` missing rule is refused: an exact fit writes each term into the model.
+  Under `reference` the dictionary's columns are imputed, but the events are not: a structure whose
+  term reads a covariate some subject lacks cannot be fitted (a model cannot yet branch on a missing
+  covariate, issue #187), so that fit fails by name and is counted. COSSAC then never accepts such a
+  term; SAMBA and covSAMBA, which fit the structure their regression chose, end as failed searches.
 - `backend`: the estimator, never defaulted in a report (`objective` names it).
   - `{"estimator": "laplace"}`: a `LaplaceContinuous` refit by the default optimizer under the
     base fit's held parameters.

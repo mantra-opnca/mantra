@@ -1562,6 +1562,13 @@
    ],
    "seconds": 79.4
   },
+  "pmx-coveval-conventional": {
+   "head": "34c752b74ff9aa2350907745f016bed09a6e6d3a",
+   "reports": [
+    "validation/pmx_coveval/reports/stratified.json"
+   ],
+   "seconds": 1667.4
+  },
   "pmx-coveval-stratified": {
    "head": "a15340d8cbede80e59beb0d1ec6416de2fe2efc4",
    "reports": [
@@ -1680,12 +1687,26 @@
    ],
    "seconds": 8758.6
   },
+  "postre-many-conventional": {
+   "head": "34c752b74ff9aa2350907745f016bed09a6e6d3a",
+   "reports": [
+    "validation/postre/many/reports/many.json"
+   ],
+   "seconds": 200.5
+  },
   "postre-study": {
    "head": "5a54630991ae2d92a9f0aa11f155f4967af1c769",
    "reports": [
     "validation/postre/reports/study.json"
    ],
    "seconds": 4886.0
+  },
+  "postre-study-conventional": {
+   "head": "34c752b74ff9aa2350907745f016bed09a6e6d3a",
+   "reports": [
+    "validation/postre/reports/study.json"
+   ],
+   "seconds": 46.8
   },
   "prior-moment-pilot": {
    "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",

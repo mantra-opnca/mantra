@@ -94,6 +94,33 @@
    "correct_model": 1.0
   },
   {
+   "scenario": "null",
+   "method": "cossac",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": null,
+   "fpr_pair": 0.0,
+   "correct_model": 1.0
+  },
+  {
+   "scenario": "null",
+   "method": "samba",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": null,
+   "fpr_pair": 0.02,
+   "correct_model": 0.95
+  },
+  {
+   "scenario": "null",
+   "method": "covsamba",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": null,
+   "fpr_pair": 0.02,
+   "correct_model": 0.95
+  },
+  {
    "scenario": "null_sparse",
    "method": "postre_G",
    "planned": 20,
@@ -152,6 +179,33 @@
    "method": "score_screen",
    "planned": 20,
    "failed_or_none": 0,
+   "tpr_pair": null,
+   "fpr_pair": 0.05,
+   "correct_model": 0.75
+  },
+  {
+   "scenario": "null_sparse",
+   "method": "cossac",
+   "planned": 20,
+   "failed_or_none": 1,
+   "tpr_pair": null,
+   "fpr_pair": 0.05,
+   "correct_model": 0.7
+  },
+  {
+   "scenario": "null_sparse",
+   "method": "samba",
+   "planned": 20,
+   "failed_or_none": 1,
+   "tpr_pair": null,
+   "fpr_pair": 0.07,
+   "correct_model": 0.65
+  },
+  {
+   "scenario": "null_sparse",
+   "method": "covsamba",
+   "planned": 20,
+   "failed_or_none": 1,
    "tpr_pair": null,
    "fpr_pair": 0.05,
    "correct_model": 0.75
@@ -218,6 +272,33 @@
    "tpr_pair": 1.0,
    "fpr_pair": 0.0875,
    "correct_model": 0.8
+  },
+  {
+   "scenario": "sex",
+   "method": "cossac",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": 1.0,
+   "fpr_pair": 0.05,
+   "correct_model": 0.85
+  },
+  {
+   "scenario": "sex",
+   "method": "samba",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": 1.0,
+   "fpr_pair": 0.0375,
+   "correct_model": 0.9
+  },
+  {
+   "scenario": "sex",
+   "method": "covsamba",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": 1.0,
+   "fpr_pair": 0.0375,
+   "correct_model": 0.9
   },
   {
    "scenario": "wt_power_025",
@@ -283,6 +364,33 @@
    "correct_model": 0.0
   },
   {
+   "scenario": "wt_power_025",
+   "method": "cossac",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": 0.2,
+   "fpr_pair": 0.05,
+   "correct_model": 0.2
+  },
+  {
+   "scenario": "wt_power_025",
+   "method": "samba",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": 0.2,
+   "fpr_pair": 0.05,
+   "correct_model": 0.15
+  },
+  {
+   "scenario": "wt_power_025",
+   "method": "covsamba",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": 0.25,
+   "fpr_pair": 0.05,
+   "correct_model": 0.2
+  },
+  {
    "scenario": "wt_power_075",
    "method": "postre_G",
    "planned": 20,
@@ -344,6 +452,33 @@
    "tpr_pair": 1.0,
    "fpr_pair": 0.275,
    "correct_model": 0.0
+  },
+  {
+   "scenario": "wt_power_075",
+   "method": "cossac",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": 0.75,
+   "fpr_pair": 0.075,
+   "correct_model": 0.75
+  },
+  {
+   "scenario": "wt_power_075",
+   "method": "samba",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": 0.75,
+   "fpr_pair": 0.0875,
+   "correct_model": 0.7
+  },
+  {
+   "scenario": "wt_power_075",
+   "method": "covsamba",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": 0.75,
+   "fpr_pair": 0.0875,
+   "correct_model": 0.75
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -409,6 +544,33 @@
    "correct_model": 0.0
   },
   {
+   "scenario": "wt_power_075_sparse",
+   "method": "cossac",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": 0.75,
+   "fpr_pair": 0.075,
+   "correct_model": 0.7
+  },
+  {
+   "scenario": "wt_power_075_sparse",
+   "method": "samba",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": 0.7,
+   "fpr_pair": 0.0875,
+   "correct_model": 0.65
+  },
+  {
+   "scenario": "wt_power_075_sparse",
+   "method": "covsamba",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": 0.75,
+   "fpr_pair": 0.1,
+   "correct_model": 0.65
+  },
+  {
    "scenario": "wt_step",
    "method": "postre_G",
    "planned": 20,
@@ -470,6 +632,33 @@
    "tpr_pair": 0.85,
    "fpr_pair": 0.275,
    "correct_model": 0.1
+  },
+  {
+   "scenario": "wt_step",
+   "method": "cossac",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": 0.7,
+   "fpr_pair": 0.0875,
+   "correct_model": 0.65
+  },
+  {
+   "scenario": "wt_step",
+   "method": "samba",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": 0.75,
+   "fpr_pair": 0.0375,
+   "correct_model": 0.7
+  },
+  {
+   "scenario": "wt_step",
+   "method": "covsamba",
+   "planned": 20,
+   "failed_or_none": 0,
+   "tpr_pair": 0.75,
+   "fpr_pair": 0.0375,
+   "correct_model": 0.7
   }
  ],
  "fidelity_abs_nats": {
@@ -491,7 +680,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -502,7 +694,10 @@
     "select_Gs": 5.003956874948926,
     "select_H": 36.419763916986994,
     "ooka": 2.442162208026275,
-    "scm": 1.0565311249811202
+    "scm": 1.0565311249811202,
+    "cossac": 0.15051154204411432,
+    "samba": 0.05355925002368167,
+    "covsamba": 0.04884970898274332
    },
    "augmentation_G": [
     {
@@ -923,7 +1118,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.00500993792944555,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -939,7 +1160,16 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [
+     "CL_i~BSA",
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~BSA",
+     "CL_i~WT"
+    ]
    },
    "failures": {},
    "seconds": {
@@ -950,7 +1180,10 @@
     "select_Gs": 2.7141584999626502,
     "select_H": 37.70968379196711,
     "ooka": 1.6496638340177014,
-    "scm": 2.102649125037715
+    "scm": 2.102649125037715,
+    "cossac": 0.24137087498093024,
+    "samba": 0.17278750002151355,
+    "covsamba": 0.17958458396606147
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -1358,7 +1591,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.005471421586487077,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -1373,7 +1632,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -1384,7 +1646,10 @@
     "select_Gs": 2.556461083004251,
     "select_H": 27.810333624947816,
     "ooka": 1.1438282919116318,
-    "scm": 0.7649211670504883
+    "scm": 0.7649211670504883,
+    "cossac": 0.06893941602902487,
+    "samba": 0.045744750008452684,
+    "covsamba": 0.047942208009772
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -1793,7 +2058,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.004954891727366249,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -1809,7 +2100,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -1820,7 +2114,10 @@
     "select_Gs": 5.644667459069751,
     "select_H": 29.859691750025377,
     "ooka": 2.113937999936752,
-    "scm": 0.9737412499962375
+    "scm": 0.9737412499962375,
+    "cossac": 0.2360524579999037,
+    "samba": 0.050618582987226546,
+    "covsamba": 0.05273554095765576
    },
    "augmentation_G": [
     {
@@ -2242,7 +2539,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.0054688668172288065,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -2257,7 +2580,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -2268,7 +2594,10 @@
     "select_Gs": 2.4656984159955755,
     "select_H": 28.923905500094406,
     "ooka": 1.341565625043586,
-    "scm": 1.304183957981877
+    "scm": 1.304183957981877,
+    "cossac": 0.13649179099593312,
+    "samba": 0.048453958006575704,
+    "covsamba": 0.05908979196101427
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -2677,7 +3006,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.005727810074819528,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -2692,7 +3047,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -2703,7 +3061,10 @@
     "select_Gs": 4.798833959037438,
     "select_H": 80.91317787510343,
     "ooka": 1.448356292094104,
-    "scm": 1.0521881659515202
+    "scm": 1.0521881659515202,
+    "cossac": 0.24754845903953537,
+    "samba": 0.05975766701158136,
+    "covsamba": 0.07452258298872039
    },
    "augmentation_G": [
     {
@@ -3131,7 +3492,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.004560975107011919,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -3147,7 +3534,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -3158,7 +3548,10 @@
     "select_Gs": 2.4521298750769347,
     "select_H": 27.526041832985356,
     "ooka": 1.2175323329865932,
-    "scm": 1.643793125054799
+    "scm": 1.643793125054799,
+    "cossac": 0.18825904198456556,
+    "samba": 0.0592385419877246,
+    "covsamba": 0.06964658398646861
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -3567,7 +3960,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.005338188518384395,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -3582,7 +4001,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -3593,7 +4015,10 @@
     "select_Gs": 1.818169332924299,
     "select_H": 24.69582712498959,
     "ooka": 2.505796250072308,
-    "scm": 1.0545160829788074
+    "scm": 1.0545160829788074,
+    "cossac": 0.12938929197844118,
+    "samba": 0.04307662503561005,
+    "covsamba": 0.06402375001925975
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -4003,7 +4428,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.0050356168323994754,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -4018,7 +4469,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -4029,7 +4483,10 @@
     "select_Gs": 2.2758758750278503,
     "select_H": 32.73641691706143,
     "ooka": 3.0412447080016136,
-    "scm": 1.8659789169905707
+    "scm": 1.8659789169905707,
+    "cossac": 0.2477742920164019,
+    "samba": 0.057558959000743926,
+    "covsamba": 0.05125004198634997
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -4437,7 +4894,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.004885844922931164,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -4452,7 +4935,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -4463,7 +4949,10 @@
     "select_Gs": 2.4510858330177143,
     "select_H": 31.14592962502502,
     "ooka": 1.5780927910236642,
-    "scm": 1.2283312499057502
+    "scm": 1.2283312499057502,
+    "cossac": 0.12638075003633276,
+    "samba": 0.044292750011663884,
+    "covsamba": 0.051851208962034434
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -4872,7 +5361,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.004985547778174821,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -4887,7 +5402,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -4898,7 +5416,10 @@
     "select_Gs": 1.9135322909569368,
     "select_H": 35.73909129202366,
     "ooka": 1.323833999922499,
-    "scm": 1.0955543339950964
+    "scm": 1.0955543339950964,
+    "cossac": 0.0686840420239605,
+    "samba": 0.041178082989063114,
+    "covsamba": 0.049776375002693385
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -5307,7 +5828,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.004717114420458699,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -5323,7 +5870,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -5334,7 +5884,10 @@
     "select_Gs": 1.9136655409820378,
     "select_H": 27.80269116605632,
     "ooka": 1.8420897079631686,
-    "scm": 1.3016632499638945
+    "scm": 1.3016632499638945,
+    "cossac": 0.12629070895491168,
+    "samba": 0.05594670801656321,
+    "covsamba": 0.057419874996412545
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -5742,7 +6295,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.004884326323412863,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -5757,7 +6336,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -5768,7 +6350,10 @@
     "select_Gs": 2.2143451659940183,
     "select_H": 33.19617070793174,
     "ooka": 1.6016327500110492,
-    "scm": 1.3358960420591757
+    "scm": 1.3358960420591757,
+    "cossac": 0.1988380000111647,
+    "samba": 0.04678629100089893,
+    "covsamba": 0.047431458020582795
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -6177,7 +6762,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.005954597806699944,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -6193,7 +6804,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -6204,7 +6818,10 @@
     "select_Gs": 4.9319949159398675,
     "select_H": 82.97981729207095,
     "ooka": 1.8893889170140028,
-    "scm": 1.1322896670317277
+    "scm": 1.1322896670317277,
+    "cossac": 0.2139910829719156,
+    "samba": 0.052622165996581316,
+    "covsamba": 0.0534999169758521
    },
    "augmentation_G": [
     {
@@ -6630,7 +7247,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.004805229954886494,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -6646,7 +7289,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -6657,7 +7303,10 @@
     "select_Gs": 4.49064708291553,
     "select_H": 25.620701207895763,
     "ooka": 1.585802874993533,
-    "scm": 0.8482291670516133
+    "scm": 0.8482291670516133,
+    "cossac": 0.2127678749966435,
+    "samba": 0.06139129196526483,
+    "covsamba": 0.049181582988239825
    },
    "augmentation_G": [
     {
@@ -7078,7 +7727,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.004276902375820818,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -7093,7 +7768,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -7104,7 +7782,10 @@
     "select_Gs": 4.900386166991666,
     "select_H": 34.11577737494372,
     "ooka": 1.2535873749293387,
-    "scm": 0.9498111250577495
+    "scm": 0.9498111250577495,
+    "cossac": 0.18404404196189716,
+    "samba": 0.05653608305146918,
+    "covsamba": 0.055738958006259054
    },
    "augmentation_G": [
     {
@@ -7524,7 +8205,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.005268743730501901,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -7540,7 +8247,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -7551,7 +8261,10 @@
     "select_Gs": 1.8249813340371475,
     "select_H": 32.04361429205164,
     "ooka": 3.002054209006019,
-    "scm": 1.6317575830034912
+    "scm": 1.6317575830034912,
+    "cossac": 0.13157087500439957,
+    "samba": 0.044421875034458935,
+    "covsamba": 0.06097033404512331
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -7960,7 +8673,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.005696814556902217,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -7975,7 +8714,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -7986,7 +8728,10 @@
     "select_Gs": 1.957502416917123,
     "select_H": 28.844762708991766,
     "ooka": 3.479701332980767,
-    "scm": 1.0354841250227764
+    "scm": 1.0354841250227764,
+    "cossac": 0.05234804202336818,
+    "samba": 0.04902116704033688,
+    "covsamba": 0.07086858298862353
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -8394,7 +9139,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.005468560623851467,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -8409,7 +9180,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -8420,7 +9194,10 @@
     "select_Gs": 2.4254075839417055,
     "select_H": 31.61133633297868,
     "ooka": 4.6910850839922205,
-    "scm": 1.7964255000697449
+    "scm": 1.7964255000697449,
+    "cossac": 0.14918341703014448,
+    "samba": 0.04379575001075864,
+    "covsamba": 0.05202550004469231
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -8828,7 +9605,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.005285675420980998,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null",
@@ -8843,7 +9646,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -8854,7 +9660,10 @@
     "select_Gs": 2.082870167098008,
     "select_H": 31.440128250047565,
     "ooka": 5.302913375082426,
-    "scm": 1.603344083065167
+    "scm": 1.603344083065167,
+    "cossac": 0.14483579102670774,
+    "samba": 0.04103887500241399,
+    "covsamba": 0.058236166019923985
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -9263,7 +10072,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.004684375805719699,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -9286,6 +10121,17 @@
     "scm": [],
     "score_screen": [
      "CL_i~AGE"
+    ],
+    "cossac": [
+     "CL_i~AGE"
+    ],
+    "samba": [
+     "CL_i~AGE",
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~AGE",
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -9297,7 +10143,10 @@
     "select_Gs": 1.2943536669481546,
     "select_H": 21.631329375086352,
     "ooka": 2.8392653750488535,
-    "scm": 2.157967417035252
+    "scm": 2.157967417035252,
+    "cossac": 0.20789158396655694,
+    "samba": 0.11600429099053144,
+    "covsamba": 0.14787370897829533
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -9705,7 +10554,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.006319991555150828,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -9720,7 +10595,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -9731,7 +10609,10 @@
     "select_Gs": 1.2460591250564903,
     "select_H": 24.56450079102069,
     "ooka": 1.9793693330138922,
-    "scm": 0.859999000094831
+    "scm": 0.859999000094831,
+    "cossac": 0.03455370897427201,
+    "samba": 0.04937062499811873,
+    "covsamba": 0.037294209003448486
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -10139,7 +11020,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.010690719929832854,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -10165,6 +11072,15 @@
     ],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -10176,7 +11092,10 @@
     "select_Gs": 3.026828291011043,
     "select_H": 50.33444500004407,
     "ooka": 5.9117170829558745,
-    "scm": 1.8520893329987302
+    "scm": 1.8520893329987302,
+    "cossac": 0.23028983402764425,
+    "samba": 0.24039170797914267,
+    "covsamba": 0.14044079097220674
    },
    "augmentation_G": [
     {
@@ -10604,7 +11523,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.010353490737933284,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -10619,7 +11564,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -10630,7 +11578,10 @@
     "select_Gs": 1.3054862499702722,
     "select_H": 17.201546415919438,
     "ooka": 1.7368727080756798,
-    "scm": 0.5997392920544371
+    "scm": 0.5997392920544371,
+    "cossac": 0.04582941596163437,
+    "samba": 0.038889207993634045,
+    "covsamba": 0.04520333296386525
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -11031,7 +11982,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.01666017369011784,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -11046,7 +12023,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -11057,7 +12037,10 @@
     "select_Gs": 1.1873294999822974,
     "select_H": 21.89179033297114,
     "ooka": 1.7030707920202985,
-    "scm": 0.6143801670987159
+    "scm": 0.6143801670987159,
+    "cossac": 0.19984358304645866,
+    "samba": 0.040079374972265214,
+    "covsamba": 0.04670516698388383
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -11465,7 +12448,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.010311319074181556,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -11480,7 +12489,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -11491,7 +12503,10 @@
     "select_Gs": 1.3125473329564556,
     "select_H": 23.6919840000337,
     "ooka": 4.76714620902203,
-    "scm": 0.7246074170107022
+    "scm": 0.7246074170107022,
+    "cossac": 0.16097133298171684,
+    "samba": 0.040144332975614816,
+    "covsamba": 0.049334125011228025
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -11899,7 +12914,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.017833408780858512,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -11914,7 +12955,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -11925,7 +12969,10 @@
     "select_Gs": 2.8708311250666156,
     "select_H": 34.06294445809908,
     "ooka": 1.4156586669851094,
-    "scm": 3.692573916981928
+    "scm": 3.692573916981928,
+    "cossac": 0.1971107919816859,
+    "samba": 0.0449337080353871,
+    "covsamba": 0.050392250006552786
    },
    "augmentation_G": [
     {
@@ -12347,7 +13394,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.008440695232436114,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -12362,7 +13435,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -12373,7 +13449,10 @@
     "select_Gs": 1.4262267079902813,
     "select_H": 16.288340125000104,
     "ooka": 1.7227185840019956,
-    "scm": 0.9066471250262111
+    "scm": 0.9066471250262111,
+    "cossac": 0.04714820795925334,
+    "samba": 0.0440025000134483,
+    "covsamba": 0.047658582974690944
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -12781,7 +13860,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.013716696192802491,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -12798,7 +13903,14 @@
     "scm": [],
     "score_screen": [
      "V_i~WT"
-    ]
+    ],
+    "cossac": [
+     "V_i~WT"
+    ],
+    "samba": [
+     "V_i~WT"
+    ],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -12809,7 +13921,10 @@
     "select_Gs": 1.482179333921522,
     "select_H": 16.46664579201024,
     "ooka": 4.280787541996688,
-    "scm": 1.4497294169850647
+    "scm": 1.4497294169850647,
+    "cossac": 0.12158999999519438,
+    "samba": 0.11857262504054233,
+    "covsamba": 0.03793770901393145
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -13217,7 +14332,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.009822512503210317,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -13245,6 +14386,15 @@
     ],
     "score_screen": [
      "V_i~WT"
+    ],
+    "cossac": [
+     "V_i~WT"
+    ],
+    "samba": [
+     "V_i~WT"
+    ],
+    "covsamba": [
+     "V_i~WT"
     ]
    },
    "failures": {},
@@ -13256,7 +14406,10 @@
     "select_Gs": 3.838623874937184,
     "select_H": 70.40688662498724,
     "ooka": 2.6845410829409957,
-    "scm": 1.4600292079849169
+    "scm": 1.4600292079849169,
+    "cossac": 0.10867833299562335,
+    "samba": 0.11129295802675188,
+    "covsamba": 0.10423050000099465
    },
    "augmentation_G": [
     {
@@ -13682,7 +14835,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.009479560566877716,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -13698,7 +14877,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -13709,7 +14891,10 @@
     "select_Gs": 6.5735252919839695,
     "select_H": 15.902518167044036,
     "ooka": 2.0577246659668162,
-    "scm": 0.9738654579268768
+    "scm": 0.9738654579268768,
+    "cossac": 0.038190499995835125,
+    "samba": 0.03212312498362735,
+    "covsamba": 0.043981124996207654
    },
    "augmentation_G": [
     {
@@ -14140,7 +15325,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.012388318196460992,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -14155,7 +15366,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -14166,7 +15380,10 @@
     "select_Gs": 1.499341250048019,
     "select_H": 17.08490695792716,
     "ooka": 1.851528708008118,
-    "scm": 1.1471477500163019
+    "scm": 1.1471477500163019,
+    "cossac": 0.10215466597583145,
+    "samba": 0.03416116599692032,
+    "covsamba": 0.04744162497809157
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -14567,7 +15784,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.009817144070874024,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -14582,7 +15825,12 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [
+     "CL_i~AGE"
+    ],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -14593,7 +15841,10 @@
     "select_Gs": 1.2832822499331087,
     "select_H": 17.57549116597511,
     "ooka": 1.5309389170724899,
-    "scm": 1.3902124160667881
+    "scm": 1.3902124160667881,
+    "cossac": 0.10936941701220348,
+    "samba": 0.09789408301003277,
+    "covsamba": 0.03879737498937175
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -15001,7 +16252,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.012370111965646769,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -15016,7 +16293,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -15027,7 +16307,10 @@
     "select_Gs": 1.3586637079715729,
     "select_H": 17.575419124914333,
     "ooka": 1.7789566250285134,
-    "scm": 1.308908750070259
+    "scm": 1.308908750070259,
+    "cossac": 0.15419791702879593,
+    "samba": 0.04480991599848494,
+    "covsamba": 0.04630679194815457
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -15437,7 +16720,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.008778783163401865,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -15453,7 +16762,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -15464,7 +16776,10 @@
     "select_Gs": 6.635216291993856,
     "select_H": 18.477059082943015,
     "ooka": 2.1178915000054985,
-    "scm": 0.9155821249587461
+    "scm": 0.9155821249587461,
+    "cossac": 0.10614837502362207,
+    "samba": 0.04143762501189485,
+    "covsamba": 0.04413699998985976
    },
    "augmentation_G": [
     {
@@ -15895,7 +17210,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.015982830971691637,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -15914,6 +17255,13 @@
     "scm": [],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -15925,7 +17273,10 @@
     "select_Gs": 1.242667582933791,
     "select_H": 21.47515116701834,
     "ooka": 3.153008499997668,
-    "scm": 1.932991832960397
+    "scm": 1.932991832960397,
+    "cossac": 0.12403504102258012,
+    "samba": 0.03308591601671651,
+    "covsamba": 0.11640349996741861
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -16333,7 +17684,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.01207059346572834,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -16348,7 +17725,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -16359,7 +17739,10 @@
     "select_Gs": 1.307424916070886,
     "select_H": 18.049013249925338,
     "ooka": 1.8835242920322344,
-    "scm": 0.7375280000269413
+    "scm": 0.7375280000269413,
+    "cossac": 0.20171662501525134,
+    "samba": 0.039115707972086966,
+    "covsamba": 0.04088208399480209
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -16767,7 +18150,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.012071768477403454,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -16780,14 +18189,24 @@
    "failures": {
     "postre_G": "mantra postre bank: Error: validation error: a bank needs a qualified base fit (docs/postre.md section 5): it did not converge; its uncertainty report is not qualified",
     "postre_Gs": "mantra postre select: Error: read target/postre_evidence/full/null_sparse/r17/bank.json\n\nCaused by:\n    No such file or directory (os error 2)",
-    "postre_H": "mantra postre select: Error: read target/postre_evidence/full/null_sparse/r17/bank.json\n\nCaused by:\n    No such file or directory (os error 2)"
+    "postre_H": "mantra postre select: Error: read target/postre_evidence/full/null_sparse/r17/bank.json\n\nCaused by:\n    No such file or directory (os error 2)",
+    "cossac": "mantra search-covariates target/postre_evidence/full/null_sparse/r17/null.model.json: Error: validation error: a covariate search starts from a converged fit",
+    "samba": "mantra search-covariates target/postre_evidence/full/null_sparse/r17/null.model.json: Error: validation error: a covariate search starts from a converged fit",
+    "covsamba": "mantra search-covariates target/postre_evidence/full/null_sparse/r17/null.model.json: Error: validation error: a covariate search starts from a converged fit"
    },
    "seconds": {
     "base_fit": 0.0986110829981044,
     "ooka": 2.850188791984692
    },
    "ooka_fits": 6,
-   "ooka_mean_posterior_trace": 0.0109409759952968
+   "ooka_mean_posterior_trace": 0.0109409759952968,
+   "conventional": {},
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": false
   },
   {
    "scenario": "null_sparse",
@@ -16802,7 +18221,12 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -16813,7 +18237,10 @@
     "select_Gs": 1.8738173749297857,
     "select_H": 26.78939516597893,
     "ooka": 1.9950870421016589,
-    "scm": 1.034579416969791
+    "scm": 1.034579416969791,
+    "cossac": 0.13285454199649394,
+    "samba": 0.2103014590102248,
+    "covsamba": 0.03853508300380781
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -17221,7 +18648,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.01047099325537898,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "null_sparse",
@@ -17236,7 +18689,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -17247,7 +18703,10 @@
     "select_Gs": 1.7701200830051675,
     "select_H": 19.76421441603452,
     "ooka": 2.423021832946688,
-    "scm": 1.1686136660864577
+    "scm": 1.1686136660864577,
+    "cossac": 0.09900008299155161,
+    "samba": 0.036433667002711445,
+    "covsamba": 0.06270395801402628
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -17657,7 +19116,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.011065011168505607,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -17685,6 +19170,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -17696,7 +19190,10 @@
     "select_Gs": 8.201520333066583,
     "select_H": 188.06045116705354,
     "ooka": 2.9732487079454586,
-    "scm": 2.832906333031133
+    "scm": 2.832906333031133,
+    "cossac": 0.26463458401849493,
+    "samba": 0.14020587498089299,
+    "covsamba": 0.17532054102048278
    },
    "augmentation_G": [
     {
@@ -18139,7 +19636,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005170798236193607,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -18154,7 +19677,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -18165,7 +19691,10 @@
     "select_Gs": 1.9037116250256076,
     "select_H": 77.8325705829775,
     "ooka": 1.14457283297088,
-    "scm": 0.9749022910837084
+    "scm": 0.9749022910837084,
+    "cossac": 0.2653828749898821,
+    "samba": 0.04797779198270291,
+    "covsamba": 0.06110320903826505
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -18581,7 +20110,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.00559820966438386,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -18597,7 +20152,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -18608,7 +20166,10 @@
     "select_Gs": 1.914798041107133,
     "select_H": 37.61674408300314,
     "ooka": 1.3713210419518873,
-    "scm": 1.0617249169154093
+    "scm": 1.0617249169154093,
+    "cossac": 0.1973345410078764,
+    "samba": 0.0498048749868758,
+    "covsamba": 0.055860667023807764
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -19017,7 +20578,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.004346854427726621,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -19046,6 +20633,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~BSA"
+    ],
+    "samba": [
+     "CL_i~BSA"
+    ],
+    "covsamba": [
+     "CL_i~BSA"
     ]
    },
    "failures": {},
@@ -19057,7 +20653,10 @@
     "select_Gs": 4.7538229579804465,
     "select_H": 35.32733558304608,
     "ooka": 3.5418400829657912,
-    "scm": 2.316402708995156
+    "scm": 2.316402708995156,
+    "cossac": 0.2582977919955738,
+    "samba": 0.15162787499139085,
+    "covsamba": 0.1743036670377478
    },
    "augmentation_G": [
     {
@@ -19478,7 +21077,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.004945068570603761,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -19507,6 +21132,17 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~BSA"
+    ],
+    "samba": [
+     "CL_i~BSA",
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~BSA",
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -19518,7 +21154,10 @@
     "select_Gs": 1.697571708005853,
     "select_H": 98.12125591607764,
     "ooka": 3.693535167025402,
-    "scm": 2.871070457971655
+    "scm": 2.871070457971655,
+    "cossac": 0.2831100419862196,
+    "samba": 0.17694720794679597,
+    "covsamba": 0.19640850002178922
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -19932,7 +21571,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 13,
    "ooka_mean_posterior_trace": 0.005332904507056874,
-   "scm_fits": 13
+   "scm_fits": 13,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -19961,6 +21626,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -19972,7 +21646,10 @@
     "select_Gs": 4.710034833056852,
     "select_H": 92.40881074999925,
     "ooka": 2.045815958059393,
-    "scm": 1.8774892500368878
+    "scm": 1.8774892500368878,
+    "cossac": 0.30805658298777416,
+    "samba": 0.1869192500016652,
+    "covsamba": 0.18264862499199808
    },
    "augmentation_G": [
     {
@@ -20400,7 +22077,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.004567537584352028,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -20416,7 +22119,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -20427,7 +22133,10 @@
     "select_Gs": 2.20333320798818,
     "select_H": 76.34788749995641,
     "ooka": 1.1251411250559613,
-    "scm": 0.7980982920853421
+    "scm": 0.7980982920853421,
+    "cossac": 0.36568708397680894,
+    "samba": 0.1384901250130497,
+    "covsamba": 0.06138550001196563
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -20842,7 +22551,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.005391594834872286,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 5,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -20857,7 +22592,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -20868,7 +22606,10 @@
     "select_Gs": 1.8583409580169246,
     "select_H": 39.57563974999357,
     "ooka": 1.1045477079460397,
-    "scm": 1.0570984170772135
+    "scm": 1.0570984170772135,
+    "cossac": 0.13787525001680478,
+    "samba": 0.05645524995634332,
+    "covsamba": 0.055591624986846
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -21276,7 +23017,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.004511169310146194,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -21304,6 +23071,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~BSA"
+    ],
+    "samba": [
+     "CL_i~BSA"
+    ],
+    "covsamba": [
+     "CL_i~BSA"
     ]
    },
    "failures": {},
@@ -21315,7 +23091,10 @@
     "select_Gs": 8.176089541986585,
     "select_H": 97.59987758297939,
     "ooka": 5.726776083000004,
-    "scm": 2.4693169159581885
+    "scm": 2.4693169159581885,
+    "cossac": 0.14461170800495893,
+    "samba": 0.2386479580309242,
+    "covsamba": 0.17209912498947233
    },
    "augmentation_G": [
     {
@@ -21751,7 +23530,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.004911190752593509,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -21767,7 +23572,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -21778,7 +23586,10 @@
     "select_Gs": 4.7215191250434145,
     "select_H": 31.01696074998472,
     "ooka": 1.4363109169062227,
-    "scm": 1.116514208028093
+    "scm": 1.116514208028093,
+    "cossac": 0.15364620799664408,
+    "samba": 0.05125291598960757,
+    "covsamba": 0.06224937498336658
    },
    "augmentation_G": [
     {
@@ -22199,7 +24010,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.005028514266559866,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -22215,7 +24052,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -22226,7 +24066,10 @@
     "select_Gs": 4.622310500009917,
     "select_H": 43.73482354194857,
     "ooka": 1.7175226669060066,
-    "scm": 1.0587860000086948
+    "scm": 1.0587860000086948,
+    "cossac": 0.19856108399108052,
+    "samba": 0.04494575003627688,
+    "covsamba": 0.062477792031131685
    },
    "augmentation_G": [
     {
@@ -22647,7 +24490,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.004888577994980048,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -22662,7 +24531,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -22673,7 +24545,10 @@
     "select_Gs": 4.793038250063546,
     "select_H": 28.293071083026007,
     "ooka": 3.077815082971938,
-    "scm": 1.3183849159395322
+    "scm": 1.3183849159395322,
+    "cossac": 0.279286915960256,
+    "samba": 0.04752166598336771,
+    "covsamba": 0.06342858303105459
    },
    "augmentation_G": [
     {
@@ -23094,7 +24969,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.0050642835675557595,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -23109,7 +25010,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -23120,7 +25024,10 @@
     "select_Gs": 7.439804957946762,
     "select_H": 34.31545345799532,
     "ooka": 1.1731306249275804,
-    "scm": 1.1205629169708118
+    "scm": 1.1205629169708118,
+    "cossac": 0.20589345804182813,
+    "samba": 0.045716041000559926,
+    "covsamba": 0.062869832967408
    },
    "augmentation_G": [
     {
@@ -23542,7 +25449,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.0058417584448208605,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -23568,6 +25501,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~BSA"
+    ],
+    "samba": [
+     "CL_i~BSA"
+    ],
+    "covsamba": [
+     "CL_i~BSA"
     ]
    },
    "failures": {},
@@ -23579,7 +25521,10 @@
     "select_Gs": 15.524434457998723,
     "select_H": 148.72593962505925,
     "ooka": 2.477193749975413,
-    "scm": 1.6812033330788836
+    "scm": 1.6812033330788836,
+    "cossac": 0.18130408297292888,
+    "samba": 0.18732637498760596,
+    "covsamba": 0.13572791701881215
    },
    "augmentation_G": [
     {
@@ -24031,7 +25976,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005505346667262008,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -24046,7 +26017,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -24057,7 +26031,10 @@
     "select_Gs": 9.528393667074852,
     "select_H": 37.838098417036235,
     "ooka": 1.2344924589851871,
-    "scm": 0.8034253329969943
+    "scm": 0.8034253329969943,
+    "cossac": 0.3227519170031883,
+    "samba": 0.05317991605261341,
+    "covsamba": 0.05679470900213346
    },
    "augmentation_G": [
     {
@@ -24489,7 +26466,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.005422449809531513,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -24504,7 +26507,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -24515,7 +26521,10 @@
     "select_Gs": 1.7884084589313716,
     "select_H": 27.756932124961168,
     "ooka": 1.425834707915783,
-    "scm": 1.8203812499996275
+    "scm": 1.8203812499996275,
+    "cossac": 0.2476538330083713,
+    "samba": 0.04165483399992809,
+    "covsamba": 0.05911425000522286
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -24924,7 +26933,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.006091446154338478,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -24946,6 +26981,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -24957,7 +27001,10 @@
     "select_Gs": 9.841600875020958,
     "select_H": 79.86876474996097,
     "ooka": 2.3700858330121264,
-    "scm": 1.2705981669714674
+    "scm": 1.2705981669714674,
+    "cossac": 0.26592262502526864,
+    "samba": 0.1665247500059195,
+    "covsamba": 0.15474854200147092
    },
    "augmentation_G": [
     {
@@ -25395,7 +27442,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.004917237621973559,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -25410,7 +27483,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -25421,7 +27497,10 @@
     "select_Gs": 1.9709224581019953,
     "select_H": 23.693925999919884,
     "ooka": 1.810966124990955,
-    "scm": 1.0905377499293536
+    "scm": 1.0905377499293536,
+    "cossac": 0.046002082992345095,
+    "samba": 0.04949587502051145,
+    "covsamba": 0.04567379201762378
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -25829,7 +27908,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.005688454791517835,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -25847,7 +27952,14 @@
     ],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [],
+    "covsamba": [
+     "CL_i~WT"
+    ]
    },
    "failures": {},
    "seconds": {
@@ -25858,7 +27970,10 @@
     "select_Gs": 8.836411291966215,
     "select_H": 137.7497581660282,
     "ooka": 1.172419709037058,
-    "scm": 1.8015789170749485
+    "scm": 1.8015789170749485,
+    "cossac": 0.36243495799135417,
+    "samba": 0.16291191603522748,
+    "covsamba": 0.160724040993955
    },
    "augmentation_G": [
     {
@@ -26301,7 +28416,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.005349555933609658,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_025",
@@ -26317,7 +28458,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -26328,7 +28472,10 @@
     "select_Gs": 2.493064833106473,
     "select_H": 33.797569083981216,
     "ooka": 1.255595332942903,
-    "scm": 0.83034179196693
+    "scm": 0.83034179196693,
+    "cossac": 0.1492849579663016,
+    "samba": 0.045102583011612296,
+    "covsamba": 0.05203625001013279
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -26736,7 +28883,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.00528330005059066,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -26764,6 +28937,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~BSA"
+    ],
+    "samba": [
+     "CL_i~BSA"
+    ],
+    "covsamba": [
+     "CL_i~BSA"
     ]
    },
    "failures": {},
@@ -26775,7 +28957,10 @@
     "select_Gs": 8.516584958066233,
     "select_H": 197.8497274160618,
     "ooka": 2.9047253750031814,
-    "scm": 1.7943099580006674
+    "scm": 1.7943099580006674,
+    "cossac": 0.2626947500393726,
+    "samba": 0.17145208304282278,
+    "covsamba": 0.15936379099730402
    },
    "augmentation_G": [
     {
@@ -27218,7 +29403,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.004893515084395097,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -27247,6 +29458,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~BSA"
+    ],
+    "samba": [
+     "CL_i~BSA"
+    ],
+    "covsamba": [
+     "CL_i~BSA"
     ]
    },
    "failures": {},
@@ -27258,7 +29478,10 @@
     "select_Gs": 4.609139833017252,
     "select_H": 91.22166679194197,
     "ooka": 2.3895554170012474,
-    "scm": 1.92194404208567
+    "scm": 1.92194404208567,
+    "cossac": 0.38702541700331494,
+    "samba": 0.16032637504395097,
+    "covsamba": 0.18392695899819955
    },
    "augmentation_G": [
     {
@@ -27686,7 +29909,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005736890817326603,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -27715,6 +29964,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -27726,7 +29984,10 @@
     "select_Gs": 8.29992162506096,
     "select_H": 205.75575149990618,
     "ooka": 2.336906166980043,
-    "scm": 1.8411007919348776
+    "scm": 1.8411007919348776,
+    "cossac": 0.4413127499865368,
+    "samba": 0.19184487499296665,
+    "covsamba": 0.17889037501299754
    },
    "augmentation_G": [
     {
@@ -28169,7 +30430,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.0057427566563318985,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -28199,6 +30486,15 @@
      "CL_i~AGE",
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -28210,7 +30506,10 @@
     "select_Gs": 8.775251917075366,
     "select_H": 111.34263508301228,
     "ooka": 2.7880300420802087,
-    "scm": 1.4988019589800388
+    "scm": 1.4988019589800388,
+    "cossac": 0.2985167079605162,
+    "samba": 0.2945998340146616,
+    "covsamba": 0.205140708014369
    },
    "augmentation_G": [
     {
@@ -28648,7 +30947,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.006041440290694606,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -28676,6 +31001,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -28687,7 +31021,10 @@
     "select_Gs": 4.895180625026114,
     "select_H": 294.72542087500915,
     "ooka": 2.3898385419743136,
-    "scm": 1.9340226250933483
+    "scm": 1.9340226250933483,
+    "cossac": 0.1779177080024965,
+    "samba": 0.1978686249931343,
+    "covsamba": 0.18406150001101196
    },
    "augmentation_G": [
     {
@@ -29125,7 +31462,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005000330430857337,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -29156,6 +31519,16 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT",
+     "V_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -29167,7 +31540,10 @@
     "select_Gs": 8.63389712490607,
     "select_H": 277.2201809580438,
     "ooka": 4.197726833052002,
-    "scm": 1.6419699169928208
+    "scm": 1.6419699169928208,
+    "cossac": 0.4395509579917416,
+    "samba": 0.1840249170199968,
+    "covsamba": 0.3181229169713333
    },
    "augmentation_G": [
     {
@@ -29615,7 +31991,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 13,
    "ooka_mean_posterior_trace": 0.004592003607064358,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -29644,6 +32046,16 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~BSA"
+    ],
+    "samba": [
+     "CL_i~BSA"
+    ],
+    "covsamba": [
+     "CL_i~BSA",
+     "V_i~WT"
     ]
    },
    "failures": {},
@@ -29655,7 +32067,10 @@
     "select_Gs": 4.338011958054267,
     "select_H": 91.8336717080092,
     "ooka": 4.013965124962851,
-    "scm": 1.892931625014171
+    "scm": 1.892931625014171,
+    "cossac": 0.33114283299073577,
+    "samba": 0.3025575829669833,
+    "covsamba": 0.20009774999925867
    },
    "augmentation_G": [
     {
@@ -30082,7 +32497,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 13,
    "ooka_mean_posterior_trace": 0.005605803433382799,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -30111,6 +32552,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -30122,7 +32572,10 @@
     "select_Gs": 4.726699666935019,
     "select_H": 97.09556620905641,
     "ooka": 2.376706541981548,
-    "scm": 1.9058145000599325
+    "scm": 1.9058145000599325,
+    "cossac": 0.20011579198762774,
+    "samba": 0.18807625002227724,
+    "covsamba": 0.17912254197290167
    },
    "augmentation_G": [
     {
@@ -30550,7 +33003,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005271811764223861,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -30578,6 +33057,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -30589,7 +33077,10 @@
     "select_Gs": 4.322157667018473,
     "select_H": 96.60546454100404,
     "ooka": 2.834551417035982,
-    "scm": 1.9065042090369388
+    "scm": 1.9065042090369388,
+    "cossac": 0.3235059170401655,
+    "samba": 0.17558054201072082,
+    "covsamba": 0.18532587500521913
    },
    "augmentation_G": [
     {
@@ -31017,7 +33508,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005078569648437178,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -31045,6 +33562,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -31056,7 +33582,10 @@
     "select_Gs": 9.549990667030215,
     "select_H": 114.1184177499963,
     "ooka": 2.519017666927539,
-    "scm": 1.8546055409824476
+    "scm": 1.8546055409824476,
+    "cossac": 0.18460100004449487,
+    "samba": 0.198724250018131,
+    "covsamba": 0.2212842499720864
    },
    "augmentation_G": [
     {
@@ -31494,7 +34023,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.00503484337126585,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -31522,6 +34077,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -31533,7 +34097,10 @@
     "select_Gs": 14.257872416987084,
     "select_H": 281.74248604208697,
     "ooka": 2.1229192089522257,
-    "scm": 1.6999594590160996
+    "scm": 1.6999594590160996,
+    "cossac": 0.20272795803612098,
+    "samba": 0.19260133302304894,
+    "covsamba": 0.20430641702841967
    },
    "augmentation_G": [
     {
@@ -31991,7 +34558,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005967384671962882,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -32020,6 +34613,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -32031,7 +34633,10 @@
     "select_Gs": 8.003032042062841,
     "select_H": 190.816089040949,
     "ooka": 2.9816676249029115,
-    "scm": 1.9864008330041543
+    "scm": 1.9864008330041543,
+    "cossac": 0.3285024159704335,
+    "samba": 0.20102874998701736,
+    "covsamba": 0.21920550003414974
    },
    "augmentation_G": [
     {
@@ -32474,7 +35079,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.00564058816285475,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -32502,6 +35133,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -32513,7 +35153,10 @@
     "select_Gs": 13.729890250018798,
     "select_H": 303.1004040830303,
     "ooka": 3.445384541992098,
-    "scm": 1.870912249898538
+    "scm": 1.870912249898538,
+    "cossac": 0.1846357500180602,
+    "samba": 0.3031129589653574,
+    "covsamba": 0.1974516659975052
    },
    "augmentation_G": [
     {
@@ -32971,7 +35614,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005701866595299408,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -32999,6 +35668,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -33010,7 +35688,10 @@
     "select_Gs": 4.5796557910507545,
     "select_H": 97.62279304198455,
     "ooka": 2.4056798339588568,
-    "scm": 2.0014340000925586
+    "scm": 2.0014340000925586,
+    "cossac": 0.18659779097652063,
+    "samba": 0.16393591603264213,
+    "covsamba": 0.19947233400307596
    },
    "augmentation_G": [
     {
@@ -33438,7 +36119,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005259240697113124,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -33466,6 +36173,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -33477,7 +36193,10 @@
     "select_Gs": 4.476902958005667,
     "select_H": 184.39361591695342,
     "ooka": 2.388478875043802,
-    "scm": 1.8388432499486953
+    "scm": 1.8388432499486953,
+    "cossac": 0.17386812495533377,
+    "samba": 0.16413491702405736,
+    "covsamba": 0.19216545799281448
    },
    "augmentation_G": [
     {
@@ -33910,7 +36629,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.00489147801078827,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -33940,6 +36685,18 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~AGE",
+     "CL_i~BSA"
+    ],
+    "samba": [
+     "CL_i~AGE",
+     "CL_i~BSA"
+    ],
+    "covsamba": [
+     "CL_i~AGE",
+     "CL_i~BSA"
     ]
    },
    "failures": {},
@@ -33951,7 +36708,10 @@
     "select_Gs": 8.77615299995523,
     "select_H": 189.93619933305308,
     "ooka": 4.241638540988788,
-    "scm": 2.713307874975726
+    "scm": 2.713307874975726,
+    "cossac": 0.34757504204753786,
+    "samba": 0.2030520000262186,
+    "covsamba": 0.23299058398697525
    },
    "augmentation_G": [
     {
@@ -34394,7 +37154,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 13,
    "ooka_mean_posterior_trace": 0.005164826406640818,
-   "scm_fits": 13
+   "scm_fits": 13,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -34423,6 +37209,15 @@
      "CL_i~AGE",
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -34434,7 +37229,10 @@
     "select_Gs": 4.237024166970514,
     "select_H": 257.1054382919101,
     "ooka": 2.802424499997869,
-    "scm": 2.1553505830233917
+    "scm": 2.1553505830233917,
+    "cossac": 0.31431720801629126,
+    "samba": 0.1926124999881722,
+    "covsamba": 0.20660924998810515
    },
    "augmentation_G": [
     {
@@ -34872,7 +37670,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005066619010391582,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -34900,6 +37724,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~BSA"
+    ],
+    "samba": [
+     "CL_i~BSA"
+    ],
+    "covsamba": [
+     "CL_i~BSA"
     ]
    },
    "failures": {},
@@ -34911,7 +37744,10 @@
     "select_Gs": 8.658832542016171,
     "select_H": 116.61778866604436,
     "ooka": 2.1352187080774456,
-    "scm": 1.9764272089814767
+    "scm": 1.9764272089814767,
+    "cossac": 0.19706733396742493,
+    "samba": 0.15982175001408905,
+    "covsamba": 0.18640212499303743
    },
    "augmentation_G": [
     {
@@ -35349,7 +38185,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.006122672886338815,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -35378,6 +38240,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -35389,7 +38260,10 @@
     "select_Gs": 4.3827882499899715,
     "select_H": 96.21345658309292,
     "ooka": 5.220058833016083,
-    "scm": 2.552084708935581
+    "scm": 2.552084708935581,
+    "cossac": 0.1878707919968292,
+    "samba": 0.17423649999545887,
+    "covsamba": 0.16062866698484868
    },
    "augmentation_G": [
     {
@@ -35817,7 +38691,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005521451001251605,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075",
@@ -35845,6 +38745,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -35856,7 +38765,10 @@
     "select_Gs": 4.662878375034779,
     "select_H": 110.48233904200606,
     "ooka": 2.551920833066106,
-    "scm": 2.919191375025548
+    "scm": 2.919191375025548,
+    "cossac": 0.34256066696252674,
+    "samba": 0.1801144169876352,
+    "covsamba": 0.17719466699054465
    },
    "augmentation_G": [
     {
@@ -36284,7 +39196,33 @@
    "reference_H_qualified": false,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.0054449752757715075,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -36313,6 +39251,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -36324,7 +39271,10 @@
     "select_Gs": 4.026521792053245,
     "select_H": 67.89654287497979,
     "ooka": 3.334420165978372,
-    "scm": 1.3106037080287933
+    "scm": 1.3106037080287933,
+    "cossac": 0.1466332499985583,
+    "samba": 0.20646308397408575,
+    "covsamba": 0.12064470897894353
    },
    "augmentation_G": [
     {
@@ -36730,7 +39680,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.01003626372838389,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -36746,7 +39722,10 @@
     "ebe_regression": [],
     "ooka": [],
     "scm": [],
-    "score_screen": []
+    "score_screen": [],
+    "cossac": [],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -36757,7 +39736,10 @@
     "select_Gs": 5.9816097089787945,
     "select_H": 23.01044141605962,
     "ooka": 1.3475157909560949,
-    "scm": 0.6361689589684829
+    "scm": 0.6361689589684829,
+    "cossac": 0.25830716599011794,
+    "samba": 0.03297779097920284,
+    "covsamba": 0.038106959022115916
    },
    "augmentation_G": [
     {
@@ -37188,7 +40170,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 6,
    "ooka_mean_posterior_trace": 0.010621395431628534,
-   "scm_fits": 6
+   "scm_fits": 6,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 5,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -37218,6 +40226,16 @@
      "CL_i~BSA",
      "CL_i~WT",
      "V_i~WT"
+    ],
+    "cossac": [
+     "CL_i~BSA"
+    ],
+    "samba": [
+     "CL_i~BSA"
+    ],
+    "covsamba": [
+     "CL_i~BSA",
+     "V_i~WT"
     ]
    },
    "failures": {},
@@ -37229,7 +40247,10 @@
     "select_Gs": 6.18322770902887,
     "select_H": 172.48688333295286,
     "ooka": 4.04004083306063,
-    "scm": 1.2401372919557616
+    "scm": 1.2401372919557616,
+    "cossac": 0.19390895805554464,
+    "samba": 0.13077979203080758,
+    "covsamba": 0.24650754098547623
    },
    "augmentation_G": [
     {
@@ -37648,7 +40669,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 13,
    "ooka_mean_posterior_trace": 0.010669940087087788,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -37676,6 +40723,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -37687,7 +40743,10 @@
     "select_Gs": 3.1898640419822186,
     "select_H": 75.53749725001398,
     "ooka": 2.86293891700916,
-    "scm": 1.4035318749956787
+    "scm": 1.4035318749956787,
+    "cossac": 0.1301674999995157,
+    "samba": 0.12001524999504909,
+    "covsamba": 0.13233100000070408
    },
    "augmentation_G": [
     {
@@ -38115,7 +41174,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.010601501736467997,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -38145,6 +41230,15 @@
      "CL_i~AGE",
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -38156,7 +41250,10 @@
     "select_Gs": 3.24913137499243,
     "select_H": 79.4047499159351,
     "ooka": 3.2662504579639062,
-    "scm": 1.5645225000334904
+    "scm": 1.5645225000334904,
+    "cossac": 0.1532269999734126,
+    "samba": 0.14264887501485646,
+    "covsamba": 0.148141875048168
    },
    "augmentation_G": [
     {
@@ -38528,7 +41625,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.008703910825260995,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": false
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -38557,6 +41680,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -38568,7 +41700,10 @@
     "select_Gs": 5.697172166081145,
     "select_H": 123.56429729203228,
     "ooka": 2.6539101250236854,
-    "scm": 1.4820281660649925
+    "scm": 1.4820281660649925,
+    "cossac": 0.36380574997747317,
+    "samba": 0.16684920794796199,
+    "covsamba": 0.16834866703720763
    },
    "augmentation_G": [
     {
@@ -39011,7 +42146,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.011409310656407568,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -39039,6 +42200,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -39050,7 +42220,10 @@
     "select_Gs": 5.976250125095248,
     "select_H": 151.69708791701123,
     "ooka": 2.1525552079547197,
-    "scm": 1.2235664170002565
+    "scm": 1.2235664170002565,
+    "cossac": 0.13206237502163276,
+    "samba": 0.13109770795563236,
+    "covsamba": 0.13143491698428988
    },
    "augmentation_G": [
     {
@@ -39498,7 +42671,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.008490313730386525,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -39526,6 +42725,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~BSA"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -39537,7 +42745,10 @@
     "select_Gs": 3.0040419170400128,
     "select_H": 59.751170291914605,
     "ooka": 2.7611274579539895,
-    "scm": 1.345416707918048
+    "scm": 1.345416707918048,
+    "cossac": 0.12112849997356534,
+    "samba": 0.187225625035353,
+    "covsamba": 0.13548379199346527
    },
    "augmentation_G": [
     {
@@ -39965,7 +43176,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.010767515872991757,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -39996,6 +43233,18 @@
      "CL_i~BSA",
      "CL_i~SEX",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~BSA",
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~BSA",
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~BSA",
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -40007,7 +43256,10 @@
     "select_Gs": 3.103477750089951,
     "select_H": 120.57289920805488,
     "ooka": 3.4003594999667257,
-    "scm": 1.5325932500418276
+    "scm": 1.5325932500418276,
+    "cossac": 0.40909104101592675,
+    "samba": 0.1538268330041319,
+    "covsamba": 0.1546982919680886
    },
    "augmentation_G": [
     {
@@ -40440,7 +43692,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 13,
    "ooka_mean_posterior_trace": 0.008282688500680407,
-   "scm_fits": 13
+   "scm_fits": 13,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 5,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -40469,6 +43747,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -40480,7 +43767,10 @@
     "select_Gs": 3.118142749997787,
     "select_H": 63.6437697079964,
     "ooka": 2.0481516669970006,
-    "scm": 1.4948725419817492
+    "scm": 1.4948725419817492,
+    "cossac": 0.1256198330083862,
+    "samba": 0.12398033303907141,
+    "covsamba": 0.13803854101570323
    },
    "augmentation_G": [
     {
@@ -40880,7 +44170,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.007925325025827362,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -40906,6 +44222,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~BSA"
+    ],
+    "samba": [
+     "CL_i~BSA"
+    ],
+    "covsamba": [
+     "CL_i~BSA"
     ]
    },
    "failures": {},
@@ -40917,7 +44242,10 @@
     "select_Gs": 1.330073416000232,
     "select_H": 47.73460108402651,
     "ooka": 2.702439667074941,
-    "scm": 1.1220845830393955
+    "scm": 1.1220845830393955,
+    "cossac": 0.14078166702529415,
+    "samba": 0.11312345799524337,
+    "covsamba": 0.1288783330237493
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -41332,7 +44660,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.011856329249468585,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -41360,6 +44714,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -41371,7 +44734,10 @@
     "select_Gs": 2.9936065420042723,
     "select_H": 60.63803208398167,
     "ooka": 2.792243874981068,
-    "scm": 1.216194084030576
+    "scm": 1.216194084030576,
+    "cossac": 0.19253104203380644,
+    "samba": 0.10490029101492837,
+    "covsamba": 0.1275577920023352
    },
    "augmentation_G": [
     {
@@ -41799,7 +45165,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.01465833189893181,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -41825,6 +45217,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -41836,7 +45237,10 @@
     "select_Gs": 1.2618222500896081,
     "select_H": 63.67655062500853,
     "ooka": 3.237993958988227,
-    "scm": 1.149666375014931
+    "scm": 1.149666375014931,
+    "cossac": 0.19954862497979775,
+    "samba": 0.11946237500524148,
+    "covsamba": 0.12469191604759544
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -42252,7 +45656,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.016731296739665596,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -42282,6 +45712,15 @@
      "CL_i~AGE",
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -42293,7 +45732,10 @@
     "select_Gs": 5.9769265410723165,
     "select_H": 148.08943733398337,
     "ooka": 2.7230680829379708,
-    "scm": 1.1076945419190452
+    "scm": 1.1076945419190452,
+    "cossac": 0.20501616696128622,
+    "samba": 0.1263430830440484,
+    "covsamba": 0.14522520900936797
    },
    "augmentation_G": [
     {
@@ -42708,7 +46150,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.01387851819140376,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": false
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -42740,6 +46208,18 @@
      "CL_i~AGE",
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~AGE",
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~AGE",
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~AGE",
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -42751,7 +46231,10 @@
     "select_Gs": 2.8194111249176785,
     "select_H": 104.83669804106466,
     "ooka": 3.4805400419281796,
-    "scm": 1.8081844170810655
+    "scm": 1.8081844170810655,
+    "cossac": 0.3470054589561187,
+    "samba": 0.2189335419679992,
+    "covsamba": 0.14010949997464195
    },
    "augmentation_G": [
     {
@@ -43184,7 +46667,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 13,
    "ooka_mean_posterior_trace": 0.010272172716094933,
-   "scm_fits": 13
+   "scm_fits": 13,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -43209,6 +46718,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {
@@ -43221,7 +46739,10 @@
     "refit_G": 3.2029211659682915,
     "select_Gs": 5.914355834014714,
     "ooka": 2.6213170420378447,
-    "scm": 1.2946239999728277
+    "scm": 1.2946239999728277,
+    "cossac": 0.14276704197982326,
+    "samba": 0.13640770898200572,
+    "covsamba": 0.12851533299544826
    },
    "augmentation_G": [
     {
@@ -43593,7 +47114,33 @@
    "reference_Gs_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.013688441159009385,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": false
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -43619,6 +47166,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -43630,7 +47186,10 @@
     "select_Gs": 2.7064338329946622,
     "select_H": 83.95884833310265,
     "ooka": 4.223242541891523,
-    "scm": 1.819447624962777
+    "scm": 1.819447624962777,
+    "cossac": 0.12803091702517122,
+    "samba": 0.11169091699412093,
+    "covsamba": 0.11375437496462837
    },
    "augmentation_G": [
     {
@@ -44063,7 +47622,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.009804362535350799,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -44091,6 +47676,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~BSA"
+    ],
+    "samba": [
+     "CL_i~BSA"
+    ],
+    "covsamba": [
+     "CL_i~BSA"
     ]
    },
    "failures": {},
@@ -44102,7 +47696,10 @@
     "select_Gs": 1.2875155418878421,
     "select_H": 25.614308333024383,
     "ooka": 5.75623837497551,
-    "scm": 2.2817099589155987
+    "scm": 2.2817099589155987,
+    "cossac": 0.2826692499802448,
+    "samba": 0.10741100000450388,
+    "covsamba": 0.14146683301078156
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -44512,7 +48109,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.011622985323282773,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -44541,6 +48164,16 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~BSA",
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -44552,7 +48185,10 @@
     "select_Gs": 2.8305791669990867,
     "select_H": 168.30661620898172,
     "ooka": 4.398464416968636,
-    "scm": 1.4787627919577062
+    "scm": 1.4787627919577062,
+    "cossac": 0.1381890419870615,
+    "samba": 0.11292404198320583,
+    "covsamba": 0.13538695801980793
    },
    "augmentation_G": [
     {
@@ -44976,7 +48612,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 13,
    "ooka_mean_posterior_trace": 0.012632163587307187,
-   "scm_fits": 13
+   "scm_fits": 13,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_power_075_sparse",
@@ -45004,6 +48666,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -45015,7 +48686,10 @@
     "select_Gs": 4.093299667001702,
     "select_H": 95.21267329098191,
     "ooka": 3.0931689999997616,
-    "scm": 1.8714786249911413
+    "scm": 1.8714786249911413,
+    "cossac": 0.24797329201828688,
+    "samba": 0.14450495899654925,
+    "covsamba": 0.13918387499870732
    },
    "augmentation_G": [
     {
@@ -45448,7 +49122,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.009511335007689458,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -45471,7 +49171,12 @@
     "score_screen": [
      "CL_i~BSA",
      "V_i~WT"
-    ]
+    ],
+    "cossac": [
+     "CL_i~BSA"
+    ],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -45482,7 +49187,10 @@
     "select_Gs": 8.888462833012454,
     "select_H": 157.9084481659811,
     "ooka": 6.727748790988699,
-    "scm": 1.8367647079285234
+    "scm": 1.8367647079285234,
+    "cossac": 0.2323837080039084,
+    "samba": 0.15013758302666247,
+    "covsamba": 0.056344332988373935
    },
    "augmentation_G": [
     {
@@ -45923,7 +49631,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 13,
    "ooka_mean_posterior_trace": 0.004972219602325933,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -45953,6 +49687,15 @@
      "CL_i~BSA",
      "CL_i~WT",
      "V_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -45964,7 +49707,10 @@
     "select_Gs": 4.701617207960226,
     "select_H": 181.9597657499835,
     "ooka": 3.5042397079523653,
-    "scm": 1.3448751249816269
+    "scm": 1.3448751249816269,
+    "cossac": 0.3079840830178,
+    "samba": 0.1355233330396004,
+    "covsamba": 0.19267299998318776
    },
    "augmentation_G": [
     {
@@ -46397,7 +50143,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005502612273549896,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -46419,6 +50191,15 @@
     "scm": [],
     "score_screen": [
      "V_i~WT"
+    ],
+    "cossac": [
+     "V_i~WT"
+    ],
+    "samba": [
+     "V_i~WT"
+    ],
+    "covsamba": [
+     "V_i~WT"
     ]
    },
    "failures": {},
@@ -46430,7 +50211,10 @@
     "select_Gs": 4.391513791983016,
     "select_H": 35.86344337509945,
     "ooka": 1.9834082080051303,
-    "scm": 1.6851763329468668
+    "scm": 1.6851763329468668,
+    "cossac": 0.37846387503668666,
+    "samba": 0.16887704201508313,
+    "covsamba": 0.21099183399928734
    },
    "augmentation_G": [
     {
@@ -46851,7 +50635,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005786812968710928,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -46879,6 +50689,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -46890,7 +50709,10 @@
     "select_Gs": 4.419844500022009,
     "select_H": 121.39755633298773,
     "ooka": 4.189939416944981,
-    "scm": 3.3711036250460893
+    "scm": 3.3711036250460893,
+    "cossac": 0.19014833302935585,
+    "samba": 0.12976691697258502,
+    "covsamba": 0.21450374997220933
    },
    "augmentation_G": [
     {
@@ -47318,7 +51140,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.006397249110478552,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -47349,6 +51197,17 @@
      "CL_i~BSA",
      "CL_i~SEX",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~BSA"
+    ],
+    "samba": [
+     "CL_i~SEX",
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~SEX",
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -47360,7 +51219,10 @@
     "select_Gs": 8.898791165906005,
     "select_H": 164.61317816691007,
     "ooka": 3.8129600830143318,
-    "scm": 2.573698375024833
+    "scm": 2.573698375024833,
+    "cossac": 0.7554882499971427,
+    "samba": 0.18020962498849258,
+    "covsamba": 0.23366125003667548
    },
    "augmentation_G": [
     {
@@ -47803,7 +51665,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 13,
    "ooka_mean_posterior_trace": 0.004891080201862506,
-   "scm_fits": 13
+   "scm_fits": 13,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 6,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -47823,7 +51711,12 @@
     "scm": [],
     "score_screen": [
      "CL_i~BSA"
-    ]
+    ],
+    "cossac": [
+     "CL_i~BSA"
+    ],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -47834,7 +51727,10 @@
     "select_Gs": 8.655713584041223,
     "select_H": 37.10773912491277,
     "ooka": 3.019847000017762,
-    "scm": 1.8462629590649158
+    "scm": 1.8462629590649158,
+    "cossac": 0.4276557080447674,
+    "samba": 0.058346624951809645,
+    "covsamba": 0.07580766698811203
    },
    "augmentation_G": [
     {
@@ -48264,7 +52160,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.0055100602010754686,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -48292,6 +52214,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -48303,7 +52234,10 @@
     "select_Gs": 8.868191874935292,
     "select_H": 107.31244941602927,
     "ooka": 3.344034667010419,
-    "scm": 1.9130812080111355
+    "scm": 1.9130812080111355,
+    "cossac": 0.19894862500950694,
+    "samba": 0.15957487502600998,
+    "covsamba": 0.2028482910245657
    },
    "augmentation_G": [
     {
@@ -48741,7 +52675,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005089231242219552,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -48765,6 +52725,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -48776,7 +52745,10 @@
     "select_Gs": 4.517887499998324,
     "select_H": 75.08633812505286,
     "ooka": 4.743782416917384,
-    "scm": 2.850498207961209
+    "scm": 2.850498207961209,
+    "cossac": 0.15947825001785532,
+    "samba": 0.20014687499497086,
+    "covsamba": 0.17277350003132597
    },
    "augmentation_G": [
     {
@@ -49204,7 +53176,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.004490511532307613,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -49233,6 +53231,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -49244,7 +53251,10 @@
     "select_Gs": 8.79251129203476,
     "select_H": 304.7448594160378,
     "ooka": 3.3486768750008196,
-    "scm": 1.4604681669734418
+    "scm": 1.4604681669734418,
+    "cossac": 0.33729320898419246,
+    "samba": 0.21668366703670472,
+    "covsamba": 0.202738624997437
    },
    "augmentation_G": [
     {
@@ -49692,7 +53702,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.006534037112385818,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -49721,6 +53757,16 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~SEX",
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -49732,7 +53778,10 @@
     "select_Gs": 4.509961957926862,
     "select_H": 95.88455512502696,
     "ooka": 5.0856322079198435,
-    "scm": 3.4795782919973135
+    "scm": 3.4795782919973135,
+    "cossac": 0.6659390840213746,
+    "samba": 0.19705324998358265,
+    "covsamba": 0.193374041991774
    },
    "augmentation_G": [
     {
@@ -50160,7 +54209,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 16,
    "ooka_mean_posterior_trace": 0.004330876237104753,
-   "scm_fits": 16
+   "scm_fits": 16,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 5,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -50189,6 +54264,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -50200,7 +54284,10 @@
     "select_Gs": 4.785048542078584,
     "select_H": 37.433812833041884,
     "ooka": 2.424615249969065,
-    "scm": 2.1209170420188457
+    "scm": 2.1209170420188457,
+    "cossac": 0.20167924999259412,
+    "samba": 0.16660162498010322,
+    "covsamba": 0.21368874999461696
    },
    "augmentation_G": [
     {
@@ -50622,7 +54709,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.004350440967158303,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -50642,6 +54755,15 @@
     "scm": [],
     "score_screen": [
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -50653,7 +54775,10 @@
     "select_Gs": 8.741822291049175,
     "select_H": 29.996066667023115,
     "ooka": 4.041670125094242,
-    "scm": 3.1847545829368755
+    "scm": 3.1847545829368755,
+    "cossac": 0.31700016697868705,
+    "samba": 0.18010295799467713,
+    "covsamba": 0.1840938749955967
    },
    "augmentation_G": [
     {
@@ -51085,7 +55210,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005615881746034176,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -51114,6 +55265,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~BSA"
+    ],
+    "samba": [
+     "CL_i~BSA"
+    ],
+    "covsamba": [
+     "CL_i~BSA"
     ]
    },
    "failures": {},
@@ -51125,7 +55285,10 @@
     "select_Gs": 4.302587124984711,
     "select_H": 81.31903666595463,
     "ooka": 1.9781803749501705,
-    "scm": 1.9502127090236172
+    "scm": 1.9502127090236172,
+    "cossac": 0.28817945800255984,
+    "samba": 0.17654099996434525,
+    "covsamba": 0.19673195795621723
    },
    "augmentation_G": [
     {
@@ -51552,7 +55715,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.004352895193404276,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -51581,6 +55770,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -51592,7 +55790,10 @@
     "select_Gs": 8.833457374945283,
     "select_H": 368.78381720895413,
     "ooka": 3.1052901670336723,
-    "scm": 1.8167568340431899
+    "scm": 1.8167568340431899,
+    "cossac": 0.3083688750048168,
+    "samba": 0.19285504199797288,
+    "covsamba": 0.19580612500431016
    },
    "augmentation_G": [
     {
@@ -52040,7 +56241,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.004913434564155312,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -52069,6 +56296,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -52080,7 +56316,10 @@
     "select_Gs": 8.679607124999166,
     "select_H": 101.82299474999309,
     "ooka": 2.291207875008695,
-    "scm": 1.8477667500264943
+    "scm": 1.8477667500264943,
+    "cossac": 0.20249499997589737,
+    "samba": 0.14686454104958102,
+    "covsamba": 0.1947511660400778
    },
    "augmentation_G": [
     {
@@ -52518,7 +56757,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.00526687468481612,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -52546,6 +56811,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -52557,7 +56831,10 @@
     "select_Gs": 4.3976543749449775,
     "select_H": 93.42068216705229,
     "ooka": 2.7524272090522572,
-    "scm": 1.9893561659846455
+    "scm": 1.9893561659846455,
+    "cossac": 0.34505579102551565,
+    "samba": 0.16329087497433648,
+    "covsamba": 0.18026175000704825
    },
    "augmentation_G": [
     {
@@ -52985,7 +57262,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005393610826357977,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -53009,7 +57312,12 @@
      "CL_i~BSA",
      "CL_i~WT",
      "V_i~WT"
-    ]
+    ],
+    "cossac": [
+     "V_i~WT"
+    ],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -53020,7 +57328,10 @@
     "select_Gs": 9.333766625029966,
     "select_H": 251.87248766701669,
     "ooka": 4.527136625023559,
-    "scm": 3.409769625053741
+    "scm": 3.409769625053741,
+    "cossac": 0.36022895795758814,
+    "samba": 0.05953229096485302,
+    "covsamba": 0.054288415994960815
    },
    "augmentation_G": [
     {
@@ -53468,7 +57779,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005340479943980696,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 1,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -53497,6 +57834,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -53508,7 +57854,10 @@
     "select_Gs": 4.6184793340507895,
     "select_H": 267.4508398750331,
     "ooka": 3.5423278339440003,
-    "scm": 2.002749999985099
+    "scm": 2.002749999985099,
+    "cossac": 0.41913141700206324,
+    "samba": 0.2097637919941917,
+    "covsamba": 0.20711762498831376
    },
    "augmentation_G": [
     {
@@ -53946,7 +58295,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005755066015236574,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -53965,6 +58340,15 @@
     "scm": [],
     "score_screen": [
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -53976,7 +58360,10 @@
     "select_Gs": 5.143869000021368,
     "select_H": 69.98188795801252,
     "ooka": 2.2840779169928282,
-    "scm": 1.3531017920468003
+    "scm": 1.3531017920468003,
+    "cossac": 0.19828195800073445,
+    "samba": 0.17768241598969325,
+    "covsamba": 0.21136924996972084
    },
    "augmentation_G": [
     {
@@ -54404,7 +58791,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.0047849224674147576,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "wt_step",
@@ -54433,6 +58846,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -54444,7 +58866,10 @@
     "select_Gs": 8.0490537090227,
     "select_H": 168.0730184999993,
     "ooka": 3.046534499968402,
-    "scm": 1.7489857089240104
+    "scm": 1.7489857089240104,
+    "cossac": 0.1838481249869801,
+    "samba": 0.17436187498969957,
+    "covsamba": 0.2028934580157511
    },
    "augmentation_G": [
     {
@@ -54887,7 +59312,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005152434322374213,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -54915,6 +59366,15 @@
     ],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -54926,7 +59386,10 @@
     "select_Gs": 4.495831500040367,
     "select_H": 41.15191454091109,
     "ooka": 2.407586832996458,
-    "scm": 1.9623662499943748
+    "scm": 1.9623662499943748,
+    "cossac": 0.1584717920050025,
+    "samba": 0.2081216670339927,
+    "covsamba": 0.17102870799135417
    },
    "augmentation_G": [
     {
@@ -55347,7 +59810,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.0055360723750651365,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -55375,6 +59864,15 @@
     ],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -55386,7 +59884,10 @@
     "select_Gs": 1.747469124966301,
     "select_H": 50.81835325004067,
     "ooka": 2.4948792080394924,
-    "scm": 2.027032957994379
+    "scm": 2.027032957994379,
+    "cossac": 0.4579172910307534,
+    "samba": 0.1794066249858588,
+    "covsamba": 0.2258732080226764
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -55794,7 +60295,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005403464033950564,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -55821,6 +60348,15 @@
     ],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -55832,7 +60368,10 @@
     "select_Gs": 8.54259770794306,
     "select_H": 41.94924450002145,
     "ooka": 2.083453583996743,
-    "scm": 2.0963775840355083
+    "scm": 2.0963775840355083,
+    "cossac": 0.36265562498010695,
+    "samba": 0.1896251660073176,
+    "covsamba": 0.21890350000467151
    },
    "augmentation_G": [
     {
@@ -56262,7 +60801,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.00508646880288271,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -56293,6 +60858,15 @@
      "CL_i~BSA",
      "CL_i~SEX",
      "CL_i~WT"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -56304,7 +60878,10 @@
     "select_Gs": 4.817351541947573,
     "select_H": 168.52113016706426,
     "ooka": 4.9911670830333605,
-    "scm": 3.052090417011641
+    "scm": 3.052090417011641,
+    "cossac": 0.4354698749957606,
+    "samba": 0.18659699999261647,
+    "covsamba": 0.20493500004522502
    },
    "augmentation_G": [
     {
@@ -56737,7 +61314,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005889441697812103,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -56764,6 +61367,15 @@
     ],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -56775,7 +61387,10 @@
     "select_Gs": 4.281745292013511,
     "select_H": 92.53488058398943,
     "ooka": 3.431088082958013,
-    "scm": 2.190501790959388
+    "scm": 2.190501790959388,
+    "cossac": 0.3023857909720391,
+    "samba": 0.21121674997266382,
+    "covsamba": 0.19753166701411828
    },
    "augmentation_G": [
     {
@@ -57201,7 +61816,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.0048066564968887405,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -57230,6 +61871,15 @@
     ],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -57241,7 +61891,10 @@
     "select_Gs": 4.956261624931358,
     "select_H": 37.47248870797921,
     "ooka": 2.1263653329806402,
-    "scm": 1.536247874959372
+    "scm": 1.536247874959372,
+    "cossac": 0.2935272919712588,
+    "samba": 0.1845238339737989,
+    "covsamba": 0.20018787501612678
    },
    "augmentation_G": [
     {
@@ -57662,7 +62315,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.004879957111351363,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -57690,6 +62369,16 @@
     ],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~AGE",
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -57701,7 +62390,10 @@
     "select_Gs": 4.543073083041236,
     "select_H": 35.49179437500425,
     "ooka": 4.772219000034966,
-    "scm": 2.688510249950923
+    "scm": 2.688510249950923,
+    "cossac": 0.30997250002110377,
+    "samba": 0.18264900002395734,
+    "covsamba": 0.19933083304204047
    },
    "augmentation_G": [
     {
@@ -58121,7 +62813,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 13,
    "ooka_mean_posterior_trace": 0.0043816111616922,
-   "scm_fits": 13
+   "scm_fits": 13,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -58149,6 +62867,15 @@
     ],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -58160,7 +62887,10 @@
     "select_Gs": 4.718624999979511,
     "select_H": 104.23655833292287,
     "ooka": 3.1844609580002725,
-    "scm": 1.9606669589411467
+    "scm": 1.9606669589411467,
+    "cossac": 0.23088012501830235,
+    "samba": 0.168846083979588,
+    "covsamba": 0.21360141702461988
    },
    "augmentation_G": [
     {
@@ -58586,7 +63316,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.0051323705930476915,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -58614,6 +63370,15 @@
     ],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -58625,7 +63390,10 @@
     "select_Gs": 4.907817417057231,
     "select_H": 42.84438449994195,
     "ooka": 1.9025136670097709,
-    "scm": 1.5009207499679178
+    "scm": 1.5009207499679178,
+    "cossac": 0.37553504202514887,
+    "samba": 0.19869620801182464,
+    "covsamba": 0.20097075001103804
    },
    "augmentation_G": [
     {
@@ -59045,7 +63813,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.006192280090449852,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -59076,6 +63870,18 @@
     "score_screen": [
      "CL_i~SEX",
      "V_i~WT"
+    ],
+    "cossac": [
+     "CL_i~SEX",
+     "V_i~WT"
+    ],
+    "samba": [
+     "CL_i~SEX",
+     "V_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~SEX",
+     "V_i~WT"
     ]
    },
    "failures": {},
@@ -59087,7 +63893,10 @@
     "select_Gs": 2.1061508329585195,
     "select_H": 122.10181804106105,
     "ooka": 10.952523834072053,
-    "scm": 3.95630245807115
+    "scm": 3.95630245807115,
+    "cossac": 0.3674914169823751,
+    "samba": 0.30566091695800424,
+    "covsamba": 0.23633495799731463
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -59501,7 +64310,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 13,
    "ooka_mean_posterior_trace": 0.005018972607512305,
-   "scm_fits": 13
+   "scm_fits": 13,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -59529,6 +64364,15 @@
     ],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -59540,7 +64384,10 @@
     "select_Gs": 5.650042332941666,
     "select_H": 53.78442479099613,
     "ooka": 3.9350588330999017,
-    "scm": 2.8309809169732034
+    "scm": 2.8309809169732034,
+    "cossac": 0.20246416598092765,
+    "samba": 0.19921291701029986,
+    "covsamba": 0.20386604202212766
    },
    "augmentation_G": [
     {
@@ -59960,7 +64807,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.004767315583692792,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -59987,6 +64860,15 @@
     ],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -59998,7 +64880,10 @@
     "select_Gs": 1.9693241249769926,
     "select_H": 40.37456724990625,
     "ooka": 8.462018374935724,
-    "scm": 3.423186457948759
+    "scm": 3.423186457948759,
+    "cossac": 0.4309314580168575,
+    "samba": 0.2071572080021724,
+    "covsamba": 0.18913691700436175
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -60406,7 +65291,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005594478143426147,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 4,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -60433,6 +65344,15 @@
     ],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -60444,7 +65364,10 @@
     "select_Gs": 6.387693125056103,
     "select_H": 50.52968154102564,
     "ooka": 2.271580999949947,
-    "scm": 2.108964457991533
+    "scm": 2.108964457991533,
+    "cossac": 0.34668366704136133,
+    "samba": 0.27656008303165436,
+    "covsamba": 0.24122199998237193
    },
    "augmentation_G": [
     {
@@ -60864,7 +65787,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.0057147065059373415,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -60892,6 +65841,15 @@
     "score_screen": [
      "CL_i~BSA",
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -60903,7 +65861,10 @@
     "select_Gs": 4.970158583018929,
     "select_H": 104.49554562498815,
     "ooka": 4.331048332969658,
-    "scm": 1.4744999590329826
+    "scm": 1.4744999590329826,
+    "cossac": 0.18040320900036022,
+    "samba": 0.21854179201181978,
+    "covsamba": 0.2361370000289753
    },
    "augmentation_G": [
     {
@@ -61330,7 +66291,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.00530309274804642,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -61349,6 +66336,15 @@
     "scm": [],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -61360,7 +66356,10 @@
     "select_Gs": 5.5156677920604125,
     "select_H": 27.223124415962957,
     "ooka": 2.6361712910002097,
-    "scm": 1.4220885840477422
+    "scm": 1.4220885840477422,
+    "cossac": 0.24435158295091242,
+    "samba": 0.1999775420408696,
+    "covsamba": 0.1890067079802975
    },
    "augmentation_G": [
     {
@@ -61780,7 +66779,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.0049459814944337955,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -61807,6 +66832,15 @@
     ],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -61818,7 +66852,10 @@
     "select_Gs": 1.995891207945533,
     "select_H": 46.536247042007744,
     "ooka": 2.011858290992677,
-    "scm": 1.5498401249060407
+    "scm": 1.5498401249060407,
+    "cossac": 0.18580129195470363,
+    "samba": 0.21377779101021588,
+    "covsamba": 0.207407875044737
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -62226,7 +67263,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005765453456921728,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -62254,6 +67317,15 @@
     ],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -62265,7 +67337,10 @@
     "select_Gs": 4.6295425000134856,
     "select_H": 62.73772508301772,
     "ooka": 2.5899956669891253,
-    "scm": 1.7522529170382768
+    "scm": 1.7522529170382768,
+    "cossac": 0.2225822500186041,
+    "samba": 0.18063579202862456,
+    "covsamba": 0.21410579100484028
    },
    "augmentation_G": [
     {
@@ -62686,7 +67761,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.004923006617590192,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -62713,6 +67814,15 @@
     ],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -62724,7 +67834,10 @@
     "select_Gs": 1.757960791932419,
     "select_H": 39.605713333934546,
     "ooka": 3.392161374911666,
-    "scm": 1.8989810830680653
+    "scm": 1.8989810830680653,
+    "cossac": 0.36267916596261784,
+    "samba": 0.19476524996571243,
+    "covsamba": 0.15827549999812618
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -63134,7 +68247,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.005311343274933915,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -63157,6 +68296,15 @@
     ],
     "score_screen": [
      "CL_i~SEX"
+    ],
+    "cossac": [
+     "CL_i~SEX"
+    ],
+    "samba": [
+     "CL_i~SEX"
+    ],
+    "covsamba": [
+     "CL_i~SEX"
     ]
    },
    "failures": {},
@@ -63168,7 +68316,10 @@
     "select_Gs": 1.7866844999371096,
     "select_H": 34.9756624159636,
     "ooka": 1.9138640420278534,
-    "scm": 1.3765643329825252
+    "scm": 1.3765643329825252,
+    "cossac": 0.16746925003826618,
+    "samba": 0.1448412910103798,
+    "covsamba": 0.15960812504636124
    },
    "augmentation_G": [],
    "reference_G_exits": 0,
@@ -63576,7 +68727,33 @@
    "reference_H_qualified": true,
    "ooka_fits": 10,
    "ooka_mean_posterior_trace": 0.0055357819001816445,
-   "scm_fits": 10
+   "scm_fits": 10,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 2,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   },
   {
    "scenario": "sex",
@@ -63614,6 +68791,21 @@
      "CL_i~SEX",
      "CL_i~WT",
      "V_i~WT"
+    ],
+    "cossac": [
+     "CL_i~AGE",
+     "CL_i~SEX",
+     "CL_i~WT"
+    ],
+    "samba": [
+     "CL_i~AGE",
+     "CL_i~SEX",
+     "CL_i~WT"
+    ],
+    "covsamba": [
+     "CL_i~AGE",
+     "CL_i~SEX",
+     "CL_i~WT"
     ]
    },
    "failures": {},
@@ -63625,7 +68817,10 @@
     "select_Gs": 5.200728790950961,
     "select_H": 106.28263983305078,
     "ooka": 4.424529790994711,
-    "scm": 2.1818370840046555
+    "scm": 2.1818370840046555,
+    "cossac": 0.5516225000028498,
+    "samba": 0.18886458402266726,
+    "covsamba": 0.22011462500086054
    },
    "augmentation_G": [
     {
@@ -64053,9 +69248,47 @@
    "reference_H_qualified": true,
    "ooka_fits": 16,
    "ooka_mean_posterior_trace": 0.00470220104907534,
-   "scm_fits": 16
+   "scm_fits": 16,
+   "conventional": {
+    "cossac": {
+     "objective": "LaplaceContinuous",
+     "fits": 6,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "samba": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    },
+    "covsamba": {
+     "objective": "LaplaceContinuous",
+     "fits": 3,
+     "failed_fits": 0,
+     "failed_proposals": 0
+    }
+   },
+   "ran_here": [
+    "cossac",
+    "covsamba",
+    "samba"
+   ],
+   "base_objective_checked": true
   }
  ],
- "head": "5a54630991ae2d92a9f0aa11f155f4967af1c769",
+ "reused_from": {
+  "report": "validation/postre/reports/study.json",
+  "provenance": {
+   "head": "5a54630991ae2d92a9f0aa11f155f4967af1c769",
+   "working_tree_dirty": false
+  },
+  "ran_here": [
+   "cossac",
+   "covsamba",
+   "samba"
+  ]
+ },
+ "head": "34c752b74ff9aa2350907745f016bed09a6e6d3a",
  "working_tree_dirty": false
 }

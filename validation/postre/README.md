@@ -55,6 +55,9 @@ rounds of 64 keyed Sobol' points where the reference's subject locations left su
 | `null` | EBE regression | 20 | 0 |  | 0.000 | 1.000 |
 | `null` | Ooka et al. posterior summaries | 20 | 0 |  | 0.000 | 1.000 |
 | `null` | score screen (#85) | 20 | 0 |  | 0.000 | 1.000 |
+| `null` | COSSAC, Laplace refits (#365) | 20 | 0 |  | 0.000 | 1.000 |
+| `null` | SAMBA, Laplace refits (#365) | 20 | 0 |  | 0.020 | 0.950 |
+| `null` | covSAMBA, Laplace refits (#365) | 20 | 0 |  | 0.020 | 0.950 |
 | `null_sparse` | PostRe, arm G (Gaussian MAP) | 20 | 1 |  | 0.430 | 0.000 |
 | `null_sparse` | PostRe, arm G, chi-square-scaled tolerance | 20 | 1 |  | 0.020 | 0.850 |
 | `null_sparse` | PostRe, arm H (horseshoe) | 20 | 1 |  | 0.030 | 0.800 |
@@ -62,6 +65,9 @@ rounds of 64 keyed Sobol' points where the reference's subject locations left su
 | `null_sparse` | EBE regression | 20 | 0 |  | 0.050 | 0.800 |
 | `null_sparse` | Ooka et al. posterior summaries | 20 | 0 |  | 0.010 | 0.950 |
 | `null_sparse` | score screen (#85) | 20 | 0 |  | 0.050 | 0.750 |
+| `null_sparse` | COSSAC, Laplace refits (#365) | 20 | 1 |  | 0.050 | 0.700 |
+| `null_sparse` | SAMBA, Laplace refits (#365) | 20 | 1 |  | 0.070 | 0.650 |
+| `null_sparse` | covSAMBA, Laplace refits (#365) | 20 | 1 |  | 0.050 | 0.750 |
 | `sex` | PostRe, arm G (Gaussian MAP) | 20 | 0 | 1.000 | 0.412 | 0.000 |
 | `sex` | PostRe, arm G, chi-square-scaled tolerance | 20 | 0 | 0.900 | 0.013 | 0.850 |
 | `sex` | PostRe, arm H (horseshoe) | 20 | 0 | 0.900 | 0.037 | 0.750 |
@@ -69,6 +75,9 @@ rounds of 64 keyed Sobol' points where the reference's subject locations left su
 | `sex` | EBE regression | 20 | 0 | 1.000 | 0.037 | 0.900 |
 | `sex` | Ooka et al. posterior summaries | 20 | 0 | 0.950 | 0.013 | 0.900 |
 | `sex` | score screen (#85) | 20 | 0 | 1.000 | 0.087 | 0.800 |
+| `sex` | COSSAC, Laplace refits (#365) | 20 | 0 | 1.000 | 0.050 | 0.850 |
+| `sex` | SAMBA, Laplace refits (#365) | 20 | 0 | 1.000 | 0.037 | 0.900 |
+| `sex` | covSAMBA, Laplace refits (#365) | 20 | 0 | 1.000 | 0.037 | 0.900 |
 | `wt_power_025` | PostRe, arm G (Gaussian MAP) | 20 | 0 | 0.750 | 0.412 | 0.000 |
 | `wt_power_025` | PostRe, arm G, chi-square-scaled tolerance | 20 | 0 | 0.100 | 0.037 | 0.100 |
 | `wt_power_025` | PostRe, arm H (horseshoe) | 20 | 0 | 0.200 | 0.037 | 0.200 |
@@ -76,6 +85,9 @@ rounds of 64 keyed Sobol' points where the reference's subject locations left su
 | `wt_power_025` | EBE regression | 20 | 0 | 0.250 | 0.050 | 0.200 |
 | `wt_power_025` | Ooka et al. posterior summaries | 20 | 0 | 0.100 | 0.050 | 0.100 |
 | `wt_power_025` | score screen (#85) | 20 | 0 | 0.350 | 0.087 | 0.000 |
+| `wt_power_025` | COSSAC, Laplace refits (#365) | 20 | 0 | 0.200 | 0.050 | 0.200 |
+| `wt_power_025` | SAMBA, Laplace refits (#365) | 20 | 0 | 0.200 | 0.050 | 0.150 |
+| `wt_power_025` | covSAMBA, Laplace refits (#365) | 20 | 0 | 0.250 | 0.050 | 0.200 |
 | `wt_power_075` | PostRe, arm G (Gaussian MAP) | 20 | 0 | 1.000 | 0.362 | 0.000 |
 | `wt_power_075` | PostRe, arm G, chi-square-scaled tolerance | 20 | 0 | 1.000 | 0.000 | 1.000 |
 | `wt_power_075` | PostRe, arm H (horseshoe) | 20 | 0 | 0.950 | 0.025 | 0.900 |
@@ -83,6 +95,9 @@ rounds of 64 keyed Sobol' points where the reference's subject locations left su
 | `wt_power_075` | EBE regression | 20 | 0 | 0.750 | 0.087 | 0.700 |
 | `wt_power_075` | Ooka et al. posterior summaries | 20 | 0 | 0.700 | 0.075 | 0.700 |
 | `wt_power_075` | score screen (#85) | 20 | 0 | 1.000 | 0.275 | 0.000 |
+| `wt_power_075` | COSSAC, Laplace refits (#365) | 20 | 0 | 0.750 | 0.075 | 0.750 |
+| `wt_power_075` | SAMBA, Laplace refits (#365) | 20 | 0 | 0.750 | 0.087 | 0.700 |
+| `wt_power_075` | covSAMBA, Laplace refits (#365) | 20 | 0 | 0.750 | 0.087 | 0.750 |
 | `wt_power_075_sparse` | PostRe, arm G (Gaussian MAP) | 20 | 0 | 1.000 | 0.350 | 0.000 |
 | `wt_power_075_sparse` | PostRe, arm G, chi-square-scaled tolerance | 20 | 0 | 0.750 | 0.013 | 0.750 |
 | `wt_power_075_sparse` | PostRe, arm H (horseshoe) | 20 | 1 | 0.700 | 0.075 | 0.650 |
@@ -90,6 +105,9 @@ rounds of 64 keyed Sobol' points where the reference's subject locations left su
 | `wt_power_075_sparse` | EBE regression | 20 | 0 | 0.750 | 0.087 | 0.650 |
 | `wt_power_075_sparse` | Ooka et al. posterior summaries | 20 | 0 | 0.700 | 0.062 | 0.700 |
 | `wt_power_075_sparse` | score screen (#85) | 20 | 0 | 0.950 | 0.300 | 0.000 |
+| `wt_power_075_sparse` | COSSAC, Laplace refits (#365) | 20 | 0 | 0.750 | 0.075 | 0.700 |
+| `wt_power_075_sparse` | SAMBA, Laplace refits (#365) | 20 | 0 | 0.700 | 0.087 | 0.650 |
+| `wt_power_075_sparse` | covSAMBA, Laplace refits (#365) | 20 | 0 | 0.750 | 0.100 | 0.650 |
 | `wt_step` | PostRe, arm G (Gaussian MAP) | 20 | 0 | 0.900 | 0.463 | 0.000 |
 | `wt_step` | PostRe, arm G, chi-square-scaled tolerance | 20 | 0 | 0.650 | 0.025 | 0.650 |
 | `wt_step` | PostRe, arm H (horseshoe) | 20 | 0 | 0.700 | 0.050 | 0.700 |
@@ -97,6 +115,9 @@ rounds of 64 keyed Sobol' points where the reference's subject locations left su
 | `wt_step` | EBE regression | 20 | 0 | 0.750 | 0.037 | 0.700 |
 | `wt_step` | Ooka et al. posterior summaries | 20 | 0 | 0.550 | 0.025 | 0.550 |
 | `wt_step` | score screen (#85) | 20 | 0 | 0.850 | 0.275 | 0.100 |
+| `wt_step` | COSSAC, Laplace refits (#365) | 20 | 0 | 0.700 | 0.087 | 0.650 |
+| `wt_step` | SAMBA, Laplace refits (#365) | 20 | 0 | 0.750 | 0.037 | 0.700 |
+| `wt_step` | covSAMBA, Laplace refits (#365) | 20 | 0 | 0.750 | 0.037 | 0.700 |
 <!-- selection:end -->
 
 ## What the run shows
@@ -172,6 +193,9 @@ rounds of 64 keyed Sobol' points where the reference's subject locations left su
 | refits, arm G | 139 | 4.71 | 9.06 |
 | stepwise, direct fits | 139 | 1.64 | 3.96 |
 | Ooka et al. | 140 | 2.61 | 10.95 |
+| COSSAC, Laplace refits (#365) | 139 | 0.20 | 0.76 |
+| SAMBA, Laplace refits (#365) | 139 | 0.15 | 0.31 |
+| covSAMBA, Laplace refits (#365) | 139 | 0.15 | 0.32 |
 | stepwise fits per replicate | 139 | 10 | 16 |
 <!-- cost:end -->
 
@@ -180,9 +204,12 @@ rounds of 64 keyed Sobol' points where the reference's subject locations left su
 <!-- failures:start -->
 | scenario | replicate | stage | named failure |
 |---|---|---:|---:|
+| `null_sparse` | 17 | cossac | validation error: a covariate search starts from a converged fit |
+| `null_sparse` | 17 | covsamba | validation error: a covariate search starts from a converged fit |
 | `null_sparse` | 17 | postre_G | validation error: a bank needs a qualified base fit (docs/postre.md section 5): it did not converge; its uncertainty rep |
 | `null_sparse` | 17 | postre_Gs | read target/postre_evidence/full/null_sparse/r17/bank.json |
 | `null_sparse` | 17 | postre_H | read target/postre_evidence/full/null_sparse/r17/bank.json |
+| `null_sparse` | 17 | samba | validation error: a covariate search starts from a converged fit |
 | `wt_power_075_sparse` | 15 | postre_H | validation error: the surfaces' continuation outside support is not convex in the coefficients (numerical failure: matri |
 <!-- failures:end -->
 

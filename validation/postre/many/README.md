@@ -97,6 +97,15 @@ Each effect against the truth, by the truth's size class. A negative bias is shr
 | `rich` | stepwise, every structure refitted | none | 280 | +0.0004 | 0.0101 |  |  |
 | `rich` | stepwise, every structure refitted | small | 120 | -0.0262 | 0.0497 |  |  |
 | `rich` | stepwise, every structure refitted | large | 80 | -0.0092 | 0.0339 |  |  |
+| `rich` | COSSAC, Laplace refits | none | 280 | +0.0014 | 0.0151 |  |  |
+| `rich` | COSSAC, Laplace refits | small | 120 | -0.0184 | 0.0434 |  |  |
+| `rich` | COSSAC, Laplace refits | large | 80 | -0.0031 | 0.0308 |  |  |
+| `rich` | SAMBA, Laplace refits | none | 280 | +0.0010 | 0.0125 |  |  |
+| `rich` | SAMBA, Laplace refits | small | 120 | -0.0201 | 0.0449 |  |  |
+| `rich` | SAMBA, Laplace refits | large | 80 | -0.0062 | 0.0328 |  |  |
+| `rich` | covSAMBA, Laplace refits | none | 280 | +0.0015 | 0.0130 |  |  |
+| `rich` | covSAMBA, Laplace refits | small | 120 | -0.0192 | 0.0441 |  |  |
+| `rich` | covSAMBA, Laplace refits | large | 80 | -0.0053 | 0.0320 |  |  |
 | `sparse` | full model on the bank (FFEM) | none | 252 | -0.0005 | 0.0312 | 0.929 | 252 |
 | `sparse` | full model on the bank (FFEM) | small | 108 | +0.0029 | 0.0313 | 0.972 | 108 |
 | `sparse` | full model on the bank (FFEM) | large | 72 | -0.0032 | 0.0284 | 0.958 | 72 |
@@ -124,6 +133,15 @@ Each effect against the truth, by the truth's size class. A negative bias is shr
 | `sparse` | stepwise, every structure refitted | none | 252 | -0.0011 | 0.0138 |  |  |
 | `sparse` | stepwise, every structure refitted | small | 108 | -0.0182 | 0.0528 |  |  |
 | `sparse` | stepwise, every structure refitted | large | 72 | -0.0036 | 0.0295 |  |  |
+| `sparse` | COSSAC, Laplace refits | none | 252 | -0.0015 | 0.0163 |  |  |
+| `sparse` | COSSAC, Laplace refits | small | 108 | -0.0106 | 0.0464 |  |  |
+| `sparse` | COSSAC, Laplace refits | large | 72 | -0.0035 | 0.0279 |  |  |
+| `sparse` | SAMBA, Laplace refits | none | 252 | -0.0012 | 0.0132 |  |  |
+| `sparse` | SAMBA, Laplace refits | small | 108 | -0.0107 | 0.0453 |  |  |
+| `sparse` | SAMBA, Laplace refits | large | 72 | -0.0029 | 0.0273 |  |  |
+| `sparse` | covSAMBA, Laplace refits | none | 252 | -0.0015 | 0.0135 |  |  |
+| `sparse` | covSAMBA, Laplace refits | small | 108 | -0.0134 | 0.0476 |  |  |
+| `sparse` | covSAMBA, Laplace refits | large | 72 | -0.0038 | 0.0296 |  |  |
 | `missing` | full model on the bank (FFEM) | none | 280 | +0.0062 | 0.0315 | 0.939 | 280 |
 | `missing` | full model on the bank (FFEM) | small | 120 | +0.0036 | 0.0276 | 0.967 | 120 |
 | `missing` | full model on the bank (FFEM) | large | 80 | -0.0014 | 0.0310 | 0.950 | 80 |
@@ -145,6 +163,9 @@ Each effect against the truth, by the truth's size class. A negative bias is shr
 | `missing` | draw SAMBA-like | none | 280 | +0.0016 | 0.0127 |  |  |
 | `missing` | draw SAMBA-like | small | 120 | -0.0096 | 0.0455 |  |  |
 | `missing` | draw SAMBA-like | large | 80 | +0.0043 | 0.0304 |  |  |
+| `missing` | COSSAC, Laplace refits | none | 280 | +0.0004 | 0.0130 |  |  |
+| `missing` | COSSAC, Laplace refits | small | 120 | -0.0418 | 0.0588 |  |  |
+| `missing` | COSSAC, Laplace refits | large | 80 | -0.0472 | 0.1053 |  |  |
 <!-- effects:end -->
 
 The pairs each method selects:
@@ -162,6 +183,9 @@ The pairs each method selects:
 | `rich` | draw projpred (CV Gaussian) | 20 | 0 | 0.525 | 0.004 | 0.000 |
 | `rich` | draw projpred (CV Gaussian, best size) | 20 | 0 | 0.680 | 0.014 | 0.000 |
 | `rich` | stepwise, every structure refitted | 20 | 0 | 0.725 | 0.018 | 0.000 |
+| `rich` | COSSAC, Laplace refits | 20 | 0 | 0.800 | 0.061 | 0.100 |
+| `rich` | SAMBA, Laplace refits | 20 | 0 | 0.780 | 0.036 | 0.000 |
+| `rich` | covSAMBA, Laplace refits | 20 | 0 | 0.790 | 0.036 | 0.000 |
 | `sparse` | draw stepwise | 20 | 2 | 0.710 | 0.021 | 0.100 |
 | `sparse` | draw SCM+ | 20 | 2 | 0.710 | 0.021 | 0.100 |
 | `sparse` | draw COSSAC-like | 20 | 2 | 0.760 | 0.043 | 0.100 |
@@ -172,6 +196,9 @@ The pairs each method selects:
 | `sparse` | draw projpred (CV Gaussian) | 20 | 2 | 0.565 | 0.007 | 0.000 |
 | `sparse` | draw projpred (CV Gaussian, best size) | 20 | 2 | 0.680 | 0.025 | 0.100 |
 | `sparse` | stepwise, every structure refitted | 20 | 2 | 0.710 | 0.021 | 0.100 |
+| `sparse` | COSSAC, Laplace refits | 20 | 2 | 0.760 | 0.043 | 0.100 |
+| `sparse` | SAMBA, Laplace refits | 20 | 2 | 0.760 | 0.025 | 0.150 |
+| `sparse` | covSAMBA, Laplace refits | 20 | 2 | 0.745 | 0.021 | 0.150 |
 | `missing` | draw stepwise | 20 | 0 | 0.785 | 0.018 | 0.000 |
 | `missing` | draw SCM+ | 20 | 0 | 0.785 | 0.018 | 0.000 |
 | `missing` | draw COSSAC-like | 20 | 0 | 0.845 | 0.046 | 0.050 |
@@ -181,6 +208,7 @@ The pairs each method selects:
 | `missing` | draw AALASSO (one-SE) | 20 | 0 | 0.890 | 0.175 | 0.000 |
 | `missing` | draw projpred (CV Gaussian) | 20 | 0 | 0.665 | 0.057 | 0.000 |
 | `missing` | draw projpred (CV Gaussian, best size) | 20 | 0 | 0.815 | 0.118 | 0.000 |
+| `missing` | COSSAC, Laplace refits | 20 | 0 | 0.500 | 0.036 | 0.000 |
 <!-- selection:end -->
 
 What each conventional search (issue #365, `mantra search-covariates`: every structure fitted, every
@@ -189,8 +217,22 @@ subject's conditional distribution sampled at the fit) ran on, by its declared e
 <!-- conventional:start -->
 | scenario | method | objective | runs | samples per subject | sample sets (median) | failed fits | failed proposals | runs whose selected fit carries a note | standard error of the selected objective (median) |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
-|  | not run in this report |  | 0 |  |  |  |  |  |  |
+| `rich` | COSSAC, Laplace refits | `LaplaceContinuous` | 20 | 5 | 11 | 0 | 0 | 0 |  |
+| `rich` | SAMBA, Laplace refits | `LaplaceContinuous` | 20 | 1 | 2 | 0 | 0 | 0 |  |
+| `rich` | covSAMBA, Laplace refits | `LaplaceContinuous` | 20 | 5 | 2 | 0 | 0 | 0 |  |
+| `sparse` | COSSAC, Laplace refits | `LaplaceContinuous` | 18 | 10 | 10 | 0 | 0 | 0 |  |
+| `sparse` | SAMBA, Laplace refits | `LaplaceContinuous` | 18 | 1 | 2 | 0 | 0 | 0 |  |
+| `sparse` | covSAMBA, Laplace refits | `LaplaceContinuous` | 18 | 10 | 2 | 0 | 0 | 0 |  |
+| `missing` | COSSAC, Laplace refits | `LaplaceContinuous` | 20 | 5 | 7 | 534 | 0 | 0 |  |
+| `missing` | SAMBA, Laplace refits | `LaplaceContinuous` | 20 | 1 | 1 | 20 | 0 | 0 |  |
+| `missing` | covSAMBA, Laplace refits | `LaplaceContinuous` | 20 | 5 | 1 | 20 | 0 | 0 |  |
 <!-- conventional:end -->
+
+On `missing` the dictionary imputes a lacking value at its reference, but an exact fit reads the
+events, and a model cannot yet read a covariate a subject lacks (issue #187). Every structure with
+such a term fails by name and is counted: COSSAC's 534 failed fits are its candidates on those
+covariates, none of which it could accept, and SAMBA and covSAMBA failed in all 20 runs because the
+structure their regression chose held one. The draw-bank arms read the imputed columns and run.
 
 Seconds per replicate by method:
 
@@ -213,6 +255,9 @@ Seconds per replicate by method:
 | draw projpred (CV Gaussian) | 58 | 75.88 | 103.43 |  |
 | draw projpred (CV Gaussian, best size) | 58 | 75.88 | 103.43 |  |
 | stepwise, every structure refitted | 38 | 166.94 | 268.59 | 209 |
+| COSSAC, Laplace refits | 58 | 7.17 | 28.53 | 16 |
+| SAMBA, Laplace refits | 58 | 0.79 | 3.40 | 2 |
+| covSAMBA, Laplace refits | 58 | 0.77 | 1.99 | 2 |
 <!-- cost:end -->
 
 Each bank method beside its counterpart by model refits:
@@ -223,12 +268,18 @@ Each bank method beside its counterpart by model refits:
 | `rich` | full model on the bank (FFEM) | full model, refitted (FFEM) | 1.12 | 1.48 | 3.70 | 2.5 |
 | `rich` | FREM on the bank | FREM, refitted | 2.43 | 2.79 | 49.67 | 17.8 |
 | `rich` | draw stepwise | stepwise, every structure refitted | 55.66 | 56.02 | 175.79 | 3.1 |
+| `rich` | draw COSSAC-like | COSSAC, Laplace refits | 6.02 | 6.38 | 8.59 | 1.3 |
+| `rich` | draw SAMBA-like | SAMBA, Laplace refits | 1.20 | 1.57 | 0.97 | 0.6 |
 | `sparse` | full model on the bank (FFEM) | full model, refitted (FFEM) | 1.23 | 1.56 | 3.55 | 2.3 |
 | `sparse` | FREM on the bank | FREM, refitted | 2.56 | 2.89 | 48.14 | 16.6 |
 | `sparse` | draw stepwise | stepwise, every structure refitted | 40.92 | 41.24 | 163.94 | 4.0 |
+| `sparse` | draw COSSAC-like | COSSAC, Laplace refits | 4.54 | 4.87 | 7.17 | 1.5 |
+| `sparse` | draw SAMBA-like | SAMBA, Laplace refits | 0.92 | 1.25 | 0.89 | 0.7 |
 | `missing` | full model on the bank (FFEM) | full model, refitted (FFEM) | 1.32 | 1.71 |  |  |
 | `missing` | FREM on the bank | FREM, refitted | 8.22 | 8.60 | 53.34 | 6.2 |
 | `missing` | draw stepwise | stepwise, every structure refitted | 61.19 | 61.57 |  |  |
+| `missing` | draw COSSAC-like | COSSAC, Laplace refits | 5.74 | 6.12 | 3.64 | 0.6 |
+| `missing` | draw SAMBA-like | SAMBA, Laplace refits | 0.96 | 1.35 | 0.10 | 0.1 |
 <!-- cost_ratio:end -->
 
 A method that fails stays in its denominator:
@@ -238,7 +289,40 @@ A method that fails stays in its denominator:
 |---|---|---|---:|---:|
 | `sparse` | bank | 0 | 1 | mantra postre bank: Error: validation error: a bank needs a qualified base fit (docs/postre.md section 5): its uncertainty report is not qualified |
 | `sparse` | bank | 18 | 1 | mantra postre bank: Error: validation error: a bank needs a qualified base fit (docs/postre.md section 5): it did not converge; its conditional-Hessian audit na |
+| `missing` | covsamba | 0 | 1 | `CL_i~X05:linear + CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + CL_i~X11:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X09:linear + V |
 | `missing` | exact_stepwise | all | 20 | mantra postre stepwise: Error: validation error: covariate 'X09' is read by the model but declared with non-forbidden missingness; a model cannot yet branch on  |
+| `missing` | samba | 0 | 1 | `CL_i~X05:linear + CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X09:linear + V_i~X10:linear` has |
+| `missing` | covsamba | 1 | 1 | `CL_i~X07:linear + CL_i~X10:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear + V_i~X12:linear` has no fit: validation error: covariate |
+| `missing` | samba | 1, 17, 18 | 3 | `CL_i~X07:linear + CL_i~X10:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear + V_i~X12:linear` has no fit: validation error: covariate |
+| `missing` | covsamba | 2 | 1 | `CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear` has no fit: validati |
+| `missing` | samba | 2 | 1 | `CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear` has no fit: validati |
+| `missing` | covsamba | 3 | 1 | `CL_i~X07:linear + CL_i~X10:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear` has no fit: validation error: covariate 'X10' is read by |
+| `missing` | samba | 3 | 1 | `CL_i~X07:linear + CL_i~X10:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear` has no fit: validation error: covariate 'X10' is read by |
+| `missing` | covsamba | 4 | 1 | `CL_i~X05:linear + CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X04:linear + V_i~X07:linear + V_i~X08:linear + V |
+| `missing` | samba | 4 | 1 | `CL_i~X05:linear + CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X04:linear + V_i~X07:linear + V_i~X08:linear + V |
+| `missing` | covsamba | 5, 18 | 2 | `CL_i~X05:linear + CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear + V_i~X12:linear` has |
+| `missing` | samba | 5 | 1 | `CL_i~X05:linear + CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear + V_i~X12:linear` has |
+| `missing` | covsamba | 6 | 1 | `CL_i~X07:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear + V_i~X12:linear` has no fit: validatio |
+| `missing` | samba | 6, 16 | 2 | `CL_i~X07:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear + V_i~X12:linear` has no fit: validatio |
+| `missing` | covsamba | 7 | 1 | `CL_i~X07:linear + CL_i~X10:linear + V_i~X01:linear + V_i~X05:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear + V_i~X11:linear` has no fit: validation |
+| `missing` | samba | 7 | 1 | `CL_i~X07:linear + CL_i~X10:linear + V_i~X01:linear + V_i~X05:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear + V_i~X11:linear` has no fit: validation |
+| `missing` | covsamba | 8, 19 | 2 | `CL_i~X05:linear + CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear + V |
+| `missing` | samba | 8 | 1 | `CL_i~X05:linear + CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear + V |
+| `missing` | covsamba | 9 | 1 | `CL_i~X07:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear` has no fit: validation error: covariat |
+| `missing` | samba | 9 | 1 | `CL_i~X07:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear` has no fit: validation error: covariat |
+| `missing` | covsamba | 10 | 1 | `CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X12:linear` has no fit: validation error: covariat |
+| `missing` | samba | 10 | 1 | `CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X12:linear` has no fit: validation error: covariat |
+| `missing` | covsamba | 11 | 1 | `CL_i~X05:linear + CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X03:linear + V_i~X07:linear + V_i~X08:linear + V |
+| `missing` | samba | 11 | 1 | `CL_i~X05:linear + CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X03:linear + V_i~X07:linear + V_i~X08:linear + V |
+| `missing` | covsamba | 12 | 1 | `CL_i~X03:linear + CL_i~X07:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear + V_i~X12:linear` has |
+| `missing` | samba | 12 | 1 | `CL_i~X03:linear + CL_i~X05:linear + CL_i~X07:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear + V |
+| `missing` | covsamba | 13, 14 | 2 | `CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear + V_i~X12:linear` has |
+| `missing` | samba | 13, 14 | 2 | `CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear + V_i~X12:linear` has |
+| `missing` | covsamba | 15 | 1 | ear + CL_i~X07:linear + CL_i~X08:linear + CL_i~X09:linear + CL_i~X10:linear + CL_i~X11:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linea |
+| `missing` | samba | 15 | 1 | ear + CL_i~X07:linear + CL_i~X08:linear + CL_i~X09:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linea |
+| `missing` | covsamba | 16 | 1 | `CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X12:linear` has no fit: validati |
+| `missing` | covsamba | 17 | 1 | `CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X10:linear + V_i~X12:linear` has no fit: validatio |
+| `missing` | samba | 19 | 1 | `CL_i~X05:linear + CL_i~X07:linear + CL_i~X08:linear + CL_i~X10:linear + CL_i~X12:linear + V_i~X01:linear + V_i~X07:linear + V_i~X08:linear + V_i~X09:linear + V |
 <!-- failures:end -->
 
 <!-- figures:start -->

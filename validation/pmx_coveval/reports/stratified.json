@@ -13,6 +13,18 @@
    "working_tree_dirty": false
   }
  },
+ "reused_from": {
+  "report": "validation/pmx_coveval/reports/stratified.json",
+  "provenance": {
+   "head": "a15340d8cbede80e59beb0d1ec6416de2fe2efc4",
+   "working_tree_dirty": false
+  },
+  "ran_here": [
+   "cossac",
+   "samba",
+   "covsamba"
+  ]
+ },
  "withdrawn_columns": [
   "TPR_pair",
   "TNR_pair",
@@ -89,6 +101,22 @@
     ],
     "scm": [
      "CL_i~CLCR"
+    ],
+    "cossac": [
+     "CL_i~CLCR",
+     "KA_i~WHITE",
+     "V_i~ALT",
+     "V_i~HISP"
+    ],
+    "samba": [
+     "CL_i~CLCR",
+     "V_i~ALT",
+     "V_i~ASIAN"
+    ],
+    "covsamba": [
+     "CL_i~CLCR",
+     "V_i~ALT",
+     "V_i~ASIAN"
     ]
    },
    "failures": {},
@@ -110,7 +138,12 @@
     "ebe_regression": 0.007848000037483871,
     "score_screen": 34.43467179196887,
     "scm": 497.94389583403245,
-    "total": 372.7950355829671
+    "bind_this_run": 0.03967099997680634,
+    "base_fit_this_run": 1.1682010000222363,
+    "cossac": 33.99193675001152,
+    "samba": 1.9834479999844916,
+    "covsamba": 2.072062666004058,
+    "total": 43.70890787499957
    },
    "base_fit": {
     "objective": -1891.0207011538769,
@@ -2513,106 +2546,6 @@
    ],
    "scm_fits": 212,
    "scm_reused": true,
-   "metrics": {
-    "draw_stepwise": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_lasso": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_aalasso": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.8679245283018868,
-     "fpr_pair": 0.1320754716981132,
-     "ppv_pair": 0.125,
-     "correct_model": false
-    },
-    "draw_aalasso_one_se": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_scm_plus": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_cossac_like": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9622641509433962,
-     "fpr_pair": 0.03773584905660377,
-     "ppv_pair": 0.3333333333333333,
-     "correct_model": false
-    },
-    "draw_samba_like": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9622641509433962,
-     "fpr_pair": 0.03773584905660377,
-     "ppv_pair": 0.3333333333333333,
-     "correct_model": false
-    },
-    "draw_projpred_gs": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": false
-    },
-    "draw_projpred_gs_best": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_projpred_cv": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": false
-    },
-    "draw_projpred_cv_best": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "ebe_regression": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9622641509433962,
-     "fpr_pair": 0.03773584905660377,
-     "ppv_pair": 0.3333333333333333,
-     "correct_model": false
-    },
-    "score_screen": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.8301886792452831,
-     "fpr_pair": 0.16981132075471697,
-     "ppv_pair": 0.1,
-     "correct_model": false
-    },
-    "scm": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    }
-   },
    "final_models": {
     "base": {
      "pairs": [],
@@ -2885,6 +2818,61 @@
      "concentration_rrmse": 81.8385036915211,
      "auc_ss_rmpe": 36.86397107585712,
      "auc_ss_rrmse": 51.653752812738354
+    },
+    "cossac": {
+     "pairs": [
+      "CL_i~CLCR",
+      "KA_i~WHITE",
+      "V_i~ALT",
+      "V_i~HISP"
+     ],
+     "seconds": 4.317601999966428,
+     "objective": -1909.5923685615085,
+     "converged": true,
+     "parameters": 13,
+     "bic": -3761.7398092216613,
+     "largest_rse_percent": 48.1263459888183,
+     "irse50": true,
+     "concentration_rmpe": 47.550830414758785,
+     "concentration_rrmse": 83.31142305380422,
+     "auc_ss_rmpe": 36.91163413721881,
+     "auc_ss_rrmse": 51.75154532698838
+    },
+    "samba": {
+     "pairs": [
+      "CL_i~CLCR",
+      "V_i~ALT",
+      "V_i~ASIAN"
+     ],
+     "seconds": 2.8873905829386786,
+     "objective": -1908.1048387437816,
+     "converged": true,
+     "parameters": 12,
+     "bic": -3763.183590194004,
+     "largest_rse_percent": 44.66543478950663,
+     "irse50": true,
+     "concentration_rmpe": 47.47209351662776,
+     "concentration_rrmse": 81.73210403750744,
+     "auc_ss_rmpe": 36.91990576318659,
+     "auc_ss_rrmse": 51.79648084286761
+    },
+    "covsamba": {
+     "pairs": [
+      "CL_i~CLCR",
+      "V_i~ALT",
+      "V_i~ASIAN"
+     ],
+     "seconds": 2.8873905829386786,
+     "objective": -1908.1048387437816,
+     "converged": true,
+     "parameters": 12,
+     "bic": -3763.183590194004,
+     "largest_rse_percent": 44.66543478950663,
+     "irse50": true,
+     "concentration_rmpe": 47.47209351662776,
+     "concentration_rrmse": 81.73210403750744,
+     "auc_ss_rmpe": 36.91990576318659,
+     "auc_ss_rrmse": 51.79648084286761
     }
    },
    "withdrawn_upstream": {
@@ -2903,6 +2891,272 @@
      "correct_model": true,
      "iRSE50": false,
      "time": 62.851
+    }
+   },
+   "reused_methods": [
+    "draw_aalasso",
+    "draw_aalasso_one_se",
+    "draw_cossac_like",
+    "draw_lasso",
+    "draw_projpred_cv",
+    "draw_projpred_cv_best",
+    "draw_projpred_gs",
+    "draw_projpred_gs_best",
+    "draw_samba_like",
+    "draw_scm_plus",
+    "draw_stepwise",
+    "ebe_regression",
+    "scm",
+    "score_screen"
+   ],
+   "cossac_fits": {
+    "fits": 19,
+    "failed": 0
+   },
+   "cossac_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "a forward and a backward pass accepted nothing",
+    "sample_sets": 5,
+    "replicates": 7,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 2,
+      "phase": "forward",
+      "chosen": "CL_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 3,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 4,
+      "phase": "forward",
+      "chosen": "V_i~HISP:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 5,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 6,
+      "phase": "forward",
+      "chosen": "V_i~ALT:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 7,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 1
+     },
+     {
+      "iteration": 8,
+      "phase": "forward",
+      "chosen": "KA_i~WHITE:contrasts",
+      "fitted": 5
+     },
+     {
+      "iteration": 9,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 10,
+      "phase": "forward",
+      "chosen": null,
+      "fitted": 10
+     }
+    ]
+   },
+   "samba_fits": {
+    "fits": 2,
+    "failed": 0
+   },
+   "samba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 2,
+    "replicates": 1,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~CLCR:linear + V_i~ALT:linear + V_i~ASIAN:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "covsamba_fits": {
+    "fits": 2,
+    "failed": 0
+   },
+   "covsamba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 2,
+    "replicates": 7,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~CLCR:linear + V_i~ALT:linear + V_i~ASIAN:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_aalasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.8679245283018868,
+     "fpr_pair": 0.1320754716981132,
+     "ppv_pair": 0.125,
+     "correct_model": false
+    },
+    "draw_aalasso_one_se": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_scm_plus": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_cossac_like": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9622641509433962,
+     "fpr_pair": 0.03773584905660377,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "draw_samba_like": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9622641509433962,
+     "fpr_pair": 0.03773584905660377,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "draw_projpred_gs": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "draw_projpred_gs_best": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_projpred_cv": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "draw_projpred_cv_best": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9622641509433962,
+     "fpr_pair": 0.03773584905660377,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.8301886792452831,
+     "fpr_pair": 0.16981132075471697,
+     "ppv_pair": 0.1,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "cossac": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9433962264150944,
+     "fpr_pair": 0.05660377358490566,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "samba": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9622641509433962,
+     "fpr_pair": 0.03773584905660377,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "covsamba": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9622641509433962,
+     "fpr_pair": 0.03773584905660377,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
     }
    }
   },
@@ -2971,6 +3225,23 @@
     "scm": [
      "CL_i~BILIRUBIN",
      "CL_i~CLCR"
+    ],
+    "cossac": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "V_i~ALT",
+     "V_i~ASIAN"
+    ],
+    "samba": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "V_i~ALT",
+     "V_i~ASIAN"
+    ],
+    "covsamba": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "V_i~ALT"
     ]
    },
    "failures": {},
@@ -2992,7 +3263,12 @@
     "ebe_regression": 0.0074741250136867166,
     "score_screen": 34.964797833003104,
     "scm": 609.828520125011,
-    "total": 390.43810350005515
+    "bind_this_run": 0.037832166999578476,
+    "base_fit_this_run": 1.5681676660315134,
+    "cossac": 18.321213499992155,
+    "samba": 2.014313708001282,
+    "covsamba": 1.9981755000189878,
+    "total": 26.678461332980078
    },
    "base_fit": {
     "objective": -1749.7188167664938,
@@ -5453,106 +5729,6 @@
    ],
    "scm_fits": 264,
    "scm_reused": true,
-   "metrics": {
-    "draw_stepwise": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_lasso": {
-     "tpr_pair": 0.5,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": false
-    },
-    "draw_aalasso": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.8846153846153846,
-     "fpr_pair": 0.11538461538461539,
-     "ppv_pair": 0.25,
-     "correct_model": false
-    },
-    "draw_aalasso_one_se": {
-     "tpr_pair": 0.5,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": false
-    },
-    "draw_scm_plus": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_cossac_like": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_samba_like": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_projpred_gs": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": false
-    },
-    "draw_projpred_gs_best": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": false
-    },
-    "draw_projpred_cv": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": false
-    },
-    "draw_projpred_cv_best": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": false
-    },
-    "ebe_regression": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "score_screen": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9423076923076923,
-     "fpr_pair": 0.057692307692307696,
-     "ppv_pair": 0.4,
-     "correct_model": false
-    },
-    "scm": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    }
-   },
    "final_models": {
     "base": {
      "pairs": [],
@@ -5823,6 +5999,62 @@
      "concentration_rrmse": 77.08695696071702,
      "auc_ss_rmpe": 36.18745080651606,
      "auc_ss_rrmse": 51.33556792422187
+    },
+    "cossac": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR",
+      "V_i~ALT",
+      "V_i~ASIAN"
+     ],
+     "seconds": 2.6241294170031324,
+     "objective": -1764.740131371596,
+     "converged": true,
+     "parameters": 13,
+     "bic": -3472.035334841836,
+     "largest_rse_percent": 48.12921458974531,
+     "irse50": true,
+     "concentration_rmpe": 45.10837390195231,
+     "concentration_rrmse": 76.48669908479128,
+     "auc_ss_rmpe": 36.27424076643975,
+     "auc_ss_rrmse": 51.52052279620888
+    },
+    "samba": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR",
+      "V_i~ALT",
+      "V_i~ASIAN"
+     ],
+     "seconds": 2.6241294170031324,
+     "objective": -1764.740131371596,
+     "converged": true,
+     "parameters": 13,
+     "bic": -3472.035334841836,
+     "largest_rse_percent": 48.12921458974531,
+     "irse50": true,
+     "concentration_rmpe": 45.10837390195231,
+     "concentration_rrmse": 76.48669908479128,
+     "auc_ss_rmpe": 36.27424076643975,
+     "auc_ss_rrmse": 51.52052279620888
+    },
+    "covsamba": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR",
+      "V_i~ALT"
+     ],
+     "seconds": 2.6309656249941327,
+     "objective": -1762.3344048607355,
+     "converged": true,
+     "parameters": 12,
+     "bic": -3471.642722427912,
+     "largest_rse_percent": 47.80413314875935,
+     "irse50": true,
+     "concentration_rmpe": 45.20523594363489,
+     "concentration_rrmse": 77.13353232656051,
+     "auc_ss_rmpe": 36.2440390608808,
+     "auc_ss_rrmse": 51.43096895214118
     }
    },
    "withdrawn_upstream": {
@@ -5841,6 +6073,272 @@
      "correct_model": true,
      "iRSE50": false,
      "time": 62.848
+    }
+   },
+   "reused_methods": [
+    "draw_aalasso",
+    "draw_aalasso_one_se",
+    "draw_cossac_like",
+    "draw_lasso",
+    "draw_projpred_cv",
+    "draw_projpred_cv_best",
+    "draw_projpred_gs",
+    "draw_projpred_gs_best",
+    "draw_samba_like",
+    "draw_scm_plus",
+    "draw_stepwise",
+    "ebe_regression",
+    "scm",
+    "score_screen"
+   ],
+   "cossac_fits": {
+    "fits": 11,
+    "failed": 0
+   },
+   "cossac_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "a forward and a backward pass accepted nothing",
+    "sample_sets": 5,
+    "replicates": 7,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 2,
+      "phase": "forward",
+      "chosen": "V_i~ALT:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 3,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 4,
+      "phase": "forward",
+      "chosen": "CL_i~BILIRUBIN:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 5,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 6,
+      "phase": "forward",
+      "chosen": "CL_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 7,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 8,
+      "phase": "forward",
+      "chosen": "V_i~ASIAN:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 9,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 10,
+      "phase": "forward",
+      "chosen": null,
+      "fitted": 6
+     }
+    ]
+   },
+   "samba_fits": {
+    "fits": 2,
+    "failed": 0
+   },
+   "samba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 2,
+    "replicates": 1,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear + V_i~ALT:linear + V_i~ASIAN:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "covsamba_fits": {
+    "fits": 2,
+    "failed": 0
+   },
+   "covsamba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 2,
+    "replicates": 7,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear + V_i~ALT:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 0.5,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": false
+    },
+    "draw_aalasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.8846153846153846,
+     "fpr_pair": 0.11538461538461539,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "draw_aalasso_one_se": {
+     "tpr_pair": 0.5,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": false
+    },
+    "draw_scm_plus": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_cossac_like": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_samba_like": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_projpred_gs": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "draw_projpred_gs_best": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "draw_projpred_cv": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "draw_projpred_cv_best": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9423076923076923,
+     "fpr_pair": 0.057692307692307696,
+     "ppv_pair": 0.4,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "cossac": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "samba": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "covsamba": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9807692307692307,
+     "fpr_pair": 0.019230769230769232,
+     "ppv_pair": 0.6666666666666666,
+     "correct_model": false
     }
    }
   },
@@ -5901,6 +6399,26 @@
      "CL_i~BILIRUBIN",
      "CL_i~CLCR",
      "V_i~ALT"
+    ],
+    "cossac": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "V_i~ALT",
+     "V_i~ASIAN"
+    ],
+    "samba": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "KA_i~ALBUMIN",
+     "KA_i~HEIGHT",
+     "V_i~ALT",
+     "V_i~ASIAN"
+    ],
+    "covsamba": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "V_i~ALT",
+     "V_i~ASIAN"
     ]
    },
    "failures": {},
@@ -5922,7 +6440,12 @@
     "ebe_regression": 0.007497458951547742,
     "score_screen": 34.17253562505357,
     "scm": 530.3550966250477,
-    "total": 424.65287954197265
+    "bind_this_run": 0.037219207966700196,
+    "base_fit_this_run": 1.0960159169626422,
+    "cossac": 24.831170583027415,
+    "samba": 7.553145125042647,
+    "covsamba": 1.9073658339912072,
+    "total": 38.72655374999158
    },
    "base_fit": {
     "objective": -1628.4695818454552,
@@ -8405,106 +8928,6 @@
    ],
    "scm_fits": 264,
    "scm_reused": true,
-   "metrics": {
-    "draw_stepwise": {
-     "tpr_pair": 0.6666666666666666,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": false
-    },
-    "draw_lasso": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 0.9803921568627451,
-     "fpr_pair": 0.0196078431372549,
-     "ppv_pair": 0.0,
-     "correct_model": false
-    },
-    "draw_aalasso": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": false
-    },
-    "draw_aalasso_one_se": {
-     "tpr_pair": 0.3333333333333333,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": false
-    },
-    "draw_scm_plus": {
-     "tpr_pair": 0.6666666666666666,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": false
-    },
-    "draw_cossac_like": {
-     "tpr_pair": 0.6666666666666666,
-     "tnr_pair": 0.9607843137254902,
-     "fpr_pair": 0.0392156862745098,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_samba_like": {
-     "tpr_pair": 0.6666666666666666,
-     "tnr_pair": 0.9607843137254902,
-     "fpr_pair": 0.0392156862745098,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_projpred_gs": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": false
-    },
-    "draw_projpred_gs_best": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": false
-    },
-    "draw_projpred_cv": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": false
-    },
-    "draw_projpred_cv_best": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": false
-    },
-    "ebe_regression": {
-     "tpr_pair": 0.6666666666666666,
-     "tnr_pair": 0.9607843137254902,
-     "fpr_pair": 0.0392156862745098,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "score_screen": {
-     "tpr_pair": 0.3333333333333333,
-     "tnr_pair": 0.9411764705882353,
-     "fpr_pair": 0.058823529411764705,
-     "ppv_pair": 0.25,
-     "correct_model": false
-    },
-    "scm": {
-     "tpr_pair": 0.6666666666666666,
-     "tnr_pair": 0.9803921568627451,
-     "fpr_pair": 0.0196078431372549,
-     "ppv_pair": 0.6666666666666666,
-     "correct_model": false
-    }
-   },
    "final_models": {
     "base": {
      "pairs": [],
@@ -8767,6 +9190,65 @@
      "concentration_rrmse": 75.81968713492112,
      "auc_ss_rmpe": 36.16117820706767,
      "auc_ss_rrmse": 51.67636603577891
+    },
+    "cossac": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR",
+      "V_i~ALT",
+      "V_i~ASIAN"
+     ],
+     "seconds": 2.4666525000939146,
+     "objective": -1640.1582750319787,
+     "converged": true,
+     "parameters": 13,
+     "bic": -3222.871622162602,
+     "largest_rse_percent": 48.79546257203607,
+     "irse50": true,
+     "concentration_rmpe": 43.334982002274515,
+     "concentration_rrmse": 75.14849698440068,
+     "auc_ss_rmpe": 36.176004686207925,
+     "auc_ss_rrmse": 51.76194448402622
+    },
+    "samba": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR",
+      "KA_i~ALBUMIN",
+      "KA_i~HEIGHT",
+      "V_i~ALT",
+      "V_i~ASIAN"
+     ],
+     "seconds": 3.184005042014178,
+     "objective": -1641.8284524634453,
+     "converged": true,
+     "parameters": 15,
+     "bic": -3217.3742958099415,
+     "largest_rse_percent": 71.17942520062894,
+     "irse50": false,
+     "concentration_rmpe": 43.349211890502794,
+     "concentration_rrmse": 75.38608465793756,
+     "auc_ss_rmpe": 36.16863935651352,
+     "auc_ss_rrmse": 51.75789280997495
+    },
+    "covsamba": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR",
+      "V_i~ALT",
+      "V_i~ASIAN"
+     ],
+     "seconds": 2.4666525000939146,
+     "objective": -1640.1582750319787,
+     "converged": true,
+     "parameters": 13,
+     "bic": -3222.871622162602,
+     "largest_rse_percent": 48.79546257203607,
+     "irse50": true,
+     "concentration_rmpe": 43.334982002274515,
+     "concentration_rrmse": 75.14849698440068,
+     "auc_ss_rmpe": 36.176004686207925,
+     "auc_ss_rrmse": 51.76194448402622
     }
    },
    "withdrawn_upstream": {
@@ -8785,6 +9267,290 @@
      "correct_model": false,
      "iRSE50": false,
      "time": 68.62
+    }
+   },
+   "reused_methods": [
+    "draw_aalasso",
+    "draw_aalasso_one_se",
+    "draw_cossac_like",
+    "draw_lasso",
+    "draw_projpred_cv",
+    "draw_projpred_cv_best",
+    "draw_projpred_gs",
+    "draw_projpred_gs_best",
+    "draw_samba_like",
+    "draw_scm_plus",
+    "draw_stepwise",
+    "ebe_regression",
+    "scm",
+    "score_screen"
+   ],
+   "cossac_fits": {
+    "fits": 15,
+    "failed": 0
+   },
+   "cossac_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "a forward and a backward pass accepted nothing",
+    "sample_sets": 5,
+    "replicates": 7,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 2,
+      "phase": "forward",
+      "chosen": "V_i~ALT:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 3,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 4,
+      "phase": "forward",
+      "chosen": "CL_i~BILIRUBIN:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 5,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 1
+     },
+     {
+      "iteration": 6,
+      "phase": "forward",
+      "chosen": "CL_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 7,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 8,
+      "phase": "forward",
+      "chosen": "V_i~ASIAN:contrasts",
+      "fitted": 2
+     },
+     {
+      "iteration": 9,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 10,
+      "phase": "forward",
+      "chosen": null,
+      "fitted": 9
+     }
+    ]
+   },
+   "samba_fits": {
+    "fits": 5,
+    "failed": 0
+   },
+   "samba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 5,
+    "replicates": 1,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "V_i~ALT:linear + V_i~ASIAN:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear + V_i~ALT:linear + V_i~ASIAN:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 3,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear + V_i~ALT:linear + V_i~ASIAN:contrasts + KA_i~HEIGHT:linear + KA_i~SCR:linear + KA_i~ALBUMIN:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 4,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear + V_i~ALT:linear + V_i~ASIAN:contrasts + KA_i~HEIGHT:linear + KA_i~ALBUMIN:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 5,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "covsamba_fits": {
+    "fits": 2,
+    "failed": 0
+   },
+   "covsamba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 2,
+    "replicates": 7,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear + V_i~ALT:linear + V_i~ASIAN:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 0.6666666666666666,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": false
+    },
+    "draw_lasso": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 0.9803921568627451,
+     "fpr_pair": 0.0196078431372549,
+     "ppv_pair": 0.0,
+     "correct_model": false
+    },
+    "draw_aalasso": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "draw_aalasso_one_se": {
+     "tpr_pair": 0.3333333333333333,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": false
+    },
+    "draw_scm_plus": {
+     "tpr_pair": 0.6666666666666666,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": false
+    },
+    "draw_cossac_like": {
+     "tpr_pair": 0.6666666666666666,
+     "tnr_pair": 0.9607843137254902,
+     "fpr_pair": 0.0392156862745098,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_samba_like": {
+     "tpr_pair": 0.6666666666666666,
+     "tnr_pair": 0.9607843137254902,
+     "fpr_pair": 0.0392156862745098,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_projpred_gs": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "draw_projpred_gs_best": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "draw_projpred_cv": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "draw_projpred_cv_best": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 0.6666666666666666,
+     "tnr_pair": 0.9607843137254902,
+     "fpr_pair": 0.0392156862745098,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 0.3333333333333333,
+     "tnr_pair": 0.9411764705882353,
+     "fpr_pair": 0.058823529411764705,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 0.6666666666666666,
+     "tnr_pair": 0.9803921568627451,
+     "fpr_pair": 0.0196078431372549,
+     "ppv_pair": 0.6666666666666666,
+     "correct_model": false
+    },
+    "cossac": {
+     "tpr_pair": 0.6666666666666666,
+     "tnr_pair": 0.9607843137254902,
+     "fpr_pair": 0.0392156862745098,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "samba": {
+     "tpr_pair": 0.6666666666666666,
+     "tnr_pair": 0.9215686274509803,
+     "fpr_pair": 0.0784313725490196,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "covsamba": {
+     "tpr_pair": 0.6666666666666666,
+     "tnr_pair": 0.9607843137254902,
+     "fpr_pair": 0.0392156862745098,
+     "ppv_pair": 0.5,
+     "correct_model": false
     }
    }
   },
@@ -8824,7 +9590,13 @@
      "CL_i~WHITE",
      "V_i~HISP"
     ],
-    "scm": []
+    "scm": [],
+    "cossac": [
+     "CL_i~BILIRUBIN",
+     "V_i~HISP"
+    ],
+    "samba": [],
+    "covsamba": []
    },
    "failures": {},
    "seconds": {
@@ -8845,7 +9617,12 @@
     "ebe_regression": 0.016963250003755093,
     "score_screen": 298.5647750410717,
     "scm": 3679.9560833330033,
-    "total": 3037.1145559169818
+    "bind_this_run": 0.2103319579618983,
+    "base_fit_this_run": 9.512007417040877,
+    "cossac": 91.44807754200883,
+    "samba": 1.6730741250212304,
+    "covsamba": 1.7207141250255518,
+    "total": 104.67167141701793
    },
    "base_fit": {
     "objective": -3229.907867999426,
@@ -12207,106 +12984,6 @@
    ],
    "scm_fits": 266,
    "scm_reused": true,
-   "metrics": {
-    "draw_stepwise": {
-     "tpr_pair": null,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": true
-    },
-    "draw_lasso": {
-     "tpr_pair": null,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": true
-    },
-    "draw_aalasso": {
-     "tpr_pair": null,
-     "tnr_pair": 0.9259259259259259,
-     "fpr_pair": 0.07407407407407407,
-     "ppv_pair": 0.0,
-     "correct_model": false
-    },
-    "draw_aalasso_one_se": {
-     "tpr_pair": null,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": true
-    },
-    "draw_scm_plus": {
-     "tpr_pair": null,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": true
-    },
-    "draw_cossac_like": {
-     "tpr_pair": null,
-     "tnr_pair": 0.9629629629629629,
-     "fpr_pair": 0.037037037037037035,
-     "ppv_pair": 0.0,
-     "correct_model": false
-    },
-    "draw_samba_like": {
-     "tpr_pair": null,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": true
-    },
-    "draw_projpred_gs": {
-     "tpr_pair": null,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": true
-    },
-    "draw_projpred_gs_best": {
-     "tpr_pair": null,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": true
-    },
-    "draw_projpred_cv": {
-     "tpr_pair": null,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": true
-    },
-    "draw_projpred_cv_best": {
-     "tpr_pair": null,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": true
-    },
-    "ebe_regression": {
-     "tpr_pair": null,
-     "tnr_pair": 0.9444444444444444,
-     "fpr_pair": 0.05555555555555555,
-     "ppv_pair": 0.0,
-     "correct_model": false
-    },
-    "score_screen": {
-     "tpr_pair": null,
-     "tnr_pair": 0.9259259259259259,
-     "fpr_pair": 0.07407407407407407,
-     "ppv_pair": 0.0,
-     "correct_model": false
-    },
-    "scm": {
-     "tpr_pair": null,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": true
-    }
-   },
    "final_models": {
     "base": {
      "pairs": [],
@@ -12548,6 +13225,51 @@
      "concentration_rrmse": 70.31918067652482,
      "auc_ss_rmpe": 37.11602020181437,
      "auc_ss_rrmse": 49.98119406192922
+    },
+    "cossac": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "V_i~HISP"
+     ],
+     "seconds": 10.867879042052664,
+     "objective": -3235.108483881924,
+     "converged": true,
+     "parameters": 11,
+     "bic": -6399.192501552554,
+     "largest_rse_percent": 43.712679653001494,
+     "irse50": true,
+     "concentration_rmpe": 42.09054788300301,
+     "concentration_rrmse": 69.00791999753433,
+     "auc_ss_rmpe": 36.94471220610636,
+     "auc_ss_rrmse": 49.690780549576246
+    },
+    "samba": {
+     "pairs": [],
+     "seconds": 9.165233957930468,
+     "objective": -3229.907867999426,
+     "converged": true,
+     "parameters": 9,
+     "bic": -6401.704809098703,
+     "largest_rse_percent": 38.2509249266155,
+     "irse50": true,
+     "concentration_rmpe": 42.655633478463336,
+     "concentration_rrmse": 70.31918067652482,
+     "auc_ss_rmpe": 37.11602020181437,
+     "auc_ss_rrmse": 49.98119406192922
+    },
+    "covsamba": {
+     "pairs": [],
+     "seconds": 9.165233957930468,
+     "objective": -3229.907867999426,
+     "converged": true,
+     "parameters": 9,
+     "bic": -6401.704809098703,
+     "largest_rse_percent": 38.2509249266155,
+     "irse50": true,
+     "concentration_rmpe": 42.655633478463336,
+     "concentration_rrmse": 70.31918067652482,
+     "auc_ss_rmpe": 37.11602020181437,
+     "auc_ss_rrmse": 49.98119406192922
     }
    },
    "withdrawn_upstream": {
@@ -12566,6 +13288,236 @@
      "correct_model": true,
      "iRSE50": false,
      "time": 1134.665
+    }
+   },
+   "reused_methods": [
+    "draw_aalasso",
+    "draw_aalasso_one_se",
+    "draw_cossac_like",
+    "draw_lasso",
+    "draw_projpred_cv",
+    "draw_projpred_cv_best",
+    "draw_projpred_gs",
+    "draw_projpred_gs_best",
+    "draw_samba_like",
+    "draw_scm_plus",
+    "draw_stepwise",
+    "ebe_regression",
+    "scm",
+    "score_screen"
+   ],
+   "cossac_fits": {
+    "fits": 13,
+    "failed": 0
+   },
+   "cossac_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "a forward and a backward pass accepted nothing",
+    "sample_sets": 3,
+    "replicates": 2,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 2,
+      "phase": "forward",
+      "chosen": "CL_i~BILIRUBIN:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 3,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 1
+     },
+     {
+      "iteration": 4,
+      "phase": "forward",
+      "chosen": "V_i~HISP:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 5,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 6,
+      "phase": "forward",
+      "chosen": null,
+      "fitted": 10
+     }
+    ]
+   },
+   "samba_fits": {
+    "fits": 1,
+    "failed": 0
+   },
+   "samba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 1,
+    "replicates": 1,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "covsamba_fits": {
+    "fits": 1,
+    "failed": 0
+   },
+   "covsamba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 1,
+    "replicates": 2,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": null,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": null,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": true
+    },
+    "draw_aalasso": {
+     "tpr_pair": null,
+     "tnr_pair": 0.9259259259259259,
+     "fpr_pair": 0.07407407407407407,
+     "ppv_pair": 0.0,
+     "correct_model": false
+    },
+    "draw_aalasso_one_se": {
+     "tpr_pair": null,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": true
+    },
+    "draw_scm_plus": {
+     "tpr_pair": null,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": true
+    },
+    "draw_cossac_like": {
+     "tpr_pair": null,
+     "tnr_pair": 0.9629629629629629,
+     "fpr_pair": 0.037037037037037035,
+     "ppv_pair": 0.0,
+     "correct_model": false
+    },
+    "draw_samba_like": {
+     "tpr_pair": null,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": true
+    },
+    "draw_projpred_gs": {
+     "tpr_pair": null,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": true
+    },
+    "draw_projpred_gs_best": {
+     "tpr_pair": null,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": true
+    },
+    "draw_projpred_cv": {
+     "tpr_pair": null,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": true
+    },
+    "draw_projpred_cv_best": {
+     "tpr_pair": null,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": true
+    },
+    "ebe_regression": {
+     "tpr_pair": null,
+     "tnr_pair": 0.9444444444444444,
+     "fpr_pair": 0.05555555555555555,
+     "ppv_pair": 0.0,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": null,
+     "tnr_pair": 0.9259259259259259,
+     "fpr_pair": 0.07407407407407407,
+     "ppv_pair": 0.0,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": null,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": true
+    },
+    "cossac": {
+     "tpr_pair": null,
+     "tnr_pair": 0.9629629629629629,
+     "fpr_pair": 0.037037037037037035,
+     "ppv_pair": 0.0,
+     "correct_model": false
+    },
+    "samba": {
+     "tpr_pair": null,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": true
+    },
+    "covsamba": {
+     "tpr_pair": null,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": true
     }
    }
   },
@@ -12664,6 +13616,21 @@
     "scm": [
      "CL_i~BILIRUBIN",
      "CL_i~CLCR"
+    ],
+    "cossac": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "V_i~HISP"
+    ],
+    "samba": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "KA_i~ASIAN",
+     "V_i~HISP"
+    ],
+    "covsamba": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
     ]
    },
    "failures": {},
@@ -12685,7 +13652,12 @@
     "ebe_regression": 0.020564291975460947,
     "score_screen": 306.2176812919788,
     "scm": 5483.762798334006,
-    "total": 2837.776846374967
+    "bind_this_run": 0.21431620902149007,
+    "base_fit_this_run": 8.056544625025708,
+    "cossac": 165.28113220800878,
+    "samba": 65.58182995801326,
+    "covsamba": 11.463539375050459,
+    "total": 270.92292220902164
    },
    "base_fit": {
     "objective": -3516.6323695670258,
@@ -16352,106 +17324,6 @@
    ],
    "scm_fits": 316,
    "scm_reused": true,
-   "metrics": {
-    "draw_stepwise": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_lasso": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_aalasso": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9807692307692307,
-     "fpr_pair": 0.019230769230769232,
-     "ppv_pair": 0.6666666666666666,
-     "correct_model": false
-    },
-    "draw_aalasso_one_se": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9807692307692307,
-     "fpr_pair": 0.019230769230769232,
-     "ppv_pair": 0.6666666666666666,
-     "correct_model": false
-    },
-    "draw_scm_plus": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_cossac_like": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9807692307692307,
-     "fpr_pair": 0.019230769230769232,
-     "ppv_pair": 0.6666666666666666,
-     "correct_model": false
-    },
-    "draw_samba_like": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_projpred_gs": {
-     "tpr_pair": 0.5,
-     "tnr_pair": 0.9423076923076923,
-     "fpr_pair": 0.057692307692307696,
-     "ppv_pair": 0.25,
-     "correct_model": false
-    },
-    "draw_projpred_gs_best": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.7884615384615384,
-     "fpr_pair": 0.21153846153846154,
-     "ppv_pair": 0.15384615384615385,
-     "correct_model": false
-    },
-    "draw_projpred_cv": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_projpred_cv_best": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9038461538461539,
-     "fpr_pair": 0.09615384615384616,
-     "ppv_pair": 0.2857142857142857,
-     "correct_model": false
-    },
-    "ebe_regression": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "score_screen": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.8846153846153846,
-     "fpr_pair": 0.11538461538461539,
-     "ppv_pair": 0.25,
-     "correct_model": false
-    },
-    "scm": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    }
-   },
    "final_models": {
     "base": {
      "pairs": [],
@@ -16752,6 +17624,60 @@
      "concentration_rrmse": 72.5555362187042,
      "auc_ss_rmpe": 36.901903135670736,
      "auc_ss_rrmse": 49.58247681130909
+    },
+    "cossac": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR",
+      "V_i~HISP"
+     ],
+     "seconds": 14.759598165983334,
+     "objective": -3552.60785393694,
+     "converged": true,
+     "parameters": 12,
+     "bic": -7027.734472007014,
+     "largest_rse_percent": 43.62022117898508,
+     "irse50": true,
+     "concentration_rmpe": 43.71744988865115,
+     "concentration_rrmse": 72.74317933386114,
+     "auc_ss_rmpe": 36.92086496447513,
+     "auc_ss_rrmse": 49.61753879011197
+    },
+    "samba": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR",
+      "KA_i~ASIAN",
+      "V_i~HISP"
+     ],
+     "seconds": 19.916855667019263,
+     "objective": -3553.435860607491,
+     "converged": true,
+     "parameters": 13,
+     "bic": -7022.933715692544,
+     "largest_rse_percent": 83.32965764558807,
+     "irse50": false,
+     "concentration_rmpe": 43.72299640435113,
+     "concentration_rrmse": 72.7447578094639,
+     "auc_ss_rmpe": 36.91993710789838,
+     "auc_ss_rrmse": 49.61658307010477
+    },
+    "covsamba": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR"
+     ],
+     "seconds": 12.599833959015086,
+     "objective": -3550.069398871634,
+     "converged": true,
+     "parameters": 11,
+     "bic": -7029.114331531974,
+     "largest_rse_percent": 36.75007003020667,
+     "irse50": true,
+     "concentration_rmpe": 43.88900646368506,
+     "concentration_rrmse": 72.5555362187042,
+     "auc_ss_rmpe": 36.901903135670736,
+     "auc_ss_rrmse": 49.58247681130909
     }
    },
    "withdrawn_upstream": {
@@ -16770,6 +17696,302 @@
      "correct_model": true,
      "iRSE50": false,
      "time": 732.457
+    }
+   },
+   "reused_methods": [
+    "draw_aalasso",
+    "draw_aalasso_one_se",
+    "draw_cossac_like",
+    "draw_lasso",
+    "draw_projpred_cv",
+    "draw_projpred_cv_best",
+    "draw_projpred_gs",
+    "draw_projpred_gs_best",
+    "draw_samba_like",
+    "draw_scm_plus",
+    "draw_stepwise",
+    "ebe_regression",
+    "scm",
+    "score_screen"
+   ],
+   "cossac_fits": {
+    "fits": 15,
+    "failed": 0
+   },
+   "cossac_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "a forward and a backward pass accepted nothing",
+    "sample_sets": 6,
+    "replicates": 2,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 2,
+      "phase": "forward",
+      "chosen": "CL_i~BILIRUBIN:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 3,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 4,
+      "phase": "forward",
+      "chosen": "CL_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 5,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 6,
+      "phase": "forward",
+      "chosen": "CL_i~WHITE:contrasts",
+      "fitted": 2
+     },
+     {
+      "iteration": 7,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 1
+     },
+     {
+      "iteration": 8,
+      "phase": "forward",
+      "chosen": "V_i~HISP:contrasts",
+      "fitted": 4
+     },
+     {
+      "iteration": 9,
+      "phase": "backward",
+      "chosen": "CL_i~WHITE:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 10,
+      "phase": "forward",
+      "chosen": null,
+      "fitted": 6
+     },
+     {
+      "iteration": 11,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "samba_fits": {
+    "fits": 6,
+    "failed": 0
+   },
+   "samba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 6,
+    "replicates": 1,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear + V_i~ALBUMIN:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 3,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear + V_i~ALBUMIN:linear + V_i~HISP:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 4,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear + V_i~ALBUMIN:linear + V_i~HISP:contrasts + KA_i~ASIAN:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 5,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear + V_i~HISP:contrasts + KA_i~ASIAN:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 6,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "covsamba_fits": {
+    "fits": 2,
+    "failed": 0
+   },
+   "covsamba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 2,
+    "replicates": 2,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_aalasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9807692307692307,
+     "fpr_pair": 0.019230769230769232,
+     "ppv_pair": 0.6666666666666666,
+     "correct_model": false
+    },
+    "draw_aalasso_one_se": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9807692307692307,
+     "fpr_pair": 0.019230769230769232,
+     "ppv_pair": 0.6666666666666666,
+     "correct_model": false
+    },
+    "draw_scm_plus": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_cossac_like": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9807692307692307,
+     "fpr_pair": 0.019230769230769232,
+     "ppv_pair": 0.6666666666666666,
+     "correct_model": false
+    },
+    "draw_samba_like": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_projpred_gs": {
+     "tpr_pair": 0.5,
+     "tnr_pair": 0.9423076923076923,
+     "fpr_pair": 0.057692307692307696,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "draw_projpred_gs_best": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.7884615384615384,
+     "fpr_pair": 0.21153846153846154,
+     "ppv_pair": 0.15384615384615385,
+     "correct_model": false
+    },
+    "draw_projpred_cv": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_projpred_cv_best": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9038461538461539,
+     "fpr_pair": 0.09615384615384616,
+     "ppv_pair": 0.2857142857142857,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.8846153846153846,
+     "fpr_pair": 0.11538461538461539,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "cossac": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9807692307692307,
+     "fpr_pair": 0.019230769230769232,
+     "ppv_pair": 0.6666666666666666,
+     "correct_model": false
+    },
+    "samba": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "covsamba": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
     }
    }
   },
@@ -16851,6 +18073,21 @@
     "scm": [
      "CL_i~BILIRUBIN",
      "CL_i~CLCR"
+    ],
+    "cossac": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ],
+    "samba": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "KA_i~ASIAN",
+     "V_i~FAT",
+     "V_i~HISP"
+    ],
+    "covsamba": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
     ]
    },
    "failures": {
@@ -16873,7 +18110,12 @@
     "draw_projpred_cv_best": 784.8679196248995,
     "ebe_regression": 0.021038708044216037,
     "scm": 402.71921958308667,
-    "total": 2885.6090144589543
+    "bind_this_run": 0.20474491699133068,
+    "base_fit_this_run": 1.0073545419727452,
+    "cossac": 15.147479291947093,
+    "samba": 6.543664833996445,
+    "covsamba": 1.63329866604181,
+    "total": 27.61498833296355
    },
    "base_fit": {
     "objective": -3384.909980813877,
@@ -19502,99 +20744,6 @@
    ],
    "scm_fits": 212,
    "scm_reused": true,
-   "metrics": {
-    "draw_stepwise": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_lasso": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_aalasso": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_aalasso_one_se": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9807692307692307,
-     "fpr_pair": 0.019230769230769232,
-     "ppv_pair": 0.6666666666666666,
-     "correct_model": false
-    },
-    "draw_scm_plus": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_cossac_like": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_samba_like": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9807692307692307,
-     "fpr_pair": 0.019230769230769232,
-     "ppv_pair": 0.6666666666666666,
-     "correct_model": false
-    },
-    "draw_projpred_gs": {
-     "tpr_pair": 0.5,
-     "tnr_pair": 0.9807692307692307,
-     "fpr_pair": 0.019230769230769232,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_projpred_gs_best": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9423076923076923,
-     "fpr_pair": 0.057692307692307696,
-     "ppv_pair": 0.4,
-     "correct_model": false
-    },
-    "draw_projpred_cv": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_projpred_cv_best": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9038461538461539,
-     "fpr_pair": 0.09615384615384616,
-     "ppv_pair": 0.2857142857142857,
-     "correct_model": false
-    },
-    "ebe_regression": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "scm": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    }
-   },
    "final_models": {
     "base": {
      "pairs": [],
@@ -19865,6 +21014,60 @@
      "concentration_rrmse": 373661.5618535441,
      "auc_ss_rmpe": 36.920524768998646,
      "auc_ss_rrmse": 49.6402858109677
+    },
+    "cossac": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR"
+     ],
+     "seconds": 1.7087169999722391,
+     "objective": -3420.316259417711,
+     "converged": true,
+     "parameters": 9,
+     "bic": -6782.521591935273,
+     "largest_rse_percent": 28.547238591088448,
+     "irse50": true,
+     "concentration_rmpe": 10614.030176396132,
+     "concentration_rrmse": 373661.5618535441,
+     "auc_ss_rmpe": 36.920524768998646,
+     "auc_ss_rrmse": 49.6402858109677
+    },
+    "samba": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR",
+      "KA_i~ASIAN",
+      "V_i~FAT",
+      "V_i~HISP"
+     ],
+     "seconds": 2.767554708989337,
+     "objective": -3424.734928398492,
+     "converged": true,
+     "parameters": 12,
+     "bic": -6771.988620930118,
+     "largest_rse_percent": 99.61522188842434,
+     "irse50": false,
+     "concentration_rmpe": 9805.535560992237,
+     "concentration_rrmse": 323441.80463866907,
+     "auc_ss_rmpe": 36.94992300073698,
+     "auc_ss_rrmse": 49.70448542195991
+    },
+    "covsamba": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR"
+     ],
+     "seconds": 1.7087169999722391,
+     "objective": -3420.316259417711,
+     "converged": true,
+     "parameters": 9,
+     "bic": -6782.521591935273,
+     "largest_rse_percent": 28.547238591088448,
+     "irse50": true,
+     "concentration_rmpe": 10614.030176396132,
+     "concentration_rrmse": 373661.5618535441,
+     "auc_ss_rmpe": 36.920524768998646,
+     "auc_ss_rrmse": 49.6402858109677
     }
    },
    "withdrawn_upstream": {
@@ -19883,6 +21086,259 @@
      "correct_model": true,
      "iRSE50": false,
      "time": 371.784
+    }
+   },
+   "reused_methods": [
+    "draw_aalasso",
+    "draw_aalasso_one_se",
+    "draw_cossac_like",
+    "draw_lasso",
+    "draw_projpred_cv",
+    "draw_projpred_cv_best",
+    "draw_projpred_gs",
+    "draw_projpred_gs_best",
+    "draw_samba_like",
+    "draw_scm_plus",
+    "draw_stepwise",
+    "ebe_regression",
+    "scm",
+    "score_screen"
+   ],
+   "cossac_fits": {
+    "fits": 13,
+    "failed": 0
+   },
+   "cossac_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "a forward and a backward pass accepted nothing",
+    "sample_sets": 3,
+    "replicates": 2,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 2,
+      "phase": "forward",
+      "chosen": "CL_i~BILIRUBIN:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 3,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 4,
+      "phase": "forward",
+      "chosen": "CL_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 5,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 6,
+      "phase": "forward",
+      "chosen": null,
+      "fitted": 10
+     }
+    ]
+   },
+   "samba_fits": {
+    "fits": 5,
+    "failed": 0
+   },
+   "samba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 5,
+    "replicates": 1,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear + V_i~BILIRUBIN:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 3,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear + V_i~BILIRUBIN:linear + V_i~HISP:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 4,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear + V_i~FAT:linear + V_i~HISP:contrasts + KA_i~ASIAN:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 5,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "covsamba_fits": {
+    "fits": 2,
+    "failed": 0
+   },
+   "covsamba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 2,
+    "replicates": 2,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_aalasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_aalasso_one_se": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9807692307692307,
+     "fpr_pair": 0.019230769230769232,
+     "ppv_pair": 0.6666666666666666,
+     "correct_model": false
+    },
+    "draw_scm_plus": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_cossac_like": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_samba_like": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9807692307692307,
+     "fpr_pair": 0.019230769230769232,
+     "ppv_pair": 0.6666666666666666,
+     "correct_model": false
+    },
+    "draw_projpred_gs": {
+     "tpr_pair": 0.5,
+     "tnr_pair": 0.9807692307692307,
+     "fpr_pair": 0.019230769230769232,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_projpred_gs_best": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9423076923076923,
+     "fpr_pair": 0.057692307692307696,
+     "ppv_pair": 0.4,
+     "correct_model": false
+    },
+    "draw_projpred_cv": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_projpred_cv_best": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9038461538461539,
+     "fpr_pair": 0.09615384615384616,
+     "ppv_pair": 0.2857142857142857,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "cossac": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "samba": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9423076923076923,
+     "fpr_pair": 0.057692307692307696,
+     "ppv_pair": 0.4,
+     "correct_model": false
+    },
+    "covsamba": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
     }
    }
   },
@@ -19984,6 +21440,19 @@
     "scm": [
      "CL_i~BILIRUBIN",
      "CL_i~CLCR"
+    ],
+    "cossac": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "V_i~HISP"
+    ],
+    "samba": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ],
+    "covsamba": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
     ]
    },
    "failures": {},
@@ -20005,7 +21474,12 @@
     "ebe_regression": 0.02146254200488329,
     "score_screen": 305.2996202079812,
     "scm": 5399.2312604580075,
-    "total": 4069.712496417109
+    "bind_this_run": 0.20420637499773875,
+    "base_fit_this_run": 6.506081625004299,
+    "cossac": 185.96504587499658,
+    "samba": 10.331765915965661,
+    "covsamba": 10.849165416962933,
+    "total": 230.73720229201717
    },
    "base_fit": {
     "objective": -3461.08433233596,
@@ -23926,106 +25400,6 @@
    ],
    "scm_fits": 316,
    "scm_reused": true,
-   "metrics": {
-    "draw_stepwise": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_lasso": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9230769230769231,
-     "fpr_pair": 0.07692307692307693,
-     "ppv_pair": 0.3333333333333333,
-     "correct_model": false
-    },
-    "draw_aalasso": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_aalasso_one_se": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_scm_plus": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_cossac_like": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_samba_like": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_projpred_gs": {
-     "tpr_pair": 0.5,
-     "tnr_pair": 0.9807692307692307,
-     "fpr_pair": 0.019230769230769232,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_projpred_gs_best": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.8076923076923077,
-     "fpr_pair": 0.19230769230769232,
-     "ppv_pair": 0.16666666666666666,
-     "correct_model": false
-    },
-    "draw_projpred_cv": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_projpred_cv_best": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9230769230769231,
-     "fpr_pair": 0.07692307692307693,
-     "ppv_pair": 0.3333333333333333,
-     "correct_model": false
-    },
-    "ebe_regression": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "score_screen": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.8846153846153846,
-     "fpr_pair": 0.11538461538461539,
-     "ppv_pair": 0.25,
-     "correct_model": false
-    },
-    "scm": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    }
-   },
    "final_models": {
     "base": {
      "pairs": [],
@@ -24329,6 +25703,58 @@
      "concentration_rrmse": 72.2130081824044,
      "auc_ss_rmpe": 36.83915903672156,
      "auc_ss_rrmse": 49.578494611008125
+    },
+    "cossac": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR",
+      "V_i~HISP"
+     ],
+     "seconds": 16.46256804204313,
+     "objective": -3494.7911846306206,
+     "converged": true,
+     "parameters": 12,
+     "bic": -6912.101133394375,
+     "largest_rse_percent": 44.0939160990037,
+     "irse50": true,
+     "concentration_rmpe": 43.23469355659301,
+     "concentration_rrmse": 72.41537259557053,
+     "auc_ss_rmpe": 36.8569314804564,
+     "auc_ss_rrmse": 49.610050670787174
+    },
+    "samba": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR"
+     ],
+     "seconds": 12.487941749976017,
+     "objective": -3492.3070069103123,
+     "converged": true,
+     "parameters": 11,
+     "bic": -6913.589547609331,
+     "largest_rse_percent": 36.85947175134366,
+     "irse50": true,
+     "concentration_rmpe": 43.438721834802976,
+     "concentration_rrmse": 72.2130081824044,
+     "auc_ss_rmpe": 36.83915903672156,
+     "auc_ss_rrmse": 49.578494611008125
+    },
+    "covsamba": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR"
+     ],
+     "seconds": 12.487941749976017,
+     "objective": -3492.3070069103123,
+     "converged": true,
+     "parameters": 11,
+     "bic": -6913.589547609331,
+     "largest_rse_percent": 36.85947175134366,
+     "irse50": true,
+     "concentration_rmpe": 43.438721834802976,
+     "concentration_rrmse": 72.2130081824044,
+     "auc_ss_rmpe": 36.83915903672156,
+     "auc_ss_rrmse": 49.578494611008125
     }
    },
    "withdrawn_upstream": {
@@ -24347,6 +25773,278 @@
      "correct_model": false,
      "iRSE50": false,
      "time": 1162.547
+    }
+   },
+   "reused_methods": [
+    "draw_aalasso",
+    "draw_aalasso_one_se",
+    "draw_cossac_like",
+    "draw_lasso",
+    "draw_projpred_cv",
+    "draw_projpred_cv_best",
+    "draw_projpred_gs",
+    "draw_projpred_gs_best",
+    "draw_samba_like",
+    "draw_scm_plus",
+    "draw_stepwise",
+    "ebe_regression",
+    "scm",
+    "score_screen"
+   ],
+   "cossac_fits": {
+    "fits": 16,
+    "failed": 0
+   },
+   "cossac_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "a forward and a backward pass accepted nothing",
+    "sample_sets": 6,
+    "replicates": 2,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 2,
+      "phase": "forward",
+      "chosen": "CL_i~BILIRUBIN:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 3,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 4,
+      "phase": "forward",
+      "chosen": "CL_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 5,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 6,
+      "phase": "forward",
+      "chosen": "CL_i~WHITE:contrasts",
+      "fitted": 2
+     },
+     {
+      "iteration": 7,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 1
+     },
+     {
+      "iteration": 8,
+      "phase": "forward",
+      "chosen": "V_i~HISP:contrasts",
+      "fitted": 2
+     },
+     {
+      "iteration": 9,
+      "phase": "backward",
+      "chosen": "CL_i~WHITE:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 10,
+      "phase": "forward",
+      "chosen": null,
+      "fitted": 9
+     },
+     {
+      "iteration": 11,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "samba_fits": {
+    "fits": 2,
+    "failed": 0
+   },
+   "samba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 2,
+    "replicates": 1,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "covsamba_fits": {
+    "fits": 2,
+    "failed": 0
+   },
+   "covsamba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 2,
+    "replicates": 2,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9230769230769231,
+     "fpr_pair": 0.07692307692307693,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "draw_aalasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_aalasso_one_se": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_scm_plus": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_cossac_like": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_samba_like": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_projpred_gs": {
+     "tpr_pair": 0.5,
+     "tnr_pair": 0.9807692307692307,
+     "fpr_pair": 0.019230769230769232,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_projpred_gs_best": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.8076923076923077,
+     "fpr_pair": 0.19230769230769232,
+     "ppv_pair": 0.16666666666666666,
+     "correct_model": false
+    },
+    "draw_projpred_cv": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_projpred_cv_best": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9230769230769231,
+     "fpr_pair": 0.07692307692307693,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.8846153846153846,
+     "fpr_pair": 0.11538461538461539,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "cossac": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9807692307692307,
+     "fpr_pair": 0.019230769230769232,
+     "ppv_pair": 0.6666666666666666,
+     "correct_model": false
+    },
+    "samba": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "covsamba": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
     }
    }
   },
@@ -24438,6 +26136,19 @@
     "scm": [
      "CL_i~BILIRUBIN",
      "CL_i~CLCR"
+    ],
+    "cossac": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "V_i~HISP"
+    ],
+    "samba": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ],
+    "covsamba": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
     ]
    },
    "failures": {
@@ -24460,7 +26171,12 @@
     "draw_projpred_cv_best": 861.5261836670106,
     "ebe_regression": 0.021653167088516057,
     "scm": 7801.790770166088,
-    "total": 3591.162037333939
+    "bind_this_run": 0.22015470796031877,
+    "base_fit_this_run": 12.531404250010382,
+    "cossac": 159.0992154579726,
+    "samba": 11.085981500044,
+    "covsamba": 10.971603624988347,
+    "total": 218.5401225409587
    },
    "base_fit": {
     "objective": -2689.3602102398977,
@@ -28013,99 +29729,6 @@
    ],
    "scm_fits": 316,
    "scm_reused": true,
-   "metrics": {
-    "draw_stepwise": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_lasso": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9230769230769231,
-     "fpr_pair": 0.07692307692307693,
-     "ppv_pair": 0.3333333333333333,
-     "correct_model": false
-    },
-    "draw_aalasso": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9423076923076923,
-     "fpr_pair": 0.057692307692307696,
-     "ppv_pair": 0.4,
-     "correct_model": false
-    },
-    "draw_aalasso_one_se": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9423076923076923,
-     "fpr_pair": 0.057692307692307696,
-     "ppv_pair": 0.4,
-     "correct_model": false
-    },
-    "draw_scm_plus": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_cossac_like": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9423076923076923,
-     "fpr_pair": 0.057692307692307696,
-     "ppv_pair": 0.4,
-     "correct_model": false
-    },
-    "draw_samba_like": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9423076923076923,
-     "fpr_pair": 0.057692307692307696,
-     "ppv_pair": 0.4,
-     "correct_model": false
-    },
-    "draw_projpred_gs": {
-     "tpr_pair": 0.5,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.3333333333333333,
-     "correct_model": false
-    },
-    "draw_projpred_gs_best": {
-     "tpr_pair": 0.5,
-     "tnr_pair": 0.9423076923076923,
-     "fpr_pair": 0.057692307692307696,
-     "ppv_pair": 0.25,
-     "correct_model": false
-    },
-    "draw_projpred_cv": {
-     "tpr_pair": 0.5,
-     "tnr_pair": 0.9423076923076923,
-     "fpr_pair": 0.057692307692307696,
-     "ppv_pair": 0.25,
-     "correct_model": false
-    },
-    "draw_projpred_cv_best": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9038461538461539,
-     "fpr_pair": 0.09615384615384616,
-     "ppv_pair": 0.2857142857142857,
-     "correct_model": false
-    },
-    "ebe_regression": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "scm": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    }
-   },
    "final_models": {
     "base": {
      "pairs": [],
@@ -28386,6 +30009,58 @@
      "concentration_rrmse": 64.77097955246975,
      "auc_ss_rmpe": 36.88066438404345,
      "auc_ss_rrmse": 49.667504451651226
+    },
+    "cossac": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR",
+      "V_i~HISP"
+     ],
+     "seconds": 24.23220504197525,
+     "objective": -2722.0960031910836,
+     "converged": true,
+     "parameters": 12,
+     "bic": -5366.710770515301,
+     "largest_rse_percent": 46.332562258046515,
+     "irse50": true,
+     "concentration_rmpe": 39.70821113195561,
+     "concentration_rrmse": 64.89983041332577,
+     "auc_ss_rmpe": 36.89085789554503,
+     "auc_ss_rrmse": 49.685274148643536
+    },
+    "samba": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR"
+     ],
+     "seconds": 19.81281191704329,
+     "objective": -2719.3343795188907,
+     "converged": true,
+     "parameters": 11,
+     "bic": -5367.644292826488,
+     "largest_rse_percent": 46.02615712553159,
+     "irse50": true,
+     "concentration_rmpe": 39.90985795017078,
+     "concentration_rrmse": 64.77097955246975,
+     "auc_ss_rmpe": 36.88066438404345,
+     "auc_ss_rrmse": 49.667504451651226
+    },
+    "covsamba": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR"
+     ],
+     "seconds": 19.81281191704329,
+     "objective": -2719.3343795188907,
+     "converged": true,
+     "parameters": 11,
+     "bic": -5367.644292826488,
+     "largest_rse_percent": 46.02615712553159,
+     "irse50": true,
+     "concentration_rmpe": 39.90985795017078,
+     "concentration_rrmse": 64.77097955246975,
+     "auc_ss_rmpe": 36.88066438404345,
+     "auc_ss_rrmse": 49.667504451651226
     }
    },
    "withdrawn_upstream": {
@@ -28404,6 +30079,271 @@
      "correct_model": false,
      "iRSE50": false,
      "time": 1200.331
+    }
+   },
+   "reused_methods": [
+    "draw_aalasso",
+    "draw_aalasso_one_se",
+    "draw_cossac_like",
+    "draw_lasso",
+    "draw_projpred_cv",
+    "draw_projpred_cv_best",
+    "draw_projpred_gs",
+    "draw_projpred_gs_best",
+    "draw_samba_like",
+    "draw_scm_plus",
+    "draw_stepwise",
+    "ebe_regression",
+    "scm",
+    "score_screen"
+   ],
+   "cossac_fits": {
+    "fits": 15,
+    "failed": 0
+   },
+   "cossac_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "a forward and a backward pass accepted nothing",
+    "sample_sets": 6,
+    "replicates": 2,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 2,
+      "phase": "forward",
+      "chosen": "CL_i~BILIRUBIN:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 3,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 4,
+      "phase": "forward",
+      "chosen": "CL_i~CLCR:linear",
+      "fitted": 2
+     },
+     {
+      "iteration": 5,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 6,
+      "phase": "forward",
+      "chosen": "CL_i~WHITE:contrasts",
+      "fitted": 3
+     },
+     {
+      "iteration": 7,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 1
+     },
+     {
+      "iteration": 8,
+      "phase": "forward",
+      "chosen": "V_i~HISP:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 9,
+      "phase": "backward",
+      "chosen": "CL_i~WHITE:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 10,
+      "phase": "forward",
+      "chosen": null,
+      "fitted": 7
+     },
+     {
+      "iteration": 11,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "samba_fits": {
+    "fits": 2,
+    "failed": 0
+   },
+   "samba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 2,
+    "replicates": 1,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "covsamba_fits": {
+    "fits": 2,
+    "failed": 0
+   },
+   "covsamba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 2,
+    "replicates": 2,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9230769230769231,
+     "fpr_pair": 0.07692307692307693,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "draw_aalasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9423076923076923,
+     "fpr_pair": 0.057692307692307696,
+     "ppv_pair": 0.4,
+     "correct_model": false
+    },
+    "draw_aalasso_one_se": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9423076923076923,
+     "fpr_pair": 0.057692307692307696,
+     "ppv_pair": 0.4,
+     "correct_model": false
+    },
+    "draw_scm_plus": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_cossac_like": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9423076923076923,
+     "fpr_pair": 0.057692307692307696,
+     "ppv_pair": 0.4,
+     "correct_model": false
+    },
+    "draw_samba_like": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9423076923076923,
+     "fpr_pair": 0.057692307692307696,
+     "ppv_pair": 0.4,
+     "correct_model": false
+    },
+    "draw_projpred_gs": {
+     "tpr_pair": 0.5,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "draw_projpred_gs_best": {
+     "tpr_pair": 0.5,
+     "tnr_pair": 0.9423076923076923,
+     "fpr_pair": 0.057692307692307696,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "draw_projpred_cv": {
+     "tpr_pair": 0.5,
+     "tnr_pair": 0.9423076923076923,
+     "fpr_pair": 0.057692307692307696,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "draw_projpred_cv_best": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9038461538461539,
+     "fpr_pair": 0.09615384615384616,
+     "ppv_pair": 0.2857142857142857,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "cossac": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9807692307692307,
+     "fpr_pair": 0.019230769230769232,
+     "ppv_pair": 0.6666666666666666,
+     "correct_model": false
+    },
+    "samba": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "covsamba": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
     }
    }
   },
@@ -28518,6 +30458,22 @@
     "scm": [
      "CL_i~AFRAMER",
      "CL_i~CLCR"
+    ],
+    "cossac": [
+     "CL_i~AFRAMER",
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~WHITE"
+    ],
+    "samba": [
+     "CL_i~AFRAMER",
+     "CL_i~CLCR",
+     "V_i~ALBUMIN"
+    ],
+    "covsamba": [
+     "CL_i~AFRAMER",
+     "CL_i~CLCR",
+     "CL_i~WHITE"
     ]
    },
    "failures": {},
@@ -28539,7 +30495,12 @@
     "ebe_regression": 0.026122291921637952,
     "score_screen": 308.45853275002446,
     "scm": 11198.44820987503,
-    "total": 3860.623417292023
+    "bind_this_run": 0.21514329203637317,
+    "base_fit_this_run": 8.88065170799382,
+    "cossac": 200.8145316670416,
+    "samba": 34.00913966703229,
+    "covsamba": 22.485660334001295,
+    "total": 319.00284883298445
    },
    "base_fit": {
     "objective": -3597.091827311864,
@@ -32532,106 +34493,6 @@
    ],
    "scm_fits": 368,
    "scm_reused": true,
-   "metrics": {
-    "draw_stepwise": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_lasso": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9230769230769231,
-     "fpr_pair": 0.07692307692307693,
-     "ppv_pair": 0.3333333333333333,
-     "correct_model": false
-    },
-    "draw_aalasso": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9230769230769231,
-     "fpr_pair": 0.07692307692307693,
-     "ppv_pair": 0.3333333333333333,
-     "correct_model": false
-    },
-    "draw_aalasso_one_se": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9423076923076923,
-     "fpr_pair": 0.057692307692307696,
-     "ppv_pair": 0.4,
-     "correct_model": false
-    },
-    "draw_scm_plus": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_cossac_like": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9230769230769231,
-     "fpr_pair": 0.07692307692307693,
-     "ppv_pair": 0.3333333333333333,
-     "correct_model": false
-    },
-    "draw_samba_like": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_projpred_gs": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9230769230769231,
-     "fpr_pair": 0.07692307692307693,
-     "ppv_pair": 0.3333333333333333,
-     "correct_model": false
-    },
-    "draw_projpred_gs_best": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.7692307692307693,
-     "fpr_pair": 0.23076923076923078,
-     "ppv_pair": 0.14285714285714285,
-     "correct_model": false
-    },
-    "draw_projpred_cv": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_projpred_cv_best": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9423076923076923,
-     "fpr_pair": 0.057692307692307696,
-     "ppv_pair": 0.4,
-     "correct_model": false
-    },
-    "ebe_regression": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9423076923076923,
-     "fpr_pair": 0.057692307692307696,
-     "ppv_pair": 0.4,
-     "correct_model": false
-    },
-    "score_screen": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.8461538461538461,
-     "fpr_pair": 0.15384615384615385,
-     "ppv_pair": 0.2,
-     "correct_model": false
-    },
-    "scm": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    }
-   },
    "final_models": {
     "base": {
      "pairs": [],
@@ -32948,6 +34809,61 @@
      "concentration_rrmse": 73.97119268740825,
      "auc_ss_rmpe": 37.05351691134846,
      "auc_ss_rrmse": 49.83657690408669
+    },
+    "cossac": {
+     "pairs": [
+      "CL_i~AFRAMER",
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR",
+      "CL_i~WHITE"
+     ],
+     "seconds": 19.66994687501574,
+     "objective": -3630.5537535719577,
+     "converged": true,
+     "parameters": 13,
+     "bic": -7177.169501621477,
+     "largest_rse_percent": 49.52159621084955,
+     "irse50": true,
+     "concentration_rmpe": 43.976873158892694,
+     "concentration_rrmse": 72.6806578314461,
+     "auc_ss_rmpe": 36.682399595760636,
+     "auc_ss_rrmse": 49.440188131358944
+    },
+    "samba": {
+     "pairs": [
+      "CL_i~AFRAMER",
+      "CL_i~CLCR",
+      "V_i~ALBUMIN"
+     ],
+     "seconds": 16.75893204199383,
+     "objective": -3626.0851078626797,
+     "converged": true,
+     "parameters": 12,
+     "bic": -7174.688979858493,
+     "largest_rse_percent": 93.64066597761538,
+     "irse50": false,
+     "concentration_rmpe": 44.648657218624045,
+     "concentration_rrmse": 73.78709510714445,
+     "auc_ss_rmpe": 37.05334232106565,
+     "auc_ss_rrmse": 49.840780590944725
+    },
+    "covsamba": {
+     "pairs": [
+      "CL_i~AFRAMER",
+      "CL_i~CLCR",
+      "CL_i~WHITE"
+     ],
+     "seconds": 15.178549792035483,
+     "objective": -3628.5226829268445,
+     "converged": true,
+     "parameters": 12,
+     "bic": -7179.564129986823,
+     "largest_rse_percent": 40.610236831362265,
+     "irse50": true,
+     "concentration_rmpe": 44.370044979236376,
+     "concentration_rrmse": 74.11542540786648,
+     "auc_ss_rmpe": 36.814661345733754,
+     "auc_ss_rrmse": 49.717383317819404
     }
    },
    "withdrawn_upstream": {
@@ -32966,6 +34882,290 @@
      "correct_model": false,
      "iRSE50": false,
      "time": 1809.151
+    }
+   },
+   "reused_methods": [
+    "draw_aalasso",
+    "draw_aalasso_one_se",
+    "draw_cossac_like",
+    "draw_lasso",
+    "draw_projpred_cv",
+    "draw_projpred_cv_best",
+    "draw_projpred_gs",
+    "draw_projpred_gs_best",
+    "draw_samba_like",
+    "draw_scm_plus",
+    "draw_stepwise",
+    "ebe_regression",
+    "scm",
+    "score_screen"
+   ],
+   "cossac_fits": {
+    "fits": 16,
+    "failed": 0
+   },
+   "cossac_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "a forward and a backward pass accepted nothing",
+    "sample_sets": 5,
+    "replicates": 2,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 2,
+      "phase": "forward",
+      "chosen": "CL_i~AFRAMER:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 3,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 4,
+      "phase": "forward",
+      "chosen": "CL_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 5,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 6,
+      "phase": "forward",
+      "chosen": "CL_i~WHITE:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 7,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 8,
+      "phase": "forward",
+      "chosen": "CL_i~BILIRUBIN:linear",
+      "fitted": 2
+     },
+     {
+      "iteration": 9,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 1
+     },
+     {
+      "iteration": 10,
+      "phase": "forward",
+      "chosen": null,
+      "fitted": 10
+     }
+    ]
+   },
+   "samba_fits": {
+    "fits": 4,
+    "failed": 0
+   },
+   "samba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 4,
+    "replicates": 1,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~CLCR:linear + CL_i~WHITE:contrasts + CL_i~AFRAMER:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": "CL_i~CLCR:linear + CL_i~AFRAMER:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 3,
+      "phase": "selection",
+      "chosen": "CL_i~CLCR:linear + CL_i~AFRAMER:contrasts + V_i~ALBUMIN:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 4,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "covsamba_fits": {
+    "fits": 3,
+    "failed": 0
+   },
+   "covsamba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 3,
+    "replicates": 2,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~CLCR:linear + CL_i~AFRAMER:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": "CL_i~CLCR:linear + CL_i~WHITE:contrasts + CL_i~AFRAMER:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 3,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9230769230769231,
+     "fpr_pair": 0.07692307692307693,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "draw_aalasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9230769230769231,
+     "fpr_pair": 0.07692307692307693,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "draw_aalasso_one_se": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9423076923076923,
+     "fpr_pair": 0.057692307692307696,
+     "ppv_pair": 0.4,
+     "correct_model": false
+    },
+    "draw_scm_plus": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_cossac_like": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9230769230769231,
+     "fpr_pair": 0.07692307692307693,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "draw_samba_like": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_projpred_gs": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9230769230769231,
+     "fpr_pair": 0.07692307692307693,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "draw_projpred_gs_best": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.7692307692307693,
+     "fpr_pair": 0.23076923076923078,
+     "ppv_pair": 0.14285714285714285,
+     "correct_model": false
+    },
+    "draw_projpred_cv": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_projpred_cv_best": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9423076923076923,
+     "fpr_pair": 0.057692307692307696,
+     "ppv_pair": 0.4,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9423076923076923,
+     "fpr_pair": 0.057692307692307696,
+     "ppv_pair": 0.4,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.8461538461538461,
+     "fpr_pair": 0.15384615384615385,
+     "ppv_pair": 0.2,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "cossac": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "samba": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9807692307692307,
+     "fpr_pair": 0.019230769230769232,
+     "ppv_pair": 0.6666666666666666,
+     "correct_model": false
+    },
+    "covsamba": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9807692307692307,
+     "fpr_pair": 0.019230769230769232,
+     "ppv_pair": 0.6666666666666666,
+     "correct_model": false
     }
    }
   },
@@ -33050,6 +35250,19 @@
     "scm": [
      "CL_i~BILIRUBIN",
      "CL_i~CLCR"
+    ],
+    "cossac": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR",
+     "CL_i~WHITE"
+    ],
+    "samba": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
+    ],
+    "covsamba": [
+     "CL_i~BILIRUBIN",
+     "CL_i~CLCR"
     ]
    },
    "failures": {
@@ -33072,7 +35285,12 @@
     "draw_projpred_cv_best": 853.9936514589936,
     "ebe_regression": 0.021785540971904993,
     "scm": 5675.086148041999,
-    "total": 3042.1195149580017
+    "bind_this_run": 0.20536945899948478,
+    "base_fit_this_run": 7.613732708967291,
+    "cossac": 132.0639813329908,
+    "samba": 9.886526708956808,
+    "covsamba": 9.980209166998975,
+    "total": 159.85785633302294
    },
    "base_fit": {
     "objective": -3426.7011485779285,
@@ -36756,99 +38974,6 @@
    ],
    "scm_fits": 316,
    "scm_reused": true,
-   "metrics": {
-    "draw_stepwise": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_lasso": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_aalasso": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9807692307692307,
-     "fpr_pair": 0.019230769230769232,
-     "ppv_pair": 0.6666666666666666,
-     "correct_model": false
-    },
-    "draw_aalasso_one_se": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_scm_plus": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_cossac_like": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9807692307692307,
-     "fpr_pair": 0.019230769230769232,
-     "ppv_pair": 0.6666666666666666,
-     "correct_model": false
-    },
-    "draw_samba_like": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    },
-    "draw_projpred_gs": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": false
-    },
-    "draw_projpred_gs_best": {
-     "tpr_pair": 0.5,
-     "tnr_pair": 0.7884615384615384,
-     "fpr_pair": 0.21153846153846154,
-     "ppv_pair": 0.08333333333333333,
-     "correct_model": false
-    },
-    "draw_projpred_cv": {
-     "tpr_pair": 0.5,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.3333333333333333,
-     "correct_model": false
-    },
-    "draw_projpred_cv_best": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9038461538461539,
-     "fpr_pair": 0.09615384615384616,
-     "ppv_pair": 0.2857142857142857,
-     "correct_model": false
-    },
-    "ebe_regression": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 0.9615384615384616,
-     "fpr_pair": 0.038461538461538464,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "scm": {
-     "tpr_pair": 1.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": 1.0,
-     "correct_model": true
-    }
-   },
    "final_models": {
     "base": {
      "pairs": [],
@@ -37122,6 +39247,58 @@
      "concentration_rrmse": 71.44384879393914,
      "auc_ss_rmpe": 36.89230592883352,
      "auc_ss_rrmse": 49.56489537423545
+    },
+    "cossac": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR",
+      "CL_i~WHITE"
+     ],
+     "seconds": 13.881514042033814,
+     "objective": -3448.210538656717,
+     "converged": true,
+     "parameters": 12,
+     "bic": -6818.939841446568,
+     "largest_rse_percent": 48.43852442123499,
+     "irse50": true,
+     "concentration_rmpe": 43.2698765611174,
+     "concentration_rrmse": 71.64082723581659,
+     "auc_ss_rmpe": 36.7317152027117,
+     "auc_ss_rrmse": 49.45951733955546
+    },
+    "samba": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR"
+     ],
+     "seconds": 13.18032912502531,
+     "objective": -3446.0880422420487,
+     "converged": true,
+     "parameters": 11,
+     "bic": -6821.151618272804,
+     "largest_rse_percent": 37.24411712007916,
+     "irse50": true,
+     "concentration_rmpe": 43.42008640175994,
+     "concentration_rrmse": 71.44384879393914,
+     "auc_ss_rmpe": 36.89230592883352,
+     "auc_ss_rrmse": 49.56489537423545
+    },
+    "covsamba": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "CL_i~CLCR"
+     ],
+     "seconds": 13.18032912502531,
+     "objective": -3446.0880422420487,
+     "converged": true,
+     "parameters": 11,
+     "bic": -6821.151618272804,
+     "largest_rse_percent": 37.24411712007916,
+     "irse50": true,
+     "concentration_rmpe": 43.42008640175994,
+     "concentration_rrmse": 71.44384879393914,
+     "auc_ss_rmpe": 36.89230592883352,
+     "auc_ss_rrmse": 49.56489537423545
     }
    },
    "withdrawn_upstream": {
@@ -37140,6 +39317,253 @@
      "correct_model": true,
      "iRSE50": false,
      "time": 1186.209
+    }
+   },
+   "reused_methods": [
+    "draw_aalasso",
+    "draw_aalasso_one_se",
+    "draw_cossac_like",
+    "draw_lasso",
+    "draw_projpred_cv",
+    "draw_projpred_cv_best",
+    "draw_projpred_gs",
+    "draw_projpred_gs_best",
+    "draw_samba_like",
+    "draw_scm_plus",
+    "draw_stepwise",
+    "ebe_regression",
+    "scm",
+    "score_screen"
+   ],
+   "cossac_fits": {
+    "fits": 14,
+    "failed": 0
+   },
+   "cossac_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "a forward and a backward pass accepted nothing",
+    "sample_sets": 4,
+    "replicates": 2,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 2,
+      "phase": "forward",
+      "chosen": "CL_i~BILIRUBIN:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 3,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 4,
+      "phase": "forward",
+      "chosen": "CL_i~CLCR:linear",
+      "fitted": 2
+     },
+     {
+      "iteration": 5,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 6,
+      "phase": "forward",
+      "chosen": "CL_i~WHITE:contrasts",
+      "fitted": 2
+     },
+     {
+      "iteration": 7,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 1
+     },
+     {
+      "iteration": 8,
+      "phase": "forward",
+      "chosen": null,
+      "fitted": 8
+     }
+    ]
+   },
+   "samba_fits": {
+    "fits": 2,
+    "failed": 0
+   },
+   "samba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 2,
+    "replicates": 1,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "covsamba_fits": {
+    "fits": 2,
+    "failed": 0
+   },
+   "covsamba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 2,
+    "replicates": 2,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + CL_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_lasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_aalasso": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9807692307692307,
+     "fpr_pair": 0.019230769230769232,
+     "ppv_pair": 0.6666666666666666,
+     "correct_model": false
+    },
+    "draw_aalasso_one_se": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_scm_plus": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_cossac_like": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9807692307692307,
+     "fpr_pair": 0.019230769230769232,
+     "ppv_pair": 0.6666666666666666,
+     "correct_model": false
+    },
+    "draw_samba_like": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "draw_projpred_gs": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "draw_projpred_gs_best": {
+     "tpr_pair": 0.5,
+     "tnr_pair": 0.7884615384615384,
+     "fpr_pair": 0.21153846153846154,
+     "ppv_pair": 0.08333333333333333,
+     "correct_model": false
+    },
+    "draw_projpred_cv": {
+     "tpr_pair": 0.5,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "draw_projpred_cv_best": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9038461538461539,
+     "fpr_pair": 0.09615384615384616,
+     "ppv_pair": 0.2857142857142857,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9615384615384616,
+     "fpr_pair": 0.038461538461538464,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "cossac": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 0.9807692307692307,
+     "fpr_pair": 0.019230769230769232,
+     "ppv_pair": 0.6666666666666666,
+     "correct_model": false
+    },
+    "samba": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
+    },
+    "covsamba": {
+     "tpr_pair": 1.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": 1.0,
+     "correct_model": true
     }
    }
   },
@@ -37219,6 +39643,19 @@
     "scm": [
      "CL_i~BILIRUBIN",
      "V_i~BMI"
+    ],
+    "cossac": [
+     "CL_i~BILIRUBIN",
+     "V_i~FAT",
+     "V_i~HISP"
+    ],
+    "samba": [
+     "CL_i~BILIRUBIN",
+     "V_i~CLCR"
+    ],
+    "covsamba": [
+     "CL_i~BILIRUBIN",
+     "V_i~CLCR"
     ]
    },
    "failures": {},
@@ -37240,7 +39677,12 @@
     "ebe_regression": 0.02229262504260987,
     "score_screen": 327.37188112491276,
     "scm": 2985.335700500058,
-    "total": 3322.567759624915
+    "bind_this_run": 0.20251745800487697,
+    "base_fit_this_run": 6.484252999944147,
+    "cossac": 155.51398200000403,
+    "samba": 9.338628040975891,
+    "covsamba": 9.686124666011892,
+    "total": 210.47978587500984
    },
    "base_fit": {
     "objective": -3278.4004664762892,
@@ -40952,106 +43394,6 @@
    ],
    "scm_fits": 212,
    "scm_reused": true,
-   "metrics": {
-    "draw_stepwise": {
-     "tpr_pair": 0.25,
-     "tnr_pair": 0.98,
-     "fpr_pair": 0.02,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_lasso": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": false
-    },
-    "draw_aalasso": {
-     "tpr_pair": 0.5,
-     "tnr_pair": 0.86,
-     "fpr_pair": 0.14,
-     "ppv_pair": 0.2222222222222222,
-     "correct_model": false
-    },
-    "draw_aalasso_one_se": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": false
-    },
-    "draw_scm_plus": {
-     "tpr_pair": 0.25,
-     "tnr_pair": 0.98,
-     "fpr_pair": 0.02,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_cossac_like": {
-     "tpr_pair": 0.25,
-     "tnr_pair": 0.92,
-     "fpr_pair": 0.08,
-     "ppv_pair": 0.2,
-     "correct_model": false
-    },
-    "draw_samba_like": {
-     "tpr_pair": 0.25,
-     "tnr_pair": 0.98,
-     "fpr_pair": 0.02,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    },
-    "draw_projpred_gs": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": false
-    },
-    "draw_projpred_gs_best": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 0.98,
-     "fpr_pair": 0.02,
-     "ppv_pair": 0.0,
-     "correct_model": false
-    },
-    "draw_projpred_cv": {
-     "tpr_pair": 0.0,
-     "tnr_pair": 1.0,
-     "fpr_pair": 0.0,
-     "ppv_pair": null,
-     "correct_model": false
-    },
-    "draw_projpred_cv_best": {
-     "tpr_pair": 0.25,
-     "tnr_pair": 0.92,
-     "fpr_pair": 0.08,
-     "ppv_pair": 0.2,
-     "correct_model": false
-    },
-    "ebe_regression": {
-     "tpr_pair": 0.25,
-     "tnr_pair": 0.94,
-     "fpr_pair": 0.06,
-     "ppv_pair": 0.25,
-     "correct_model": false
-    },
-    "score_screen": {
-     "tpr_pair": 0.5,
-     "tnr_pair": 0.84,
-     "fpr_pair": 0.16,
-     "ppv_pair": 0.2,
-     "correct_model": false
-    },
-    "scm": {
-     "tpr_pair": 0.25,
-     "tnr_pair": 0.98,
-     "fpr_pair": 0.02,
-     "ppv_pair": 0.5,
-     "correct_model": false
-    }
-   },
    "final_models": {
     "base": {
      "pairs": [],
@@ -41333,6 +43675,58 @@
      "concentration_rrmse": 70.60586929545676,
      "auc_ss_rmpe": 36.94207877137987,
      "auc_ss_rrmse": 49.62327533840273
+    },
+    "cossac": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "V_i~FAT",
+      "V_i~HISP"
+     ],
+     "seconds": 16.121576874982566,
+     "objective": -3294.59441928538,
+     "converged": true,
+     "parameters": 12,
+     "bic": -6511.707602703894,
+     "largest_rse_percent": 42.440793380182825,
+     "irse50": true,
+     "concentration_rmpe": 42.401492029743515,
+     "concentration_rrmse": 70.56761283761908,
+     "auc_ss_rmpe": 36.94194724727889,
+     "auc_ss_rrmse": 49.62156418036457
+    },
+    "samba": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "V_i~CLCR"
+     ],
+     "seconds": 12.417364957975224,
+     "objective": -3285.866597246996,
+     "converged": true,
+     "parameters": 11,
+     "bic": -6500.708728282699,
+     "largest_rse_percent": 42.34173544142934,
+     "irse50": true,
+     "concentration_rmpe": 42.75048505754342,
+     "concentration_rrmse": 70.99470159317697,
+     "auc_ss_rmpe": 37.0949684300978,
+     "auc_ss_rrmse": 49.898756990725666
+    },
+    "covsamba": {
+     "pairs": [
+      "CL_i~BILIRUBIN",
+      "V_i~CLCR"
+     ],
+     "seconds": 12.417364957975224,
+     "objective": -3285.866597246996,
+     "converged": true,
+     "parameters": 11,
+     "bic": -6500.708728282699,
+     "largest_rse_percent": 42.34173544142934,
+     "irse50": true,
+     "concentration_rmpe": 42.75048505754342,
+     "concentration_rrmse": 70.99470159317697,
+     "auc_ss_rmpe": 37.0949684300978,
+     "auc_ss_rrmse": 49.898756990725666
     }
    },
    "withdrawn_upstream": {
@@ -41352,9 +43746,275 @@
      "iRSE50": false,
      "time": 1149.556
     }
+   },
+   "reused_methods": [
+    "draw_aalasso",
+    "draw_aalasso_one_se",
+    "draw_cossac_like",
+    "draw_lasso",
+    "draw_projpred_cv",
+    "draw_projpred_cv_best",
+    "draw_projpred_gs",
+    "draw_projpred_gs_best",
+    "draw_samba_like",
+    "draw_scm_plus",
+    "draw_stepwise",
+    "ebe_regression",
+    "scm",
+    "score_screen"
+   ],
+   "cossac_fits": {
+    "fits": 17,
+    "failed": 0
+   },
+   "cossac_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "a forward and a backward pass accepted nothing",
+    "sample_sets": 6,
+    "replicates": 2,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 2,
+      "phase": "forward",
+      "chosen": "V_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 3,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 4,
+      "phase": "forward",
+      "chosen": "V_i~FAT:linear",
+      "fitted": 2
+     },
+     {
+      "iteration": 5,
+      "phase": "backward",
+      "chosen": "V_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 6,
+      "phase": "forward",
+      "chosen": "CL_i~BILIRUBIN:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 7,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 8,
+      "phase": "forward",
+      "chosen": "V_i~HISP:contrasts",
+      "fitted": 1
+     },
+     {
+      "iteration": 9,
+      "phase": "backward",
+      "chosen": null,
+      "fitted": 0
+     },
+     {
+      "iteration": 10,
+      "phase": "forward",
+      "chosen": null,
+      "fitted": 10
+     }
+    ]
+   },
+   "samba_fits": {
+    "fits": 2,
+    "failed": 0
+   },
+   "samba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 2,
+    "replicates": 1,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + V_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "covsamba_fits": {
+    "fits": 2,
+    "failed": 0
+   },
+   "covsamba_search": {
+    "objective": "LaplaceContinuous",
+    "stop": "the selection returned the model it started from",
+    "sample_sets": 2,
+    "replicates": 2,
+    "failed_proposals": 0,
+    "fit_notes": [],
+    "value_standard_error": null,
+    "steps": [
+     {
+      "iteration": 1,
+      "phase": "selection",
+      "chosen": "CL_i~BILIRUBIN:linear + V_i~CLCR:linear",
+      "fitted": 1
+     },
+     {
+      "iteration": 2,
+      "phase": "selection",
+      "chosen": null,
+      "fitted": 0
+     }
+    ]
+   },
+   "metrics": {
+    "draw_stepwise": {
+     "tpr_pair": 0.25,
+     "tnr_pair": 0.98,
+     "fpr_pair": 0.02,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_lasso": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "draw_aalasso": {
+     "tpr_pair": 0.5,
+     "tnr_pair": 0.86,
+     "fpr_pair": 0.14,
+     "ppv_pair": 0.2222222222222222,
+     "correct_model": false
+    },
+    "draw_aalasso_one_se": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "draw_scm_plus": {
+     "tpr_pair": 0.25,
+     "tnr_pair": 0.98,
+     "fpr_pair": 0.02,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_cossac_like": {
+     "tpr_pair": 0.25,
+     "tnr_pair": 0.92,
+     "fpr_pair": 0.08,
+     "ppv_pair": 0.2,
+     "correct_model": false
+    },
+    "draw_samba_like": {
+     "tpr_pair": 0.25,
+     "tnr_pair": 0.98,
+     "fpr_pair": 0.02,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "draw_projpred_gs": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "draw_projpred_gs_best": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 0.98,
+     "fpr_pair": 0.02,
+     "ppv_pair": 0.0,
+     "correct_model": false
+    },
+    "draw_projpred_cv": {
+     "tpr_pair": 0.0,
+     "tnr_pair": 1.0,
+     "fpr_pair": 0.0,
+     "ppv_pair": null,
+     "correct_model": false
+    },
+    "draw_projpred_cv_best": {
+     "tpr_pair": 0.25,
+     "tnr_pair": 0.92,
+     "fpr_pair": 0.08,
+     "ppv_pair": 0.2,
+     "correct_model": false
+    },
+    "ebe_regression": {
+     "tpr_pair": 0.25,
+     "tnr_pair": 0.94,
+     "fpr_pair": 0.06,
+     "ppv_pair": 0.25,
+     "correct_model": false
+    },
+    "score_screen": {
+     "tpr_pair": 0.5,
+     "tnr_pair": 0.84,
+     "fpr_pair": 0.16,
+     "ppv_pair": 0.2,
+     "correct_model": false
+    },
+    "scm": {
+     "tpr_pair": 0.25,
+     "tnr_pair": 0.98,
+     "fpr_pair": 0.02,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "cossac": {
+     "tpr_pair": 0.25,
+     "tnr_pair": 0.96,
+     "fpr_pair": 0.04,
+     "ppv_pair": 0.3333333333333333,
+     "correct_model": false
+    },
+    "samba": {
+     "tpr_pair": 0.25,
+     "tnr_pair": 0.98,
+     "fpr_pair": 0.02,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    },
+    "covsamba": {
+     "tpr_pair": 0.25,
+     "tnr_pair": 0.98,
+     "fpr_pair": 0.02,
+     "ppv_pair": 0.5,
+     "correct_model": false
+    }
    }
   }
  ],
- "head": "a15340d8cbede80e59beb0d1ec6416de2fe2efc4",
+ "head": "34c752b74ff9aa2350907745f016bed09a6e6d3a",
  "working_tree_dirty": false
 }
