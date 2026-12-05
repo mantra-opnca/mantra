@@ -1635,6 +1635,29 @@
       },
       "type": "object"
     },
+    "ReplicateRule": {
+      "description": "A named rule for the samples per subject.",
+      "oneOf": [
+        {
+          "const": "monolix",
+          "description": "`min(10, max(500 / subjects, 5000 / observations))`, rounded up (Ayral et al. 2021,\nAppendix S1; the rounding is MANTRA's, the appendix gives none).",
+          "type": "string"
+        }
+      ]
+    },
+    "Replicates": {
+      "anyOf": [
+        {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "$ref": "#/$defs/ReplicateRule"
+        }
+      ],
+      "description": "The samples per subject of a conventional method: a number, or a named rule."
+    },
     "SambaCriterion": {
       "description": "The penalty per coefficient of SAMBA's linear models.",
       "oneOf": [
@@ -1786,6 +1809,185 @@
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
+            }
+          },
+          "required": [
+            "method",
+            "seed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "COSSAC with the published settings (issue #365).",
+          "properties": {
+            "backward_alpha": {
+              "default": 0.01,
+              "format": "double",
+              "type": "number"
+            },
+            "backward_p": {
+              "default": 0.01,
+              "format": "double",
+              "type": "number"
+            },
+            "candidates_per_pass": {
+              "default": 10,
+              "description": "The candidates of a pass that are fitted, in the order of their tests (10, fixed in\nMonolix).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "forward_alpha": {
+              "default": 0.05,
+              "format": "double",
+              "type": "number"
+            },
+            "forward_p": {
+              "default": 0.3,
+              "format": "double",
+              "type": "number"
+            },
+            "max_iterations": {
+              "default": 200,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "method": {
+              "const": "cossac",
+              "type": "string"
+            },
+            "replicates": {
+              "$ref": "#/$defs/Replicates",
+              "default": "monolix"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "start": {
+              "$ref": "#/$defs/StartValues",
+              "default": "base"
+            },
+            "without_variability": {
+              "$ref": "#/$defs/WithoutVariability",
+              "default": "stepwise"
+            }
+          },
+          "required": [
+            "method",
+            "seed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "SAMBA's covariate step with the published settings (issue #365); `covsamba` reads the same\nrequest.",
+          "properties": {
+            "criterion": {
+              "$ref": "#/$defs/SambaCriterion",
+              "default": "bic"
+            },
+            "exhaustive_below": {
+              "default": 11,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_iterations": {
+              "default": 200,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_models": {
+              "default": 20,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "method": {
+              "const": "samba",
+              "type": "string"
+            },
+            "replicates": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Replicates"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Samples per subject, averaged: one under `samba` (the paper's base case), the `monolix`\nrule under `covsamba`, where absent."
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "start": {
+              "$ref": "#/$defs/StartValues",
+              "default": "base"
+            }
+          },
+          "required": [
+            "method",
+            "seed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "SAMBA's covariate step with the published settings (issue #365); `covsamba` reads the same\nrequest.",
+          "properties": {
+            "criterion": {
+              "$ref": "#/$defs/SambaCriterion",
+              "default": "bic"
+            },
+            "exhaustive_below": {
+              "default": 11,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_iterations": {
+              "default": 200,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_models": {
+              "default": 20,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "method": {
+              "const": "covsamba",
+              "type": "string"
+            },
+            "replicates": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Replicates"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Samples per subject, averaged: one under `samba` (the paper's base case), the `monolix`\nrule under `covsamba`, where absent."
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "start": {
+              "$ref": "#/$defs/StartValues",
+              "default": "base"
             }
           },
           "required": [
@@ -1973,6 +2175,21 @@
             "labels"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "StartValues": {
+      "description": "Where a structure's fit starts.",
+      "oneOf": [
+        {
+          "const": "base",
+          "description": "The base fit's values, every coefficient at zero (Ayral et al. 2021, Appendix S1).",
+          "type": "string"
+        },
+        {
+          "const": "carried",
+          "description": "The coefficients of the model the candidate was made from, a new one at zero.",
+          "type": "string"
         }
       ]
     },
@@ -2175,6 +2392,21 @@
             "quantile"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "WithoutVariability": {
+      "description": "What a conventional COSSAC does with the groups of a parameter that has no random effect.",
+      "oneOf": [
+        {
+          "const": "stepwise",
+          "description": "Stepwise selection among them once the sample-based search has ended (the paper's rule),\nat the request's two likelihood thresholds.",
+          "type": "string"
+        },
+        {
+          "const": "skip",
+          "description": "They are never tested.",
+          "type": "string"
         }
       ]
     }

@@ -31,6 +31,23 @@
 //! the parameters' choices make the next model, which is fitted, until a model repeats. The
 //! paper's correlation and error model components are not searched.
 //!
+//! **The conventional methods** (issue #365: `cossac`, `samba`, `covsamba`) are the same two
+//! procedures with the published settings, meant for an exact backend (refits under
+//! `LaplaceContinuous`, or SAEM fits scored by importance sampling), whose samples are Markov
+//! chains at each fit:
+//! - `cossac` takes Monolix's replicate rule (Ayral et al., Appendix S1:
+//!   `min(10, max(500 / subjects, 5000 / observations))`), considers at most the first 10
+//!   candidates of a pass, starts every fit from the base fit's values with the coefficients at
+//!   zero, reads one set of samples per model (a pass that accepts nothing does not redraw), and,
+//!   once the search over the parameters with random effects has ended, selects stepwise among
+//!   the groups of the parameters without one (the paper's rule: no correlation exists to rank
+//!   them by).
+//! - `samba` is the paper's covariate step with one realization per subject; `covsamba` is the
+//!   same step with Monolix's replicate rule. "covSAMBA" has no published description: the
+//!   reading (Monolix's SAMBA applied to the covariate model alone) is inferred from Monolix's
+//!   documentation and stated as such in every report. Neither chooses groups for a parameter
+//!   without a random effect.
+//!
 //! Both read each group at its simplest form. Every draw is on a stream keyed by the request's
 //! seed, the iteration and the subject, structures are fitted through `mantra_exec::map_outer`
 //! and read in canonical order, so a report is the same at every thread count.
@@ -41,6 +58,7 @@ use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use super::conditional::SamplerSummary;
 use super::dictionary::{Dictionary, Structure};
 use super::fitter::{
     ConditionalSamples, RedrawRound, SampleKey, StructureFit, StructureFitter, TailSubject,
@@ -105,12 +123,154 @@ pub struct SambaRequest {
     pub max_iterations: usize,
 }
 
+/// A named rule for the samples per subject.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ReplicateRule {
+    /// `min(10, max(500 / subjects, 5000 / observations))`, rounded up (Ayral et al. 2021,
+    /// Appendix S1; the rounding is MANTRA's, the appendix gives none).
+    Monolix,
+}
+
+/// The samples per subject of a conventional method: a number, or a named rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum Replicates {
+    Count(usize),
+    Rule(ReplicateRule),
+}
+
+impl Replicates {
+    fn resolve(self, subjects: usize, observations: Option<usize>) -> Result<usize> {
+        match self {
+            Replicates::Count(count) => Ok(count),
+            Replicates::Rule(ReplicateRule::Monolix) => {
+                let observations = observations.ok_or_else(|| {
+                    MantraError::Validation(
+                        "the `monolix` replicate rule reads the number of observations, which \
+                         this backend does not report: give `replicates` as a number"
+                            .into(),
+                    )
+                })?;
+                let ideal = (500.0 / subjects.max(1) as f64)
+                    .max(5000.0 / observations.max(1) as f64)
+                    .ceil();
+                Ok((ideal as usize).clamp(1, 10))
+            }
+        }
+    }
+}
+
+/// Where a structure's fit starts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StartValues {
+    /// The base fit's values, every coefficient at zero (Ayral et al. 2021, Appendix S1).
+    #[default]
+    Base,
+    /// The coefficients of the model the candidate was made from, a new one at zero.
+    Carried,
+}
+
+/// What a conventional COSSAC does with the groups of a parameter that has no random effect.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WithoutVariability {
+    /// Stepwise selection among them once the sample-based search has ended (the paper's rule),
+    /// at the request's two likelihood thresholds.
+    #[default]
+    Stepwise,
+    /// They are never tested.
+    Skip,
+}
+
+/// COSSAC with the published settings (issue #365).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ConventionalCossacRequest {
+    pub seed: u64,
+    #[serde(default = "default_forward_p")]
+    pub forward_p: f64,
+    #[serde(default = "default_backward_p")]
+    pub backward_p: f64,
+    #[serde(default = "default_forward_alpha")]
+    pub forward_alpha: f64,
+    #[serde(default = "default_backward_alpha")]
+    pub backward_alpha: f64,
+    #[serde(default = "monolix_replicates")]
+    pub replicates: Replicates,
+    /// The candidates of a pass that are fitted, in the order of their tests (10, fixed in
+    /// Monolix).
+    #[serde(default = "default_candidates_per_pass")]
+    pub candidates_per_pass: usize,
+    #[serde(default)]
+    pub start: StartValues,
+    #[serde(default)]
+    pub without_variability: WithoutVariability,
+    #[serde(default = "default_fit_iterations")]
+    pub max_iterations: usize,
+}
+
+/// SAMBA's covariate step with the published settings (issue #365); `covsamba` reads the same
+/// request.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ConventionalSambaRequest {
+    pub seed: u64,
+    #[serde(default)]
+    pub criterion: SambaCriterion,
+    /// Samples per subject, averaged: one under `samba` (the paper's base case), the `monolix`
+    /// rule under `covsamba`, where absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replicates: Option<Replicates>,
+    #[serde(default = "default_exhaustive_below")]
+    pub exhaustive_below: usize,
+    #[serde(default = "default_max_models")]
+    pub max_models: usize,
+    #[serde(default)]
+    pub start: StartValues,
+    #[serde(default = "default_fit_iterations")]
+    pub max_iterations: usize,
+}
+
 /// A sample-based search's request, by method.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "method", rename_all = "snake_case")]
 pub enum SearchRequest {
     CossacLike(CossacRequest),
     SambaLike(SambaRequest),
+    Cossac(ConventionalCossacRequest),
+    Samba(ConventionalSambaRequest),
+    Covsamba(ConventionalSambaRequest),
+}
+
+fn monolix_replicates() -> Replicates {
+    Replicates::Rule(ReplicateRule::Monolix)
+}
+fn default_candidates_per_pass() -> usize {
+    10
+}
+
+/// What a COSSAC pass reads, whichever request named it.
+struct CossacSettings {
+    seed: u64,
+    forward_p: f64,
+    backward_p: f64,
+    forward_alpha: f64,
+    backward_alpha: f64,
+    replicates: usize,
+    candidates_per_pass: Option<usize>,
+    /// One set of samples per model: a pass that accepts nothing does not redraw.
+    samples_per_model: bool,
+    without_variability: WithoutVariability,
+}
+
+struct SambaSettings {
+    seed: u64,
+    criterion: SambaCriterion,
+    replicates: usize,
+    exhaustive_below: usize,
+    max_models: usize,
 }
 
 fn default_forward_p() -> f64 {
@@ -146,6 +306,26 @@ impl SearchRequest {
         match self {
             SearchRequest::CossacLike(_) => "cossac_like",
             SearchRequest::SambaLike(_) => "samba_like",
+            SearchRequest::Cossac(_) => "cossac",
+            SearchRequest::Samba(_) => "samba",
+            SearchRequest::Covsamba(_) => "covsamba",
+        }
+    }
+
+    fn max_iterations(&self) -> usize {
+        match self {
+            SearchRequest::CossacLike(r) => r.max_iterations,
+            SearchRequest::SambaLike(r) => r.max_iterations,
+            SearchRequest::Cossac(r) => r.max_iterations,
+            SearchRequest::Samba(r) | SearchRequest::Covsamba(r) => r.max_iterations,
+        }
+    }
+
+    fn start(&self) -> StartValues {
+        match self {
+            SearchRequest::CossacLike(_) | SearchRequest::SambaLike(_) => StartValues::Carried,
+            SearchRequest::Cossac(r) => r.start,
+            SearchRequest::Samba(r) | SearchRequest::Covsamba(r) => r.start,
         }
     }
 
@@ -159,6 +339,18 @@ impl SearchRequest {
                 )))
             }
         };
+        let models = |max_models: usize| {
+            if max_models == 0 {
+                return Err(MantraError::Validation(
+                    "a SAMBA-like search fits at least one model".into(),
+                ));
+            }
+            Ok(())
+        };
+        let count = |replicates: Option<Replicates>| match replicates {
+            Some(Replicates::Count(count)) => count,
+            Some(Replicates::Rule(_)) | None => 1,
+        };
         let (replicates, iterations) = match self {
             SearchRequest::CossacLike(r) => {
                 probability("forward_p", r.forward_p)?;
@@ -168,12 +360,24 @@ impl SearchRequest {
                 (r.replicates, r.max_iterations)
             }
             SearchRequest::SambaLike(r) => {
-                if r.max_models == 0 {
+                models(r.max_models)?;
+                (r.replicates, r.max_iterations)
+            }
+            SearchRequest::Cossac(r) => {
+                probability("forward_p", r.forward_p)?;
+                probability("backward_p", r.backward_p)?;
+                probability("forward_alpha", r.forward_alpha)?;
+                probability("backward_alpha", r.backward_alpha)?;
+                if r.candidates_per_pass == 0 {
                     return Err(MantraError::Validation(
-                        "a SAMBA-like search fits at least one model".into(),
+                        "a COSSAC pass fits at least one candidate".into(),
                     ));
                 }
-                (r.replicates, r.max_iterations)
+                (count(Some(r.replicates)), r.max_iterations)
+            }
+            SearchRequest::Samba(r) | SearchRequest::Covsamba(r) => {
+                models(r.max_models)?;
+                (count(r.replicates), r.max_iterations)
             }
         };
         if replicates == 0 || iterations == 0 {
@@ -265,6 +469,10 @@ pub struct CovariateSearchReport {
     pub tails: Vec<TailSubject>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub redraws: Vec<RedrawRound>,
+    /// An exact backend's chains, one entry per set of samples drawn: what each kernel proposed
+    /// and every proposal that failed numerically (counted, never a draw).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub samplers: Vec<SamplerSummary>,
     pub note: String,
 }
 
@@ -272,6 +480,19 @@ const NOTE: &str = "Candidates are ranked or chosen from samples of the subjects
                     parameters at each model's fit; each change in the objective is the backend's, \
                     and no selected structure carries a post-selection p-value. A group is read at \
                     its simplest form.";
+
+const CONVENTIONAL: &str = " The settings are the published ones as MANTRA reads them (Ayral et \
+                            al. 2021 with its Appendix S1; Prague and Lavielle 2022); the \
+                            estimator is the backend's, named in `objective`, and no agreement \
+                            with Monolix is claimed.";
+
+const COVSAMBA: &str = " `covsamba` has no published description: it is read as SAMBA's \
+                        covariate step alone with Monolix's replicate rule, an inference from \
+                        Monolix's documentation.";
+
+const SAMPLED_OBJECTIVE: &str = " Each objective is a Monte Carlo estimate; a candidate's \
+                                 `delta_standard_error` is the standard error of its change, \
+                                 which the decision does not read.";
 
 type Fits = BTreeMap<Structure, std::result::Result<StructureFit, String>>;
 
@@ -294,6 +515,8 @@ struct Search<'a> {
     fits: Fits,
     max_iterations: usize,
     threads: Option<usize>,
+    start: StartValues,
+    samplers: Vec<SamplerSummary>,
 }
 
 impl Search<'_> {
@@ -302,12 +525,14 @@ impl Search<'_> {
         if self.fits.contains_key(structure) {
             return Ok(());
         }
-        let start = from.and_then(|from| {
-            self.fits
-                .get(from)
-                .and_then(|fit| fit.as_ref().ok())
-                .map(|fit| (from, fit))
-        });
+        let start = from
+            .filter(|_| self.start == StartValues::Carried)
+            .and_then(|from| {
+                self.fits
+                    .get(from)
+                    .and_then(|fit| fit.as_ref().ok())
+                    .map(|fit| (from, fit))
+            });
         let fitter = self.fitter;
         let budget = self.max_iterations;
         // One task: a single fit still runs under the request's threads.
@@ -323,16 +548,46 @@ impl Search<'_> {
         self.fits[structure].as_ref().map_err(Clone::clone)
     }
 
+    /// Fits every structure not yet fitted, each from `from`'s fit, in parallel.
+    fn fit_all(&mut self, structures: &[Structure], from: &Structure) -> Result<()> {
+        let missing: Vec<&Structure> = structures
+            .iter()
+            .filter(|structure| !self.fits.contains_key(*structure))
+            .collect();
+        let start = (self.start == StartValues::Carried)
+            .then_some(from)
+            .and_then(|from| {
+                self.fits
+                    .get(from)
+                    .and_then(|fit| fit.as_ref().ok())
+                    .map(|fit| (from, fit))
+            });
+        let fitter = self.fitter;
+        let budget = self.max_iterations;
+        let fitted = mantra_exec::map_outer(
+            mantra_exec::Axis::Candidate,
+            self.threads,
+            missing.len(),
+            |k| fitter.fit(missing[k], start.map(|(s, f)| (s.as_slice(), f)), budget),
+        )?;
+        let fitted: Vec<(Structure, _)> = missing.into_iter().cloned().zip(fitted).collect();
+        self.fits.extend(fitted);
+        Ok(())
+    }
+
     fn samples(
-        &self,
+        &mut self,
         structure: &Structure,
         replicates: usize,
         key: SampleKey,
     ) -> Result<ConditionalSamples> {
         let fit = self.value(structure).map_err(MantraError::Numerical)?;
-        self.fitter
+        let samples = self
+            .fitter
             .conditional_samples(structure, fit, replicates, key)
-            .map_err(MantraError::Validation)
+            .map_err(MantraError::Validation)?;
+        self.samplers.extend(samples.sampler.clone());
+        Ok(samples)
     }
 
     fn candidate(
@@ -346,10 +601,17 @@ impl Search<'_> {
         let width = |s: &Structure| self.dictionary.columns(s).len();
         let df = width(from).abs_diff(width(to));
         let threshold = mantra_model::chi_square::quantile(1.0 - alpha, df.max(1))?;
+        let at_error = self.value(from).ok().and_then(|f| f.value_standard_error);
         let at = self.value(from).map_err(MantraError::Numerical)?.value;
         let (delta, failure, fit) = match self.value(to) {
             Ok(fit) => (Some(sign * 2.0 * (at - fit.value)), None, Some(fit.clone())),
             Err(why) => (None, Some(why), None),
+        };
+        // Two independent estimates: the change's standard error is twice the root of the sum
+        // of their squared errors.
+        let delta_standard_error = match (at_error, fit.as_ref().map(|f| f.value_standard_error)) {
+            (Some(a), Some(Some(b))) => Some(2.0 * (a * a + b * b).sqrt()),
+            _ => None,
         };
         // Forward (`sign` +1): the decrease is above the threshold. Backward (-1): the increase
         // is below it.
@@ -362,6 +624,7 @@ impl Search<'_> {
         });
         Ok((
             StepwiseCandidate {
+                delta_standard_error,
                 change,
                 structure: self.dictionary.label(to),
                 delta_ofv: delta,
@@ -383,6 +646,10 @@ impl Search<'_> {
         failure: Option<String>,
     ) -> CovariateSearchReport {
         let selected = failure.is_none();
+        let sampled = self.fits.values().any(|fit| {
+            fit.as_ref()
+                .is_ok_and(|fit| fit.value_standard_error.is_some())
+        });
         let fit = selected
             .then(|| self.fits[&current].as_ref().ok().cloned())
             .flatten();
@@ -418,7 +685,24 @@ impl Search<'_> {
             bank_digest: None,
             tails,
             redraws: Vec::new(),
-            note: NOTE.into(),
+            samplers: self.samplers,
+            note: {
+                let mut note = NOTE.to_string();
+                match request {
+                    SearchRequest::CossacLike(_) | SearchRequest::SambaLike(_) => {}
+                    SearchRequest::Cossac(_) | SearchRequest::Samba(_) => {
+                        note.push_str(CONVENTIONAL);
+                    }
+                    SearchRequest::Covsamba(_) => {
+                        note.push_str(CONVENTIONAL);
+                        note.push_str(COVSAMBA);
+                    }
+                }
+                if sampled {
+                    note.push_str(SAMPLED_OBJECTIVE);
+                }
+                note
+            },
         }
     }
 }
@@ -431,16 +715,14 @@ pub fn search(
 ) -> Result<CovariateSearchReport> {
     request.validate()?;
     let dictionary = fitter.dictionary();
-    let max_iterations = match request {
-        SearchRequest::CossacLike(r) => r.max_iterations,
-        SearchRequest::SambaLike(r) => r.max_iterations,
-    };
     let mut search = Search {
         fitter,
         dictionary,
         fits: BTreeMap::new(),
-        max_iterations,
+        max_iterations: request.max_iterations(),
         threads,
+        start: request.start(),
+        samplers: Vec::new(),
     };
     let base = dictionary.forced_only();
     search.fit(&base, None)?;
@@ -448,16 +730,74 @@ pub fn search(
         let failure = format!("the starting structure has no fit: {why}");
         return Ok(search.report(request, Vec::new(), base, "no start".into(), Some(failure)));
     }
+    let subjects = dictionary
+        .groups
+        .first()
+        .map_or(0, |group| group.forms[0].columns.len());
+    let observations = fitter.observations();
     match request {
-        SearchRequest::CossacLike(settings) => cossac_like(search, request, settings, base),
-        SearchRequest::SambaLike(settings) => samba_like(search, request, settings, base),
+        SearchRequest::CossacLike(r) => {
+            let settings = CossacSettings {
+                seed: r.seed,
+                forward_p: r.forward_p,
+                backward_p: r.backward_p,
+                forward_alpha: r.forward_alpha,
+                backward_alpha: r.backward_alpha,
+                replicates: r.replicates,
+                candidates_per_pass: None,
+                samples_per_model: false,
+                without_variability: WithoutVariability::Skip,
+            };
+            cossac_like(search, request, &settings, base)
+        }
+        SearchRequest::Cossac(r) => {
+            let settings = CossacSettings {
+                seed: r.seed,
+                forward_p: r.forward_p,
+                backward_p: r.backward_p,
+                forward_alpha: r.forward_alpha,
+                backward_alpha: r.backward_alpha,
+                replicates: r.replicates.resolve(subjects, observations)?,
+                candidates_per_pass: Some(r.candidates_per_pass),
+                samples_per_model: true,
+                without_variability: r.without_variability,
+            };
+            cossac_like(search, request, &settings, base)
+        }
+        SearchRequest::SambaLike(r) => {
+            let settings = SambaSettings {
+                seed: r.seed,
+                criterion: r.criterion,
+                replicates: r.replicates,
+                exhaustive_below: r.exhaustive_below,
+                max_models: r.max_models,
+            };
+            samba_like(search, request, &settings, base)
+        }
+        SearchRequest::Samba(r) | SearchRequest::Covsamba(r) => {
+            let default = match request {
+                SearchRequest::Covsamba(_) => monolix_replicates(),
+                _ => Replicates::Count(1),
+            };
+            let settings = SambaSettings {
+                seed: r.seed,
+                criterion: r.criterion,
+                replicates: r
+                    .replicates
+                    .unwrap_or(default)
+                    .resolve(subjects, observations)?,
+                exhaustive_below: r.exhaustive_below,
+                max_models: r.max_models,
+            };
+            samba_like(search, request, &settings, base)
+        }
     }
 }
 
 fn cossac_like(
     mut search: Search<'_>,
     request: &SearchRequest,
-    settings: &CossacRequest,
+    settings: &CossacSettings,
     base: Structure,
 ) -> Result<CovariateSearchReport> {
     let dictionary = search.dictionary;
@@ -470,19 +810,44 @@ fn cossac_like(
     // The models the search has stood at. It never returns to one: a group added at the forward
     // threshold and removed at the stricter backward one would otherwise be added again, forever.
     let mut visited = std::collections::BTreeSet::from([current.clone()]);
+    // The samples of a pass that accepted nothing, and which axes have no random effect.
+    let mut drawn: Option<(Structure, ConditionalSamples)> = None;
+    let mut fixed: Vec<bool> = Vec::new();
     while idle < 2 {
         iteration += 1;
         let key = SampleKey {
             seed: settings.seed,
             iteration,
         };
-        let samples = search.samples(&current, settings.replicates, key)?;
+        let samples = match drawn.take() {
+            Some((at, samples)) if settings.samples_per_model && at == current => samples,
+            _ => search.samples(&current, settings.replicates, key)?,
+        };
+        fixed = (0..dictionary
+            .groups
+            .iter()
+            .map(|g| g.axis + 1)
+            .max()
+            .unwrap_or(0))
+            .map(|axis| samples.is_fixed(axis))
+            .collect();
         let mut tests = Vec::new();
         // (p, group) of the queue.
         let mut queue: Vec<(f64, usize)> = Vec::new();
         for (g, group) in dictionary.groups.iter().enumerate() {
             let present = current[g] != 0;
             if present != backward || (backward && group.forced) {
+                continue;
+            }
+            if samples.is_fixed(group.axis) {
+                // No random effect, so no correlation to rank the group by.
+                tests.push(SearchTest {
+                    group: group.id.clone(),
+                    statistic: None,
+                    df: None,
+                    p_value: None,
+                    queued: false,
+                });
                 continue;
             }
             let columns = group_columns(dictionary, g);
@@ -528,7 +893,8 @@ fn cossac_like(
         });
         let mut candidates = Vec::new();
         let mut chosen = None;
-        for (_, g) in queue {
+        let fitted_at_most = settings.candidates_per_pass.unwrap_or(usize::MAX);
+        for (_, g) in queue.into_iter().take(fitted_at_most) {
             let mut next = current.clone();
             next[g] = usize::from(!backward);
             let change = format!(
@@ -537,6 +903,7 @@ fn cossac_like(
             );
             if visited.contains(&next) {
                 candidates.push(StepwiseCandidate {
+                    delta_standard_error: None,
                     change,
                     structure: dictionary.label(&next),
                     delta_ofv: None,
@@ -580,12 +947,126 @@ fn cossac_like(
                 current = next;
                 idle = 0;
             }
-            None => idle += 1,
+            None => {
+                idle += 1;
+                drawn = Some((current.clone(), samples));
+            }
         }
         backward = !backward;
     }
-    let stop = "a forward and a backward pass accepted nothing".to_string();
+    let mut stop = "a forward and a backward pass accepted nothing".to_string();
+    let without_variability: Vec<usize> = dictionary
+        .groups
+        .iter()
+        .enumerate()
+        .filter(|(_, group)| !group.forced && fixed.get(group.axis).copied().unwrap_or(false))
+        .map(|(g, _)| g)
+        .collect();
+    if settings.without_variability == WithoutVariability::Stepwise
+        && !without_variability.is_empty()
+    {
+        current = stepwise_over(
+            &mut search,
+            &without_variability,
+            current,
+            settings,
+            &mut steps,
+            iteration,
+        )?;
+        stop.push_str(
+            "; the groups of parameters without a random effect were then selected stepwise",
+        );
+    }
     Ok(search.report(request, steps, current, stop, None))
+}
+
+/// Forward then backward selection among `groups` from `current` on the backend's objective:
+/// each forward step fits every absent group and adds the one with the largest decrease above
+/// its threshold, each backward step removes the one with the smallest increase below its own.
+fn stepwise_over(
+    search: &mut Search<'_>,
+    groups: &[usize],
+    mut current: Structure,
+    settings: &CossacSettings,
+    steps: &mut Vec<SearchStep>,
+    mut iteration: usize,
+) -> Result<Structure> {
+    let dictionary = search.dictionary;
+    for backward in [false, true] {
+        loop {
+            iteration += 1;
+            let moves: Vec<(usize, Structure)> = groups
+                .iter()
+                .filter(|&&g| (current[g] != 0) == backward)
+                .map(|&g| {
+                    let mut next = current.clone();
+                    next[g] = usize::from(!backward);
+                    (g, next)
+                })
+                .collect();
+            if moves.is_empty() {
+                break;
+            }
+            let structures: Vec<Structure> = moves.iter().map(|(_, next)| next.clone()).collect();
+            search.fit_all(&structures, &current)?;
+            let mut candidates = Vec::new();
+            // (delta, change, structure) of the best accepted move.
+            let mut best: Option<(f64, String, Structure)> = None;
+            for (g, next) in moves {
+                let change = format!(
+                    "{}:{}",
+                    dictionary.groups[g].id, dictionary.groups[g].forms[0].label
+                );
+                let (candidate, accepted) = search.candidate(
+                    change.clone(),
+                    &current,
+                    &next,
+                    if backward { -1.0 } else { 1.0 },
+                    if backward {
+                        settings.backward_alpha
+                    } else {
+                        settings.forward_alpha
+                    },
+                )?;
+                if let (true, Some(delta)) = (accepted, candidate.delta_ofv) {
+                    // Forward: the largest decrease. Backward: the smallest increase.
+                    let better =
+                        best.as_ref().is_none_or(
+                            |(b, _, _)| {
+                                if backward {
+                                    delta < *b
+                                } else {
+                                    delta > *b
+                                }
+                            },
+                        );
+                    if better {
+                        best = Some((delta, change, next));
+                    }
+                }
+                candidates.push(candidate);
+            }
+            steps.push(SearchStep {
+                iteration,
+                phase: if backward {
+                    "backward_without_variability"
+                } else {
+                    "forward_without_variability"
+                }
+                .into(),
+                from: dictionary.label(&current),
+                tests: Vec::new(),
+                choices: Vec::new(),
+                candidates,
+                chosen: best.as_ref().map(|(_, change, _)| change.clone()),
+            });
+            match best {
+                Some((_, _, next)) => current = next,
+                None => break,
+            }
+        }
+    }
+    Ok(current)
 }
 
 /// The groups of one parameter chosen for `y` by the penalized Gaussian criterion.
@@ -676,7 +1157,7 @@ fn choose_groups(
 fn samba_like(
     mut search: Search<'_>,
     request: &SearchRequest,
-    settings: &SambaRequest,
+    settings: &SambaSettings,
     base: Structure,
 ) -> Result<CovariateSearchReport> {
     let dictionary = search.dictionary;
@@ -704,6 +1185,15 @@ fn samba_like(
         let mut next = dictionary.forced_only();
         let mut choices = Vec::new();
         for &axis in &axes {
+            if samples.is_fixed(axis) {
+                // No random effect: nothing is chosen for the parameter, whose groups stay.
+                for (g, group) in dictionary.groups.iter().enumerate() {
+                    if group.axis == axis {
+                        next[g] = current[g];
+                    }
+                }
+                continue;
+            }
             let on_axis = |forced: bool| -> Vec<usize> {
                 dictionary
                     .groups

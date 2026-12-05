@@ -68,6 +68,14 @@ pub struct StructureFit {
     /// On a draw bank, each subject's Pareto `k` at the fit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pareto: Option<ParetoCheck>,
+    /// The Monte Carlo standard error of `value` where the backend estimates it by sampling (an
+    /// importance-sampling evaluation at a SAEM estimate, issue #365).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value_standard_error: Option<f64>,
+    /// What the backend says of the fit short of refusing it (a SAEM stage that did not reach
+    /// its stationarity test, an importance estimate its own rule does not qualify).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
 }
 
 /// One redraw round a draw-bank backend ran before a method's report: the subjects redrawn and
@@ -83,12 +91,18 @@ pub struct RedrawRound {
 /// Samples of every subject's individual parameters from their conditional distributions at a
 /// fit, on the charts their random effects enter (`phi = location + eta`), in the dictionary's
 /// subject and axis order.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct ConditionalSamples {
     /// Each subject's location under the fitted structure, `[subject][axis]`.
     pub location: Vec<Vec<f64>>,
     /// `[subject][replicate][axis]`.
     pub samples: Vec<Vec<Vec<f64>>>,
+    /// Per axis, whether its parameter has no random effect: its samples are its location and no
+    /// test on them says anything. Empty where every axis has one.
+    pub fixed_axes: Vec<bool>,
+    /// What the chains proposed, where the backend ran any (an exact backend; a bank resamples
+    /// its draws).
+    pub sampler: Option<super::conditional::SamplerSummary>,
 }
 
 impl ConditionalSamples {
@@ -100,6 +114,11 @@ impl ConditionalSamples {
                 replicates.iter().map(|phi| phi[axis]).sum::<f64>() / replicates.len() as f64
             })
             .collect()
+    }
+
+    /// Whether `axis` has no random effect.
+    pub fn is_fixed(&self, axis: usize) -> bool {
+        self.fixed_axes.get(axis).copied().unwrap_or(false)
     }
 
     /// Each subject's mean random effect over its replicates, on `axis`.
@@ -133,6 +152,12 @@ pub trait StructureFitter: Sync {
         from: Option<(&[usize], &StructureFit)>,
         max_iterations: usize,
     ) -> std::result::Result<StructureFit, String>;
+
+    /// The records the objective scores, where the backend knows them (the conventional
+    /// methods' replicate rule reads it).
+    fn observations(&self) -> Option<usize> {
+        None
+    }
 
     /// `replicates` samples of each subject's individual parameters at `structure`'s fit, or an
     /// error naming why the backend has none (the sample-based searches then refuse to run).

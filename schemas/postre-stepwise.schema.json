@@ -715,6 +715,14 @@
             "null"
           ]
         },
+        "delta_standard_error": {
+          "description": "The Monte Carlo standard error of `delta_ofv` where both objectives are sampled estimates\n(issue #365's SAEM and importance-sampling backend): the decision reads `delta_ofv` alone.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "df": {
           "format": "uint",
           "minimum": 0,
@@ -839,6 +847,13 @@
           },
           "type": "array"
         },
+        "notes": {
+          "description": "What the backend says of the fit short of refusing it (a SAEM stage that did not reach\nits stationarity test, an importance estimate its own rule does not qualify).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "pareto": {
           "anyOf": [
             {
@@ -865,6 +880,14 @@
           "description": "The backend's objective at the coefficients and nuisance coordinates.",
           "format": "double",
           "type": "number"
+        },
+        "value_standard_error": {
+          "description": "The Monte Carlo standard error of `value` where the backend estimates it by sampling (an\nimportance-sampling evaluation at a SAEM estimate, issue #365).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "required": [

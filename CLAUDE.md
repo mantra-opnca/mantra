@@ -1253,8 +1253,17 @@ crates/
                        and the shared covariate structure search (#318, #365, `covariate_search/`,
                        docs/covariate-search.md): the candidate dictionary and missing-covariate rule, the
                        `StructureFitter` contract (fit a structure on a named objective; conditional samples),
-                       the stepwise, SCM+, COSSAC-like and SAMBA-like drivers with their statistics, and an
-                       exact-refit backend (`direct.rs`); a PostRe bank is one backend of them
+                       the stepwise, SCM+, COSSAC-like and SAMBA-like drivers with their statistics; a PostRe
+                       bank is one backend of them. The conventional COSSAC, SAMBA and covSAMBA (#365,
+                       `mantra search-covariates`, `request.rs`) are the same drivers with the published
+                       settings on exact fits: the locations a plan proves (`axes.rs`), each subject's
+                       conditional distribution sampled by the engine's chains at each fit, keyed and
+                       thread-invariant, a failed proposal counted and never a draw (`conditional.rs`), and
+                       two declared estimators, `LaplaceContinuous` refits (`direct.rs`) or SAEM fits scored
+                       by the importance-sampling evaluation (`saem_backend.rs`, each change with its Monte
+                       Carlo error). No agreement with Monolix is claimed; covSAMBA has no published
+                       description and is read as SAMBA's covariate step alone, said in every report;
+                       `mantra-reference`'s `covariate_search.rs` is the statistics' oracle
   mantra-causal-er     `mantra causal-er` (#281, docs/causal-er.md): the average causal exposure-response curve by the
                        discrete-time parametric g-formula: request/report (`request.rs`, `report.rs`), the
                        person-interval table (`table.rs`), interval exposure from the fitted plan (`exposure.rs`),

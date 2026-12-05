@@ -712,7 +712,7 @@ fn the_methods_refuse_what_they_do_not_run_and_name_a_missing_section() {
             bank,
             request,
             &["--exact"],
-            "`mantra postre search --exact` is not built",
+            "`mantra postre search --exact` does not exist",
         );
     }
     refused_on_bank(

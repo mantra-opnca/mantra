@@ -1,0 +1,23 @@
+{
+  "schema_version": "mantra.covariate-search-request/v1alpha1",
+  "candidates": {
+    "groups": [
+      {
+        "individual_parameter": "CL_i",
+        "covariate": "WT",
+        "entry": "multiplicative",
+        "chart": {"kind": "log"},
+        "forms": [{"kind": "linear", "reference": 70.0}]
+      },
+      {
+        "individual_parameter": "V_i",
+        "covariate": "WT",
+        "entry": "multiplicative",
+        "chart": {"kind": "log"},
+        "forms": [{"kind": "linear", "reference": 70.0}]
+      }
+    ]
+  },
+  "backend": {"estimator": "laplace"},
+  "search": {"method": "cossac", "seed": 365}
+}

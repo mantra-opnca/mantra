@@ -8,8 +8,13 @@ whatever fits the structures (issues #318 and #365):
 - the **missing-covariate rule** (`missing.rs`: refuse, impute at a reference, or marginalize);
 - the **backend contract** (`fitter.rs`, `StructureFitter`): fit a structure on a named objective,
   and draw samples of the subjects' individual parameters at a fit;
-- the **drivers**: stepwise selection and SCM+ (`stepwise.rs`, `scm_plus.rs`), COSSAC-like and
-  SAMBA-like selection (`search.rs`), with their statistics (`statistics.rs`);
+- the **drivers**: stepwise selection and SCM+ (`stepwise.rs`, `scm_plus.rs`), the sample-based
+  searches (`search.rs`: COSSAC-like and SAMBA-like on a bank; the conventional COSSAC, SAMBA and
+  covSAMBA on exact fits), with their statistics (`statistics.rs`);
+- the **exact backends** (issue #365): the locations a plan proves (`axes.rs`), the chains that
+  sample the conditional distributions at a fit (`conditional.rs`), `LaplaceContinuous` refits
+  (`direct.rs`), SAEM fits scored by importance sampling (`saem_backend.rs`), and the request of
+  `mantra search-covariates` (`request.rs`);
 - the **reports**: `mantra.postre-stepwise/v1alpha1` for the stepwise searches on a bank, and
   `mantra.covariate-search/v1alpha1` for the sample-based ones.
 
@@ -22,13 +27,15 @@ report has one shape.
 |---|---|---|---|
 | PostRe marginal bank (`mantra-postre`) | `SurfaceRecycledLaplaceContinuous` | recycled, no model evaluation | none: the bank holds marginal terms |
 | PostRe draw bank (`mantra-postre`) | `ImportanceRecycledMarginalContinuous` | recycled, no model evaluation | the banked draws resampled at their weights at the fit |
-| exact (`direct.rs`, `DirectFitter`) | `LaplaceContinuous` | a model refit per structure | not wired yet (issue #365: `mantra_engine::conditional_sampler`) |
+| exact, `laplace` (`direct.rs`, `DirectFitter`) | `LaplaceContinuous` | a model refit per structure by the default optimizer | Metropolis-Hastings chains at the fit (`conditional.rs`) |
+| exact, `saem_importance` (`saem_backend.rs`, `SaemFitter`) | `ImportanceSamplingContinuous`, at a `StochasticApproximationEm` estimate | a SAEM fit per structure, then one importance-sampling evaluation | the same chains at the SAEM estimate |
 
 - The bank backends are reached through `mantra postre stepwise` and `mantra postre search`
   (`docs/postre.md` section 7).
-- The exact backend is a library type. It is what a bank's fits are compared with: on the test
-  fixture the same stepwise driver gives candidate changes of 2.18 (bank) against 2.30 (exact) and
-  3.29 against 3.27 on twice the objective. A command for it comes with issue #365.
+- The exact backends are reached through `mantra search-covariates` (below). The `laplace` one
+  is also what a bank's fits are compared with: on the test fixture the same stepwise driver gives
+  candidate changes of 2.18 (bank) against 2.30 (exact) and 3.29 against 3.27 on twice the
+  objective.
 - A sample-based search on a backend with no conditional samples is refused by name.
 
 ## Stepwise selection (SCM)
@@ -86,7 +93,8 @@ parameters are drawn and averaged.
 
 What is MANTRA's reading, where the paper's main text leaves a choice:
 
-- `replicates` defaults to 10. The number is in the paper's appendix, which was not read.
+- `replicates` defaults to 10 on a bank. The conventional `cossac` takes the appendix's rule
+  (below).
 - The backward regression is on the individual parameter (location plus effect), since the effect
   alone no longer carries an included covariate.
 - A group rejected under one model is tested again under another, unless the move would return to
@@ -112,12 +120,99 @@ component.
   after `max_models` models (reported as not settled).
 - The paper's correlation-model and error-model components are not searched.
 
+## The conventional methods: `mantra search-covariates`
+
+Issue #365. The same two procedures, with the published settings, on exact fits: each structure
+the search visits is fitted, every subject's individual parameters are sampled from their
+conditional distributions at that fit, and the samples rank or choose the next candidates.
+
+```sh
+mantra search-covariates MODEL EVENTS --fit-result FIT --request REQUEST [--threads N] [--output FILE]
+```
+
+The base fit is a converged single-level fit. The request is
+`mantra.covariate-search-request/v1alpha1`:
+
+- `candidates`: the groups, in the score screen's vocabulary, over every location the fitted plan
+  proves (a mu-referenced parameter, or one with no random effect that is `theta` on its chart).
+  The `marginalize` missing rule is refused: an exact fit writes each term into the model.
+- `backend`: the estimator, never defaulted in a report (`objective` names it).
+  - `{"estimator": "laplace"}`: a `LaplaceContinuous` refit by the default optimizer under the
+    base fit's held parameters.
+  - `{"estimator": "saem_importance", "saem": ..., "importance": ...}`: a fit by the SAEM
+    reference stage (`docs/saem.md`), scored by the importance-sampling evaluation at its
+    estimate. Each objective is then a Monte Carlo estimate. A fit carries its standard error, a
+    candidate the standard error of its change (`delta_standard_error`), and the decision reads
+    the change alone, as Monolix's does. A SAEM stage that ended its schedule without reaching its
+    stationarity test, and an importance estimate its own rule does not qualify, are noted on the
+    fit.
+- `sampler`: the chains (`mantra_engine::conditional_sampler`, one per subject, started at the
+  fit's conditional mode): `burn_in_sweeps` (50) with the walk scales adapted, then one draw
+  every `thinning` sweeps (5). A proposal that fails numerically is counted in the report's
+  `samplers`, never a draw; a subject whose chain cannot start fails the samples by name.
+- `search`: `{"method": "cossac" | "samba" | "covsamba", "seed": ...}` (the bank's `-like`
+  methods also run here).
+
+What each setting is read from. "Paper" is the method's article with its supplement; "Monolix" is
+the 2024R1 documentation; "Rsmlx" is the R package's source (`buildmlx`, `covariateSearch`).
+
+### `cossac` (Ayral et al. 2021 and its Appendix S1)
+
+| step | MANTRA | source |
+|---|---|---|
+| samples | random effects sampled from each conditional distribution and averaged over replicates | paper |
+| replicates | `min(10, max(500 / subjects, 5000 / observations))`, rounded up | paper, appendix; the rounding is MANTRA's |
+| chain | 50 sweeps, one sample kept in five | paper, appendix (Monolix's convergence interval) |
+| forward test | Pearson test of the mean random effect, `N - 2` degrees of freedom; one-way analysis of variance for a categorical covariate | paper |
+| backward test | the group's coefficients in the regression of the mean individual parameter on every included covariate of the parameter | paper (a `t` test per coefficient; MANTRA tests a categorical covariate's contrasts jointly) |
+| thresholds on the tests | 0.3 forward, 0.01 backward | paper; Monolix 2024R1 documents 0.5 forward, Rsmlx gates at 0.4 |
+| acceptance | likelihood-ratio test, 0.05 forward and 0.01 backward | paper; Monolix 2024R1 defaults to BICc with 0.01 forward, Rsmlx to 0.1 and 0.05. BICc is not built |
+| candidates per pass | the first 10 by their tests (`candidates_per_pass`) | paper, appendix (fixed in Monolix) |
+| starting values | the base fit's, every coefficient at zero (`start: base`) | paper, appendix |
+| order | backward first, then the direction the last accepted step did not take | paper |
+| a model already run | never fitted again; the search does not return to a model it has left | paper ("already tested") |
+| samples per model | one set: a pass that accepts nothing does not redraw | paper (a run samples once) |
+| parameters without a random effect | no test exists; their groups are selected stepwise afterwards at the same two thresholds (`without_variability: stepwise`) | paper |
+| stop | a forward and a backward pass in a row accept nothing | paper |
+| likelihood | the backend's | the paper's default is linearization, with importance sampling as the alternative |
+
+### `samba` (Prague and Lavielle 2022), the covariate step
+
+| step | MANTRA | source |
+|---|---|---|
+| samples | one realization per subject of the individual parameters (`replicates: 1`); with more, their mean | paper (its Remark) |
+| model per parameter | Gaussian linear model of the parameter on its chart | paper, equation 5 |
+| criterion | `-2 ln L + pen n_beta`, `pen = ln N` (BIC and BICc) or 2 (AIC) | paper |
+| search | every subset below 11 candidate covariates, one at a time added or removed from there on | paper (Rsmlx: `stepAIC`) |
+| stop | the selection returns the model it started from, or one already fitted | paper; Monolix |
+| selected model | the last one | paper; Rsmlx keeps the best criterion over iterations instead |
+| parameters without a random effect | nothing is chosen for them | their samples carry no variability |
+
+Not read from the paper because it is not there: Rsmlx stacks the replicates of every iteration,
+pre-screens candidates at `p.max` (0.1) and, by default, adds and removes covariates afterwards by
+tests at `p.min`. Those are Rsmlx's and are not built. The paper's correlation and error model
+steps are not searched: this is a covariate model search.
+
+### `covsamba`
+
+"covSAMBA" has no published description. The COSSAC paper names "covSAMBA-COSSAC" as a Monolix
+method and cites Monolix's documentation; the PMX-CovEval paper, its supplements, its repository
+and its withdrawn `benchmark.csv` only name it. Monolix's documentation (2024R1) describes "SAMBA
+applied only to the covariate effects": at each iteration the model is run and the proposal is
+applied "taking into account only the covariates and not the error model or correlations".
+
+MANTRA therefore reads covSAMBA as SAMBA's covariate step alone, which is what `samba` already
+is, with Monolix's replicate rule (the one COSSAC's appendix gives for its conditional
+distribution task) in place of the paper's single realization. That reading is an inference, said
+in every `covsamba` report. Whether upstream's covSAMBA results came from this procedure, or from
+a covSAMBA start followed by COSSAC, is not known.
+
 ## What the names mean
 
-"COSSAC-like" and "SAMBA-like" are MANTRA's readings of the published algorithms. Neither is
-Monolix's implementation, no compatibility with it is claimed, and covSAMBA is not built (its
-description is issue #365's to establish). On a draw bank the estimator is the bank's importance
-estimate of the exact marginal likelihood, not SAEM.
+"COSSAC-like" and "SAMBA-like" are the procedures on a draw bank, where the estimator is the
+bank's importance estimate of the exact marginal likelihood. `cossac`, `samba` and `covsamba` are
+the same procedures with the published settings on exact fits. All are MANTRA's readings of the
+published algorithms: none is Monolix's implementation, and no compatibility with it is claimed.
 
 Both read each group at its simplest form. No selected structure carries a post-selection
 p-value.
@@ -125,11 +220,13 @@ p-value.
 ## Reproducibility
 
 - Every conditional sample is on a stream keyed by the request's seed, the search's iteration and
-  the subject. A draw bank resamples each subject's banked draws by systematic resampling.
+  the subject. A draw bank resamples each subject's banked draws by systematic resampling; an
+  exact backend's chains add the sweep and the kernel to the key.
 - Structures are fitted through `mantra_exec::map_outer` and read in canonical structure order.
   Tests and queues are built serially in group order, ties by group.
 - Reports are byte-identical at one and eight threads (`crates/mantra-postre/tests/search.rs`,
-  `tests/methods.rs`).
+  `tests/methods.rs`), and the conventional methods' at one, two and eight on both exact backends
+  (`tests/conventional_search.rs`, `crates/mantra-cli/tests/covariate_search_cli.rs`).
 
 ## Tests
 

@@ -795,6 +795,8 @@ pub fn fit_structure_traced(
                 shared: Vec::new(),
                 stop: "no coefficient".into(),
                 pareto: recycled.pareto_check(&[]),
+                value_standard_error: None,
+                notes: Vec::new(),
             }),
             Err(exit) => Err(plain(format!(
                 "the anchor leaves support ({} subject(s) need augmentation, {} a refit)",
@@ -870,6 +872,8 @@ pub fn fit_structure_traced(
         }),
         stop,
         pareto: recycled.pareto_check(&result.natural),
+        value_standard_error: None,
+        notes: Vec::new(),
     })
 }
 

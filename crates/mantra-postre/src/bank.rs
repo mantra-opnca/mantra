@@ -14,7 +14,7 @@ use mantra_engine::prior_whitened_curvature::{single_level_block_curvatures, Blo
 use mantra_engine::{evaluate_population_with_cache, PopulationEvaluation, SubjectModeCache};
 use mantra_exec::reduce::Accumulator;
 use mantra_fit::FitResult;
-use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy, SemanticId};
+use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -383,69 +383,15 @@ pub(crate) fn fitted_plan(inputs: &BankInputs<'_>) -> Result<(ExecutableModelPla
 }
 
 /// What a location axis is: the individual parameter whose population location `axis` is, its
-/// random effect (none for a fixed location) and the chart the effect enters on.
+/// random effect (none for a fixed location) and the chart the effect enters on (the shared
+/// `covariate_search::axes::locate_axis`).
 pub(crate) fn locate_axis(
     plan: &ExecutableModelPlan,
     axis: &str,
 ) -> Result<(String, Option<String>, String)> {
-    // A mu-referenced location (`g(theta) + eta`), or a parameter with no random effect that is
-    // `theta` on its chart (`theta`, `theta * F`, `theta + F`).
-    let located: Option<(String, Option<String>, mantra_model::mu_reference::MuChart)> = plan
-        .mu_reference
-        .referenced
-        .iter()
-        .find(|reference| reference.population.0 == *axis)
-        .map(|reference| {
-            (
-                reference.parameter.0.clone(),
-                Some(reference.effect.0.clone()),
-                reference.chart,
-            )
-        })
-        .or_else(|| {
-            plan.model
-                .individual_parameters
-                .iter()
-                .find_map(|individual| {
-                    mantra_model::mu_reference::fixed_location(
-                        &plan.model,
-                        &individual.id,
-                        &Default::default(),
-                    )
-                    .ok()
-                    .filter(|location| location.population.0 == *axis)
-                    .map(|location| (location.parameter.0, None, location.chart))
-                })
-        });
-    let Some((individual_parameter, effect, chart)) = located else {
-        let why = plan
-            .mu_reference
-            .not_referenced
-            .iter()
-            .map(|not| format!("{} ({:?})", not.parameter.0, not.reason))
-            .collect::<Vec<_>>()
-            .join(", ");
-        return refuse(format!(
-            "axis_not_population_location: `{axis}` is not proved the population location \
-             of an individual parameter (mu-referenced, or a parameter with no random effect \
-             that is `theta`, `theta * F` or `theta + F`); parameters not mu-referenced: [{why}]"
-        ));
-    };
-    if plan.relation_of(&SemanticId(axis.to_string())).is_some() {
-        return refuse(format!(
-            "axis_in_relation: `{axis}` is in a parameter relation (issue #98)"
-        ));
-    }
-    let chart = serde_json::to_value(chart)
-        .ok()
-        .and_then(|value| {
-            value
-                .get("kind")
-                .and_then(|k| k.as_str())
-                .map(str::to_owned)
-        })
-        .unwrap_or_default();
-    Ok((individual_parameter, effect, chart))
+    let located = mantra_screening::covariate_search::axes::locate_axis(plan, axis)?;
+    let chart = located.chart_name();
+    Ok((located.individual_parameter, located.effect, chart))
 }
 
 fn base(inputs: &BankInputs<'_>, request: &PostreRequest) -> Result<Base> {

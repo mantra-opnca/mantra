@@ -56,13 +56,13 @@ fn one_stepwise_driver_runs_on_the_bank_and_on_exact_refits() {
         mantra_types::ReductionOrder::OrderedLeftFold,
     )
     .unwrap();
-    let direct = DirectFitter {
-        base: &base.package,
-        fit: &base.fit,
-        population: &base.population,
-        policy: &policy,
-        dictionary: &prepared.dictionary,
-    };
+    let direct = DirectFitter::new(
+        &base.package,
+        &base.fit,
+        &base.population,
+        &policy,
+        &prepared.dictionary,
+    );
     assert_eq!(direct.objective_name(), "LaplaceContinuous");
     let settings: StepwiseRequest = serde_json::from_value(json!({})).unwrap();
     let on_bank = stepwise(&prepared, &settings, None).unwrap();

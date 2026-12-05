@@ -178,6 +178,7 @@ impl Command {
             Command::Design { output, .. } => ("design", output.is_none()),
             Command::ScreenModels { output, .. } => ("screen-models", output.is_none()),
             Command::ScreenCovariates { output, .. } => ("screen-covariates", output.is_none()),
+            Command::SearchCovariates { output, .. } => ("search-covariates", output.is_none()),
             Command::DesignSampling { output, .. } => ("design-sampling", output.is_none()),
             Command::Explore { output, .. } => ("explore", output.is_none()),
             Command::ExploreSensitivity { output, .. } => ("explore-sensitivity", output.is_none()),
@@ -2062,6 +2063,29 @@ enum Command {
         #[arg(long)]
         overwrite: bool,
     },
+    /// Covariate model building by COSSAC, SAMBA or covSAMBA on exact fits (issue #365,
+    /// `docs/covariate-search.md`): from a converged single-level fit, each structure the search
+    /// visits is fitted by the estimator the `mantra.covariate-search-request/v1alpha1` declares
+    /// (`laplace`: a `LaplaceContinuous` refit; `saem_importance`: the SAEM reference stage scored
+    /// by the importance-sampling evaluation), every subject's individual parameters are sampled
+    /// from their conditional distributions at that fit, and the samples rank (COSSAC) or choose
+    /// (SAMBA) the next candidates. The settings are the published ones as MANTRA reads them; no
+    /// agreement with Monolix is claimed, and covSAMBA, which has no published description, is
+    /// read as SAMBA's covariate step alone. Failed fits and failed proposals stay in the
+    /// report's counts.
+    SearchCovariates {
+        model: PathBuf,
+        events: PathBuf,
+        /// The base fit: the result of `mantra fit` on the single-level model, converged.
+        #[arg(long)]
+        fit_result: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     VerifyBundle {
         bundle_dir: PathBuf,
         #[arg(long)]
@@ -3715,6 +3739,13 @@ PFIM; issue #49)",
             )?,
         ),
         (
+            "covariate-search-request.schema.json",
+            contract_schema::<screening::covariate_search::request::CovariateSearchRequest>(
+                screening::covariate_search::request::COVARIATE_SEARCH_REQUEST_SCHEMA,
+                "MANTRA covariate search request on exact fits",
+            )?,
+        ),
+        (
             "frem-construction-request.schema.json",
             contract_schema::<mantra_api::frem::FremConstructionRequest>(
                 mantra_api::frem::FREM_CONSTRUCTION_REQUEST_SCHEMA,
@@ -4159,7 +4190,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 114] = [
+        let cases: [(&str, &[&str]); 115] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4534,6 +4565,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "covariate-screening-request.schema.json",
                 &["fixtures/screening/wt_covariates.covariate-screening-request.json"],
+            ),
+            (
+                "covariate-search-request.schema.json",
+                &["fixtures/screening/wt_covariates.covariate-search-request.json"],
             ),
             (
                 "covariate-screening-report.schema.json",
@@ -9695,6 +9730,41 @@ fn run(
                 ctx.write_json(report, output.as_deref())?;
             }
         }
+        Command::SearchCovariates {
+            model: source,
+            events,
+            fit_result,
+            request,
+            runtime,
+            output,
+        } => {
+            use screening::covariate_search::request as search_request;
+            let request_document: search_request::CovariateSearchRequest = read_json(&request)?;
+            request_document.validate().map_err(anyhow::Error::msg)?;
+            let (package, population) = ctx.load(&source, &events)?;
+            let _plan = ctx.compile_checked(&package, &population)?;
+            let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let Some(fit) = fitted.fit.single_level() else {
+                anyhow::bail!("mantra search-covariates reads a single-level fit");
+            };
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let report = {
+                let _phase = ctx.progress.phase("search");
+                search_request::search_covariates(
+                    &package,
+                    fit,
+                    &population,
+                    &policy,
+                    &request_document,
+                )
+                .map_err(anyhow::Error::msg)?
+            };
+            ctx.progress.failures("failed_fits", report.failed_fits);
+            ctx.write_json(&report, output.as_deref())?;
+        }
         Command::ScreenModels {
             model: source,
             events,
@@ -10180,12 +10250,12 @@ pub fn runtime_policy_of(cli: &Cli) -> Result<Option<model::RuntimePolicy>> {
             generic_ode_solver,
             max_quadrature_points.unwrap_or(model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT),
         )?),
-        Command::ScreenModels { runtime, .. } | Command::ScreenCovariates { runtime, .. } => {
-            Some(runtime.policy(
-                generic_ode_solver,
-                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
-            )?)
-        }
+        Command::ScreenModels { runtime, .. }
+        | Command::ScreenCovariates { runtime, .. }
+        | Command::SearchCovariates { runtime, .. } => Some(runtime.policy(
+            generic_ode_solver,
+            model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+        )?),
         Command::EvaluatePopulation {
             capture_failures,
             unidentifiable_eta_policy,

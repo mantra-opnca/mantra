@@ -1,0 +1,1150 @@
+{
+  "$defs": {
+    "CandidateSpec": {
+      "additionalProperties": false,
+      "description": "Terms of one covariate on one individual parameter.",
+      "properties": {
+        "chart": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CovariateChart"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The chart of a numeric covariate's linear and spline terms; from its declaration when\nabsent (the log chart for a declared positive lower bound, else the identity)."
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "entry": {
+          "$ref": "#/$defs/EffectEntry"
+        },
+        "forms": {
+          "items": {
+            "$ref": "#/$defs/FormSpec"
+          },
+          "type": "array"
+        },
+        "individual_parameter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "individual_parameter",
+        "covariate",
+        "entry",
+        "forms"
+      ],
+      "type": "object"
+    },
+    "CandidatesRequest": {
+      "additionalProperties": false,
+      "description": "The candidate section of a request.",
+      "properties": {
+        "forced": {
+          "description": "Groups every structure keeps (`PARAMETER~COVARIATE`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "groups": {
+          "description": "One group per spec, forms from the simplest to the richest.",
+          "items": {
+            "$ref": "#/$defs/CandidateSpec"
+          },
+          "type": "array"
+        },
+        "missing": {
+          "$ref": "#/$defs/MissingCovariates",
+          "description": "What a covariate value a subject lacks does (`refuse` by default; `reference`,\n`marginalize`; `super::missing`)."
+        }
+      },
+      "required": [
+        "groups"
+      ],
+      "type": "object"
+    },
+    "CovariateChart": {
+      "description": "The chart a numeric covariate's effect is written on: the coordinate `z(c)` its terms are\nfunctions of (issue #85).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`z = c`.",
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln c`, for a covariate that is positive.",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln((c - lower) / (upper - c))`, for a covariate inside `(lower, upper)`.",
+          "properties": {
+            "kind": {
+              "const": "logit",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": "number"
+            },
+            "upper": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower",
+            "upper"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CovariateTransform": {
+      "description": "The scale a continuous covariate is Gaussian on.",
+      "enum": [
+        "identity",
+        "log"
+      ],
+      "type": "string"
+    },
+    "EffectEntry": {
+      "description": "How a term's linear predictor `sum_k theta_k f_k(c)` enters an individual parameter: declared,\nnever inferred from the expression.",
+      "oneOf": [
+        {
+          "const": "multiplicative",
+          "description": "The parameter is multiplied by `exp` of the linear predictor (additive on its log chart).",
+          "type": "string"
+        },
+        {
+          "const": "additive",
+          "description": "The linear predictor is added to the parameter.",
+          "type": "string"
+        },
+        {
+          "const": "chart",
+          "description": "The linear predictor is added on the chart of a parameter whose variability a\n`bounded_variability` declaration owns (issue #299), beside its random effects:\n`chart^-1(chart(P) + sum theta_k f_k + sum eta)`. Refused for any other parameter, and the\nonly entry such a parameter accepts.",
+          "type": "string"
+        }
+      ]
+    },
+    "FormSpec": {
+      "description": "One form of a candidate. A reference left out is the median of the subjects' values, and a\nreference level the most frequent level: data-derived defaults the report records.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "linear",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "fractional_polynomial",
+              "type": "string"
+            },
+            "powers": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "reference": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "powers"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "restricted_cubic_spline",
+              "type": "string"
+            },
+            "knots": {
+              "$ref": "#/$defs/KnotSpec"
+            },
+            "reference": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "knots"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "treatment_contrasts",
+              "type": "string"
+            },
+            "reference_level": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ImportanceDiagnosticsRequest": {
+      "additionalProperties": false,
+      "description": "What an evaluation reports beyond its estimate (issue #304). Off by default.",
+      "properties": {
+        "mode_probe": {
+          "default": false,
+          "description": "The estimate repeated with each subject's proposal centred at its weights' own mean.",
+          "type": "boolean"
+        },
+        "pareto_k": {
+          "default": false,
+          "description": "Each subject's Pareto `k` of its weights, against `min(1 - 1/log10 S, 0.7)`.",
+          "type": "boolean"
+        },
+        "tail_probe": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TailProbe"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ImportanceProposal": {
+      "description": "The proposal's family.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A multivariate Student's t with this many degrees of freedom (more than two, so that it\nhas a covariance to be scaled by).",
+          "properties": {
+            "degrees_of_freedom": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "student_t",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "degrees_of_freedom"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A multivariate normal.",
+          "properties": {
+            "kind": {
+              "const": "normal",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ImportanceSamplingPolicy": {
+      "additionalProperties": false,
+      "description": "The declared rules of the stage.",
+      "properties": {
+        "diagnostics": {
+          "$ref": "#/$defs/ImportanceDiagnosticsRequest",
+          "description": "Diagnostics beyond the estimate (issue #304); none by default."
+        },
+        "draws": {
+          "description": "Draws per subject.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "minimum_effective_sample_size": {
+          "description": "The smallest effective sample size of a subject's weights for the estimate to be\nqualified.",
+          "format": "double",
+          "type": "number"
+        },
+        "population_updates": {
+          "description": "Population updates from the draws. Zero, an evaluation at the point given, is the only\nvalue this stage runs: importance-sampling EM is the `importance-em` optimizer.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "proposal": {
+          "$ref": "#/$defs/ImportanceProposal"
+        },
+        "proposal_scale": {
+          "description": "A multiplier on the proposal's scale: one is the conditional covariance at the mode.",
+          "format": "double",
+          "type": "number"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seed",
+        "draws",
+        "proposal",
+        "proposal_scale",
+        "minimum_effective_sample_size",
+        "population_updates"
+      ],
+      "type": "object"
+    },
+    "KnotSpec": {
+      "description": "Where a spline's knots are.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Quantiles of the subjects' chart coordinates (linear interpolation between order\nstatistics), at least three, increasing, inside `(0, 1)`.",
+          "properties": {
+            "kind": {
+              "const": "quantiles",
+              "type": "string"
+            },
+            "quantiles": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "quantiles"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Knots in the covariate's own units.",
+          "properties": {
+            "kind": {
+              "const": "values",
+              "type": "string"
+            },
+            "values": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "values"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MissingCovariates": {
+      "description": "How a covariate value a subject lacks is treated.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A group whose covariate a subject lacks is refused by name.",
+          "properties": {
+            "rule": {
+              "const": "refuse",
+              "type": "string"
+            }
+          },
+          "required": [
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A subject lacking a covariate takes `values[covariate]`, by default the reference every\nform of the covariate shares (no effect for that subject).",
+          "properties": {
+            "rule": {
+              "const": "reference",
+              "type": "string"
+            },
+            "values": {
+              "additionalProperties": {
+                "$ref": "#/$defs/SeriesValue"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A subject's term is averaged over the covariate model's conditional distribution of what\nit lacks given what it has.",
+          "properties": {
+            "em_max_iterations": {
+              "default": 1000,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "em_tolerance": {
+              "default": 1e-10,
+              "format": "double",
+              "type": "number"
+            },
+            "max_nodes": {
+              "default": 625,
+              "description": "The most nodes a subject may have; a subject needing more is refused by name.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nodes_per_dimension": {
+              "default": 5,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rule": {
+              "const": "marginalize",
+              "type": "string"
+            },
+            "transforms": {
+              "additionalProperties": {
+                "$ref": "#/$defs/CovariateTransform"
+              },
+              "description": "The scale a continuous covariate is Gaussian on (default `identity`).",
+              "type": "object"
+            }
+          },
+          "required": [
+            "rule"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ReplicateRule": {
+      "description": "A named rule for the samples per subject.",
+      "oneOf": [
+        {
+          "const": "monolix",
+          "description": "`min(10, max(500 / subjects, 5000 / observations))`, rounded up (Ayral et al. 2021,\nAppendix S1; the rounding is MANTRA's, the appendix gives none).",
+          "type": "string"
+        }
+      ]
+    },
+    "Replicates": {
+      "anyOf": [
+        {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "$ref": "#/$defs/ReplicateRule"
+        }
+      ],
+      "description": "The samples per subject of a conventional method: a number, or a named rule."
+    },
+    "SaemPolicy": {
+      "additionalProperties": false,
+      "description": "The declared rules of the stage. Its two phase lengths are its whole iteration budget:\n`FitConfig::max_iterations` is not read.",
+      "properties": {
+        "acceptance_target": {
+          "description": "The acceptance rate the random-walk scales adapt toward.",
+          "format": "double",
+          "type": "number"
+        },
+        "accumulation_iterations": {
+          "description": "Iterations of the averaging phase, with step size `k^-step_exponent` at its `k`-th.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "adaptation_iterations": {
+          "description": "The first iterations, in which the random-walk scales adapt; they are frozen after.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "burn_in_iterations": {
+          "description": "Iterations with step size one: each M-step reads its own iteration's states alone.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "chains": {
+          "description": "Chains per subject; each contributes its state after the iteration's sweeps with weight\n`1 / chains`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "conditional_maximization_steps": {
+          "description": "Trust-region iterations of the surrogate's conditional maximization per M-step.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "coordinate_walk_passes": {
+          "description": "Passes of the coordinate-wise random walk per sweep.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "prior_independence_proposals": {
+          "description": "Proposals of the prior-independence kernel per sweep.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "random_walk_proposals": {
+          "description": "Proposals of the full-vector random walk per sweep.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "retained_iterations": {
+          "description": "The most recent iterations whose states the surrogate averages over. The default keeps the\nwhole averaging phase, which is the stochastic-approximation average exactly; a smaller\nnumber bounds the cost of each M-step (one second-order pass per retained state per\nsurrogate evaluation) at the price of a noise floor: the surrogate's parameters are then a\nmoving average over that many iterations, the weight dropped at the cap is reported, and\nthe rest renormalized.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "description": "The master seed of every chain's streams.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "stationarity_test": {
+          "description": "Whether the averaging phase accumulates the complete-data score and information for the\nstage's stationarity test (one second-order pass per chain state per iteration).",
+          "type": "boolean"
+        },
+        "stationarity_tolerance": {
+          "description": "The test's bound on the Newton decrement of the averaged score in the averaged\ninformation, in units of the negative log-likelihood.",
+          "format": "double",
+          "type": "number"
+        },
+        "step_exponent": {
+          "description": "The step-size exponent, in `(0.5, 1]`. The default, 0.7, is not the textbook `1`: where EM\nitself converges slowly (the burn-in's iterates then wander about the estimate with a lag-1\nautocorrelation near 0.9), a step of `1/k` removes the offset the burn-in ended at only as\n`k^-(1 - rate)`, and a slower-decaying step removes it geometrically at a small cost in\nnoise (`validation/saem/README.md`, \"Schedules\").",
+          "format": "double",
+          "type": "number"
+        },
+        "sweeps_per_iteration": {
+          "description": "Sweeps of every chain per iteration.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seed",
+        "chains",
+        "sweeps_per_iteration",
+        "prior_independence_proposals",
+        "random_walk_proposals",
+        "coordinate_walk_passes",
+        "acceptance_target",
+        "adaptation_iterations",
+        "burn_in_iterations",
+        "accumulation_iterations",
+        "step_exponent",
+        "retained_iterations",
+        "conditional_maximization_steps",
+        "stationarity_test",
+        "stationarity_tolerance"
+      ],
+      "type": "object"
+    },
+    "SambaCriterion": {
+      "description": "The penalty per coefficient of SAMBA's linear models.",
+      "oneOf": [
+        {
+          "const": "bic",
+          "description": "`ln N`.",
+          "type": "string"
+        },
+        {
+          "const": "aic",
+          "description": "`2`.",
+          "type": "string"
+        }
+      ]
+    },
+    "SamplerSettings": {
+      "additionalProperties": false,
+      "description": "How an exact backend samples the conditional distributions.",
+      "properties": {
+        "acceptance_target": {
+          "default": 0.4,
+          "description": "The acceptance rate the random-walk scales are adapted toward during the burn-in.",
+          "format": "double",
+          "type": "number"
+        },
+        "burn_in_sweeps": {
+          "default": 50,
+          "description": "Sweeps before the first retained draw, the scales adapted throughout (50: the length of\nMonolix's convergence interval, Ayral et al. 2021, Appendix S1).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "coordinate_walk": {
+          "default": 2,
+          "description": "Passes of the coordinate-wise random walk per sweep.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "prior_independence": {
+          "default": 2,
+          "description": "Proposals of the prior-independence kernel per sweep.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "random_walk": {
+          "default": 2,
+          "description": "Proposals of the full-vector random walk per sweep.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "thinning": {
+          "default": 5,
+          "description": "Sweeps between retained draws (5: the same appendix keeps one sample in five).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "SearchBackend": {
+      "description": "How each structure is fitted and its objective evaluated.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A `LaplaceContinuous` refit by the default optimizer under the base fit's held\nparameters.",
+          "properties": {
+            "estimator": {
+              "const": "laplace",
+              "type": "string"
+            }
+          },
+          "required": [
+            "estimator"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A `StochasticApproximationEm` fit scored by `ImportanceSamplingContinuous` at its\nestimate: both reference stages, each objective a Monte Carlo estimate with its standard\nerror.",
+          "properties": {
+            "estimator": {
+              "const": "saem_importance",
+              "type": "string"
+            },
+            "importance": {
+              "$ref": "#/$defs/ImportanceSamplingPolicy",
+              "default": {
+                "draws": 1000,
+                "minimum_effective_sample_size": 100.0,
+                "population_updates": 0,
+                "proposal": {
+                  "degrees_of_freedom": 4.0,
+                  "kind": "student_t"
+                },
+                "proposal_scale": 1.0,
+                "seed": 20260054
+              }
+            },
+            "saem": {
+              "$ref": "#/$defs/SaemPolicy",
+              "default": {
+                "acceptance_target": 0.4,
+                "accumulation_iterations": 200,
+                "adaptation_iterations": 50,
+                "burn_in_iterations": 100,
+                "chains": 2,
+                "conditional_maximization_steps": 3,
+                "coordinate_walk_passes": 2,
+                "prior_independence_proposals": 2,
+                "random_walk_proposals": 2,
+                "retained_iterations": 200,
+                "seed": 20260054,
+                "stationarity_test": true,
+                "stationarity_tolerance": 0.01,
+                "step_exponent": 0.7,
+                "sweeps_per_iteration": 1
+              }
+            }
+          },
+          "required": [
+            "estimator"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SearchRequest": {
+      "description": "A sample-based search's request, by method.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "COSSAC-like selection.",
+          "properties": {
+            "backward_alpha": {
+              "default": 0.01,
+              "format": "double",
+              "type": "number"
+            },
+            "backward_p": {
+              "default": 0.01,
+              "description": "A group enters the backward queue where its test's p-value is above this.",
+              "format": "double",
+              "type": "number"
+            },
+            "forward_alpha": {
+              "default": 0.05,
+              "format": "double",
+              "type": "number"
+            },
+            "forward_p": {
+              "default": 0.3,
+              "description": "A group enters the forward queue where its test's p-value is below this.",
+              "format": "double",
+              "type": "number"
+            },
+            "max_iterations": {
+              "default": 200,
+              "description": "The optimizer's iteration budget per structure fit.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "method": {
+              "const": "cossac_like",
+              "type": "string"
+            },
+            "replicates": {
+              "default": 10,
+              "description": "Samples per subject, averaged (the paper's main text gives no number; 10 is MANTRA's).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "method",
+            "seed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "SAMBA-like selection (the covariate component).",
+          "properties": {
+            "criterion": {
+              "$ref": "#/$defs/SambaCriterion",
+              "default": "bic"
+            },
+            "exhaustive_below": {
+              "default": 11,
+              "description": "Every subset is scored for a parameter with fewer candidate groups than this (the paper's\nR implementation: 11); one group at a time is added or removed from there on.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_iterations": {
+              "default": 200,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_models": {
+              "default": 20,
+              "description": "The models the iteration may fit before it is stopped as not settled.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "method": {
+              "const": "samba_like",
+              "type": "string"
+            },
+            "replicates": {
+              "default": 1,
+              "description": "Samples per subject, averaged (one in the paper's base case).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "method",
+            "seed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "COSSAC with the published settings (issue #365).",
+          "properties": {
+            "backward_alpha": {
+              "default": 0.01,
+              "format": "double",
+              "type": "number"
+            },
+            "backward_p": {
+              "default": 0.01,
+              "format": "double",
+              "type": "number"
+            },
+            "candidates_per_pass": {
+              "default": 10,
+              "description": "The candidates of a pass that are fitted, in the order of their tests (10, fixed in\nMonolix).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "forward_alpha": {
+              "default": 0.05,
+              "format": "double",
+              "type": "number"
+            },
+            "forward_p": {
+              "default": 0.3,
+              "format": "double",
+              "type": "number"
+            },
+            "max_iterations": {
+              "default": 200,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "method": {
+              "const": "cossac",
+              "type": "string"
+            },
+            "replicates": {
+              "$ref": "#/$defs/Replicates",
+              "default": "monolix"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "start": {
+              "$ref": "#/$defs/StartValues",
+              "default": "base"
+            },
+            "without_variability": {
+              "$ref": "#/$defs/WithoutVariability",
+              "default": "stepwise"
+            }
+          },
+          "required": [
+            "method",
+            "seed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "SAMBA's covariate step with the published settings (issue #365); `covsamba` reads the same\nrequest.",
+          "properties": {
+            "criterion": {
+              "$ref": "#/$defs/SambaCriterion",
+              "default": "bic"
+            },
+            "exhaustive_below": {
+              "default": 11,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_iterations": {
+              "default": 200,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_models": {
+              "default": 20,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "method": {
+              "const": "samba",
+              "type": "string"
+            },
+            "replicates": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Replicates"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Samples per subject, averaged: one under `samba` (the paper's base case), the `monolix`\nrule under `covsamba`, where absent."
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "start": {
+              "$ref": "#/$defs/StartValues",
+              "default": "base"
+            }
+          },
+          "required": [
+            "method",
+            "seed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "SAMBA's covariate step with the published settings (issue #365); `covsamba` reads the same\nrequest.",
+          "properties": {
+            "criterion": {
+              "$ref": "#/$defs/SambaCriterion",
+              "default": "bic"
+            },
+            "exhaustive_below": {
+              "default": 11,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_iterations": {
+              "default": 200,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "max_models": {
+              "default": 20,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "method": {
+              "const": "covsamba",
+              "type": "string"
+            },
+            "replicates": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Replicates"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Samples per subject, averaged: one under `samba` (the paper's base case), the `monolix`\nrule under `covsamba`, where absent."
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "start": {
+              "$ref": "#/$defs/StartValues",
+              "default": "base"
+            }
+          },
+          "required": [
+            "method",
+            "seed"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SeriesValue": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "A series record's value as written on the wire: a level (string) or a number."
+    },
+    "StartValues": {
+      "description": "Where a structure's fit starts.",
+      "oneOf": [
+        {
+          "const": "base",
+          "description": "The base fit's values, every coefficient at zero (Ayral et al. 2021, Appendix S1).",
+          "type": "string"
+        },
+        {
+          "const": "carried",
+          "description": "The coefficients of the model the candidate was made from, a new one at zero.",
+          "type": "string"
+        }
+      ]
+    },
+    "TailProbe": {
+      "additionalProperties": false,
+      "description": "The tail probe: the estimate repeated with a Student's t proposal of fewer degrees of freedom.",
+      "properties": {
+        "degrees_of_freedom": {
+          "description": "More than two, and fewer than the estimate's own proposal has where it is a Student's t.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "degrees_of_freedom"
+      ],
+      "type": "object"
+    },
+    "WithoutVariability": {
+      "description": "What a conventional COSSAC does with the groups of a parameter that has no random effect.",
+      "oneOf": [
+        {
+          "const": "stepwise",
+          "description": "Stepwise selection among them once the sample-based search has ended (the paper's rule),\nat the request's two likelihood thresholds.",
+          "type": "string"
+        },
+        {
+          "const": "skip",
+          "description": "They are never tested.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.covariate-search-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra.covariate-search-request/v1alpha1`.",
+  "properties": {
+    "backend": {
+      "$ref": "#/$defs/SearchBackend",
+      "default": {
+        "estimator": "laplace"
+      }
+    },
+    "candidates": {
+      "$ref": "#/$defs/CandidatesRequest",
+      "description": "The candidate groups, in the score screen's vocabulary."
+    },
+    "sampler": {
+      "$ref": "#/$defs/SamplerSettings",
+      "default": {
+        "acceptance_target": 0.4,
+        "burn_in_sweeps": 50,
+        "coordinate_walk": 2,
+        "prior_independence": 2,
+        "random_walk": 2,
+        "thinning": 5
+      },
+      "description": "How the conditional distributions are sampled at each fit."
+    },
+    "schema_version": {
+      "const": "mantra.covariate-search-request/v1alpha1"
+    },
+    "search": {
+      "$ref": "#/$defs/SearchRequest"
+    }
+  },
+  "required": [
+    "schema_version",
+    "candidates",
+    "search"
+  ],
+  "title": "MANTRA covariate search request on exact fits",
+  "type": "object"
+}

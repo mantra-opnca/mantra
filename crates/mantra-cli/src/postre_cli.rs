@@ -520,8 +520,9 @@ pub(crate) fn run(
             if exact {
                 if searching {
                     bail!(
-                        "`mantra postre search --exact` is not built: the sample-based searches \
-                         on exact fits need the engine's conditional sampler (issue #365)"
+                        "`mantra postre search --exact` does not exist: the sample-based searches \
+                         on exact fits need no bank and are `mantra search-covariates` (issue \
+                         #365, docs/covariate-search.md)"
                     );
                 }
                 // The bank's axes and subjects carry the dictionary; its draws or surfaces are

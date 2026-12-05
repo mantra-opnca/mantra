@@ -31,6 +31,12 @@ const CHI_99: f64 = 6.634896601021214;
 
 /// Groups `CL_i~<covariate>` with one linear form whose column is the covariate itself.
 fn dictionary_of(covariates: &[&str], forced: &[&str]) -> Dictionary {
+    let pairs: Vec<(&str, &str)> = covariates.iter().map(|c| ("CL_i", *c)).collect();
+    dictionary_over(&pairs, forced)
+}
+
+/// Groups `<parameter>~<covariate>` over the clearance and volume axes.
+fn dictionary_over(pairs: &[(&str, &str)], forced: &[&str]) -> Dictionary {
     let doubled: Vec<f64> = A.iter().map(|a| 2.0 * a).collect();
     let events = population(
         N,
@@ -41,10 +47,10 @@ fn dictionary_of(covariates: &[&str], forced: &[&str]) -> Dictionary {
         ],
         &[],
     );
-    let groups: Vec<Value> = covariates
+    let groups: Vec<Value> = pairs
         .iter()
-        .map(|covariate| {
-            json!({"individual_parameter": "CL_i", "covariate": covariate,
+        .map(|(parameter, covariate)| {
+            json!({"individual_parameter": parameter, "covariate": covariate,
                    "entry": "multiplicative",
                    "forms": [{"kind": "linear", "reference": 0.0}]})
         })
@@ -81,6 +87,9 @@ struct Backend {
     dictionary: Dictionary,
     objective: Objective,
     calls: Mutex<Vec<Call>>,
+    /// What an exact backend reports beside its fits (issue #365).
+    observations: Option<usize>,
+    standard_error: Option<f64>,
 }
 
 impl Backend {
@@ -92,6 +101,8 @@ impl Backend {
             dictionary,
             objective: Box::new(objective),
             calls: Mutex::new(Vec::new()),
+            observations: None,
+            standard_error: None,
         }
     }
 
@@ -127,7 +138,13 @@ impl StructureFitter for Backend {
             shared: Vec::new(),
             stop: "converged".into(),
             pareto: None,
+            value_standard_error: self.standard_error,
+            notes: Vec::new(),
         })
+    }
+
+    fn observations(&self) -> Option<usize> {
+        self.observations
     }
 }
 
@@ -136,6 +153,8 @@ struct Sampling {
     backend: Backend,
     sampler: Sampler,
     keys: Mutex<Vec<(SampleKey, usize, Structure)>>,
+    /// Per axis, whether its parameter has no random effect.
+    fixed: Vec<bool>,
 }
 
 impl Sampling {
@@ -147,6 +166,7 @@ impl Sampling {
             backend,
             sampler: Box::new(sampler),
             keys: Mutex::new(Vec::new()),
+            fixed: Vec::new(),
         }
     }
 }
@@ -187,7 +207,13 @@ impl StructureFitter for Sampling {
                 .iter()
                 .map(|p| vec![vec![*p, 0.0]; replicates])
                 .collect(),
+            fixed_axes: self.fixed.clone(),
+            ..Default::default()
         })
+    }
+
+    fn observations(&self) -> Option<usize> {
+        self.backend.observations
     }
 }
 
@@ -905,4 +931,245 @@ fn samba_like_fails_by_name_where_no_linear_model_of_a_parameter_has_a_fit() {
     );
     // The start was the forced-only structure.
     assert_eq!(sampling.backend.calls(), [(vec![1, 0, 1], None, 200)]);
+}
+
+/// Issue #365: the conventional COSSAC reads Monolix's replicate rule from the backend's
+/// observation count, starts every fit from the base fit's values, fits at most its declared
+/// number of candidates per pass, and reads one set of samples per model.
+#[test]
+fn the_conventional_cossac_reads_the_published_settings() {
+    let effect_on_first = |_: usize| (zeros(), combine(&[(1.0, &A), (2.0, &B), (0.125, &C)]));
+    let objective = |structure: &[usize]| match structure {
+        [0, 0] => Ok(100.0),
+        [1, 0] => Ok(99.0),
+        [0, 1] => Ok(99.5),
+        other => panic!("{other:?} was fitted"),
+    };
+    // The rule needs the observation count.
+    let request = search_request(json!({"method": "cossac", "seed": 5}));
+    let sampling = Sampling::new(
+        Backend::new(dictionary_of(&["X1", "X2"], &[]), objective),
+        effect_on_first,
+    );
+    let error = search(&sampling, &request, Some(1))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("`monolix` replicate rule"), "{error}");
+
+    let run = |request: Value| {
+        let mut backend = Backend::new(dictionary_of(&["X1", "X2"], &[]), objective);
+        backend.observations = Some(2500);
+        let sampling = Sampling::new(backend, effect_on_first);
+        let report = search(&sampling, &search_request(request), Some(1)).unwrap();
+        let keys = sampling.keys.lock().unwrap().clone();
+        (report, sampling.backend.calls(), keys)
+    };
+    let (report, calls, keys) = run(json!({"method": "cossac", "seed": 5}));
+    assert_eq!(report.method, "cossac");
+    assert!(report.note.contains("no agreement with Monolix is claimed"));
+    // Eight subjects, 2500 observations: max(62.5, 2) capped at ten; the reference rule agrees.
+    assert_eq!(
+        mantra_reference::covariate_search::monolix_replicates(N, 2500),
+        10
+    );
+    assert!(keys.iter().all(|(_, replicates, _)| *replicates == 10));
+    // Nothing is accepted, so the base model is sampled once for both passes.
+    assert_eq!(keys.len(), 1);
+    assert_eq!(report.steps.len(), 2);
+    // Both groups are queued forward and fitted, each from the base values.
+    assert_eq!(report.steps[1].candidates.len(), 2);
+    assert!(calls.iter().all(|(_, from, _)| from.is_none()));
+    assert!(report.selected_groups.is_empty());
+
+    let (capped, calls, _) = run(
+        json!({"method": "cossac", "seed": 5, "candidates_per_pass": 1,
+                                        "start": "carried", "replicates": 3}),
+    );
+    assert_eq!(capped.steps[1].candidates.len(), 1);
+    assert_eq!(capped.steps[1].tests.iter().filter(|t| t.queued).count(), 2);
+    assert_eq!(calls.last().unwrap().1, Some(vec![0, 0]));
+
+    for (bad, word) in [
+        (
+            json!({"method": "cossac", "seed": 5, "candidates_per_pass": 0}),
+            "at least one candidate",
+        ),
+        (
+            json!({"method": "cossac", "seed": 5, "replicates": 0}),
+            "at least one replicate",
+        ),
+        (
+            json!({"method": "cossac", "seed": 5, "forward_p": 1.5}),
+            "forward_p",
+        ),
+        (
+            json!({"method": "samba", "seed": 5, "max_models": 0}),
+            "at least one model",
+        ),
+        (
+            json!({"method": "covsamba", "seed": 5, "replicates": 0}),
+            "at least one replicate",
+        ),
+    ] {
+        let error = search_request(bad).validate().unwrap_err().to_string();
+        assert!(error.contains(word), "{error}");
+    }
+}
+
+/// A parameter without a random effect has no test: its groups are passed over by the
+/// sample-based passes and selected stepwise afterwards, unless the request says to skip them.
+/// SAMBA chooses nothing for such a parameter and keeps what it has.
+#[test]
+fn groups_of_a_parameter_without_a_random_effect_are_selected_stepwise() {
+    let pairs = [("CL_i", "X1"), ("V_i", "X1"), ("V_i", "X2")];
+    let run = |request: Value, forced: &[&str]| {
+        let mut backend = Backend::new(dictionary_over(&pairs, forced), |structure: &[usize]| {
+            // Volume's first group lowers the objective by 5 (10 on twice it), its second by
+            // 0.5; clearance's by nothing.
+            Ok(100.0 - 5.0 * structure[1] as f64 - 0.5 * structure[2] as f64)
+        });
+        backend.observations = Some(80);
+        let mut sampling = Sampling::new(backend, |_| (zeros(), combine(&[(1.0, &C)])));
+        sampling.fixed = vec![false, true];
+        let report = search(&sampling, &search_request(request), Some(1)).unwrap();
+        (report, sampling.backend.calls())
+    };
+    let (report, _) = run(json!({"method": "cossac", "seed": 9}), &[]);
+    assert!(report.failure.is_none());
+    // The forward pass tests clearance's group and names volume's two without a statistic.
+    let forward = &report.steps[1];
+    assert_eq!(forward.tests.len(), 3);
+    assert!(forward.tests[0].p_value.is_some());
+    assert!(forward.tests[1..]
+        .iter()
+        .all(|t| t.p_value.is_none() && !t.queued));
+    let phases: Vec<&str> = report.steps.iter().map(|s| s.phase.as_str()).collect();
+    assert_eq!(
+        phases,
+        [
+            "backward",
+            "forward",
+            "forward_without_variability",
+            "forward_without_variability",
+            "backward_without_variability"
+        ]
+    );
+    // The first stepwise pass fits both of volume's groups and adds the one that lowers the
+    // objective most; the second finds the other below the threshold; the backward pass keeps
+    // the one added (removing it raises twice the objective by 10, above 6.63).
+    assert_eq!(report.steps[2].candidates.len(), 2);
+    assert_eq!(report.steps[2].chosen.as_deref(), Some("V_i~X1:linear"));
+    assert_eq!(report.steps[2].candidates[0].delta_ofv, Some(10.0));
+    assert!(report.steps[3].chosen.is_none());
+    assert!(report.steps[4].chosen.is_none());
+    assert_eq!(report.steps[4].candidates[0].delta_ofv, Some(10.0));
+    close(report.steps[4].candidates[0].threshold, CHI_99, 1e-9);
+    assert_eq!(report.selected_groups, ["V_i~X1"]);
+    assert!(report.stop.contains("selected stepwise"));
+
+    let (skipped, calls) = run(
+        json!({"method": "cossac", "seed": 9, "without_variability": "skip"}),
+        &[],
+    );
+    assert!(skipped.selected_groups.is_empty());
+    assert!(calls
+        .iter()
+        .all(|(structure, _, _)| structure[1..] == [0, 0]));
+    assert_eq!(skipped.steps.len(), 2);
+
+    // SAMBA: a forced volume group stays, nothing else is chosen for volume.
+    let (samba, _) = run(json!({"method": "samba", "seed": 9}), &["V_i~X2"]);
+    assert!(samba.failure.is_none());
+    assert_eq!(samba.selected_groups, ["V_i~X2"]);
+    assert!(samba.steps[0]
+        .choices
+        .iter()
+        .all(|choice| choice.individual_parameter == "CL_i"));
+}
+
+/// SAMBA and covSAMBA are one procedure whose default replicates differ; each choice is the
+/// subset an independent enumeration picks, and each test's p-value the reference's.
+#[test]
+fn samba_choices_and_the_tests_agree_with_the_independent_reference() {
+    use mantra_reference::covariate_search as reference;
+    // Clearance's samples carry X1 strongly, X2 weakly, and noise on C.
+    let parameter = combine(&[(1.0, &A), (0.05, &B), (0.5, &C)]);
+    let sampled = parameter.clone();
+    let run = |method: &str| {
+        let mut backend = Backend::new(dictionary_of(&["X1", "X2"], &[]), |_| Ok(1.0));
+        backend.observations = Some(80);
+        let sampled = sampled.clone();
+        let sampling = Sampling::new(backend, move |_| (zeros(), sampled.clone()));
+        let request = search_request(json!({"method": method, "seed": 3}));
+        let report = search(&sampling, &request, Some(1)).unwrap();
+        let keys = sampling.keys.lock().unwrap().clone();
+        (report, keys)
+    };
+    let (samba, samba_keys) = run("samba");
+    let (covsamba, covsamba_keys) = run("covsamba");
+    assert_eq!(samba_keys[0].1, 1);
+    assert_eq!(covsamba_keys[0].1, 10);
+    assert_eq!(samba.steps, covsamba.steps);
+    assert!(covsamba.note.contains("no published description"));
+    assert!(!samba.note.contains("no published description"));
+    let (chosen, criterion) = reference::best_subset(&parameter, &[&A, &B], math::ln(N as f64));
+    assert_eq!(chosen, [0]);
+    let choice = &samba.steps[0].choices[0];
+    assert_eq!(choice.groups, ["CL_i~X1"]);
+    close(choice.criterion, criterion, 1e-10);
+
+    // The tests, on columns that are not orthogonal to each other.
+    let x: Vec<f64> = (0..12).map(|i| ((i * 7 + 3) % 11) as f64 - 4.0).collect();
+    let z: Vec<f64> = (0..12)
+        .map(|i| ((i * 5 + 1) % 7) as f64 + 0.25 * x[i])
+        .collect();
+    let y: Vec<f64> = (0..12)
+        .map(|i| 0.4 * x[i] - 0.3 * z[i] + ((i * 3 + 2) % 5) as f64)
+        .collect();
+    let pearson = added_columns_test(&y, &[], &[&x]).unwrap();
+    close(pearson.p_value, reference::pearson_p_value(&x, &y), 1e-8);
+    let partial = added_columns_test(&y, &[&x], &[&z]).unwrap();
+    close(
+        partial.p_value,
+        reference::added_columns_p_value(&y, &[&x], &[&z]).unwrap(),
+        1e-8,
+    );
+    // A three-level covariate's contrasts are the one-way analysis of variance.
+    let labels: Vec<usize> = (0..12).map(|i| i % 3).collect();
+    let contrast = |level: usize| -> Vec<f64> {
+        labels
+            .iter()
+            .map(|l| f64::from(u8::from(*l == level)))
+            .collect()
+    };
+    let (first, second) = (contrast(1), contrast(2));
+    let anova = added_columns_test(&y, &[], &[&first, &second]).unwrap();
+    close(
+        anova.p_value,
+        reference::one_way_anova_p_value(&y, &labels),
+        1e-8,
+    );
+}
+
+/// A backend whose objective is a sampled estimate gives each candidate the standard error of
+/// its change, which the decision does not read.
+#[test]
+fn a_sampled_objective_carries_the_error_of_each_change() {
+    let mut backend = Backend::new(dictionary_of(&["X1"], &[]), |structure: &[usize]| {
+        Ok(100.0 - 3.0 * structure[0] as f64)
+    });
+    backend.observations = Some(80);
+    backend.standard_error = Some(0.75);
+    let sampling = Sampling::new(backend, |_| (zeros(), combine(&[(1.0, &A), (0.125, &C)])));
+    let request = search_request(json!({"method": "cossac", "seed": 2}));
+    let report = search(&sampling, &request, Some(1)).unwrap();
+    let candidate = &report.steps[1].candidates[0];
+    assert_eq!(candidate.delta_ofv, Some(6.0));
+    close(
+        candidate.delta_standard_error.unwrap(),
+        2.0 * (2.0_f64 * 0.75 * 0.75).sqrt(),
+        1e-12,
+    );
+    assert_eq!(report.selected_groups, ["CL_i~X1"]);
+    assert!(report.note.contains("Monte Carlo estimate"));
 }

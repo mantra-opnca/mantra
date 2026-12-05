@@ -87,6 +87,10 @@ pub struct StepwiseCandidate {
     pub delta_ofv: Option<f64>,
     pub df: usize,
     pub threshold: f64,
+    /// The Monte Carlo standard error of `delta_ofv` where both objectives are sampled estimates
+    /// (issue #365's SAEM and importance-sampling backend): the decision reads `delta_ofv` alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delta_standard_error: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<String>,
     /// The structure's fit: its coefficients, every nuisance coordinate and, on a draw bank, its
@@ -278,6 +282,7 @@ pub fn stepwise(
                     }
                 }
                 candidates.push(StepwiseCandidate {
+                    delta_standard_error: None,
                     change: change(*g, *level),
                     structure: label(next),
                     delta_ofv: delta,
@@ -369,6 +374,7 @@ pub fn stepwise(
                     }
                 }
                 candidates.push(StepwiseCandidate {
+                    delta_standard_error: None,
                     change: change(*g, current[*g]),
                     structure: label(next),
                     delta_ofv: delta,

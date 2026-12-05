@@ -1447,7 +1447,13 @@ impl IndividualObjective<'_> {
             (mu, samples)
         });
         let (location, samples) = drawn.into_iter().unzip();
-        Ok(mantra_screening::covariate_search::fitter::ConditionalSamples { location, samples })
+        Ok(
+            mantra_screening::covariate_search::fitter::ConditionalSamples {
+                location,
+                samples,
+                ..Default::default()
+            },
+        )
     }
 }
 
