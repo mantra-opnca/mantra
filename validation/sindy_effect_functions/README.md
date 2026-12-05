@@ -458,6 +458,23 @@ Held-out scores are nats per held-out subject, lower better, over all subjects a
 | maturation_estimated.proposal_1 | WT:log, WT:saturating(0.1), AGE:linear, AGE:saturating(0.05) | converged | 14235.532 | 13.9147 | 9.213 | 15.429 | 17.538 | 14.822 | 10.813 | yes |
 | maturation_estimated.proposal_2 | WT:log, WT:saturating(0.1), AGE:linear | converged | 14237.999 | 13.9171 | 9.285 | 15.435 | 17.534 | 14.817 | 10.814 | yes |
 
+Distance from the teacher. The first column is the proposal's relative error on the subjects' own rows before the refit; the others are the refitted entry's root mean square difference in log clearance at the teacher's design points.
+
+| Entry | Subjects' rows, before refit | Along weight and along age | At the age bands' medians |
+|:---|---:|---:|---:|
+| standard.proposal_0 | 0.088 | 0.706 | 0.032 |
+| standard.proposal_1 | 0.070 | 0.623 | 0.187 |
+| standard.proposal_2 | 0.074 | 0.069 | 0.024 |
+| allometric | n/a | 0.501 | 0.191 |
+| allometric_maturation | n/a | 0.168 | 0.261 |
+| paper_eq10_form | n/a | 0.568 | 0.066 |
+| maturation.proposal_0 | 0.084 | 0.105 | 0.078 |
+| maturation.proposal_1 | 0.078 | 1.466 | 0.116 |
+| maturation.proposal_2 | 0.088 | 0.706 | 0.032 |
+| maturation_estimated.proposal_0 | 0.084 | 0.444 | 0.146 |
+| maturation_estimated.proposal_1 | 0.078 | 0.604 | 0.061 |
+| maturation_estimated.proposal_2 | 0.088 | 0.713 | 0.082 |
+
 Estimated half-values (an age term's in units of the 35-year reference, a weight term's of 70 kg):
 
 | Entry | Parameter | Estimate |
@@ -479,19 +496,28 @@ allometric power times a maturation with its half-way age estimated.
 
 ![Propofol clearance against weight and against age.](assets/propofol.png)
 
-- **Offered a maturation term, the search selects it.** The LASSO path takes
-  `AGE:log_saturating(0.09)` with the weight terms and a linear decline in age. The refitted
-  expression then follows the teacher along weight and along age separately (the first two
-  panels), where the standard library's best proposal gets there by a weight effect that is far
-  too steep and an age effect that rises in infancy, the two cancelling where the children are.
-- **It reads better and does not predict better.** Over all subjects the entries other than the
-  null and the plain allometric power are within 0.09 nats per subject of one another. In the 66
-  subjects under two years, the standard library's five-term proposal (8.01) and the
-  allometric-times-maturation form (7.86) score better than the maturation proposal (8.40), the
-  teacher (8.62) and the Eq. 10 form (8.75). The third panel shows why: at that band's median
-  weight and age the first two put clearance about half again higher than the teacher does, and
-  the held-out data side with them. A proposal distilled from a teacher inherits the teacher's
-  error where the teacher is weakest.
+- **Offered a maturation term, the search selects it.** The LASSO path's primary proposal takes
+  `AGE:log_saturating(0.09)` with the weight terms and a linear decline in age, where the standard
+  library's primary has the linear decline alone.
+- **That primary is closer to the teacher, which is what the proposal step is for.** On the
+  subjects' own rows the two primaries are level before the refit (0.084 against 0.088), and at
+  the age bands' medians both are close after it (0.08 and 0.03 in log clearance). Along each
+  input taken alone they are not: the maturation primary is within 0.10 of the teacher and the
+  standard primary 0.71 away, since it has no term for the fall of clearance toward birth and the
+  refit loads that onto weight. An expression that matches the teacher input by input can be read
+  one effect at a time and extrapolates as the teacher does.
+- **The standard library did hold a faithful expression; it was not the primary.** Its third
+  retained proposal reads age through `log` and `linear`, a power of age times an exponential
+  decline, which also falls to zero at birth, and it is the closest to the teacher of every entry
+  (0.07 along the inputs, 0.02 at the medians). The selection rule scores the subjects' rows
+  alone, where these supports are level, so it cannot prefer the one whose effects separate; the
+  new term changed which expression came first, not whether one existed.
+- **None of this predicts better.** Over all subjects the entries other than the null and the
+  plain allometric power are within 0.09 nats per subject of one another. In the 66 subjects under
+  two years, the standard library's five-term proposal (8.01), which is far from the teacher, and
+  the allometric-times-maturation form (7.86) score better than the maturation primary (8.40),
+  the teacher (8.62) and the Eq. 10 form (8.75). The teacher is not the truth, and a proposal
+  faithful to it inherits its error where it is weakest.
 - **Estimating the half-value did not help and cost most of the run.** With the maturation's
   half-value free, the refit moves it from 3 years to about 5 days, the overall score is no better
   (13.875 against 13.865 held), and the arm took about 70 of the run's 89 minutes. The
@@ -499,9 +525,7 @@ allometric power times a maturation with its half-way age estimated.
   model, postnatal age has little maturation left to describe in these data.
 
 These are differences of a few tenths of a nat per subject in one band of 66 subjects over three
-folds, with no standard error; they order nothing with confidence. What the run does show is that
-the earlier reading of this example, from the slices alone, was wrong: the standard proposal's
-odd shape in infancy is not a predictive failure there.
+folds, with no standard error; they order nothing with confidence.
 
 ## What is not claimed
 

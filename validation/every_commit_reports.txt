@@ -718,6 +718,10 @@ validation/simulation/reports/oral_simulation_parameter_uncertainty.json
 validation/simulation/reports/oral_simulation_replicates.json
 validation/simulation/reports/parameter_uncertainty_source.json
 validation/simulation/reports/simulation_summary.json
+validation/sindy_effect_functions/reports/dosing_smoke.json
+validation/sindy_effect_functions/reports/engine_smoke.json
+validation/sindy_effect_functions/reports/population_smoke.json
+validation/sindy_effect_functions/reports/series_smoke.json
 validation/sir/reports/external_oracle_smoke.json
 validation/sir/reports/sir_oracle_runs_smoke.json
 validation/sir/reports/sir_report.json

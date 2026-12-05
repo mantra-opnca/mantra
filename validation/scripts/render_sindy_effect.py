@@ -10,6 +10,7 @@ differs from what the reports render.
 import argparse
 import hashlib
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -376,6 +377,31 @@ def yes_no(flag):
     return "n/a" if flag is None else ("yes" if flag else "no")
 
 
+def propofol_log_multiplier(entry, wt, age):
+    """An entry's log clearance relative to its own value at 70 kg and 35 years, from the
+    report's expression text at its estimates."""
+    names = {"exp": math.exp, "log": math.log, "abs": abs, "covariate": lambda x: x,
+             **entry["parameters"]}
+    text = entry["expression"].replace("^", "**")
+    value = lambda w, a: eval(text, {"__builtins__": {}}, {**names, "WT": w, "AGE": a})  # noqa: E731,S307
+    return math.log(value(wt, age) / value(70.0, 35.0))
+
+
+def propofol_teacher_distance(report):
+    """Root mean square difference in log clearance between each refitted entry and the teacher,
+    at the teacher's design points: along each input, and at the age bands' medians."""
+    curves = report.get("teacher", {}).get("curves", {})
+    if "bands" not in curves:
+        return {}
+    slices = [(w, 35.0) for w in curves["WT"]["grid"]] + [(70.0, a) for a in curves["AGE"]["grid"]]
+    at_slices = curves["WT"]["teacher"] + curves["AGE"]["teacher"]
+    rms = lambda entry, points, values: math.sqrt(sum(  # noqa: E731
+        (propofol_log_multiplier(entry, *p) - v) ** 2 for p, v in zip(points, values)) / len(values))
+    return {e["name"]: {"slices": rms(e, slices, at_slices),
+                        "bands": rms(e, curves["bands"]["points"], curves["bands"]["teacher"])}
+            for e in report.get("entries", []) if e["expression"] and e["status"] != "failed"}
+
+
 def propofol_block(report):
     if report is None:
         return "Not run (`just on-demand sindy-effect-propofol`)."
@@ -419,6 +445,18 @@ def propofol_block(report):
                           *[number((e.get("held_out_by_age_band") or {}).get(n), 3) for n in names],
                           yes_no(e["uncertainty_qualified"])]
                          for e in report["entries"]])]
+        distance = propofol_teacher_distance(report)
+        if distance:
+            before = {f"{arm}.proposal_{p['index']}": p["error_vs_teacher"]
+                      for arm, body in report["arms"].items() for p in body["proposal_expressions"]}
+            lines += ["", "Distance from the teacher. The first column is the proposal's relative "
+                          "error on the subjects' own rows before the refit; the others are the "
+                          "refitted entry's root mean square difference in log clearance at the "
+                          "teacher's design points.", "",
+                      table(["Entry", "Subjects' rows, before refit", "Along weight and along age",
+                             "At the age bands' medians"],
+                            [[name, number(before.get(name), 3), number(d["slices"], 3),
+                              number(d["bands"], 3)] for name, d in distance.items()])]
         shapes = [(e["name"], k, v) for e in report["entries"] for k, v in e["parameters"].items()
                   if k.startswith(("XI_K", "K_"))]
         if shapes:

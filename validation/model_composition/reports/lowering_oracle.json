@@ -4794,6 +4794,32 @@
         "central"
       ],
       "concentration_output": "central_concentration",
+      "fixture": "validation/sindy_effect_functions/fixtures/covariate.teacher.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved fixed parameter or covariate WT",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/sindy_effect_functions/fixtures/dosing.teacher.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: dose at source row 12 carries a recorded bioavailability, but the model declares dose_values.bioavailability; a quantity has exactly one source and there is no override precedence",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.model.json",
       "kind": "one_compartment_linear",
       "reason": "validation error: dose at source row 12 carries a recorded lag, but the model declares dose_values.lag; a quantity has exactly one source and there is no override precedence",

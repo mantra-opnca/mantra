@@ -185,6 +185,24 @@ def stated(layer, reports):
               "stated: the order of the entries under two years moved")
         check(next(b["subjects"] for b in report["age_bands"] if b["band"] == "under 2 y") == 66,
               "stated: the subjects under two years are not 66")
+        from render_sindy_effect import propofol_teacher_distance
+        distance = propofol_teacher_distance(report)
+        primary, third, near = (distance[n] for n in (
+            "standard.proposal_0", "standard.proposal_2", "maturation.proposal_0"))
+        check(near["slices"] < 0.11 and primary["slices"] > 0.7 and near["bands"] < 0.085
+              and primary["bands"] < 0.035, "stated: the primaries' distances from the teacher moved")
+        check(all(third["slices"] <= d["slices"] and third["bands"] <= d["bands"] for d in distance.values())
+              and third["slices"] < 0.07 and third["bands"] < 0.025,
+              "stated: the standard library's third proposal is not the closest to the teacher")
+        check(distance["standard.proposal_1"]["slices"] > 0.6, "stated: the five-term proposal is near the teacher")
+        before = {(a, p["index"]): p["error_vs_teacher"] for a, body in report["arms"].items()
+                  for p in body["proposal_expressions"]}
+        check(abs(before[("maturation", 0)] - 0.084) < 0.001 and abs(before[("standard", 0)] - 0.088) < 0.001,
+              "stated: the primaries' errors on the subjects' rows moved")
+        terms = {e["name"]: e["terms"] for e in report["entries"]}
+        check(terms["standard.proposal_2"] == ["WT:log", "WT:saturating(0.1)", "AGE:log", "AGE:linear"]
+              and terms["standard.proposal_0"] == ["WT:log", "WT:saturating(0.1)", "AGE:linear"],
+              "stated: the standard library's proposals moved")
         estimated = next(e for e in report["entries"] if e["name"] == "maturation_estimated.proposal_0")
         check(35.0 * 365.25 * estimated["parameters"]["XI_K2"] < 10.0
               and estimated["held_out_score"] > score["maturation.proposal_0"],

@@ -163,16 +163,13 @@ def propofol(report, path):
     curves = report.get("teacher", {}).get("curves")
     if report.get("status") != "completed" or not curves:
         return False
-    def best(arms):
-        scored = [e for e in report["entries"] if e["kind"] == "proposal" and e.get("arm") in arms
-                  and e["held_out_score"] is not None]
-        return min(scored, key=lambda e: e["held_out_score"], default=None)
-
     named = lambda name: next((e for e in report["entries"] if e["name"] == name), None)  # noqa: E731
+    # Each library's primary proposal (the LASSO path's, the first retained), and the standard
+    # library's retained proposal that reads age through its logarithm.
     drawn = [(e, label, colour, dash) for e, label, colour, dash in [
-        (best({"standard"}), "proposal, standard library", style.TEAL, "-"),
-        (best({"maturation", "maturation_estimated"}), "proposal, library with a maturation term",
-         style.BLUE, "-"),
+        (named("standard.proposal_0"), "standard library, primary proposal", style.TEAL, "-"),
+        (named("standard.proposal_2"), "standard library, third proposal (log age)", style.TEAL, "-."),
+        (named("maturation.proposal_0"), "library with a maturation term, primary", style.BLUE, "-"),
         (named("allometric_maturation"), "allometric power times a maturation", style.PURPLE, "--"),
         (named("paper_eq10_form"), "paper's Eq. 10 form", style.PINK, ":")]
         if e is not None and e["expression"] and e["status"] != "failed"]
@@ -204,7 +201,7 @@ def propofol(report, path):
         ax.grid(True)
     axes[0].set_ylabel("clearance relative to 70 kg, 35 y")
     axes[0].set_yscale("log")
-    axes[1].legend(fontsize=8, title="each refitted; best held-out score of its arm", title_fontsize=7)
+    axes[1].legend(fontsize=8, title="each refitted on every subject", title_fontsize=7)
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
