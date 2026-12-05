@@ -217,6 +217,20 @@ published algorithms: none is Monolix's implementation, and no compatibility wit
 Both read each group at its simplest form. No selected structure carries a post-selection
 p-value.
 
+## Dictionary rules worth knowing
+
+- A group whose covariate lies outside a form's domain for some subject is refused, with the
+  number of such subjects (each counted once, whatever the number of forms).
+- Under the `marginalize` rule, two continuous covariates that are collinear on every subject
+  having both are refused by name before the covariate model is fitted
+  (`covariates_collinear`). EM approaches that singular estimate geometrically, so stopped at a
+  working tolerance it would otherwise hand a subject lacking both a quadrature rule over a
+  covariance that is singular but for the iterations not run.
+- A coefficient's id carries the position of its form among every declared form, refused and
+  duplicate ones included (`SCR<index>_<k>`). An accepted coefficient's id therefore depends on
+  the refused groups declared before it. This is left as it is: the ids are in every recorded
+  report, and they are labels, never read as positions.
+
 ## Reproducibility
 
 - Every conditional sample is on a stream keyed by the request's seed, the search's iteration and

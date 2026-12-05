@@ -421,13 +421,13 @@ fn the_covariate_model_refuses_what_it_cannot_read() {
     assert_eq!(marginal.nodes[&3].len(), 5);
 }
 
-/// A subject lacking two covariates that are one (the second twice the first in every row that
-/// has them) has a singular conditional covariance: no Gauss-Hermite rule, a failure by name.
-/// EM starts from independent covariates and approaches the singular estimate geometrically, so
-/// it is run here to its floating-point fixed point (a tolerance below rounding): stopped at a
-/// looser tolerance, the pair's covariance is still that far from singular.
+/// Two covariates that are one (the second twice the first in every row that has them) have no
+/// distribution given each other, so a subject lacking both has no Gauss-Hermite rule. EM starts
+/// from independent covariates and approaches the singular estimate geometrically: stopped at a
+/// working tolerance it would still hand that subject nodes. The pair is refused by name before
+/// EM runs, at any tolerance.
 #[test]
-fn a_singular_conditional_covariance_fails_by_name() {
+fn collinear_covariates_are_refused_by_name_at_any_em_tolerance() {
     let a: Vec<Option<f64>> = (0..12).map(|i| Some(((i * 5) % 7) as f64)).collect();
     let b: Vec<Option<f64>> = (0..12)
         .map(|i| (i != 6).then_some(((i * 3) % 5) as f64 + 0.5 * ((i * 5) % 7) as f64))
@@ -438,16 +438,27 @@ fn a_singular_conditional_covariance_fails_by_name() {
         ("B".to_string(), numbers(&b)),
         ("C".to_string(), numbers(&c)),
     ]);
-    let error = error_of(
-        marginalize(&values, &BTreeMap::new(), 3, 625, 1e-18, 200, &names(12)).map(|_| ()),
-    );
-    assert!(
-        error.contains(
-            "subject s6's conditional covariance of its missing covariates is not positive \
-             definite"
-        ),
-        "{error}"
-    );
+    for tolerance in [1e-6, 1e-18] {
+        let error = error_of(
+            marginalize(
+                &values,
+                &BTreeMap::new(),
+                3,
+                625,
+                tolerance,
+                200,
+                &names(12),
+            )
+            .map(|_| ()),
+        );
+        assert!(
+            error.contains(
+                "covariates_collinear: `B` and `C` are collinear on the 11 subject(s) that have \
+                 both"
+            ),
+            "{error}"
+        );
+    }
 }
 
 const WT: [f64; 4] = [50.0, 60.0, 70.0, 80.0];

@@ -547,7 +547,7 @@ fn the_reference_rule_takes_a_declared_value_and_refuses_one_outside_the_domain(
         [(
             "CL_i~MISS",
             "covariate_out_of_domain",
-            "2 subject value(s) of `MISS` lie outside a form's domain"
+            "1 subject(s) have a value of `MISS` outside a form's domain"
         )]
     );
 }

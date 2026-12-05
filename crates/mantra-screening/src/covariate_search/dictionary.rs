@@ -565,7 +565,8 @@ pub fn dictionary(
             (MissingCovariates::Marginalize { .. }, false) => None,
         };
         let mut forms = Vec::new();
-        let mut out_of_domain = 0;
+        // The subjects with a value outside some form's domain, each counted once.
+        let mut out_of_domain: BTreeSet<usize> = BTreeSet::new();
         let mut node_out_of_domain = 0;
         for candidate in candidates {
             let term = candidate
@@ -586,7 +587,7 @@ pub fn dictionary(
                     Some(value) => match term_functions(&term, &term_value(&value)) {
                         Some(functions) => columns.push(functions),
                         None => {
-                            out_of_domain += 1;
+                            out_of_domain.insert(i);
                             columns.push(Vec::new());
                         }
                     },
@@ -624,11 +625,12 @@ pub fn dictionary(
                 node_columns,
             });
         }
-        if out_of_domain > 0 {
+        if !out_of_domain.is_empty() {
             refused.push(refuse(
                 "covariate_out_of_domain",
                 format!(
-                    "{out_of_domain} subject value(s) of `{}` lie outside a form's domain",
+                    "{} subject(s) have a value of `{}` outside a form's domain",
+                    out_of_domain.len(),
                     spec.covariate
                 ),
             ));

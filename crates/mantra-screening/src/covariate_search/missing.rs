@@ -412,6 +412,45 @@ pub fn marginalize(
             }
         }
     }
+    // Two covariates that are one on every subject having both have no conditional distribution
+    // given each other. EM approaches that singular estimate geometrically and, stopped at a
+    // working tolerance, would still hand a subject lacking both a rule over a covariance that
+    // is singular but for the iterations not run: decided here, on the pair's own covariance.
+    for a in 0..continuous.len() {
+        for b in a + 1..continuous.len() {
+            let pairs: Vec<(f64, f64)> = rows
+                .iter()
+                .filter_map(|row| Some((row[a]?, row[b]?)))
+                .collect();
+            if pairs.len() < 3 {
+                continue;
+            }
+            let n = pairs.len() as f64;
+            let (ma, mb) = (
+                pairs.iter().map(|p| p.0).sum::<f64>() / n,
+                pairs.iter().map(|p| p.1).sum::<f64>() / n,
+            );
+            let moment = |f: &dyn Fn(&(f64, f64)) -> f64| pairs.iter().map(f).sum::<f64>() / n;
+            let (saa, sab, sbb) = (
+                moment(&|p| (p.0 - ma) * (p.0 - ma)),
+                moment(&|p| (p.0 - ma) * (p.1 - mb)),
+                moment(&|p| (p.1 - mb) * (p.1 - mb)),
+            );
+            if saa > 0.0
+                && sbb > 0.0
+                && mantra_model::cholesky(&[vec![saa, sab], vec![sab, sbb]]).is_err()
+            {
+                return Err(MantraError::Validation(format!(
+                    "covariates_collinear: `{}` and `{}` are collinear on the {} subject(s) that \
+                     have both, so neither has a distribution given the other; declare one of \
+                     them",
+                    continuous[a],
+                    continuous[b],
+                    pairs.len()
+                )));
+            }
+        }
+    }
     let (mean, covariance, em_iterations, em_converged, em_change) = if continuous.is_empty() {
         (Vec::new(), Vec::new(), 0, true, 0.0)
     } else {
