@@ -306,3 +306,124 @@ fn sample_refuses_fold_fits_no_request_declares_and_a_fit_of_another_package() {
     ]);
     assert!(!other.status.success());
 }
+
+#[test]
+fn refit_writes_each_entrys_model_and_fit_and_refuses_a_fold_fit_it_cannot_place() {
+    let work = scratch("refit");
+    let report = work.join("report.json");
+    let models = work.join("models");
+    fs::create_dir_all(&models).unwrap();
+    let base = [
+        "propose-effect".to_owned(),
+        "refit".to_owned(),
+        fixture("covariate.teacher.model.json"),
+        fixture("covariate.events.json"),
+        fixture("covariate.proposal.json"),
+    ];
+    let teacher = fixture("covariate.teacher.fit.json");
+    let run = |request: &str, extra: &[&str]| {
+        let mut args: Vec<&str> = base.iter().map(String::as_str).collect();
+        args.extend([request, "--fit", &teacher]);
+        args.extend(extra);
+        mantra(&args)
+    };
+    let request = fixture("covariate.parity.refit-request.json");
+    let output = run(
+        &request,
+        &[
+            "--models",
+            models.to_str().unwrap(),
+            "--output",
+            report.to_str().unwrap(),
+        ],
+    );
+    assert!(output.status.success(), "{}", stderr(&output));
+    let document = json(&report);
+    assert_eq!(
+        document["schema_version"],
+        "mantra.effect-refit-report/v1alpha1"
+    );
+    assert_eq!(document["objective_name"], "LaplaceContinuous");
+    let names: Vec<&str> = document["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["proposal_0", "null"]);
+    // Each entry's package is the one the report names by hash, and its fit is of that package.
+    for (entry, name) in document["entries"].as_array().unwrap().iter().zip(&names) {
+        let model = models.join(format!("{name}.model.json"));
+        let fit = models.join(format!("{name}.fit.json"));
+        assert_eq!(entry["status"], "converged", "{name}");
+        let inspected = mantra(&["inspect-model", model.to_str().unwrap()]);
+        assert!(inspected.status.success(), "{}", stderr(&inspected));
+        assert!(json(&fit)["objective"].is_number(), "{name}");
+    }
+    // Lowering at a fit's estimates reads a fit of the package it lowers into.
+    let relowered = work.join("relowered.model.json");
+    let lowered = mantra(&[
+        "propose-effect",
+        "lower",
+        &fixture("covariate.teacher.model.json"),
+        &fixture("covariate.proposal.json"),
+        "--shape",
+        "estimated",
+        "--fit",
+        &teacher,
+        "--output",
+        relowered.to_str().unwrap(),
+    ]);
+    assert!(lowered.status.success(), "{}", stderr(&lowered));
+    let value = |document: &Value, id: &str| {
+        document["scientific_model"]["parameters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == id)
+            .unwrap_or_else(|| panic!("no {id}"))["value"]
+            .as_f64()
+            .unwrap()
+    };
+    let fitted = json(&root().join(&teacher));
+    let estimate = fitted["model"]["parameters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == "CL")
+        .unwrap()["value"]
+        .as_f64()
+        .unwrap();
+    assert_eq!(value(&json(&relowered), "CL"), estimate);
+    let source = json(&root().join(fixture("covariate.teacher.model.json")));
+    assert_ne!(value(&source, "CL"), estimate);
+
+    // A fold fit is placed by its fold's number among the folds the request declares.
+    for (flag, words) in [
+        ("fit.json", "--fold-fit takes K=PATH"),
+        ("first=fit.json", "the fold is not a number"),
+        (
+            "0=fit.json",
+            "names fold 0 and the request declares 0 folds",
+        ),
+    ] {
+        let refused = run(&request, &["--fold-fit", flag]);
+        assert!(!refused.status.success(), "{flag}");
+        assert!(stderr(&refused).contains(words), "{}", stderr(&refused));
+    }
+    let mut with_folds = json(&root().join(&request));
+    with_folds["held_out"] = serde_json::json!({"folds": 2, "seed": 1});
+    let folded = work.join("folded.refit-request.json");
+    fs::write(&folded, serde_json::to_vec(&with_folds).unwrap()).unwrap();
+    let flag = format!("0={teacher}");
+    let twice = run(
+        folded.to_str().unwrap(),
+        &["--fold-fit", &flag, "--fold-fit", &flag],
+    );
+    assert!(!twice.status.success());
+    assert!(
+        stderr(&twice).contains("names fold 0 twice"),
+        "{}",
+        stderr(&twice)
+    );
+}
