@@ -208,7 +208,10 @@ The pairs each method selects:
 | `missing` | draw AALASSO (one-SE) | 20 | 0 | 0.890 | 0.175 | 0.000 |
 | `missing` | draw projpred (CV Gaussian) | 20 | 0 | 0.665 | 0.057 | 0.000 |
 | `missing` | draw projpred (CV Gaussian, best size) | 20 | 0 | 0.815 | 0.118 | 0.000 |
+| `missing` | stepwise, every structure refitted | 20 | 20 |  |  |  |
 | `missing` | COSSAC, Laplace refits | 20 | 0 | 0.500 | 0.036 | 0.000 |
+| `missing` | SAMBA, Laplace refits | 20 | 20 |  |  |  |
+| `missing` | covSAMBA, Laplace refits | 20 | 20 |  |  |  |
 <!-- selection:end -->
 
 What each conventional search (issue #365, `mantra search-covariates`: every structure fitted, every
