@@ -1,0 +1,571 @@
+{
+ "schema_version": "mantra.effect-discovery-propofol/v1",
+ "mode": "full",
+ "source": {
+  "repository": "wahlquisty/learning-pharmacometric-covariate-structures",
+  "commit": "939d30699fa6157c14c601712882c51106b82a24",
+  "file": "symbreg/data/dataframe.csv",
+  "sha256": "66cbdbfede733c1115c44e3d31c491ce2f4b232991f9e3f10dc7061d821c320a",
+  "licence": "MIT",
+  "subjects_in_file": 1033
+ },
+ "settings": {
+  "subjects": 1033,
+  "folds": 3,
+  "resamples": 30,
+  "threads": 8,
+  "iterations": 600
+ },
+ "status": "completed",
+ "failure": null,
+ "seconds": {
+  "teacher_fits": 154.5,
+  "refit": 679.4
+ },
+ "fits": {
+  "planned": 28,
+  "failed": 0,
+  "unconverged": 0
+ },
+ "data": {
+  "subjects": 1033,
+  "observations": 15433,
+  "doses": 39344,
+  "weight_range": [
+   0.68,
+   160.0
+  ],
+  "age_range": [
+   0.0027,
+   88.0
+  ]
+ },
+ "teacher": {
+  "converged": true,
+  "objective": 14238.112875365297,
+  "curves": {
+   "WT": {
+    "grid": [
+     9.12,
+     36.0,
+     56.0,
+     64.0,
+     70.0,
+     75.0,
+     81.83999999999999,
+     90.0,
+     103.35999999999999
+    ],
+    "teacher": [
+     -1.392029531275871,
+     -0.4241068442139188,
+     -0.13513745774913496,
+     -0.053235560898916255,
+     0.0,
+     0.04000603425734081,
+     0.08964753042798629,
+     0.14291989554342843,
+     0.22003052482878926
+    ]
+   },
+   "AGE": {
+    "grid": [
+     1.04,
+     10.0,
+     25.0,
+     34.0,
+     43.0,
+     52.0,
+     59.0,
+     65.0,
+     73.0
+    ],
+    "teacher": [
+     -0.5005449138444465,
+     -0.007700861157750858,
+     0.0486136076050974,
+     0.006075414770550499,
+     -0.05439435446056101,
+     -0.12188399328486739,
+     -0.17315147904952735,
+     -0.21436574859744348,
+     -0.26448746093318115
+    ]
+   }
+  }
+ },
+ "proposals": {
+  "teacher_discrepancy": [
+   {
+    "solver": "stlsq",
+    "selected": [
+     "WT:log",
+     "WT:saturating(0.1)",
+     "AGE:log",
+     "AGE:linear",
+     "AGE:saturating(0.05)"
+    ],
+    "rule_met": true,
+    "selected_class_support_frequency": 0.6,
+    "class_support_jaccard_median": 1.0,
+    "supports": [
+     {
+      "terms": [
+       "WT:log",
+       "WT:saturating(0.1)",
+       "AGE:log",
+       "AGE:linear",
+       "AGE:saturating(0.05)"
+      ],
+      "classes": [
+       0,
+       5,
+       7,
+       8,
+       10
+      ],
+      "frequency": 0.6
+     },
+     {
+      "terms": [
+       "WT:log",
+       "WT:saturating(0.1)",
+       "AGE:log",
+       "AGE:linear"
+      ],
+      "classes": [
+       0,
+       5,
+       7,
+       8
+      ],
+      "frequency": 0.23333333333333334
+     },
+     {
+      "terms": [
+       "WT:log",
+       "WT:saturating(0.1)",
+       "AGE:linear",
+       "AGE:saturating(0.05)"
+      ],
+      "classes": [
+       0,
+       5,
+       8,
+       10
+      ],
+      "frequency": 0.1
+     },
+     {
+      "terms": [
+       "WT:log",
+       "WT:saturating(0.1)",
+       "WT:saturating(1)",
+       "AGE:log",
+       "AGE:linear",
+       "AGE:saturating(0.05)"
+      ],
+      "classes": [
+       0,
+       1,
+       5,
+       7,
+       8,
+       10
+      ],
+      "frequency": 0.06666666666666667
+     }
+    ]
+   },
+   {
+    "solver": "lasso",
+    "selected": [
+     "WT:log",
+     "WT:saturating(0.1)",
+     "AGE:linear"
+    ],
+    "rule_met": true,
+    "selected_class_support_frequency": 0.9666666666666667,
+    "class_support_jaccard_median": 1.0,
+    "supports": [
+     {
+      "terms": [
+       "WT:log",
+       "WT:saturating(0.1)",
+       "AGE:linear"
+      ],
+      "classes": [
+       0,
+       5,
+       8
+      ],
+      "frequency": 0.9666666666666667
+     },
+     {
+      "terms": [
+       "WT:saturating(0.1)",
+       "AGE:linear"
+      ],
+      "classes": [
+       5,
+       8
+      ],
+      "frequency": 0.03333333333333333
+     }
+    ]
+   }
+  ],
+  "one_se": [
+   {
+    "solver": "stlsq",
+    "selected": [
+     "WT:log",
+     "WT:power(2)",
+     "WT:sqrt",
+     "WT:saturating(0.1)",
+     "WT:saturating(1)",
+     "AGE:log",
+     "AGE:linear",
+     "AGE:sqrt",
+     "AGE:saturating(0.05)"
+    ],
+    "rule_met": true,
+    "selected_class_support_frequency": 0.26666666666666666,
+    "class_support_jaccard_median": 0.75,
+    "supports": [
+     {
+      "terms": [
+       "WT:log",
+       "WT:saturating(0.1)",
+       "AGE:log",
+       "AGE:linear",
+       "AGE:saturating(0.05)"
+      ],
+      "classes": [
+       0,
+       5,
+       7,
+       8,
+       10
+      ],
+      "frequency": 0.3
+     },
+     {
+      "terms": [
+       "WT:log",
+       "WT:power(2)",
+       "WT:sqrt",
+       "WT:saturating(0.1)",
+       "WT:saturating(1)",
+       "AGE:log",
+       "AGE:linear",
+       "AGE:sqrt",
+       "AGE:saturating(0.05)"
+      ],
+      "classes": [
+       0,
+       1,
+       2,
+       5,
+       7,
+       8,
+       9,
+       10
+      ],
+      "frequency": 0.23333333333333334
+     },
+     {
+      "terms": [
+       "WT:log",
+       "WT:saturating(0.1)",
+       "WT:saturating(1)",
+       "AGE:log",
+       "AGE:linear",
+       "AGE:saturating(0.05)"
+      ],
+      "classes": [
+       0,
+       1,
+       5,
+       7,
+       8,
+       10
+      ],
+      "frequency": 0.16666666666666666
+     },
+     {
+      "terms": [
+       "WT:log",
+       "WT:saturating(0.1)",
+       "AGE:log",
+       "AGE:linear"
+      ],
+      "classes": [
+       0,
+       5,
+       7,
+       8
+      ],
+      "frequency": 0.13333333333333333
+     }
+    ]
+   },
+   {
+    "solver": "lasso",
+    "selected": [
+     "WT:log",
+     "WT:saturating(0.1)",
+     "AGE:log",
+     "AGE:linear",
+     "AGE:saturating(0.05)"
+    ],
+    "rule_met": true,
+    "selected_class_support_frequency": 0.06666666666666667,
+    "class_support_jaccard_median": 0.8,
+    "supports": [
+     {
+      "terms": [
+       "WT:log",
+       "WT:saturating(0.1)",
+       "AGE:linear",
+       "AGE:saturating(0.05)"
+      ],
+      "classes": [
+       0,
+       5,
+       8,
+       10
+      ],
+      "frequency": 0.26666666666666666
+     },
+     {
+      "terms": [
+       "WT:log",
+       "WT:power(2)",
+       "WT:saturating(0.1)",
+       "AGE:log",
+       "AGE:linear",
+       "AGE:saturating(0.05)"
+      ],
+      "classes": [
+       0,
+       2,
+       5,
+       7,
+       8,
+       10
+      ],
+      "frequency": 0.16666666666666666
+     },
+     {
+      "terms": [
+       "WT:log",
+       "WT:saturating(0.1)",
+       "AGE:linear"
+      ],
+      "classes": [
+       0,
+       5,
+       8
+      ],
+      "frequency": 0.06666666666666667
+     },
+     {
+      "terms": [
+       "WT:log",
+       "WT:power(2)",
+       "AGE:log",
+       "AGE:linear",
+       "AGE:saturating(0.05)"
+      ],
+      "classes": [
+       0,
+       2,
+       7,
+       8,
+       10
+      ],
+      "frequency": 0.06666666666666667
+     }
+    ]
+   }
+  ]
+ },
+ "proposal_expressions": [
+  {
+   "index": 0,
+   "terms": [
+    "WT:log",
+    "WT:saturating(0.1)",
+    "AGE:linear"
+   ],
+   "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * ((AGE - 35.0) / 20.0))",
+   "error_vs_teacher": 0.087565038373657
+  },
+  {
+   "index": 1,
+   "terms": [
+    "WT:log",
+    "WT:saturating(0.1)",
+    "AGE:log",
+    "AGE:linear",
+    "AGE:saturating(0.05)"
+   ],
+   "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * log(AGE / 35.0) + XI_4 * ((AGE - 35.0) / 20.0) + XI_5 * (AGE / 35.0 / (0.05 + AGE / 35.0) - 0.9523809523809523))",
+   "error_vs_teacher": 0.06960955713166624
+  },
+  {
+   "index": 2,
+   "terms": [
+    "WT:log",
+    "WT:saturating(0.1)",
+    "AGE:log",
+    "AGE:linear"
+   ],
+   "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * log(AGE / 35.0) + XI_4 * ((AGE - 35.0) / 20.0))",
+   "error_vs_teacher": 0.0737948881092036
+  }
+ ],
+ "entries": [
+  {
+   "name": "proposal_0",
+   "kind": "proposal",
+   "terms": [
+    "WT:log",
+    "WT:saturating(0.1)",
+    "AGE:linear"
+   ],
+   "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * ((AGE - 35.0) / 20.0))",
+   "status": "converged",
+   "failure": null,
+   "objective": 14248.906714824176,
+   "held_out_score": 13.874956382677095,
+   "held_out_unavailable": null,
+   "uncertainty_qualified": true,
+   "parameters": {
+    "CL": 1.849398963111059,
+    "XI_1": 0.2829024181349654,
+    "XI_2": 4.518650504432235,
+    "XI_3": -0.12402021222840003
+   }
+  },
+  {
+   "name": "proposal_1",
+   "kind": "proposal",
+   "terms": [
+    "WT:log",
+    "WT:saturating(0.1)",
+    "AGE:log",
+    "AGE:linear",
+    "AGE:saturating(0.05)"
+   ],
+   "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * log(AGE / 35.0) + XI_4 * ((AGE - 35.0) / 20.0) + XI_5 * (AGE / 35.0 / (0.05 + AGE / 35.0) - 0.9523809523809523))",
+   "status": "converged",
+   "failure": null,
+   "objective": 14207.421514909844,
+   "held_out_score": 13.83007131543448,
+   "held_out_unavailable": null,
+   "uncertainty_qualified": true,
+   "parameters": {
+    "CL": 1.8544566034468644,
+    "XI_1": 0.35555444897856747,
+    "XI_2": 3.9759919454678507,
+    "XI_3": 0.41511216889750724,
+    "XI_4": -0.2575025709768711,
+    "XI_5": -2.606954003823569
+   }
+  },
+  {
+   "name": "proposal_2",
+   "kind": "proposal",
+   "terms": [
+    "WT:log",
+    "WT:saturating(0.1)",
+    "AGE:log",
+    "AGE:linear"
+   ],
+   "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * log(AGE / 35.0) + XI_4 * ((AGE - 35.0) / 20.0))",
+   "status": "converged",
+   "failure": null,
+   "objective": 14237.090195372732,
+   "held_out_score": 13.864948155755025,
+   "held_out_unavailable": null,
+   "uncertainty_qualified": true,
+   "parameters": {
+    "CL": 1.872153206267878,
+    "XI_1": 0.6348202427947485,
+    "XI_2": 0.08725357786195982,
+    "XI_3": 0.26657709885041975,
+    "XI_4": -0.24988192936262976
+   }
+  },
+  {
+   "name": "teacher",
+   "kind": "teacher",
+   "terms": null,
+   "expression": null,
+   "status": "converged",
+   "failure": null,
+   "objective": 14238.112875365297,
+   "held_out_score": 13.86889036775939,
+   "held_out_unavailable": null,
+   "uncertainty_qualified": true,
+   "parameters": {
+    "CL": 1.8890414313673167
+   }
+  },
+  {
+   "name": "null",
+   "kind": "null",
+   "terms": null,
+   "expression": null,
+   "status": "converged",
+   "failure": null,
+   "objective": 15094.569165451967,
+   "held_out_score": 14.807851768302898,
+   "held_out_unavailable": null,
+   "uncertainty_qualified": true,
+   "parameters": {
+    "CL": 1.3440077337793404
+   }
+  },
+  {
+   "name": "allometric",
+   "kind": "form",
+   "terms": null,
+   "expression": "(covariate(WT) / 70) ^ B_WT",
+   "status": "converged",
+   "failure": null,
+   "objective": 14345.705837633395,
+   "held_out_score": 13.97317850297743,
+   "held_out_unavailable": null,
+   "uncertainty_qualified": true,
+   "parameters": {
+    "CL": 1.7021267126482136,
+    "B_WT": 0.9060579245310567
+   }
+  },
+  {
+   "name": "paper_eq10_form",
+   "kind": "form",
+   "terms": null,
+   "expression": "(A1 * (covariate(WT) / 160) + 1) * abs(C1 * (covariate(AGE) / 88) + C2 * (covariate(WT) / 160) + C3 * (covariate(WT) / 160) * (covariate(WT) / 160) + C4 * (covariate(AGE) / 88) * (covariate(WT) / 160) + 1) / 138.10440539723064",
+   "status": "converged",
+   "failure": null,
+   "objective": 14253.3937008081,
+   "held_out_score": 13.872883619443856,
+   "held_out_unavailable": null,
+   "uncertainty_qualified": false,
+   "parameters": {
+    "CL": 1.957156186788026,
+    "A1": 0.46231690888660354,
+    "C1": -71.10717368926142,
+    "C2": -351.4089940615169,
+    "C3": 111.61788868041903,
+    "C4": 287.4935301391785
+   }
+  }
+ ],
+ "head": "d3ac51c068e0696f1e3f27eed4840580f467003b",
+ "working_tree_dirty": false
+}

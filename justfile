@@ -1670,6 +1670,7 @@ sindy-effect-pysindy:
 # proposed, lowered and refitted beside the paper's Eq. 10 form. One slot; no reproduction claim.
 sindy-effect-propofol MODE="full":
     python3 validation/scripts/sindy_effect_propofol.py . --mode {{MODE}}
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_sindy_effect.py . --mode full
     python3 validation/scripts/render_sindy_effect.py . --mode full
 
 # Issue #318, the many-covariate stage, smoke tier (every commit): one small scenario, one replicate;

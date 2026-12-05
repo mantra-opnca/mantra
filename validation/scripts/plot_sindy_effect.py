@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Draw the figures of `validation/sindy_effect_functions/` from the study's reports (issue
 #227): recovery on analytic functions, the base cell's learned functions, the held-out
-comparison by cell, and the bioavailability curve.
+comparison by cell, the bioavailability curve and, where its on-demand report exists, the
+propofol example's clearance curves.
 """
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -144,6 +146,54 @@ def dosing(report, path):
     return True
 
 
+PROPOFOL_REFERENCE = {"WT": 70.0, "AGE": 35.0}
+
+
+def propofol_log_multiplier(entry, wt, age):
+    """An entry's clearance multiplier on the log scale, relative to its own value at the
+    reference weight and age: the report's own expression text at its own estimates."""
+    names = {"exp": math.exp, "log": math.log, "abs": abs, "covariate": lambda x: x,
+             **entry["parameters"]}
+    text = entry["expression"].replace("^", "**")
+    value = lambda w, a: eval(text, {"__builtins__": {}}, {**names, "WT": w, "AGE": a})  # noqa: E731,S307
+    return math.log(value(wt, age) / value(PROPOFOL_REFERENCE["WT"], PROPOFOL_REFERENCE["AGE"]))
+
+
+def propofol(report, path):
+    curves = report.get("teacher", {}).get("curves")
+    if report.get("status") != "completed" or not curves:
+        return False
+    best = min((e for e in report["entries"] if e["kind"] == "proposal"
+                and e["held_out_score"] is not None), key=lambda e: e["held_out_score"], default=None)
+    drawn = [(e, label, colour, dash) for e, label, colour, dash in [
+        (best, "refitted proposal (best held-out score)", style.TEAL, "-"),
+        (next((e for e in report["entries"] if e["name"] == "allometric"), None),
+         "allometric power, refitted", style.PURPLE, "--"),
+        (next((e for e in report["entries"] if e["name"] == "paper_eq10_form"), None),
+         "paper's Eq. 10 form, refitted", style.PINK, ":")] if e is not None and e["expression"]]
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.9), sharey=True)
+    panels = [("WT", "body weight (kg)", lambda x: (x, PROPOFOL_REFERENCE["AGE"])),
+              ("AGE", "age (y)", lambda x: (PROPOFOL_REFERENCE["WT"], x))]
+    for ax, (name, label, point) in zip(axes, panels):
+        grid = np.array(curves[name]["grid"])
+        fine = np.geomspace(grid[0], grid[-1], 200)
+        for entry, text, colour, dash in drawn:
+            ax.plot(fine, [math.exp(propofol_log_multiplier(entry, *point(x))) for x in fine],
+                    dash, color=colour, lw=1.8, label=text)
+        ax.plot(grid, np.exp(curves[name]["teacher"]), "o", color=style.ORANGE, ms=5,
+                label="spline teacher at its design points")
+        ax.set_xscale("log")
+        ax.set_xlabel(f"{label}, the other input at its reference")
+        ax.grid(True)
+    axes[0].set_ylabel("clearance relative to 70 kg, 35 y")
+    axes[0].set_yscale("log")
+    axes[1].legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -159,6 +209,8 @@ def main():
     functions(population, asset("functions"))
     held_out(population, asset("held_out"))
     dosing(read("dosing"), asset("dosing"))
+    if args.mode == "full" and report_path(layer / "reports", "propofol", args.mode).exists():
+        propofol(read("propofol"), asset("propofol"))
 
 
 if __name__ == "__main__":

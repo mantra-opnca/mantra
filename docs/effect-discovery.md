@@ -320,6 +320,15 @@ gates pass and a B gate fails), or `no_go`: the support changes under a change o
 materially under resampling, the gain over the conventional forms is gone after the refit, a
 failure is not accounted for, or the confirmation-split coverage fails.
 
+**Outcome (full tier at `d3ac51c0`): `research_only`.** The A gates pass apart from the
+teacher-distance limit, which the primary rule fails by construction and which was kept as
+preregistered. Refitted proposals score out of sample within the margin of the true form, the
+best conventional form and the teacher, but two B limits fail: the refitted function is further
+from the truth than the limit allows (as the true form refitted on the same data is), and three
+replicates did not complete. A declared network was not a usable teacher. Stage C was not
+triggered and not built, and no capability issue is opened. The evidence page's "Reading the
+outcome" has the numbers.
+
 ## 12. What is not claimed
 
 - That a selected expression is causal, biologically true, identified by the observations, or valid
@@ -330,7 +339,8 @@ failure is not accounted for, or the confirmation-split coverage fails.
 - Discovery of ODE right-hand sides. `validation/sindy_effect_functions/dynamic_note.md` is a short
   feasibility note on weak-form identification and makes no production claim.
 - Compatibility with, or reproduction of, any external tool or data set. The realistic example is
-  synthetic.
+  synthetic; the on-demand propofol example fits one slot of a published data set and reproduces
+  no published model.
 
 ## 13. Rejected alternatives
 

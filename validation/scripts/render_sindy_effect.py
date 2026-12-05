@@ -372,6 +372,10 @@ def srnet_block(report):
                "Refitted network: held-out", "Primary proposal: held-out", "True form: held-out"], rows)])
 
 
+def yes_no(flag):
+    return "n/a" if flag is None else ("yes" if flag else "no")
+
+
 def propofol_block(report):
     if report is None:
         return "Not run (`just on-demand sindy-effect-propofol`)."
@@ -386,13 +390,13 @@ def propofol_block(report):
         ["Status", report["status"] + (f": {report['failure']}" if report["failure"] else "")],
         ["Fits planned / failed / not converged",
          f"{fits['planned']} / {fits['failed']} / {fits['unconverged']}"],
-        ["Teacher (spline on weight and age) converged", report.get("teacher", {}).get("converged", "n/a")]])]
+        ["Teacher (spline on weight and age) converged", yes_no(report.get("teacher", {}).get("converged"))]])]
     if report.get("entries"):
         lines += ["", table(["Entry", "Terms", "Status", "Objective", "Held-out score",
                              "Folds unavailable", "Uncertainty qualified"],
                             [[e["name"], ", ".join(e["terms"] or []) or "", e["status"],
                               number(e["objective"], 6), number(e["held_out_score"], 4),
-                              e["held_out_unavailable"], e["uncertainty_qualified"]]
+                              e["held_out_unavailable"] or "none", yes_no(e["uncertainty_qualified"])]
                              for e in report["entries"]])]
     return "\n".join(lines)
 
@@ -408,6 +412,9 @@ def figures_block(mode, layer):
                      "favours the proposal)."),
         ("dosing", "Bioavailability against the pre-dose concentration: truth, teacher samples "
                    "and the refitted proposal."),
+        ("propofol", "Propofol clearance against weight and against age, each relative to its "
+                     "own value at 70 kg and 35 years: the spline teacher at its design points, "
+                     "and the refitted proposal, allometric power and Eq. 10 form."),
     ]
     lines = []
     for stem, caption in captions:

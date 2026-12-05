@@ -1,0 +1,251 @@
+{
+ "schema_version": "mantra.effect-discovery-srnet-comparator/v1",
+ "mode": "full",
+ "method": "re-implementation of Wahlquist, Sundell and Soltesz (2024) in NumPy; simulated data; finite-difference gradients",
+ "settings": {
+  "replicates": 5,
+  "srnet_steps": 1500,
+  "srnet_prune_steps": 300,
+  "srnet_restarts": 4
+ },
+ "final_parameters": 12,
+ "rows": [
+  {
+   "replicate": 0,
+   "status": "completed",
+   "failure": null,
+   "seconds_training": 54.8,
+   "restart_losses": [
+    0.17581084574432013,
+    0.2086303413091718,
+    0.17508078650140552,
+    0.17413600447244965
+   ],
+   "loss": 0.17413600447244965,
+   "parameters_left": 12,
+   "covariates_left": [
+    "WT",
+    "CRCL"
+   ],
+   "error_vs_truth": 0.4002364745422513,
+   "expression": "abs((SR_11 * (SR_8 * ((SR_2 * (covariate(WT) / 160.0) + SR_3) * (SR_4 * (covariate(WT) / 160.0) + SR_5 * (covariate(CRCL) / 180.0) + SR_6)) + SR_9 * 1.0 + SR_10) + SR_12))",
+   "refit": {
+    "status": "failed",
+    "failure": "numerical failure: the fixed-effect metric carries no information on `SR_1` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
+    "objective": null,
+    "held_out_score": null,
+    "held_out_unavailable": "numerical failure: the fixed-effect metric carries no information on `SR_1` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
+    "uncertainty_qualified": null
+   },
+   "study": {
+    "proposal_0": {
+     "held_out_score": 3.462406550259006,
+     "error_vs_truth": 0.36764680125679916
+    },
+    "true_form": {
+     "held_out_score": 3.4838773141596686,
+     "error_vs_truth": 0.3690047629849646
+    },
+    "power_both": {
+     "held_out_score": 3.4680725775000703,
+     "error_vs_truth": 0.19621983989367886
+    },
+    "teacher": {
+     "held_out_score": 3.482220219145807,
+     "error_vs_truth": null
+    },
+    "primary": "proposal_0"
+   }
+  },
+  {
+   "replicate": 1,
+   "status": "completed",
+   "failure": null,
+   "seconds_training": 54.6,
+   "restart_losses": [
+    0.17966815473242714,
+    0.20301400567772737,
+    0.18465202681627776,
+    0.1878472990129063
+   ],
+   "loss": 0.17966815473242714,
+   "parameters_left": 12,
+   "covariates_left": [
+    "WT",
+    "CRCL"
+   ],
+   "error_vs_truth": 0.3413956534364203,
+   "expression": "abs((SR_12 * ((SR_8 * ((SR_1 * (covariate(WT) / 160.0) + SR_2) * (SR_3 * (covariate(WT) / 160.0) + SR_4)) + SR_9 * (abs((SR_5)) ^ (SR_6 * (covariate(CRCL) / 180.0) + SR_7)) + SR_10) / ((SR_11 * (abs((SR_5)) ^ (SR_6 * (covariate(CRCL) / 180.0) + SR_7))) + 1))))",
+   "refit": {
+    "status": "converged",
+    "failure": null,
+    "objective": 303.6539978110707,
+    "held_out_score": 3.1927329841932566,
+    "held_out_unavailable": null,
+    "uncertainty_qualified": false
+   },
+   "study": {
+    "proposal_0": {
+     "held_out_score": 3.1624989380402075,
+     "error_vs_truth": 0.1848555275695159
+    },
+    "true_form": {
+     "held_out_score": 3.1560192576189774,
+     "error_vs_truth": 0.33199762799310634
+    },
+    "power_both": {
+     "held_out_score": 3.1681527661870366,
+     "error_vs_truth": 0.2326385743518089
+    },
+    "teacher": {
+     "held_out_score": 3.1711997863199484,
+     "error_vs_truth": null
+    },
+    "primary": "proposal_0"
+   }
+  },
+  {
+   "replicate": 2,
+   "status": "completed",
+   "failure": null,
+   "seconds_training": 55.3,
+   "restart_losses": [
+    0.2109954176533625,
+    0.21350139397756585,
+    0.21427056553913273,
+    0.21427056474744827
+   ],
+   "loss": 0.2109954176533625,
+   "parameters_left": 12,
+   "covariates_left": [
+    "WT",
+    "CRCL"
+   ],
+   "error_vs_truth": 1.0555593532348126,
+   "expression": "abs((SR_11 * ((SR_8) * (SR_9 * (abs((SR_2 * (covariate(WT) / 160.0) + SR_3 * (covariate(CRCL) / 180.0) + SR_4)) ^ (SR_5 * (covariate(WT) / 160.0) + SR_6 * (covariate(CRCL) / 180.0) + SR_7)) + SR_10)) + SR_12))",
+   "refit": {
+    "status": "failed",
+    "failure": "numerical failure: the fixed-effect metric carries no information on `SR_1` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
+    "objective": null,
+    "held_out_score": null,
+    "held_out_unavailable": "numerical failure: the fixed-effect metric carries no information on `SR_1` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
+    "uncertainty_qualified": null
+   },
+   "study": {
+    "proposal_0": {
+     "held_out_score": 3.6831733983415917,
+     "error_vs_truth": 0.33696501169320303
+    },
+    "true_form": {
+     "held_out_score": 3.7205732837053715,
+     "error_vs_truth": 0.447876550211551
+    },
+    "power_both": {
+     "held_out_score": 3.6897640202889876,
+     "error_vs_truth": 0.2828825330717115
+    },
+    "teacher": {
+     "held_out_score": 3.6851891393936307,
+     "error_vs_truth": null
+    },
+    "primary": "proposal_0"
+   }
+  },
+  {
+   "replicate": 3,
+   "status": "completed",
+   "failure": null,
+   "seconds_training": 55.4,
+   "restart_losses": [
+    0.1790595774196688,
+    0.18204378588822373,
+    0.3380095240611999,
+    0.2181530396446281
+   ],
+   "loss": 0.1790595774196688,
+   "parameters_left": 12,
+   "covariates_left": [
+    "WT",
+    "CRCL"
+   ],
+   "error_vs_truth": 0.15890988097067124,
+   "expression": "abs((SR_11 * ((SR_8 * (abs((SR_4 * (covariate(WT) / 160.0) + SR_5 * (covariate(CRCL) / 180.0) + SR_6)) ^ (SR_7))) * (SR_9 * ((SR_1 * (covariate(WT) / 160.0) + SR_2) * (SR_3)) + SR_10 * (abs((SR_4 * (covariate(WT) / 160.0) + SR_5 * (covariate(CRCL) / 180.0) + SR_6)) ^ (SR_7)))) + SR_12))",
+   "refit": {
+    "status": "unconverged",
+    "failure": null,
+    "objective": 322.62323966817974,
+    "held_out_score": 3.4254725312685794,
+    "held_out_unavailable": null,
+    "uncertainty_qualified": false
+   },
+   "study": {
+    "proposal_1": {
+     "held_out_score": 3.3491335274386564,
+     "error_vs_truth": 0.15450659694724583
+    },
+    "true_form": {
+     "held_out_score": 3.332998450915015,
+     "error_vs_truth": 0.11725150134207722
+    },
+    "power_both": {
+     "held_out_score": 3.3539220707448267,
+     "error_vs_truth": 0.19986405081207767
+    },
+    "teacher": {
+     "held_out_score": 3.3889964330192845,
+     "error_vs_truth": null
+    },
+    "primary": "proposal_1"
+   }
+  },
+  {
+   "replicate": 4,
+   "status": "completed",
+   "failure": null,
+   "seconds_training": 55.6,
+   "restart_losses": [
+    0.22511455054538332,
+    0.19823355200965256,
+    0.22697173357658076,
+    0.19888007895897336
+   ],
+   "loss": 0.19823355200965256,
+   "parameters_left": 12,
+   "covariates_left": [
+    "WT",
+    "CRCL"
+   ],
+   "error_vs_truth": 0.5495969558653045,
+   "expression": "abs((SR_11 * (SR_9 * (SR_1) + SR_10 * ((SR_2) * (SR_3 * (covariate(WT) / 160.0) + SR_4 * (covariate(CRCL) / 180.0) + SR_5))) + SR_12))",
+   "refit": {
+    "status": "failed",
+    "failure": "numerical failure: the fixed-effect metric carries no information on `SR_6` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
+    "objective": null,
+    "held_out_score": null,
+    "held_out_unavailable": "numerical failure: the fixed-effect metric carries no information on `SR_6` (its entry is 0e0); the coordinate is on the identity chart of a real-domain parameter, which has no unit a metric ridge could lift it in. Hold the parameter, or choose a metric that informs it (fixed_effect_metric = conditional-gauss-newton or auto)",
+    "uncertainty_qualified": null
+   },
+   "study": {
+    "proposal_0": {
+     "held_out_score": 3.542093385169449,
+     "error_vs_truth": 0.23885822732673528
+    },
+    "true_form": {
+     "held_out_score": 3.5319504708419047,
+     "error_vs_truth": 0.06999283167950271
+    },
+    "power_both": {
+     "held_out_score": 3.5507869742274893,
+     "error_vs_truth": 0.2097384829224274
+    },
+    "teacher": {
+     "held_out_score": 3.5360694012920493,
+     "error_vs_truth": null
+    },
+    "primary": "proposal_0"
+   }
+  }
+ ],
+ "head": "d3ac51c068e0696f1e3f27eed4840580f467003b",
+ "working_tree_dirty": false
+}

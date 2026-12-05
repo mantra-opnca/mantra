@@ -14,10 +14,10 @@ experiment at a size that gates nothing.
 <!-- stamp:start -->
 Reports and the revision each was made at:
 
-- `engine`: `d9dd928f`
-- `population`: `d9dd928f`
-- `dosing`: `d9dd928f`
-- `series`: `d9dd928f`
+- `engine`: `d3ac51c0`
+- `population`: `d3ac51c0`
+- `dosing`: `d3ac51c0`
+- `series`: `d3ac51c0`
 <!-- stamp:end -->
 
 ## Outcome
@@ -25,7 +25,7 @@ Reports and the revision each was made at:
 <!-- outcome:start -->
 **Decision: `research_only`**
 
-Limits not met: `oracle_coefficient_rel`, `relative_function_error_vs_teacher_met_fraction`, `refit_converged_fraction`, `relative_function_error_vs_truth_after_refit_met_fraction`.
+Limits not met: `relative_function_error_vs_teacher_met_fraction`, `refit_converged_fraction`, `relative_function_error_vs_truth_after_refit_met_fraction`.
 
 The discrepancy rule was met (a support within 1.5 times the teacher's variance was on the path) in 741 of 743 primary runs with an uncertain teacher; this gates nothing.
 
@@ -35,10 +35,10 @@ Stage C (the alternating method): not triggered (1 of 11 well-specified cells ex
 <!-- gates:start -->
 | Group | Gate | Declared | Value | Verdict | n | Note |
 |:---|---:|---:|---:|---:|---:|---:|
-| engine | `oracle_coefficient_rel` | <= 1e-08 | 3.58e-08 | fail | 1760 | 10 path settings differ from the oracle |
+| engine | `oracle_coefficient_rel` | <= 1e-08 | 5.56e-11 | pass | 1760 | 10 path settings differ from the oracle |
 | engine | `noiseless_planted_class_support_recovered_fraction` | = 1.0 | 1.000 | pass | 330 |  |
 | engine | `units_change_identical_support_fraction` | = 1.0 | 1.000 | pass | 30 |  |
-| engine | `units_change_coefficient_rel` | <= 1e-10 | 3.27e-14 | pass | 30 |  |
+| engine | `units_change_coefficient_rel` | <= 1e-10 | 2.19e-15 | pass | 30 |  |
 | engine | `thread_invariance` | bitwise at 1, 2 and 8 threads | yes | pass | 3 |  |
 | proposal | `relative_function_error_vs_teacher_met_fraction` | >= 0.9 within 0.1 | 0.016 | fail | 743 |  |
 | proposal | `selected_class_support_bootstrap_frequency_median` | >= 0.6 | 1.000 | pass | 743 |  |
@@ -53,6 +53,44 @@ Stage C (the alternating method): not triggered (1 of 11 well-specified cells ex
 | refit | `confirmation_split_interval_coverage` | in [0.88, 0.99] | 0.950 | pass | 240 |  |
 | operational | `wall_time_ratio_vs_enumeration` | <= 0.5 | 0.006 | pass | 8177 | enumeration extrapolated from a sample |
 <!-- gates:end -->
+
+### Reading the outcome
+
+The search does what it was asked as a proposal step, and the decision is still `research_only`.
+
+- **What held.** Every planted support is recovered from a noiseless teacher, the result does not
+  depend on units or threads, and the engine agrees with its oracle. A refitted proposal scores
+  out of sample within the margin of the true form, of the best prespecified conventional form
+  and of the teacher. A null truth gets a nonconstant proposal in fewer than one run in ten,
+  intervals from a confirmation split cover as declared, and discovery costs under one percent of
+  enumerating the library.
+- **The teacher-distance limit fails by construction.** The primary rule stops at the smallest
+  support inside the teacher's own uncertainty, so it does not follow the teacher to within 0.10.
+  The limit was written for a search that takes the teacher as exact; the owner kept it as
+  preregistered, and it is reported as failing.
+- **The refitted function is not the truth's function.** In the median well-specified cell the
+  refit is 0.15 to 0.63 of the truth's spread away from it, and so is the true form refitted on
+  the same data (0.197 in the base cell against the proposal's 0.277). These populations do not
+  hold the function to within 0.2, which is why the held-out scores agree while the function-error
+  limit fails. The limit asked more than the data carry at these sizes.
+- **Three replicates were lost, and the convergence gate counts them.** Of the fits that ran, 99%
+  converged. Two sparse-sampling replicates had no usable cross-fitted row (in one, no fitted row
+  at all; in the other, a row with no teacher standard error), and one network-teacher replicate
+  had a non-finite value at a design point. All three stay in the denominator.
+- **A network is not a usable teacher here.** Its error against the truth is some 30 times the
+  truth's spread, the discrepancy rule then admits the constant, and every proposal from it is
+  constant. The spline teacher is the one the positive results rest on.
+- **Misspecification shows where it should.** With a spline teacher that cannot represent the
+  truth, the proposal is 0.065 nats per subject worse than the true form; with the library
+  missing the truth's term it is 0.005 worse.
+- **Stage C is not triggered.** The one well-specified cell past the preregistered gap is the
+  network teacher's, where the fault is the teacher and not the propose-then-refit split, and the
+  trigger needs every limit met as well. The alternating method was not prototyped.
+
+The first full-tier run (at `d9dd928f`) also missed the oracle limit, at `3.6e-8`: the unpenalized
+fit solved the normal equations alone, which loses digits on a nearly collinear support. The fit
+now corrects that solution twice by its own residual, and this run is of that code. No other
+verdict moved between the two runs.
 
 The primary arm is the LASSO path under the `teacher_discrepancy` rule, which admits the smallest
 support the teacher cannot be told apart from, given the teacher's own standard error at each
@@ -108,6 +146,10 @@ Held-out score of the refitted proposal against the true form, the best conventi
 ![Bioavailability against the pre-dose concentration: truth, teacher samples and the refitted proposal.](assets/dosing.png)
 
 Bioavailability against the pre-dose concentration: truth, teacher samples and the refitted proposal.
+
+![Propofol clearance against weight and against age, each relative to its own value at 70 kg and 35 years: the spline teacher at its design points, and the refitted proposal, allometric power and Eq. 10 form.](assets/propofol.png)
+
+Propofol clearance against weight and against age, each relative to its own value at 70 kg and 35 years: the spline teacher at its design points, and the refitted proposal, allometric power and Eq. 10 form.
 <!-- figures:end -->
 
 ## 1. The engine on analytic functions
@@ -120,46 +162,46 @@ the truth on the chart over the fitted rows, relative to the truth's standard de
 <!-- engine:start -->
 | Fixture | Kind | Teacher noise | LASSO: class support recovered | LASSO: error vs truth | Thresholding: recovered | Thresholding: error vs truth | LASSO, one-SE rule: recovered | LASSO, one-SE: error vs truth |
 |:---|---:|---:|---:|---:|---:|---:|---:|---:|
-| linear | well_specified | 0.0 | 30/30 | 2.1e-16 | 3/30 | 7.19e-14 |  |  |
+| linear | well_specified | 0.0 | 30/30 | 8.73e-17 | 3/30 | 1.39e-16 |  |  |
 | linear | well_specified | 0.05 | 30/30 | 0.014 | 9/30 | 0.025 | 10/10 | 0.014 |
 | linear | well_specified | 0.15 | 29/30 | 0.059 | 13/30 | 0.076 | 9/10 | 0.073 |
-| power | well_specified | 0.0 | 30/30 | 3.12e-16 | 30/30 | 3.15e-14 |  |  |
+| power | well_specified | 0.0 | 30/30 | 1.72e-17 | 30/30 | 9.61e-17 |  |  |
 | power | well_specified | 0.05 | 30/30 | 0.031 | 29/30 | 0.034 | 10/10 | 0.036 |
 | power | well_specified | 0.15 | 30/30 | 0.108 | 18/30 | 0.188 | 10/10 | 0.071 |
-| exponential | well_specified | 0.0 | 30/30 | 3.59e-16 | 30/30 | 3.59e-16 |  |  |
+| exponential | well_specified | 0.0 | 30/30 | 1.83e-16 | 30/30 | 1.81e-16 |  |  |
 | exponential | well_specified | 0.05 | 30/30 | 0.021 | 30/30 | 0.021 | 9/10 | 0.021 |
 | exponential | well_specified | 0.15 | 29/30 | 0.061 | 28/30 | 0.061 | 8/10 | 0.068 |
-| saturating | well_specified | 0.0 | 30/30 | 2.77e-16 | 30/30 | 2.55e-15 |  |  |
+| saturating | well_specified | 0.0 | 30/30 | 5.54e-17 | 29/30 | 1.09e-16 |  |  |
 | saturating | well_specified | 0.05 | 30/30 | 0.057 | 26/30 | 0.066 | 9/10 | 0.052 |
 | saturating | well_specified | 0.15 | 18/30 | 0.234 | 11/30 | 0.335 | 10/10 | 0.148 |
-| power_and_saturating | well_specified | 0.0 | 30/30 | 5.44e-15 | 30/30 | 2.45e-14 |  |  |
+| power_and_saturating | well_specified | 0.0 | 30/30 | 1.3e-16 | 29/30 | 1.58e-16 |  |  |
 | power_and_saturating | well_specified | 0.05 | 30/30 | 0.043 | 24/30 | 0.048 | 7/10 | 0.047 |
 | power_and_saturating | well_specified | 0.15 | 15/30 | 0.261 | 14/30 | 0.201 | 9/10 | 0.141 |
-| interaction | well_specified | 0.0 | 30/30 | 3.43e-16 | 30/30 | 3.43e-16 |  |  |
+| interaction | well_specified | 0.0 | 30/30 | 1.33e-16 | 30/30 | 1.33e-16 |  |  |
 | interaction | well_specified | 0.05 | 30/30 | 0.044 | 30/30 | 0.044 | 9/10 | 0.050 |
 | interaction | well_specified | 0.15 | 2/30 | 0.325 | 4/30 | 0.310 | 9/10 | 0.156 |
-| correlated_inputs | well_specified | 0.0 | 30/30 | 2.63e-16 | 30/30 | 2.63e-16 |  |  |
+| correlated_inputs | well_specified | 0.0 | 30/30 | 1.24e-17 | 26/30 | 1.31e-17 |  |  |
 | correlated_inputs | well_specified | 0.05 | 30/30 | 0.042 | 30/30 | 0.042 | 10/10 | 0.038 |
 | correlated_inputs | well_specified | 0.15 | 28/30 | 0.096 | 27/30 | 0.101 | 7/10 | 0.082 |
-| boundary | well_specified | 0.0 | 30/30 | 2.92e-16 | 17/30 | 2.79e-12 |  |  |
+| boundary | well_specified | 0.0 | 30/30 | 1.44e-17 | 16/30 | 1.52e-16 |  |  |
 | boundary | well_specified | 0.05 | 30/30 | 0.044 | 21/30 | 0.068 | 10/10 | 0.037 |
 | boundary | well_specified | 0.15 | 29/30 | 0.130 | 10/30 | 0.210 | 10/10 | 0.119 |
-| weak | well_specified | 0.0 | 30/30 | 3.01e-16 | 1/30 | 1.000 |  |  |
+| weak | well_specified | 0.0 | 30/30 | 1.68e-17 | 1/30 | 1.000 |  |  |
 | weak | well_specified | 0.05 | 1/30 | 1.006 | 0/30 | 1.006 | 7/10 | 0.281 |
 | weak | well_specified | 0.15 | 0/30 | 1.146 | 0/30 | 1.146 | 0/10 | 1.210 |
 | null | null | 0.0 | 30/30 | 0.000 | 30/30 | 0.000 |  |  |
 | null | null | 0.05 | 30/30 | 0.022 | 30/30 | 0.022 | 9/10 | 0.035 |
 | null | null | 0.15 | 30/30 | 0.116 | 30/30 | 0.116 | 10/10 | 0.126 |
-| states | well_specified | 0.0 | 30/30 | 3.14e-16 | 30/30 | 3.26e-14 |  |  |
+| states | well_specified | 0.0 | 30/30 | 2.65e-17 | 30/30 | 1.07e-16 |  |  |
 | states | well_specified | 0.05 | 29/30 | 0.046 | 30/30 | 0.057 | 10/10 | 0.054 |
 | states | well_specified | 0.15 | 29/30 | 0.133 | 25/30 | 0.169 | 10/10 | 0.119 |
-| collinear_terms | adversarial | 0.0 | 30/30 | 2.87e-16 | 30/30 | 9.26e-11 |  |  |
+| collinear_terms | adversarial | 0.0 | 30/30 | 2e-17 | 30/30 | 1.29e-16 |  |  |
 | collinear_terms | adversarial | 0.05 | 30/30 | 0.033 | 30/30 | 0.063 | 9/10 | 0.030 |
 | collinear_terms | adversarial | 0.15 | 30/30 | 0.112 | 27/30 | 0.126 | 10/10 | 0.089 |
 | truth_absent | adversarial | 0.0 | truth absent | 0.201 | truth absent | 0.192 |  |  |
 | truth_absent | adversarial | 0.05 | truth absent | 0.170 | truth absent | 0.167 | truth absent | 0.168 |
 | truth_absent | adversarial | 0.15 | truth absent | 0.183 | truth absent | 0.183 | truth absent | 0.196 |
-| overcomplete | adversarial | 0.0 | 24/30 | 8.69e-15 | 30/30 | 5.03e-14 |  |  |
+| overcomplete | adversarial | 0.0 | 24/30 | 1.17e-16 | 29/30 | 1.57e-16 |  |  |
 | overcomplete | adversarial | 0.05 | 27/30 | 0.051 | 24/30 | 0.052 | 8/10 | 0.057 |
 | overcomplete | adversarial | 0.15 | 14/30 | 0.211 | 6/30 | 0.262 | 6/10 | 0.112 |
 | nonsmooth | adversarial | 0.0 | truth absent | 0.478 | truth absent | 0.443 |  |  |
@@ -174,17 +216,17 @@ the truth on the chart over the fitted rows, relative to the truth's standard de
 | Quantity | Value |
 |:---|---:|
 | Engine runs (completed / planned) | 1760/1760 |
-| Largest coefficient difference from the oracle (well-conditioned supports) | 3.58e-08 |
-| Largest fitted-value difference from the oracle | 0.068 |
-| Proposals on a support with condition number above 1e4 | 434 |
+| Largest coefficient difference from the oracle (well-conditioned supports) | 5.56e-11 |
+| Largest fitted-value difference from the oracle | 0.007 |
+| Proposals on a support with condition number above 1e4 | 445 |
 | Path settings whose support differs from the oracle's | 10/52308 |
 | Path settings undecided (within rounding of a threshold) | 0 |
 | LASSO path settings the oracle's coordinate descent did not settle on (not compared) | 12728 |
 | Documents identical at 1, 2 and 8 threads | yes |
 | Change of units, lasso: identical support | 30/30 |
-| Change of units, lasso: largest coefficient difference | 3.27e-14 |
+| Change of units, lasso: largest coefficient difference | 2.19e-15 |
 | Change of units, stlsq: identical support | 30/30 |
-| Change of units, stlsq: largest coefficient difference | 0.002 |
+| Change of units, stlsq: largest coefficient difference | 1.88e-08 |
 | Change of an input's chart: another library, another search (terms differ) | 3/3 |
 <!-- invariance:end -->
 
@@ -273,17 +315,17 @@ Wall time on a machine that was not quiet; the fit counts are beside it. The enu
 
 | Quantity (base cell, medians) | Value |
 |:---|---:|
-| Teacher fits (every subject and each fold), s | 1.823 |
-| Sampling, s | 0.089 |
-| Proposal search under both rules, with resamples, s | 1.638 |
-| Refits and held-out training fits, s | 1.724 |
-| Discovery, total, s | 5.339 |
+| Teacher fits (every subject and each fold), s | 1.810 |
+| Sampling, s | 0.087 |
+| Proposal search under both rules, with resamples, s | 1.635 |
+| Refits and held-out training fits, s | 1.733 |
+| Discovery, total, s | 5.307 |
 | Population fits per replicate | 54.000 |
 | Library terms | 13 |
 | Supports up to the largest retained proposal's size | 8177 |
 | Supports refitted directly (a keyed sample) | 200 |
-| Seconds per direct refit | 0.108 |
-| Enumeration, s (extrapolated) | 885.167 |
+| Seconds per direct refit | 0.105 |
+| Enumeration, s (extrapolated) | 859.676 |
 | Discovery over enumeration | 0.006 |
 | Threads | 8 |
 <!-- cost:end -->
@@ -321,7 +363,14 @@ PySINDy is a comparator, never an oracle and never a dependency of the engine (t
 ridge, and the supports are compared along the path.
 
 <!-- pysindy:start -->
-Not run (`just on-demand sindy-effect-pysindy`).
+Run at `d3ac51c0`.
+
+| Quantity | Value |
+|:---|---:|
+| PySINDy / scikit-learn / NumPy | 1.7.5 / 1.3.2 / 1.26.4 |
+| Fixtures compared | linear, power, exponential, saturating, power_and_saturating, correlated_inputs, boundary, weak, null, truth_absent, nonsmooth |
+| Fixtures left out (interactions or repeated columns) | interaction, overcomplete, collinear_terms, states, input_error |
+| Path settings giving the same support | 1540/1540 |
 <!-- pysindy:end -->
 
 ### The symbolic regression network of Wahlquist, Sundell and Soltesz (2024)
@@ -332,8 +381,21 @@ absolute logarithmic error and pruned by salience. The pruned network is then wr
 expression and refitted under `LaplaceContinuous` beside the study's entries.
 
 <!-- srnet:start -->
-Not run (`just on-demand sindy-effect-srnet`).
+Run at `d3ac51c0`. Re-implementation of Wahlquist, Sundell and Soltesz (2024) in NumPy; simulated data; finite-difference gradients. Replicates completed: 5/5.
+
+| Replicate | Status | Parameters kept | Network error vs truth | Refit | Refitted network: held-out | Primary proposal: held-out | True form: held-out |
+|:---|---:|---:|---:|---:|---:|---:|---:|
+| 0 | completed | 12 | 0.400 | failed | n/a | 3.4624 | 3.4839 |
+| 1 | completed | 12 | 0.341 | converged | 3.1927 | 3.1625 | 3.1560 |
+| 2 | completed | 12 | 1.056 | failed | n/a | 3.6832 | 3.7206 |
+| 3 | completed | 12 | 0.159 | unconverged | 3.4255 | 3.3491 | 3.3330 |
+| 4 | completed | 12 | 0.550 | failed | n/a | 3.5421 | 3.5320 |
 <!-- srnet:end -->
+
+Salience pruning leaves parameters the population likelihood carries no information on: three of
+the five pruned networks are refused by the refit, which names the uninformed coordinate, and a
+fourth does not converge. The one that converges scores 0.03 nats per subject behind the primary
+proposal on the same data. The network was not run on the propofol data.
 
 ### Propofol: clearance against weight and age
 
@@ -347,8 +409,40 @@ its coefficients re-estimated. This is one slot with random effects, where the p
 parameter maps with none: a comparison of functional form on clearance, not a reproduction.
 
 <!-- propofol:start -->
-Not run (`just on-demand sindy-effect-propofol`).
+Run at `d3ac51c0`.
+
+| Quantity | Value |
+|:---|---:|
+| Source | `wahlquisty/learning-pharmacometric-covariate-structures` at `939d3069`, `symbreg/data/dataframe.csv` (MIT); fetched, never committed |
+| Subjects used / in the file | 1033/1033 |
+| Observations / doses | 15433 / 39344 |
+| Weight range (kg); age range (y) | [0.68, 160.0]; [0.0027, 88.0] |
+| Status | completed |
+| Fits planned / failed / not converged | 28 / 0 / 0 |
+| Teacher (spline on weight and age) converged | yes |
+
+| Entry | Terms | Status | Objective | Held-out score | Folds unavailable | Uncertainty qualified |
+|:---|---:|---:|---:|---:|---:|---:|
+| proposal_0 | WT:log, WT:saturating(0.1), AGE:linear | converged | 14248.906715 | 13.8750 | none | yes |
+| proposal_1 | WT:log, WT:saturating(0.1), AGE:log, AGE:linear, AGE:saturating(0.05) | converged | 14207.421515 | 13.8301 | none | yes |
+| proposal_2 | WT:log, WT:saturating(0.1), AGE:log, AGE:linear | converged | 14237.090195 | 13.8649 | none | yes |
+| teacher |  | converged | 14238.112875 | 13.8689 | none | yes |
+| null |  | converged | 15094.569165 | 14.8079 | none | yes |
+| allometric |  | converged | 14345.705838 | 13.9732 | none | yes |
+| paper_eq10_form |  | converged | 14253.393701 | 13.8729 | none | no |
 <!-- propofol:end -->
+
+Every fit converged. The three proposals, the spline teacher and the Eq. 10 form are within 0.05
+nats per subject of one another out of sample, and all are about 0.1 better than the allometric
+power and about 0.95 better than no covariate. The five-term proposal has the best held-out score
+and is the one drawn below. The Eq. 10 form's uncertainty report is not qualified.
+
+The figure also shows what the table cannot. In infants the teacher's clearance falls with age
+(its design point at one year), and the proposal, fitted mostly to adults, rises there: the two
+agree where the subjects are and part where few are. A proposal is not valid outside the range
+its rows cover, and here that range is stated in the data, not in the expression.
+
+![Propofol clearance against weight and against age.](assets/propofol.png)
 
 ## What is not claimed
 

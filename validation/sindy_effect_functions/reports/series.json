@@ -22,7 +22,7 @@
       "RENAL:saturating(0.5)"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.012863391429580753,
+     "error_vs_truth": 0.012863391429609825,
      "selected_class_support_frequency": 1.0
     },
     {
@@ -31,7 +31,7 @@
       "RENAL:log"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.008529271657355288,
+     "error_vs_truth": 0.008529271657355883,
      "selected_class_support_frequency": 1.0
     }
    ],
@@ -45,8 +45,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0))",
      "status": "converged",
      "failure": null,
-     "objective": -298.4302044697863,
-     "held_out_score": -3.613007959783288
+     "objective": -298.4302044697865,
+     "held_out_score": -3.6130079597832916
     },
     {
      "name": "proposal_1",
@@ -58,8 +58,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
      "status": "converged",
      "failure": null,
-     "objective": -298.5822924542836,
-     "held_out_score": -3.597605238641008
+     "objective": -298.5822924542837,
+     "held_out_score": -3.5976052386410102
     },
     {
      "name": "teacher",
@@ -111,7 +111,7 @@
       "RENAL:saturating(0.5)"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.04848681945012006,
+     "error_vs_truth": 0.04848681945011853,
      "selected_class_support_frequency": 1.0
     },
     {
@@ -121,7 +121,7 @@
       "RENAL:saturating(2)"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.04844126494927383,
+     "error_vs_truth": 0.04844126494926911,
      "selected_class_support_frequency": 1.0
     }
    ],
@@ -136,8 +136,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
      "status": "converged",
      "failure": null,
-     "objective": -374.0252893506501,
-     "held_out_score": -4.512856130847882
+     "objective": -374.0252893506502,
+     "held_out_score": -4.512856130847883
     },
     {
      "name": "proposal_1",
@@ -149,8 +149,8 @@
      "expression": "exp(XI_1 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666) + XI_2 * (RENAL / 80.0 / (2.0 + RENAL / 80.0) - 0.3333333333333333))",
      "status": "converged",
      "failure": null,
-     "objective": -374.2530174859194,
-     "held_out_score": -4.517419604769456
+     "objective": -374.2530174859196,
+     "held_out_score": -4.517419604769454
     },
     {
      "name": "proposal_2",
@@ -161,8 +161,8 @@
      "expression": "exp(XI_1 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
      "status": "converged",
      "failure": null,
-     "objective": -373.31126403901214,
-     "held_out_score": -4.512956451384378
+     "objective": -373.3112640390123,
+     "held_out_score": -4.512956451384377
     },
     {
      "name": "teacher",
@@ -214,7 +214,7 @@
       "RENAL:saturating(0.5)"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.014754077155547685,
+     "error_vs_truth": 0.014754077155546875,
      "selected_class_support_frequency": 1.0
     },
     {
@@ -223,7 +223,7 @@
       "RENAL:log"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.01088147068556681,
+     "error_vs_truth": 0.010881470685566394,
      "selected_class_support_frequency": 1.0
     }
    ],
@@ -237,7 +237,7 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0))",
      "status": "converged",
      "failure": null,
-     "objective": -386.18815352699323,
+     "objective": -386.1881535269934,
      "held_out_score": -4.65860285222018
     },
     {
@@ -250,8 +250,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
      "status": "converged",
      "failure": null,
-     "objective": -386.33846226887874,
-     "held_out_score": -4.65007851207085
+     "objective": -386.3384622688788,
+     "held_out_score": -4.650078512070851
     },
     {
      "name": "teacher",
@@ -302,7 +302,7 @@
       "RENAL:log"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.01502284491162146,
+     "error_vs_truth": 0.01502284491162095,
      "selected_class_support_frequency": 0.8666666666666667
     },
     {
@@ -312,7 +312,7 @@
       "RENAL:power(2)"
      ],
      "class_support_recovered": false,
-     "error_vs_truth": 0.031095240008948394,
+     "error_vs_truth": 0.0310952400089459,
      "selected_class_support_frequency": 0.3
     }
    ],
@@ -326,8 +326,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0))",
      "status": "converged",
      "failure": null,
-     "objective": -429.8808004839524,
-     "held_out_score": -5.2518112045395435
+     "objective": -429.88080048395227,
+     "held_out_score": -5.251811204539541
     },
     {
      "name": "proposal_1",
@@ -339,8 +339,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * ((RENAL / 80.0) ^ 2.0 - 1.0))",
      "status": "converged",
      "failure": null,
-     "objective": -431.03549626391487,
-     "held_out_score": -5.253614567198113
+     "objective": -431.03549626391475,
+     "held_out_score": -5.253614567198111
     },
     {
      "name": "proposal_2",
@@ -352,8 +352,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
      "status": "converged",
      "failure": null,
-     "objective": -430.1106929400228,
-     "held_out_score": -5.251344399762095
+     "objective": -430.110692940023,
+     "held_out_score": -5.251344399762097
     },
     {
      "name": "teacher",
@@ -405,7 +405,7 @@
       "RENAL:saturating(0.5)"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.0652095540871233,
+     "error_vs_truth": 0.06520955408712029,
      "selected_class_support_frequency": 1.0
     },
     {
@@ -415,7 +415,7 @@
       "RENAL:saturating(2)"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.07882849323006727,
+     "error_vs_truth": 0.07882849323007,
      "selected_class_support_frequency": 1.0
     }
    ],
@@ -430,8 +430,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
      "status": "converged",
      "failure": null,
-     "objective": -359.56359730208266,
-     "held_out_score": -4.366118002371243
+     "objective": -359.5635973020827,
+     "held_out_score": -4.366118002371239
     },
     {
      "name": "proposal_1",
@@ -443,8 +443,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (2.0 + RENAL / 80.0) - 0.3333333333333333))",
      "status": "converged",
      "failure": null,
-     "objective": -361.48909432833455,
-     "held_out_score": -4.4313004252228225
+     "objective": -361.4890943283346,
+     "held_out_score": -4.431300425222822
     },
     {
      "name": "proposal_2",
@@ -455,8 +455,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0))",
      "status": "converged",
      "failure": null,
-     "objective": -357.39463815470634,
-     "held_out_score": -4.381222638535407
+     "objective": -357.3946381547063,
+     "held_out_score": -4.3812226385354105
     },
     {
      "name": "teacher",
@@ -508,7 +508,7 @@
       "RENAL:saturating(0.5)"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.037634117058641336,
+     "error_vs_truth": 0.037634117058640996,
      "selected_class_support_frequency": 1.0
     },
     {
@@ -517,7 +517,7 @@
       "RENAL:log"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.037100128072845066,
+     "error_vs_truth": 0.037100128072844976,
      "selected_class_support_frequency": 1.0
     }
    ],
@@ -531,8 +531,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0))",
      "status": "converged",
      "failure": null,
-     "objective": -355.56138872826585,
-     "held_out_score": -4.375033036367508
+     "objective": -355.5613887282656,
+     "held_out_score": -4.375033036367509
     },
     {
      "name": "proposal_1",
@@ -544,7 +544,7 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
      "status": "converged",
      "failure": null,
-     "objective": -355.7214565023918,
+     "objective": -355.72145650239196,
      "held_out_score": -4.359991155935534
     },
     {
@@ -559,8 +559,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (sqrt(RENAL / 80.0) - 1.0) + XI_3 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666) + XI_4 * (RENAL / 80.0 / (2.0 + RENAL / 80.0) - 0.3333333333333333))",
      "status": "converged",
      "failure": null,
-     "objective": -357.14364732955386,
-     "held_out_score": -4.362809205599417
+     "objective": -357.1436473295539,
+     "held_out_score": -4.362809205599428
     },
     {
      "name": "teacher",
@@ -612,7 +612,7 @@
       "RENAL:saturating(0.5)"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.014840653367154984,
+     "error_vs_truth": 0.014840653367163092,
      "selected_class_support_frequency": 1.0
     },
     {
@@ -621,7 +621,7 @@
       "RENAL:log"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.0025732107856035525,
+     "error_vs_truth": 0.0025732107856036033,
      "selected_class_support_frequency": 1.0
     }
    ],
@@ -635,8 +635,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0))",
      "status": "converged",
      "failure": null,
-     "objective": -369.63786984445585,
-     "held_out_score": -4.4162372398245555
+     "objective": -369.6378698444558,
+     "held_out_score": -4.416237239824557
     },
     {
      "name": "proposal_1",
@@ -648,8 +648,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
      "status": "converged",
      "failure": null,
-     "objective": -369.91000180936607,
-     "held_out_score": -4.396563317143779
+     "objective": -369.9100018093659,
+     "held_out_score": -4.396563317143782
     },
     {
      "name": "teacher",
@@ -701,7 +701,7 @@
       "RENAL:saturating(0.5)"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.01587532502977438,
+     "error_vs_truth": 0.015875325029776677,
      "selected_class_support_frequency": 1.0
     },
     {
@@ -710,7 +710,7 @@
       "RENAL:log"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.015778840587367306,
+     "error_vs_truth": 0.015778840587367216,
      "selected_class_support_frequency": 1.0
     }
    ],
@@ -725,7 +725,7 @@
      "status": "converged",
      "failure": null,
      "objective": -402.04790302114674,
-     "held_out_score": -4.849400799124567
+     "held_out_score": -4.849400799124568
     },
     {
      "name": "proposal_1",
@@ -737,7 +737,7 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
      "status": "converged",
      "failure": null,
-     "objective": -402.1714551252179,
+     "objective": -402.17145512521773,
      "held_out_score": -4.8349187260692945
     },
     {
@@ -790,7 +790,7 @@
       "RENAL:saturating(0.5)"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.004484984067207742,
+     "error_vs_truth": 0.00448498406720963,
      "selected_class_support_frequency": 1.0
     },
     {
@@ -799,7 +799,7 @@
       "RENAL:log"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.004204265188329394,
+     "error_vs_truth": 0.004204265188328881,
      "selected_class_support_frequency": 1.0
     }
    ],
@@ -813,8 +813,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0))",
      "status": "converged",
      "failure": null,
-     "objective": -354.91364664677224,
-     "held_out_score": -4.319169750574258
+     "objective": -354.91364664677195,
+     "held_out_score": -4.3191697505742574
     },
     {
      "name": "proposal_1",
@@ -826,8 +826,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
      "status": "converged",
      "failure": null,
-     "objective": -354.9172663383159,
-     "held_out_score": -4.31470585317796
+     "objective": -354.91726633831587,
+     "held_out_score": -4.314705853177963
     },
     {
      "name": "teacher",
@@ -879,7 +879,7 @@
       "RENAL:saturating(0.5)"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.056375594522528945,
+     "error_vs_truth": 0.056375594522531734,
      "selected_class_support_frequency": 1.0
     },
     {
@@ -888,7 +888,7 @@
       "RENAL:log"
      ],
      "class_support_recovered": true,
-     "error_vs_truth": 0.055472889783218855,
+     "error_vs_truth": 0.055472889783219015,
      "selected_class_support_frequency": 1.0
     }
    ],
@@ -902,8 +902,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0))",
      "status": "converged",
      "failure": null,
-     "objective": -253.89887058693728,
-     "held_out_score": -3.0571379434194186
+     "objective": -253.8988705869371,
+     "held_out_score": -3.0571379434194177
     },
     {
      "name": "proposal_1",
@@ -915,8 +915,8 @@
      "expression": "exp(XI_1 * log(RENAL / 80.0) + XI_2 * (RENAL / 80.0 / (0.5 + RENAL / 80.0) - 0.6666666666666666))",
      "status": "converged",
      "failure": null,
-     "objective": -253.89890824594048,
-     "held_out_score": -3.0070563956519765
+     "objective": -253.89890824594045,
+     "held_out_score": -3.007056395651976
     },
     {
      "name": "teacher",
@@ -952,6 +952,6 @@
   }
  ],
  "mode": "full",
- "head": "d9dd928fb7e3531bf14644e6720a5dd51b6025bb",
+ "head": "d3ac51c068e0696f1e3f27eed4840580f467003b",
  "working_tree_dirty": false
 }

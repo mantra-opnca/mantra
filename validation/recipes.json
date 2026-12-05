@@ -1792,15 +1792,36 @@
    ],
    "seconds": 82.7
   },
+  "sindy-effect-propofol": {
+   "head": "d3ac51c068e0696f1e3f27eed4840580f467003b",
+   "reports": [
+    "validation/sindy_effect_functions/reports/propofol.json"
+   ],
+   "seconds": 849.3
+  },
+  "sindy-effect-pysindy": {
+   "head": "d3ac51c068e0696f1e3f27eed4840580f467003b",
+   "reports": [
+    "validation/sindy_effect_functions/reports/pysindy.json"
+   ],
+   "seconds": 16.4
+  },
+  "sindy-effect-srnet": {
+   "head": "d3ac51c068e0696f1e3f27eed4840580f467003b",
+   "reports": [
+    "validation/sindy_effect_functions/reports/srnet.json"
+   ],
+   "seconds": 357.7
+  },
   "sindy-effect-study": {
-   "head": "d9dd928fb7e3531bf14644e6720a5dd51b6025bb",
+   "head": "d3ac51c068e0696f1e3f27eed4840580f467003b",
    "reports": [
     "validation/sindy_effect_functions/reports/dosing.json",
     "validation/sindy_effect_functions/reports/engine.json",
     "validation/sindy_effect_functions/reports/population.json",
     "validation/sindy_effect_functions/reports/series.json"
    ],
-   "seconds": 6053.9
+   "seconds": 5912.1
   },
   "sir-full": {
    "head": "b9ef9be9f124eff87d605a28b4ed2cdebe93f85b",

@@ -133,6 +133,56 @@ def series(report, settings):
               f"{where}: the sampled inputs are not the declared series values")
 
 
+def stated(layer, reports):
+    """What the full tier's README says in prose."""
+    from sindy_effect_gates import evaluate, entry_of
+    result = evaluate(reports, json.loads((layer / "protocol.json").read_text()))
+    check(result["decision"] == "research_only", "stated: the decision is not research_only")
+    check(set(result["not_met"]) == {
+        "relative_function_error_vs_teacher_met_fraction", "refit_converged_fraction",
+        "relative_function_error_vs_truth_after_refit_met_fraction"},
+        f"stated: the limits not met are {result['not_met']}")
+    stage = result["stage_c"]
+    check(not stage["triggered"] and stage["cells_exceeding"] == ["network_teacher"],
+          "stated: Stage C's cells are not the ones named")
+    cells = reports["population"]["cells"]
+    lost = {name: sum(r["status"] != "completed" for r in cell["rows"]) for name, cell in cells.items()}
+    check({k: v for k, v in lost.items() if v} == {"sparse_sampling": 2, "realistic_network": 1},
+          f"stated: the lost replicates are {lost}")
+    for name in ("network_teacher", "realistic_network"):
+        for row in cells[name]["rows"]:
+            if row["status"] == "completed":
+                check(all(not e["terms"] for e in row["entries"] if e["kind"] == "proposal"),
+                      f"stated: {name} has a nonconstant proposal")
+    base = [r for r in cells["base"]["rows"] if r["status"] == "completed"]
+    check(all(entry_of(r, "true_form")["status"] == "converged" for r in base),
+          "stated: a true-form refit of the base cell did not converge")
+    path = layer / "reports" / "pysindy.json"
+    if path.exists():
+        report = json.loads(path.read_text())
+        check(report["same_support"] == report["compared"], "stated: PySINDy's supports differ")
+    path = layer / "reports" / "srnet.json"
+    if path.exists():
+        refits = [r.get("refit", {}).get("status") for r in json.loads(path.read_text())["rows"]]
+        check(sorted(refits) == ["converged", "failed", "failed", "failed", "unconverged"],
+              f"stated: the network refits are {refits}")
+    path = layer / "reports" / "propofol.json"
+    if path.exists():
+        report = json.loads(path.read_text())
+        fits = report["fits"]
+        check(report["status"] == "completed" and fits["failed"] == 0 and fits["unconverged"] == 0,
+              "stated: a propofol fit did not converge")
+        score = {e["name"]: e["held_out_score"] for e in report["entries"]}
+        close = [v for k, v in score.items() if k not in ("null", "allometric")]
+        check(max(close) - min(close) < 0.05, "stated: the propofol entries are not within 0.05")
+        check(min(score, key=score.get) == "proposal_1", "stated: the best propofol entry moved")
+        check(0.09 < score["allometric"] - max(close) and 0.9 < score["null"] - max(close) < 1.0,
+              "stated: the propofol comparators' gaps moved")
+        qualified = {e["name"]: e["uncertainty_qualified"] for e in report["entries"]}
+        check([k for k, v in qualified.items() if not v] == ["paper_eq10_form"],
+              "stated: the propofol uncertainty qualifications moved")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -140,6 +190,7 @@ def main():
     args = parser.parse_args()
     layer = Path(args.root) / "validation" / "sindy_effect_functions"
     settings = SETTINGS[args.mode]
+    loaded = {}
     for name, verify in (("engine", engine), ("population", population), ("dosing", dosing),
                          ("series", series)):
         path = report_path(layer / "reports", name, args.mode)
@@ -149,6 +200,9 @@ def main():
         report = json.loads(path.read_text())
         check(report.get("mode") == args.mode, f"{name}: the report is not of the {args.mode} tier")
         verify(report, settings)
+        loaded[name] = report
+    if args.mode == "full" and len(loaded) == 4:
+        stated(layer, loaded)
     if PROBLEMS:
         sys.exit("verify_sindy_effect.py:\n  " + "\n  ".join(PROBLEMS))
     print(f"verified the {args.mode} tier of validation/sindy_effect_functions")
