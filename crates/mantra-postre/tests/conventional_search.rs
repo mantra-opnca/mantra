@@ -163,3 +163,115 @@ fn cossac_on_saem_fits_names_its_estimator_and_the_error_of_each_change() {
         assert_eq!(text(&report), text(&run(&request_, Some(threads))));
     }
 }
+
+/// A search starts from a converged fit, and is refused by name otherwise.
+#[test]
+fn a_search_from_an_unconverged_fit_is_refused() {
+    let base = base();
+    let (population, _) = support::signal_population();
+    let mut fit = base.fit.clone();
+    fit.converged = false;
+    let request_ = request(
+        json!({"method": "samba", "seed": 1}),
+        json!({"estimator": "laplace"}),
+    );
+    let error = search_covariates(
+        &base.package,
+        &fit,
+        &population,
+        &RuntimePolicy::default(),
+        &request_,
+    )
+    .unwrap_err();
+    assert!(error.to_string().contains("converged fit"), "{error}");
+}
+
+/// COSSAC with carried start values fits each candidate from the model it was made from and
+/// selects what the base start selects on this data.
+#[test]
+fn cossac_with_carried_start_values_selects_the_same_group() {
+    let laplace = json!({"estimator": "laplace"});
+    let carried = run(
+        &request(
+            json!({"method": "cossac", "seed": 365, "start": "carried"}),
+            laplace.clone(),
+        ),
+        Some(1),
+    );
+    let from_base = run(
+        &request(json!({"method": "cossac", "seed": 365}), laplace),
+        Some(1),
+    );
+    assert!(carried.failure.is_none(), "{:?}", carried.failure);
+    assert_eq!(carried.selected_groups, from_base.selected_groups);
+}
+
+/// A refit backend given no axes and sampler settings draws no samples, and a sample-based
+/// search on it fails by name; a group on a covariate the events do not declare is refused.
+#[test]
+fn a_backend_without_sampler_settings_and_an_undeclared_covariate_are_named() {
+    use mantra_screening::covariate_search::dictionary::dictionary;
+    use mantra_screening::covariate_search::direct::{exact_axes, DirectFitter};
+    use mantra_screening::covariate_search::search::search;
+
+    let base = base();
+    let (population, _) = support::signal_population();
+    let policy = RuntimePolicy::default();
+    let mut value = serde_json::to_value(request(
+        json!({"method": "cossac", "seed": 365}),
+        json!({"estimator": "laplace"}),
+    ))
+    .unwrap();
+    let mut undeclared = value["candidates"]["groups"][0].clone();
+    undeclared["covariate"] = json!("NOT_THERE");
+    value["candidates"]["groups"]
+        .as_array_mut()
+        .unwrap()
+        .push(undeclared);
+    let request_: CovariateSearchRequest = serde_json::from_value(value).unwrap();
+    let (_, axes) = exact_axes(&base.package, &base.fit, &population).unwrap();
+    let subjects: Vec<String> = population
+        .subjects
+        .iter()
+        .map(|subject| subject.subject.0.clone())
+        .collect();
+    let dictionary = dictionary(
+        &axes,
+        &subjects,
+        &base.fit.model,
+        &population,
+        &request_.candidates,
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", dictionary.refused).contains("covariate_not_declared"),
+        "{:?}",
+        dictionary.refused
+    );
+    let fitter = DirectFitter::new(&base.package, &base.fit, &population, &policy, &dictionary);
+    let error = search(&fitter, &request_.search, Some(1)).unwrap_err();
+    assert!(
+        error.to_string().contains("draws no conditional samples"),
+        "{error}"
+    );
+}
+
+/// An importance-sampling estimate that misses its declared effective-sample-size rule is
+/// said on the fit it scored.
+#[test]
+fn an_unqualified_importance_estimate_is_noted_on_the_fit() {
+    let mut backend = saem_backend();
+    backend["importance"]["minimum_effective_sample_size"] = json!(300.0);
+    let report = run(
+        &request(json!({"method": "samba", "seed": 365}), backend),
+        Some(1),
+    );
+    let fit = report.fit.as_ref().expect("a selected fit");
+    assert!(
+        fit.notes
+            .iter()
+            .any(|note| note.contains("importance-sampling estimate is not qualified")),
+        "{:?}",
+        fit.notes
+    );
+}

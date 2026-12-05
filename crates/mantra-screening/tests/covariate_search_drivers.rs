@@ -1077,6 +1077,22 @@ fn groups_of_a_parameter_without_a_random_effect_are_selected_stepwise() {
         .all(|(structure, _, _)| structure[1..] == [0, 0]));
     assert_eq!(skipped.steps.len(), 2);
 
+    // A loose forward threshold lets volume's weak group in (twice 0.5 against 0.455), and the
+    // backward pass at 0.01 takes it out again as the smallest increase below its threshold.
+    let (loose, _) = run(
+        json!({"method": "cossac", "seed": 9, "forward_alpha": 0.5}),
+        &[],
+    );
+    assert!(loose.failure.is_none(), "{:?}", loose.failure);
+    let removed: Vec<_> = loose
+        .steps
+        .iter()
+        .filter(|step| step.phase == "backward_without_variability")
+        .filter_map(|step| step.chosen.clone())
+        .collect();
+    assert_eq!(removed, ["V_i~X2:linear"], "{:#?}", loose.steps);
+    assert_eq!(loose.selected_groups, ["V_i~X1"]);
+
     // SAMBA: a forced volume group stays, nothing else is chosen for volume.
     let (samba, _) = run(json!({"method": "samba", "seed": 9}), &["V_i~X2"]);
     assert!(samba.failure.is_none());
