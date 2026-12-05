@@ -1,5 +1,5 @@
 {
- "schema_version": "mantra.effect-discovery-propofol/v1",
+ "schema_version": "mantra.effect-discovery-propofol/v2",
  "mode": "full",
  "source": {
   "repository": "wahlquisty/learning-pharmacometric-covariate-structures",
@@ -19,13 +19,13 @@
  "status": "completed",
  "failure": null,
  "seconds": {
-  "teacher_fits": 154.5,
-  "refit": 679.4
+  "teacher_fits": 158.0,
+  "refit": 5157.6
  },
  "fits": {
-  "planned": 28,
+  "planned": 56,
   "failed": 0,
-  "unconverged": 0
+  "unconverged": 3
  },
  "data": {
   "subjects": 1033,
@@ -46,6 +46,8 @@
   "curves": {
    "WT": {
     "grid": [
+     1.6964,
+     3.3532,
      9.12,
      36.0,
      56.0,
@@ -57,6 +59,8 @@
      103.35999999999999
     ],
     "teacher": [
+     -2.5859097275761074,
+     -2.1022375050012925,
      -1.392029531275871,
      -0.4241068442139188,
      -0.13513745774913496,
@@ -70,6 +74,8 @@
    },
    "AGE": {
     "grid": [
+     0.011432,
+     0.040092,
      1.04,
      10.0,
      25.0,
@@ -81,6 +87,8 @@
      73.0
     ],
     "teacher": [
+     -1.508391776317949,
+     -1.2280260500317755,
      -0.5005449138444465,
      -0.007700861157750858,
      0.0486136076050974,
@@ -91,167 +99,222 @@
      -0.21436574859744348,
      -0.26448746093318115
     ]
+   },
+   "bands": {
+    "band": [
+     "under 2 y",
+     "2 to 11 y",
+     "12 to 17 y",
+     "18 to 64 y",
+     "65 y and over"
+    ],
+    "points": [
+     [
+      6.4,
+      0.33
+     ],
+     [
+      21.0,
+      6.0
+     ],
+     [
+      53.0,
+      14.955
+     ],
+     [
+      75.0,
+      44.0
+     ],
+     [
+      75.0,
+      70.0
+     ]
+    ],
+    "teacher": [
+     -2.4004555896745643,
+     -0.909234381990537,
+     -0.1255125262423661,
+     -0.021737299885324867,
+     -0.206347096737633
+    ]
    }
   }
  },
- "proposals": {
-  "teacher_discrepancy": [
-   {
-    "solver": "stlsq",
-    "selected": [
-     "WT:log",
-     "WT:saturating(0.1)",
-     "AGE:log",
-     "AGE:linear",
-     "AGE:saturating(0.05)"
-    ],
-    "rule_met": true,
-    "selected_class_support_frequency": 0.6,
-    "class_support_jaccard_median": 1.0,
-    "supports": [
+ "age_bands": [
+  {
+   "band": "under 2 y",
+   "subjects": 66,
+   "median_age": 0.33,
+   "median_weight": 6.4
+  },
+  {
+   "band": "2 to 11 y",
+   "subjects": 117,
+   "median_age": 6.0,
+   "median_weight": 21.0
+  },
+  {
+   "band": "12 to 17 y",
+   "subjects": 16,
+   "median_age": 14.955,
+   "median_weight": 53.0
+  },
+  {
+   "band": "18 to 64 y",
+   "subjects": 664,
+   "median_age": 44.0,
+   "median_weight": 75.0
+  },
+  {
+   "band": "65 y and over",
+   "subjects": 170,
+   "median_age": 70.0,
+   "median_weight": 75.0
+  }
+ ],
+ "arms": {
+  "standard": {
+   "library": "standard",
+   "shape": "held",
+   "library_terms": [
+    "WT:log",
+    "WT:linear",
+    "WT:power",
+    "WT:sqrt",
+    "WT:exp",
+    "WT:saturating(0.1)",
+    "WT:saturating(1.0)",
+    "AGE:log",
+    "AGE:linear",
+    "AGE:sqrt",
+    "AGE:saturating(0.05)",
+    "AGE:saturating(1.0)"
+   ],
+   "proposals": {
+    "teacher_discrepancy": [
      {
-      "terms": [
+      "solver": "stlsq",
+      "selected": [
        "WT:log",
        "WT:saturating(0.1)",
        "AGE:log",
        "AGE:linear",
        "AGE:saturating(0.05)"
       ],
-      "classes": [
-       0,
-       5,
-       7,
-       8,
-       10
-      ],
-      "frequency": 0.6
+      "rule_met": true,
+      "selected_class_support_frequency": 0.6,
+      "class_support_jaccard_median": 1.0,
+      "supports": [
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:log",
+         "AGE:linear",
+         "AGE:saturating(0.05)"
+        ],
+        "classes": [
+         0,
+         5,
+         7,
+         8,
+         10
+        ],
+        "frequency": 0.6
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:log",
+         "AGE:linear"
+        ],
+        "classes": [
+         0,
+         5,
+         7,
+         8
+        ],
+        "frequency": 0.23333333333333334
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear",
+         "AGE:saturating(0.05)"
+        ],
+        "classes": [
+         0,
+         5,
+         8,
+         10
+        ],
+        "frequency": 0.1
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "WT:saturating(1)",
+         "AGE:log",
+         "AGE:linear",
+         "AGE:saturating(0.05)"
+        ],
+        "classes": [
+         0,
+         1,
+         5,
+         7,
+         8,
+         10
+        ],
+        "frequency": 0.06666666666666667
+       }
+      ]
      },
      {
-      "terms": [
+      "solver": "lasso",
+      "selected": [
        "WT:log",
        "WT:saturating(0.1)",
-       "AGE:log",
        "AGE:linear"
       ],
-      "classes": [
-       0,
-       5,
-       7,
-       8
-      ],
-      "frequency": 0.23333333333333334
-     },
-     {
-      "terms": [
-       "WT:log",
-       "WT:saturating(0.1)",
-       "AGE:linear",
-       "AGE:saturating(0.05)"
-      ],
-      "classes": [
-       0,
-       5,
-       8,
-       10
-      ],
-      "frequency": 0.1
-     },
-     {
-      "terms": [
-       "WT:log",
-       "WT:saturating(0.1)",
-       "WT:saturating(1)",
-       "AGE:log",
-       "AGE:linear",
-       "AGE:saturating(0.05)"
-      ],
-      "classes": [
-       0,
-       1,
-       5,
-       7,
-       8,
-       10
-      ],
-      "frequency": 0.06666666666666667
+      "rule_met": true,
+      "selected_class_support_frequency": 0.9666666666666667,
+      "class_support_jaccard_median": 1.0,
+      "supports": [
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear"
+        ],
+        "classes": [
+         0,
+         5,
+         8
+        ],
+        "frequency": 0.9666666666666667
+       },
+       {
+        "terms": [
+         "WT:saturating(0.1)",
+         "AGE:linear"
+        ],
+        "classes": [
+         5,
+         8
+        ],
+        "frequency": 0.03333333333333333
+       }
+      ]
      }
-    ]
-   },
-   {
-    "solver": "lasso",
-    "selected": [
-     "WT:log",
-     "WT:saturating(0.1)",
-     "AGE:linear"
     ],
-    "rule_met": true,
-    "selected_class_support_frequency": 0.9666666666666667,
-    "class_support_jaccard_median": 1.0,
-    "supports": [
+    "one_se": [
      {
-      "terms": [
-       "WT:log",
-       "WT:saturating(0.1)",
-       "AGE:linear"
-      ],
-      "classes": [
-       0,
-       5,
-       8
-      ],
-      "frequency": 0.9666666666666667
-     },
-     {
-      "terms": [
-       "WT:saturating(0.1)",
-       "AGE:linear"
-      ],
-      "classes": [
-       5,
-       8
-      ],
-      "frequency": 0.03333333333333333
-     }
-    ]
-   }
-  ],
-  "one_se": [
-   {
-    "solver": "stlsq",
-    "selected": [
-     "WT:log",
-     "WT:power(2)",
-     "WT:sqrt",
-     "WT:saturating(0.1)",
-     "WT:saturating(1)",
-     "AGE:log",
-     "AGE:linear",
-     "AGE:sqrt",
-     "AGE:saturating(0.05)"
-    ],
-    "rule_met": true,
-    "selected_class_support_frequency": 0.26666666666666666,
-    "class_support_jaccard_median": 0.75,
-    "supports": [
-     {
-      "terms": [
-       "WT:log",
-       "WT:saturating(0.1)",
-       "AGE:log",
-       "AGE:linear",
-       "AGE:saturating(0.05)"
-      ],
-      "classes": [
-       0,
-       5,
-       7,
-       8,
-       10
-      ],
-      "frequency": 0.3
-     },
-     {
-      "terms": [
+      "solver": "stlsq",
+      "selected": [
        "WT:log",
        "WT:power(2)",
        "WT:sqrt",
@@ -262,174 +325,932 @@
        "AGE:sqrt",
        "AGE:saturating(0.05)"
       ],
-      "classes": [
-       0,
-       1,
-       2,
-       5,
-       7,
-       8,
-       9,
-       10
-      ],
-      "frequency": 0.23333333333333334
+      "rule_met": true,
+      "selected_class_support_frequency": 0.26666666666666666,
+      "class_support_jaccard_median": 0.75,
+      "supports": [
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:log",
+         "AGE:linear",
+         "AGE:saturating(0.05)"
+        ],
+        "classes": [
+         0,
+         5,
+         7,
+         8,
+         10
+        ],
+        "frequency": 0.3
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:power(2)",
+         "WT:sqrt",
+         "WT:saturating(0.1)",
+         "WT:saturating(1)",
+         "AGE:log",
+         "AGE:linear",
+         "AGE:sqrt",
+         "AGE:saturating(0.05)"
+        ],
+        "classes": [
+         0,
+         1,
+         2,
+         5,
+         7,
+         8,
+         9,
+         10
+        ],
+        "frequency": 0.23333333333333334
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "WT:saturating(1)",
+         "AGE:log",
+         "AGE:linear",
+         "AGE:saturating(0.05)"
+        ],
+        "classes": [
+         0,
+         1,
+         5,
+         7,
+         8,
+         10
+        ],
+        "frequency": 0.16666666666666666
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:log",
+         "AGE:linear"
+        ],
+        "classes": [
+         0,
+         5,
+         7,
+         8
+        ],
+        "frequency": 0.13333333333333333
+       }
+      ]
      },
      {
-      "terms": [
+      "solver": "lasso",
+      "selected": [
        "WT:log",
+       "WT:saturating(0.1)",
+       "AGE:log",
+       "AGE:linear",
+       "AGE:saturating(0.05)"
+      ],
+      "rule_met": true,
+      "selected_class_support_frequency": 0.06666666666666667,
+      "class_support_jaccard_median": 0.8,
+      "supports": [
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear",
+         "AGE:saturating(0.05)"
+        ],
+        "classes": [
+         0,
+         5,
+         8,
+         10
+        ],
+        "frequency": 0.26666666666666666
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:power(2)",
+         "WT:saturating(0.1)",
+         "AGE:log",
+         "AGE:linear",
+         "AGE:saturating(0.05)"
+        ],
+        "classes": [
+         0,
+         2,
+         5,
+         7,
+         8,
+         10
+        ],
+        "frequency": 0.16666666666666666
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear"
+        ],
+        "classes": [
+         0,
+         5,
+         8
+        ],
+        "frequency": 0.06666666666666667
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:power(2)",
+         "AGE:log",
+         "AGE:linear",
+         "AGE:saturating(0.05)"
+        ],
+        "classes": [
+         0,
+         2,
+         7,
+         8,
+         10
+        ],
+        "frequency": 0.06666666666666667
+       }
+      ]
+     }
+    ]
+   },
+   "proposal_expressions": [
+    {
+     "index": 0,
+     "terms": [
+      "WT:log",
+      "WT:saturating(0.1)",
+      "AGE:linear"
+     ],
+     "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * ((AGE - 35.0) / 20.0))",
+     "error_vs_teacher": 0.087565038373657
+    },
+    {
+     "index": 1,
+     "terms": [
+      "WT:log",
+      "WT:saturating(0.1)",
+      "AGE:log",
+      "AGE:linear",
+      "AGE:saturating(0.05)"
+     ],
+     "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * log(AGE / 35.0) + XI_4 * ((AGE - 35.0) / 20.0) + XI_5 * (AGE / 35.0 / (0.05 + AGE / 35.0) - 0.9523809523809523))",
+     "error_vs_teacher": 0.06960955713166624
+    },
+    {
+     "index": 2,
+     "terms": [
+      "WT:log",
+      "WT:saturating(0.1)",
+      "AGE:log",
+      "AGE:linear"
+     ],
+     "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * log(AGE / 35.0) + XI_4 * ((AGE - 35.0) / 20.0))",
+     "error_vs_teacher": 0.0737948881092036
+    }
+   ]
+  },
+  "maturation": {
+   "library": "maturation",
+   "shape": "held",
+   "library_terms": [
+    "WT:log",
+    "WT:linear",
+    "WT:power",
+    "WT:sqrt",
+    "WT:exp",
+    "WT:saturating(0.1)",
+    "WT:saturating(1.0)",
+    "AGE:log",
+    "AGE:linear",
+    "AGE:sqrt",
+    "AGE:saturating(0.05)",
+    "AGE:saturating(1.0)",
+    "AGE:log_saturating(0.007)",
+    "AGE:log_saturating(0.03)",
+    "AGE:log_saturating(0.09)"
+   ],
+   "proposals": {
+    "teacher_discrepancy": [
+     {
+      "solver": "stlsq",
+      "selected": [
+       "WT:log",
+       "WT:saturating(0.1)",
+       "AGE:linear",
+       "AGE:saturating(0.05)"
+      ],
+      "rule_met": true,
+      "selected_class_support_frequency": 0.8,
+      "class_support_jaccard_median": 1.0,
+      "supports": [
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear",
+         "AGE:saturating(0.05)"
+        ],
+        "classes": [
+         0,
+         5,
+         8,
+         10
+        ],
+        "frequency": 0.8
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear"
+        ],
+        "classes": [
+         0,
+         5,
+         8
+        ],
+        "frequency": 0.2
+       }
+      ]
+     },
+     {
+      "solver": "lasso",
+      "selected": [
+       "WT:log",
+       "WT:saturating(0.1)",
+       "AGE:linear",
+       "AGE:log_saturating(0.09)"
+      ],
+      "rule_met": true,
+      "selected_class_support_frequency": 0.8666666666666667,
+      "class_support_jaccard_median": 1.0,
+      "supports": [
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear",
+         "AGE:log_saturating(0.09)"
+        ],
+        "classes": [
+         0,
+         5,
+         8,
+         12
+        ],
+        "frequency": 0.8666666666666667
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear"
+        ],
+        "classes": [
+         0,
+         5,
+         8
+        ],
+        "frequency": 0.1
+       },
+       {
+        "terms": [
+         "WT:saturating(0.1)",
+         "AGE:linear",
+         "AGE:log_saturating(0.03)"
+        ],
+        "classes": [
+         5,
+         8,
+         12
+        ],
+        "frequency": 0.03333333333333333
+       }
+      ]
+     }
+    ],
+    "one_se": [
+     {
+      "solver": "stlsq",
+      "selected": [
+       "WT:log",
+       "WT:power(2)",
+       "WT:sqrt",
        "WT:saturating(0.1)",
        "WT:saturating(1)",
        "AGE:log",
        "AGE:linear",
-       "AGE:saturating(0.05)"
+       "AGE:sqrt",
+       "AGE:saturating(0.05)",
+       "AGE:saturating(1)",
+       "AGE:log_saturating(0.03)",
+       "AGE:log_saturating(0.09)"
       ],
-      "classes": [
-       0,
-       1,
-       5,
-       7,
-       8,
-       10
-      ],
-      "frequency": 0.16666666666666666
+      "rule_met": true,
+      "selected_class_support_frequency": 0.43333333333333335,
+      "class_support_jaccard_median": 0.9,
+      "supports": [
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear",
+         "AGE:saturating(0.05)"
+        ],
+        "classes": [
+         0,
+         5,
+         8,
+         10
+        ],
+        "frequency": 0.2
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "WT:saturating(1)",
+         "AGE:log",
+         "AGE:linear",
+         "AGE:saturating(0.05)",
+         "AGE:log_saturating(0.09)"
+        ],
+        "classes": [
+         0,
+         1,
+         5,
+         7,
+         8,
+         10,
+         12
+        ],
+        "frequency": 0.2
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:power(2)",
+         "WT:sqrt",
+         "WT:saturating(0.1)",
+         "WT:saturating(1)",
+         "AGE:log",
+         "AGE:linear",
+         "AGE:sqrt",
+         "AGE:saturating(0.05)",
+         "AGE:saturating(1)",
+         "AGE:log_saturating(0.03)",
+         "AGE:log_saturating(0.09)"
+        ],
+        "classes": [
+         0,
+         1,
+         2,
+         5,
+         7,
+         8,
+         9,
+         10,
+         12
+        ],
+        "frequency": 0.16666666666666666
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:linear",
+         "WT:power(2)",
+         "WT:sqrt",
+         "WT:saturating(0.1)",
+         "WT:saturating(1)",
+         "AGE:log",
+         "AGE:linear",
+         "AGE:sqrt",
+         "AGE:saturating(0.05)",
+         "AGE:saturating(1)",
+         "AGE:log_saturating(0.03)",
+         "AGE:log_saturating(0.09)"
+        ],
+        "classes": [
+         0,
+         1,
+         2,
+         5,
+         7,
+         8,
+         9,
+         10,
+         12
+        ],
+        "frequency": 0.1
+       }
+      ]
      },
      {
-      "terms": [
+      "solver": "lasso",
+      "selected": [
        "WT:log",
+       "WT:power(2)",
        "WT:saturating(0.1)",
        "AGE:log",
-       "AGE:linear"
+       "AGE:linear",
+       "AGE:saturating(0.05)"
       ],
-      "classes": [
-       0,
-       5,
-       7,
-       8
-      ],
-      "frequency": 0.13333333333333333
+      "rule_met": true,
+      "selected_class_support_frequency": 0.1,
+      "class_support_jaccard_median": 0.625,
+      "supports": [
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear",
+         "AGE:saturating(0.05)",
+         "AGE:log_saturating(0.09)"
+        ],
+        "classes": [
+         0,
+         5,
+         8,
+         10,
+         12
+        ],
+        "frequency": 0.2
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "WT:saturating(1)",
+         "AGE:log",
+         "AGE:linear",
+         "AGE:saturating(0.05)",
+         "AGE:log_saturating(0.09)"
+        ],
+        "classes": [
+         0,
+         1,
+         5,
+         7,
+         8,
+         10,
+         12
+        ],
+        "frequency": 0.13333333333333333
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear",
+         "AGE:log_saturating(0.09)"
+        ],
+        "classes": [
+         0,
+         5,
+         8,
+         12
+        ],
+        "frequency": 0.1
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:power(2)",
+         "WT:saturating(0.1)",
+         "AGE:log",
+         "AGE:linear",
+         "AGE:saturating(0.05)"
+        ],
+        "classes": [
+         0,
+         2,
+         5,
+         7,
+         8,
+         10
+        ],
+        "frequency": 0.1
+       }
+      ]
      }
     ]
    },
-   {
-    "solver": "lasso",
-    "selected": [
-     "WT:log",
-     "WT:saturating(0.1)",
-     "AGE:log",
-     "AGE:linear",
-     "AGE:saturating(0.05)"
-    ],
-    "rule_met": true,
-    "selected_class_support_frequency": 0.06666666666666667,
-    "class_support_jaccard_median": 0.8,
-    "supports": [
-     {
-      "terms": [
-       "WT:log",
-       "WT:saturating(0.1)",
-       "AGE:linear",
-       "AGE:saturating(0.05)"
-      ],
-      "classes": [
-       0,
-       5,
-       8,
-       10
-      ],
-      "frequency": 0.26666666666666666
-     },
-     {
-      "terms": [
-       "WT:log",
-       "WT:power(2)",
-       "WT:saturating(0.1)",
-       "AGE:log",
-       "AGE:linear",
-       "AGE:saturating(0.05)"
-      ],
-      "classes": [
-       0,
-       2,
-       5,
-       7,
-       8,
-       10
-      ],
-      "frequency": 0.16666666666666666
-     },
-     {
-      "terms": [
-       "WT:log",
-       "WT:saturating(0.1)",
-       "AGE:linear"
-      ],
-      "classes": [
-       0,
-       5,
-       8
-      ],
-      "frequency": 0.06666666666666667
-     },
-     {
-      "terms": [
-       "WT:log",
-       "WT:power(2)",
-       "AGE:log",
-       "AGE:linear",
-       "AGE:saturating(0.05)"
-      ],
-      "classes": [
-       0,
-       2,
-       7,
-       8,
-       10
-      ],
-      "frequency": 0.06666666666666667
-     }
-    ]
-   }
-  ]
- },
- "proposal_expressions": [
-  {
-   "index": 0,
-   "terms": [
-    "WT:log",
-    "WT:saturating(0.1)",
-    "AGE:linear"
-   ],
-   "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * ((AGE - 35.0) / 20.0))",
-   "error_vs_teacher": 0.087565038373657
+   "proposal_expressions": [
+    {
+     "index": 0,
+     "terms": [
+      "WT:log",
+      "WT:saturating(0.1)",
+      "AGE:linear",
+      "AGE:log_saturating(0.09)"
+     ],
+     "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * ((AGE - 35.0) / 20.0) + XI_4 * log((AGE / 35.0) * 1.09 / (0.09 + AGE / 35.0)))",
+     "error_vs_teacher": 0.08448486402598021
+    },
+    {
+     "index": 1,
+     "terms": [
+      "WT:log",
+      "WT:saturating(0.1)",
+      "AGE:linear",
+      "AGE:saturating(0.05)"
+     ],
+     "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * ((AGE - 35.0) / 20.0) + XI_4 * (AGE / 35.0 / (0.05 + AGE / 35.0) - 0.9523809523809523))",
+     "error_vs_teacher": 0.07844263630067441
+    },
+    {
+     "index": 2,
+     "terms": [
+      "WT:log",
+      "WT:saturating(0.1)",
+      "AGE:linear"
+     ],
+     "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * ((AGE - 35.0) / 20.0))",
+     "error_vs_teacher": 0.087565038373657
+    }
+   ]
   },
-  {
-   "index": 1,
-   "terms": [
+  "maturation_estimated": {
+   "library": "maturation",
+   "shape": "estimated",
+   "library_terms": [
     "WT:log",
+    "WT:linear",
+    "WT:power",
+    "WT:sqrt",
+    "WT:exp",
     "WT:saturating(0.1)",
+    "WT:saturating(1.0)",
     "AGE:log",
     "AGE:linear",
-    "AGE:saturating(0.05)"
+    "AGE:sqrt",
+    "AGE:saturating(0.05)",
+    "AGE:saturating(1.0)",
+    "AGE:log_saturating(0.007)",
+    "AGE:log_saturating(0.03)",
+    "AGE:log_saturating(0.09)"
    ],
-   "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * log(AGE / 35.0) + XI_4 * ((AGE - 35.0) / 20.0) + XI_5 * (AGE / 35.0 / (0.05 + AGE / 35.0) - 0.9523809523809523))",
-   "error_vs_teacher": 0.06960955713166624
-  },
-  {
-   "index": 2,
-   "terms": [
-    "WT:log",
-    "WT:saturating(0.1)",
-    "AGE:log",
-    "AGE:linear"
-   ],
-   "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * log(AGE / 35.0) + XI_4 * ((AGE - 35.0) / 20.0))",
-   "error_vs_teacher": 0.0737948881092036
+   "proposals": {
+    "teacher_discrepancy": [
+     {
+      "solver": "stlsq",
+      "selected": [
+       "WT:log",
+       "WT:saturating(0.1)",
+       "AGE:linear",
+       "AGE:saturating(0.05)"
+      ],
+      "rule_met": true,
+      "selected_class_support_frequency": 0.8,
+      "class_support_jaccard_median": 1.0,
+      "supports": [
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear",
+         "AGE:saturating(0.05)"
+        ],
+        "classes": [
+         0,
+         5,
+         8,
+         10
+        ],
+        "frequency": 0.8
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear"
+        ],
+        "classes": [
+         0,
+         5,
+         8
+        ],
+        "frequency": 0.2
+       }
+      ]
+     },
+     {
+      "solver": "lasso",
+      "selected": [
+       "WT:log",
+       "WT:saturating(0.1)",
+       "AGE:linear",
+       "AGE:log_saturating(0.09)"
+      ],
+      "rule_met": true,
+      "selected_class_support_frequency": 0.8666666666666667,
+      "class_support_jaccard_median": 1.0,
+      "supports": [
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear",
+         "AGE:log_saturating(0.09)"
+        ],
+        "classes": [
+         0,
+         5,
+         8,
+         12
+        ],
+        "frequency": 0.8666666666666667
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear"
+        ],
+        "classes": [
+         0,
+         5,
+         8
+        ],
+        "frequency": 0.1
+       },
+       {
+        "terms": [
+         "WT:saturating(0.1)",
+         "AGE:linear",
+         "AGE:log_saturating(0.03)"
+        ],
+        "classes": [
+         5,
+         8,
+         12
+        ],
+        "frequency": 0.03333333333333333
+       }
+      ]
+     }
+    ],
+    "one_se": [
+     {
+      "solver": "stlsq",
+      "selected": [
+       "WT:log",
+       "WT:power(2)",
+       "WT:sqrt",
+       "WT:saturating(0.1)",
+       "WT:saturating(1)",
+       "AGE:log",
+       "AGE:linear",
+       "AGE:sqrt",
+       "AGE:saturating(0.05)",
+       "AGE:saturating(1)",
+       "AGE:log_saturating(0.03)",
+       "AGE:log_saturating(0.09)"
+      ],
+      "rule_met": true,
+      "selected_class_support_frequency": 0.43333333333333335,
+      "class_support_jaccard_median": 0.9,
+      "supports": [
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear",
+         "AGE:saturating(0.05)"
+        ],
+        "classes": [
+         0,
+         5,
+         8,
+         10
+        ],
+        "frequency": 0.2
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "WT:saturating(1)",
+         "AGE:log",
+         "AGE:linear",
+         "AGE:saturating(0.05)",
+         "AGE:log_saturating(0.09)"
+        ],
+        "classes": [
+         0,
+         1,
+         5,
+         7,
+         8,
+         10,
+         12
+        ],
+        "frequency": 0.2
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:power(2)",
+         "WT:sqrt",
+         "WT:saturating(0.1)",
+         "WT:saturating(1)",
+         "AGE:log",
+         "AGE:linear",
+         "AGE:sqrt",
+         "AGE:saturating(0.05)",
+         "AGE:saturating(1)",
+         "AGE:log_saturating(0.03)",
+         "AGE:log_saturating(0.09)"
+        ],
+        "classes": [
+         0,
+         1,
+         2,
+         5,
+         7,
+         8,
+         9,
+         10,
+         12
+        ],
+        "frequency": 0.16666666666666666
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:linear",
+         "WT:power(2)",
+         "WT:sqrt",
+         "WT:saturating(0.1)",
+         "WT:saturating(1)",
+         "AGE:log",
+         "AGE:linear",
+         "AGE:sqrt",
+         "AGE:saturating(0.05)",
+         "AGE:saturating(1)",
+         "AGE:log_saturating(0.03)",
+         "AGE:log_saturating(0.09)"
+        ],
+        "classes": [
+         0,
+         1,
+         2,
+         5,
+         7,
+         8,
+         9,
+         10,
+         12
+        ],
+        "frequency": 0.1
+       }
+      ]
+     },
+     {
+      "solver": "lasso",
+      "selected": [
+       "WT:log",
+       "WT:power(2)",
+       "WT:saturating(0.1)",
+       "AGE:log",
+       "AGE:linear",
+       "AGE:saturating(0.05)"
+      ],
+      "rule_met": true,
+      "selected_class_support_frequency": 0.1,
+      "class_support_jaccard_median": 0.625,
+      "supports": [
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear",
+         "AGE:saturating(0.05)",
+         "AGE:log_saturating(0.09)"
+        ],
+        "classes": [
+         0,
+         5,
+         8,
+         10,
+         12
+        ],
+        "frequency": 0.2
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "WT:saturating(1)",
+         "AGE:log",
+         "AGE:linear",
+         "AGE:saturating(0.05)",
+         "AGE:log_saturating(0.09)"
+        ],
+        "classes": [
+         0,
+         1,
+         5,
+         7,
+         8,
+         10,
+         12
+        ],
+        "frequency": 0.13333333333333333
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:saturating(0.1)",
+         "AGE:linear",
+         "AGE:log_saturating(0.09)"
+        ],
+        "classes": [
+         0,
+         5,
+         8,
+         12
+        ],
+        "frequency": 0.1
+       },
+       {
+        "terms": [
+         "WT:log",
+         "WT:power(2)",
+         "WT:saturating(0.1)",
+         "AGE:log",
+         "AGE:linear",
+         "AGE:saturating(0.05)"
+        ],
+        "classes": [
+         0,
+         2,
+         5,
+         7,
+         8,
+         10
+        ],
+        "frequency": 0.1
+       }
+      ]
+     }
+    ]
+   },
+   "proposal_expressions": [
+    {
+     "index": 0,
+     "terms": [
+      "WT:log",
+      "WT:saturating(0.1)",
+      "AGE:linear",
+      "AGE:log_saturating(0.09)"
+     ],
+     "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * ((AGE - 35.0) / 20.0) + XI_4 * log((AGE / 35.0) * 1.09 / (0.09 + AGE / 35.0)))",
+     "error_vs_teacher": 0.08448486402598021
+    },
+    {
+     "index": 1,
+     "terms": [
+      "WT:log",
+      "WT:saturating(0.1)",
+      "AGE:linear",
+      "AGE:saturating(0.05)"
+     ],
+     "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * ((AGE - 35.0) / 20.0) + XI_4 * (AGE / 35.0 / (0.05 + AGE / 35.0) - 0.9523809523809523))",
+     "error_vs_teacher": 0.07844263630067441
+    },
+    {
+     "index": 2,
+     "terms": [
+      "WT:log",
+      "WT:saturating(0.1)",
+      "AGE:linear"
+     ],
+     "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * ((AGE - 35.0) / 20.0))",
+     "error_vs_teacher": 0.087565038373657
+    }
+   ]
   }
- ],
+ },
  "entries": [
   {
-   "name": "proposal_0",
+   "name": "standard.proposal_0",
    "kind": "proposal",
+   "arm": "standard",
    "terms": [
     "WT:log",
     "WT:saturating(0.1)",
@@ -441,6 +1262,13 @@
    "objective": 14248.906714824176,
    "held_out_score": 13.874956382677095,
    "held_out_unavailable": null,
+   "held_out_by_age_band": {
+    "under 2 y": 8.649878227542391,
+    "2 to 11 y": 15.437085037880362,
+    "12 to 17 y": 17.54395780552371,
+    "18 to 64 y": 14.814907916611682,
+    "65 y and over": 10.811746172571196
+   },
    "uncertainty_qualified": true,
    "parameters": {
     "CL": 1.849398963111059,
@@ -450,8 +1278,9 @@
    }
   },
   {
-   "name": "proposal_1",
+   "name": "standard.proposal_1",
    "kind": "proposal",
+   "arm": "standard",
    "terms": [
     "WT:log",
     "WT:saturating(0.1)",
@@ -465,6 +1294,13 @@
    "objective": 14207.421514909844,
    "held_out_score": 13.83007131543448,
    "held_out_unavailable": null,
+   "held_out_by_age_band": {
+    "under 2 y": 8.008436999591817,
+    "2 to 11 y": 15.39114463097911,
+    "12 to 17 y": 17.510815284026204,
+    "18 to 64 y": 14.817463820179446,
+    "65 y and over": 10.812787552368421
+   },
    "uncertainty_qualified": true,
    "parameters": {
     "CL": 1.8544566034468644,
@@ -476,8 +1312,9 @@
    }
   },
   {
-   "name": "proposal_2",
+   "name": "standard.proposal_2",
    "kind": "proposal",
+   "arm": "standard",
    "terms": [
     "WT:log",
     "WT:saturating(0.1)",
@@ -490,6 +1327,13 @@
    "objective": 14237.090195372732,
    "held_out_score": 13.864948155755025,
    "held_out_unavailable": null,
+   "held_out_by_age_band": {
+    "under 2 y": 8.507376781183789,
+    "2 to 11 y": 15.413578205693476,
+    "12 to 17 y": 17.528093266794983,
+    "18 to 64 y": 14.81638821769545,
+    "65 y and over": 10.81814504971868
+   },
    "uncertainty_qualified": true,
    "parameters": {
     "CL": 1.872153206267878,
@@ -502,6 +1346,7 @@
   {
    "name": "teacher",
    "kind": "teacher",
+   "arm": null,
    "terms": null,
    "expression": null,
    "status": "converged",
@@ -509,6 +1354,13 @@
    "objective": 14238.112875365297,
    "held_out_score": 13.86889036775939,
    "held_out_unavailable": null,
+   "held_out_by_age_band": {
+    "under 2 y": 8.615911568591779,
+    "2 to 11 y": 15.410736762201102,
+    "12 to 17 y": 17.522857040126528,
+    "18 to 64 y": 14.81511732773305,
+    "65 y and over": 10.807375099612283
+   },
    "uncertainty_qualified": true,
    "parameters": {
     "CL": 1.8890414313673167
@@ -517,6 +1369,7 @@
   {
    "name": "null",
    "kind": "null",
+   "arm": null,
    "terms": null,
    "expression": null,
    "status": "converged",
@@ -524,6 +1377,13 @@
    "objective": 15094.569165451967,
    "held_out_score": 14.807851768302898,
    "held_out_unavailable": null,
+   "held_out_by_age_band": {
+    "under 2 y": 15.647141684496505,
+    "2 to 11 y": 16.422491772393254,
+    "12 to 17 y": 18.017484944335592,
+    "18 to 64 y": 15.27340593061931,
+    "65 y and over": 11.250274653350141
+   },
    "uncertainty_qualified": true,
    "parameters": {
     "CL": 1.3440077337793404
@@ -532,6 +1392,7 @@
   {
    "name": "allometric",
    "kind": "form",
+   "arm": null,
    "terms": null,
    "expression": "(covariate(WT) / 70) ^ B_WT",
    "status": "converged",
@@ -539,6 +1400,13 @@
    "objective": 14345.705837633395,
    "held_out_score": 13.97317850297743,
    "held_out_unavailable": null,
+   "held_out_by_age_band": {
+    "under 2 y": 9.250407133190961,
+    "2 to 11 y": 15.591086881830812,
+    "12 to 17 y": 17.72828406010884,
+    "18 to 64 y": 14.863261475365457,
+    "65 y and over": 10.863242311802782
+   },
    "uncertainty_qualified": true,
    "parameters": {
     "CL": 1.7021267126482136,
@@ -546,8 +1414,34 @@
    }
   },
   {
+   "name": "allometric_maturation",
+   "kind": "form",
+   "arm": null,
+   "terms": null,
+   "expression": "(covariate(WT) / 70) ^ B_WT * (covariate(AGE) / 35) * (K_MAT + 1) / (K_MAT + covariate(AGE) / 35)",
+   "status": "converged",
+   "failure": null,
+   "objective": 14250.08862515009,
+   "held_out_score": 13.854237427655862,
+   "held_out_unavailable": null,
+   "held_out_by_age_band": {
+    "under 2 y": 7.861394501925273,
+    "2 to 11 y": 15.424875967669136,
+    "12 to 17 y": 17.648372720204943,
+    "18 to 64 y": 14.852682115452797,
+    "65 y and over": 10.842999113177715
+   },
+   "uncertainty_qualified": true,
+   "parameters": {
+    "CL": 1.6936488054633025,
+    "B_WT": 0.7288170099197919,
+    "K_MAT": 0.0014966699408054435
+   }
+  },
+  {
    "name": "paper_eq10_form",
    "kind": "form",
+   "arm": null,
    "terms": null,
    "expression": "(A1 * (covariate(WT) / 160) + 1) * abs(C1 * (covariate(AGE) / 88) + C2 * (covariate(WT) / 160) + C3 * (covariate(WT) / 160) * (covariate(WT) / 160) + C4 * (covariate(AGE) / 88) * (covariate(WT) / 160) + 1) / 138.10440539723064",
    "status": "converged",
@@ -555,6 +1449,13 @@
    "objective": 14253.3937008081,
    "held_out_score": 13.872883619443856,
    "held_out_unavailable": null,
+   "held_out_by_age_band": {
+    "under 2 y": 8.75065925334971,
+    "2 to 11 y": 15.388890795168413,
+    "12 to 17 y": 17.519788704249628,
+    "18 to 64 y": 14.811858634320718,
+    "65 y and over": 10.807378192192758
+   },
    "uncertainty_qualified": false,
    "parameters": {
     "CL": 1.957156186788026,
@@ -564,8 +1465,201 @@
     "C3": 111.61788868041903,
     "C4": 287.4935301391785
    }
+  },
+  {
+   "name": "maturation.proposal_0",
+   "kind": "proposal",
+   "arm": "maturation",
+   "terms": [
+    "WT:log",
+    "WT:saturating(0.1)",
+    "AGE:linear",
+    "AGE:log_saturating(0.09)"
+   ],
+   "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * ((AGE - 35.0) / 20.0) + XI_4 * log((AGE / 35.0) * 1.09 / (0.09 + AGE / 35.0)))",
+   "status": "converged",
+   "failure": null,
+   "objective": 14231.985056719182,
+   "held_out_score": 13.86455709828786,
+   "held_out_unavailable": null,
+   "held_out_by_age_band": {
+    "under 2 y": 8.39957842602602,
+    "2 to 11 y": 15.43909684612892,
+    "12 to 17 y": 17.521929913595386,
+    "18 to 64 y": 14.820987577796817,
+    "65 y and over": 10.822672618482029
+   },
+   "uncertainty_qualified": true,
+   "parameters": {
+    "CL": 1.808287656792225,
+    "XI_1": 0.7367503433017194,
+    "XI_2": 0.06553780241289753,
+    "XI_3": -0.11955514130778618,
+    "XI_4": 0.29986817423810225
+   }
+  },
+  {
+   "name": "maturation.proposal_1",
+   "kind": "proposal",
+   "arm": "maturation",
+   "terms": [
+    "WT:log",
+    "WT:saturating(0.1)",
+    "AGE:linear",
+    "AGE:saturating(0.05)"
+   ],
+   "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * ((AGE - 35.0) / 20.0) + XI_4 * (AGE / 35.0 / (0.05 + AGE / 35.0) - 0.9523809523809523))",
+   "status": "converged",
+   "failure": null,
+   "objective": 14233.940716369436,
+   "held_out_score": 13.866599985878695,
+   "held_out_unavailable": null,
+   "held_out_by_age_band": {
+    "under 2 y": 8.475527164880337,
+    "2 to 11 y": 15.463954285435806,
+    "12 to 17 y": 17.540451586344197,
+    "18 to 64 y": 14.815636626033125,
+    "65 y and over": 10.80764938862997
+   },
+   "uncertainty_qualified": true,
+   "parameters": {
+    "CL": 1.8289215639999543,
+    "XI_1": -0.041370590552107483,
+    "XI_2": 8.861820456320544,
+    "XI_3": -0.08133111454522422,
+    "XI_4": -1.7826834496492752
+   }
+  },
+  {
+   "name": "maturation.proposal_2",
+   "kind": "proposal",
+   "arm": "maturation",
+   "terms": [
+    "WT:log",
+    "WT:saturating(0.1)",
+    "AGE:linear"
+   ],
+   "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (0.1 + WT / 70.0) - 0.9090909090909091) + XI_3 * ((AGE - 35.0) / 20.0))",
+   "status": "converged",
+   "failure": null,
+   "objective": 14248.906714824176,
+   "held_out_score": 13.874956382677095,
+   "held_out_unavailable": null,
+   "held_out_by_age_band": {
+    "under 2 y": 8.649878227542391,
+    "2 to 11 y": 15.437085037880362,
+    "12 to 17 y": 17.54395780552371,
+    "18 to 64 y": 14.814907916611682,
+    "65 y and over": 10.811746172571196
+   },
+   "uncertainty_qualified": true,
+   "parameters": {
+    "CL": 1.849398963111059,
+    "XI_1": 0.2829024181349654,
+    "XI_2": 4.518650504432235,
+    "XI_3": -0.12402021222840003
+   }
+  },
+  {
+   "name": "maturation_estimated.proposal_0",
+   "kind": "proposal",
+   "arm": "maturation_estimated",
+   "terms": [
+    "WT:log",
+    "WT:saturating(0.1)",
+    "AGE:linear",
+    "AGE:log_saturating(0.09)"
+   ],
+   "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (XI_K1 + WT / 70.0) - 1.0 / (XI_K1 + 1.0)) + XI_3 * ((AGE - 35.0) / 20.0) + XI_4 * log((AGE / 35.0) * (XI_K2 + 1.0) / (XI_K2 + AGE / 35.0)))",
+   "status": "converged",
+   "failure": null,
+   "objective": 14213.895392502509,
+   "held_out_score": 13.875255273348783,
+   "held_out_unavailable": null,
+   "held_out_by_age_band": {
+    "under 2 y": 8.619113358721263,
+    "2 to 11 y": 15.41478036325097,
+    "12 to 17 y": 17.518882172418813,
+    "18 to 64 y": 14.821465357532782,
+    "65 y and over": 10.817604711957987
+   },
+   "uncertainty_qualified": true,
+   "parameters": {
+    "CL": 1.799733142772718,
+    "XI_1": 0.6476942760313911,
+    "XI_2": 2.017697998177334,
+    "XI_3": -0.10489118315158057,
+    "XI_4": 1.234452401706287,
+    "XI_K1": 0.05824243541812731,
+    "XI_K2": 0.0003917657676141513
+   }
+  },
+  {
+   "name": "maturation_estimated.proposal_1",
+   "kind": "proposal",
+   "arm": "maturation_estimated",
+   "terms": [
+    "WT:log",
+    "WT:saturating(0.1)",
+    "AGE:linear",
+    "AGE:saturating(0.05)"
+   ],
+   "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (XI_K1 + WT / 70.0) - 1.0 / (XI_K1 + 1.0)) + XI_3 * ((AGE - 35.0) / 20.0) + XI_4 * (AGE / 35.0 / (XI_K2 + AGE / 35.0) - 1.0 / (XI_K2 + 1.0)))",
+   "status": "converged",
+   "failure": null,
+   "objective": 14235.532062215625,
+   "held_out_score": 13.91471142129825,
+   "held_out_unavailable": null,
+   "held_out_by_age_band": {
+    "under 2 y": 9.212663566002409,
+    "2 to 11 y": 15.428800090029625,
+    "12 to 17 y": 17.53842397003519,
+    "18 to 64 y": 14.822134432653371,
+    "65 y and over": 10.812820267700367
+   },
+   "uncertainty_qualified": true,
+   "parameters": {
+    "CL": 1.8586227940819553,
+    "XI_1": 0.49245765576045863,
+    "XI_2": 4.586757286465622,
+    "XI_3": -0.23744381161666353,
+    "XI_4": 1.0677940139149056,
+    "XI_K1": 0.032057918871752654,
+    "XI_K2": 1.30525388167095
+   }
+  },
+  {
+   "name": "maturation_estimated.proposal_2",
+   "kind": "proposal",
+   "arm": "maturation_estimated",
+   "terms": [
+    "WT:log",
+    "WT:saturating(0.1)",
+    "AGE:linear"
+   ],
+   "expression": "exp(XI_1 * log(WT / 70.0) + XI_2 * (WT / 70.0 / (XI_K1 + WT / 70.0) - 1.0 / (XI_K1 + 1.0)) + XI_3 * ((AGE - 35.0) / 20.0))",
+   "status": "converged",
+   "failure": null,
+   "objective": 14237.998888389055,
+   "held_out_score": 13.917126320388748,
+   "held_out_unavailable": null,
+   "held_out_by_age_band": {
+    "under 2 y": 9.285339963536218,
+    "2 to 11 y": 15.434826057718423,
+    "12 to 17 y": 17.53363290052875,
+    "18 to 64 y": 14.81744893464537,
+    "65 y and over": 10.813883432953798
+   },
+   "uncertainty_qualified": true,
+   "parameters": {
+    "CL": 1.8105418428131377,
+    "XI_1": 0.5542105852642945,
+    "XI_2": 4.227566918375242,
+    "XI_3": -0.10798161039113556,
+    "XI_K1": 0.039237628219323084
+   }
   }
  ],
- "head": "d3ac51c068e0696f1e3f27eed4840580f467003b",
+ "head": "6c8275bb74439b2658665fb2d3e6cfe9aeacf616",
  "working_tree_dirty": false
 }

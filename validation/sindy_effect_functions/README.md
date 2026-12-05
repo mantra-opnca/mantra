@@ -147,9 +147,9 @@ Held-out score of the refitted proposal against the true form, the best conventi
 
 Bioavailability against the pre-dose concentration: truth, teacher samples and the refitted proposal.
 
-![Propofol clearance against weight and against age, each relative to its own value at 70 kg and 35 years: the spline teacher at its design points, and the refitted proposal, allometric power and Eq. 10 form.](assets/propofol.png)
+![Propofol clearance relative to its own value at 70 kg and 35 years: along weight and along age with the other input at its reference, and at each age band's median weight and age, for the spline teacher at its design points and four refitted forms.](assets/propofol.png)
 
-Propofol clearance against weight and against age, each relative to its own value at 70 kg and 35 years: the spline teacher at its design points, and the refitted proposal, allometric power and Eq. 10 form.
+Propofol clearance relative to its own value at 70 kg and 35 years: along weight and along age with the other input at its reference, and at each age band's median weight and age, for the spline teacher at its design points and four refitted forms.
 <!-- figures:end -->
 
 ## 1. The engine on analytic functions
@@ -403,13 +403,13 @@ The data of Eleveld et al. as redistributed by Wahlquist et al., fetched at a pi
 digest and never committed. A three-compartment model with fixed allometric sizes on the volumes
 (exponent 1) and inter-compartmental clearances (0.75) and a random effect on clearance alone
 (with a second on the central volume, two subjects' Laplace terms went nearly singular and no fit
-reached a stationary point); the one learned slot is clearance, its teacher a restricted cubic spline of weight and of age. The proposal is refitted beside the null,
-an allometric power, and the product of the paper's Eq. 10 expressions for `k10` and `V1` with
-its coefficients re-estimated. This is one slot with random effects, where the paper learns six
+reached a stationary point); the one learned slot is clearance, its teacher a restricted cubic spline of weight and of age. Each proposal is refitted beside the null,
+an allometric power, that power times a maturation in age, and the product of the paper's Eq. 10
+expressions for `k10` and `V1` with its coefficients re-estimated. This is one slot with random effects, where the paper learns six
 parameter maps with none: a comparison of functional form on clearance, not a reproduction.
 
 <!-- propofol:start -->
-Run at `d3ac51c0`.
+Run at `6c8275bb`.
 
 | Quantity | Value |
 |:---|---:|
@@ -418,31 +418,90 @@ Run at `d3ac51c0`.
 | Observations / doses | 15433 / 39344 |
 | Weight range (kg); age range (y) | [0.68, 160.0]; [0.0027, 88.0] |
 | Status | completed |
-| Fits planned / failed / not converged | 28 / 0 / 0 |
+| Fits planned / failed / not converged | 56 / 0 / 3 |
 | Teacher (spline on weight and age) converged | yes |
 
-| Entry | Terms | Status | Objective | Held-out score | Folds unavailable | Uncertainty qualified |
-|:---|---:|---:|---:|---:|---:|---:|
-| proposal_0 | WT:log, WT:saturating(0.1), AGE:linear | converged | 14248.906715 | 13.8750 | none | yes |
-| proposal_1 | WT:log, WT:saturating(0.1), AGE:log, AGE:linear, AGE:saturating(0.05) | converged | 14207.421515 | 13.8301 | none | yes |
-| proposal_2 | WT:log, WT:saturating(0.1), AGE:log, AGE:linear | converged | 14237.090195 | 13.8649 | none | yes |
-| teacher |  | converged | 14238.112875 | 13.8689 | none | yes |
-| null |  | converged | 15094.569165 | 14.8079 | none | yes |
-| allometric |  | converged | 14345.705838 | 13.9732 | none | yes |
-| paper_eq10_form |  | converged | 14253.393701 | 13.8729 | none | no |
+Subjects by age band:
+
+| Age band | Subjects | Median age (y) | Median weight (kg) |
+|:---|---:|---:|---:|
+| under 2 y | 66 | 0.33 | 6.4 |
+| 2 to 11 y | 117 | 6.00 | 21.0 |
+| 12 to 17 y | 16 | 14.96 | 53.0 |
+| 18 to 64 y | 664 | 44.00 | 75.0 |
+| 65 y and over | 170 | 70.00 | 75.0 |
+
+The arms. Each proposal is the LASSO path's under the teacher's uncertainty; `shape` is what the refit does with a saturating term's half-value.
+
+| Arm | Age terms offered beyond the standard ones | Shape | Selected (LASSO) | Selected (thresholding) |
+|:---|---:|---:|---:|---:|
+| standard | none | held | WT:log, WT:saturating(0.1), AGE:linear | WT:log, WT:saturating(0.1), AGE:log, AGE:linear, AGE:saturating(0.05) |
+| maturation | log_saturating(0.007), log_saturating(0.03), log_saturating(0.09) | held | WT:log, WT:saturating(0.1), AGE:linear, AGE:log_saturating(0.09) | WT:log, WT:saturating(0.1), AGE:linear, AGE:saturating(0.05) |
+| maturation_estimated | log_saturating(0.007), log_saturating(0.03), log_saturating(0.09) | estimated | WT:log, WT:saturating(0.1), AGE:linear, AGE:log_saturating(0.09) | WT:log, WT:saturating(0.1), AGE:linear, AGE:saturating(0.05) |
+
+Held-out scores are nats per held-out subject, lower better, over all subjects and within each age band.
+
+| Entry | Terms | Status | Objective | Held-out | under 2 y | 2 to 11 y | 12 to 17 y | 18 to 64 y | 65 y and over | Uncertainty qualified |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| standard.proposal_0 | WT:log, WT:saturating(0.1), AGE:linear | converged | 14248.907 | 13.8750 | 8.650 | 15.437 | 17.544 | 14.815 | 10.812 | yes |
+| standard.proposal_1 | WT:log, WT:saturating(0.1), AGE:log, AGE:linear, AGE:saturating(0.05) | converged | 14207.422 | 13.8301 | 8.008 | 15.391 | 17.511 | 14.817 | 10.813 | yes |
+| standard.proposal_2 | WT:log, WT:saturating(0.1), AGE:log, AGE:linear | converged | 14237.090 | 13.8649 | 8.507 | 15.414 | 17.528 | 14.816 | 10.818 | yes |
+| teacher |  | converged | 14238.113 | 13.8689 | 8.616 | 15.411 | 17.523 | 14.815 | 10.807 | yes |
+| null |  | converged | 15094.569 | 14.8079 | 15.647 | 16.422 | 18.017 | 15.273 | 11.250 | yes |
+| allometric |  | converged | 14345.706 | 13.9732 | 9.250 | 15.591 | 17.728 | 14.863 | 10.863 | yes |
+| allometric_maturation |  | converged | 14250.089 | 13.8542 | 7.861 | 15.425 | 17.648 | 14.853 | 10.843 | yes |
+| paper_eq10_form |  | converged | 14253.394 | 13.8729 | 8.751 | 15.389 | 17.520 | 14.812 | 10.807 | no |
+| maturation.proposal_0 | WT:log, WT:saturating(0.1), AGE:linear, AGE:log_saturating(0.09) | converged | 14231.985 | 13.8646 | 8.400 | 15.439 | 17.522 | 14.821 | 10.823 | yes |
+| maturation.proposal_1 | WT:log, WT:saturating(0.1), AGE:linear, AGE:saturating(0.05) | converged | 14233.941 | 13.8666 | 8.476 | 15.464 | 17.540 | 14.816 | 10.808 | yes |
+| maturation.proposal_2 | WT:log, WT:saturating(0.1), AGE:linear | converged | 14248.907 | 13.8750 | 8.650 | 15.437 | 17.544 | 14.815 | 10.812 | yes |
+| maturation_estimated.proposal_0 | WT:log, WT:saturating(0.1), AGE:linear, AGE:log_saturating(0.09) | converged | 14213.895 | 13.8753 | 8.619 | 15.415 | 17.519 | 14.821 | 10.818 | yes |
+| maturation_estimated.proposal_1 | WT:log, WT:saturating(0.1), AGE:linear, AGE:saturating(0.05) | converged | 14235.532 | 13.9147 | 9.213 | 15.429 | 17.538 | 14.822 | 10.813 | yes |
+| maturation_estimated.proposal_2 | WT:log, WT:saturating(0.1), AGE:linear | converged | 14237.999 | 13.9171 | 9.285 | 15.435 | 17.534 | 14.817 | 10.814 | yes |
+
+Estimated half-values (an age term's in units of the 35-year reference, a weight term's of 70 kg):
+
+| Entry | Parameter | Estimate |
+|:---|---:|---:|
+| allometric_maturation | `K_MAT` | 0.0015 |
+| maturation_estimated.proposal_0 | `XI_K1` | 0.0582 |
+| maturation_estimated.proposal_0 | `XI_K2` | 0.0003918 |
+| maturation_estimated.proposal_1 | `XI_K1` | 0.0321 |
+| maturation_estimated.proposal_1 | `XI_K2` | 1.3053 |
+| maturation_estimated.proposal_2 | `XI_K1` | 0.0392 |
 <!-- propofol:end -->
 
-Every fit converged. The three proposals, the spline teacher and the Eq. 10 form are within 0.05
-nats per subject of one another out of sample, and all are about 0.1 better than the allometric
-power and about 0.95 better than no covariate. The five-term proposal has the best held-out score
-and is the one drawn below. The Eq. 10 form's uncertainty report is not qualified.
-
-The figure also shows what the table cannot. In infants the teacher's clearance falls with age
-(its design point at one year), and the proposal, fitted mostly to adults, rises there: the two
-agree where the subjects are and part where few are. A proposal is not valid outside the range
-its rows cover, and here that range is stated in the data, not in the expression.
+Every full fit converged; three fold fits of the estimated-shape arm did not. The search is run
+with three libraries on the same teacher and folds: the standard one, the same with
+`log_saturating` terms in age (a maturation, half-way at about 3 months, 1 year and 3 years of
+postnatal age; the data carry no postmenstrual age), and that library again with each saturating
+half-value estimated by the refit. The comparators add the conventional paediatric form, an
+allometric power times a maturation with its half-way age estimated.
 
 ![Propofol clearance against weight and against age.](assets/propofol.png)
+
+- **Offered a maturation term, the search selects it.** The LASSO path takes
+  `AGE:log_saturating(0.09)` with the weight terms and a linear decline in age. The refitted
+  expression then follows the teacher along weight and along age separately (the first two
+  panels), where the standard library's best proposal gets there by a weight effect that is far
+  too steep and an age effect that rises in infancy, the two cancelling where the children are.
+- **It reads better and does not predict better.** Over all subjects the entries other than the
+  null and the plain allometric power are within 0.09 nats per subject of one another. In the 66
+  subjects under two years, the standard library's five-term proposal (8.01) and the
+  allometric-times-maturation form (7.86) score better than the maturation proposal (8.40), the
+  teacher (8.62) and the Eq. 10 form (8.75). The third panel shows why: at that band's median
+  weight and age the first two put clearance about half again higher than the teacher does, and
+  the held-out data side with them. A proposal distilled from a teacher inherits the teacher's
+  error where the teacher is weakest.
+- **Estimating the half-value did not help and cost most of the run.** With the maturation's
+  half-value free, the refit moves it from 3 years to about 5 days, the overall score is no better
+  (13.875 against 13.865 held), and the arm took about 70 of the run's 89 minutes. The
+  allometric-times-maturation form also puts its half-way age under a month: with weight in the
+  model, postnatal age has little maturation left to describe in these data.
+
+These are differences of a few tenths of a nat per subject in one band of 66 subjects over three
+folds, with no standard error; they order nothing with confidence. What the run does show is that
+the earlier reading of this example, from the slices alone, was wrong: the standard proposal's
+odd shape in infancy is not a predictive failure there.
 
 ## What is not claimed
 

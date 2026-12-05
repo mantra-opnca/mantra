@@ -170,14 +170,30 @@ def stated(layer, reports):
     if path.exists():
         report = json.loads(path.read_text())
         fits = report["fits"]
-        check(report["status"] == "completed" and fits["failed"] == 0 and fits["unconverged"] == 0,
-              "stated: a propofol fit did not converge")
+        check(report["status"] == "completed", "stated: the propofol study did not complete")
         score = {e["name"]: e["held_out_score"] for e in report["entries"]}
         close = [v for k, v in score.items() if k not in ("null", "allometric")]
-        check(max(close) - min(close) < 0.05, "stated: the propofol entries are not within 0.05")
-        check(min(score, key=score.get) == "proposal_1", "stated: the best propofol entry moved")
-        check(0.09 < score["allometric"] - max(close) and 0.9 < score["null"] - max(close) < 1.0,
-              "stated: the propofol comparators' gaps moved")
+        check(max(close) - min(close) < 0.09, "stated: the propofol entries are not within 0.09")
+        lasso = {name: next(s["selected"] for s in arm["proposals"]["teacher_discrepancy"]
+                            if s["solver"] == "lasso") for name, arm in report["arms"].items()}
+        check("AGE:log_saturating(0.09)" in lasso["maturation"]
+              and not any("log_saturating" in t for t in lasso["standard"]),
+              "stated: the maturation term is not what the LASSO path selected")
+        infants = {e["name"]: e["held_out_by_age_band"]["under 2 y"] for e in report["entries"]}
+        check(infants["allometric_maturation"] < infants["standard.proposal_1"]
+              < infants["maturation.proposal_0"] < infants["teacher"] < infants["paper_eq10_form"],
+              "stated: the order of the entries under two years moved")
+        check(next(b["subjects"] for b in report["age_bands"] if b["band"] == "under 2 y") == 66,
+              "stated: the subjects under two years are not 66")
+        estimated = next(e for e in report["entries"] if e["name"] == "maturation_estimated.proposal_0")
+        check(35.0 * 365.25 * estimated["parameters"]["XI_K2"] < 10.0
+              and estimated["held_out_score"] > score["maturation.proposal_0"],
+              "stated: the estimated half-value or its score moved")
+        form = next(e for e in report["entries"] if e["name"] == "allometric_maturation")
+        check(35.0 * 12.0 * form["parameters"]["K_MAT"] < 1.0,
+              "stated: the conventional form's half-way age is not under a month")
+        check(all(e["status"] == "converged" for e in report["entries"]) and fits["failed"] == 0
+              and fits["unconverged"] == 3, "stated: the propofol fits' statuses moved")
         qualified = {e["name"]: e["uncertainty_qualified"] for e in report["entries"]}
         check([k for k, v in qualified.items() if not v] == ["paper_eq10_form"],
               "stated: the propofol uncertainty qualifications moved")

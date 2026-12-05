@@ -440,9 +440,10 @@ def figures_block(mode, layer):
                      "favours the proposal)."),
         ("dosing", "Bioavailability against the pre-dose concentration: truth, teacher samples "
                    "and the refitted proposal."),
-        ("propofol", "Propofol clearance against weight and against age, each relative to its "
-                     "own value at 70 kg and 35 years: the spline teacher at its design points, "
-                     "and the refitted proposal, allometric power and Eq. 10 form."),
+        ("propofol", "Propofol clearance relative to its own value at 70 kg and 35 years: along "
+                     "weight and along age with the other input at its reference, and at each age "
+                     "band's median weight and age, for the spline teacher at its design points "
+                     "and four refitted forms."),
     ]
     lines = []
     for stem, caption in captions:

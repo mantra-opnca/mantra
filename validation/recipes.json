@@ -1793,11 +1793,11 @@
    "seconds": 82.7
   },
   "sindy-effect-propofol": {
-   "head": "d3ac51c068e0696f1e3f27eed4840580f467003b",
+   "head": "6c8275bb74439b2658665fb2d3e6cfe9aeacf616",
    "reports": [
     "validation/sindy_effect_functions/reports/propofol.json"
    ],
-   "seconds": 849.3
+   "seconds": 5333.9
   },
   "sindy-effect-pysindy": {
    "head": "d3ac51c068e0696f1e3f27eed4840580f467003b",
