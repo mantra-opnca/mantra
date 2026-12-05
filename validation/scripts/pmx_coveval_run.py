@@ -36,7 +36,11 @@ Every stage is timed; a failed stage is named and stays in its method's denomina
 `validation/pmx_coveval/reports/NAME.json` (stamped).
 
     python3 validation/scripts/pmx_coveval_run.py . --scenarios NAME [NAME ...] [--scm] [--arms Gs H]
-        [--report NAME] [--reuse-scm REPORT] [--reuse REPORT --run ARM [ARM ...]]
+        [--conventional] [--report NAME] [--reuse-scm REPORT] [--reuse REPORT --run ARM [ARM ...]]
+
+`--conventional` (issue #365) runs COSSAC, SAMBA and covSAMBA on exact fits (`mantra
+search-covariates`) under `LaplaceContinuous` refits; the SAEM arms (`cossac_saem`, ...) run only
+where `--run` names them.
 
 `--reuse-scm REPORT` takes each scenario's direct SCM from an earlier stamped report instead of
 fitting it again (SCM depends on nothing the PostRe arms change), and refuses a scenario whose base
@@ -199,6 +203,53 @@ DRAW_ARMS = [
     ("projpred_cv", "projpred", lambda r: r.update(projpred=projpred_request(
         {"kind": "cv_gaussian", "scales": [0.03, 0.1, 0.3, 1.0]}))),
 ]
+
+
+# The conventional sample-based searches on exact fits (issue #365, `mantra search-covariates`):
+# (name, method, estimator). No bank: every structure the search visits is fitted, by a
+# `LaplaceContinuous` refit or, under `_saem`, by the SAEM stage scored by importance sampling at
+# both stages' default rules. `--conventional` runs the Laplace arms alone (owner, 2026-12-05): one
+# default-schedule SAEM fit of a phase-1 scenario's base model (83 subjects) took 176 s on twelve
+# cores, where COSSAC fitted 19 structures in 41 s under Laplace refits. A `_saem` arm runs only
+# where `--run` names it.
+CONVENTIONAL = [(method + suffix, method, backend)
+                for suffix, backend in [("", "laplace"), ("_saem", "saem_importance")]
+                for method in ("cossac", "samba", "covsamba")]
+
+
+def conventional_methods(root, work, model, events, fit, strm, headers, row, only=None):
+    """COSSAC, SAMBA and covSAMBA on exact fits; returns a report's dictionary, or None."""
+    dictionary = None
+    for name, method, backend in CONVENTIONAL:
+        if name not in only if only is not None else backend != "laplace":
+            continue
+        request, out = work / f"{name}.request.json", work / f"{name}.json"
+        write(request, {"schema_version": "mantra.covariate-search-request/v1alpha1",
+                        "candidates": {"groups": groups(strm, headers)},
+                        "backend": {"estimator": backend}, "search": {"method": method, "seed": 365}})
+        try:
+            row["seconds"][name] = mantra(root, ["search-covariates", str(model), str(events), "--fit-result",
+                                                 str(fit), "--request", str(request), "--output", str(out)])
+        except RuntimeError as error:
+            row["failures"][name] = str(error)
+            continue
+        result = read(out)
+        dictionary = dictionary or result["dictionary"]
+        row["methods"][name] = None if result.get("failure") else sorted(result["selected_groups"])
+        if result.get("failure"):
+            row["failures"][name] = result["failure"]
+        selected = result.get("fit") or {}
+        row[f"{name}_fits"] = {"fits": result["fits"], "failed": result["failed_fits"]}
+        row[f"{name}_search"] = {
+            "objective": result["objective"], "stop": result["stop"],
+            "sample_sets": len(result.get("samplers", [])),
+            "replicates": (result.get("samplers") or [{}])[0].get("replicates"),
+            "failed_proposals": sum(s["failed_proposals"] for s in result.get("samplers", [])),
+            "fit_notes": selected.get("notes", []),
+            "value_standard_error": selected.get("value_standard_error"),
+            "steps": [{"iteration": step["iteration"], "phase": step["phase"], "chosen": step.get("chosen"),
+                       "fitted": len(step["candidates"])} for step in result["steps"]]}
+    return dictionary
 
 
 def projpred_request(reference):
@@ -521,7 +572,7 @@ def pair_metrics(selected, truth, universe):
 
 
 def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None, with_draws=False, reused=None,
-             carried=None, run=None):
+             carried=None, run=None, with_conventional=False):
     """`reused`: an earlier row whose SCM is taken. `carried`: an earlier row whose every method is
     taken, with only the draw arms named in `run` run here."""
     built = port.transforms_for(checkout, name)
@@ -561,9 +612,15 @@ def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None, with_
         row["seconds"].pop("total", None)
         row["seconds"]["bind_this_run"], row["seconds"]["base_fit_this_run"] = (
             fresh["seconds"]["bind"], fresh["seconds"]["base_fit"])
-    if built["ledger"]["postre"] == "in_scope" and (with_draws or run):
+    draw_names = {arm for arm, _, _ in DRAW_ARMS}
+    if built["ledger"]["postre"] == "in_scope" and (with_draws or draw_names & set(run or [])):
         dictionary = draw_methods(root, work, model, events, fit, strm, headers, row,
                                   only=run if carried is not None else None)
+    conventional_names = {arm for arm, _, _ in CONVENTIONAL}
+    if built["ledger"]["postre"] == "in_scope" and (with_conventional or conventional_names & set(run or [])):
+        found = conventional_methods(root, work, model, events, fit, strm, headers, row,
+                                     only=run if carried is not None else None)
+        dictionary = dictionary or found
     if built["ledger"]["postre"] == "in_scope" and arms:
         bank = work / "bank.json"
         for arm in arms:
@@ -682,7 +739,8 @@ def scenario(root, checkout, name, with_scm, arms=("Gs",), withdrawn=None, with_
             row["auc_ss_unavailable"] = ("the elimination parameter is not a clearance constant in time: "
                                          "steady-state AUC is dose / CL only under linear elimination")
     if carried is not None:
-        ran = {f"draw_{arm}{suffix}" for arm in run or [] for suffix in ("", "_best")}
+        ran = ({f"draw_{arm}{suffix}" for arm in run or [] for suffix in ("", "_best")}
+               | (conventional_names & set(run or [])))
         row["reused_methods"] = [m for m in row["reused_methods"] if m not in ran]
     row["withdrawn_upstream"] = (withdrawn or {}).get(name, {})
     write(work / "row.json", row)
@@ -701,12 +759,15 @@ def main():
     parser.add_argument("--report")
     parser.add_argument("--reuse-scm", help="a stamped report whose direct SCM rows are reused")
     parser.add_argument("--reuse", help="a stamped report whose every method is carried over")
-    parser.add_argument("--run", nargs="*", default=[], choices=[arm for arm, _, _ in DRAW_ARMS],
-                        help="with --reuse: the draw arms to run")
+    parser.add_argument("--conventional", action="store_true",
+                        help="COSSAC, SAMBA and covSAMBA on exact fits, Laplace refits (issue #365)")
+    parser.add_argument("--run", nargs="*", default=[],
+                        choices=[arm for arm, _, _ in DRAW_ARMS] + [arm for arm, _, _ in CONVENTIONAL],
+                        help="with --reuse: the draw arms and conventional methods to run")
     args = parser.parse_args()
     carry = None
     if args.reuse:
-        if args.scm or args.reuse_scm or args.draws or args.arms:
+        if args.scm or args.reuse_scm or args.draws or args.arms or args.conventional:
             parser.error("--reuse carries every method: give only --run (and `--arms` with no value)")
         source = json.loads((Path(args.root) / args.reuse).read_text())
         carry = {"report": args.reuse, "provenance": {k: source.get(k) for k in ("head", "working_tree_dirty")},
@@ -734,7 +795,8 @@ def main():
         started = time.perf_counter()
         row = scenario(args.root, checkout, name, args.scm, tuple(args.arms), withdrawn, args.draws,
                        reuse["rows"][name] if reuse else None,
-                       carried=carry["rows"][name] if carry else None, run=args.run)
+                       carried=carry["rows"][name] if carry else None, run=args.run,
+                       with_conventional=args.conventional)
         row["seconds"]["total"] = time.perf_counter() - started
         rows.append(row)
         print(json.dumps({k: row[k] for k in ("scenario", "methods", "failures", "seconds")}), flush=True)

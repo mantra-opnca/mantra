@@ -34,6 +34,9 @@ METHODS = {
     "draw_projpred_cv": "draw projpred (CV Gaussian)",
     "draw_projpred_cv_best": "draw projpred (CV Gaussian, best size)",
     "exact_stepwise": "stepwise, every structure refitted",
+    "cossac": "COSSAC, Laplace refits", "samba": "SAMBA, Laplace refits", "covsamba": "covSAMBA, Laplace refits",
+    "cossac_saem": "COSSAC, SAEM + importance sampling", "samba_saem": "SAMBA, SAEM + importance sampling",
+    "covsamba_saem": "covSAMBA, SAEM + importance sampling",
 }
 CLASSES = [("zero", "none"), ("small", "small"), ("large", "large")]
 # The two readings of one model agree to this on complete data (a fit's tolerance apart).
@@ -96,6 +99,22 @@ def main():
         if values:
             cost_rows.append([label, str(len(values)), fmt(statistics.median(values), ".2f"), fmt(max(values), ".2f"),
                               fmt(statistics.median(fits), ".0f") if fits else ""])
+    # Issue #365: what each conventional search ran on, per scenario.
+    conventional_rows = []
+    for scenario in study["scenarios"]:
+        for method in ("cossac", "samba", "covsamba", "cossac_saem", "samba_saem", "covsamba_saem"):
+            records = [row["conventional"][method] for row in rows
+                       if row["scenario"] == scenario and method in row.get("conventional", {})]
+            if not records:
+                continue
+            errors = [r["value_standard_error"] for r in records if r["value_standard_error"] is not None]
+            conventional_rows.append([
+                f"`{scenario}`", METHODS[method], f"`{records[0]['objective']}`", str(len(records)),
+                fmt(statistics.median(r["replicates"] for r in records if r["replicates"]), ".0f"),
+                fmt(statistics.median(r["sample_sets"] for r in records), ".0f"),
+                str(sum(r["failed_fits"] for r in records)), str(sum(r["failed_proposals"] for r in records)),
+                str(sum(1 for r in records if r["fit_notes"])),
+                fmt(statistics.median(errors), ".3f") if errors else ""])
     ratio_rows = []
     for entry in study["cost"]:
         for pair in entry["pairs"]:
@@ -125,6 +144,11 @@ def main():
                           "intervals"], effect_rows, left=3),
         "selection": table(["scenario", "method", "planned", "failed", "TPR (pair)", "FPR (pair)",
                             "exactly the truth"], selection_rows),
+        "conventional": table(
+            ["scenario", "method", "objective", "runs", "samples per subject", "sample sets (median)",
+             "failed fits", "failed proposals", "runs whose selected fit carries a note",
+             "standard error of the selected objective (median)"],
+            conventional_rows or [["", "not run in this report", "", "0", "", "", "", "", "", ""]], left=3),
         "cost": table(["stage or method", "replicates", "median (s)", "max (s)", "median structure fits"],
                       cost_rows, left=1),
         "cost_ratio": table(["scenario", "on the bank", "by model refits", "bank method (s)",

@@ -14,6 +14,11 @@ model is fitted and a draw bank built (`mantra postre bank`, `importance_draws`)
   cross-validated Gaussian reference at both of its sizes), each read as "select, then estimate":
   a pair it leaves out is an effect of zero.
 
+Beside them, with no bank (issue #365): the conventional COSSAC, SAMBA and covSAMBA
+(`mantra search-covariates`), every structure fitted and every subject's conditional distribution
+sampled at the fit, under `LaplaceContinuous` refits and, in the smoke tier, under SAEM fits scored
+by the importance-sampling evaluation (`_saem`, a short declared schedule).
+
 Beside them, with model refits: the exact full fixed-effects model (`mantra fit` of every term,
 its recorded uncertainty) and the native FREM model (`mantra frem construct`, `fit`, `report`).
 
@@ -98,8 +103,24 @@ PROJPRED = {"reference": {"kind": "cv_gaussian", "scales": [0.03, 0.1, 0.3, 1.0]
 ESTIMATORS = ["bank_ffem", "bank_frem", "exact_ffem", "native_frem"]
 # The direct stepwise search: the same driver, every structure a model refit (`--exact`).
 EXACT_SELECTORS = [("exact_stepwise", "stepwise", None)]
+# The conventional sample-based searches on exact fits (issue #365, `mantra search-covariates`):
+# (name, method, estimator). The SAEM schedule is a short declared one.
+SAEM = {"seed": 20260054, "chains": 2, "sweeps_per_iteration": 1, "prior_independence_proposals": 2,
+        "random_walk_proposals": 2, "coordinate_walk_passes": 2, "acceptance_target": 0.4,
+        "adaptation_iterations": 20, "burn_in_iterations": 40,
+        "accumulation_iterations": 60, "step_exponent": 0.7,
+        "retained_iterations": 60, "conditional_maximization_steps": 3,
+        "stationarity_test": True, "stationarity_tolerance": 0.01}
+BACKENDS = {"laplace": {"estimator": "laplace"}, "saem_importance": {"estimator": "saem_importance", "saem": SAEM}}
+# The SAEM arms run in the smoke tier alone (owner, 2026-12-05): at the stage's default schedule one
+# SAEM fit of an 83-subject model takes about three minutes, a search fits tens of structures, and
+# the estimator is kept supported by short runs.
+CONVENTIONAL = [(method + suffix, method, backend)
+                for suffix, backend in [("", "laplace")] + ([("_saem", "saem_importance")] if SMOKE else [])
+                for method in ("cossac", "samba", "covsamba")]
 # Each bank method beside its counterpart by model refits, for the cost ratio.
-COUNTERPARTS = [("bank_ffem", "exact_ffem"), ("bank_frem", "native_frem"), ("draw_stepwise", "exact_stepwise")]
+COUNTERPARTS = [("bank_ffem", "exact_ffem"), ("bank_frem", "native_frem"), ("draw_stepwise", "exact_stepwise"),
+                ("draw_cossac_like", "cossac"), ("draw_samba_like", "samba")]
 
 
 def covariates(spec):
@@ -239,6 +260,8 @@ def replicate(scenario, k, carried=None, run=()):
         if carried is None:
             return out
         merged = copy.deepcopy(carried)
+        if "conventional" in out:
+            merged.setdefault("conventional", {}).update(out["conventional"])
         for key in ("estimates", "selected", "failures", "seconds", "fits"):
             merged[key].update({name: value for name, value in out[key].items() if name not in ("base_fit", "bank")})
         for name in run:
@@ -328,6 +351,35 @@ def replicate(scenario, k, carried=None, run=()):
         if report is not None and "dictionary" in report:
             dictionary = report["dictionary"]
 
+    for name, method, backend in CONVENTIONAL:
+        def search(name=name, method=method, backend=backend):
+            arm, target = work / f"{name}.request.json", work / f"{name}.json"
+            write_json(arm, {"schema_version": "mantra.covariate-search-request/v1alpha1",
+                             "candidates": base_request["candidates"], "backend": BACKENDS[backend],
+                             "search": {"method": method, "seed": 365}})
+            out["seconds"][name] = mantra(["search-covariates", *common, "--request", str(arm),
+                                           "--output", str(target)])
+            report = read(target)
+            out["fits"][name] = report["fits"]
+            out.setdefault("conventional", {})[name] = {
+                "objective": report["objective"], "stop": report["stop"], "failed_fits": report["failed_fits"],
+                "sample_sets": len(report.get("samplers", [])),
+                "replicates": (report.get("samplers") or [{}])[0].get("replicates"),
+                "failed_proposals": sum(s["failed_proposals"] for s in report.get("samplers", [])),
+                "fit_notes": (report.get("fit") or {}).get("notes", []),
+                "value_standard_error": (report.get("fit") or {}).get("value_standard_error")}
+            if report.get("failure"):
+                raise RuntimeError(report["failure"])
+            out["selected"][name] = sorted(report["selected_groups"])
+            estimate = dict.fromkeys(effects, 0.0)
+            for label, value in zip(report["coefficient_labels"], report["fit"]["coefficients"]):
+                estimate[label.split(":")[0]] = value
+            out["estimates"][name] = {pair: {"estimate": value} for pair, value in estimate.items()}
+            return report
+        report = attempt(name, search)
+        if report is not None and dictionary is None:
+            dictionary = report["dictionary"]
+
     def projpred():
         arm, target = work / "projpred.request.json", work / "projpred.json"
         document = copy.deepcopy(base_request)
@@ -389,7 +441,7 @@ def summarize(rows, scenario, effects):
     planned = [r for r in rows if r["scenario"] == scenario]
     table = []
     methods = (ESTIMATORS + [name for name, _, _ in SELECTORS] + ["draw_projpred_cv", "draw_projpred_cv_best"]
-               + [name for name, _, _ in EXACT_SELECTORS])
+               + [name for name, _, _ in EXACT_SELECTORS] + [name for name, _, _ in CONVENTIONAL])
     for method in methods:
         ran = [r for r in planned if method in r["estimates"] or method in r["selected"]]
         entry = {"scenario": scenario, "method": method, "planned": len(planned),

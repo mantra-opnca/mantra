@@ -146,6 +146,12 @@ The base fit is a converged single-level fit. The request is
     the change alone, as Monolix's does. A SAEM stage that ended its schedule without reaching its
     stationarity test, and an importance estimate its own rule does not qualify, are noted on the
     fit.
+  - **Cost.** The SAEM estimator is far the dearer. On a PMX-CovEval phase-1 scenario (83
+    subjects, a two-compartment oral model, twelve cores) one SAEM fit at the stage's default
+    schedule took 176 s, and COSSAC fitted 19 structures: about an hour, against 41 s under
+    `laplace` and 498 s for the direct stepwise search. The recorded studies therefore run the
+    `laplace` arms; `saem_importance` is held by tests and by the every-commit smoke runs on a
+    short declared schedule (owner's decision, 2026-12-05).
 - `sampler`: the chains (`mantra_engine::conditional_sampler`, one per subject, started at the
   fit's conditional mode): `burn_in_sweeps` (50) with the walk scales adapted, then one draw
   every `thinning` sweeps (5). A proposal that fails numerically is counted in the report's

@@ -40,7 +40,13 @@ METHODS = [("scm", "SCM (direct fits)"), ("draw_stepwise", "draw stepwise"), ("d
            ("draw_projpred_gs_best", "draw projpred (Gaussian 0.1, best size)"),
            ("draw_projpred_cv", "draw projpred (CV Gaussian)"),
            ("draw_projpred_cv_best", "draw projpred (CV Gaussian, best size)"),
-           ("ebe_regression", "EBE regression"), ("score_screen", "score screen")]
+           ("ebe_regression", "EBE regression"), ("score_screen", "score screen"),
+           ("cossac", "COSSAC (Laplace refits)"), ("samba", "SAMBA (Laplace refits)"),
+           ("covsamba", "covSAMBA (Laplace refits)"), ("cossac_saem", "COSSAC (SAEM + IS)"),
+           ("samba_saem", "SAMBA (SAEM + IS)"), ("covsamba_saem", "covSAMBA (SAEM + IS)")]
+# Issue #365: each conventional method beside the upstream result it is MANTRA's reading of.
+CONVENTIONAL = [("cossac", "cossac"), ("cossac_saem", "cossac"), ("samba", "covsamba"), ("samba_saem", "covsamba"),
+                ("covsamba", "covsamba"), ("covsamba_saem", "covsamba")]
 # The draw-bank methods the selection table has no column for: listed in a table of their own.
 MORE = ["draw_aalasso", "draw_aalasso_one_se", "draw_scm_plus", "draw_cossac_like", "draw_samba_like",
         "draw_projpred_gs", "draw_projpred_gs_best", "draw_projpred_cv", "draw_projpred_cv_best"]
@@ -135,6 +141,49 @@ def statistics(rows, methods):
                   "median AUC_ss rRMSE (%)"], out)
 
 
+def stratum(scenario):
+    return "strm_" + scenario.split("_")[1]
+
+
+def conventional(rows, methods):
+    """Issue #365: the conventional methods' selections per scenario, and their agreement with
+    upstream's withdrawn results on the columns its two versions agree on, by structural model."""
+    labels = dict(methods)
+    present = [(m, upstream) for m, upstream in CONVENTIONAL if m in labels]
+    if not present:
+        text = "Not recorded by the run this page reads."
+        return text, text
+    selections = [[short(row["scenario"])] + [cell(row, m) for m, _ in present] for row in rows]
+    agreement = []
+    for name in sorted({stratum(row["scenario"]) for row in rows}) + ["all"]:
+        chosen = [row for row in rows if name == "all" or stratum(row["scenario"]) == name]
+        for method, upstream in present:
+            pairs = [(row["metrics"].get(method), row["withdrawn_upstream"].get(upstream), row) for row in chosen]
+            both = [(ours, theirs, row) for ours, theirs, row in pairs if ours and theirs]
+
+            def difference(ours_key, theirs_key):
+                values = [o[ours_key] - t[theirs_key] for o, t, _ in both
+                          if o.get(ours_key) is not None and t.get(theirs_key) is not None]
+                return f"{sum(values) / len(values):+.2f}" if values else ""
+            stable = [((row.get("final_models") or {}).get(method) or {}).get("irse50") for _, _, row in both]
+            agreement.append([
+                name, labels[method], f"{upstream} (upstream)", str(len(chosen)),
+                str(sum(1 for ours, _, _ in pairs if ours is None)), str(len(both)),
+                difference("tpr_pair", "TPR_pair"), difference("tnr_pair", "TNR_pair"),
+                difference("ppv_pair", "PPV_pair"),
+                "{}/{}".format(sum(1 for o, _, _ in both if o["correct_model"]),
+                               sum(1 for _, t, _ in both if t["correct_model"])),
+                str(sum(1 for o, t, _ in both if bool(o["correct_model"]) == bool(t["correct_model"]))),
+                "{}/{}".format(sum(1 for v in stable if v), sum(1 for _, t, _ in both if t.get("iRSE50"))),
+                f"{sum(row['seconds'].get(method, 0) for _, _, row in both) / 3600:.2f}",
+                f"{sum(t.get('time') or 0 for _, t, _ in both) / 3600:.2f}"])
+    return (table(["scenario"] + [labels[m] for m, _ in present], selections, left=1 + len(present)),
+            table(["structural model", "method", "beside", "scenarios", "failed here", "both recorded",
+                   "TPR, here - upstream", "TNR, here - upstream", "PPV, here - upstream",
+                   "exact truth, here/upstream", "same verdict on the truth", "iRSE50, here/upstream",
+                   "wall time here (h)", "upstream's time (h)"], agreement, left=3))
+
+
 def stratified(layer, root, write_figure):
     report = json.loads((layer / "reports" / "stratified.json").read_text())
     rows = report["rows"]
@@ -206,7 +255,10 @@ def stratified(layer, root, write_figure):
     ])
     if write_figure:
         figure(layer, rows, methods)
+    conventional_selection, conventional_agreement = conventional(rows, methods)
     return {
+        "stratified_conventional": conventional_selection,
+        "stratified_agreement": conventional_agreement,
         "stratified_headline": headline,
         "stratified_selection": table(
             ["scenario", "truth", "SCM", "draw stepwise", "draw LASSO", "EBE regression", "score screen",

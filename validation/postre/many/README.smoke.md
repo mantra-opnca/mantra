@@ -39,6 +39,24 @@
 | `smoke` | stepwise, every structure refitted | none | 4 | +0.0000 | 0.0000 |  |  |
 | `smoke` | stepwise, every structure refitted | small | 2 | -0.0844 | 0.0844 |  |  |
 | `smoke` | stepwise, every structure refitted | large | 2 | +0.0096 | 0.0134 |  |  |
+| `smoke` | COSSAC, Laplace refits | none | 4 | +0.0000 | 0.0000 |  |  |
+| `smoke` | COSSAC, Laplace refits | small | 2 | -0.0528 | 0.0622 |  |  |
+| `smoke` | COSSAC, Laplace refits | large | 2 | +0.0075 | 0.0136 |  |  |
+| `smoke` | SAMBA, Laplace refits | none | 4 | +0.0000 | 0.0000 |  |  |
+| `smoke` | SAMBA, Laplace refits | small | 2 | -0.0528 | 0.0622 |  |  |
+| `smoke` | SAMBA, Laplace refits | large | 2 | +0.0075 | 0.0136 |  |  |
+| `smoke` | covSAMBA, Laplace refits | none | 4 | +0.0000 | 0.0000 |  |  |
+| `smoke` | covSAMBA, Laplace refits | small | 2 | -0.0528 | 0.0622 |  |  |
+| `smoke` | covSAMBA, Laplace refits | large | 2 | +0.0075 | 0.0136 |  |  |
+| `smoke` | COSSAC, SAEM + importance sampling | none | 4 | +0.0000 | 0.0000 |  |  |
+| `smoke` | COSSAC, SAEM + importance sampling | small | 2 | -0.0531 | 0.0623 |  |  |
+| `smoke` | COSSAC, SAEM + importance sampling | large | 2 | +0.0070 | 0.0140 |  |  |
+| `smoke` | SAMBA, SAEM + importance sampling | none | 4 | +0.0000 | 0.0000 |  |  |
+| `smoke` | SAMBA, SAEM + importance sampling | small | 2 | -0.0531 | 0.0623 |  |  |
+| `smoke` | SAMBA, SAEM + importance sampling | large | 2 | +0.0070 | 0.0140 |  |  |
+| `smoke` | covSAMBA, SAEM + importance sampling | none | 4 | +0.0000 | 0.0000 |  |  |
+| `smoke` | covSAMBA, SAEM + importance sampling | small | 2 | -0.0531 | 0.0623 |  |  |
+| `smoke` | covSAMBA, SAEM + importance sampling | large | 2 | +0.0070 | 0.0140 |  |  |
 <!-- effects:end -->
 
 <!-- selection:start -->
@@ -54,35 +72,60 @@
 | `smoke` | draw projpred (CV Gaussian) | 1 | 0 | 0.500 | 0.000 | 0.000 |
 | `smoke` | draw projpred (CV Gaussian, best size) | 1 | 0 | 0.500 | 0.000 | 0.000 |
 | `smoke` | stepwise, every structure refitted | 1 | 0 | 0.500 | 0.000 | 0.000 |
+| `smoke` | COSSAC, Laplace refits | 1 | 0 | 0.750 | 0.000 | 0.000 |
+| `smoke` | SAMBA, Laplace refits | 1 | 0 | 0.750 | 0.000 | 0.000 |
+| `smoke` | covSAMBA, Laplace refits | 1 | 0 | 0.750 | 0.000 | 0.000 |
+| `smoke` | COSSAC, SAEM + importance sampling | 1 | 0 | 0.750 | 0.000 | 0.000 |
+| `smoke` | SAMBA, SAEM + importance sampling | 1 | 0 | 0.750 | 0.000 | 0.000 |
+| `smoke` | covSAMBA, SAEM + importance sampling | 1 | 0 | 0.750 | 0.000 | 0.000 |
 <!-- selection:end -->
+
+<!-- conventional:start -->
+| scenario | method | objective | runs | samples per subject | sample sets (median) | failed fits | failed proposals | runs whose selected fit carries a note | standard error of the selected objective (median) |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `smoke` | COSSAC, Laplace refits | `LaplaceContinuous` | 1 | 10 | 4 | 0 | 0 | 0 |  |
+| `smoke` | SAMBA, Laplace refits | `LaplaceContinuous` | 1 | 1 | 2 | 0 | 0 | 0 |  |
+| `smoke` | covSAMBA, Laplace refits | `LaplaceContinuous` | 1 | 10 | 2 | 0 | 0 | 0 |  |
+| `smoke` | COSSAC, SAEM + importance sampling | `ImportanceSamplingContinuous` | 1 | 10 | 4 | 0 | 0 | 1 | 0.084 |
+| `smoke` | SAMBA, SAEM + importance sampling | `ImportanceSamplingContinuous` | 1 | 1 | 2 | 0 | 0 | 1 | 0.084 |
+| `smoke` | covSAMBA, SAEM + importance sampling | `ImportanceSamplingContinuous` | 1 | 10 | 2 | 0 | 0 | 1 | 0.084 |
+<!-- conventional:end -->
 
 <!-- cost:start -->
 | stage or method | replicates | median (s) | max (s) | median structure fits |
 |---|---:|---:|---:|---:|
-| base model fit | 1 | 0.19 | 0.19 |  |
-| draw bank build | 1 | 0.15 | 0.15 |  |
-| full model on the bank (FFEM) | 1 | 0.20 | 0.20 |  |
-| FREM on the bank | 1 | 0.12 | 0.12 |  |
-| full model, refitted (FFEM) | 1 | 0.69 | 0.69 |  |
-| FREM, refitted | 1 | 1.39 | 1.39 |  |
-| draw stepwise | 1 | 1.55 | 1.55 | 28 |
-| draw SCM+ | 1 | 1.22 | 1.22 | 22 |
-| draw COSSAC-like | 1 | 0.40 | 0.40 | 6 |
-| draw SAMBA-like | 1 | 0.19 | 0.19 | 2 |
-| draw LASSO | 1 | 5.84 | 5.84 |  |
-| draw AALASSO (PsN rule) | 1 | 6.20 | 6.20 |  |
-| draw AALASSO (one-SE) | 1 | 5.91 | 5.91 |  |
-| draw projpred (CV Gaussian) | 1 | 11.24 | 11.24 |  |
-| draw projpred (CV Gaussian, best size) | 1 | 11.24 | 11.24 |  |
-| stepwise, every structure refitted | 1 | 4.54 | 4.54 | 28 |
+| base model fit | 1 | 0.16 | 0.16 |  |
+| draw bank build | 1 | 0.08 | 0.08 |  |
+| full model on the bank (FFEM) | 1 | 0.09 | 0.09 |  |
+| FREM on the bank | 1 | 0.05 | 0.05 |  |
+| full model, refitted (FFEM) | 1 | 0.23 | 0.23 |  |
+| FREM, refitted | 1 | 0.36 | 0.36 |  |
+| draw stepwise | 1 | 0.41 | 0.41 | 28 |
+| draw SCM+ | 1 | 0.37 | 0.37 | 22 |
+| draw COSSAC-like | 1 | 0.13 | 0.13 | 6 |
+| draw SAMBA-like | 1 | 0.07 | 0.07 | 2 |
+| draw LASSO | 1 | 1.02 | 1.02 |  |
+| draw AALASSO (PsN rule) | 1 | 1.18 | 1.18 |  |
+| draw AALASSO (one-SE) | 1 | 1.21 | 1.21 |  |
+| draw projpred (CV Gaussian) | 1 | 2.26 | 2.26 |  |
+| draw projpred (CV Gaussian, best size) | 1 | 2.26 | 2.26 |  |
+| stepwise, every structure refitted | 1 | 0.96 | 0.96 | 28 |
+| COSSAC, Laplace refits | 1 | 0.45 | 0.45 | 6 |
+| SAMBA, Laplace refits | 1 | 0.13 | 0.13 | 2 |
+| covSAMBA, Laplace refits | 1 | 0.14 | 0.14 | 2 |
+| COSSAC, SAEM + importance sampling | 1 | 5.98 | 5.98 | 6 |
+| SAMBA, SAEM + importance sampling | 1 | 1.69 | 1.69 | 2 |
+| covSAMBA, SAEM + importance sampling | 1 | 1.69 | 1.69 | 2 |
 <!-- cost:end -->
 
 <!-- cost_ratio:start -->
 | scenario | on the bank | by model refits | bank method (s) | bank build + method (s) | refits (s) | refits / (bank build + method) |
 |---|---|---|---:|---:|---:|---:|
-| `smoke` | full model on the bank (FFEM) | full model, refitted (FFEM) | 0.20 | 0.35 | 0.69 | 2.0 |
-| `smoke` | FREM on the bank | FREM, refitted | 0.12 | 0.27 | 1.39 | 5.1 |
-| `smoke` | draw stepwise | stepwise, every structure refitted | 1.55 | 1.70 | 4.54 | 2.7 |
+| `smoke` | full model on the bank (FFEM) | full model, refitted (FFEM) | 0.09 | 0.17 | 0.23 | 1.4 |
+| `smoke` | FREM on the bank | FREM, refitted | 0.05 | 0.13 | 0.36 | 2.8 |
+| `smoke` | draw stepwise | stepwise, every structure refitted | 0.41 | 0.49 | 0.96 | 2.0 |
+| `smoke` | draw COSSAC-like | COSSAC, Laplace refits | 0.13 | 0.21 | 0.45 | 2.1 |
+| `smoke` | draw SAMBA-like | SAMBA, Laplace refits | 0.07 | 0.15 | 0.13 | 0.9 |
 <!-- cost_ratio:end -->
 
 <!-- failures:start -->

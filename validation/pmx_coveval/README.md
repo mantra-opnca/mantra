@@ -201,6 +201,28 @@ The other methods on the draw bank, where the run recorded them (`+` an extra pa
 | strm_2 pooled covm_28 | +CL~AFRAMER +CL~ALBUMIN +CL~OBESE +CL~WHITE +V~AST +V~FAT +V~OBESE -CL~CLCR -V~WEIGHT | -CL~AGE -CL~BILIRUBIN -CL~CLCR -V~WEIGHT | +V~BMI -CL~AGE -CL~CLCR -V~WEIGHT | +V~AST +V~FAT +V~HISP +V~OBESE -CL~AGE -CL~CLCR -V~WEIGHT | +V~FAT -CL~AGE -CL~CLCR -V~WEIGHT | -CL~AGE -CL~BILIRUBIN -CL~CLCR -V~WEIGHT | +V~BMI -CL~AGE -CL~BILIRUBIN -CL~CLCR -V~WEIGHT | -CL~AGE -CL~BILIRUBIN -CL~CLCR -V~WEIGHT | +KA~FAT +V~AST +V~BMI +V~HISP -CL~AGE -CL~CLCR -V~WEIGHT |
 <!-- stratified_more:end -->
 
+The conventional COSSAC, SAMBA and covSAMBA (issue #365, `mantra search-covariates`): every
+structure the search visits is fitted, by a `LaplaceContinuous` refit or by the SAEM stage scored
+by importance sampling, and every subject's conditional distribution is sampled at the fit. They
+are MANTRA's readings of the published methods (`docs/covariate-search.md`), not Monolix's
+implementation; covSAMBA has no published description and is read as SAMBA's covariate step alone.
+The run records the `LaplaceContinuous` arms. The SAEM arms were not run here: at the SAEM stage's
+default schedule one fit of a phase-1 scenario's base model took 176 s on twelve cores, and COSSAC
+fitted 19 structures on that scenario, about an hour against 41 s under Laplace refits.
+
+<!-- stratified_conventional:start -->
+Not recorded by the run this page reads.
+<!-- stratified_conventional:end -->
+
+Beside upstream's withdrawn results, on the columns its two versions agree on, by structural model.
+Each difference is reported as it is. Upstream ran Monolix (SAEM, on other hardware) over a larger
+search space that also held each continuous covariate's logarithm, and its "correct model" also
+asks for the true functional form.
+
+<!-- stratified_agreement:start -->
+Not recorded by the run this page reads.
+<!-- stratified_agreement:end -->
+
 <!-- stratified_summary:start -->
 | method | exact truth | mean TPR | mean TNR | mean FPR | mean PPV | failed | wall time (h) |
 |---|---:|---:|---:|---:|---:|---:|---:|

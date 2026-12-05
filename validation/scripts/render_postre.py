@@ -32,6 +32,10 @@ METHODS = {
     "ebe_regression": "EBE regression",
     "ooka": "Ooka et al. posterior summaries",
     "score_screen": "score screen (#85)",
+    "cossac": "COSSAC, Laplace refits (#365)", "samba": "SAMBA, Laplace refits (#365)",
+    "covsamba": "covSAMBA, Laplace refits (#365)", "cossac_saem": "COSSAC, SAEM + importance sampling (#365)",
+    "samba_saem": "SAMBA, SAEM + importance sampling (#365)",
+    "covsamba_saem": "covSAMBA, SAEM + importance sampling (#365)",
 }
 
 
@@ -114,7 +118,9 @@ def main():
     if args.mode == "full":
         import statistics
         stages = [("base_fit", "base fit"), ("bank", "bank"), ("select_G", "select, arm G"),
-                  ("select_Gs", "select, arm G scaled"), ("select_H", "select, arm H"), ("refit_G", "refits, arm G"), ("scm", "stepwise, direct fits"), ("ooka", "Ooka et al.")]
+                  ("select_Gs", "select, arm G scaled"), ("select_H", "select, arm H"), ("refit_G", "refits, arm G"), ("scm", "stepwise, direct fits"), ("ooka", "Ooka et al."),
+                  *[(key, METHODS[key]) for key in ("cossac", "samba", "covsamba", "cossac_saem", "samba_saem",
+                                                    "covsamba_saem")]]
         cost_rows = []
         for key, label in stages:
             values = [row["seconds"][key] for row in rows if key in row.get("seconds", {})]

@@ -35,6 +35,23 @@ METHODS = [
     ("score_screen", "score screen"),
 ]
 COLORS = [style.ORANGE, "#fdba74", style.TEAL, style.PURPLE, style.BLUE, style.PINK, style.TEXT_MUTED]
+# Issue #365: the conventional searches, where the report holds them: squares under Laplace
+# refits, triangles under SAEM fits scored by importance sampling.
+CONVENTIONAL = [("cossac", "COSSAC, Laplace refits", style.ORANGE, "s"),
+                ("samba", "SAMBA, Laplace refits", style.TEAL, "s"),
+                ("covsamba", "covSAMBA, Laplace refits", style.PURPLE, "s"),
+                ("cossac_saem", "COSSAC, SAEM + IS", style.ORANGE, "^"),
+                ("samba_saem", "SAMBA, SAEM + IS", style.TEAL, "^"),
+                ("covsamba_saem", "covSAMBA, SAEM + IS", style.PURPLE, "^")]
+
+
+def methods_of(study):
+    """(method, label, colour, marker) of every method the report holds."""
+    held = {m for row in study["rows"] for m in list(row["methods"]) + list(row["failures"])}
+    return ([(m, label, COLORS[k], "o") for k, (m, label) in enumerate(METHODS)]
+            + [entry for entry in CONVENTIONAL if entry[0] in held])
+
+
 TRUTH = {"wt_power_025": 0.25, "wt_power_075": 0.75, "wt_power_075_sparse": 0.75}
 
 
@@ -51,9 +68,11 @@ def recovery(study, path):
     pairs = len(study["pairs"])
     scenarios = sorted({row["scenario"] for row in study["rows"]})
     measures = [("TPR (pair)", "tpr"), ("FPR (pair)", "fpr"), ("exactly the truth", "exact")]
-    fig, axes = plt.subplots(1, 3, figsize=(13, 0.55 * len(scenarios) * len(METHODS) / 3 + 2.2), sharey=True)
+    methods = methods_of(study)
+    spread = 0.11 if len(methods) <= len(METHODS) else 0.8 / len(methods)
+    fig, axes = plt.subplots(1, 3, figsize=(13, 0.55 * len(scenarios) * len(methods) / 3 + 2.2), sharey=True)
     for ax, (title, key) in zip(axes, measures):
-        for m, (method, label) in enumerate(METHODS):
+        for m, (method, label, color, marker) in enumerate(methods):
             ys, xs, lo, hi = [], [], [], []
             for k, scenario in enumerate(scenarios):
                 rows = [r for r in study["rows"] if r["scenario"] == scenario]
@@ -71,11 +90,11 @@ def recovery(study, path):
                     n = len(selections)
                     hits = sum(1 for s in selections if s is not None and set(s) == truth)
                 p, a, b = wilson(hits, n)
-                ys.append(k + (m - (len(METHODS) - 1) / 2) * 0.11)
+                ys.append(k + (m - (len(methods) - 1) / 2) * spread)
                 xs.append(p)
                 lo.append(p - a)
                 hi.append(b - p)
-            ax.errorbar(xs, ys, xerr=[lo, hi], fmt="o", ms=4, capsize=2, color=COLORS[m],
+            ax.errorbar(xs, ys, xerr=[lo, hi], fmt=marker, ms=4, capsize=2, color=color,
                         label=label if key == "fpr" else None)
         ax.set_title(title, fontsize=10)
         ax.set_xlim(-0.03, 1.03)

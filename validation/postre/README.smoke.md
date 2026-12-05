@@ -12,6 +12,12 @@
 | `null` | EBE regression | 1 | 0 |  | 0.000 | 1.000 |
 | `null` | Ooka et al. posterior summaries | 1 | 0 |  | 0.000 | 1.000 |
 | `null` | score screen (#85) | 1 | 0 |  | 0.000 | 1.000 |
+| `null` | COSSAC, Laplace refits (#365) | 1 | 0 |  | 0.000 | 1.000 |
+| `null` | SAMBA, Laplace refits (#365) | 1 | 0 |  | 0.000 | 1.000 |
+| `null` | covSAMBA, Laplace refits (#365) | 1 | 0 |  | 0.000 | 1.000 |
+| `null` | COSSAC, SAEM + importance sampling (#365) | 1 | 0 |  | 0.000 | 1.000 |
+| `null` | SAMBA, SAEM + importance sampling (#365) | 1 | 0 |  | 0.000 | 1.000 |
+| `null` | covSAMBA, SAEM + importance sampling (#365) | 1 | 0 |  | 0.000 | 1.000 |
 | `wt_power_075` | PostRe, arm G (Gaussian MAP) | 1 | 0 | 1.000 | 0.250 | 0.000 |
 | `wt_power_075` | PostRe, arm G, chi-square-scaled tolerance | 1 | 0 | 1.000 | 0.000 | 1.000 |
 | `wt_power_075` | PostRe, arm H (horseshoe) | 1 | 0 | 1.000 | 0.000 | 1.000 |
@@ -19,6 +25,12 @@
 | `wt_power_075` | EBE regression | 1 | 0 | 0.000 | 0.250 | 0.000 |
 | `wt_power_075` | Ooka et al. posterior summaries | 1 | 0 | 0.000 | 0.250 | 0.000 |
 | `wt_power_075` | score screen (#85) | 1 | 0 | 1.000 | 0.250 | 0.000 |
+| `wt_power_075` | COSSAC, Laplace refits (#365) | 1 | 0 | 0.000 | 0.250 | 0.000 |
+| `wt_power_075` | SAMBA, Laplace refits (#365) | 1 | 0 | 0.000 | 0.250 | 0.000 |
+| `wt_power_075` | covSAMBA, Laplace refits (#365) | 1 | 0 | 0.000 | 0.250 | 0.000 |
+| `wt_power_075` | COSSAC, SAEM + importance sampling (#365) | 1 | 0 | 0.000 | 0.250 | 0.000 |
+| `wt_power_075` | SAMBA, SAEM + importance sampling (#365) | 1 | 0 | 0.000 | 0.250 | 0.000 |
+| `wt_power_075` | covSAMBA, SAEM + importance sampling (#365) | 1 | 0 | 0.000 | 0.250 | 0.000 |
 <!-- selection:end -->
 
 <!-- fidelity:start -->

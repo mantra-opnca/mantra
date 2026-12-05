@@ -1124,6 +1124,19 @@
   },
   "mie-be-nca": {
    "class": "heavy"
+  },
+  "pmx-coveval-conventional": {
+   "class": "record",
+   "note": "issue #365: conventional COSSAC, SAMBA and covSAMBA (Laplace refits) joined to the recorded stratified PMX-CovEval run",
+   "external": "the PMX-CovEval checkout at the pinned commit and two earlier commits' withdrawn benchmark.csv"
+  },
+  "postre-many-conventional": {
+   "class": "record",
+   "note": "issue #365: conventional COSSAC, SAMBA and covSAMBA (Laplace refits) joined to the recorded many-covariate run"
+  },
+  "postre-study-conventional": {
+   "class": "record",
+   "note": "issue #365: conventional COSSAC, SAMBA and covSAMBA (Laplace refits) joined to the recorded Layer B run"
   }
  }
 }

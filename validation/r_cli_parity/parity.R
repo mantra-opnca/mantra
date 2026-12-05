@@ -456,6 +456,17 @@ parity_cases <- function() {
         "--request", "fixtures/screening/wt_covariates.covariate-screening-request.json",
         "--bundle", file.path(out, "bundle")),
       bundle = TRUE),
+    # `mantra search-covariates` (issue #365): the conventional COSSAC on exact refits.
+    case("search-covariates", "search-covariates",
+      function(out) mantra::mantra_search_covariates(
+        "validation/covariates/fixtures/initial_naive.model.json",
+        "validation/covariates/fixtures/population.events.json",
+        fit_result = "validation/covariates/reports/fit_naive.json",
+        request = "fixtures/screening/wt_covariates.covariate-search-request.json"),
+      function(out) c("search-covariates", "validation/covariates/fixtures/initial_naive.model.json",
+        "validation/covariates/fixtures/population.events.json",
+        "--fit-result", "validation/covariates/reports/fit_naive.json",
+        "--request", "fixtures/screening/wt_covariates.covariate-search-request.json")),
     # `mantra postre` (issue #318): each leaf on the committed fit, bank and selection; the bank's
     # wall time is a machine field.
     case("postre-bank", "postre bank",

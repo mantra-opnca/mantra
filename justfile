@@ -1627,6 +1627,15 @@ postre-study:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_postre.py . --mode full
     python3 validation/scripts/render_postre.py . --mode full
 
+# Issue #365 (on demand): the conventional COSSAC, SAMBA and covSAMBA on Laplace refits added to the
+# recorded Layer B run (each replicate's empirical-Bayes regression and, where the row holds it, its base
+# objective checked against the recorded row); only these methods are run.
+postre-study-conventional:
+    python3 validation/scripts/postre_evidence.py . --mode full \
+        --reuse validation/postre/reports/study.json --run cossac samba covsamba
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_postre.py . --mode full
+    python3 validation/scripts/render_postre.py . --mode full
+
 # Sparse-library proposals for empirical effect functions (issue #227, research), the every-commit
 # slice: the proposal engine on analytic functions against the study's own oracle, propose-then-refit
 # on two small simulated populations, the bioavailability target with its refused circular request,
@@ -1679,7 +1688,8 @@ sindy-effect-propofol MODE="full":
 
 # Issue #318, the many-covariate stage, smoke tier (every commit): one small scenario, one replicate;
 # effect sizes by the full model and FREM, on the bank and refitted, and the selection methods on
-# the bank; validation/postre/many/README.smoke.md. `just postre-many` is the full tier. About 20 s.
+# the bank, and (issue #365) the conventional COSSAC, SAMBA and covSAMBA on exact fits under both
+# estimators; validation/postre/many/README.smoke.md. `just postre-many` is the full tier. About 20 s.
 postre-many-smoke:
     python3 validation/scripts/postre_many_covariates.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_postre_many.py . --mode smoke
@@ -1691,6 +1701,15 @@ postre-many-smoke:
 # fit and events digest checked to the bit) and runs only the named methods.
 postre-many:
     python3 validation/scripts/postre_many_covariates.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_postre_many.py . --mode full
+    python3 validation/scripts/render_postre_many.py . --mode full
+
+# Issue #365 (on demand): the conventional COSSAC, SAMBA and covSAMBA on Laplace refits added to the
+# recorded many-covariate run: every replicate is simulated and its base model fitted again, checked
+# against the recorded row to the bit, and only these methods are run.
+postre-many-conventional:
+    python3 validation/scripts/postre_many_covariates.py . --mode full \
+        --reuse validation/postre/many/reports/many.json --run cossac samba covsamba
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_postre_many.py . --mode full
     python3 validation/scripts/render_postre_many.py . --mode full
 
@@ -1708,7 +1727,7 @@ pmx-coveval-commutability:
 # stratified PMX-CovEval run (docs/postre.md section 11). Eleven scenarios through the draw bank's recycled
 # stepwise and LASSO (section 5b; the primary comparison is recycled stepwise against the direct SCM on the
 # same dictionary and thresholds), its AALASSO, SCM+, COSSAC-like, SAMBA-like and projpred arms, EBE
-# regression and the score screen, scored beside upstream's withdrawn COSSAC and covSAMBA results, with one
+# regression, the score screen and (issue #365) the conventional COSSAC, SAMBA and covSAMBA on Laplace refits, scored beside upstream's withdrawn COSSAC and covSAMBA results, with one
 # refit per selected set for the benchmark's other statistics. The marginal bank's projection arm is not
 # run (`--arms` empty): on these scenarios its reference predicted worse than the base model (#318,
 # 2026-11-29). About 8 hours. The direct SCM, about 90%
@@ -1720,7 +1739,7 @@ pmx-coveval-commutability:
 pmx-coveval-stratified:
     python3 validation/scripts/fetch_pmx_coveval.py .
     python3 validation/scripts/pmx_coveval_run.py . --reuse-scm validation/pmx_coveval/reports/stratified_6e91ea8e.json \
-        --draws --arms --report stratified --scenarios \
+        --draws --conventional --arms --report stratified --scenarios \
         strm_2_statm_2_covm_2_clint_phase1_covs_unchanged \
         strm_2_statm_2_covm_3_clint_phase1_covs_unchanged \
         strm_2_statm_2_covm_4_clint_phase1_covs_unchanged \
@@ -1732,6 +1751,28 @@ pmx-coveval-stratified:
         strm_2_statm_2_covm_15_clint_pooled_covs_unchanged \
         strm_2_statm_2_covm_24_clint_pooled_covs_unchanged \
         strm_2_statm_2_covm_28_clint_pooled_covs_unchanged
+
+# Issue #365 (on demand): the conventional COSSAC, SAMBA and covSAMBA on `LaplaceContinuous` refits
+# (`mantra search-covariates`) added to the recorded stratified run. Every other method's row is carried
+# over from validation/pmx_coveval/reports/stratified.json as it stands (each scenario's base fit checked
+# to the bit), only these three are run, and the report names what was run here. The SAEM arms are not run
+# (about an hour per method on a phase-1 scenario; `--run cossac_saem ...` on the script runs one).
+pmx-coveval-conventional:
+    python3 validation/scripts/fetch_pmx_coveval.py .
+    python3 validation/scripts/pmx_coveval_run.py . --reuse validation/pmx_coveval/reports/stratified.json \
+        --run cossac samba covsamba --arms --report stratified --scenarios \
+        strm_2_statm_2_covm_2_clint_phase1_covs_unchanged \
+        strm_2_statm_2_covm_3_clint_phase1_covs_unchanged \
+        strm_2_statm_2_covm_4_clint_phase1_covs_unchanged \
+        strm_2_statm_2_covm_1_clint_pooled_covs_unchanged \
+        strm_2_statm_2_covm_3_clint_pooled_covs_unchanged \
+        strm_1_statm_2_covm_3_clint_pooled_covs_unchanged \
+        strm_2_statm_2_covm_6_clint_pooled_covs_unchanged \
+        strm_2_statm_2_covm_12_clint_pooled_covs_unchanged \
+        strm_2_statm_2_covm_15_clint_pooled_covs_unchanged \
+        strm_2_statm_2_covm_24_clint_pooled_covs_unchanged \
+        strm_2_statm_2_covm_28_clint_pooled_covs_unchanged
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_pmx_coveval.py .
 
 # Issue #195: hypothesis-specific critical values from score and likelihood geometry, the full tier
 # (on demand, about fifteen minutes): the weighted chi-square law against Imhof's integral, an exact

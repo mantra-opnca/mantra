@@ -757,8 +757,8 @@ method is compared with.
   estimate named `lasso(LaplaceContinuous)` with its own result type. It is not a catalog
   optimizer: `mantra fit --optimizer group-lasso` is issue #368.
 - **What the bank gives.** The dictionary's axes and subjects. Its draws or surfaces are not read.
-- **Limits.** One form per candidate group. The sample-based searches are not available on exact
-  fits (issue #365).
+- **Limits.** One form per candidate group. The sample-based searches on exact fits need no bank
+  and are `mantra search-covariates` (issue #365, `docs/covariate-search.md`).
 - The tests: the exact objective at the base point with no coefficient is the base fit's
   objective; its gradient and Hessian are its value's derivatives; a fold's objective and its
   held-out terms sum to the whole; on the fixture the exact path starts at a penalty of 27.13
@@ -1046,7 +1046,9 @@ refuses a protocol whose content no longer matches its `frozen_digest`.
 
    Comparators that are not executable here are named unavailable: SAMBA, COSSAC and covSAMBA
    (Monolix), and the posterior-summary method of Ooka et al. unless it can be reproduced from its
-   paper, which is decided at Gate 1.
+   paper, which is decided at Gate 1. (Issue #365 has since built MANTRA's readings of COSSAC, SAMBA
+   and covSAMBA, `mantra search-covariates`; they are arms of the studies below, with no agreement
+   with Monolix claimed.)
 4. **Locked PMX-CovEval run** (§11).
    - Primary outcomes: pair recovery, prediction, calibration and runtime.
    - Stratified by model family, observation richness, effect size, covariate correlation, support
@@ -1061,7 +1063,8 @@ reference; arm G is kept and reworked with a chi-square-scaled projection tolera
 (`selection.tolerance_rule: chi_square_scaled`); the chain qualification rule is kept and the
 horseshoe samples more (`samples_per_chain`, every retained draw read by the diagnostics, the
 projection reading `draws` of them, thinned evenly); the posterior-summary method of Ooka et al. is
-built as a comparator, and SAMBA, COSSAC and covSAMBA are named unavailable (native implementations are issue #365, G3).
+built as a comparator, and SAMBA, COSSAC and covSAMBA were named unavailable (issue #365 has since
+built MANTRA's readings of them, `docs/covariate-search.md`).
 
 **The augmentation loop (owner, 2026-11-28, after the second Layer B run).** The horseshoe's
 divergences were mostly trajectories leaving support along a collinear ridge. A request may now

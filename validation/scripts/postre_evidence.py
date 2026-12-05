@@ -18,6 +18,16 @@ dictionary (CL by WT, AGE, BSA and SEX; V by WT, each linear on its chart or by 
 - the covariate score screen (`mantra screen-covariates`, issue #85, Laplace expected information,
   alpha 0.05).
 
+- the conventional COSSAC, SAMBA and covSAMBA on exact fits (`mantra search-covariates`, issue #365),
+  under `LaplaceContinuous` refits and, in the smoke tier, under SAEM fits scored by importance
+  sampling (`_saem`, a short declared schedule).
+
+`--reuse REPORT --run METHOD ...` adds conventional methods to a recorded run: each replicate is
+simulated and its base model fitted again, checked against the recorded row (its empirical-Bayes
+regression's selection, and the base model's objective within 1e-6 where the row's refits hold the
+base structure), only the named methods are run, and every other number is carried over from
+REPORT, measured at its revision.
+
 Per scenario and method it reports the pair-level true-positive and false-positive rates, the share
 of replicates whose selected set is exactly the truth, failures by stage (kept in the denominators),
 and wall cost; for PostRe, the surface's fidelity (the recycled objective against the exact
@@ -48,6 +58,8 @@ parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 parser.add_argument("root", nargs="?", default=".")
 evidence_tier.add_mode_argument(parser)
 parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) // 4))
+parser.add_argument("--reuse", help="a report of this study whose rows are carried over")
+parser.add_argument("--run", nargs="*", default=[], help="with --reuse: the conventional methods to run")
 args = parser.parse_args()
 ROOT = Path(args.root).resolve()
 MODE = args.mode
@@ -79,6 +91,21 @@ GROUPS = [
     ("V_i", "WT", {"kind": "linear", "reference": 70.0}, {"kind": "log"}),
 ]
 PAIRS = [f"{p}~{c}" for p, c, _, _ in GROUPS]
+# The conventional sample-based searches on exact fits (issue #365): (name, method, estimator); the
+# SAEM schedule is a short declared one.
+SAEM = {"seed": 20260054, "chains": 2, "sweeps_per_iteration": 1, "prior_independence_proposals": 2,
+        "random_walk_proposals": 2, "coordinate_walk_passes": 2, "acceptance_target": 0.4,
+        "adaptation_iterations": 20, "burn_in_iterations": 40,
+        "accumulation_iterations": 60, "step_exponent": 0.7,
+        "retained_iterations": 60, "conditional_maximization_steps": 3,
+        "stationarity_test": True, "stationarity_tolerance": 0.01}
+BACKENDS = {"laplace": {"estimator": "laplace"}, "saem_importance": {"estimator": "saem_importance", "saem": SAEM}}
+# The SAEM arms run in the smoke tier alone (owner, 2026-12-05): at the stage's default schedule one
+# SAEM fit of an 83-subject model takes about three minutes, a search fits tens of structures, and
+# the estimator is kept supported by short runs.
+CONVENTIONAL = [(method + suffix, method, backend)
+                for suffix, backend in [("", "laplace")] + ([("_saem", "saem_importance")] if SMOKE else [])
+                for method in ("cossac", "samba", "covsamba")]
 
 
 def group_specs():
@@ -251,7 +278,33 @@ def score_screen(work, model_path, events_path, fit_path):
     return sorted(passed)
 
 
-def replicate(scenario, k):
+def conventional(work, model_path, events_path, fit_path, out, only=None):
+    """COSSAC, SAMBA and covSAMBA on exact fits, by both estimators."""
+    for name, method, backend in CONVENTIONAL:
+        if only is not None and name not in only:
+            continue
+        request_path, target = work / f"{name}.request.json", work / f"{name}.json"
+        write_json(request_path, {"schema_version": "mantra.covariate-search-request/v1alpha1",
+                                  "candidates": {"groups": group_specs()}, "backend": BACKENDS[backend],
+                                  "search": {"method": method, "seed": 365}})
+        try:
+            out["seconds"][name] = mantra(["search-covariates", str(model_path), str(events_path), "--fit-result",
+                                           str(fit_path), "--request", str(request_path), "--output", str(target)],
+                                          ROOT)
+        except RuntimeError as error:
+            out["failures"][name] = str(error).replace(f"{ROOT}/", "")
+            continue
+        report = read(target)
+        if report.get("failure"):
+            out["failures"][name] = report["failure"]
+            continue
+        out["methods"][name] = sorted(report["selected_groups"])
+        out.setdefault("conventional", {})[name] = {
+            "objective": report["objective"], "fits": report["fits"], "failed_fits": report["failed_fits"],
+            "failed_proposals": sum(s["failed_proposals"] for s in report.get("samplers", []))}
+
+
+def replicate(scenario, k, carried=None, run=()):
     spec = SCENARIOS[scenario]
     work = WORK / scenario / f"r{k:02d}"
     work.mkdir(parents=True, exist_ok=True)
@@ -267,6 +320,22 @@ def replicate(scenario, k):
         out["failures"]["base_fit"] = str(error).replace(f"{ROOT}/", "")
         return out
     fit = read(fit_path)
+    if carried is not None:
+        # The recorded row is of this population and this base fit, as far as it says.
+        if carried["methods"].get("ebe_regression") != ebe_regression(fit, events):
+            sys.exit(f"{scenario} replicate {k}: the empirical-Bayes regression is not the reused report's")
+        base = next((f["frozen"] for f in carried.get("fidelity", []) if f["label"] == "base"), None)
+        if base is not None and abs(base - fit["objective"]) > 1e-6:
+            sys.exit(f"{scenario} replicate {k}: the base objective {fit['objective']!r} is not the reused "
+                     f"report's {base!r}")
+        conventional(work, model_path, events_path, fit_path, out, only=run)
+        merged = json.loads(json.dumps(carried))
+        for key in ("methods", "failures", "seconds"):
+            merged[key].update({name: value for name, value in out[key].items() if name != "base_fit"})
+        merged.setdefault("conventional", {}).update(out.get("conventional", {}))
+        merged["ran_here"] = sorted(run)
+        merged["base_objective_checked"] = base is not None
+        return merged
     dictionary = None
     for arm in ("G", "Gs", "H"):
         request_path = work / f"postre_{arm}.request.json"
@@ -346,11 +415,13 @@ def replicate(scenario, k):
         out["methods"]["score_screen"] = score_screen(work, model_path, events_path, fit_path)
     except RuntimeError as error:
         out["failures"]["score_screen"] = str(error).replace(f"{ROOT}/", "")
+    conventional(work, model_path, events_path, fit_path, out)
     return out
 
 
 def summarize(rows):
     methods = ["postre_G", "postre_Gs", "postre_H", "scm", "ebe_regression", "ooka", "score_screen"]
+    methods += [name for name, _, _ in CONVENTIONAL if any(name in r["methods"] or name in r["failures"] for r in rows)]
     table = []
     for scenario in sorted({r["scenario"] for r in rows}):
         truth = set(SCENARIOS[scenario]["truth"])
@@ -376,9 +447,21 @@ def main():
         sys.exit(f"{MANTRA} is missing: build it with `cargo build --release -p mantra-cli`")
     scenarios = SMOKE_SCENARIOS if SMOKE else list(SCENARIOS)
     plan = [(s, k) for s in scenarios for k in range(REPLICATES)]
+    carried, reused_from = {}, None
+    if args.reuse:
+        source = read(ROOT / args.reuse)
+        carried = {(r["scenario"], r["replicate"]): r for r in source["rows"]}
+        unknown = sorted(set(args.run) - {name for name, _, _ in CONVENTIONAL})
+        if source["mode"] != MODE or sorted(carried) != sorted(plan) or unknown or not args.run:
+            sys.exit(f"{args.reuse} is not a {MODE} run of this plan, or --run names no conventional method "
+                     f"({', '.join(unknown)})")
+        reused_from = {"report": args.reuse, "provenance": {k: source.get(k) for k in ("head", "working_tree_dirty")},
+                       "ran_here": sorted(args.run)}
+    elif args.run:
+        sys.exit("--run needs --reuse")
     # Replicates are independent (each its own seed and work directory); results keep plan order.
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
-        rows = list(pool.map(lambda item: replicate(*item), plan))
+        rows = list(pool.map(lambda item: replicate(*item, carried.get(item), tuple(args.run)), plan))
     fidelity = [abs(f["recycled"] - f["frozen"]) for r in rows for f in r.get("fidelity", [])
                 if f["recycled"] is not None and f["frozen"] is not None]
     report = evidence_provenance.stamp({
@@ -392,6 +475,7 @@ def main():
         "fidelity_abs_nats": {"count": len(fidelity), "max": max(fidelity) if fidelity else None,
                               "median": float(np.median(fidelity)) if fidelity else None},
         "rows": rows,
+        **({"reused_from": reused_from} if reused_from else {}),
     }, ROOT)
     path = evidence_tier.report_path(REP, "study", MODE)
     write_json(path, report)

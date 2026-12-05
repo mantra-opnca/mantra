@@ -35,7 +35,18 @@ SELECTORS = [("draw_stepwise", "draw stepwise"), ("draw_scm_plus", "draw SCM+"),
              ("draw_projpred_cv", "draw projpred (CV Gaussian)"),
              ("draw_projpred_cv_best", "draw projpred (CV Gaussian, best size)")]
 EXACT = [("exact_stepwise", "stepwise, every structure refitted")]
-LABEL = dict(ESTIMATORS + SELECTORS + EXACT)
+# Issue #365: the conventional sample-based searches, every structure fitted.
+CONVENTIONAL = [("cossac", "COSSAC, Laplace refits"), ("samba", "SAMBA, Laplace refits"),
+                ("covsamba", "covSAMBA, Laplace refits"), ("cossac_saem", "COSSAC, SAEM + importance sampling"),
+                ("samba_saem", "SAMBA, SAEM + importance sampling"),
+                ("covsamba_saem", "covSAMBA, SAEM + importance sampling")]
+LABEL = dict(ESTIMATORS + SELECTORS + EXACT + CONVENTIONAL)
+
+
+def conventional(study):
+    """The conventional methods the report holds (a report recorded before issue #365 has none)."""
+    present = {entry["method"] for entry in study["summary"]}
+    return [m for m in CONVENTIONAL if m[0] in present]
 # Whether a method fits on the bank (no model refit) or refits the model.
 ON_BANK = {"bank_ffem", "bank_frem"} | {m for m, _ in SELECTORS}
 CLASSES = [("zero", "no effect", style.TEXT_MUTED), ("small", "small effect", style.BLUE),
@@ -150,7 +161,7 @@ def coverage(study, path):
 
 def selection(study, path):
     scenarios = list(study["scenarios"])
-    selectors = SELECTORS + EXACT
+    selectors = SELECTORS + EXACT + conventional(study)
     fig, axes = plt.subplots(1, 2, figsize=(11.5, 0.5 * len(selectors) * max(1, len(scenarios)) / 1.5 + 2.4),
                              sharey=True)
     colors = [style.TEAL, style.PURPLE, style.PINK]
@@ -187,7 +198,7 @@ def cost(study, path):
     methods that refit the model, with the base fit and the bank's build the bank methods need."""
     scenarios = list(study["scenarios"])
     stages = [("base_fit", "base model fit"), ("bank", "draw bank build")]
-    methods = ESTIMATORS + SELECTORS + EXACT
+    methods = ESTIMATORS + SELECTORS + EXACT + conventional(study)
     order = ([m for m in methods if m[0] in ON_BANK] + [m for m in methods if m[0] not in ON_BANK])
     fig, axes = plt.subplots(1, len(scenarios), figsize=(5.6 * len(scenarios) + 2.8, 0.36 * (len(order) + 2) + 2.2),
                              sharey=True, squeeze=False)

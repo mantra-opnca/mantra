@@ -183,6 +183,15 @@ The pairs each method selects:
 | `missing` | draw projpred (CV Gaussian, best size) | 20 | 0 | 0.815 | 0.118 | 0.000 |
 <!-- selection:end -->
 
+What each conventional search (issue #365, `mantra search-covariates`: every structure fitted, every
+subject's conditional distribution sampled at the fit) ran on, by its declared estimator:
+
+<!-- conventional:start -->
+| scenario | method | objective | runs | samples per subject | sample sets (median) | failed fits | failed proposals | runs whose selected fit carries a note | standard error of the selected objective (median) |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+|  | not run in this report |  | 0 |  |  |  |  |  |  |
+<!-- conventional:end -->
+
 Seconds per replicate by method:
 
 <!-- cost:start -->
