@@ -359,6 +359,7 @@ validation/frem/exactness/reports/exactness.json
 validation/frem/longitudinal/exactness/reports/exactness.json
 validation/frem/longitudinal/reports/recovery_smoke.json
 validation/frem/reports/recovery_smoke.json
+validation/frem_geometry/reports/study_smoke.json
 validation/generic_ode_affine/reports/affine_survey.json
 validation/generic_ode_affine/reports/backend/authored_twin.json
 validation/generic_ode_affine/reports/backend/integrator_agreement_covariates.json
