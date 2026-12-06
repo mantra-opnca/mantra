@@ -6008,6 +6008,9 @@ pub struct PlanBody {
     /// Analysis-only decision-coordinate seeds (issue #66 stage 3); `None` for every plan
     /// `compile()` produces. Set only by `with_decision_seeds`.
     pub decision_seeds: Option<DecisionSeedLayout>,
+    /// Covariates carried as trailing fixed coordinates (issue #207), in coordinate order; empty
+    /// for every plan `compile()` produces. Set only by `with_covariate_coordinates`.
+    pub covariate_coordinates: Vec<SemanticId>,
     /// Structural parameter ids held at their declared value during estimation (issue #199).
     /// Always a subset of `fixed_parameter_ids`. Empty for every plan `compile()` produces — set
     /// only by `with_held_parameters`, itself a provable no-op for every existing consumer that
@@ -8148,7 +8151,7 @@ block"
             .parameters
             .iter()
             .map(|parameter| &parameter.id)
-            .find(|id| covariates.contains_key(*id))
+            .find(|id| covariates.contains_key(*id) && !self.covariate_coordinates.contains(id))
         {
             return Err(MantraError::Validation(format!(
                 "covariate '{}' collides with a declared parameter of the same id",
@@ -8156,7 +8159,95 @@ block"
             )));
         }
         let mut plan = self.clone();
-        plan.binding.resolved_covariates = covariates.clone();
+        if self.covariate_coordinates.is_empty() {
+            plan.binding.resolved_covariates = covariates.clone();
+            return Ok(plan);
+        }
+        // A covariate carried as a coordinate (issue #207) is a fixed parameter of this plan: the
+        // subject's value is its value, and it is read as data nowhere.
+        let mut data = covariates.clone();
+        for id in &self.covariate_coordinates {
+            let value = data.remove(id).ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "covariate '{}' is carried as a coordinate and the subject gives it no \
+                     time-invariant value (a covariate given as a series cannot be a coordinate)",
+                    id.0
+                ))
+            })?;
+            let parameter = plan
+                .model
+                .parameters
+                .iter_mut()
+                .find(|parameter| parameter.id == *id)
+                .expect("a covariate coordinate is a parameter of its plan");
+            parameter.value = value;
+        }
+        plan.binding.resolved_covariates = data;
+        Ok(plan)
+    }
+
+    /// A copy of this plan in which each of `covariates` is an ordinary structural `fixed`
+    /// coordinate on the identity chart, appended after the fixed parameters the plan has (issue
+    /// #207), on the pattern of [`Self::with_omega_cell_coordinates`]. Every derivative producer
+    /// then differentiates a prediction in the covariate exactly as in a fixed effect, at every
+    /// order the kernels carry. The value of each coordinate is the bound subject's, written by
+    /// [`Self::with_covariates`]; until a subject is bound it is not a number.
+    ///
+    /// Only derivative producers use this plan. The coordinates are not parameters of the model:
+    /// a caller reads their derivative columns and never fits or reports them as parameters, and
+    /// applies every setter that recompiles the model before this one, never after.
+    ///
+    /// Refused by name: an id the model does not read as a covariate, one named twice, and a
+    /// covariate a subject gives as a series (here where the plan is already bound to one, and by
+    /// [`Self::with_covariates`] otherwise), whose value is a function of time and not one number.
+    pub fn with_covariate_coordinates(&self, covariates: &[SemanticId]) -> Result<Self> {
+        let read = self.covariate_ids();
+        let mut plan = self.clone();
+        for (index, id) in covariates.iter().enumerate() {
+            if covariates[..index].contains(id) || self.covariate_coordinates.contains(id) {
+                return Err(MantraError::Validation(format!(
+                    "covariate '{}' is named twice as a coordinate",
+                    id.0
+                )));
+            }
+            if !read.contains(id) {
+                return Err(MantraError::Validation(format!(
+                    "'{}' is not a covariate the model reads, so it cannot be a coordinate",
+                    id.0
+                )));
+            }
+            if self.series_backed_covariates.contains_key(id) {
+                return Err(MantraError::Validation(format!(
+                    "covariate '{}' is imputed from a series; only a time-invariant covariate \
+                     can be a coordinate",
+                    id.0
+                )));
+            }
+        }
+        if covariates.is_empty() {
+            return Ok(plan);
+        }
+        let p = self.fixed_parameter_ids.len();
+        for id in covariates {
+            plan.model.parameters.push(PopulationParameter {
+                id: id.clone(),
+                value: f64::NAN,
+                unit: Unit {
+                    symbol: "1".to_owned(),
+                },
+                domain: ParameterDomain::Real,
+                role: ParameterRole::Structural,
+            });
+            plan.fixed_parameter_ids.push(id.clone());
+            plan.covariate_coordinates.push(id.clone());
+        }
+        if let Some(scale) = &self.chart_scale {
+            let mut widened = scale[..p].to_vec();
+            widened.extend(std::iter::repeat_n(1.0, covariates.len()));
+            widened.extend_from_slice(&scale[p..]);
+            plan.chart_scale = Some(widened);
+        }
+        plan.binding.resolved_covariates.clear();
         Ok(plan)
     }
 
@@ -20803,6 +20894,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             model_events: model_events::CompiledModelEvents::default(),
             clocks,
             decision_seeds: None,
+            covariate_coordinates: Vec::new(),
             held_fixed_parameter_ids: BTreeSet::new(),
             held_residual_parameter_ids: BTreeSet::new(),
             omega_held: Vec::new(),

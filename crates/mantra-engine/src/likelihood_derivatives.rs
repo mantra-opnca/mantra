@@ -293,7 +293,10 @@ pub(crate) fn censored_nll_derivatives_in_units(
 /// see `residual_parameter_ids_follow_the_endpoint_likelihood_field_order` in `mantra-model`),
 /// for the additive-family kernels whose variance is a closed-form polynomial in `(pred, sigma)`.
 /// `LogNormal` is handled separately by its callers since its likelihood isn't built from `V`.
-fn variance_joint_derivatives(
+///
+/// Public for a reader that needs the variance function itself and not a likelihood built from
+/// it (issue #207's integrated moments).
+pub fn variance_joint_derivatives(
     residual: &ResidualError,
     prediction: f64,
 ) -> (f64, Vec<f64>, Vec<Vec<f64>>) {

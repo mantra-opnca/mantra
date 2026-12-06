@@ -155,6 +155,7 @@ pub mod hidden_markov_decoding;
 mod hidden_markov_generator;
 mod higher_order_likelihood;
 mod likelihood_derivatives;
+pub use likelihood_derivatives::variance_joint_derivatives;
 mod state_likelihood;
 
 use carrier::{CarrierChoice, SecondOrderCarrier, SecondOrderPrediction};
