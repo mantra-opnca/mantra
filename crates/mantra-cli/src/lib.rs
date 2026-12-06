@@ -7977,7 +7977,8 @@ fn run(
             }
             // Issue #212: of the declared operators, only the observed Hessian of the population
             // objective differentiates a FREM plan's joint objective; every expected-information
-            // operator is of the response model alone.
+            // operator is of the response model alone. The Louis information above (issue #213)
+            // is the joint observed-data likelihood's, with no Laplace approximation.
             // A FREM model with categorical covariates (issue #302) is a mixture over their
             // cells, whose observed Hessian is the class-marginalized one.
             let cell_table = plan.frem().is_some_and(|block| block.categories.is_some());

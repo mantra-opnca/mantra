@@ -34,12 +34,23 @@
 //! ```
 //!
 //! exact where `phi_j` is affine in the chart coordinates, which is what a centering lists.
+//!
+//! **FREM plans** (issue #213). A baseline FREM subject's observed covariates are data: the
+//! chains sample `p(eta | y, c_O)` and the complete-data density carries the covariate term, over
+//! the chart `[fixed; residual; omega; frem]`. The result is the observed information of the
+//! joint observed-data likelihood `p(y, c_O)` under each subject's own covariate mask, with the
+//! missing covariates integrated in closed form (see `frem_scope`). The covariate term is
+//! differentiated in the basis that moves with Omega's chart, `eta = B(c) w`, and the latent
+//! variable is still the effects themselves (or a centered coordinate's individual parameter):
+//! [`HeldEffects`] is the chain rule from the blocks at fixed `w` to the derivatives at fixed
+//! `eta`. With `w` held instead, an Omega coordinate acts through every record as an uncentered
+//! mean does, and the estimate of its entries has no digits.
 
 #![allow(clippy::needless_range_loop)]
 
 use crate::population_conditional_nll_closure::{
-    subject_whitened_joint_blocks_at, theta_parameter_names, OmegaPrecomputedDerivatives,
-    SubjectJointBlocks,
+    subject_moving_joint_blocks_at, subject_whitened_joint_blocks_at, theta_parameter_names,
+    OmegaPrecomputedDerivatives, SubjectJointBlocks,
 };
 use crate::{InformationKind, InformationMatrix};
 use mantra_data::SegmentedPopulation;
@@ -261,6 +272,187 @@ fn louis_term(
     (mean, complete, information)
 }
 
+/// The derivatives of a FREM subject's complete-data objective with the effects held fixed, from
+/// its blocks in the moving basis (see the module doc).
+///
+/// With `u = B(c) w + K (theta - theta_0)` held (`K` the centering, zero where none is declared),
+/// `w(theta) = B(c)^-1 (u - K (theta - theta_0))` and, for `Q(theta, w)` the blocks' objective
+/// plus the prior's normalizing term `ln|B(c)|` that a density of `eta` has and one of `w` has
+/// not,
+///
+/// ```text
+/// D_a Q     = Q_a + Q_w . w_a
+/// D_a D_b Q = Q_ab + Q_aw . w_b + Q_bw . w_a + w_a' Q_ww w_b + Q_w . w_ab
+/// w_a  = -B^-1 K_a                      (a centered coordinate)
+/// w_d  = -B^-1 (dB/dc_d) w              (a chart coordinate)
+/// w_ad = -B^-1 (dB/dc_d) w_a            (plus the same with a and d exchanged where both are
+///                                        chart coordinates, less B^-1 (d2B/dc_a dc_d) w)
+/// ```
+struct HeldEffects {
+    /// The position of the first chart coordinate in theta.
+    offset: usize,
+    lower: Vec<Vec<f64>>,
+    /// Per chart coordinate, the nonzero cells of `dB/dc`.
+    first: Vec<Vec<(usize, usize, f64)>>,
+    /// The chart pairs `(d, e)`, `d <= e`, with a nonzero `d2B/dc_d dc_e`, and its cells.
+    second: Vec<(usize, usize, Vec<(usize, usize, f64)>)>,
+    /// `d ln|B| / dc`.
+    log_determinant_gradient: Vec<f64>,
+}
+
+impl HeldEffects {
+    fn new(precomputed: &OmegaPrecomputedDerivatives, theta: usize) -> Result<Self> {
+        let basis = precomputed.moving_basis()?;
+        let chart = basis.coordinates();
+        let mut second = Vec::new();
+        for d in 0..chart {
+            for e in d..chart {
+                let cells = basis.factor_second_derivative(d, e);
+                if !cells.is_empty() {
+                    second.push((d, e, cells));
+                }
+            }
+        }
+        Ok(Self {
+            offset: theta - chart,
+            lower: basis.factor().to_vec(),
+            first: (0..chart)
+                .map(|d| basis.factor_first_derivative(d))
+                .collect(),
+            second,
+            log_determinant_gradient: basis
+                .log_determinant_gradient()
+                .iter()
+                .map(|value| 0.5 * value)
+                .collect(),
+        })
+    }
+
+    fn apply(
+        &self,
+        subject: usize,
+        centering: &LatentCentering,
+        w: &[f64],
+        blocks: &SubjectJointBlocks,
+    ) -> Result<(Vec<f64>, Vec<Vec<f64>>)> {
+        let k = blocks.theta_gradient.len();
+        let q = w.len();
+        let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
+        let times = |cells: &[(usize, usize, f64)], v: &[f64]| -> Vec<f64> {
+            let mut out = vec![0.0; q];
+            for &(row, column, value) in cells {
+                out[row] += value * v[column];
+            }
+            out
+        };
+        // `w_a`, zero for a coordinate that moves no latent coordinate.
+        let mut moved = vec![vec![0.0; q]; k];
+        let mut shift = vec![vec![0.0; q]; k];
+        let mut centered = vec![false; k];
+        for coordinate in &centering.coordinates {
+            let value = *coordinate.values.get(subject).ok_or_else(|| {
+                MantraError::Validation("a latent centering for another population".into())
+            })?;
+            shift[coordinate.theta][coordinate.effect] += value;
+            centered[coordinate.theta] = true;
+        }
+        for a in 0..k {
+            if centered[a] {
+                let solved = solve_cholesky_forward_substitution(&self.lower, &shift[a])?;
+                moved[a] = solved.iter().map(|v| -v).collect();
+            }
+        }
+        for (d, cells) in self.first.iter().enumerate() {
+            if !cells.is_empty() {
+                let solved = solve_cholesky_forward_substitution(&self.lower, &times(cells, w))?;
+                moved[self.offset + d] = solved.iter().map(|v| -v).collect();
+            }
+        }
+        // `B^-T Q_w`, so that `Q_w . B^-1 x` is a dot product with `x`.
+        let mut pulled = vec![0.0; q];
+        for i in (0..q).rev() {
+            let mut value = blocks.eta_gradient[i];
+            for j in i + 1..q {
+                value -= self.lower[j][i] * pulled[j];
+            }
+            pulled[i] = value / self.lower[i][i];
+        }
+        let curved: Vec<Vec<f64>> = (0..k)
+            .map(|a| {
+                (0..q)
+                    .map(|i| dot(&blocks.eta_hessian[i], &moved[a]))
+                    .collect()
+            })
+            .collect();
+        let mut gradient = vec![0.0; k];
+        let mut hessian = vec![vec![0.0; k]; k];
+        for a in 0..k {
+            gradient[a] = blocks.theta_gradient[a] + dot(&blocks.eta_gradient, &moved[a]);
+            for b in 0..k {
+                hessian[a][b] = blocks.theta_hessian[a][b]
+                    + dot(&blocks.cross[a], &moved[b])
+                    + dot(&blocks.cross[b], &moved[a])
+                    + dot(&moved[a], &curved[b]);
+            }
+        }
+        for (d, cells) in self.first.iter().enumerate() {
+            gradient[self.offset + d] += self.log_determinant_gradient[d];
+            if cells.is_empty() {
+                continue;
+            }
+            // `Q_w . w_ad = -(B^-T Q_w) . (dB/dc_d) w_a`, in row and column `d`.
+            for a in 0..k {
+                let term = -dot(&pulled, &times(cells, &moved[a]));
+                hessian[a][self.offset + d] += term;
+                hessian[self.offset + d][a] += term;
+            }
+        }
+        for (d, e, cells) in &self.second {
+            let term = -dot(&pulled, &times(cells, w));
+            hessian[self.offset + d][self.offset + e] += term;
+            if d != e {
+                hessian[self.offset + e][self.offset + d] += term;
+            }
+        }
+        Ok((gradient, hessian))
+    }
+}
+
+/// Whether `model` is a FREM plan this identity covers (issue #213), refusing by name the ones
+/// it does not.
+///
+/// A covariate trajectory (issue #212, stage 2) needs nothing here: its measurements are
+/// observation records of an endpoint, and a plan with trajectories alone has no FREM block.
+///
+/// A baseline FREM subject's complete data are `(y, c_O, eta)`: the missing covariates are
+/// integrated in closed form (the covariate term is the density of the observed ones given the
+/// effects), the chart is `[fixed; residual; omega; frem]`, and the blocks are the ones the
+/// Laplace closures read in the basis that moves with Omega's chart, taken to fixed effects by
+/// [`HeldEffects`]. A square factor is what that chain rule solves against.
+fn frem_scope(
+    model: &ExecutableModelPlan,
+    precomputed: &OmegaPrecomputedDerivatives,
+) -> Result<bool> {
+    let Some(block) = model.frem() else {
+        return Ok(false);
+    };
+    let refuse = |what: &str| {
+        Err(MantraError::Unsupported(format!(
+            "the Louis information (issue #54) covers a FREM plan's continuous baseline              covariates only (issue #213): {what}"
+        )))
+    };
+    if block.categories.is_some() {
+        return refuse("this plan declares a categorical cell table");
+    }
+    if (0..block.dimension()).any(|covariate| block.is_ordinal(covariate)) {
+        return refuse("this plan declares an ordinal covariate under the latent threshold model");
+    }
+    if precomputed.moving_basis()?.has_replicas() {
+        return refuse("this plan's Omega has a `same` replica");
+    }
+    Ok(true)
+}
+
 /// The Louis information of `model` at its own parameter values (see the module doc).
 ///
 /// Single-level plans only; a plan the conditional sampler or the joint blocks do not cover is
@@ -293,13 +485,18 @@ fn evaluate(
     mantra_engine::reject_occasion_level_random_effects(model, WHAT)?;
     mantra_engine::reject_group_level_random_effects(model, WHAT)?;
     mantra_engine::reject_iov_lumped(model, WHAT)?;
-    mantra_engine::reject_frem_covariate_density(model, WHAT)?;
     let parameters = theta_parameter_names(model);
     let k = parameters.len();
     let whitening = subject_whitening(model)?;
     let lower = model.omega_lower()?.to_vec();
     let q = lower.len();
     let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
+    let frem = frem_scope(model, &precomputed)?;
+    let held = if frem {
+        Some(HeldEffects::new(&precomputed, k)?)
+    } else {
+        None
+    };
     let solver = policy.generic_ode_solver;
     let chains = request.chains;
     let indices: Vec<usize> = (0..population.subjects.len()).collect();
@@ -349,10 +546,32 @@ fn evaluate(
                 for j in 0..q {
                     series[j][chain_index].push(eta[j]);
                 }
-                let blocks =
-                    subject_whitened_joint_blocks_at(plan, subject, &eta, &precomputed, solver)
+                let (gradient, hessian) = match &held {
+                    // The chain's whitened state is the moving basis' latent vector here
+                    // ([`frem_scope`]), and its blocks carry the covariate term.
+                    Some(held) => {
+                        let blocks = subject_moving_joint_blocks_at(
+                            plan,
+                            subject,
+                            &chain.z,
+                            &precomputed,
+                            solver,
+                        )
                         .map_err(name)?;
-                let (gradient, hessian) = centering.apply(i, &lower, &blocks)?;
+                        held.apply(i, centering, &chain.z, &blocks)?
+                    }
+                    None => {
+                        let blocks = subject_whitened_joint_blocks_at(
+                            plan,
+                            subject,
+                            &eta,
+                            &precomputed,
+                            solver,
+                        )
+                        .map_err(name)?;
+                        centering.apply(i, &lower, &blocks)?
+                    }
+                };
                 for a in 0..k {
                     sums.gradient[a] += gradient[a];
                     for b in 0..k {
@@ -487,15 +706,35 @@ fn evaluate(
         information: InformationMatrix {
             kind: InformationKind::CompleteDataLouis,
             parameters,
-            chart: "the population closures' chart: fixed effects on their domain charts, log \
-                    residual scales, log-Cholesky Omega"
-                .into(),
+            chart: if frem {
+                "the population closures' chart: fixed effects on their domain charts, log \
+                 residual scales, log-Cholesky Omega, then the FREM block (covariate means and \
+                 the joint factor's covariate rows, diagonals logged)"
+            } else {
+                "the population closures' chart: fixed effects on their domain charts, log \
+                 residual scales, log-Cholesky Omega"
+            }
+            .into(),
             expectation: format!(
-                "conditional on the realized records, over each subject's random effects given \
-                 its records: {} Metropolis-Hastings draws per chain, {} chains per subject, \
+                "conditional on the realized records{}, over each subject's random effects \
+                 given {}: {} Metropolis-Hastings draws per chain, {} chains per subject, \
                  after {} adapting sweeps, seed {}; an observed information, estimated \
                  stochastically",
-                request.draws, request.chains, request.burn_in_sweeps, request.seed
+                if frem {
+                    " and each subject's observed baseline covariates (the joint observed-data \
+                     likelihood under its own covariate mask)"
+                } else {
+                    ""
+                },
+                if frem {
+                    "its records and observed covariates"
+                } else {
+                    "its records"
+                },
+                request.draws,
+                request.chains,
+                request.burn_in_sweeps,
+                request.seed
             ),
             random_effect_treatment: if centered.is_empty() {
                 "integrated exactly in expectation (Louis' identity over the random effects): no \
@@ -511,7 +750,13 @@ fn evaluate(
             },
             observation_model: "the plan's own likelihoods".into(),
             censoring_treatment: "as the conditional objective scores them".into(),
-            missing_treatment: "as the conditional objective scores them".into(),
+            missing_treatment: if frem {
+                "as the conditional objective scores them; a missing baseline covariate is \
+                 integrated in closed form, never imputed"
+            } else {
+                "as the conditional objective scores them"
+            }
+            .into(),
             regularization: 0.0,
             factorization_status,
             values,

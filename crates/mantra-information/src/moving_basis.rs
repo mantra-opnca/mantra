@@ -542,6 +542,56 @@ impl MovingBasis {
         self
     }
 
+    /// `dB/dc` for chart coordinate `coordinate`, as its nonzero cells `(row, column, value)`: the
+    /// coordinate's own entry (the entry itself where its coordinate is its logarithm) and every
+    /// dependent entry that moves with it.
+    pub(crate) fn factor_first_derivative(&self, coordinate: usize) -> Vec<(usize, usize, f64)> {
+        let mut out: Vec<(usize, usize, f64)> = self.cells[coordinate]
+            .iter()
+            .map(|&(row, column)| (row, column, self.rate[coordinate]))
+            .collect();
+        for entry in &self.dependent {
+            if entry.first[coordinate] != 0.0 {
+                out.extend(
+                    entry
+                        .cells
+                        .iter()
+                        .map(|&(row, column)| (row, column, entry.first[coordinate])),
+                );
+            }
+        }
+        out
+    }
+
+    /// `d2B/dc_first dc_second`, as its nonzero cells: a logged diagonal's own second derivative
+    /// (the entry again), and a dependent entry's.
+    pub(crate) fn factor_second_derivative(
+        &self,
+        first: usize,
+        second: usize,
+    ) -> Vec<(usize, usize, f64)> {
+        let mut out = Vec::new();
+        if first == second && self.logged[first] {
+            out.extend(
+                self.cells[first]
+                    .iter()
+                    .map(|&(row, column)| (row, column, self.rate[first])),
+            );
+        }
+        for entry in &self.dependent {
+            let value = entry.second[first][second];
+            if value != 0.0 {
+                out.extend(
+                    entry
+                        .cells
+                        .iter()
+                        .map(|&(row, column)| (row, column, value)),
+                );
+            }
+        }
+        out
+    }
+
     /// `d ln|Omega| / d c` for each chart coordinate.
     pub fn log_determinant_gradient(&self) -> &[f64] {
         &self.log_determinant_gradient

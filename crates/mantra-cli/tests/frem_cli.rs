@@ -169,9 +169,27 @@ fn every_command_not_taught_the_joint_objective_refuses_a_frem_model_by_name() {
             stderr(&output)
         );
     }
-    // Of the information kinds, the observed Hessian alone.
+    // Of the information kinds, the observed Hessian and, with no Laplace approximation, the
+    // Louis information (issue #213): no expected information.
     let expected = run(&["information", FREM, EVENTS]);
     assert!(stderr(&expected).contains("does not support a FREM model"));
+    let louis = json(&run(&[
+        "information",
+        FREM,
+        EVENTS,
+        "--kind",
+        "complete_data_louis",
+    ]));
+    let parameters = louis["information"]["parameters"].as_array().unwrap();
+    assert!(parameters.iter().any(|name| name == "frem_mean_WT"));
+    assert!(louis["information"]["expectation"]
+        .as_str()
+        .unwrap()
+        .contains("observed baseline covariates"));
+    assert!(louis["information"]["missing_treatment"]
+        .as_str()
+        .unwrap()
+        .contains("integrated in closed form"));
     json(&run(&[
         "information",
         FREM,
@@ -439,5 +457,42 @@ fn an_ordinal_frem_model_fits_reports_simulates_and_predicts() {
         .unwrap()
         .iter()
         .all(|s| s["status"] == "ok"));
+    std::fs::remove_dir_all(&directory).ok();
+}
+
+/// Issue #213: the Louis information is an uncertainty metric of a FREM fit, over the FREM
+/// coordinates too, and never a qualified one.
+#[test]
+fn the_louis_metric_reports_a_frem_fits_uncertainty_unqualified() {
+    let directory = std::env::temp_dir().join(format!("mantra-frem-louis-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let request = directory.join("request.json");
+    std::fs::write(
+        &request,
+        r#"{"schema_version": "mantra.parameter-uncertainty-request/v1alpha1",
+            "metric_operator": {"complete_data_louis_information":
+                {"seed": 1, "chains": 2, "burn_in_sweeps": 20, "draws": 40}}}"#,
+    )
+    .unwrap();
+    let report = json(&run(&[
+        "uncertainty",
+        FREM,
+        EVENTS,
+        "--fit-result",
+        "fixtures/frem/one_compartment_oral_frem.fit.json",
+        "--request",
+        request.to_str().unwrap(),
+    ]));
+    assert_eq!(report["qualification"]["qualified"], false);
+    assert!(report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|d| d["code"] == "metric_monte_carlo"));
+    assert!(report["coordinate_matrix_summary"]["parameters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|name| name == "frem_log_cholesky_3_3"));
     std::fs::remove_dir_all(&directory).ok();
 }

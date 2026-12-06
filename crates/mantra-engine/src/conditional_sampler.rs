@@ -4,6 +4,8 @@
 //! The chain's state is the whitened vector `z`, `eta = L z` with `L L^T` the prior covariance, so
 //! the target's negative log density is `obs(L z) + 0.5 z'z` up to a constant: the observation
 //! term of [`crate::conditional_nll`] and an identity prior, never `Omega^-1` (issue #280).
+//! On a FREM plan bound to its subject (issue #213) the observation term carries the subject's
+//! observed covariates as well, `-ln p(c_O | z)`, so the target is `p(eta | y, c_O)`.
 //!
 //! One sweep runs three named kernels in a fixed order, each a declared number of times:
 //!
@@ -152,7 +154,14 @@ fn observation(
     z: &[f64],
     solver: GenericOdeSolverPolicy,
 ) -> Result<f64> {
-    let value = crate::observation_nll_at_eta(model, subject, &whitening.latent(z), solver)?;
+    let mut value = crate::observation_nll_at_eta(model, subject, &whitening.latent(z), solver)?;
+    // A FREM subject's observed covariates (issue #212) are data of the same subject: their
+    // density given the effects is part of the target, `p(eta | y, c_O)` (issue #213). The term
+    // is a function of the whitened state itself, and a FREM plan that was not bound to its
+    // subject fails here by name.
+    if let Some(term) = model.frem_subject_term()? {
+        value += term.value(z);
+    }
     if value.is_nan() {
         return Err(MantraError::Numerical(
             "conditional sampler: the observation term is not a number".into(),

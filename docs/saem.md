@@ -272,6 +272,19 @@ omega_log_cholesky]`. It is an **observed** information at the realized records,
 marginal likelihood, estimated stochastically. Its `InformationMatrix` says so in `expectation`
 and `random_effect_treatment`, with the counts and the seed.
 
+On a **FREM plan** with continuous baseline covariates (issue #213, `docs/frem.md`) each subject's
+observed covariates are data. The chains sample `p(eta | y, c_O)`: the sampler's observation term
+carries the covariate term `-ln p(c_O | z)` of a plan bound to its subject. The derivatives are
+the blocks in the basis that moves with Omega's chart (`subject_moving_joint_blocks_at`), which
+carry the same term, over `[fixed; residual; omega_log_cholesky; frem]`; the latent vector is the
+whitened effects `w`, `eta = B(c) w`, and a centered coordinate shifts it by the factor at the
+point. Missing covariates are integrated in closed form, so the result is the observed information
+of the joint observed-data likelihood `p(y, c_O)` under each subject's own covariate mask.
+`crates/mantra-information/tests/frem_louis.rs` holds it to `mantra-reference`'s exact derivatives
+on a linear-Gaussian FREM with complete, partly observed and unobserved covariates, and
+`validation/frem_geometry/` uses it. SAEM, the importance-sampling stages and the posterior
+samplers still refuse a FREM plan.
+
 ### Which latent variable
 
 The identity holds for any latent variable in bijection with the random effects. Its two terms

@@ -259,6 +259,56 @@ fn the_louis_information_is_thread_invariant() {
     });
 }
 
+/// Issue #213: the Louis information of a FREM plan, whose chains target `p(eta | y, c_O)` and
+/// whose blocks carry each subject's covariate term, on subjects with every covariate, with one
+/// missing and with none.
+#[test]
+fn the_louis_information_of_a_frem_plan_is_thread_invariant() {
+    let population = compile_event_document(
+        &load_event_document(
+            include_str!("../../../fixtures/frem/one_compartment_oral_frem.events.json").as_bytes(),
+        )
+        .unwrap()
+        .document,
+    )
+    .unwrap();
+    let plan = mantra_engine::covariates::bind_series_backed_covariates(
+        load_model_package(
+            include_str!("../../../fixtures/frem/one_compartment_oral_frem.model.json").as_bytes(),
+        )
+        .unwrap()
+        .package
+        .compile()
+        .unwrap(),
+        &population.declarations,
+    )
+    .unwrap();
+    let design = MuDesign::new(
+        &plan,
+        population
+            .subjects
+            .iter()
+            .map(mantra_engine::covariates::resolve_subject_covariates)
+            .collect(),
+    );
+    let centering = latent_centering(&plan, &design).unwrap();
+    assert!(!centering.coordinates.is_empty());
+    let request = LouisRequest {
+        seed: 5,
+        chains: 2,
+        burn_in_sweeps: 8,
+        draws: 10,
+        ..LouisRequest::default()
+    };
+    let report = invariant(|policy| {
+        bytes(
+            &complete_data_louis_information(&plan, &population, policy, &centering, &request)
+                .unwrap(),
+        )
+    });
+    assert!(report.contains("frem_log_cholesky"));
+}
+
 #[test]
 fn the_importance_sampling_evaluation_is_thread_invariant_with_failed_draws() {
     // A proposal thirty times too wide: some draws fail numerically and are counted.
