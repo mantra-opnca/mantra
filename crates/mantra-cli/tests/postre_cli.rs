@@ -1036,3 +1036,160 @@ fn full_model_estimates_every_group_on_either_bank() {
         "the full model has no fit on the bank: not stationary",
     );
 }
+
+/// The simple model with a slot `EFF_i` multiplying clearance, its fit on the base events and a
+/// draw bank of that fit.
+fn slotted(directory: &Path) -> (String, String, String) {
+    let mut document: Value =
+        serde_json::from_slice(&std::fs::read(root().join(MODEL)).unwrap()).unwrap();
+    let individuals = document["scientific_model"]["individual_parameters"]
+        .as_array_mut()
+        .unwrap();
+    for individual in individuals.iter_mut() {
+        if individual["id"] == "CL_i" {
+            individual["expression"]["args"]
+                .as_array_mut()
+                .unwrap()
+                .insert(1, json!({"op": "individual", "id": "EFF_i"}));
+        }
+    }
+    individuals.push(json!({"id": "EFF_i", "unit": {"symbol": "1"},
+                            "expression": {"op": "constant", "value": 1.0}}));
+    let model = write(directory, "slotted.model.json", &document);
+    let events = &base().events;
+    let fit = run(&["fit", &model, events]);
+    assert!(fit.status.success(), "{}", stderr(&fit));
+    let fit_path = directory.join("slotted.fit.json");
+    std::fs::write(&fit_path, &fit.stdout).unwrap();
+    let fit_path = fit_path.to_str().unwrap().to_owned();
+    let design = json!({"axes": ["CL", "V", "Ka"], "seed": 377,
+                        "design": {"kind": "importance_draws", "draws": 300}});
+    let bank_request = request(directory, "bank.request.json", design, json!({}));
+    let bank = directory.join("slotted.bank.json");
+    let bank = bank.to_str().unwrap().to_owned();
+    let built = run(&[
+        "postre",
+        "bank",
+        &model,
+        events,
+        "--fit-result",
+        &fit_path,
+        "--request",
+        &bank_request,
+        "--output",
+        &bank,
+    ]);
+    assert!(built.status.success(), "{}", stderr(&built));
+    (model, fit_path, bank)
+}
+
+fn library_section() -> Value {
+    let input = |id: &str, unit: &str| {
+        json!({"id": id, "unit": unit, "domain": {"kind": "numeric", "lower": 0.0},
+               "provenance": {"kind": "baseline_covariate", "covariate": id}})
+    };
+    json!({
+        "target": {"individual_parameter": "EFF_i", "scope": "continuous",
+                   "chart": {"kind": "log"}, "unit": "1", "constant": "absorbed"},
+        "axis": "CL",
+        "inputs": [input("WT", "kg"), input("AGE", "a")],
+        "library": {
+            "inputs": [
+                {"input": "WT", "reference": 70.0,
+                 "terms": [{"kind": "log"}, {"kind": "saturating", "kappa": 1.0}]},
+                {"input": "AGE", "reference": 40.0, "terms": [{"kind": "log"}]}
+            ],
+            "interactions": [],
+            "collinearity": 0.9
+        },
+        "column_scale": "per_column_sd",
+        "lambdas": 3,
+        "min_ratio": 0.05,
+        "max_iterations": 200,
+        "complexity": {"kind": "bic"},
+        "resampling": {"resamples": 2, "seed": 11, "retain_min_frequency": 0.2,
+                       "max_proposals": 3, "scope": "chosen_penalty"},
+        "coefficient_prefix": "XI"
+    })
+}
+
+#[test]
+fn library_searches_a_draw_bank_and_propose_effect_lowers_its_report() {
+    let directory = directory("library");
+    let (model, fit, bank) = slotted(&directory);
+    let design = json!({"axes": ["CL", "V", "Ka"], "seed": 377,
+                        "design": {"kind": "importance_draws", "draws": 300}});
+    let with_library = request(
+        &directory,
+        "library.request.json",
+        design.clone(),
+        json!({"library": library_section()}),
+    );
+    let events = &base().events;
+    let on = |bank: &str, request: &str, extra: &[&str]| {
+        let mut args = vec![
+            "postre",
+            "library",
+            model.as_str(),
+            events.as_str(),
+            "--fit-result",
+            fit.as_str(),
+            "--bank",
+            bank,
+            "--request",
+            request,
+        ];
+        args.extend_from_slice(extra);
+        run(&args)
+    };
+    let output = directory.join("search.json");
+    let output = output.to_str().unwrap();
+    let searched = on(&bank, &with_library, &["--output", output]);
+    assert!(searched.status.success(), "{}", stderr(&searched));
+    let report = read(output);
+    assert_eq!(
+        report["schema_version"],
+        "mantra.postre-library-search/v1alpha1"
+    );
+    assert_eq!(report["objective"], DRAW_OBJECTIVE);
+    // The digest is the bank's searched: the one given, or the last redraw round's.
+    let searched_bank = match report["redraws"].as_array().and_then(|r| r.last()) {
+        Some(round) => round["bank_digest"].clone(),
+        None => read(&bank)["digest"].clone(),
+    };
+    assert_eq!(report["bank_digest"], searched_bank);
+    // Three terms declared, each with its class; the constant-only support is on the path.
+    assert_eq!(report["library"].as_array().unwrap().len(), 3);
+    let path = report["path"].as_array().unwrap();
+    assert!(path.iter().any(|entry| entry["terms"] == json!([])));
+    let proposals = report["proposals"].as_array().unwrap();
+    assert!(!proposals.is_empty());
+
+    // `propose-effect lower` reads the report as it reads an effect proposal.
+    let lowered = directory.join("lowered.model.json");
+    let lowered = lowered.to_str().unwrap();
+    let lower = run(&[
+        "propose-effect",
+        "lower",
+        &model,
+        output,
+        "--proposal",
+        "0",
+        "--shape",
+        "held",
+        "--output",
+        lowered,
+    ]);
+    assert!(lower.status.success(), "{}", stderr(&lower));
+    let inspected = run(&["inspect-model", lowered]);
+    assert!(inspected.status.success(), "{}", stderr(&inspected));
+
+    // What the arm itself refuses.
+    let bare = request(&directory, "bare.request.json", design, json!({}));
+    let no_section = on(&bank, &bare, &[]);
+    assert!(!no_section.status.success());
+    assert!(stderr(&no_section).contains("needs the request's `library` section"));
+    let marginal = on(surface_bank(), &with_library, &[]);
+    assert!(!marginal.status.success());
+    assert!(stderr(&marginal).contains("reads a draw bank"));
+}

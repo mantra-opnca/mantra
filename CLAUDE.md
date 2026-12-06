@@ -1325,7 +1325,12 @@ crates/
                        (`full_model.rs`, `postre full-model`, FFEM) and FREM (`frem_bank.rs`, `postre frem`,
                        `ImportanceRecycledFremJointContinuous`, through `mantra_frem::coefficients`); and the
                        exact backend (`exact.rs`, `--exact`): the same LASSO, AALASSO and stepwise code on
-                       `LaplaceContinuous`; `validation/postre/many` (effect sizes, selection, run time)
+                       `LaplaceContinuous`; `validation/postre/many` (effect sizes, selection, run time);
+                       and (#377, research, docs/effect-discovery.md section 14) `library_search.rs`,
+                       `mantra postre library`: #227's library searched on the draw bank's recycled
+                       objective with no teacher (`one_se` over subject folds or `bic`), its report read
+                       by `propose-effect lower|refit` through `ProposalView`; `research_only`, not
+                       promoted (`validation/library_on_bank/`)
   mantra-evidence      evidence analyses on fitted models (#237, docs/mie-bioequivalence.md): `mie_be`, model-
                        integrated-evidence bioequivalence of a 2x2 crossover, `mantra mie-be`: request/report,
                        role and effect-reach validation (`roles.rs`), paired counterfactual scenarios

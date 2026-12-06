@@ -41,6 +41,10 @@ mantra postre refit model.json events.json --fit-result base-fit.json --bank ban
     --request postre.json --selection selection.json --output refits.json
 # On a draw bank, each with the same arguments as `stepwise`:
 mantra postre search | full-model | frem | projpred ...
+# Research (issue #377, docs/effect-discovery.md section 14): a sparse library of effect-function
+# terms searched on a draw bank, lowered and refitted by `propose-effect`:
+mantra postre library model.json events.json --fit-result base-fit.json --bank bank.json \
+    --request postre.json --output library-search.json
 ```
 
 In R, `mantra_postre_bank()`, `mantra_postre_check()`, `mantra_postre_surface()`,

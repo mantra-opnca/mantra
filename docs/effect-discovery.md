@@ -359,6 +359,108 @@ outcome" has the numbers.
 | A proposal that is an `ExecutableModelPlan` | A proposal is evidence about a function, not a model; the model is made by a recorded, reviewable lowering. |
 | Stage C by default | A support-changing step is not a step on `LaplaceContinuous`; it needs a measured advantage first. |
 
+## 14. Search on a draw bank (#377)
+
+Research. Sections 3 to 8 search on samples of a fitted teacher, so the selection is judged
+against an estimate. Issue #318's draw bank (`docs/postre.md` section 5b) reweights each subject's
+individual-parameter draws at any locations, Omega and covariate map with no model refit, and on it
+the covariate map is linear in its coefficients. A library term evaluated at a subject's baseline
+inputs is then one more column of that map, with every shape (`kappa`, `rate`, `p`) held at its
+declared literal. `mantra postre library` searches the library of section 5 this way.
+
+```sh
+mantra postre library model.json events.json --fit-result base-fit.json --bank bank.json \
+    --request postre.json --output library-search.json
+mantra propose-effect lower model.json library-search.json --proposal 0 --shape held ...
+mantra propose-effect refit model.json events.json library-search.json refit.request.json \
+    --fit base-fit.json ...
+```
+
+**Names.** The objective is the bank's, `ImportanceRecycledMarginalContinuous`, never
+`LaplaceContinuous` and never `SparseLibraryLeastSquares`; the method keeps section 2's name. The
+report is `mantra.postre-library-search/v1alpha1`, and `propose-effect lower|refit` read it through
+the same view of a proposal they read an effect proposal through (`ProposalView`).
+
+**The request** (the `library` section of a PostRe request; nothing is defaulted): the target slot
+with its chart and `constant: absorbed`, the bank axis the slot acts on, the inputs, the library
+and column scale of section 5, the penalty path, the complexity rule, the resampling and an
+optional split.
+
+**The search.**
+
+1. *Slot check.* The slot is written to a probe value by the lowering's own operations, and the
+   individual parameters at zero random effects must move by the probe on the declared axis' chart
+   and on no other axis.
+2. *Columns.* Each term at each subject's baseline inputs; a term with no value at some subject is
+   counted and left out, as in section 5. Equivalence classes and duplicates come from the same
+   code as `propose`.
+3. *Path.* A LASSO path on the recycled objective by the shared proximal Newton solver
+   (`mantra_fit::group_lasso`), every term one group of unit weight, the locations and Omega
+   unpenalized. A support is the nonzero terms closed under the heredity rule. The constant-only
+   support is always on the path.
+4. *Unpenalized fits.* Every support is fitted with no penalty before any comparison; a support
+   whose fit fails stays on the path as a failed entry.
+5. *The complexity rule.* There is no teacher, so `teacher_discrepancy` has no counterpart.
+   `one_se` takes the smallest support whose held-out recycled objective over subject folds is
+   within one standard error (of the paired per-subject differences) of the path's best; `bic`
+   reads the unpenalized recycled values with `k` the support's size and `n` the subjects. Both
+   take the recycled objective as exact.
+6. *Stability.* The penalized fit at the chosen penalty on bootstrap resamples of the subjects.
+   The frequencies are conditional on that penalty and say so; a failed resample stays in the
+   denominator.
+7. *Support of the bank.* The whole search runs under the bank's redraw rounds; the report counts
+   the rounds, the subjects redrawn, the tails left and every path, fold and resample fit that had
+   no result.
+
+The report is bitwise the same at every thread count.
+
+**Refused by name:** an input that is not a baseline covariate; an event-scoped target; a slot that
+does not act additively on exactly one bank axis; a bank that is not a draw bank; `--exact`; a
+missing input value; a categorical or FREM bank; a teacher comparator in the refit (there is no
+teacher). A bank needs a qualified base fit, as every bank does.
+
+**What stays as it was.** Every selection is refitted exactly by `propose-effect refit` and is
+`exploratory` unless a split was declared; no chi-square reference is attached to a selection; the
+grammar gains nothing; the search is never Stage C (section 10), since no step of it is a step on
+`LaplaceContinuous` and nothing alternates.
+
+**Two things the prototype showed.**
+
+- The null fit can be a saddle of the recycled objective in the coefficients and Omega together,
+  so the solution at the path's largest penalty is not always the constant-only support. The
+  constant-only support is put on the path explicitly.
+- On a few subjects with a covariate that explains most of a parameter's variability, a penalized
+  fit drives that variance toward zero and the fit leaves the draws' coverage. That is the bank's
+  support exit, reported as a failed path entry, not a property of the library.
+
+**Assessment.** `validation/library_on_bank/` holds a protocol frozen before the run and its
+evidence: the population cells of section 11's study regenerated from their seeds (anchored on the
+recorded null fit's objective), the recorded teacher route as the comparator, one added cell with a
+strong saturating effect, and PostRe's many-covariate scenarios on clearance. Every refused bank
+and failed fit is in its denominator.
+
+**Outcome (full tier at `d17e4663`): `research_only`.** Three limits fail.
+
+- *Recovery.* The search recovers the truth's class support in 0.49 of the well-specified
+  replicates against the teacher route's 0.64, and in no cell more often than the teacher route.
+- *Function error.* The refitted function is within the 0.2 limit in 0.34 of them; the teacher
+  route's is in 0.36. As in section 11, the limit is beyond what these populations hold.
+- *Refits.* Every searched replicate's refit converged, but eight of ten sparse-sampling
+  replicates had no qualified base fit, hence no bank, and count against the limit.
+
+What it does buy: no nonconstant selection in 20 null replicates (the teacher route: 6), and where
+the teacher is misspecified it recovers the support in 8 of 10 replicates where the teacher route
+recovers none, with a held-out score better by 0.06 nats per subject. Elsewhere the refitted
+selections of the two routes predict held-out subjects alike. A strong saturating effect needed no
+redraw. On many covariates with linear truths it finds fewer true covariates than the draw
+stepwise and mostly through an exponential term standing in for the linear one. It costs four to
+nine times the teacher route's wall time, nearly all in the fold rule.
+
+**Decision.** Not promoted and no capability issue opened. The teacher route stays the documented
+way to propose an effect function; `postre library` stays a research command, of use where no
+trustworthy teacher exists or a null control matters more than recovery. Stage C is still not
+triggered: the held-out deficit against the refitted true form is within the margin here too.
+
 ## References
 
 - Brunton SL, Proctor JL, Kutz JN. Discovering governing equations from data by sparse

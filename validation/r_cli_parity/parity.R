@@ -517,6 +517,12 @@ parity_cases <- function() {
         fit_result = "fixtures/postre/simple.fit.json", bank = "fixtures/postre/simple.draws.bank.json", request = "fixtures/postre/simple.draws.request.json"),
       function(out) c("postre", "projpred", "validation/basic/fixtures/simple_initial.model.json", "fixtures/postre/simple_covariates.events.json",
         "--fit-result", "fixtures/postre/simple.fit.json", "--bank", "fixtures/postre/simple.draws.bank.json", "--request", "fixtures/postre/simple.draws.request.json")),
+    # `mantra postre library` (issue #377): the slotted simple model, its fit and draw bank.
+    case("postre-library", "postre library",
+      function(out) mantra::mantra_postre_library("fixtures/postre/library.model.json", "fixtures/postre/simple_covariates.events.json",
+        fit_result = "fixtures/postre/library.fit.json", bank = "fixtures/postre/library.bank.json", request = "fixtures/postre/library.request.json"),
+      function(out) c("postre", "library", "fixtures/postre/library.model.json", "fixtures/postre/simple_covariates.events.json",
+        "--fit-result", "fixtures/postre/library.fit.json", "--bank", "fixtures/postre/library.bank.json", "--request", "fixtures/postre/library.request.json")),
     case("postre-refit", "postre refit",
       function(out) mantra::mantra_postre_refit("validation/basic/fixtures/simple_initial.model.json", "fixtures/postre/simple_covariates.events.json",
         fit_result = "fixtures/postre/simple.fit.json", bank = "fixtures/postre/simple.bank.json", request = "fixtures/postre/simple.request.json", selection = "fixtures/postre/simple.selection.json"),

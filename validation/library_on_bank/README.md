@@ -52,7 +52,7 @@ support's.
 - **No gain in recovery.** The bank search recovers the truth's class support less often than the
   teacher route in eight of the ten well-specified cells with a recorded route and more often in
   none, and its refitted function error is the larger in eight. Its `bic` rule recovers the support
-  at least as often as `one_se` in every such cell, at the price of 2 nonconstant selections in
+  at least as often as `one_se` in nine of those ten cells, at the price of 2 nonconstant selections in
   the 20 null replicates.
 - **The error limit is beyond both routes.** The teacher route meets the 0.2 limit on the refitted
   function error about as rarely as the bank search does (the limits table's last column): the

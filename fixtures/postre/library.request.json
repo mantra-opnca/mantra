@@ -1,0 +1,75 @@
+{
+  "schema_version": "mantra.postre-request/v1alpha1",
+  "bank": {
+    "axes": [
+      "CL",
+      "V",
+      "Ka"
+    ],
+    "design": {
+      "kind": "importance_draws",
+      "draws": 100
+    },
+    "seed": 377
+  },
+  "library": {
+    "target": {
+      "individual_parameter": "EFF_i",
+      "scope": "continuous",
+      "chart": {
+        "kind": "log"
+      },
+      "unit": "1",
+      "constant": "absorbed"
+    },
+    "axis": "CL",
+    "inputs": [
+      {
+        "id": "WT",
+        "unit": "kg",
+        "domain": {
+          "kind": "numeric",
+          "lower": 0.0
+        },
+        "provenance": {
+          "kind": "baseline_covariate",
+          "covariate": "WT"
+        }
+      }
+    ],
+    "library": {
+      "inputs": [
+        {
+          "input": "WT",
+          "reference": 70.0,
+          "terms": [
+            {
+              "kind": "log"
+            },
+            {
+              "kind": "saturating",
+              "kappa": 1.0
+            }
+          ]
+        }
+      ],
+      "interactions": [],
+      "collinearity": 0.9
+    },
+    "column_scale": "per_column_sd",
+    "lambdas": 4,
+    "min_ratio": 0.05,
+    "max_iterations": 200,
+    "complexity": {
+      "kind": "bic"
+    },
+    "resampling": {
+      "resamples": 4,
+      "seed": 11,
+      "retain_min_frequency": 0.2,
+      "max_proposals": 3,
+      "scope": "chosen_penalty"
+    },
+    "coefficient_prefix": "XI"
+  }
+}
