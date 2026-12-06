@@ -1723,6 +1723,7 @@ dependencies = [
  "mantra-engine",
  "mantra-exec",
  "mantra-fit",
+ "mantra-manifolds",
  "mantra-model",
  "mantra-reference",
  "mantra-types",

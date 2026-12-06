@@ -249,7 +249,9 @@ pub enum SharedRuleKind {
 }
 
 /// The rule over an individual subject's own effects: Gauss-Hermite nodes per effect, centred at
-/// the subject's conditional mode and scaled by its curvature. One node is the Laplace term.
+/// the subject's conditional mode and scaled by its curvature, at least three. The
+/// gradient holds centre and scale, so the one-node Laplace term is not offered: its gradient is
+/// the moving centre's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct IndividualRule {
@@ -273,10 +275,10 @@ pub struct Audit {
 pub struct FitSettings {
     pub max_iterations: usize,
     pub gradient_tolerance: f64,
-    /// Rounds of re-centring the rules over shared and individual effects.
-    pub max_rounds: usize,
-    /// A round changes nothing once re-centring moves the objective by less than this.
-    pub round_tolerance: f64,
+    /// A stop the trust region does not call converged is one where the Newton decrement is
+    /// within this many nats: the gradient holds each rule's scale, so near the optimum it can
+    /// differ from the value's by the rule's own error.
+    pub decrement_tolerance: f64,
 }
 
 impl Default for FitSettings {
@@ -284,8 +286,7 @@ impl Default for FitSettings {
         Self {
             max_iterations: 200,
             gradient_tolerance: 1e-6,
-            max_rounds: 8,
-            round_tolerance: 1e-6,
+            decrement_tolerance: 1e-6,
         }
     }
 }
@@ -517,13 +518,22 @@ impl AggregationRequest {
             Method::PlugIn | Method::TaylorFirst | Method::TaylorSecond | Method::Analytical => {}
         }
         if let Some(rule) = self.shared_rule {
-            if rule.order == 0 {
-                return Err(invalid("shared_rule: order must be positive".into()));
+            if rule.order < 3 {
+                return Err(invalid(
+                    "shared_rule: order must be at least 3; the gradient holds each rule at its \
+                     centre, which is the integral's gradient only where the rule resolves the \
+                     integrand"
+                        .into(),
+                ));
             }
         }
         if let Some(rule) = self.individual_rule {
-            if rule.order == 0 {
-                return Err(invalid("individual_rule: order must be positive".into()));
+            if rule.order < 3 {
+                return Err(invalid(
+                    "individual_rule: order must be at least 3; one node held at its centre is \
+                     not the Laplace term, whose gradient moves the centre"
+                        .into(),
+                ));
             }
         }
         if let Some(audit) = self.audit {

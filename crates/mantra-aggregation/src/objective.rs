@@ -333,14 +333,16 @@ fn centre_of(
     )))
 }
 
-/// `ln int N(s) exp(h(s)) ds` by the rule at `centre`, and its gradient with the rule held:
-/// `terms[k] = (h, grad h)` at node `k`.
+/// `ln int N(s) exp(h(s)) ds` by the rule at `centre`: the value, its gradient with the rule
+/// held, and its derivative in the centre. `terms[k] = (h, grad h)` at node `k` and `latent[k]`
+/// is `dh/ds` there.
 fn rule_value(
     centre: &Centre,
     nodes: &[(Vec<f64>, f64)],
     points: &[Vec<f64>],
     terms: &[(f64, Vec<f64>)],
-) -> (f64, Vec<f64>) {
+    latent: &[Vec<f64>],
+) -> (f64, Vec<f64>, Vec<f64>) {
     let log_terms: Vec<f64> = nodes
         .iter()
         .zip(points)
@@ -352,18 +354,57 @@ fn rule_value(
         })
         .collect();
     let total = math::log_sum_exp(&log_terms);
-    let log_scale: f64 = (0..centre.scale.len())
-        .map(|a| math::ln(centre.scale[a][a]))
-        .sum();
+    let dimension = centre.scale.len();
+    let log_scale: f64 = (0..dimension).map(|a| math::ln(centre.scale[a][a])).sum();
     let directions = terms[0].1.len();
     let mut gradient = vec![0.0; directions];
-    for (log_term, (_, term_gradient)) in log_terms.iter().zip(terms) {
+    let mut d_centre = vec![0.0; dimension];
+    for (index, (log_term, (_, term_gradient))) in log_terms.iter().zip(terms).enumerate() {
         let share = math::exp(log_term - total);
         for d in 0..directions {
             gradient[d] += share * term_gradient[d];
         }
+        for a in 0..dimension {
+            d_centre[a] += share * (latent[index][a] - points[index][a]);
+        }
     }
-    (total + log_scale, gradient)
+    (total + log_scale, gradient, d_centre)
+}
+
+/// Adds to `gradient` what the centre's own movement contributes: `dV/dc . dc/dtheta`, with
+/// `dc/dtheta = S S' d(grad_s h)/dtheta` from the centre's stationarity and the cross derivative
+/// read as the central difference in `s` of `at`, the gradient of `h` over every direction.
+///
+/// An exact rule does not depend on its centre, so this term is the rule's error's; it is what
+/// makes the gradient the value's where an integrand is sharp and its mode moves by many of its
+/// own widths. The scale is held: following it would need third derivatives.
+fn follow_centre(
+    centre: &Centre,
+    d_centre: &[f64],
+    gradient: &mut [f64],
+    at: &mut dyn FnMut(&[f64]) -> Result<Vec<f64>>,
+) -> Result<()> {
+    let dimension = centre.centre.len();
+    let transposed: Vec<f64> = (0..dimension)
+        .map(|b| {
+            (b..dimension)
+                .map(|a| centre.scale[a][b] * d_centre[a])
+                .sum()
+        })
+        .collect();
+    let weight = image(&centre.scale, &transposed);
+    for a in 0..dimension {
+        let step = 1e-3 * centre.scale[a][a];
+        let mut up = centre.centre.clone();
+        up[a] += step;
+        let mut down = centre.centre.clone();
+        down[a] -= step;
+        let (g_up, g_down) = (at(&up)?, at(&down)?);
+        for d in 0..gradient.len() {
+            gradient[d] += weight[a] * (g_up[d] - g_down[d]) / (2.0 * step);
+        }
+    }
+    Ok(())
 }
 
 impl<'a> Problem<'a> {
@@ -663,7 +704,11 @@ impl<'a> Problem<'a> {
                 centre
             }
         };
-        let order = self.request.individual_rule.map_or(1, |rule| rule.order);
+        let order = self
+            .request
+            .individual_rule
+            .expect("resolved with the data")
+            .order;
         let nodes = tensor_nodes(q, order)?;
         let points: Vec<Vec<f64>> = nodes
             .iter()
@@ -672,14 +717,20 @@ impl<'a> Problem<'a> {
                 (0..q).map(|a| centre.centre[a] + moved[a]).collect()
             })
             .collect();
-        let terms: Vec<(f64, Vec<f64>)> = points
-            .iter()
-            .map(|w| {
-                let (value, gradient, _, _) = self.individual_at(point, individual, w, x)?;
-                Ok((value, gradient))
-            })
-            .collect::<Result<_>>()?;
-        Ok(rule_value(&centre, &nodes, &points, &terms))
+        let mut terms = Vec::with_capacity(points.len());
+        let mut latent = Vec::with_capacity(points.len());
+        for w in &points {
+            let (value, gradient, d_w, _) = self.individual_at(point, individual, w, x)?;
+            terms.push((value, gradient));
+            latent.push(d_w);
+        }
+        let (value, mut gradient, d_centre) = rule_value(&centre, &nodes, &points, &terms, &latent);
+        if mode != Mode::Frozen {
+            follow_centre(&centre, &d_centre, &mut gradient, &mut |w: &[f64]| {
+                Ok(self.individual_at(point, individual, w, x)?.1)
+            })?;
+        }
+        Ok((value, gradient))
     }
 
     /// A node's log density at shared effects `x`, with its gradient over every direction.
@@ -793,7 +844,21 @@ impl<'a> Problem<'a> {
                 for (index, s) in points.iter().enumerate() {
                     terms.push(below(s, mode, &format!("@{index}"), centres, arms)?);
                 }
-                let (value, mut gradient) = rule_value(&centre, &nodes, &points, &terms);
+                let latent: Vec<Vec<f64>> = terms
+                    .iter()
+                    .map(|(_, gradient): &(f64, Vec<f64>)| {
+                        gradient[n_phi + offset..n_phi + offset + dimension].to_vec()
+                    })
+                    .collect();
+                let (value, mut gradient, d_centre) =
+                    rule_value(&centre, &nodes, &points, &terms, &latent);
+                if mode != Mode::Frozen && rule.kind == SharedRuleKind::Centred {
+                    let mut scratch = RootCentres::new();
+                    let mut unused = BTreeMap::new();
+                    follow_centre(&centre, &d_centre, &mut gradient, &mut |s: &[f64]| {
+                        Ok(below(s, Mode::Search, "", &mut scratch, &mut unused)?.1)
+                    })?;
+                }
                 // This tier's effect is integrated: nothing above reads a derivative in it.
                 for d in 0..dimension {
                     gradient[n_phi + offset + d] = 0.0;
@@ -886,6 +951,27 @@ impl<'a> Problem<'a> {
             },
             found,
         ))
+    }
+
+    /// Every arm's moments at `phi` with the shared effects at zero.
+    pub fn moments(&self, phi: &[f64]) -> Result<Vec<Moments>> {
+        let point = self.layout.at(self.plan, phi)?;
+        let x = vec![0.0; self.plan.group_dimension()];
+        mantra_exec::map_outer(
+            Axis::Group,
+            self.policy.num_threads,
+            self.data.arms.len(),
+            |arm| {
+                arm_moments(
+                    &self.arm_context(&point, arm),
+                    &self.rules.arms[arm],
+                    &x,
+                    &self.request.method,
+                )
+            },
+        )?
+        .into_iter()
+        .collect()
     }
 
     /// The objective at `phi` with every rule re-centred, and the centres found.

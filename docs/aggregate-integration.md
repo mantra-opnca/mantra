@@ -96,9 +96,9 @@ L_s(phi) = int p(b_s) prod_{a in s} [ int p(b_a) N(Ybar_a; mu_a(b_s, b_a), C_a(b
 The integral over a shared effect is outside the product of everything that shares it, so
 `Var(Ybar) = E_b[V/n] + Var_b[mu]`, whose second term does not vanish with `n`, and the
 covariance between a study's arms and between its arms and its individuals come from the
-integral and are never added by hand. `l_i` is the individual's Laplace term over its own `eta`
-at the shared effects held (`conditional_nll_with_group` and its mode search). A study with no
-tier in the plan has no outer integral.
+integral and are never added by hand. `l_i` is the individual's integral over its own `eta` at
+the shared effects held, by a Gauss-Hermite rule of declared order centred at the individual's
+conditional mode. A study with no tier in the plan has no outer integral.
 
 **What it is not.** For a summary `S = T(Y_1..Y_n)`, `p(S | phi)` is not the individual density
 at `S`, and `log E[p]` is not `E[log p]`. Only the arithmetic mean is scored here; a reported SD,
@@ -148,7 +148,9 @@ with `L_s` as in section 3, where
 1. `N(Ybar_a; mu_a, C_a)` is a **central-limit approximation** of the law of the arm's means: the
    two moments are exact under the declared law up to the integration error of section 6, the
    normal shape is not;
-2. `l_i` is a **Laplace approximation** over an individual subject's own effects;
+2. `l_i` is an **adaptive Gauss-Hermite rule** over an individual subject's own effects
+   (`individual_rule.order`, at least three nodes per effect: the gradient of section 7 holds a
+   rule's scale, which the one-node Laplace term does not survive);
 3. the integrals over shared effects are Gauss-Hermite rules of declared order in the whitened
    coordinates of each tier's covariance, **centred at the mode of the integrand and scaled by
    its curvature there**, at most two effects per tier. A rule centred on the prior is not
@@ -200,11 +202,24 @@ normal points, so the gradient differentiates the same finite sum.
   covariate is refused for `taylor_*` and `control_variate` and its gradient in a law parameter
   refused.
 
-The fit steps by `rtr_core` in the Gaussian law's Fisher information where there is no shared
-effect, and in the per-study score outer product otherwise. With a centred rule the nodes move
-with the parameters; the score differentiates the centre and scale through the mode's implicit
-function, so it is still the gradient of the number reported. No Hessian of the objective is
-required or claimed, and an uncertainty is the inverse of the named metric, never qualified.
+The fit steps by `rtr_core` on the objective with every rule over shared and individual effects
+re-centred at each point. Its gradient holds each rule's scale and follows its centre: an
+integral does not depend on where its rule is placed, so holding a rule is right up to the
+derivative of the rule's own error, and the centre's movement is added because that error is not
+small where an integrand is sharp and its mode moves by many of its own widths (rich individual
+data: holding the centre as well left the gradient wrong by 0.06 at five nodes per effect, and
+following it, by 0.003). The centre's derivative is the implicit function's, its cross
+derivative read by central differences in the latent variable of the exact gradient. Following
+the scale would need the model's third derivatives and is not done; what that costs is measured
+at every estimate and reported (`gradient_consistency`: the gradient against central differences
+of the re-centred objective). The Hessian model is the gradient's central difference, and the
+reported covariance is its inverse at the estimate: the inverse observed Hessian of this named
+objective, never qualified. A stop the trust region does not call converged is converged where
+the Newton decrement is within `decrement_tolerance` (default `1e-6` nats).
+
+The Taylor baselines and the control variate have no exact gradient here (theirs would need the
+model's third derivatives): their gradient is the value's central difference, and every report
+says which it was (`gradient: exact | central_differences`).
 
 ## 8. Assessment and gates
 

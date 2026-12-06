@@ -11,11 +11,13 @@
 
 pub mod analytical;
 pub mod coordinates;
+pub mod fit;
 pub mod individual;
 pub mod moments;
 pub mod objective;
 pub mod particles;
 pub mod population;
+pub mod report;
 pub mod request;
 
 /// The objective's name, in every report (`docs/aggregate-integration.md`, section 5).
