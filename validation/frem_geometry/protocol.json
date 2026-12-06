@@ -1,0 +1,271 @@
+{
+ "schema": "mantra.frem-geometry-protocol/v1alpha1",
+ "issue": 213,
+ "status": "draft",
+ "subjects": 100,
+ "seeds": {
+  "development": 2130001,
+  "held_out": 2130002
+ },
+ "truth": {
+  "CL": 4.0,
+  "V": 20.0,
+  "absorption_rate": 1.2,
+  "dose": 100.0,
+  "covariate_means": [
+   0.05,
+   3.0
+  ],
+  "sd": [
+   0.3,
+   0.25,
+   0.2,
+   10.0
+  ],
+  "correlations": {
+   "moderate": [
+    [
+     1.0,
+     0.2,
+     0.6,
+     -0.3
+    ],
+    [
+     0.2,
+     1.0,
+     0.5,
+     0.0
+    ],
+    [
+     0.6,
+     0.5,
+     1.0,
+     0.3
+    ],
+    [
+     -0.3,
+     0.0,
+     0.3,
+     1.0
+    ]
+   ],
+   "redundant": [
+    [
+     1.0,
+     0.2,
+     0.6,
+     0.55
+    ],
+    [
+     0.2,
+     1.0,
+     0.5,
+     0.4
+    ],
+    [
+     0.6,
+     0.5,
+     1.0,
+     0.85
+    ],
+    [
+     0.55,
+     0.4,
+     0.85,
+     1.0
+    ]
+   ]
+  }
+ },
+ "designs": {
+  "rich": [
+   0.5,
+   1.0,
+   2.0,
+   4.0,
+   8.0,
+   12.0,
+   24.0
+  ],
+  "sparse": [
+   1.0,
+   6.0,
+   24.0
+  ],
+  "saturated": [
+   2.0,
+   12.0
+  ]
+ },
+ "masks": {
+  "none": {},
+  "fixed": {
+   "WT": {
+    "period": 5,
+    "missing_residues": [
+     4
+    ]
+   },
+   "AGE": {
+    "period": 10,
+    "missing_residues": [
+     0,
+     1,
+     2
+    ]
+   }
+  }
+ },
+ "cells": {
+  "rich_complete": {
+   "design": "rich",
+   "correlation": "moderate",
+   "mask": "none",
+   "sigma_prop": 0.15
+  },
+  "rich_masked": {
+   "design": "rich",
+   "correlation": "moderate",
+   "mask": "fixed",
+   "sigma_prop": 0.15
+  },
+  "sparse_complete": {
+   "design": "sparse",
+   "correlation": "moderate",
+   "mask": "none",
+   "sigma_prop": 0.15
+  },
+  "sparse_masked": {
+   "design": "sparse",
+   "correlation": "moderate",
+   "mask": "fixed",
+   "sigma_prop": 0.15
+  },
+  "noisy_complete": {
+   "design": "rich",
+   "correlation": "moderate",
+   "mask": "none",
+   "sigma_prop": 0.5,
+   "quadrature_nodes": 32
+  },
+  "redundant_rich_complete": {
+   "design": "rich",
+   "correlation": "redundant",
+   "mask": "none",
+   "sigma_prop": 0.15
+  },
+  "redundant_sparse_masked": {
+   "design": "sparse",
+   "correlation": "redundant",
+   "mask": "fixed",
+   "sigma_prop": 0.15
+  },
+  "saturated_masked": {
+   "design": "saturated",
+   "correlation": "moderate",
+   "mask": "fixed",
+   "sigma_prop": 0.15,
+   "stress": true
+  }
+ },
+ "fit": {
+  "max_iterations": 300
+ },
+ "quadrature_nodes": 16,
+ "fresh_subjects": 2000,
+ "louis": {
+  "seed": 2130,
+  "threads": 2,
+  "interval_setting": "long",
+  "settings": {
+   "default": {
+    "chains": 4,
+    "burn_in_sweeps": 200,
+    "draws": 500,
+    "t_quantile": 3.182
+   },
+   "long": {
+    "chains": 8,
+    "burn_in_sweeps": 300,
+    "draws": 4000,
+    "t_quantile": 2.365
+   }
+  }
+ },
+ "phases": {
+  "smoke": {
+   "split": "development",
+   "cells": [
+    "rich_complete",
+    "sparse_masked"
+   ],
+   "replicates": 2,
+   "subjects": 40,
+   "louis_replicates": 1,
+   "louis_settings": [
+    "default"
+   ],
+   "invariance_cells": [
+    "rich_complete"
+   ]
+  },
+  "pilot": {
+   "split": "development",
+   "cells": [
+    "rich_complete",
+    "rich_masked",
+    "sparse_complete",
+    "sparse_masked",
+    "noisy_complete",
+    "redundant_rich_complete",
+    "redundant_sparse_masked",
+    "saturated_masked"
+   ],
+   "replicates": 20,
+   "louis_replicates": 2,
+   "invariance_cells": [
+    "rich_complete",
+    "sparse_masked"
+   ]
+  },
+  "held_out": {
+   "split": "held_out",
+   "cells": [
+    "rich_complete",
+    "rich_masked",
+    "sparse_complete",
+    "sparse_masked",
+    "noisy_complete",
+    "redundant_rich_complete",
+    "redundant_sparse_masked",
+    "saturated_masked"
+   ],
+   "replicates": 300,
+   "louis_replicates": 5,
+   "invariance_cells": [
+    "rich_complete",
+    "sparse_masked",
+    "redundant_rich_complete"
+   ]
+  }
+ },
+ "invariance": {
+  "relative_ridge": 0.05
+ },
+ "thresholds": {
+  "coverage_band": [
+   0.9,
+   0.99
+  ],
+  "association_interval_scale": "identity",
+  "oracle_agreement": 1e-09,
+  "invariance_nats": 1e-06,
+  "standard_error_ratio_band": [
+   0.95,
+   1.05
+  ],
+  "louis_share_within_t": 0.85,
+  "integration_information": 0.005,
+  "boundary_unexplained": 0.01
+ }
+}

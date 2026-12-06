@@ -1250,5 +1250,13 @@
   "needs": [
    "validation/sindy_effect_functions/reports/engine.json"
   ]
+ },
+ {
+  "script": "render_frem_geometry.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
  }
 ]

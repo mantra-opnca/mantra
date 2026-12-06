@@ -1,0 +1,5240 @@
+{
+ "schema": "mantra.frem-geometry-study/v1alpha1",
+ "issue": 213,
+ "mode": "smoke",
+ "phase": "smoke",
+ "protocol": {
+  "status": "draft",
+  "digest": "a22d4a3f70249addec7671a3628220e42576c2237bbb3b15eb929d59e44c8e4c",
+  "frozen_digest": null
+ },
+ "subjects": 40,
+ "replicates": 2,
+ "louis_replicates": 1,
+ "cells": {
+  "rich_complete": {
+   "cell": "rich_complete",
+   "stress": false,
+   "planned": 2,
+   "statuses": {
+    "ok": 2
+   },
+   "converged": 2,
+   "truth": {
+    "A[WT]": 0.3571002948788884,
+    "V[ETA_CL|WT]": 0.057600000000000005,
+    "R2[ETA_CL|WT]": 0.3599999999999999,
+    "B[ETA_CL,WT|WT]": 0.8999999999999998,
+    "V[ETA_V|WT]": 0.046875,
+    "R2[ETA_V|WT]": 0.25,
+    "B[ETA_V,WT|WT]": 0.625,
+    "A[AGE]": 0.0492200364066262,
+    "V[ETA_CL|AGE]": 0.0819,
+    "R2[ETA_CL|AGE]": 0.08999999999999997,
+    "B[ETA_CL,AGE|AGE]": -0.009,
+    "V[ETA_V|AGE]": 0.0625,
+    "R2[ETA_V|AGE]": 0.0,
+    "B[ETA_V,AGE|AGE]": 0.0,
+    "A[WT+AGE]": 0.6758226128533575,
+    "V[ETA_CL|WT+AGE]": 0.03481318681318682,
+    "R2[ETA_CL|WT+AGE]": 0.6131868131868131,
+    "B[ETA_CL,WT|WT+AGE]": 1.137362637362637,
+    "B[ETA_CL,AGE|WT+AGE]": -0.01582417582417583,
+    "V[ETA_V|WT+AGE]": 0.04532967032967033,
+    "R2[ETA_V|WT+AGE]": 0.27472527472527475,
+    "B[ETA_V,WT|WT+AGE]": 0.6868131868131868,
+    "B[ETA_V,AGE|WT+AGE]": -0.004120879120879125,
+    "A[AGE|WT]": 0.31872231797446915,
+    "A[WT|AGE]": 0.6266025764467313
+   },
+   "estimands": {
+    "A[WT]": {
+     "truth": 0.3571002948788884,
+     "n": 2,
+     "mean": 0.42952208125776714,
+     "median": 0.42952208125776714,
+     "bias": 0.07242178637887875,
+     "empirical_sd": 0.03774738730437756,
+     "rmse": 0.07718385690324946,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.1288529062399391
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.1288529062399391
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.12880336117430685
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.12880336117430685
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "V[ETA_CL|WT]": {
+     "truth": 0.057600000000000005,
+     "n": 2,
+     "mean": 0.04273372172392878,
+     "median": 0.04273372172392878,
+     "bias": -0.014866278276071225,
+     "empirical_sd": 0.0009932565805344678,
+     "rmse": 0.0148828595739856,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.010274982769230922
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.010274982769230922
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.01026143483112267
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.01026143483112267
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "R2[ETA_CL|WT]": {
+     "truth": 0.3599999999999999,
+     "n": 2,
+     "mean": 0.4985312368152667,
+     "median": 0.4985312368152667,
+     "bias": 0.1385312368152668,
+     "empirical_sd": 0.05501706005334926,
+     "rmse": 0.14389003447780688,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.1155796142389386
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.11546445994384147
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "B[ETA_CL,WT|WT]": {
+     "truth": 0.8999999999999998,
+     "n": 2,
+     "mean": 1.0156394755554843,
+     "median": 1.0156394755554843,
+     "bias": 0.11563947555548448,
+     "empirical_sd": 0.35217162294933513,
+     "rmse": 0.2745631335633606,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.1640470525584664
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.1639911677328791
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "V[ETA_V|WT]": {
+     "truth": 0.046875,
+     "n": 2,
+     "mean": 0.0521012445964591,
+     "median": 0.0521012445964591,
+     "bias": 0.005226244596459102,
+     "empirical_sd": 0.00889367964447679,
+     "rmse": 0.008176943279203321,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.012792126464602505
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.012792126464602505
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.01278961730934446
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.01278961730934446
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "R2[ETA_V|WT]": {
+     "truth": 0.25,
+     "n": 2,
+     "mean": 0.21202786734340423,
+     "median": 0.21202786734340423,
+     "bias": -0.03797213265659577,
+     "empirical_sd": 0.12609422479848797,
+     "rmse": 0.09691109132733938,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.11450892766298518
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.11453060804357776
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "B[ETA_V,WT|WT]": {
+     "truth": 0.625,
+     "n": 2,
+     "mean": 0.5455778058164612,
+     "median": 0.5455778058164612,
+     "bias": -0.0794221941835388,
+     "empirical_sd": 0.12322597394586036,
+     "rmse": 0.11789913170325164,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.1813050962964552
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.18133741271088089
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "A[AGE]": {
+     "truth": 0.0492200364066262,
+     "n": 2,
+     "mean": 0.03324125201094996,
+     "median": 0.03324125201094996,
+     "bias": -0.015978784395676238,
+     "empirical_sd": 0.04359131755112174,
+     "rmse": 0.03471920266487803,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 1,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 0.5,
+       "coverage_of_intervals": 0.5,
+       "wilson_of_planned": [
+        0.09453120573423074,
+        0.9054687942657693
+       ],
+       "mean_standard_error": 0.03323918727050613
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.03323918727050613
+      },
+      "exact/identity": {
+       "covered": 1,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 0.5,
+       "coverage_of_intervals": 0.5,
+       "wilson_of_planned": [
+        0.09453120573423074,
+        0.9054687942657693
+       ],
+       "mean_standard_error": 0.0332139533789058
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.0332139533789058
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "V[ETA_CL|AGE]": {
+     "truth": 0.0819,
+     "n": 2,
+     "mean": 0.08312382104992372,
+     "median": 0.08312382104992372,
+     "bias": 0.0012238210499237179,
+     "empirical_sd": 0.004280913781579375,
+     "rmse": 0.003265095613438373,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.019303168798426418
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.019303168798426418
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.01930269366895904
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.01930269366895904
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "R2[ETA_CL|AGE]": {
+     "truth": 0.08999999999999997,
+     "n": 2,
+     "mean": 0.027717215452486788,
+     "median": 0.027717215452486788,
+     "bias": -0.06228278454751318,
+     "empirical_sd": 0.034182780773533206,
+     "rmse": 0.0668085062076504,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 1,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 0.5,
+       "coverage_of_intervals": 0.5,
+       "wilson_of_planned": [
+        0.09453120573423074,
+        0.9054687942657693
+       ],
+       "mean_standard_error": 0.04432152359274723
+      },
+      "exact/identity": {
+       "covered": 1,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 0.5,
+       "coverage_of_intervals": 0.5,
+       "wilson_of_planned": [
+        0.09453120573423074,
+        0.9054687942657693
+       ],
+       "mean_standard_error": 0.044288155344756025
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "B[ETA_CL,AGE|AGE]": {
+     "truth": -0.009,
+     "n": 2,
+     "mean": -0.004648197686397534,
+     "median": -0.004648197686397534,
+     "bias": 0.004351802313602465,
+     "empirical_sd": 0.00414076742965868,
+     "rmse": 0.0052451082762834216,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.004931993447909545
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.004928117771364883
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "V[ETA_V|AGE]": {
+     "truth": 0.0625,
+     "n": 2,
+     "mean": 0.06655841283149727,
+     "median": 0.06655841283149727,
+     "bias": 0.004058412831497271,
+     "empirical_sd": 0.02402848910744967,
+     "rmse": 0.01746868223720025,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.01600949184287857
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.01600949184287857
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.016009126649216776
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.016009126649216776
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "R2[ETA_V|AGE]": {
+     "truth": 0.0,
+     "n": 2,
+     "mean": 0.025526937638790825,
+     "median": 0.025526937638790825,
+     "bias": 0.025526937638790825,
+     "empirical_sd": 0.03597797158999282,
+     "rmse": 0.036039308609903724,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.037019961328366296
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.03700975980143161
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "B[ETA_V,AGE|AGE]": {
+     "truth": 0.0,
+     "n": 2,
+     "mean": 0.002983450356157115,
+     "median": 0.002983450356157115,
+     "bias": 0.002983450356157115,
+     "empirical_sd": 0.0038314811001887166,
+     "rmse": 0.004030024781338904,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.00443878422407894
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.004437725732248821
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "A[WT+AGE]": {
+     "truth": 0.6758226128533575,
+     "n": 2,
+     "mean": 0.6653160347928135,
+     "median": 0.6653160347928135,
+     "bias": -0.010506578060544003,
+     "empirical_sd": 0.006114453544668178,
+     "rmse": 0.011361401921297266,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.15198538348557344
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.15198538348557344
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.15189487604356908
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.15189487604356908
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "V[ETA_CL|WT+AGE]": {
+     "truth": 0.03481318681318682,
+     "n": 2,
+     "mean": 0.02879707554142468,
+     "median": 0.02879707554142468,
+     "bias": -0.006016111271762138,
+     "empirical_sd": 0.0010072926803893487,
+     "rmse": 0.0060581279374247645,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.007162428474488489
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.007162428474488489
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.007147506724785865
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.007147506724785865
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "R2[ETA_CL|WT+AGE]": {
+     "truth": 0.6131868131868131,
+     "n": 2,
+     "mean": 0.6619025310956874,
+     "median": 0.6619025310956874,
+     "bias": 0.0487157179088743,
+     "empirical_sd": 0.04103641439191737,
+     "rmse": 0.05670286434078615,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.09157700736153082
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.09145326955008154
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "B[ETA_CL,WT|WT+AGE]": {
+     "truth": 1.137362637362637,
+     "n": 2,
+     "mean": 1.2100295824450016,
+     "median": 1.2100295824450016,
+     "bias": 0.07266694508236449,
+     "empirical_sd": 0.2841771178903179,
+     "rmse": 0.21367920365310983,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.14571859496903183
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.14565310231890471
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "B[ETA_CL,AGE|WT+AGE]": {
+     "truth": -0.01582417582417583,
+     "n": 2,
+     "mean": -0.013428746289021746,
+     "median": -0.013428746289021746,
+     "bias": 0.0023954295351540852,
+     "empirical_sd": 0.00013684607252053923,
+     "rmse": 0.0023973831737272764,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.0032174990828302058
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.003212798394096679
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "V[ETA_V|WT+AGE]": {
+     "truth": 0.04532967032967033,
+     "n": 2,
+     "mean": 0.04837642596219602,
+     "median": 0.04837642596219602,
+     "bias": 0.0030467556325256898,
+     "empirical_sd": 0.005402990822664792,
+     "rmse": 0.00488660155928709,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.011956564256432961
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.011956564256432961
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.011954094466329243
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.011954094466329243
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "R2[ETA_V|WT+AGE]": {
+     "truth": 0.27472527472527475,
+     "n": 2,
+     "mean": 0.26111620525428103,
+     "median": 0.26111620525428103,
+     "bias": -0.013609069470993718,
+     "empirical_sd": 0.16149283110409526,
+     "rmse": 0.1150007566100078,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.11807974451081935
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.11809799553116082
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "B[ETA_V,WT|WT+AGE]": {
+     "truth": 0.6868131868131868,
+     "n": 2,
+     "mean": 0.6044652183462442,
+     "median": 0.6044652183462442,
+     "bias": -0.08234796846694259,
+     "empirical_sd": 0.2686128009121579,
+     "rmse": 0.20702078716295585,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.1878341191594558
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.18787574867309964
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "B[ETA_V,AGE|WT+AGE]": {
+     "truth": -0.004120879120879125,
+     "n": 2,
+     "mean": -0.0025088992422283825,
+     "median": -0.0025088992422283825,
+     "bias": 0.0016119798786507428,
+     "empirical_sd": 0.009207412818703317,
+     "rmse": 0.006707212873928033,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 1,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 0.5,
+       "coverage_of_intervals": 0.5,
+       "wilson_of_planned": [
+        0.09453120573423074,
+        0.9054687942657693
+       ],
+       "mean_standard_error": 0.004160530748493277
+      },
+      "exact/identity": {
+       "covered": 1,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 0.5,
+       "coverage_of_intervals": 0.5,
+       "wilson_of_planned": [
+        0.09453120573423074,
+        0.9054687942657693
+       ],
+       "mean_standard_error": 0.004159920226324469
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "A[AGE|WT]": {
+     "truth": 0.31872231797446915,
+     "n": 2,
+     "mean": 0.2357939535350464,
+     "median": 0.2357939535350464,
+     "bias": -0.08292836443942275,
+     "empirical_sd": 0.043861840849045736,
+     "rmse": 0.08853837682006162,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.10427637685682134
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.10427637685682134
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.10413718336703645
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.10413718336703645
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "A[WT|AGE]": {
+     "truth": 0.6266025764467313,
+     "n": 2,
+     "mean": 0.6320747827818636,
+     "median": 0.6320747827818636,
+     "bias": 0.005472206335132235,
+     "empirical_sd": 0.04970577109578992,
+     "rmse": 0.0355707306965684,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.14745876397290913
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.14745876397290913
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.14737044617106404
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.14737044617106404
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    }
+   },
+   "expected_information": {
+    "replicates": 2,
+    "parameters": [
+     "log_CL",
+     "log_V",
+     "log_SIGMA_PROP",
+     "omega_log_cholesky_0_0",
+     "omega_log_cholesky_1_0",
+     "omega_log_cholesky_1_1",
+     "frem_mean_WT",
+     "frem_mean_AGE",
+     "frem_log_cholesky_2_0",
+     "frem_log_cholesky_2_1",
+     "frem_log_cholesky_2_2",
+     "frem_log_cholesky_3_0",
+     "frem_log_cholesky_3_1",
+     "frem_log_cholesky_3_2",
+     "frem_log_cholesky_3_3"
+    ],
+    "score_outer_product": [
+     [
+      1074.9218486371315,
+      386.8759046418702,
+      20.5092175894858,
+      2.2572494628464383,
+      39.930977588337804,
+      3.4645174086574446,
+      -1468.4621150766711,
+      20.81837506217605,
+      -249.07967463009942,
+      107.56901346523576,
+      -38.65702954482591,
+      2.228683870260018,
+      -1.1089460988972757,
+      4.32561674229224,
+      28.86891555641935
+     ],
+     [
+      386.8759046418702,
+      1026.6970976221698,
+      -13.724096003520671,
+      1.1900739403723115,
+      -64.5441211113025,
+      16.885726717763056,
+      -1237.6593882145667,
+      12.318108235815906,
+      -13.375944779992807,
+      -130.14652887384074,
+      -36.25712095283562,
+      0.7165356790121042,
+      -0.5791209971001781,
+      4.229481327404993,
+      -14.104594039084104
+     ],
+     [
+      20.5092175894858,
+      -13.724096003520671,
+      370.9821512147791,
+      -18.0297041453883,
+      -236.2995397021949,
+      -9.430160775833038,
+      -98.28166265383095,
+      4.333549126303883,
+      288.21744576775694,
+      -240.93908684720185,
+      11.126485928110144,
+      -4.027088466517165,
+      1.4214786432351614,
+      -2.1520185342678833,
+      15.927776360680685
+     ],
+     [
+      2.2572494628464383,
+      1.1900739403723115,
+      -18.0297041453883,
+      83.93560857947288,
+      72.26340105502035,
+      -16.16247384118092,
+      -44.45009929334094,
+      0.81309152939597,
+      -265.6655293122343,
+      13.925835775801993,
+      -34.16019703867178,
+      4.61357424926563,
+      -1.0474424266629625,
+      2.1916366854057516,
+      -7.699743667255703
+     ],
+     [
+      39.930977588337804,
+      -64.5441211113025,
+      -236.2995397021949,
+      72.26340105502035,
+      890.2835427425183,
+      7.322991314350681,
+      -19.266312582938042,
+      0.6304755931893204,
+      -1131.4927630683483,
+      515.0535489628185,
+      -48.91042513379371,
+      12.73135128801341,
+      -4.87584426894049,
+      4.613724368782295,
+      -51.70623992120113
+     ],
+     [
+      3.4645174086574446,
+      16.885726717763056,
+      -9.430160775833038,
+      -16.16247384118092,
+      7.322991314350681,
+      89.90390263692572,
+      -0.6324396323356822,
+      -0.006226359187492744,
+      58.65916461797885,
+      -241.77161315105943,
+      5.832471685865785,
+      -1.125995829378399,
+      2.052013347708216,
+      -1.2821493848847831,
+      -5.965668827600049
+     ],
+     [
+      -1468.4621150766711,
+      -1237.6593882145667,
+      -98.28166265383095,
+      -44.45009929334094,
+      -19.266312582938042,
+      -0.6324396323356822,
+      3862.11749845527,
+      -37.7622438150499,
+      -378.52806596382504,
+      -364.2592506427816,
+      66.72395122156524,
+      -1.2267692098320726,
+      3.8027560026033154,
+      -6.622798509469733,
+      35.217398527505445
+     ],
+     [
+      20.81837506217605,
+      12.318108235815906,
+      4.333549126303883,
+      0.81309152939597,
+      0.6304755931893204,
+      -0.006226359187492744,
+      -37.7622438150499,
+      0.8029100746533712,
+      -0.9143912554560121,
+      4.158530823748165,
+      -0.8504468754077424,
+      0.09376590504124097,
+      -0.005664569698940679,
+      0.06122968761049237,
+      0.511870784537455
+     ],
+     [
+      -249.07967463009942,
+      -13.375944779992807,
+      288.21744576775694,
+      -265.6655293122343,
+      -1131.4927630683483,
+      58.65916461797885,
+      -378.52806596382504,
+      -0.9143912554560121,
+      3474.262107805238,
+      -154.43185071164038,
+      222.76654753453334,
+      -35.24855895857104,
+      8.38525315114687,
+      -16.55930149508706,
+      42.43737612293388
+     ],
+     [
+      107.56901346523576,
+      -130.14652887384074,
+      -240.93908684720185,
+      13.925835775801993,
+      515.0535489628185,
+      -241.77161315105943,
+      -364.2592506427816,
+      4.158530823748165,
+      -154.43185071164038,
+      4021.216828172035,
+      32.97831507983688,
+      7.982801254878072,
+      -33.427180658854894,
+      5.5094805210985225,
+      -62.04547033682486
+     ],
+     [
+      -38.65702954482591,
+      -36.25712095283562,
+      11.126485928110144,
+      -34.16019703867178,
+      -48.91042513379371,
+      5.832471685865785,
+      66.72395122156524,
+      -0.8504468754077424,
+      222.76654753453334,
+      32.97831507983688,
+      131.598707207545,
+      -2.1322488091391807,
+      0.23512534362363713,
+      -6.340193833076652,
+      -4.062966065857872
+     ],
+     [
+      2.228683870260018,
+      0.7165356790121042,
+      -4.027088466517165,
+      4.61357424926563,
+      12.73135128801341,
+      -1.125995829378399,
+      -1.2267692098320726,
+      0.09376590504124097,
+      -35.24855895857104,
+      7.982801254878072,
+      -2.1322488091391807,
+      0.7098750857200055,
+      -0.1708932228020187,
+      0.24757695607647173,
+      -0.47186621436690784
+     ],
+     [
+      -1.1089460988972757,
+      -0.5791209971001781,
+      1.4214786432351614,
+      -1.0474424266629625,
+      -4.87584426894049,
+      2.052013347708216,
+      3.8027560026033154,
+      -0.005664569698940679,
+      8.38525315114687,
+      -33.427180658854894,
+      0.23512534362363713,
+      -0.1708932228020187,
+      0.5719805957524416,
+      -0.006042085881058064,
+      1.3293285262718968
+     ],
+     [
+      4.32561674229224,
+      4.229481327404993,
+      -2.1520185342678833,
+      2.1916366854057516,
+      4.613724368782295,
+      -1.2821493848847831,
+      -6.622798509469733,
+      0.06122968761049237,
+      -16.55930149508706,
+      5.5094805210985225,
+      -6.340193833076652,
+      0.24757695607647173,
+      -0.006042085881058064,
+      0.8344217387350128,
+      0.7284001288217336
+     ],
+     [
+      28.86891555641935,
+      -14.104594039084104,
+      15.927776360680685,
+      -7.699743667255703,
+      -51.70623992120113,
+      -5.965668827600049,
+      35.217398527505445,
+      0.511870784537455,
+      42.43737612293388,
+      -62.04547033682486,
+      -4.062966065857872,
+      -0.47186621436690784,
+      1.3293285262718968,
+      0.7284001288217336,
+      47.360309192430535
+     ]
+    ],
+    "mean_observed_information": [
+     [
+      1103.2298014621842,
+      215.28591124917057,
+      -38.72151248912833,
+      -67.85862373056567,
+      -13.997655351355288,
+      -0.5383795275700052,
+      -1402.6334042720225,
+      18.34486601347874,
+      148.70354793006464,
+      31.255198853126736,
+      37.05995649238374,
+      -3.6830114131497047,
+      0.20349103547585645,
+      -2.284168540052943,
+      -7.851702643753738
+     ],
+     [
+      215.2859112491705,
+      828.7389834295909,
+      -34.83936162690322,
+      -14.988515335682608,
+      -141.4914741134614,
+      9.563611673958913,
+      -814.0471477237667,
+      6.821858359595389,
+      163.25929976692726,
+      -128.17539321190708,
+      24.191233409901674,
+      -1.3344453974379187,
+      -0.4983113633502956,
+      -0.6432997423095596,
+      -3.683197222749158
+     ],
+     [
+      -38.721512489128315,
+      -34.83936162690324,
+      368.52968889140567,
+      7.69829978529793,
+      25.871686530671084,
+      11.405736529100398,
+      67.96860603443912,
+      -0.7563064575083117,
+      -45.39830007548778,
+      -82.4545051939154,
+      9.325174068961044,
+      0.5944755831635107,
+      1.0176734707025255,
+      -0.8727042501723841,
+      9.158445636796746
+     ],
+     [
+      -67.85862373056568,
+      -14.98851533568262,
+      7.6982997852979285,
+      125.35480125788106,
+      49.70915304682199,
+      0.5410873134471812,
+      74.88486647693944,
+      -0.9604170777898497,
+      -350.4395049406316,
+      -29.42734578204142,
+      -20.843670921911603,
+      5.346005995084218,
+      0.09409306039522802,
+      1.4465314337640136,
+      -1.701557323089311
+     ],
+     [
+      -13.997655351355267,
+      -141.49147411346135,
+      25.871686530671074,
+      49.70915304682199,
+      812.2580229490275,
+      -11.076026744665338,
+      157.3689349276394,
+      -1.420505429551214,
+      -816.1175112494741,
+      263.1596660467305,
+      -51.8187553009564,
+      6.677160340281903,
+      -0.35286491391621466,
+      2.3078736410570384,
+      -5.6467383043875445
+     ],
+     [
+      -0.5383795275700023,
+      9.563611673958935,
+      11.405736529100402,
+      0.5410873134471819,
+      -11.076026744665338,
+      81.47021189920534,
+      -0.1496126249559886,
+      0.013567900808262492,
+      -3.0419836292995583,
+      -204.91384638958442,
+      0.2440823797275371,
+      -0.018096675683196367,
+      2.005753700906127,
+      -0.13476915412660684,
+      1.3254275809452136
+     ],
+     [
+      -1402.6334042720227,
+      -814.0471477237666,
+      67.96860603443912,
+      74.88486647693946,
+      157.36893492763943,
+      -0.14961262495599392,
+      3253.302244261762,
+      -32.14351412534526,
+      -594.1525245098002,
+      -17.70595119053519,
+      -94.8748566177127,
+      5.646315248285341,
+      -0.1836842950144273,
+      3.611582966780527,
+      13.702913088226047
+     ],
+     [
+      18.344866013478743,
+      6.821858359595388,
+      -0.7563064575083113,
+      -0.9604170777898501,
+      -1.4205054295512138,
+      0.01356790080826234,
+      -32.14351412534527,
+      0.7579648798110274,
+      5.958693202661402,
+      0.17209052613042153,
+      0.5817572123340748,
+      -0.12812492400576672,
+      0.0025149435355977523,
+      -0.10990479247648458,
+      -0.28895884196383576
+     ],
+     [
+      148.70354793006456,
+      163.25929976692723,
+      -45.398300075487796,
+      -350.43950494063154,
+      -816.1175112494741,
+      -3.0419836292995566,
+      -594.1525245098002,
+      5.958693202661402,
+      3254.8945696891724,
+      109.47161541432885,
+      185.92232710006533,
+      -31.813773320579138,
+      -0.4940453710265116,
+      -9.137174530099431,
+      10.855453529839918
+     ],
+     [
+      31.25519885312665,
+      -128.175393211907,
+      -82.45450519391537,
+      -29.427345782041435,
+      263.15966604673054,
+      -204.91384638958442,
+      -17.705951190535245,
+      0.1720905261304202,
+      109.47161541432874,
+      3010.4657241653426,
+      -13.269033932432684,
+      -0.8964972672953109,
+      -29.48622445986096,
+      2.8658641777811766,
+      -40.421595121151796
+     ],
+     [
+      37.059956492383755,
+      24.19123340990168,
+      9.325174068961047,
+      -20.843670921911606,
+      -51.8187553009564,
+      0.24408237972753577,
+      -94.87485661771271,
+      0.5817572123340748,
+      185.92232710006527,
+      -13.269033932432713,
+      99.02812321415553,
+      -1.0935929212712279,
+      -0.13482355285890954,
+      -4.531311862703219,
+      -0.1826027535532046
+     ],
+     [
+      -3.6830114131497056,
+      -1.3344453974379171,
+      0.5944755831635109,
+      5.346005995084218,
+      6.677160340281902,
+      -0.018096675683196284,
+      5.646315248285341,
+      -0.12812492400576672,
+      -31.81377332057914,
+      -0.8964972672953087,
+      -1.0935929212712276,
+      0.7412078683707948,
+      0.016282640915954452,
+      0.19374332740355868,
+      -0.19124184246400885
+     ],
+     [
+      0.203491035475856,
+      -0.49831136335029613,
+      1.017673470702526,
+      0.09409306039522802,
+      -0.3528649139162152,
+      2.0057537009061273,
+      -0.18368429501442818,
+      0.00251494353559778,
+      -0.4940453710265107,
+      -29.48622445986096,
+      -0.13482355285890946,
+      0.016282640915954445,
+      0.7094021358944507,
+      0.013611385832228113,
+      1.0102492886719026
+     ],
+     [
+      -2.2841685400529426,
+      -0.6432997423095599,
+      -0.872704250172383,
+      1.446531433764014,
+      2.307873641057039,
+      -0.13476915412660698,
+      3.6115829667805244,
+      -0.1099047924764846,
+      -9.13717453009943,
+      2.865864177781177,
+      -4.531311862703218,
+      0.1937433274035587,
+      0.013611385832228113,
+      0.7663107588152495,
+      -0.037597229957858976
+     ],
+     [
+      -7.851702643753712,
+      -3.6831972227491647,
+      9.158445636796744,
+      -1.7015573230893115,
+      -5.64673830438754,
+      1.3254275809452132,
+      13.702913088226039,
+      -0.2889588419638359,
+      10.855453529839934,
+      -40.421595121151796,
+      -0.18260275355320432,
+      -0.1912418424640088,
+      1.0102492886719021,
+      -0.0375972299578589,
+      69.79372205450645
+     ]
+    ],
+    "information_equality_relative_frobenius": 0.3043672813579816,
+    "asymptotic_sd": {
+     "log_CL": 0.04998620452316595,
+     "log_V": 0.042122172232944004,
+     "log_SIGMA_PROP": 0.052771484764825405,
+     "omega_log_cholesky_0_0": 0.11639217542736734,
+     "omega_log_cholesky_1_0": 0.04306143602800139,
+     "omega_log_cholesky_1_1": 0.12193823600848668,
+     "frem_mean_WT": 0.03272396969642527,
+     "frem_mean_AGE": 1.6187896392900818,
+     "frem_log_cholesky_2_0": 0.02947463466135448,
+     "frem_log_cholesky_2_1": 0.026301529207640607,
+     "frem_log_cholesky_2_2": 0.1283286982732492,
+     "frem_log_cholesky_3_0": 1.7002870021250105,
+     "frem_log_cholesky_3_1": 1.5844275529798324,
+     "frem_log_cholesky_3_2": 1.415799554029533,
+     "frem_log_cholesky_3_3": 0.12134155252627281
+    },
+    "empirical_sd": {
+     "log_CL": 0.061530204534373904,
+     "log_V": 0.028518525328992454,
+     "log_SIGMA_PROP": 0.03917486880227401,
+     "omega_log_cholesky_0_0": 0.04334385791742121,
+     "omega_log_cholesky_1_0": 0.05734079365908396,
+     "omega_log_cholesky_1_1": 0.11364568285408663,
+     "frem_mean_WT": 0.031269097718877654,
+     "frem_mean_AGE": 0.7700020666439988,
+     "frem_log_cholesky_2_0": 0.02961597392736463,
+     "frem_log_cholesky_2_1": 0.023713857974150127,
+     "frem_log_cholesky_2_2": 0.29307108076457183,
+     "frem_log_cholesky_3_0": 1.046542109917796,
+     "frem_log_cholesky_3_1": 1.4277466132383478,
+     "frem_log_cholesky_3_2": 1.8850638205848127,
+     "frem_log_cholesky_3_3": 0.05455611765763185
+    },
+    "laplace_against_exact_at_truth_relative_frobenius": 0.0016644694680250896
+   },
+   "laplace_against_exact": {
+    "objective_difference_nats": {
+     "n": 2,
+     "median": 0.6378404462241178,
+     "max": 0.6776149800563189,
+     "min": 0.5980659123919168
+    },
+    "information_relative_frobenius": {
+     "n": 2,
+     "median": 0.0013747874096216206,
+     "max": 0.0018221813589839016,
+     "min": 0.0009273934602593396
+    },
+    "exact_gradient_norm_at_the_laplace_estimate": {
+     "n": 2,
+     "median": 1.3202104500998366,
+     "max": 1.3968054203986893,
+     "min": 1.243615479800984
+    },
+    "newton_decrement": {
+     "n": 2,
+     "median": 0.054603351551443816,
+     "max": 0.05811117119478331,
+     "min": 0.05109553190810433
+    }
+   },
+   "standard_error_ratio_laplace_over_exact": {
+    "A[WT]": {
+     "n": 2,
+     "median": 1.0003822007769294,
+     "max": 1.0004875288080408,
+     "min": 1.0002768727458178
+    },
+    "V[ETA_CL|WT]": {
+     "n": 2,
+     "median": 1.0013153639354146,
+     "max": 1.0015659509481971,
+     "min": 1.0010647769226324
+    },
+    "R2[ETA_CL|WT]": {
+     "n": 2,
+     "median": 1.0009877915407444,
+     "max": 1.0012262946093018,
+     "min": 1.0007492884721867
+    },
+    "B[ETA_CL,WT|WT]": {
+     "n": 2,
+     "median": 1.0003701801365144,
+     "max": 1.000543398620643,
+     "min": 1.000196961652386
+    },
+    "V[ETA_V|WT]": {
+     "n": 2,
+     "median": 1.000195415500204,
+     "max": 1.0002020223685961,
+     "min": 1.0001888086318118
+    },
+    "R2[ETA_V|WT]": {
+     "n": 2,
+     "median": 0.9998165378709153,
+     "max": 0.9998706042480354,
+     "min": 0.9997624714937952
+    },
+    "B[ETA_V,WT|WT]": {
+     "n": 2,
+     "median": 0.9998132871005445,
+     "max": 0.9998828703550602,
+     "min": 0.9997437038460288
+    },
+    "A[AGE]": {
+     "n": 2,
+     "median": 1.0010418670068313,
+     "max": 1.001464747404808,
+     "min": 1.0006189866088546
+    },
+    "V[ETA_CL|AGE]": {
+     "n": 2,
+     "median": 1.0000247804014002,
+     "max": 1.000029808729499,
+     "min": 1.0000197520733016
+    },
+    "R2[ETA_CL|AGE]": {
+     "n": 2,
+     "median": 1.0008559531693173,
+     "max": 1.0010364436326344,
+     "min": 1.000675462706
+    },
+    "B[ETA_CL,AGE|AGE]": {
+     "n": 2,
+     "median": 1.0007992886349983,
+     "max": 1.0010257937200158,
+     "min": 1.0005727835499807
+    },
+    "V[ETA_V|AGE]": {
+     "n": 2,
+     "median": 1.0000534668596193,
+     "max": 1.0001800474828069,
+     "min": 0.9999268862364317
+    },
+    "R2[ETA_V|AGE]": {
+     "n": 2,
+     "median": 1.0002460428415705,
+     "max": 1.0002782912561061,
+     "min": 1.000213794427035
+    },
+    "B[ETA_V,AGE|AGE]": {
+     "n": 2,
+     "median": 1.0002407100821995,
+     "max": 1.000267133350618,
+     "min": 1.0002142868137813
+    },
+    "A[WT+AGE]": {
+     "n": 2,
+     "median": 1.000595792812534,
+     "max": 1.0007491434357605,
+     "min": 1.0004424421893077
+    },
+    "V[ETA_CL|WT+AGE]": {
+     "n": 2,
+     "median": 1.0020757016712016,
+     "max": 1.0024860352804894,
+     "min": 1.0016653680619136
+    },
+    "R2[ETA_CL|WT+AGE]": {
+     "n": 2,
+     "median": 1.0013339230928278,
+     "max": 1.0016259192804708,
+     "min": 1.0010419269051845
+    },
+    "B[ETA_CL,WT|WT+AGE]": {
+     "n": 2,
+     "median": 1.0004681741974422,
+     "max": 1.0006232345323656,
+     "min": 1.0003131138625188
+    },
+    "B[ETA_CL,AGE|WT+AGE]": {
+     "n": 2,
+     "median": 1.0014574693264846,
+     "max": 1.001735265080104,
+     "min": 1.001179673572865
+    },
+    "V[ETA_V|WT+AGE]": {
+     "n": 2,
+     "median": 1.0002082232410179,
+     "max": 1.0002287184249052,
+     "min": 1.0001877280571303
+    },
+    "R2[ETA_V|WT+AGE]": {
+     "n": 2,
+     "median": 0.999864658349356,
+     "max": 1.0001097187689565,
+     "min": 0.9996195979297554
+    },
+    "B[ETA_V,WT|WT+AGE]": {
+     "n": 2,
+     "median": 0.9997746140738004,
+     "max": 0.9998150389214878,
+     "min": 0.9997341892261129
+    },
+    "B[ETA_V,AGE|WT+AGE]": {
+     "n": 2,
+     "median": 1.000149126655634,
+     "max": 1.0002002001869352,
+     "min": 1.0000980531243326
+    },
+    "A[AGE|WT]": {
+     "n": 2,
+     "median": 1.0013499162231385,
+     "max": 1.0015046240165268,
+     "min": 1.0011952084297504
+    },
+    "A[WT|AGE]": {
+     "n": 2,
+     "median": 1.000603967270648,
+     "max": 1.000769662861929,
+     "min": 1.0004382716793672
+    },
+    "log_CL": {
+     "n": 2,
+     "median": 0.9999804629211935,
+     "max": 0.9999896903060197,
+     "min": 0.9999712355363671
+    },
+    "log_V": {
+     "n": 2,
+     "median": 0.9999903348552248,
+     "max": 0.9999934152428402,
+     "min": 0.9999872544676095
+    },
+    "log_SIGMA_PROP": {
+     "n": 2,
+     "median": 0.9984306998385024,
+     "max": 0.9984323470560447,
+     "min": 0.99842905262096
+    }
+   },
+   "missing_information_fraction": {
+    "log_CL": 0.9802440989875254,
+    "log_V": 0.9815043433553934,
+    "log_SIGMA_PROP": 0.28963644287392487,
+    "omega_log_cholesky_0_0": 0.15914839770264552,
+    "omega_log_cholesky_1_0": 0.13810175834344718,
+    "omega_log_cholesky_1_1": 0.1596104918903341,
+    "frem_mean_WT": 0.11676111695134826,
+    "frem_mean_AGE": 0.04848750811100648,
+    "frem_log_cholesky_2_0": 0.14209302430500226,
+    "frem_log_cholesky_2_1": 0.16047067690925196,
+    "frem_log_cholesky_2_2": 0.19166225407262477,
+    "frem_log_cholesky_3_0": 0.07824413073688363,
+    "frem_log_cholesky_3_1": 0.09913170182084838,
+    "frem_log_cholesky_3_2": 0.11162545143362182,
+    "frem_log_cholesky_3_3": 0.09571549264948126
+   },
+   "integration_error": {
+    "nll": {
+     "n": 2,
+     "median": 2.156582377210725e-05,
+     "max": 2.4826815433698357e-05,
+     "min": 1.8304832110516145e-05
+    },
+    "information": {
+     "n": 2,
+     "median": 1.7052042752151603e-05,
+     "max": 2.035842067635304e-05,
+     "min": 1.3745664827950167e-05
+    },
+    "failed_subjects": 0,
+    "failed_subjects_at_unconverged_fits": 0,
+    "nodes_without_density": 0
+   },
+   "near_singular": {
+    "limit": 0.01,
+    "fits": 0,
+    "of": 2
+   },
+   "association_against_oracle": {
+    "n": 2,
+    "median": 6.661338147750939e-16,
+    "max": 8.881784197001252e-16,
+    "min": 4.440892098500626e-16
+   },
+   "smallest_unexplained": {
+    "n": 2,
+    "median": 0.27808465369004887,
+    "max": 0.29332197763856005,
+    "min": 0.2628473297415377
+   },
+   "information_status": {
+    "laplace": {
+     "positive_definite": 2,
+     "not_positive_definite": 0,
+     "absent": 0
+    },
+    "exact": {
+     "positive_definite": 2,
+     "not_positive_definite": 0,
+     "absent": 0
+    },
+    "louis": {
+     "positive_definite": 0,
+     "not_positive_definite": 0,
+     "absent": 2
+    }
+   },
+   "louis": {
+    "default": {
+     "requested": 1,
+     "ok": 1,
+     "entries": 225,
+     "entries_within_the_t_interval": 205,
+     "largest_distance_in_standard_errors": 8.38752372524378,
+     "relative_frobenius": {
+      "n": 1,
+      "median": 0.003949757022263194,
+      "max": 0.003949757022263194,
+      "min": 0.003949757022263194
+     },
+     "mean_relative_diagonal_error": {
+      "n": 1,
+      "median": 0.0020413393579649416,
+      "max": 0.0020413393579649416,
+      "min": 0.0020413393579649416
+     },
+     "positive_definite": 1,
+     "worst_r_hat": 1.0560284067540207,
+     "smallest_effective_sample_size": 139.10693625087004,
+     "failed_proposals": 0,
+     "seconds": {
+      "n": 1,
+      "median": 2.40873675,
+      "max": 2.40873675,
+      "min": 2.40873675
+     }
+    }
+   },
+   "log_score_gain": {
+    "WT": {
+     "truth": 0.3571002948788884,
+     "mean_realized": 0.29019565382053836,
+     "mean_promised": 0.42952208125776714,
+     "mean_at_the_true_law": 0.3647150214416671,
+     "mean_optimism": 0.13932642743722876,
+     "median_realized": 0.29019565382053836,
+     "median_promised": 0.42952208125776714,
+     "median_optimism": 0.13932642743722876
+    },
+    "AGE": {
+     "truth": 0.0492200364066262,
+     "mean_realized": 0.020019635062304385,
+     "mean_promised": 0.03324125201094996,
+     "mean_at_the_true_law": 0.04955472202385941,
+     "mean_optimism": 0.013221616948645577,
+     "median_realized": 0.020019635062304385,
+     "median_promised": 0.03324125201094996,
+     "median_optimism": 0.013221616948645577
+    },
+    "WT+AGE": {
+     "truth": 0.6758226128533575,
+     "mean_realized": 0.538934311218439,
+     "mean_promised": 0.6653160347928135,
+     "mean_at_the_true_law": 0.6920794203315076,
+     "mean_optimism": 0.12638172357437444,
+     "median_realized": 0.538934311218439,
+     "median_promised": 0.6653160347928135,
+     "median_optimism": 0.12638172357437444
+    }
+   },
+   "redundancy": {
+    "truth": {
+     "sum_of_marginals": 0.4063203312855146,
+     "joint": 0.6758226128533575
+    },
+    "mean_estimate": {
+     "sum_of_marginals": 0.4627633332687171,
+     "joint": 0.6653160347928135
+    },
+    "r2_cl": {
+     "truth_sum_of_marginals": 0.44999999999999984,
+     "truth_joint": 0.6131868131868131
+    }
+   },
+   "seconds": {
+    "fit": {
+     "n": 2,
+     "median": 0.19342506251996383,
+     "max": 0.20410054200328887,
+     "min": 0.1827495830366388
+    },
+    "example": {
+     "n": 2,
+     "median": 2.749372479476733,
+     "max": 3.927290958992671,
+     "min": 1.571453999960795
+    }
+   }
+  },
+  "sparse_masked": {
+   "cell": "sparse_masked",
+   "stress": false,
+   "planned": 2,
+   "statuses": {
+    "ok": 2
+   },
+   "converged": 2,
+   "truth": {
+    "A[WT]": 0.3571002948788884,
+    "V[ETA_CL|WT]": 0.057600000000000005,
+    "R2[ETA_CL|WT]": 0.3599999999999999,
+    "B[ETA_CL,WT|WT]": 0.8999999999999998,
+    "V[ETA_V|WT]": 0.046875,
+    "R2[ETA_V|WT]": 0.25,
+    "B[ETA_V,WT|WT]": 0.625,
+    "A[AGE]": 0.0492200364066262,
+    "V[ETA_CL|AGE]": 0.0819,
+    "R2[ETA_CL|AGE]": 0.08999999999999997,
+    "B[ETA_CL,AGE|AGE]": -0.009,
+    "V[ETA_V|AGE]": 0.0625,
+    "R2[ETA_V|AGE]": 0.0,
+    "B[ETA_V,AGE|AGE]": 0.0,
+    "A[WT+AGE]": 0.6758226128533575,
+    "V[ETA_CL|WT+AGE]": 0.03481318681318682,
+    "R2[ETA_CL|WT+AGE]": 0.6131868131868131,
+    "B[ETA_CL,WT|WT+AGE]": 1.137362637362637,
+    "B[ETA_CL,AGE|WT+AGE]": -0.01582417582417583,
+    "V[ETA_V|WT+AGE]": 0.04532967032967033,
+    "R2[ETA_V|WT+AGE]": 0.27472527472527475,
+    "B[ETA_V,WT|WT+AGE]": 0.6868131868131868,
+    "B[ETA_V,AGE|WT+AGE]": -0.004120879120879125,
+    "A[AGE|WT]": 0.31872231797446915,
+    "A[WT|AGE]": 0.6266025764467313
+   },
+   "estimands": {
+    "A[WT]": {
+     "truth": 0.3571002948788884,
+     "n": 2,
+     "mean": 0.4841630546927853,
+     "median": 0.4841630546927853,
+     "bias": 0.12706275981389692,
+     "empirical_sd": 0.2622753808089464,
+     "rmse": 0.22480910261989612,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.20486822636506555
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.20486822636506555
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.20689058399057952
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.20689058399057952
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "V[ETA_CL|WT]": {
+     "truth": 0.057600000000000005,
+     "n": 2,
+     "mean": 0.05195339699512236,
+     "median": 0.05195339699512236,
+     "bias": -0.005646603004877647,
+     "empirical_sd": 0.005807878915107073,
+     "rmse": 0.0069821095838554365,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.014889505653947647
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.014889505653947647
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.014893076600008204
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.014893076600008204
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "R2[ETA_CL|WT]": {
+     "truth": 0.3599999999999999,
+     "n": 2,
+     "mean": 0.42513646155202983,
+     "median": 0.42513646155202983,
+     "bias": 0.06513646155202996,
+     "empirical_sd": 0.11397827811353872,
+     "rmse": 0.1036256848680995,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.1407684383847106
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.14065859490012045
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "B[ETA_CL,WT|WT]": {
+     "truth": 0.8999999999999998,
+     "n": 2,
+     "mean": 1.0767920489474965,
+     "median": 1.0767920489474965,
+     "bias": 0.17679204894749667,
+     "empirical_sd": 0.29719947093274723,
+     "rmse": 0.27462554748676693,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.22417451414432643
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.2239024615086091
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "V[ETA_V|WT]": {
+     "truth": 0.046875,
+     "n": 2,
+     "mean": 0.0414498048372815,
+     "median": 0.0414498048372815,
+     "bias": -0.005425195162718499,
+     "empirical_sd": 0.00048447524066739525,
+     "rmse": 0.005436000430738951,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.01344849366388964
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.01344849366388964
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.013508693435973995
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.013508693435973995
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "R2[ETA_V|WT]": {
+     "truth": 0.25,
+     "n": 2,
+     "mean": 0.24922728328620947,
+     "median": 0.24922728328620947,
+     "bias": -0.0007727167137905333,
+     "empirical_sd": 0.05161038077840683,
+     "rmse": 0.03650222997524732,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.15046302994811997
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.15069936778309112
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "B[ETA_V,WT|WT]": {
+     "truth": 0.625,
+     "n": 2,
+     "mean": 0.641174943520839,
+     "median": 0.641174943520839,
+     "bias": 0.016174943520839036,
+     "empirical_sd": 0.14803477247038394,
+     "rmse": 0.10591872227364482,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.21635430806387596
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.21636267779790713
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "A[AGE]": {
+     "truth": 0.0492200364066262,
+     "n": 2,
+     "mean": 0.03557810020193064,
+     "median": 0.03557810020193064,
+     "bias": -0.01364193620469556,
+     "empirical_sd": 0.049784776868231774,
+     "rmse": 0.037753998825591925,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 1,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 0.5,
+       "coverage_of_intervals": 0.5,
+       "wilson_of_planned": [
+        0.09453120573423074,
+        0.9054687942657693
+       ],
+       "mean_standard_error": 0.03938589752637502
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.03938589752637502
+      },
+      "exact/identity": {
+       "covered": 1,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 0.5,
+       "coverage_of_intervals": 0.5,
+       "wilson_of_planned": [
+        0.09453120573423074,
+        0.9054687942657693
+       ],
+       "mean_standard_error": 0.03933271334578112
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.03933271334578112
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "V[ETA_CL|AGE]": {
+     "truth": 0.0819,
+     "n": 2,
+     "mean": 0.08490888249936224,
+     "median": 0.08490888249936224,
+     "bias": 0.0030088824993622365,
+     "empirical_sd": 0.0008557352819992775,
+     "rmse": 0.0030691228928470056,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.021996949282460362
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.021996949282460362
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.021984530816518043
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.021984530816518043
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "R2[ETA_CL|AGE]": {
+     "truth": 0.08999999999999997,
+     "n": 2,
+     "mean": 0.06464251162683587,
+     "median": 0.06464251162683587,
+     "bias": -0.025357488373164094,
+     "empirical_sd": 0.09118279987816223,
+     "rmse": 0.06928314162482561,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 1,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 0.5,
+       "coverage_of_intervals": 0.5,
+       "wilson_of_planned": [
+        0.09453120573423074,
+        0.9054687942657693
+       ],
+       "mean_standard_error": 0.06850707034613306
+      },
+      "exact/identity": {
+       "covered": 1,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 0.5,
+       "coverage_of_intervals": 0.5,
+       "wilson_of_planned": [
+        0.09453120573423074,
+        0.9054687942657693
+       ],
+       "mean_standard_error": 0.06839279748543449
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "B[ETA_CL,AGE|AGE]": {
+     "truth": -0.009,
+     "n": 2,
+     "mean": -0.006275328808860028,
+     "median": -0.006275328808860028,
+     "bias": 0.0027246711911399716,
+     "empirical_sd": 0.008227675733854776,
+     "rmse": 0.006424263155456777,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.006449978951012493
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.006440662093149791
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "V[ETA_V|AGE]": {
+     "truth": 0.0625,
+     "n": 2,
+     "mean": 0.05511132288400297,
+     "median": 0.05511132288400297,
+     "bias": -0.007388677115997028,
+     "empirical_sd": 0.0029182372960358796,
+     "rmse": 0.0076714147314850345,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.01591565567212115
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.01591565567212115
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.015952158794813473
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.015952158794813473
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "R2[ETA_V|AGE]": {
+     "truth": 0.0,
+     "n": 2,
+     "mean": 0.003619565191318952,
+     "median": 0.003619565191318952,
+     "bias": 0.003619565191318952,
+     "empirical_sd": 0.004117311678655781,
+     "rmse": 0.004645145843114665,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.024655566655223005
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.0246256213974267
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "B[ETA_V,AGE|AGE]": {
+     "truth": 0.0,
+     "n": 2,
+     "mean": -0.0014201604199288473,
+     "median": -0.0014201604199288473,
+     "bias": -0.0014201604199288473,
+     "empirical_sd": 0.000957311146228158,
+     "rmse": 0.001573238041009311,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.005990328681542588
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.005982519294722684
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "A[WT+AGE]": {
+     "truth": 0.6758226128533575,
+     "n": 2,
+     "mean": 0.716420709880436,
+     "median": 0.716420709880436,
+     "bias": 0.040598097027078506,
+     "empirical_sd": 0.3407965497144729,
+     "rmse": 0.24437542763310854,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.3257603891009603
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.3257603891009603
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.3303280207783561
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.3303280207783561
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "V[ETA_CL|WT+AGE]": {
+     "truth": 0.03481318681318682,
+     "n": 2,
+     "mean": 0.04055018459759156,
+     "median": 0.04055018459759156,
+     "bias": 0.005736997784404743,
+     "empirical_sd": 0.007469115365086678,
+     "rmse": 0.007797883414539607,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.014627926656505351
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.014627926656505351
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.014627418424763807
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.014627418424763807
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "R2[ETA_CL|WT+AGE]": {
+     "truth": 0.6131868131868131,
+     "n": 2,
+     "mean": 0.5498992682737398,
+     "median": 0.5498992682737398,
+     "bias": -0.06328754491307331,
+     "empirical_sd": 0.12129008150504286,
+     "rmse": 0.10658778202436829,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.15390615221429893
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.15378229447709607
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "B[ETA_CL,WT|WT+AGE]": {
+     "truth": 1.137362637362637,
+     "n": 2,
+     "mean": 1.221275375697168,
+     "median": 1.221275375697168,
+     "bias": 0.08391273833453083,
+     "empirical_sd": 0.09433658719056556,
+     "rmse": 0.10719628489915596,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.23138116224232347
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.23116226341307633
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "B[ETA_CL,AGE|WT+AGE]": {
+     "truth": -0.01582417582417583,
+     "n": 2,
+     "mean": -0.013102875870812125,
+     "median": -0.013102875870812125,
+     "bias": 0.0027212999533637056,
+     "empirical_sd": 0.0013740519489392354,
+     "rmse": 0.0028895471644133377,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.005687930711428917
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.005678554949886809
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "V[ETA_V|WT+AGE]": {
+     "truth": 0.04532967032967033,
+     "n": 2,
+     "mean": 0.03901568492063414,
+     "median": 0.03901568492063414,
+     "bias": -0.006313985409036188,
+     "empirical_sd": 0.0024150983864157554,
+     "rmse": 0.006540853297051988,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.013660635300651959
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.013660635300651959
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.013724195079457272
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.013724195079457272
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "R2[ETA_V|WT+AGE]": {
+     "truth": 0.27472527472527475,
+     "n": 2,
+     "mean": 0.2947996943525007,
+     "median": 0.2947996943525007,
+     "bias": 0.020074419627225948,
+     "empirical_sd": 0.0034071984166844874,
+     "rmse": 0.020218477289234295,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.17337385557342472
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.17368337918526136
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "B[ETA_V,WT|WT+AGE]": {
+     "truth": 0.6868131868131868,
+     "n": 2,
+     "mean": 0.7365895524226607,
+     "median": 0.7365895524226607,
+     "bias": 0.04977636560947385,
+     "empirical_sd": 0.013354470504045094,
+     "rmse": 0.0506641640068177,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.24289841868728265
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.2429142580900996
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "B[ETA_V,AGE|WT+AGE]": {
+     "truth": -0.004120879120879125,
+     "n": 2,
+     "mean": -0.005719178740768839,
+     "median": -0.005719178740768839,
+     "bias": -0.0015982996198897134,
+     "empirical_sd": 0.0050912090189644136,
+     "rmse": 0.003938878814121081,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.006266677700492133
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.0062618140866020295
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "A[AGE|WT]": {
+     "truth": 0.31872231797446915,
+     "n": 2,
+     "mean": 0.23225765518765074,
+     "median": 0.23225765518765074,
+     "bias": -0.08646466278681841,
+     "empirical_sd": 0.07852116890552646,
+     "rmse": 0.102756629440554,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.21560693878062775
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.21560693878062775
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.217229202327878
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.217229202327878
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    },
+    "A[WT|AGE]": {
+     "truth": 0.6266025764467313,
+     "n": 2,
+     "mean": 0.6808426096785054,
+     "median": 0.6808426096785054,
+     "bias": 0.054240033231774065,
+     "empirical_sd": 0.2910117728462411,
+     "rmse": 0.2128048570229074,
+     "coverage": {
+      "laplace/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.3222666649462525
+      },
+      "laplace/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.3222666649462525
+      },
+      "exact/identity": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.32689378408604547
+      },
+      "exact/log": {
+       "covered": 2,
+       "with_interval": 2,
+       "planned": 2,
+       "coverage_of_planned": 1.0,
+       "coverage_of_intervals": 1.0,
+       "wilson_of_planned": [
+        0.34238022750665303,
+        1.0
+       ],
+       "mean_standard_error": 0.32689378408604547
+      },
+      "louis/identity": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      },
+      "louis/log": {
+       "covered": 0,
+       "with_interval": 0,
+       "planned": 1,
+       "coverage_of_planned": 0.0,
+       "coverage_of_intervals": null,
+       "wilson_of_planned": [
+        0.0,
+        0.7934506856227626
+       ],
+       "mean_standard_error": null
+      }
+     }
+    }
+   },
+   "expected_information": {
+    "replicates": 2,
+    "parameters": [
+     "log_CL",
+     "log_V",
+     "log_SIGMA_PROP",
+     "omega_log_cholesky_0_0",
+     "omega_log_cholesky_1_0",
+     "omega_log_cholesky_1_1",
+     "frem_mean_WT",
+     "frem_mean_AGE",
+     "frem_log_cholesky_2_0",
+     "frem_log_cholesky_2_1",
+     "frem_log_cholesky_2_2",
+     "frem_log_cholesky_3_0",
+     "frem_log_cholesky_3_1",
+     "frem_log_cholesky_3_2",
+     "frem_log_cholesky_3_3"
+    ],
+    "score_outer_product": [
+     [
+      905.6885851179744,
+      -98.13085665409312,
+      -30.34996377089397,
+      114.16972566210194,
+      43.75748037487814,
+      -17.80509215222967,
+      -764.7337562327975,
+      13.458843540908202,
+      -210.44091096141318,
+      243.00864455102226,
+      26.12634887955145,
+      7.918358315542266,
+      -5.397314706613174,
+      -3.3833669704265072,
+      33.507629936657125
+     ],
+     [
+      -98.13085665409312,
+      621.6608329234807,
+      0.9225794174909296,
+      3.1827835121676387,
+      -33.787880673337725,
+      -18.624909143230518,
+      -285.3830041501658,
+      0.12463626190984048,
+      19.425756516139543,
+      -220.27523136800264,
+      21.613546824582397,
+      -1.0846153313361946,
+      5.110525986425445,
+      -1.5393713242932627,
+      6.9500419782003595
+     ],
+     [
+      -30.34996377089397,
+      0.9225794174909296,
+      81.44301525839998,
+      -12.795436653834912,
+      22.91493429411885,
+      10.2905184144382,
+      18.016173845916605,
+      -0.12207556203493863,
+      -26.400045243358495,
+      -76.8815997420951,
+      3.232310424335662,
+      0.5257167608741042,
+      0.35751605600999375,
+      0.326792216245387,
+      9.612264232727473
+     ],
+     [
+      114.16972566210194,
+      3.1827835121676387,
+      -12.795436653834912,
+      92.31713544795339,
+      -100.24749588072949,
+      3.6818277992596053,
+      -4.460868243642839,
+      0.9239391132489232,
+      -40.79161066617042,
+      -13.153183815585209,
+      -3.1392408480671152,
+      3.4423205759951854,
+      -0.23528385168869204,
+      0.2206746630903728,
+      -4.154329995415581
+     ],
+     [
+      43.75748037487814,
+      -33.787880673337725,
+      22.91493429411885,
+      -100.24749588072949,
+      627.9554472165014,
+      -78.8247868944164,
+      -28.51470749094605,
+      0.16652345193285867,
+      -293.89895235897035,
+      86.16977144052676,
+      -14.164421150292977,
+      -2.9198512840023136,
+      0.5150901508847778,
+      0.7782906460951793,
+      9.659283289819486
+     ],
+     [
+      -17.80509215222967,
+      -18.624909143230518,
+      10.2905184144382,
+      3.6818277992596053,
+      -78.8247868944164,
+      80.44966404254758,
+      -16.856034819756303,
+      0.10035016937218172,
+      2.6102207130971613,
+      38.48747624716568,
+      2.7395585658075605,
+      -0.251266526449947,
+      -1.7779913718197486,
+      -0.49923098525700316,
+      -2.9477100492094452
+     ],
+     [
+      -764.7337562327975,
+      -285.3830041501658,
+      18.016173845916605,
+      -4.460868243642839,
+      -28.51470749094605,
+      -16.856034819756303,
+      1757.5524887355657,
+      -16.961536953818783,
+      151.8515522114434,
+      -344.5847939045349,
+      -65.7432934790903,
+      -1.0419849147762024,
+      7.077481892907701,
+      8.82531128136041,
+      -64.82151439301818
+     ],
+     [
+      13.458843540908202,
+      0.12463626190984048,
+      -0.12207556203493863,
+      0.9239391132489232,
+      0.16652345193285867,
+      0.10035016937218172,
+      -16.961536953818783,
+      0.5069697354006379,
+      -2.1476961205311396,
+      5.631974822940197,
+      0.20399732073029447,
+      0.11064451927578109,
+      -0.13668907020401605,
+      -0.007068194452187787,
+      1.277288593709314
+     ],
+     [
+      -210.44091096141318,
+      19.425756516139543,
+      -26.400045243358495,
+      -40.79161066617042,
+      -293.89895235897035,
+      2.6102207130971613,
+      151.8515522114434,
+      -2.1476961205311396,
+      1052.605312715723,
+      -276.2328498301814,
+      33.738547791155135,
+      -5.917190931635304,
+      0.6514258982928802,
+      0.295886173919941,
+      -20.099022491685286
+     ],
+     [
+      243.00864455102226,
+      -220.27523136800264,
+      -76.8815997420951,
+      -13.153183815585209,
+      86.16977144052676,
+      38.48747624716568,
+      -344.5847939045349,
+      5.631974822940197,
+      -276.2328498301814,
+      1833.9598950653651,
+      24.959590237539622,
+      -0.14467153738656124,
+      -16.04235815625263,
+      -5.649824229826902,
+      27.418780791567663
+     ],
+     [
+      26.12634887955145,
+      21.613546824582397,
+      3.232310424335662,
+      -3.1392408480671152,
+      -14.164421150292977,
+      2.7395585658075605,
+      -65.7432934790903,
+      0.20399732073029447,
+      33.738547791155135,
+      24.959590237539622,
+      34.12405052991236,
+      -0.03459905866652793,
+      -0.1901079909198462,
+      -1.9623841229475032,
+      -5.3807606311843355
+     ],
+     [
+      7.918358315542266,
+      -1.0846153313361946,
+      0.5257167608741042,
+      3.4423205759951854,
+      -2.9198512840023136,
+      -0.251266526449947,
+      -1.0419849147762024,
+      0.11064451927578109,
+      -5.917190931635304,
+      -0.14467153738656124,
+      -0.03459905866652793,
+      0.3389438751997919,
+      0.025166513370818863,
+      0.03966840992811829,
+      0.3701001235916262
+     ],
+     [
+      -5.397314706613174,
+      5.110525986425445,
+      0.35751605600999375,
+      -0.23528385168869204,
+      0.5150901508847778,
+      -1.7779913718197486,
+      7.077481892907701,
+      -0.13668907020401605,
+      0.6514258982928802,
+      -16.04235815625263,
+      -0.1901079909198462,
+      0.025166513370818863,
+      0.32879903294067725,
+      0.04086789059566942,
+      -0.7452109866679386
+     ],
+     [
+      -3.3833669704265072,
+      -1.5393713242932627,
+      0.326792216245387,
+      0.2206746630903728,
+      0.7782906460951793,
+      -0.49923098525700316,
+      8.82531128136041,
+      -0.007068194452187787,
+      0.295886173919941,
+      -5.649824229826902,
+      -1.9623841229475032,
+      0.03966840992811829,
+      0.04086789059566942,
+      0.2965401680309727,
+      0.8803795287337581
+     ],
+     [
+      33.507629936657125,
+      6.9500419782003595,
+      9.612264232727473,
+      -4.154329995415581,
+      9.659283289819486,
+      -2.9477100492094452,
+      -64.82151439301818,
+      1.277288593709314,
+      -20.099022491685286,
+      27.418780791567663,
+      -5.3807606311843355,
+      0.3701001235916262,
+      -0.7452109866679386,
+      0.8803795287337581,
+      26.87557654299454
+     ]
+    ],
+    "mean_observed_information": [
+     [
+      725.1337343982075,
+      -28.968118487964368,
+      7.9359110920367675,
+      85.91557614330488,
+      -53.98477986926386,
+      4.6215920438213764,
+      -676.4008983587919,
+      8.030066977341471,
+      -166.44771022660686,
+      191.7398628545075,
+      1.3814054542086924,
+      5.548280995759082,
+      -4.5905986571483375,
+      -0.22687870796299642,
+      44.52665171884064
+     ],
+     [
+      -28.968118487963917,
+      637.4901595522122,
+      6.83905025892034,
+      -26.139841653148245,
+      128.05427690092338,
+      -27.018173012766066,
+      -355.5828666358459,
+      1.2822315691778616,
+      29.549950336679874,
+      -112.65729296622597,
+      3.818275007977925,
+      -1.2442057835480458,
+      4.556119215407994,
+      -1.28325014452014,
+      6.493978976500442
+     ],
+     [
+      7.9359110920367515,
+      6.839050258920343,
+      95.64662895641302,
+      9.877108808840132,
+      23.818350915189622,
+      8.024905646949682,
+      -8.755337979169594,
+      0.10196341804286799,
+      -37.80778319002777,
+      -38.67046011545203,
+      7.089303859319889,
+      0.5447727978393102,
+      0.35939242451142206,
+      -0.4945496504241281,
+      6.127803281081127
+     ],
+     [
+      85.9155761433049,
+      -26.139841653148252,
+      9.877108808840136,
+      91.53762979208778,
+      -46.93759157450016,
+      4.661346278133291,
+      8.737107985538888,
+      0.21291331583440412,
+      -145.03189337409867,
+      2.7224018023923273,
+      -4.376638773525654,
+      2.3362138809976014,
+      -0.18560409013647194,
+      0.4944020552800126,
+      -0.18025707833618698
+     ],
+     [
+      -53.98477986926394,
+      128.05427690092338,
+      23.818350915189615,
+      -46.93759157450016,
+      631.1200634548665,
+      -46.791177604798136,
+      -18.390571997615854,
+      0.006940805072420467,
+      -297.52182652820204,
+      71.49346911076802,
+      -6.716537659525665,
+      0.3278504943103612,
+      2.3255372136560406,
+      -0.15072470906118804,
+      -1.2913660167331615
+     ],
+     [
+      4.621592043821369,
+      -27.018173012766066,
+      8.024905646949682,
+      4.661346278133294,
+      -46.79117760479813,
+      59.4253300012101,
+      9.504586159833407,
+      -0.03544678354743255,
+      -0.9847244887757474,
+      -35.678559155553025,
+      -3.155572149318949,
+      0.19220062456106657,
+      -0.48054824665481055,
+      0.2790798331478346,
+      -1.0755267896706542
+     ],
+     [
+      -676.4008983587919,
+      -355.5828666358459,
+      -8.755337979169582,
+      8.737107985538888,
+      -18.390571997615872,
+      9.504586159833403,
+      1819.0026699673465,
+      -12.533508323856523,
+      31.49060596411651,
+      -342.4581960997146,
+      -19.32114979027671,
+      0.45968111460233574,
+      5.80828089577018,
+      4.643083866702307,
+      -72.7134169694705
+     ],
+     [
+      8.03006697734147,
+      1.2822315691778619,
+      0.10196341804286796,
+      0.21291331583440395,
+      0.006940805072420508,
+      -0.035446783547432435,
+      -12.533508323856523,
+      0.4274717145357193,
+      -0.6460300911526023,
+      4.3627738258026785,
+      -0.3812655222699466,
+      0.09305456509757554,
+      -0.13823373889916926,
+      0.11374499739778506,
+      2.337965562784512
+     ],
+     [
+      -166.44771022660683,
+      29.549950336679895,
+      -37.80778319002777,
+      -145.0318933740987,
+      -297.52182652820204,
+      -0.9847244887757407,
+      31.49060596411646,
+      -0.6460300911526025,
+      1470.4885237808248,
+      -110.03306638439085,
+      37.00910188832731,
+      -8.846078801280456,
+      -0.8035396345473953,
+      -1.4655719227194923,
+      3.14710323365599
+     ],
+     [
+      191.73986285450746,
+      -112.6572929662259,
+      -38.670460115452016,
+      2.722401802392323,
+      71.49346911076805,
+      -35.67855915555302,
+      -342.4581960997147,
+      4.3627738258026785,
+      -110.03306638439082,
+      1628.4486818206747,
+      60.19399552527791,
+      -1.5996370702268363,
+      -9.324672661608219,
+      -5.3765859441094905,
+      53.221389708802604
+     ],
+     [
+      1.381405454208684,
+      3.818275007977915,
+      7.089303859319892,
+      -4.376638773525654,
+      -6.7165376595256685,
+      -3.1555721493189495,
+      -19.32114979027671,
+      -0.38126552226994664,
+      37.00910188832731,
+      60.193995525277884,
+      38.522613790267464,
+      -0.28109832120107503,
+      -0.15187089856207542,
+      -0.7966710199761764,
+      -5.131239300905584
+     ],
+     [
+      5.548280995759082,
+      -1.2442057835480462,
+      0.5447727978393103,
+      2.336213880997602,
+      0.3278504943103615,
+      0.1922006245610666,
+      0.45968111460233585,
+      0.09305456509757554,
+      -8.846078801280456,
+      -1.5996370702268363,
+      -0.2810983212010751,
+      0.3850854182282091,
+      0.007619933317074248,
+      0.11506268816758324,
+      0.42743697721166374
+     ],
+     [
+      -4.5905986571483375,
+      4.5561192154079935,
+      0.35939242451142195,
+      -0.18560409013647208,
+      2.32553721365604,
+      -0.48054824665481055,
+      5.808280895770183,
+      -0.1382337388991693,
+      -0.8035396345473952,
+      -9.324672661608219,
+      -0.15187089856207545,
+      0.007619933317074241,
+      0.3188442002934309,
+      -0.0009760738499887608,
+      -1.6076722422467595
+     ],
+     [
+      -0.22687870796299617,
+      -1.2832501445201403,
+      -0.49454965042412813,
+      0.4944020552800126,
+      -0.15072470906118807,
+      0.2790798331478346,
+      4.643083866702308,
+      0.11374499739778507,
+      -1.4655719227194919,
+      -5.376585944109491,
+      -0.7966710199761764,
+      0.11506268816758324,
+      -0.0009760738499887608,
+      0.2933862074802531,
+      1.405346474567149
+     ],
+     [
+      44.52665171884064,
+      6.493978976500445,
+      6.127803281081127,
+      -0.1802570783361861,
+      -1.291366016733161,
+      -1.0755267896706542,
+      -72.7134169694705,
+      2.337965562784512,
+      3.14710323365599,
+      53.221389708802604,
+      -5.131239300905585,
+      0.4274369772116638,
+      -1.6076722422467598,
+      1.405346474567149,
+      35.96370098882289
+     ]
+    ],
+    "information_equality_relative_frobenius": 0.21889545346435943,
+    "asymptotic_sd": {
+     "log_CL": 0.057585663450114004,
+     "log_V": 0.0504252079721177,
+     "log_SIGMA_PROP": 0.11450666058066798,
+     "omega_log_cholesky_0_0": 0.13478528821350633,
+     "omega_log_cholesky_1_0": 0.04805513710153967,
+     "omega_log_cholesky_1_1": 0.1390394574131819,
+     "frem_mean_WT": 0.03721269667897439,
+     "frem_mean_AGE": 2.2224720868317007,
+     "frem_log_cholesky_2_0": 0.03316032123517968,
+     "frem_log_cholesky_2_1": 0.031229641318515022,
+     "frem_log_cholesky_2_2": 0.1784892677184583,
+     "frem_log_cholesky_3_0": 2.061384945361141,
+     "frem_log_cholesky_3_1": 2.526185543792664,
+     "frem_log_cholesky_3_2": 2.745896672286816,
+     "frem_log_cholesky_3_3": 0.27018578792011205
+    },
+    "empirical_sd": {
+     "log_CL": 0.02772328223792119,
+     "log_V": 0.0845039539102744,
+     "log_SIGMA_PROP": 0.056858257760475504,
+     "omega_log_cholesky_0_0": 0.04378041750832328,
+     "omega_log_cholesky_1_0": 0.02797325340399854,
+     "omega_log_cholesky_1_1": 0.049476935079020096,
+     "frem_mean_WT": 0.0360585576670281,
+     "frem_mean_AGE": 2.41831438736468,
+     "frem_log_cholesky_2_0": 0.004241430438864366,
+     "frem_log_cholesky_2_1": 0.013150492204268031,
+     "frem_log_cholesky_2_2": 0.36239565718573863,
+     "frem_log_cholesky_3_0": 2.2736896409409786,
+     "frem_log_cholesky_3_1": 0.20999428102016843,
+     "frem_log_cholesky_3_2": 0.3701201549963674,
+     "frem_log_cholesky_3_3": 0.09963813591230651
+    },
+    "laplace_against_exact_at_truth_relative_frobenius": 0.003478880622014418
+   },
+   "laplace_against_exact": {
+    "objective_difference_nats": {
+     "n": 2,
+     "median": 1.0646866064307972,
+     "max": 1.1490604446583177,
+     "min": 0.9803127682032766
+    },
+    "information_relative_frobenius": {
+     "n": 2,
+     "median": 0.003401514454225478,
+     "max": 0.004100398617627511,
+     "min": 0.0027026302908234458
+    },
+    "exact_gradient_norm_at_the_laplace_estimate": {
+     "n": 2,
+     "median": 1.989405320200607,
+     "max": 2.013637101450207,
+     "min": 1.9651735389510068
+    },
+    "newton_decrement": {
+     "n": 2,
+     "median": 0.20125284560759027,
+     "max": 0.2030878921765115,
+     "min": 0.19941779903866905
+    }
+   },
+   "standard_error_ratio_laplace_over_exact": {
+    "A[WT]": {
+     "n": 2,
+     "median": 0.9917908342474377,
+     "max": 0.9975832382099966,
+     "min": 0.985998430284879
+    },
+    "V[ETA_CL|WT]": {
+     "n": 2,
+     "median": 0.9996775450187316,
+     "max": 1.000671215831615,
+     "min": 0.9986838742058485
+    },
+    "R2[ETA_CL|WT]": {
+     "n": 2,
+     "median": 1.000721905991994,
+     "max": 1.0016307480537474,
+     "min": 0.9998130639302407
+    },
+    "B[ETA_CL,WT|WT]": {
+     "n": 2,
+     "median": 1.0012157706053544,
+     "max": 1.0013959854139423,
+     "min": 1.0010355557967665
+    },
+    "V[ETA_V|WT]": {
+     "n": 2,
+     "median": 0.9955387885650964,
+     "max": 0.9956412443785054,
+     "min": 0.9954363327516874
+    },
+    "R2[ETA_V|WT]": {
+     "n": 2,
+     "median": 0.9984147420602566,
+     "max": 0.9991084134592267,
+     "min": 0.9977210706612865
+    },
+    "B[ETA_V,WT|WT]": {
+     "n": 2,
+     "median": 0.9999677005677263,
+     "max": 1.000191323793514,
+     "min": 0.9997440773419387
+    },
+    "A[AGE]": {
+     "n": 2,
+     "median": 1.0013853527305483,
+     "max": 1.00142410132095,
+     "min": 1.0013466041401466
+    },
+    "V[ETA_CL|AGE]": {
+     "n": 2,
+     "median": 1.0005617789894519,
+     "max": 1.000785732706163,
+     "min": 1.0003378252727408
+    },
+    "R2[ETA_CL|AGE]": {
+     "n": 2,
+     "median": 1.0016079231654946,
+     "max": 1.0016755824557293,
+     "min": 1.00154026387526
+    },
+    "B[ETA_CL,AGE|AGE]": {
+     "n": 2,
+     "median": 1.0014442318438113,
+     "max": 1.0015395301187338,
+     "min": 1.0013489335688888
+    },
+    "V[ETA_V|AGE]": {
+     "n": 2,
+     "median": 0.9977082461265465,
+     "max": 0.9982150361100881,
+     "min": 0.9972014561430049
+    },
+    "R2[ETA_V|AGE]": {
+     "n": 2,
+     "median": 1.0012820358292043,
+     "max": 1.0014010976464944,
+     "min": 1.001162974011914
+    },
+    "B[ETA_V,AGE|AGE]": {
+     "n": 2,
+     "median": 1.0013092274324331,
+     "max": 1.0014097609492572,
+     "min": 1.001208693915609
+    },
+    "A[WT+AGE]": {
+     "n": 2,
+     "median": 0.988294901196869,
+     "max": 0.9949297524448084,
+     "min": 0.9816600499489296
+    },
+    "V[ETA_CL|WT+AGE]": {
+     "n": 2,
+     "median": 0.999996962953563,
+     "max": 1.0009721383282832,
+     "min": 0.9990217875788427
+    },
+    "R2[ETA_CL|WT+AGE]": {
+     "n": 2,
+     "median": 1.0007583073783168,
+     "max": 1.0016486362989523,
+     "min": 0.9998679784576813
+    },
+    "B[ETA_CL,WT|WT+AGE]": {
+     "n": 2,
+     "median": 1.0009227410029056,
+     "max": 1.0012485729562979,
+     "min": 1.0005969090495133
+    },
+    "B[ETA_CL,AGE|WT+AGE]": {
+     "n": 2,
+     "median": 1.0016537437545208,
+     "max": 1.0016782845633592,
+     "min": 1.0016292029456826
+    },
+    "V[ETA_V|WT+AGE]": {
+     "n": 2,
+     "median": 0.9953726070578179,
+     "max": 0.9954411812853673,
+     "min": 0.9953040328302687
+    },
+    "R2[ETA_V|WT+AGE]": {
+     "n": 2,
+     "median": 0.9981701090524975,
+     "max": 0.9985376956048165,
+     "min": 0.9978025225001785
+    },
+    "B[ETA_V,WT|WT+AGE]": {
+     "n": 2,
+     "median": 0.9999198511482099,
+     "max": 1.0000910089571278,
+     "min": 0.9997486933392921
+    },
+    "B[ETA_V,AGE|WT+AGE]": {
+     "n": 2,
+     "median": 1.0007672370221576,
+     "max": 1.0009129224750304,
+     "min": 1.000621551569285
+    },
+    "A[AGE|WT]": {
+     "n": 2,
+     "median": 0.993864361112499,
+     "max": 0.9982945108674035,
+     "min": 0.9894342113575945
+    },
+    "A[WT|AGE]": {
+     "n": 2,
+     "median": 0.9880175227727876,
+     "max": 0.9949036045369462,
+     "min": 0.9811314410086293
+    },
+    "log_CL": {
+     "n": 2,
+     "median": 0.9999618750151735,
+     "max": 1.0000080614313946,
+     "min": 0.9999156885989523
+    },
+    "log_V": {
+     "n": 2,
+     "median": 0.9998886278517893,
+     "max": 0.9999106928070087,
+     "min": 0.9998665628965698
+    },
+    "log_SIGMA_PROP": {
+     "n": 2,
+     "median": 0.9774422797806289,
+     "max": 0.9802762160774764,
+     "min": 0.9746083434837814
+    }
+   },
+   "missing_information_fraction": {
+    "log_CL": 0.9877913283486695,
+    "log_V": 0.9821515377623511,
+    "log_SIGMA_PROP": 0.5912439681915744,
+    "omega_log_cholesky_0_0": 0.31821284520597065,
+    "omega_log_cholesky_1_0": 0.38506086537876993,
+    "omega_log_cholesky_1_1": 0.43752733232519103,
+    "frem_mean_WT": 0.33436122924247813,
+    "frem_mean_AGE": 0.14467084202572114,
+    "frem_log_cholesky_2_0": 0.3503203710284807,
+    "frem_log_cholesky_2_1": 0.3745425942768933,
+    "frem_log_cholesky_2_2": 0.4914959462607654,
+    "frem_log_cholesky_3_0": 0.17153725600177394,
+    "frem_log_cholesky_3_1": 0.2565120153262615,
+    "frem_log_cholesky_3_2": 0.2638710989100492,
+    "frem_log_cholesky_3_3": 0.28166486928500184
+   },
+   "integration_error": {
+    "nll": {
+     "n": 2,
+     "median": 0.0005635570249040711,
+     "max": 0.0008025628681593844,
+     "min": 0.00032455118164875785
+    },
+    "information": {
+     "n": 2,
+     "median": 0.000490424416447711,
+     "max": 0.0007786009400958932,
+     "min": 0.0002022478927995288
+    },
+    "failed_subjects": 0,
+    "failed_subjects_at_unconverged_fits": 0,
+    "nodes_without_density": 0
+   },
+   "near_singular": {
+    "limit": 0.01,
+    "fits": 0,
+    "of": 2
+   },
+   "association_against_oracle": {
+    "n": 2,
+    "median": 4.440892098500626e-16,
+    "max": 4.440892098500626e-16,
+    "min": 4.440892098500626e-16
+   },
+   "smallest_unexplained": {
+    "n": 2,
+    "median": 0.2685424957928827,
+    "max": 0.3864827668269919,
+    "min": 0.1506022247587735
+   },
+   "information_status": {
+    "laplace": {
+     "positive_definite": 2,
+     "not_positive_definite": 0,
+     "absent": 0
+    },
+    "exact": {
+     "positive_definite": 2,
+     "not_positive_definite": 0,
+     "absent": 0
+    },
+    "louis": {
+     "positive_definite": 0,
+     "not_positive_definite": 0,
+     "absent": 2
+    }
+   },
+   "louis": {
+    "default": {
+     "requested": 1,
+     "ok": 1,
+     "entries": 225,
+     "entries_within_the_t_interval": 213,
+     "largest_distance_in_standard_errors": 5.054650045533929,
+     "relative_frobenius": {
+      "n": 1,
+      "median": 0.015590427364731504,
+      "max": 0.015590427364731504,
+      "min": 0.015590427364731504
+     },
+     "mean_relative_diagonal_error": {
+      "n": 1,
+      "median": 0.012299370653885682,
+      "max": 0.012299370653885682,
+      "min": 0.012299370653885682
+     },
+     "positive_definite": 1,
+     "worst_r_hat": 1.0463154095526892,
+     "smallest_effective_sample_size": 117.61964936128956,
+     "failed_proposals": 0,
+     "seconds": {
+      "n": 1,
+      "median": 1.9511916249999999,
+      "max": 1.9511916249999999,
+      "min": 1.9511916249999999
+     }
+    }
+   },
+   "log_score_gain": {
+    "WT": {
+     "truth": 0.3571002948788884,
+     "mean_realized": 0.15774281625572972,
+     "mean_promised": 0.4841630546927853,
+     "mean_at_the_true_law": 0.3569122685655993,
+     "mean_optimism": 0.3264202384370556,
+     "median_realized": 0.15774281625572972,
+     "median_promised": 0.4841630546927853,
+     "median_optimism": 0.3264202384370556
+    },
+    "AGE": {
+     "truth": 0.0492200364066262,
+     "mean_realized": 0.01745691636272404,
+     "mean_promised": 0.03557810020193064,
+     "mean_at_the_true_law": 0.04798617169982008,
+     "mean_optimism": 0.0181211838392066,
+     "median_realized": 0.01745691636272404,
+     "median_promised": 0.03557810020193064,
+     "median_optimism": 0.0181211838392066
+    },
+    "WT+AGE": {
+     "truth": 0.6758226128533575,
+     "mean_realized": 0.4738583380985778,
+     "mean_promised": 0.716420709880436,
+     "mean_at_the_true_law": 0.6770006914225553,
+     "mean_optimism": 0.24256237178185824,
+     "median_realized": 0.4738583380985778,
+     "median_promised": 0.716420709880436,
+     "median_optimism": 0.24256237178185824
+    }
+   },
+   "redundancy": {
+    "truth": {
+     "sum_of_marginals": 0.4063203312855146,
+     "joint": 0.6758226128533575
+    },
+    "mean_estimate": {
+     "sum_of_marginals": 0.519741154894716,
+     "joint": 0.716420709880436
+    },
+    "r2_cl": {
+     "truth_sum_of_marginals": 0.44999999999999984,
+     "truth_joint": 0.6131868131868131
+    }
+   },
+   "seconds": {
+    "fit": {
+     "n": 2,
+     "median": 0.16471952103893273,
+     "max": 0.1661750830244273,
+     "min": 0.16326395905343816
+    },
+    "example": {
+     "n": 2,
+     "median": 1.7822185000113677,
+     "max": 2.7631567919743247,
+     "min": 0.8012802080484107
+    }
+   }
+  }
+ },
+ "invariance": [
+  {
+   "cell": "rich_complete",
+   "status": "ok",
+   "base": {
+    "converged": true,
+    "objective": 278.0757166456887,
+    "association": {
+     "A[WT]": 0.4562135147927675,
+     "A[AGE]": 0.06406496825220431,
+     "A[WT+AGE]": 0.6609924632281285,
+     "A[AGE|WT]": 0.20477894843536104,
+     "A[WT|AGE]": 0.5969274949759242
+    },
+    "omega": [
+     [
+      0.09086573372360461,
+      0.00997096794393245,
+      0.03861453440632467,
+      -0.6223268787870606
+     ],
+     [
+      0.00997096794393245,
+      0.05222970746637287,
+      0.013997883448543823,
+      0.4676154462275765
+     ],
+     [
+      0.03861453440632467,
+      0.013997883448543823,
+      0.030533471895770367,
+      0.3350870686771247
+     ],
+     [
+      -0.6223268787870606,
+      0.4676154462275765,
+      0.3350870686771247,
+      82.14275838865197
+     ]
+    ],
+    "coefficients": {
+     "B[ETA_CL,WT|WT+AGE]": 1.4109731495632942,
+     "B[ETA_CL,AGE|WT+AGE]": -0.013331981503163726,
+     "B[ETA_V,WT|WT+AGE]": 0.4145272853077453,
+     "B[ETA_V,AGE|WT+AGE]": 0.004001724799060677
+    }
+   },
+   "variants": [
+    {
+     "variant": "recorded units (g, months)",
+     "kind": "same model",
+     "status": "ok",
+     "converged": true,
+     "association": {
+      "A[WT]": 0.4562135147927693,
+      "A[AGE]": 0.0640649682522052,
+      "A[WT+AGE]": 0.6609924632281325,
+      "A[AGE|WT]": 0.20477894843536326,
+      "A[WT|AGE]": 0.5969274949759273
+     },
+     "largest_association_change": 3.9968028886505635e-15,
+     "coefficients": {
+      "B[ETA_CL,WT|WT+AGE]": 1.4109731495632982,
+      "B[ETA_CL,AGE|WT+AGE]": -0.0011109984585969826,
+      "B[ETA_V,WT|WT+AGE]": 0.41452728530774424,
+      "B[ETA_V,AGE|WT+AGE]": 0.00033347706658839603
+     }
+    },
+    {
+     "variant": "references (85 kg, 55 a)",
+     "kind": "same model",
+     "status": "ok",
+     "converged": true,
+     "association": {
+      "A[WT]": 0.4562135147927666,
+      "A[AGE]": 0.06406496825220431,
+      "A[WT+AGE]": 0.6609924632281263,
+      "A[AGE|WT]": 0.2047789484353597,
+      "A[WT|AGE]": 0.596927494975922
+     },
+     "largest_association_change": 2.220446049250313e-15,
+     "coefficients": {
+      "B[ETA_CL,WT|WT+AGE]": 1.4109731495632891,
+      "B[ETA_CL,AGE|WT+AGE]": -0.013331981503163665,
+      "B[ETA_V,WT|WT+AGE]": 0.4145272853077544,
+      "B[ETA_V,AGE|WT+AGE]": 0.004001724799060657
+     }
+    },
+    {
+     "variant": "weight untransformed",
+     "kind": "another model",
+     "status": "ok",
+     "converged": true,
+     "association": {
+      "A[WT]": 0.4121930007483736,
+      "A[AGE]": 0.06408869263198369,
+      "A[WT+AGE]": 0.595802700957937,
+      "A[AGE|WT]": 0.18360970020956335,
+      "A[WT|AGE]": 0.5317140083259533
+     },
+     "largest_association_change": 0.06521348664997095,
+     "coefficients": {
+      "B[ETA_CL,WT|WT+AGE]": 0.018238590500249983,
+      "B[ETA_CL,AGE|WT+AGE]": -0.013197517375903333,
+      "B[ETA_V,WT|WT+AGE]": 0.005488801458300438,
+      "B[ETA_V,AGE|WT+AGE]": 0.004004511926083881
+     }
+    },
+    {
+     "variant": "stopped at 3 iterations",
+     "kind": "another estimate",
+     "status": "ok",
+     "converged": false,
+     "association": {
+      "A[WT]": 0.13973397908742546,
+      "A[AGE]": 0.02939768437850443,
+      "A[WT+AGE]": 0.19164829704640995,
+      "A[AGE|WT]": 0.05191431795898449,
+      "A[WT|AGE]": 0.16225061266790552
+     },
+     "largest_association_change": 0.4693441661817186,
+     "coefficients": {
+      "B[ETA_CL,WT|WT+AGE]": 0.8152125693226647,
+      "B[ETA_CL,AGE|WT+AGE]": -0.007790290287331513,
+      "B[ETA_V,WT|WT+AGE]": 0.22058615529811207,
+      "B[ETA_V,AGE|WT+AGE]": 0.003156178568508535
+     }
+    },
+    {
+     "variant": "relative ridge on the joint covariance",
+     "kind": "another matrix",
+     "status": "ok",
+     "association": {
+      "A[WT]": 0.3937405563521579,
+      "A[AGE]": 0.0572613094843315,
+      "A[WT+AGE]": 0.549742227830667
+     },
+     "largest_association_change": 0.1112502353974616
+    },
+    {
+     "variant": "covariate block truncated to rank one",
+     "kind": "another matrix",
+     "status": "ok",
+     "association": {
+      "A[WT]": 2.2065323147903033,
+      "A[AGE]": 0.11064660936233572
+     },
+     "largest_association_change": 1.7503187999975358
+    }
+   ]
+  }
+ ],
+ "wall_seconds": 7.883820417046081,
+ "cpu_workers": 12,
+ "head": "1e3c5643f49bcb63a60b3c056d0be3242078692c",
+ "working_tree_dirty": true
+}

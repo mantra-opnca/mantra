@@ -186,6 +186,7 @@
   "validation/frem/longitudinal/fixtures/weight_pk/weight_pk.composed.model.json": "4ae9ce6297e9225200d5d01bbbcfeb70cc620b954703810b0b631e0a464a0770",
   "validation/frem/longitudinal/fixtures/weight_pk/weight_pk_frem.model.json": "7ae09f8fa0d2905e456646ec3b65865cd0d37edeea4932534c4e2dffdae4affb",
   "validation/frem/longitudinal/fixtures/weight_pk/weight_pk_frem_exact_switch.model.json": "2dc91a1e38f8713d6dd61e06bc4bbb283837543e053ae32730ffbb500364a3ca",
+  "validation/frem_geometry/fixtures/base.model.json": "38220f5c59592f04bd654482f5f39942697915e1c76a5554b860c7294b19ab13",
   "validation/geometric_uncertainty/fixtures/mixed_domain_initial.model.json": "1463c70b1ad9927657e6c572e235c1d86f1ccd367932e0aa3627c6d5540b7c87",
   "validation/geometric_uncertainty/fixtures/positive_initial.model.json": "e70039985cbc68f080a1126bf6ae167fcdb2bb7876a8f337fa2f698a81072ab5",
   "validation/geometric_uncertainty/fixtures/truth.model.json": "a15a712386583a7132e0d12fb8bfc68fc7f53bf9b8534840d724d950bdc75e81",

@@ -1636,6 +1636,35 @@ postre-study-conventional:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_postre.py . --mode full
     python3 validation/scripts/render_postre.py . --mode full
 
+# FREM association geometry and observed-data information (issue #213, research), the every-commit
+# slice: the protocol's `smoke` phase (two cells, two replicates of 40 subjects, the invariance
+# variants, the default Louis setting); writes validation/frem_geometry/README.smoke.md. The full
+# study is `just frem-geometry-study` (on demand).
+frem-geometry-smoke:
+    python3 validation/scripts/frem_geometry_evidence.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_frem_geometry.py . --mode smoke
+    python3 validation/scripts/render_frem_geometry.py . --mode smoke
+
+# On demand (issue #213): the development pilot the protocol was frozen from, on development seeds
+# (validation/frem_geometry/reports/pilot.json and the `pilot_*` figures). Run it on a clean tree
+# (`just on-demand frem-geometry-pilot`) and commit the report.
+frem-geometry-pilot:
+    cargo build --release -p mantra-cli
+    cargo build --release -p mantra-frem --example frem_geometry
+    python3 validation/scripts/frem_geometry_evidence.py . --mode full --phase pilot
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_frem_geometry.py . --mode full --phase pilot
+
+# On demand (issue #213): the held-out study the frozen protocol's decision rule is applied to
+# (validation/frem_geometry/README.md). The runner refuses unless protocol.json is frozen and its
+# digest is its own. Run it on a clean tree (`just on-demand frem-geometry-study`) and commit the
+# reports.
+frem-geometry-study:
+    cargo build --release -p mantra-cli
+    cargo build --release -p mantra-frem --example frem_geometry
+    python3 validation/scripts/frem_geometry_evidence.py . --mode full --phase held_out
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_frem_geometry.py . --mode full
+    python3 validation/scripts/render_frem_geometry.py . --mode full
+
 # Sparse-library proposals for empirical effect functions (issue #227, research), the every-commit
 # slice: the proposal engine on analytic functions against the study's own oracle, propose-then-refit
 # on two small simulated populations, the bioavailability target with its refused circular request,
@@ -2200,6 +2229,8 @@ validation-serial:
     just covariate-score-screening-smoke
     just postre-smoke
     just sindy-effect-smoke
+    # Issue #213: FREM association geometry and observed-data information, validation/frem_geometry/.
+    just frem-geometry-smoke
     just postre-many-smoke
     just critical-values-smoke
     just causal-er-smoke

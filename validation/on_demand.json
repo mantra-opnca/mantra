@@ -964,6 +964,17 @@
   "sindy-effect-smoke": {
    "class": "core"
   },
+  "frem-geometry-smoke": {
+   "class": "core"
+  },
+  "frem-geometry-pilot": {
+   "class": "record",
+   "note": "issue #213: the development pilot the protocol was frozen from"
+  },
+  "frem-geometry-study": {
+   "class": "record",
+   "note": "issue #213: the held-out study the frozen decision rule is applied to (protocol.json)"
+  },
   "sindy-effect-srnet": {
    "class": "record",
    "note": "issue #227: the re-implemented symbolic regression network as a comparator"
