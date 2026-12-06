@@ -1258,5 +1258,16 @@
    "smoke"
   ],
   "write": true
+ },
+ {
+  "script": "render_frem_geometry.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/frem_geometry/reports/study.json"
+  ]
  }
 ]

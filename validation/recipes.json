@@ -833,6 +833,13 @@
    ],
    "seconds": 520.8
   },
+  "frem-geometry-study": {
+   "head": "be6fae8fdd03ede426c01e52cc2d58cb6c597378",
+   "reports": [
+    "validation/frem_geometry/reports/study.json"
+   ],
+   "seconds": 2144.4
+  },
   "frem-longitudinal-recovery": {
    "head": "e2b496ae142aceee65d5e9bc8184c3b76160ec04",
    "reports": [

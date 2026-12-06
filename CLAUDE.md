@@ -903,7 +903,25 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   probability on the subject term (`frem_ordinal.rs`: Genz's BVND on duals, closed-form derivatives in
   f64; three or more refused), where Laplace is no longer exact. A cell table's metric is the
   complete-data information over the cells (`mantra-fit`'s `frem_cells.rs`); sparse cells are refused
-  by `minimum_cell_subjects`, never pooled. `validation/frem/categorical/` is the evidence.
+  by `minimum_cell_subjects`, never pooled. `validation/frem/categorical/` is the evidence. Issue #213
+  (research, `validation/frem_geometry/`, a `protocol.json` frozen from a development pilot whose
+  digest the held-out runner and the renderer check) keeps a fitted baseline FREM's **association**
+  (`A(S) = I(eta; z_S)` in nats, its increment `A(T | S)`, the canonical correlations; never Fisher
+  information, a causal effect or a test) apart from the **experiment's information** (the exact
+  marginal `p(y, c_O)` under a fixed, parameter-independent mask). `mantra-reference`'s
+  `frem_geometry.rs` is the oracle (sweep, elimination determinants, inertia bisection, dense
+  second-order `Jet2`, linear-Gaussian closed forms with Louis' identity over effects and missing
+  covariates, a tensor Gauss-Hermite marginal whose error is read by doubling the nodes), and
+  `crates/mantra-frem/examples/frem_geometry.rs` the research prototype. The frozen rule gave
+  `no_go` for an association section in `frem report` (one interval over-covered) and `not_needed`
+  for an information beyond the observed Laplace Hessian; `frem report` is unchanged. Production
+  changes: the Louis information covers continuous baseline FREM plans (the conditional sampler's
+  target carries a bound plan's covariate term; `louis.rs`'s `HeldEffects` takes the moving-basis
+  blocks to fixed effects, since with `w` held an Omega coordinate acts through every record and
+  its entries have no digits; a categorical cell table, an ordinal covariate and a `same` replica
+  are refused by name; its default four chains of 500 draws under-report their own error), and
+  `frem construct` starts from each pair's own correlation only where the pairwise covariance from
+  every available value is not positive definite.
 - A model reads time only by naming a **clock** (#303, `docs/model-ir.md` "Clocks"): the literal
   signed event time `{"op": "time", "unit": U}`, anchored `time_since`/`time_until` (a typed
   anchor, `select`, `side`), `nominal_time`, `regimen_cycle_time`, `phase` and `calendar` (the

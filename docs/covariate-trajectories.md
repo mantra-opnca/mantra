@@ -160,4 +160,5 @@ What the study found, its numbers on the recovery page:
 - **Form discovery.** Choosing among curve families is issue #227's question. The covariate score
   screen (issue #85) covers the known-data reading.
 - **Association geometry.** What the covariance pathway's association says about the population
-  is issue #213.
+  was studied for baseline covariates in issue #213 (`validation/frem_geometry/`); no report
+  section came of it, and trajectories were not part of that study.

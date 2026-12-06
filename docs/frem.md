@@ -561,6 +561,23 @@ covariates in the same section bring the baseline stage's rules.
   weight at the first dose, the measured weights interpolated, and each subject's weight
   trajectory frozen at its modes from a weight-only fit (`compose-stage ipp`).
 
+## Association and information (issue #213)
+
+`validation/frem_geometry/` is a preregistered research study of two things a fitted baseline FREM
+says, kept apart: how strongly the response effects and the covariates are associated in the joint
+model (the Gaussian mutual information `A(S)`, its increment `A(T | S)` and the canonical
+correlations, in nats), and how well the realized experiment identifies it (the exact marginal
+`p(y, c_O)` under a fixed covariate mask, by an independent quadrature oracle). The summaries are
+not Fisher information, causal effects, tests or predictive guarantees.
+
+Its frozen rule gave `no_go` for an association section in `frem report` (one of 35 primary
+intervals covered every replicate, outside a band frozen with both sides) and `not_needed` for an
+observed-data information beyond the observed Laplace Hessian, whose standard errors were within a
+few percent of the exact marginal's in every gated cell. `frem report` is unchanged. What the
+issue did change in production: the Louis information covers baseline FREM plans (above, and
+`docs/saem.md` section 4), and `frem construct` starts from pair correlations where missing values
+break the pairwise covariance.
+
 ## What it is not
 
 FREM here is not a claim of NONMEM or PsN compatibility. Censored covariates, occasion-level FREM,
