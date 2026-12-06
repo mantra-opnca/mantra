@@ -74,6 +74,7 @@ support's.
 - **Many covariates.** On linear truths the search finds fewer true covariates than the draw
   stepwise at the same false positive rate (`rich`), and most of what it selects is an
   exponential term standing in for the linear one.
+- **Not a faster alternative.** See "The bank as a stand-in for the teacher route" below.
 - **Cost.** Four to nine times the teacher route's wall time per replicate, nearly all of it the
   fold rule's refits of the path.
 
@@ -229,6 +230,33 @@ sampling, proposal and refits.
 | rich | 33.7 | 26.4 | 56.9 | 191.8 |
 | sparse | 35.9 | 24.7 | 40.7 | 164.5 |
 <!-- cost:end -->
+
+## The bank as a stand-in for the teacher route
+
+The owner's question, asked after the run and not a limit of the protocol: can the bank stand in
+for the teacher route's steps, finding the form the teacher route finds, or sparing its exact
+refits? Over every searched replicate that has a teacher route's selection:
+
+<!-- stand_in:start -->
+| quantity | value |
+|---|---:|
+| `one_se` selects exactly the teacher route's terms | 34/162 |
+| `bic` selects exactly the teacher route's terms | 35/162 |
+| function error, bank's fit of the selected support less its exact refit's: median | 0.00036 |
+| the same, 90th percentile | 0.0016 |
+| the same, largest | 0.23 |
+| seconds, search under `one_se` (median) | 29.9 |
+| seconds, search under `bic` (median) | 4.5 |
+| seconds, the exact refits (median) | 1.3 |
+<!-- stand_in:end -->
+
+- **The form is not reproduced.** The bank selects the teacher route's exact terms in about one
+  replicate in five under either rule (a stricter count than class support).
+- **A support's fit is.** Given a support, the bank's fit is close to the exact refit's in all but
+  a few replicates, so the recycled objective is a fair stand-in for one refit.
+- **No time is saved here.** The exact refits it could spare are the cheapest step on these
+  populations, cheaper than either search. A saving would need a model whose single refit is
+  slow, which this study does not contain.
 
 ## Failures
 

@@ -150,6 +150,20 @@ def cost_block(cells, many):
                                   "draw stepwise (recorded)", "exact stepwise (recorded)"], rows)
 
 
+def stand_in_block(s):
+    n = s["replicates"]
+    return table(["quantity", "value"], [
+        ["`one_se` selects exactly the teacher route's terms", f"{s['same_one_se']}/{n}"],
+        ["`bic` selects exactly the teacher route's terms", f"{s['same_bic']}/{n}"],
+        ["function error, bank's fit of the selected support less its exact refit's: median",
+         g(s["refit_gap_median"], ".2g")],
+        ["the same, 90th percentile", g(s["refit_gap_p90"], ".2g")],
+        ["the same, largest", g(s["refit_gap_max"], ".2g")],
+        ["seconds, search under `one_se` (median)", g(s["seconds"]["search_one_se"], ".1f")],
+        ["seconds, search under `bic` (median)", g(s["seconds"]["search_bic"], ".1f")],
+        ["seconds, the exact refits (median)", g(s["seconds"]["refit"], ".1f")]])
+
+
 def gates_block(gate_rows):
     word = {True: "met", False: "not met", None: "no value"}
     return table(["limit", "value", "limit's number", "outcome", "teacher route's value"],
@@ -196,6 +210,7 @@ def main():
     blocks["many"] = many_block(many)
     if args.mode == "full":
         blocks["cost"] = cost_block(cells, many)
+        blocks["stand_in"] = stand_in_block(common.stand_in_summary(report))
     blocks["failures"] = failures_block(report)
     blocks["figures"] = figures_block(args.mode)
     renderer = f"render_library_on_bank.py --mode {args.mode}"

@@ -456,6 +456,14 @@ redraw. On many covariates with linear truths it finds fewer true covariates tha
 stepwise and mostly through an exponential term standing in for the linear one. It costs four to
 nine times the teacher route's wall time, nearly all in the fold rule.
 
+**As a stand-in for the teacher route's steps** (the owner's reading of the question; the evidence
+page's section of that name): the bank selects the teacher route's exact terms in about one
+replicate in five, so it does not reproduce the form that route finds. Given a support, its fit is
+close to the exact refit's (function error within 0.002 in nine replicates of ten), so the
+recycled objective can stand in for one refit. It saves no time on these populations: the exact
+refits are the cheapest step, about a second, against 4.5 seconds for the search under `bic` and
+30 under `one_se`. A saving would need a model whose single refit is slow, which was not studied.
+
 **Decision.** Not promoted and no capability issue opened. The teacher route stays the documented
 way to propose an effect function; `postre library` stays a research command, of use where no
 trustworthy teacher exists or a null control matters more than recovery. Stage C is still not

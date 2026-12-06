@@ -101,6 +101,29 @@ def cell_summary(cell):
     }
 
 
+def stand_in_summary(report):
+    """The bank as a stand-in for the teacher route's steps, over every searched replicate with a
+    teacher route: how often each rule selects the teacher route's terms, how far the bank's fit
+    of the selected support is from its exact refit (function error against the truth), and the
+    seconds of each step."""
+    rows = [row for cell in report["population"]["cells"].values() for row in cell["rows"]
+            if row.get("rules", {}).get(PRIMARY) and row.get("teacher", {}).get("selected") is not None]
+    same = lambda rule: sum(set(row["rules"][rule]["selected"]) == set(row["teacher"]["selected"])  # noqa: E731
+                            for row in rows)
+    gaps = sorted(abs(e["error_vs_truth"] - row["rules"][PRIMARY]["error_vs_truth"])
+                  for row in rows for e in [proposal_entry(row)]
+                  if e and e["error_vs_truth"] is not None
+                  and row["rules"][PRIMARY]["error_vs_truth"] is not None)
+    seconds = lambda key: med([row["seconds"].get(key) for row in rows])  # noqa: E731
+    return {
+        "replicates": len(rows), "same_one_se": same("one_se"), "same_bic": same("bic"),
+        "refit_gaps": len(gaps), "refit_gap_median": med(gaps),
+        "refit_gap_p90": gaps[int(0.9 * len(gaps))] if gaps else None,
+        "refit_gap_max": gaps[-1] if gaps else None,
+        "seconds": {k: seconds(k) for k in ("search_one_se", "search_bic", "refit")},
+    }
+
+
 def many_summary(many):
     """Per scenario and method: true and false positives over clearance's covariates, pooled over
     the replicates, a failed replicate selecting nothing."""
