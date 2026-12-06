@@ -2490,6 +2490,11 @@
    "command": "just segmented-iov",
    "seconds": 6.0,
    "after": []
+  },
+  {
+   "command": "just library-on-bank-smoke",
+   "seconds": 30.0,
+   "after": []
   }
  ],
  "epilogue": [

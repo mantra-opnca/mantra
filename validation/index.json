@@ -552,6 +552,12 @@
     "runs": "`just validation` (`verify_large_scale_fit.py` writes the verification summary from the committed benchmark); the benchmark itself on demand (`just validation-large-scale`)"
   },
   {
+    "dir": "library_on_bank",
+    "evidence": "Issue #377 (research): issue #227's sparse library of effect terms searched on a PostRe draw bank (`mantra postre library`), every support scored on `ImportanceRecycledMarginalContinuous` with no teacher, run as the preregistered `protocol.json`. On the covariate cells of issue #227's population study, each recorded replicate regenerated and anchored on its null objective: the selections' class support, the null control, the function error and held-out score after exact `LaplaceContinuous` refits beside the recorded teacher route's, the selection frequencies, the redraw rounds and failures, and the cost; a strong saturating cell; and a library with exponential terms on the linear truths of PostRe's many-covariate scenarios beside the recorded draw LASSO and stepwise selections. The gate table and the decision.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`-p mantra-postre --test library_search`, `-p mantra-postre library_search`); `just library-on-bank-smoke` in `just validation`; `just on-demand library-on-bank-study`"
+  },
+  {
     "dir": "likelihood",
     "evidence": "Continuous densities (additive, proportional, combined, the power-normal and combined-SD normal of issue #188, lognormal), BLQ CDF contributions, eta prior normalization; the residual-model accuracy report.",
     "tier": "every commit",

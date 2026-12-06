@@ -1,0 +1,58 @@
+{
+ "schema": "mantra.library-on-bank-protocol/v1",
+ "issue": 377,
+ "status": "frozen",
+ "names": {
+  "method": "SINDy-style sparse symbolic regression, searched on a PostRe draw bank",
+  "objective": "ImportanceRecycledMarginalContinuous",
+  "refit_objective": "LaplaceContinuous",
+  "primary_rule": "one_se: the smallest support whose held-out recycled objective over subject folds is within one standard error of the path's minimum",
+  "sensitivity_rule": "bic on the recycled objective; proposed only, never refitted"
+ },
+ "design": {
+  "population_cells": "the fourteen covariate cells of issue #227's population study with a spline teacher or a misspecified one (the two network-teacher cells have no bank counterpart that differs from their spline cells): all twenty recorded replicates of the base and null cells and the first ten of every other cell, each regenerated from its seed; and one added cell, strong_saturating (ten replicates), whose teacher route runs beside the bank",
+  "teacher_route": "read from validation/sindy_effect_functions/reports/population.json (its LASSO arm under teacher_discrepancy, the primary arm of issue #227's amended protocol); never rerun",
+  "bank": "1000 importance draws per subject at the null-slot model's fit, one redraw round",
+  "search": "30 penalties down to 0.001 of the largest, 5 subject folds, 30 bootstrap resamples at the chosen penalty, at most 3 proposals",
+  "refit": "the primary rule's proposals, the null and issue #227's conventional and true forms by propose-effect refit, held-out scores over the recorded run's folds (same events, seed and fold count)",
+  "many": "the first ten replicates of the rich and sparse scenarios of validation/postre/many (the missing scenario is refused: a missing input), clearance's axis, a library of linear, exp(0.5) and exp(-0.5) per covariate; reported, gating nothing",
+  "sizing": "set before the run from one timed replicate per kind (about 90 s under the fold rule at 2000 draws and 100 subjects): 1000 draws and the replicate counts above, about 2.7 hours (owner's choice, 2026-12-06)"
+ },
+ "definitions": {
+  "relative_function_error": "as issue #227's protocol: root mean square of (candidate - truth) on the log chart over the subjects, divided by the truth's standard deviation there, or by 0.1 where the truth is constant",
+  "class_support": "the set of equivalence classes of a support's terms over the subjects the search reads",
+  "well_specified_cell": "as issue #227's protocol",
+  "held_out_score": "as issue #227's protocol: nats per held-out subject of LaplaceContinuous at estimates transferred from the training fit"
+ },
+ "limits": {
+  "anchor_nats_max": 0.0001,
+  "search_completed_fraction_min": 0.95,
+  "null_nonconstant_rate_max": 0.1,
+  "class_support_margin": 0.05,
+  "refit_error_vs_truth_max": 0.2,
+  "refit_error_met_fraction_min": 0.8,
+  "refit_converged_fraction_min": 0.95,
+  "held_out_margin_nats_per_subject": 0.02,
+  "stability_median_min": 0.6,
+  "strong_saturating_completed_fraction_min": 0.9
+ },
+ "pooling": "every limit but the anchor, the completed searches, the null cell's and the strong saturating cell's is applied to the well-specified cells with a recorded teacher route, pooled over their replicates; a replicate whose search or refit failed counts as not recovered, not within the error limit and not converged",
+ "reported_only": [
+  "cost: the bank arm's seconds beside the recorded teacher route's, on a machine that is not quiet",
+  "redraw rounds and subjects, path and resample failures",
+  "the bic rule's selections",
+  "the many-covariate scenarios"
+ ],
+ "decision": {
+  "go": "every limit met; whether a capability issue follows is the owner's decision",
+  "research_only": "a limit is not met and no no_go gate fails",
+  "no_go": "a no_go gate fails",
+  "no_go_gates": [
+   "regenerated populations",
+   "searches completed",
+   "null cell",
+   "held-out score less the teacher route's"
+  ]
+ },
+ "frozen_digest": "034ff35f40bc2f06652ee6e0cebc879e62d76cb800ea94f886d8a29e1b01cdad"
+}

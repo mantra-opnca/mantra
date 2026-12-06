@@ -967,6 +967,13 @@
   "frem-geometry-smoke": {
    "class": "core"
   },
+  "library-on-bank-smoke": {
+   "class": "core"
+  },
+  "library-on-bank-study": {
+   "class": "record",
+   "note": "issue #377: the sparse-library search on a draw bank beside issue #227's recorded teacher route (protocol.json)"
+  },
   "frem-geometry-pilot": {
    "class": "record",
    "note": "issue #213: the development pilot the protocol was frozen from"

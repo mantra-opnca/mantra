@@ -1686,6 +1686,24 @@ sindy-effect-study:
     python3 validation/scripts/render_sindy_effect.py . --mode full
     python3 validation/scripts/verify_sindy_effect.py . --mode full
 
+# Issue #377 (research), the smoke tier: the sparse-library effect search on a PostRe draw bank
+# (`mantra postre library`) beside issue #227's teacher route and exact refits, on the base and null
+# population cells and one many-covariate scenario; writes validation/library_on_bank/README.smoke.md.
+library-on-bank-smoke:
+    python3 validation/scripts/library_on_bank.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_library_on_bank.py . --mode smoke
+    python3 validation/scripts/render_library_on_bank.py . --mode smoke
+
+# Issue #377, the full tier (on demand; run it with `just on-demand library-on-bank-study`): the
+# cells of validation/library_on_bank/protocol.json, the teacher route read from issue #227's
+# recorded report; the runner refuses unless the protocol is frozen. Writes the report, figures and
+# tables of validation/library_on_bank/README.md.
+library-on-bank-study:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/library_on_bank.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_library_on_bank.py . --mode full
+    python3 validation/scripts/render_library_on_bank.py . --mode full
+
 # Issue #227, the optional dynamic feasibility note (on demand; no production claim): weak-form and
 # implicit identification of a Michaelis-Menten right-hand side from sampled profiles, by NumPy
 # alone; writes validation/sindy_effect_functions/dynamic_note.md. About a minute.
@@ -2229,6 +2247,8 @@ validation-serial:
     just covariate-score-screening-smoke
     just postre-smoke
     just sindy-effect-smoke
+    # Issue #377: the sparse-library search on a draw bank, validation/library_on_bank/.
+    just library-on-bank-smoke
     # Issue #213: FREM association geometry and observed-data information, validation/frem_geometry/.
     just frem-geometry-smoke
     just postre-many-smoke

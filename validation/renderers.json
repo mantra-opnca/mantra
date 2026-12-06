@@ -1269,5 +1269,24 @@
   "needs": [
    "validation/frem_geometry/reports/study.json"
   ]
+ },
+ {
+  "script": "render_library_on_bank.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
+ },
+ {
+  "script": "render_library_on_bank.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/library_on_bank/reports/study.json"
+  ]
  }
 ]
