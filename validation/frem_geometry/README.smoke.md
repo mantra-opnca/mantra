@@ -60,10 +60,10 @@
 <!-- expected:end -->
 
 <!-- louis:start -->
-| cell | setting | estimates | entries inside their 95% t interval | largest distance (SEs) | relative Frobenius error: median (range) | mean relative diagonal error, median | positive definite | worst R-hat | smallest ESS | failed proposals | seconds, median |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| rich_complete | `default`: 4 chains, 500 draws | 1/1 | 205/225 | 8.4 | 3.95e-03 (3.95e-03 to 3.95e-03) | +2.04e-03 | 1/1 | 1.056 | 139 | 0 | 2.4 |
-| sparse_masked | `default`: 4 chains, 500 draws | 1/1 | 213/225 | 5.1 | 1.56e-02 (1.56e-02 to 1.56e-02) | +1.23e-02 | 1/1 | 1.046 | 118 | 0 | 2.0 |
+| cell | setting | estimates | entries inside their 95% t interval | largest distance (SEs) | relative Frobenius error: median (range) | mean relative diagonal error, median | positive definite | worst R-hat | smallest ESS | failed proposals |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| rich_complete | `default`: 4 chains, 500 draws | 1/1 | 205/225 | 8.4 | 3.95e-03 (3.95e-03 to 3.95e-03) | +2.04e-03 | 1/1 | 1.056 | 139 | 0 |
+| sparse_masked | `default`: 4 chains, 500 draws | 1/1 | 213/225 | 5.1 | 1.56e-02 (1.56e-02 to 1.56e-02) | +1.23e-02 | 1/1 | 1.046 | 118 | 0 |
 <!-- louis:end -->
 
 <!-- log_score:start -->
@@ -95,10 +95,10 @@
 <!-- invariance:end -->
 
 <!-- numerics:start -->
-| cell | association against the oracle, largest | node doubling: objective (nats), largest | node doubling: information over its scale, largest | subjects the quadrature refused, converged fits (unconverged fits) | smallest 1 - rho^2 | fit seconds, median | audit seconds, median |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| rich_complete | 8.9e-16 | 2.5e-05 | 2.0e-05 | 0 (0) | 0.263 | 0.19 | 2.7 |
-| sparse_masked | 4.4e-16 | 8.0e-04 | 7.8e-04 | 0 (0) | 0.151 | 0.16 | 1.8 |
+| cell | association against the oracle, largest | node doubling: objective (nats), largest | node doubling: information over its scale, largest | subjects the quadrature refused, converged fits (unconverged fits) | smallest 1 - rho^2 |
+|---|---:|---:|---:|---:|---:|
+| rich_complete | 8.9e-16 | 2.5e-05 | 2.0e-05 | 0 (0) | 0.263 |
+| sparse_masked | 4.4e-16 | 8.0e-04 | 7.8e-04 | 0 (0) | 0.151 |
 <!-- numerics:end -->
 
 <!-- figures:start -->

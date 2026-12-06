@@ -48,6 +48,7 @@ style.use()
 
 
 def label(cell):
+    # One word per line: eight cells fit side by side without touching.
     return cell.replace("_", "\n")
 
 
@@ -70,15 +71,23 @@ def association():
     for ax, subset in zip(axes, subsets):
         key = f"A[{subset}]"
         truth = [CELLS[c]["estimands"][key]["truth"] for c in NAMES]
-        mean = [CELLS[c]["estimands"][key].get("median", np.nan) for c in NAMES]
-        sd = [CELLS[c]["estimands"][key].get("empirical_sd") or 0.0 for c in NAMES]
-        ax.errorbar(x, mean, yerr=sd, fmt="o", color=style.TEAL, capsize=3,
-                    label="estimates: median and one standard deviation")
+        entries = [CELLS[c]["estimands"][key] for c in NAMES]
+        median = np.array([e.get("median", np.nan) for e in entries])
+        # The central 68% where the report holds it (a pilot recorded before it did holds the
+        # standard deviation, which one fit at a boundary can set).
+        quantiles = all("p16" in e for e in entries)
+        low = np.array([e["p16"] if quantiles else e.get("median", np.nan) - (e.get("empirical_sd") or 0.0)
+                        for e in entries])
+        high = np.array([e["p84"] if quantiles else e.get("median", np.nan) + (e.get("empirical_sd") or 0.0)
+                         for e in entries])
+        ax.errorbar(x, median, yerr=[median - low, high - median], fmt="o", color=style.TEAL, capsize=3,
+                    label="estimates: median and central 68%" if quantiles
+                    else "estimates: median and one standard deviation")
         ax.scatter(x, truth, marker="_", s=420, color=style.ORANGE, linewidths=2.5, zorder=3,
                    label="truth")
         ax.set_title(f"A({subset})")
         ax.set_xticks(x)
-        ax.set_xticklabels([label(c) for c in NAMES], fontsize=7)
+        ax.set_xticklabels([label(c) for c in NAMES], fontsize=6.5)
         ax.grid(axis="y")
     axes[0].set_ylabel("nats")
     axes[0].legend(loc="upper left", fontsize=8)
@@ -106,7 +115,7 @@ def coverage():
         ax.axhline(0.95, color=style.TEXT_MUTED, linestyle="--", linewidth=1)
         ax.set_title(f"95% interval of {name}")
         ax.set_xticks(x)
-        ax.set_xticklabels([label(c) for c in NAMES], fontsize=7)
+        ax.set_xticklabels([label(c) for c in NAMES], fontsize=6.5)
         ax.grid(axis="y")
         ax.legend(loc="lower left", fontsize=8)
     axes[0].set_ylabel("coverage of every planned replicate\n(bars: Wilson 95%; dashed: nominal)")
@@ -142,7 +151,7 @@ def laplace():
     ax.legend(fontsize=8)
     for ax in axes:
         ax.set_xticks(x)
-        ax.set_xticklabels([label(c) for c in NAMES], fontsize=7)
+        ax.set_xticklabels([label(c) for c in NAMES], fontsize=6.5)
         ax.grid(axis="y")
     save(fig, "laplace")
 
@@ -184,7 +193,7 @@ def log_score():
     ax.scatter(x, [e["truth"] if e else np.nan for e in entries], marker="_", s=500,
                color=style.TEXT_MUTED, linewidths=2, label="A(WT+AGE) at the truth")
     ax.set_xticks(x)
-    ax.set_xticklabels([label(c) for c in NAMES], fontsize=7)
+    ax.set_xticklabels([label(c) for c in NAMES], fontsize=6.5)
     ax.set_ylabel("mean log predictive density gain of the effects (nats)")
     ax.set_title("What the association promises and what conditioning delivers")
     ax.grid(axis="y")
@@ -215,9 +224,10 @@ def louis():
     axes[1].set_title("Is the reported Monte Carlo error the error?")
     for ax in axes:
         ax.set_xticks(x)
-        ax.set_xticklabels([label(c) for c in NAMES], fontsize=7)
+        ax.set_xticklabels([label(c) for c in NAMES], fontsize=6.5)
         ax.grid(axis="y")
-        ax.legend(fontsize=8)
+    axes[0].legend(fontsize=8)
+    axes[1].legend(fontsize=8, loc="lower left")
     save(fig, "louis")
 
 

@@ -47,6 +47,16 @@ def table(headers, rows, left=1):
     return aligned_table(headers, ["---"] * left + ["---:"] * (len(headers) - left), rows)
 
 
+def timed(headers, rows, mode, left=1):
+    """A table whose last columns named `seconds` are run times: the full page states them, and
+    the smoke page, which every validation run rewrites and compares, leaves them out."""
+    if mode == "smoke":
+        keep = [i for i, header in enumerate(headers) if "seconds" not in header]
+        headers = [headers[i] for i in keep]
+        rows = [[row[i] for i in keep] for row in rows]
+    return table(headers, rows, left=left)
+
+
 def fail(message):
     raise SystemExit(f"frem_geometry: {message}")
 
@@ -189,11 +199,11 @@ def blocks_of(report, protocol, mode):
                 g(entry["worst_r_hat"], ".3f"), g(entry["smallest_effective_sample_size"], ".0f"),
                 entry["failed_proposals"],
                 "" if not entry["seconds"] else g(entry["seconds"]["median"], ".1f")])
-    blocks["louis"] = table(
+    blocks["louis"] = timed(
         ["cell", "setting", "estimates", "entries inside their 95% t interval", "largest distance (SEs)",
          "relative Frobenius error: median (range)", "mean relative diagonal error, median",
          "positive definite", "worst R-hat", "smallest ESS", "failed proposals", "seconds, median"],
-        rows, left=2)
+        rows, mode, left=2)
 
     rows = []
     for name, cell in cells.items():
@@ -247,11 +257,11 @@ def blocks_of(report, protocol, mode):
                      "" if not cell["smallest_unexplained"] else g(cell["smallest_unexplained"]["min"], ".3f"),
                      "" if not cell["seconds"]["fit"] else g(cell["seconds"]["fit"]["median"], ".2f"),
                      "" if not cell["seconds"]["example"] else g(cell["seconds"]["example"]["median"], ".1f")])
-    blocks["numerics"] = table(
+    blocks["numerics"] = timed(
         ["cell", "association against the oracle, largest", "node doubling: objective (nats), largest",
          "node doubling: information over its scale, largest",
          "subjects the quadrature refused, converged fits (unconverged fits)",
-         "smallest 1 - rho^2", "fit seconds, median", "audit seconds, median"], rows)
+         "smallest 1 - rho^2", "fit seconds, median", "audit seconds, median"], rows, mode)
 
     figures = ["association", "coverage", "laplace", "redundancy", "log_score", "louis", "mask"]
     captions = {

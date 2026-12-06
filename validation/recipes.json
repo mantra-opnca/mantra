@@ -826,6 +826,13 @@
    ],
    "seconds": 152.3
   },
+  "frem-geometry-pilot": {
+   "head": "ea26bbf730c4e4fcae7f781c400484e57d96ef99",
+   "reports": [
+    "validation/frem_geometry/reports/pilot.json"
+   ],
+   "seconds": 520.8
+  },
   "frem-longitudinal-recovery": {
    "head": "e2b496ae142aceee65d5e9bc8184c3b76160ec04",
    "reports": [

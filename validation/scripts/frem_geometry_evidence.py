@@ -437,6 +437,10 @@ def summarize(cell_name, outcomes):
         entry = {"truth": value, "n": len(usable)}
         if len(usable):
             entry.update({"mean": float(estimates.mean()), "median": float(np.median(estimates)),
+                          # The central 68% of the estimates: a spread one fit at a boundary
+                          # does not set, as it sets a standard deviation.
+                          "p16": float(np.quantile(estimates, 0.16)),
+                          "p84": float(np.quantile(estimates, 0.84)),
                           "bias": float(estimates.mean() - value),
                           "empirical_sd": float(estimates.std(ddof=1)) if len(usable) > 1 else None,
                           "rmse": float(np.sqrt(np.mean((estimates - value) ** 2)))})

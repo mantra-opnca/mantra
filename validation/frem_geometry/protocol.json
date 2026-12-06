@@ -1,7 +1,7 @@
 {
  "schema": "mantra.frem-geometry-protocol/v1alpha1",
  "issue": 213,
- "status": "draft",
+ "status": "frozen",
  "subjects": 100,
  "seeds": {
   "development": 2130001,
@@ -240,7 +240,7 @@
     "redundant_sparse_masked",
     "saturated_masked"
    ],
-   "replicates": 300,
+   "replicates": 200,
    "louis_replicates": 5,
    "invariance_cells": [
     "rich_complete",
@@ -267,5 +267,10 @@
   "louis_share_within_t": 0.85,
   "integration_information": 0.005,
   "boundary_unexplained": 0.01
- }
+ },
+ "cost_limit_wall_hours": 2.0,
+ "frozen": "2026-12-05",
+ "note": "Frozen 2026-12-05 from the development pilot (reports/pilot.json, computed at ea26bbf730), before any held-out replicate was generated. Every change after freezing is an amendment below, with its date and reason. PROTOCOL.md states the same in prose.",
+ "amendments": [],
+ "frozen_digest": "925169a45073798db37b4adda27df200bc6cb73e07585f9bea4fc282e320ddd9"
 }

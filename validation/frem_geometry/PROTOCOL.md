@@ -7,7 +7,34 @@ outcome unless the report was computed under the same digest at a clean tree. A 
 freezing is an amendment in `protocol.json` with its date and reason and a new digest, never an
 edit.
 
-**Status: draft.** The development pilot is not recorded yet and nothing here is frozen.
+**Status: frozen 2026-12-05** from the development pilot (`reports/pilot.json`, computed at
+`ea26bbf730` on a clean tree; 20 replicates of 100 subjects per cell on the development seed),
+before any held-out replicate was generated.
+
+## What the pilot settled
+
+Everything below was decided on development seeds, and is why the values in `protocol.json` are
+what they are.
+
+- **The sparse design.** A first sparse design of two samples per subject has as many records as
+  random effects: the residual scale collapsed to zero in about half of its fits. The gated sparse
+  design has three samples, and the two-sample design is kept as the `saturated` stress cell. A
+  one-sample cell, in which no fit converged, was dropped.
+- **The oracle's quadrature.** Sixteen nodes per effect, with the error read against thirty-two.
+  In the `noisy` cell sixteen nodes moved the information by 5% of its scale, so that cell uses
+  thirty-two against sixty-four. Stretching the rule's scale was tried and made the information
+  worse at every node count.
+- **Louis' identity on a FREM plan.** With the whitened effects held as the latent vector, an
+  Omega coordinate acts through every record and its entries had no digits (an entry of 2214
+  estimated as -392 with a standard error of 1750). Production now holds the effects themselves
+  (`docs/saem.md`, section 4). At the production default of four chains of 500 draws the estimate
+  sat outside its own reported error in places, so the study runs that setting and a longer one
+  and reads the decision on the longer one.
+- **What is gated.** A gate on the fitted association against the gain realized on fresh subjects
+  was considered and made a reported quantity instead: the gap is in-sample optimism, which the
+  fraction explained that `frem report` already states shares.
+- **Size and cost.** 200 held-out replicates per cell (the owner's choice among 100, 200 and 300),
+  five of them with the Louis estimates, within two hours of wall time.
 
 ## Questions
 
