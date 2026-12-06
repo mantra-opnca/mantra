@@ -213,19 +213,45 @@ fn tensor_nodes(dimension: usize, order: usize) -> Result<Vec<(Vec<f64>, f64)>> 
 /// An integrand's value, gradient and, where it has one, Hessian.
 type Integrand = (f64, Vec<f64>, Option<Vec<Vec<f64>>>);
 
+/// The lower factor `S` with `S S' = (L L')^-1`.
+fn scale_of(factor: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
+    let dimension = factor.len();
+    let inverse = invert_lower(factor);
+    let mut covariance = vec![vec![0.0; dimension]; dimension];
+    for a in 0..dimension {
+        for b in 0..dimension {
+            covariance[a][b] = (0..dimension).map(|k| inverse[k][a] * inverse[k][b]).sum();
+        }
+    }
+    mantra_model::cholesky(&covariance)
+}
+
 /// The mode of `h(s) - |s|^2 / 2` and the lower factor `S` with `S S' = (I - h'')^-1` there,
-/// by damped Newton steps. `at(s)` returns `h`, its gradient and, where it has one, its Hessian;
-/// without one the Hessian is differenced from the gradient.
+/// by damped Newton steps from `start` (the prior mean without one). `at(s)` returns `h`, its
+/// gradient and, where it has one, its Hessian; without one the Hessian is differenced from the
+/// gradient.
+///
+/// Any centre and scale give a valid rule, so a search that stalls (on the integrand's own
+/// evaluation error, where it is an integral itself) places the rule where it stopped.
 fn centre_of(
     dimension: usize,
     what: &str,
+    start: Option<&Centre>,
     at: &mut dyn FnMut(&[f64]) -> Result<Integrand>,
 ) -> Result<Centre> {
-    let mut s = vec![0.0; dimension];
     let penalized = |value: f64, s: &[f64]| value - 0.5 * s.iter().map(|x| x * x).sum::<f64>();
-    let (mut value, mut gradient, mut hessian) = at(&s)?;
+    let mut s = start.map_or_else(|| vec![0.0; dimension], |centre| centre.centre.clone());
+    let (mut value, mut gradient, mut hessian) = match at(&s) {
+        Ok(found) => found,
+        Err(_) if start.is_some() => {
+            s = vec![0.0; dimension];
+            at(&s)?
+        }
+        Err(error) => return Err(error),
+    };
     let mut precision = vec![vec![0.0; dimension]; dimension];
-    for _ in 0..60 {
+    let mut scale = Vec::new();
+    for _ in 0..40 {
         let hessian_matrix = match hessian.take() {
             Some(hessian) => hessian,
             None => {
@@ -252,7 +278,7 @@ fn centre_of(
             }
         };
         // The precision of the integrand, `I - h''`, damped until it has a factor: a search
-        // device that reaches no result, since any centre and scale give a valid rule.
+        // device, and a scale that is still a valid rule's.
         let mut damping = 0.0;
         let factor = loop {
             for a in 0..dimension {
@@ -273,6 +299,7 @@ fn centre_of(
                 }
             }
         };
+        scale = scale_of(&factor)?;
         let slope: Vec<f64> = (0..dimension).map(|a| gradient[a] - s[a]).collect();
         // Solve `precision step = slope` through the factor.
         let mut forward = vec![0.0; dimension];
@@ -292,28 +319,16 @@ fn centre_of(
             step[a] = rest / factor[a][a];
         }
         let decrement: f64 = slope.iter().zip(&step).map(|(g, d)| g * d).sum();
-        if decrement.abs() < 1e-10 && damping == 0.0 {
-            let inverse = invert_lower(&factor);
-            // `(L L')^-1 = L^-T L^-1`; its lower factor is the factor of that product.
-            let mut covariance = vec![vec![0.0; dimension]; dimension];
-            for a in 0..dimension {
-                for b in 0..dimension {
-                    covariance[a][b] = (0..dimension).map(|k| inverse[k][a] * inverse[k][b]).sum();
-                }
-            }
-            let scale = mantra_model::cholesky(&covariance)?;
-            return Ok(Centre { centre: s, scale });
+        if decrement.abs() < 1e-8 {
+            break;
         }
         let current = penalized(value, &s);
         let mut length = 1.0;
         let mut moved = false;
-        while length > 1e-8 {
+        while length > 1e-6 {
             let trial: Vec<f64> = (0..dimension).map(|a| s[a] + length * step[a]).collect();
             if let Ok((trial_value, trial_gradient, trial_hessian)) = at(&trial) {
-                if penalized(trial_value, &trial) >= current + 1e-4 * length * decrement
-                    || (penalized(trial_value, &trial) - current).abs()
-                        <= 1e-12 * current.abs().max(1.0)
-                {
+                if penalized(trial_value, &trial) >= current + 1e-4 * length * decrement {
                     s = trial;
                     value = trial_value;
                     gradient = trial_gradient;
@@ -328,9 +343,7 @@ fn centre_of(
             break;
         }
     }
-    Err(MantraError::Validation(format!(
-        "{what}: the search for the centre of its rule did not converge"
-    )))
+    Ok(Centre { centre: s, scale })
 }
 
 /// `ln int N(s) exp(h(s)) ds` by the rule at `centre`: the value, its gradient with the rule
@@ -694,13 +707,18 @@ impl<'a> Problem<'a> {
                 MantraError::Validation(format!("subject '{name}': its rule has no centre"))
             })?,
             Mode::Refresh | Mode::Search => {
-                let centre = centre_of(q, &format!("subject '{name}'"), &mut |w: &[f64]| {
-                    let (value, _, d_w, h_w) = self.individual_at(point, individual, w, x)?;
-                    Ok((value, d_w, Some(h_w)))
-                })?;
-                if mode == Mode::Refresh {
-                    centres.insert(key.to_owned(), centre.clone());
-                }
+                // A centre found here before (an enclosing search's last point) starts this
+                // one.
+                let centre = centre_of(
+                    q,
+                    &format!("subject '{name}'"),
+                    centres.get(key),
+                    &mut |w: &[f64]| {
+                        let (value, _, d_w, h_w) = self.individual_at(point, individual, w, x)?;
+                        Ok((value, d_w, Some(h_w)))
+                    },
+                )?;
+                centres.insert(key.to_owned(), centre.clone());
                 centre
             }
         };
@@ -813,20 +831,22 @@ impl<'a> Problem<'a> {
                         })?
                     }
                     (Mode::Refresh | Mode::Search, SharedRuleKind::Centred) => {
-                        let mut scratch = RootCentres::new();
+                        // The search's own evaluations keep their centres under `?`, so each
+                        // starts where the last one ended, and so does this search where an
+                        // enclosing one comes back to it.
+                        let start = centres.get(&key).cloned();
                         let mut unused = BTreeMap::new();
-                        let centre = centre_of(dimension, &what, &mut |s: &[f64]| {
-                            let (value, gradient) =
-                                below(s, Mode::Search, "", &mut scratch, &mut unused)?;
-                            Ok((
-                                value,
-                                gradient[n_phi + offset..n_phi + offset + dimension].to_vec(),
-                                None,
-                            ))
-                        })?;
-                        if mode == Mode::Refresh {
-                            centres.insert(key.clone(), centre.clone());
-                        }
+                        let centre =
+                            centre_of(dimension, &what, start.as_ref(), &mut |s: &[f64]| {
+                                let (value, gradient) =
+                                    below(s, Mode::Search, "?", centres, &mut unused)?;
+                                Ok((
+                                    value,
+                                    gradient[n_phi + offset..n_phi + offset + dimension].to_vec(),
+                                    None,
+                                ))
+                            })?;
+                        centres.insert(key.clone(), centre.clone());
                         centre
                     }
                 };
@@ -840,6 +860,22 @@ impl<'a> Problem<'a> {
                             .collect()
                     })
                     .collect();
+                if mode != Mode::Frozen {
+                    // Each node's searches start from the centres the search ended with.
+                    let prefix = format!("{key}?/");
+                    let found: Vec<(String, Centre)> = centres
+                        .range(prefix.clone()..)
+                        .take_while(|(name, _)| name.starts_with(&prefix))
+                        .map(|(name, centre)| (name[prefix.len()..].to_owned(), centre.clone()))
+                        .collect();
+                    for index in 0..points.len() {
+                        for (rest, centre) in &found {
+                            centres
+                                .entry(format!("{key}@{index}/{rest}"))
+                                .or_insert_with(|| centre.clone());
+                        }
+                    }
+                }
                 let mut terms = Vec::with_capacity(points.len());
                 for (index, s) in points.iter().enumerate() {
                     terms.push(below(s, mode, &format!("@{index}"), centres, arms)?);
@@ -853,10 +889,9 @@ impl<'a> Problem<'a> {
                 let (value, mut gradient, d_centre) =
                     rule_value(&centre, &nodes, &points, &terms, &latent);
                 if mode != Mode::Frozen && rule.kind == SharedRuleKind::Centred {
-                    let mut scratch = RootCentres::new();
                     let mut unused = BTreeMap::new();
                     follow_centre(&centre, &d_centre, &mut gradient, &mut |s: &[f64]| {
-                        Ok(below(s, Mode::Search, "", &mut scratch, &mut unused)?.1)
+                        Ok(below(s, Mode::Search, "?", centres, &mut unused)?.1)
                     })?;
                 }
                 // This tier's effect is integrated: nothing above reads a derivative in it.

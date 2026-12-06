@@ -19,6 +19,7 @@ pub mod particles;
 pub mod population;
 pub mod report;
 pub mod request;
+pub mod simulate;
 
 /// The objective's name, in every report (`docs/aggregate-integration.md`, section 5).
 pub const OBJECTIVE_NAME: &str = "AggregateMomentGaussianNestedQuadrature";

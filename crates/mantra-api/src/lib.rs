@@ -1,3 +1,4 @@
+pub use mantra_aggregation as aggregation;
 pub use mantra_authoring as authoring;
 pub use mantra_benchmark as benchmark;
 pub use mantra_causal_er as causal_er;

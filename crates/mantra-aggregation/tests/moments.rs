@@ -57,10 +57,10 @@ fn population() -> SegmentedPopulation {
         "subject": "A", "time": 0.0, "order": 0, "source_row": 0,
         "kind": "dose", "administration": "extravascular", "amount": 100.0
     })];
-    // An arm has no weight of its own: the law gives it, and the events say so.
+    // The arm's own record is its reported typical weight; the law replaces it.
     records.push(json!({
         "subject": "A", "time": 0.0, "order": null, "source_row": 50,
-        "kind": "covariate_value", "covariate": "WT", "missing": "summarized"
+        "kind": "covariate_value", "covariate": "WT", "value": 70.0
     }));
     for (index, (time, mean)) in TIMES.iter().zip(REPORTED).enumerate() {
         records.push(json!({
@@ -74,7 +74,7 @@ fn population() -> SegmentedPopulation {
         "covariates": [{
             "id": "WT",
             "value": {"type": "numeric", "unit": "kg", "lower": 1.0, "upper": 400.0},
-            "missingness": {"policy": "explicit_states", "states": ["summarized"]}
+            "missingness": {"policy": "forbidden"}
         }],
         "summary_statistics": [{
             "id": "n", "value": {"type": "numeric", "unit": "1", "lower": 1.0},
@@ -360,4 +360,66 @@ fn the_objective_does_not_depend_on_the_thread_count() {
             assert_eq!(a.to_bits(), b.to_bits());
         }
     }
+}
+
+/// An estimated law whose parameters are coordinates: the gradient in the law's mean and factor
+/// is the value's, with the reported covariate mean scored by its own sampling law.
+#[test]
+fn the_gradient_reaches_an_estimated_laws_parameters() {
+    let plan = plan();
+    let population = population();
+    let mut request = request(json!({"kind": "gauss_hermite", "order": 3, "node_budget": 100}));
+    request.estimated_law = Some(mantra_aggregation::request::EstimatedLaw::Coordinates);
+    let description: PopulationDescription = serde_json::from_value(json!({
+        "schema_version": "mantra.population-description/v1alpha1",
+        "arms": [{
+            "subject": "A",
+            "law": {
+                "kind": "multivariate_normal",
+                "covariates": [{"id": "WT", "scale": "log"}],
+                "mean": [MEAN_LOG_WT],
+                "covariance": [[SD_LOG_WT * SD_LOG_WT]],
+                "reported_mean": [MEAN_LOG_WT + 0.03]
+            },
+            "provenance": {"kind": "estimated", "from": "the arm's baseline table"},
+            "sampling": "random_population",
+            "repeated": "same_cohort"
+        }]
+    }))
+    .unwrap();
+    let data = resolve(&plan, &population, &description, &request).unwrap();
+    let policy = RuntimePolicy::default();
+    let problem = Problem::new(&plan, &data, &request, &policy, 0, 1).unwrap();
+    let start = problem.start().unwrap();
+    let names = &problem.layout.names;
+    assert_eq!(&names[names.len() - 2..], ["A:mean(WT)", "A:ln_factor(WT)"]);
+    let (evaluation, _) = problem.refresh(&start).unwrap();
+    for d in names.len() - 2..names.len() {
+        let step = 1e-5;
+        let mut up = start.clone();
+        up[d] += step;
+        let mut down = start.clone();
+        down[d] -= step;
+        let difference = (problem.refresh(&up).unwrap().0.value
+            - problem.refresh(&down).unwrap().0.value)
+            / (2.0 * step);
+        assert!(
+            close(evaluation.gradient[d], difference, 1e-6),
+            "{}: {} against {difference}",
+            names[d],
+            evaluation.gradient[d]
+        );
+        assert!(evaluation.gradient[d].abs() > 1e-3, "{}", names[d]);
+    }
+    // Without the reported mean the law is informed by the outcome means alone.
+    let mut bare = description.clone();
+    if let mantra_aggregation::request::CovariateLaw::MultivariateNormal(normal) =
+        &mut bare.arms[0].law
+    {
+        normal.reported_mean = None;
+    }
+    let data = resolve(&plan, &population, &bare, &request).unwrap();
+    let problem = Problem::new(&plan, &data, &request, &policy, 0, 1).unwrap();
+    let (without, _) = problem.refresh(&start).unwrap();
+    assert!((without.value - evaluation.value).abs() > 1e-3);
 }

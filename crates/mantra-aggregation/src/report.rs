@@ -99,6 +99,9 @@ pub struct CoordinateEstimate {
     pub gradient: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub standard_error: Option<f64>,
+    /// Held at its start by the request: not estimated, and no standard error.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub held: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -146,6 +149,7 @@ pub struct FitReport {
     pub value: f64,
     pub coordinates: Vec<CoordinateEstimate>,
     pub estimates: NaturalEstimates,
+    /// Over the coordinates that are not held, in their order.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub covariance: Option<Vec<Vec<f64>>>,
     pub covariance_kind: String,
@@ -325,7 +329,11 @@ pub fn moments_report(problem: &Problem<'_>, phi: &[f64]) -> Result<MomentsRepor
 
 pub fn evaluation_report(problem: &Problem<'_>, phi: &[f64]) -> Result<EvaluationReport> {
     let (evaluation, _) = problem.refresh(phi)?;
-    let gradient = crate::fit::gradient(problem, phi)?;
+    let gradient = if problem.has_exact_gradient() {
+        evaluation.gradient.clone()
+    } else {
+        crate::fit::gradient(problem, phi)?
+    };
     let audit = audit_plan(problem);
     let (value_error, gradient_error) = match &audit {
         None => (None, None),

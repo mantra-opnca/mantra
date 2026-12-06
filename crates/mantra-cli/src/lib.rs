@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub mod aggregate_cli;
 mod benchmark_fit_cli;
 mod causal_er_cli;
 pub mod decomposition_cli;
@@ -212,6 +213,7 @@ impl Command {
             Command::Frem { action } => (action.name(), true),
             Command::Postre { action } => (action.name(), true),
             Command::ProposeEffect { action } => (action.name(), true),
+            Command::Aggregate { action } => (action.name(), true),
             Command::Prior { action } => (action.name(), true),
             Command::Plot { action } => (action.name(), true),
             Command::Job { action } => (action.name(), true),
@@ -2168,6 +2170,17 @@ enum Command {
         #[command(subcommand)]
         action: effect_discovery_cli::ProposeEffectCommand,
     },
+    /// Aggregate contributions derived from an individual model (issue #207,
+    /// `docs/aggregate-integration.md`; research): an arm's reported means scored by a
+    /// central-limit Gaussian law whose moments are the individual model's, integrated over a
+    /// declared population law of covariates and the model's random effects, with group-level
+    /// effects integrated outside everything that shares them. The objective is
+    /// `AggregateMomentGaussianNestedQuadrature`, an approximate marginal likelihood and never
+    /// `LaplaceContinuous`.
+    Aggregate {
+        #[command(subcommand)]
+        action: aggregate_cli::AggregateCommand,
+    },
     /// Population priors (issue #202, `docs/population-priors.md`): check a prior against a
     /// model, simulate what it implies for the data, and make one from an earlier fit. A fit reads
     /// one with `mantra fit --population-prior`.
@@ -3066,6 +3079,48 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             contract_schema::<mantra_api::effect_discovery::RefitReport>(
                 mantra_api::effect_discovery::REFIT_REPORT_SCHEMA,
                 "MANTRA effect refit report",
+            )?,
+        ),
+        (
+            "population-description.schema.json",
+            contract_schema::<mantra_api::aggregation::request::PopulationDescription>(
+                mantra_api::aggregation::request::POPULATION_DESCRIPTION_SCHEMA,
+                "MANTRA population description",
+            )?,
+        ),
+        (
+            "aggregation-request.schema.json",
+            contract_schema::<mantra_api::aggregation::request::AggregationRequest>(
+                mantra_api::aggregation::request::AGGREGATION_REQUEST_SCHEMA,
+                "MANTRA aggregation request",
+            )?,
+        ),
+        (
+            "aggregation-check.schema.json",
+            contract_schema::<aggregate_cli::CheckReport>(
+                aggregate_cli::CHECK_REPORT_SCHEMA,
+                "MANTRA aggregation check",
+            )?,
+        ),
+        (
+            "aggregation-moments.schema.json",
+            contract_schema::<mantra_api::aggregation::report::MomentsReport>(
+                mantra_api::aggregation::report::MOMENTS_REPORT_SCHEMA,
+                "MANTRA aggregation moments report",
+            )?,
+        ),
+        (
+            "aggregation-evaluation.schema.json",
+            contract_schema::<mantra_api::aggregation::report::EvaluationReport>(
+                mantra_api::aggregation::report::EVALUATION_REPORT_SCHEMA,
+                "MANTRA aggregation evaluation report",
+            )?,
+        ),
+        (
+            "aggregation-fit.schema.json",
+            contract_schema::<mantra_api::aggregation::report::FitReport>(
+                mantra_api::aggregation::report::FIT_REPORT_SCHEMA,
+                "MANTRA aggregation fit report",
             )?,
         ),
         (
@@ -8321,6 +8376,9 @@ fn run(
         }
         Command::ProposeEffect { action } => {
             return effect_discovery_cli::run(ctx, action, generic_ode_solver);
+        }
+        Command::Aggregate { action } => {
+            return aggregate_cli::run(ctx, action, generic_ode_solver);
         }
         Command::CausalEr {
             runtime,

@@ -4,7 +4,9 @@
 //! The gradient holds each rule at the centre and scale found at the point. An integral does not
 //! depend on where its rule is centred, so that is the integral's gradient up to the derivative
 //! of the rule's own error, which the fit measures at its estimate and reports
-//! (`gradient_consistency`). The Hessian model is the gradient's central difference.
+//! (`gradient_consistency`). The Hessian model is the gradient's central difference at the
+//! start, updated by symmetric rank-one steps from the accepted points; the reported covariance is the inverse of
+//! the central difference at the estimate.
 //!
 //! A method with no exact gradient (the Taylor baselines and the control variate, whose exact
 //! gradients would need the model's third derivatives) has its gradient differenced from the
@@ -17,7 +19,7 @@ use mantra_fit::rtr_core::{
     minimize_on_manifold, ManifoldObjective, MetricFrame, ObjectiveEvaluation, RtrCoreConfig,
 };
 use mantra_manifolds::{ManifoldFactor, ProductManifold, ProductPoint};
-use mantra_types::Result;
+use mantra_types::{MantraError, Result};
 
 const EXACT_STEP: f64 = 1e-5;
 const DIFFERENCED_STEP: f64 = 1e-4;
@@ -43,9 +45,10 @@ pub fn gradient(problem: &Problem<'_>, phi: &[f64]) -> Result<Vec<f64>> {
     differenced(problem, phi, DIFFERENCED_STEP)
 }
 
-/// The Hessian at `phi`: central differences of [`gradient`], made symmetric.
-pub fn hessian(problem: &Problem<'_>, phi: &[f64]) -> Result<Vec<Vec<f64>>> {
-    let dimension = phi.len();
+/// The Hessian at `phi` over the coordinates `free`: central differences of [`gradient`], made
+/// symmetric.
+pub fn hessian(problem: &Problem<'_>, phi: &[f64], free: &[usize]) -> Result<Vec<Vec<f64>>> {
+    let dimension = free.len();
     let step = if problem.has_exact_gradient() {
         EXACT_STEP
     } else {
@@ -54,12 +57,12 @@ pub fn hessian(problem: &Problem<'_>, phi: &[f64]) -> Result<Vec<Vec<f64>>> {
     let mut matrix = vec![vec![0.0; dimension]; dimension];
     for d in 0..dimension {
         let mut up = phi.to_vec();
-        up[d] += step;
+        up[free[d]] += step;
         let mut down = phi.to_vec();
-        down[d] -= step;
+        down[free[d]] -= step;
         let (g_up, g_down) = (gradient(problem, &up)?, gradient(problem, &down)?);
         for row in 0..dimension {
-            matrix[row][d] = (g_up[row] - g_down[row]) / (2.0 * step);
+            matrix[row][d] = (g_up[free[row]] - g_down[free[row]]) / (2.0 * step);
         }
     }
     for a in 0..dimension {
@@ -72,20 +75,49 @@ pub fn hessian(problem: &Problem<'_>, phi: &[f64]) -> Result<Vec<Vec<f64>>> {
     Ok(matrix)
 }
 
+type Model = (Vec<Vec<f64>>, Vec<f64>, Vec<f64>);
+
 struct Adaptive<'a, 'b> {
     problem: &'a Problem<'b>,
+    /// Every coordinate, the held ones at their values.
+    base: Vec<f64>,
+    free: &'a [usize],
+    /// The gradients of the points evaluated since the last accepted one.
+    evaluated: Vec<(Vec<f64>, Vec<f64>)>,
+    /// The Hessian model, and the point and gradient it was last updated at.
+    model: Option<Model>,
+}
+
+impl Adaptive<'_, '_> {
+    fn expand(&self, free: &[f64]) -> Vec<f64> {
+        let mut phi = self.base.clone();
+        for (index, value) in self.free.iter().zip(free) {
+            phi[*index] = *value;
+        }
+        phi
+    }
 }
 
 impl ManifoldObjective for Adaptive<'_, '_> {
     fn evaluate(&mut self, natural: &[f64]) -> Result<ObjectiveEvaluation> {
-        let attempt = self.problem.refresh(natural).and_then(|(evaluation, _)| {
+        let phi = self.expand(natural);
+        let attempt = self.problem.refresh(&phi).and_then(|(evaluation, _)| {
             let gradient = if self.problem.has_exact_gradient() {
                 evaluation.gradient
             } else {
-                differenced(self.problem, natural, DIFFERENCED_STEP)?
+                differenced(self.problem, &phi, DIFFERENCED_STEP)?
             };
-            Ok((evaluation.value, gradient))
+            Ok((
+                evaluation.value,
+                self.free
+                    .iter()
+                    .map(|index| gradient[*index])
+                    .collect::<Vec<f64>>(),
+            ))
         });
+        if let Ok((_, gradient)) = &attempt {
+            self.evaluated.push((natural.to_vec(), gradient.clone()));
+        }
         Ok(match attempt {
             Ok((value, gradient)) => ObjectiveEvaluation {
                 value: Some(value),
@@ -107,12 +139,57 @@ impl ManifoldObjective for Adaptive<'_, '_> {
         })
     }
 
+    /// The gradient's central difference at the first point, then symmetric rank-one updates from the
+    /// accepted points' gradients: a differenced Hessian costs two gradients a coordinate, and
+    /// a gradient here is every integral of the objective.
     fn chart_hessian(
         &mut self,
         _manifold: &ProductManifold,
         point: &ProductPoint,
     ) -> Result<Option<Vec<Vec<f64>>>> {
-        Ok(Some(hessian(self.problem, &point.coordinates()?)?))
+        let z = point.coordinates()?;
+        let found = self
+            .evaluated
+            .iter()
+            .find(|(at, _)| at == &z)
+            .map(|(_, gradient)| gradient.clone());
+        self.evaluated.clear();
+        let Some((mut model, last_z, last_gradient)) = self.model.take() else {
+            let model = hessian(self.problem, &self.expand(&z), self.free)?;
+            let gradient = match found {
+                Some(gradient) => gradient,
+                None => {
+                    let all = gradient(self.problem, &self.expand(&z))?;
+                    self.free.iter().map(|index| all[*index]).collect()
+                }
+            };
+            self.model = Some((model.clone(), z, gradient));
+            return Ok(Some(model));
+        };
+        let Some(gradient) = found else {
+            self.model = Some((model.clone(), last_z, last_gradient));
+            return Ok(Some(model));
+        };
+        let n = z.len();
+        let step: Vec<f64> = (0..n).map(|a| z[a] - last_z[a]).collect();
+        let change: Vec<f64> = (0..n).map(|a| gradient[a] - last_gradient[a]).collect();
+        // Symmetric rank one: it follows an indefinite Hessian, which the objective has away
+        // from its optimum, where BFGS would have to skip the pair.
+        let rest: Vec<f64> = (0..n)
+            .map(|a| change[a] - (0..n).map(|b| model[a][b] * step[b]).sum::<f64>())
+            .collect();
+        let along: f64 = rest.iter().zip(&step).map(|(r, s)| r * s).sum();
+        let lengths = step.iter().map(|s| s * s).sum::<f64>().sqrt()
+            * rest.iter().map(|r| r * r).sum::<f64>().sqrt();
+        if along.abs() > 1e-8 * lengths {
+            for a in 0..n {
+                for b in 0..n {
+                    model[a][b] += rest[a] * rest[b] / along;
+                }
+            }
+        }
+        self.model = Some((model.clone(), z, gradient));
+        Ok(Some(model))
     }
 }
 
@@ -127,8 +204,26 @@ pub struct Fit {
 /// Fits from `start`.
 pub fn fit(problem: &Problem<'_>, start: &[f64]) -> Result<Fit> {
     let settings = &problem.request.fit;
+    if let Some(unknown) = settings
+        .held
+        .iter()
+        .find(|name| !problem.layout.names.contains(name))
+    {
+        return Err(MantraError::Validation(format!(
+            "fit.held names '{unknown}', which is not a coordinate of this fit ({})",
+            problem.layout.names.join(", ")
+        )));
+    }
+    let free: Vec<usize> = (0..start.len())
+        .filter(|index| !settings.held.contains(&problem.layout.names[*index]))
+        .collect();
+    if free.is_empty() {
+        return Err(MantraError::Validation(
+            "fit.held holds every coordinate; that is `mantra aggregate evaluate`".into(),
+        ));
+    }
     let manifold = ProductManifold::new(vec![ManifoldFactor::Real {
-        dimension: start.len(),
+        dimension: free.len(),
     }]);
     let config = RtrCoreConfig {
         max_iterations: settings.max_iterations,
@@ -137,10 +232,17 @@ pub fn fit(problem: &Problem<'_>, start: &[f64]) -> Result<Fit> {
         ..RtrCoreConfig::default()
     };
     let start_value = problem.refresh(start)?.0.value;
-    let mut objective = Adaptive { problem };
-    let point = ProductPoint::from_coordinates(&manifold, start)?;
+    let mut objective = Adaptive {
+        problem,
+        base: start.to_vec(),
+        free: &free,
+        evaluated: Vec::new(),
+        model: None,
+    };
+    let free_start: Vec<f64> = free.iter().map(|index| start[*index]).collect();
+    let point = ProductPoint::from_coordinates(&manifold, &free_start)?;
     let result = minimize_on_manifold(&manifold, &mut objective, &point, &config)?;
-    let phi = result.natural.clone();
+    let phi = objective.expand(&result.natural);
     let (evaluation, centres) = problem.refresh(&phi)?;
     let has_rules = centres.roots.iter().any(|root| !root.is_empty());
     // What holding the rules costs the gradient, at the estimate.
@@ -150,14 +252,16 @@ pub fn fit(problem: &Problem<'_>, start: &[f64]) -> Result<Fit> {
             by_differences
                 .iter()
                 .zip(&evaluation.gradient)
-                .map(|(a, b)| (a - b).abs())
+                .enumerate()
+                .filter(|(index, _)| free.contains(index))
+                .map(|(_, (a, b))| (a - b).abs())
                 .fold(0.0, f64::max),
         )
     } else {
         None
     };
     let final_gradient = gradient(problem, &phi)?;
-    let observed = hessian(problem, &phi)?;
+    let observed = hessian(problem, &phi, &free)?;
     let (covariance, covariance_note) = match mantra_model::cholesky(&observed) {
         Ok(factor) => {
             let dimension = factor.len();
@@ -196,9 +300,9 @@ pub fn fit(problem: &Problem<'_>, start: &[f64]) -> Result<Fit> {
     // still gain, in the objective's own units and whatever the coordinates' units.
     let newton_decrement = covariance.as_ref().map(|covariance| {
         let mut total = 0.0;
-        for a in 0..phi.len() {
-            for b in 0..phi.len() {
-                total += final_gradient[a] * covariance[a][b] * final_gradient[b];
+        for a in 0..free.len() {
+            for b in 0..free.len() {
+                total += final_gradient[free[a]] * covariance[a][b] * final_gradient[free[b]];
             }
         }
         0.5 * total
@@ -215,9 +319,12 @@ pub fn fit(problem: &Problem<'_>, start: &[f64]) -> Result<Fit> {
             start: start[index],
             estimate: phi[index],
             gradient: final_gradient[index],
-            standard_error: covariance
-                .as_ref()
-                .map(|covariance| mantra_types::math::powf(covariance[index][index], 0.5)),
+            standard_error: covariance.as_ref().and_then(|covariance| {
+                free.iter()
+                    .position(|own| *own == index)
+                    .map(|own| mantra_types::math::powf(covariance[own][own], 0.5))
+            }),
+            held: !free.contains(&index),
         })
         .collect();
     let point = problem.layout.at(problem.plan, &phi)?;

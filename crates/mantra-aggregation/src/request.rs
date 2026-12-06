@@ -270,7 +270,7 @@ pub struct Audit {
     pub doubled_order: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FitSettings {
     pub max_iterations: usize,
@@ -279,6 +279,10 @@ pub struct FitSettings {
     /// within this many nats: the gradient holds each rule's scale, so near the optimum it can
     /// differ from the value's by the rule's own error.
     pub decrement_tolerance: f64,
+    /// Coordinates held at the package's values, by the names `mantra aggregate check` lists.
+    /// Arm means alone do not separate every variance; what a fit holds, it says.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held: Vec<String>,
 }
 
 impl Default for FitSettings {
@@ -287,6 +291,7 @@ impl Default for FitSettings {
             max_iterations: 200,
             gradient_tolerance: 1e-6,
             decrement_tolerance: 1e-6,
+            held: Vec::new(),
         }
     }
 }

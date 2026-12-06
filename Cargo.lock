@@ -1736,6 +1736,7 @@ dependencies = [
 name = "mantra-api"
 version = "0.1.0"
 dependencies = [
+ "mantra-aggregation",
  "mantra-authoring",
  "mantra-benchmark",
  "mantra-causal-er",
