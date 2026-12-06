@@ -479,12 +479,57 @@ fn the_fold_rules_report_is_the_same_at_every_thread_count() {
         .all(|entry| entry.criterion.is_none() || entry.held_out_failures.is_empty()));
 }
 
+/// The fold rule on a short path and few draws: every entry is scored on held-out subjects, the
+/// selection is the smallest support within one standard error of the best, and the constant-only
+/// support is among those scored.
+#[test]
+fn the_fold_rule_scores_each_support_on_held_out_subjects() {
+    let mut library = library(json!({"kind": "one_se", "folds": 8, "seed": 3}), 0);
+    library["lambdas"] = json!(3);
+    let mut request = request(library);
+    request.bank = serde_json::from_value(json!({
+        "axes": ["CL", "V", "Ka"],
+        "design": {"kind": "importance_draws", "draws": 300},
+        "seed": 377
+    }))
+    .unwrap();
+    let report = search(&request, None);
+    let scored: Vec<_> = report
+        .path
+        .iter()
+        .filter(|entry| entry.criterion.is_some())
+        .collect();
+    assert!(scored.len() >= 2);
+    assert!(scored
+        .iter()
+        .any(|entry| entry.terms.as_ref().is_some_and(|t| t.is_empty())));
+    let best = scored
+        .iter()
+        .map(|entry| entry.criterion.unwrap())
+        .fold(f64::INFINITY, f64::min);
+    let chosen = &report.path[report.chosen];
+    assert!(chosen.admissible);
+    // No admissible entry is smaller than the chosen one.
+    let size = |entry: &mantra_postre::library_search::BankPathEntry| {
+        entry.terms.as_ref().map_or(usize::MAX, Vec::len)
+    };
+    assert!(report
+        .path
+        .iter()
+        .filter(|entry| entry.admissible)
+        .all(|entry| size(entry) >= size(chosen)));
+    assert!(chosen.criterion.unwrap() >= best);
+    assert_eq!(report.selected, chosen.terms.clone().unwrap());
+}
+
 /// A declared split: the search reads the discovery subjects, lists the others and labels the
 /// report.
 #[test]
 fn a_split_reads_the_discovery_subjects_and_lists_the_rest() {
     let mut library = library(json!({"kind": "bic"}), 0);
     library["split"] = json!({"discovery_fraction": 0.75, "seed": 5});
+    // Columns in their own units: the penalty is on the raw coefficients.
+    library["column_scale"] = json!("none");
     let report = search(&request(library), None);
     assert_eq!((report.subjects, report.search_subjects), (8, 6));
     assert_eq!(report.confirmation_units.as_ref().unwrap().len(), 2);
@@ -527,6 +572,12 @@ fn what_the_bank_cannot_carry_is_refused_by_name() {
     assert!(columns_refusal(&no_proposal).contains("max_proposals"));
     let prefix = changed(&|v| v["coefficient_prefix"] = json!("X I"));
     assert!(columns_refusal(&prefix).contains("identifier"));
+    let no_library = changed(&|v| v["library"]["inputs"] = json!([]));
+    assert!(columns_refusal(&no_library).contains("declares no input"));
+    let no_iteration = changed(&|v| v["max_iterations"] = json!(0));
+    assert!(columns_refusal(&no_iteration).contains("at least one iteration"));
+    let whole = changed(&|v| v["split"] = json!({"discovery_fraction": 1.0, "seed": 5}));
+    assert!(columns_refusal(&whole).contains("strictly between 0 and 1"));
     // An axis the bank does not have; a term outside its domain is counted and left out.
     let no_axis = changed(&|v| v["axis"] = json!("Q"));
     assert!(columns_refusal(&no_axis).contains("no location axis `Q`"));
@@ -542,6 +593,43 @@ fn what_the_bank_cannot_carry_is_refused_by_name() {
         moved.contains("which is not the declared axis `V`"),
         "{moved}"
     );
+    // A bank of other subjects than the events'.
+    let mut strangers = bank.clone();
+    strangers.subjects[0].subject = "nobody".into();
+    let unknown = refusal(library_columns(
+        &read(slotted),
+        &strangers,
+        &settings(&base),
+    ));
+    assert!(
+        unknown.contains("is not a subject of the events"),
+        "{unknown}"
+    );
+    // A logit target has no additive bank axis.
+    let logit =
+        changed(&|v| v["target"]["chart"] = json!({"kind": "logit", "lower": 0.0, "upper": 2.0}));
+    let on_logit = refusal(check_slot(&read(slotted), &bank, &logit, columns.axis));
+    assert!(on_logit.contains("logit chart"), "{on_logit}");
+    // More folds than subjects, and a bank edited after it was written.
+    let run = |bank: IndividualBank, request: &LibrarySearchRequest| {
+        let policy = RuntimePolicy::default();
+        refusal(run_library_search(
+            &inputs_of(slotted, &policy),
+            bank,
+            request,
+            ReductionOrder::OrderedLeftFold,
+            0,
+            None,
+        ))
+    };
+    let folds = changed(&|v| v["complexity"] = json!({"kind": "one_se", "folds": 9, "seed": 1}));
+    let too_many = run(bank.clone(), &folds);
+    assert!(too_many.contains("9 folds over 8 subjects"), "{too_many}");
+    let mut edited = bank.clone();
+    edited.digest = Some("0".repeat(64));
+    let stale_bank = run(edited, &settings(&base));
+    assert!(stale_bank.contains("digest does not match"), "{stale_bank}");
+
     let settings = settings(&base);
     let not_null = Slotted {
         package: slotted_package(json!({"op": "constant", "value": 1.5}), true),
