@@ -1551,4 +1551,81 @@ mod tests {
             Some((&[0.5], &[0.4, -0.6, 0.9])),
         );
     }
+
+    /// The factor's own chart derivatives, which Louis' identity reads, against differences of the
+    /// factor rebuilt at moved chart coordinates. `Cov(1, 0)` is held at `c`, so `L_10 = c / L_00`
+    /// is a dependent entry and both kinds of cell are checked.
+    #[test]
+    fn the_factor_derivatives_are_those_of_the_rebuilt_factor() {
+        let held = 0.12;
+        let build = |chart: &[f64]| {
+            let (l00, l11) = (math::exp(chart[0]), math::exp(chart[1]));
+            let l10 = held / l00;
+            let lower = vec![vec![l00, 0.0], vec![l10, l11]];
+            let first = vec![-l10, 0.0];
+            let second = vec![vec![l10, 0.0], vec![0.0, 0.0]];
+            MovingBasis::from_structure(
+                2,
+                &[0, 1],
+                &lower,
+                &[],
+                &[],
+                &lower,
+                Some(&[0, 2]),
+                &[(1, first, second)],
+            )
+            .unwrap()
+        };
+        let dense = |cells: Vec<(usize, usize, f64)>| {
+            let mut out = vec![vec![0.0; 2]; 2];
+            for (row, column, value) in cells {
+                out[row][column] += value;
+            }
+            out
+        };
+        let chart = [math::ln(0.6f64), math::ln(0.3f64)];
+        let moved = |coordinate: usize, step: f64| {
+            let mut at = chart;
+            at[coordinate] += step;
+            build(&at)
+        };
+        let basis = build(&chart);
+        assert_eq!(basis.coordinates(), 2);
+        let h = 1e-6;
+        let (mut dependent_first, mut dependent_second) = (0, 0);
+        for d in 0..2 {
+            let (up, down) = (moved(d, h), moved(d, -h));
+            let first = dense(basis.factor_first_derivative(d));
+            for i in 0..2 {
+                for c in 0..2 {
+                    let expected = (up.factor()[i][c] - down.factor()[i][c]) / (2.0 * h);
+                    assert!(
+                        (first[i][c] - expected).abs() < 1e-9,
+                        "dB[{i}][{c}]/dc{d}: {} against {expected}",
+                        first[i][c]
+                    );
+                    dependent_first += usize::from((i, c) == (1, 0) && expected.abs() > 1e-3);
+                }
+            }
+            for e in 0..2 {
+                let second = dense(basis.factor_second_derivative(d, e));
+                let (up, down) = (
+                    dense(moved(e, h).factor_first_derivative(d)),
+                    dense(moved(e, -h).factor_first_derivative(d)),
+                );
+                for i in 0..2 {
+                    for c in 0..2 {
+                        let expected = (up[i][c] - down[i][c]) / (2.0 * h);
+                        assert!(
+                            (second[i][c] - expected).abs() < 1e-8,
+                            "d2B[{i}][{c}]/dc{d}dc{e}: {} against {expected}",
+                            second[i][c]
+                        );
+                        dependent_second += usize::from((i, c) == (1, 0) && expected.abs() > 1e-3);
+                    }
+                }
+            }
+        }
+        assert_eq!((dependent_first, dependent_second), (1, 1));
+    }
 }
