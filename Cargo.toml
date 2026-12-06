@@ -20,6 +20,7 @@ members = [
   "crates/mantra-postre",
   "crates/mantra-evidence",
   "crates/mantra-effect-discovery",
+  "crates/mantra-aggregation",
   "crates/mantra-api",
   "crates/mantra-cli",
   "crates/mantra-reference",

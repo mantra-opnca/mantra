@@ -1716,6 +1716,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "mantra-aggregation"
+version = "0.1.0"
+dependencies = [
+ "mantra-data",
+ "mantra-engine",
+ "mantra-exec",
+ "mantra-fit",
+ "mantra-model",
+ "mantra-reference",
+ "mantra-types",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "mantra-api"
 version = "0.1.0"
 dependencies = [
