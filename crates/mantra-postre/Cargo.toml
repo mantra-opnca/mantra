@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 mantra-authoring = { path = "../mantra-authoring" }
 mantra-data = { path = "../mantra-data" }
+mantra-effect-discovery = { path = "../mantra-effect-discovery" }
 mantra-engine = { path = "../mantra-engine" }
 mantra-exec = { path = "../mantra-exec" }
 mantra-fit = { path = "../mantra-fit" }

@@ -76,6 +76,9 @@ pub struct PostreRequest {
     /// Projection predictive selection on a draw bank (`mantra postre projpred`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub projpred: Option<crate::projpred::ProjpredRequest>,
+    /// A sparse-library effect search on a draw bank (`mantra postre library`, issue #377).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library: Option<crate::library_search::LibrarySearchRequest>,
 }
 
 /// What a bank holds.

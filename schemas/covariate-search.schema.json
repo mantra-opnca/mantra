@@ -399,17 +399,23 @@
           "type": "object"
         },
         "operation": {
-          "description": "The operation that writes the form into the base package."
+          "description": "The operation that writes the form into the base package; none where `term` is."
         },
         "term": {
-          "$ref": "#/$defs/CovariateTerm"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CovariateTerm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The covariate term the form is. None where the column is a term of another vocabulary\n(a sparse-library term, issue #377), which the authoring `add_covariate_term` cannot write."
         }
       },
       "required": [
         "label",
-        "term",
         "coefficients",
-        "operation",
         "columns"
       ],
       "type": "object"

@@ -239,6 +239,70 @@ pub struct EffectProposal {
     pub unfitted_supports: Vec<UnfittedSupport>,
 }
 
+/// One proposal as a lowering reads it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ViewedProposal {
+    pub terms: Vec<String>,
+    pub constant: f64,
+    pub constant_parameter: Option<String>,
+    /// In the order of `terms`.
+    pub coefficients: Vec<Coefficient>,
+    pub lowering_refusal: Option<String>,
+}
+
+/// What a lowering and a refit read of a document of proposals, whatever search wrote it: the
+/// target slot, the declared inputs and library, and each proposal's terms and starts. A search
+/// that selected on another objective (a PostRe draw bank's, issue #377) converts its report
+/// into this and is lowered and refitted by the same code.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProposalView {
+    pub label: ProposalLabel,
+    pub confirmation_units: Option<Vec<String>>,
+    pub target: Target,
+    pub inputs: Vec<InputDeclaration>,
+    pub library: crate::request::Library,
+    pub coefficient_prefix: String,
+    /// Per library term label, the contexts at which the term has no value.
+    pub undefined: BTreeMap<String, usize>,
+    pub proposals: Vec<ViewedProposal>,
+    /// Whether the base fit the document was made from is a fitted teacher, which a refit may
+    /// list as a comparator.
+    pub teacher: bool,
+    /// The canonical digest of the document the view was made from.
+    pub digest: String,
+}
+
+impl From<&EffectProposal> for ProposalView {
+    fn from(document: &EffectProposal) -> Self {
+        Self {
+            label: document.label,
+            confirmation_units: document.rows.confirmation_units.clone(),
+            target: document.target.clone(),
+            inputs: document.inputs.clone(),
+            library: document.request.library.clone(),
+            coefficient_prefix: document.request.coefficient_prefix.clone(),
+            undefined: document
+                .library
+                .iter()
+                .map(|t| (t.label.clone(), t.undefined_rows))
+                .collect(),
+            proposals: document
+                .proposals
+                .iter()
+                .map(|p| ViewedProposal {
+                    terms: p.terms.clone(),
+                    constant: p.constant,
+                    constant_parameter: p.constant_parameter.clone(),
+                    coefficients: p.coefficients.clone(),
+                    lowering_refusal: p.lowering_refusal.clone(),
+                })
+                .collect(),
+            teacher: true,
+            digest: canonical_digest(document),
+        }
+    }
+}
+
 fn class_support(support: &[usize], classes: &[usize]) -> BTreeSet<usize> {
     support.iter().map(|&k| classes[k]).collect()
 }
@@ -269,7 +333,7 @@ fn median(mut values: Vec<f64>) -> Option<f64> {
 /// first `ceil(fraction n)` taken.
 fn discovery_units(samples: &EffectSamples, fraction: f64, seed: u64) -> BTreeSet<String> {
     // A design point is no unit: it is evaluated, never split.
-    let mut units: Vec<String> = samples
+    let units: Vec<String> = samples
         .rows
         .iter()
         .filter(|r| !matches!(r.context, RowContext::DesignPoint { .. }))
@@ -277,6 +341,12 @@ fn discovery_units(samples: &EffectSamples, fraction: f64, seed: u64) -> BTreeSe
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
+    split_units(units, fraction, seed)
+}
+
+/// The discovery units of a declared split: a keyed permutation of `units` (sorted, distinct),
+/// its first `ceil(fraction n)`.
+pub fn split_units(mut units: Vec<String>, fraction: f64, seed: u64) -> BTreeSet<String> {
     let mut rng = KeyedRng::new(seed, None, 0, "", "effect_discovery.split");
     for i in (1..units.len()).rev() {
         let j = (rng.sample_uniform() * (i + 1) as f64).floor() as usize;
@@ -284,6 +354,95 @@ fn discovery_units(samples: &EffectSamples, fraction: f64, seed: u64) -> BTreeSe
     }
     let take = ((fraction * units.len() as f64).ceil() as usize).clamp(1, units.len());
     units.into_iter().take(take).collect()
+}
+
+/// The selection frequencies of a search repeated on resamples: `outcomes[b]` is resample
+/// `b + 1`'s support (term indices) or why it has none. Every frequency is over the planned
+/// resamples. Beside the summary, each distinct support with its frequency, most frequent first.
+pub fn summarize_resamples(
+    outcomes: &[std::result::Result<Vec<usize>, String>],
+    selected: &[usize],
+    classes: &[usize],
+    labels: &[String],
+) -> (Stability, Vec<(Vec<usize>, f64)>) {
+    let planned = outcomes.len();
+    let selected_classes = class_support(selected, classes);
+    let mut term_count = vec![0usize; labels.len()];
+    let mut class_count: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut support_count: BTreeMap<Vec<usize>, usize> = BTreeMap::new();
+    let mut failed = Vec::new();
+    let mut same_class_support = 0usize;
+    let mut jaccards = Vec::new();
+    for (b, outcome) in outcomes.iter().enumerate() {
+        match outcome {
+            Ok(support) => {
+                for &k in support {
+                    term_count[k] += 1;
+                }
+                let found = class_support(support, classes);
+                for &c in &found {
+                    *class_count.entry(c).or_insert(0) += 1;
+                }
+                *support_count.entry(support.clone()).or_insert(0) += 1;
+                same_class_support += usize::from(found == selected_classes);
+                jaccards.push(jaccard(&found, &selected_classes));
+            }
+            Err(reason) => failed.push(FailedResample {
+                resample: b + 1,
+                reason: reason.clone(),
+            }),
+        }
+    }
+    let share = |count: usize| {
+        if planned == 0 {
+            0.0
+        } else {
+            count as f64 / planned as f64
+        }
+    };
+    let mut supports: Vec<(Vec<usize>, usize)> = support_count.into_iter().collect();
+    supports.sort_by(|a, b| {
+        b.1.cmp(&a.1)
+            .then(a.0.len().cmp(&b.0.len()))
+            .then(a.0.cmp(&b.0))
+    });
+    let named =
+        |support: &[usize]| -> Vec<String> { support.iter().map(|&k| labels[k].clone()).collect() };
+    let class_ids: BTreeSet<usize> = classes.iter().copied().collect();
+    let stability = Stability {
+        planned,
+        completed: planned - failed.len(),
+        failed,
+        term_frequency: term_count.iter().map(|&c| share(c)).collect(),
+        class_frequency: class_ids
+            .iter()
+            .map(|&class| ClassFrequency {
+                class,
+                members: (0..labels.len())
+                    .filter(|&k| classes[k] == class)
+                    .map(|k| labels[k].clone())
+                    .collect(),
+                frequency: share(class_count.get(&class).copied().unwrap_or(0)),
+            })
+            .collect(),
+        supports: supports
+            .iter()
+            .map(|(support, count)| SupportFrequency {
+                terms: named(support),
+                classes: class_support(support, classes).into_iter().collect(),
+                frequency: share(*count),
+            })
+            .collect(),
+        selected_class_support_frequency: share(same_class_support),
+        class_support_jaccard_median: median(jaccards),
+    };
+    (
+        stability,
+        supports
+            .into_iter()
+            .map(|(support, count)| (support, share(count)))
+            .collect(),
+    )
 }
 
 fn fixed(id: &str) -> Expression {
@@ -470,53 +629,14 @@ pub fn propose(
             let drawn = bootstrap_rows(&design, request.resampling.seed, b + 1);
             select(&reg, &design.unit, &drawn, &rules, b + 1).map(|s| s.support)
         })?;
-        let selected_classes = class_support(&full.support, &design.classes);
-        let mut term_count = vec![0usize; library.terms.len()];
-        let mut class_count: BTreeMap<usize, usize> = BTreeMap::new();
-        let mut support_count: BTreeMap<Vec<usize>, usize> = BTreeMap::new();
-        let mut failed = Vec::new();
-        let mut same_class_support = 0usize;
-        let mut jaccards = Vec::new();
-        for (b, outcome) in resamples.iter().enumerate() {
-            match outcome {
-                Ok(support) => {
-                    for &k in support {
-                        term_count[k] += 1;
-                    }
-                    let classes = class_support(support, &design.classes);
-                    for &c in &classes {
-                        *class_count.entry(c).or_insert(0) += 1;
-                    }
-                    *support_count.entry(support.clone()).or_insert(0) += 1;
-                    same_class_support += usize::from(classes == selected_classes);
-                    jaccards.push(jaccard(&classes, &selected_classes));
-                }
-                Err(reason) => failed.push(FailedResample {
-                    resample: b + 1,
-                    reason: reason.clone(),
-                }),
-            }
-        }
-        let share = |count: usize| {
-            if planned == 0 {
-                0.0
-            } else {
-                count as f64 / planned as f64
-            }
-        };
-        let mut supports: Vec<(Vec<usize>, usize)> = support_count.into_iter().collect();
-        supports.sort_by(|a, b| {
-            b.1.cmp(&a.1)
-                .then(a.0.len().cmp(&b.0.len()))
-                .then(a.0.cmp(&b.0))
-        });
+        let all_labels: Vec<String> = library.terms.iter().map(|t| t.label.clone()).collect();
+        let (stability, supports) =
+            summarize_resamples(&resamples, &full.support, &design.classes, &all_labels);
         let frequency_of = |support: &[usize]| {
-            share(
-                supports
-                    .iter()
-                    .find(|(s, _)| s == support)
-                    .map_or(0, |(_, c)| *c),
-            )
+            supports
+                .iter()
+                .find(|(s, _)| s == support)
+                .map_or(0.0, |(_, f)| *f)
         };
         note(
             &full.support,
@@ -526,20 +646,18 @@ pub fn propose(
                 frequency: frequency_of(&full.support),
             },
         );
-        for (support, count) in &supports {
-            if *support != full.support && share(*count) >= request.resampling.retain_min_frequency
-            {
+        for (support, frequency) in &supports {
+            if *support != full.support && *frequency >= request.resampling.retain_min_frequency {
                 note(
                     support,
                     ProposalSource {
                         solver: solver.word().into(),
                         selected: false,
-                        frequency: share(*count),
+                        frequency: *frequency,
                     },
                 );
             }
         }
-        let class_ids: BTreeSet<usize> = design.classes.iter().copied().collect();
         solver_reports.push(SolverReport {
             solver: solver.word().into(),
             settings: grid.clone(),
@@ -558,35 +676,7 @@ pub fn propose(
             chosen: full.chosen,
             selected: labels(&full.support),
             rule_met: full.rule_met,
-            stability: Stability {
-                planned,
-                completed: planned - failed.len(),
-                failed,
-                term_frequency: term_count.iter().map(|&c| share(c)).collect(),
-                class_frequency: class_ids
-                    .iter()
-                    .map(|&class| ClassFrequency {
-                        class,
-                        members: (0..library.terms.len())
-                            .filter(|&k| design.classes[k] == class)
-                            .map(|k| library.terms[k].label.clone())
-                            .collect(),
-                        frequency: share(class_count.get(&class).copied().unwrap_or(0)),
-                    })
-                    .collect(),
-                supports: supports
-                    .iter()
-                    .map(|(support, count)| SupportFrequency {
-                        terms: labels(support),
-                        classes: class_support(support, &design.classes)
-                            .into_iter()
-                            .collect(),
-                        frequency: share(*count),
-                    })
-                    .collect(),
-                selected_class_support_frequency: share(same_class_support),
-                class_support_jaccard_median: median(jaccards),
-            },
+            stability,
         });
     }
 

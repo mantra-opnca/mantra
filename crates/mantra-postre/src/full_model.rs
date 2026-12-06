@@ -228,7 +228,7 @@ pub fn full_model(
         let form = group.richest();
         // The covariate values the contrasts are taken at, with the term's functions there.
         let mut points: Vec<(String, Option<f64>, Vec<f64>)> = Vec::new();
-        match &form.term {
+        match form.covariate_term()? {
             CovariateTerm::TreatmentContrasts { .. } => {
                 for (k, id) in form.coefficients.iter().enumerate() {
                     let mut f = vec![0.0; block.len()];

@@ -2,7 +2,7 @@
 //! complexity rule and the resampling. Nothing in it has a default: the library is a scientific
 //! prior, and thresholds and penalties are analysis settings, never model semantics.
 
-use crate::samples::{EffectSamples, InputKind};
+use crate::samples::{EffectSamples, InputDeclaration, InputKind};
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -224,37 +224,28 @@ fn invalid(message: String) -> MantraError {
     MantraError::Validation(message)
 }
 
-impl ProposalRequest {
-    /// The request against the samples it is to read: every refusal names what it found.
-    pub fn validate(&self, samples: &EffectSamples) -> Result<()> {
-        if self.schema_version != REQUEST_SCHEMA {
-            return Err(invalid(format!(
-                "the proposal request declares schema {:?}, not {REQUEST_SCHEMA:?}",
-                self.schema_version
-            )));
-        }
-        if self.library.inputs.is_empty() {
+impl Library {
+    /// The library against the declared inputs it reads: every refusal names what it found.
+    pub fn validate(&self, inputs: &[InputDeclaration]) -> Result<()> {
+        if self.inputs.is_empty() {
             return Err(invalid(
                 "the library declares no input; it has no default".into(),
             ));
         }
-        if !(self.library.collinearity > 0.0 && self.library.collinearity <= 1.0) {
+        if !(self.collinearity > 0.0 && self.collinearity <= 1.0) {
             return Err(invalid(format!(
                 "library.collinearity must lie in (0, 1], not {}",
-                self.library.collinearity
+                self.collinearity
             )));
         }
-        for (k, entry) in self.library.inputs.iter().enumerate() {
-            if self.library.inputs[..k]
-                .iter()
-                .any(|o| o.input == entry.input)
-            {
+        for (k, entry) in self.inputs.iter().enumerate() {
+            if self.inputs[..k].iter().any(|o| o.input == entry.input) {
                 return Err(invalid(format!(
                     "the library lists input {:?} twice",
                     entry.input
                 )));
             }
-            let Some(declared) = samples.inputs.iter().find(|i| i.id == entry.input) else {
+            let Some(declared) = inputs.iter().find(|i| i.id == entry.input) else {
                 return Err(invalid(format!(
                     "the library names input {:?}, which the samples do not declare",
                     entry.input
@@ -370,11 +361,25 @@ impl ProposalRequest {
                 }
             }
         }
-        if !self.library.interactions.is_empty() && self.library.heredity.is_none() {
+        if !self.interactions.is_empty() && self.heredity.is_none() {
             return Err(invalid(
                 "the library declares interactions and no heredity rule".into(),
             ));
         }
+        Ok(())
+    }
+}
+
+impl ProposalRequest {
+    /// The request against the samples it is to read: every refusal names what it found.
+    pub fn validate(&self, samples: &EffectSamples) -> Result<()> {
+        if self.schema_version != REQUEST_SCHEMA {
+            return Err(invalid(format!(
+                "the proposal request declares schema {:?}, not {REQUEST_SCHEMA:?}",
+                self.schema_version
+            )));
+        }
+        self.library.validate(&samples.inputs)?;
         if self.solvers.is_empty() {
             return Err(invalid("the request declares no solver".into()));
         }

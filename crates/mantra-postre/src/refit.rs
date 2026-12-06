@@ -302,7 +302,7 @@ fn frem_package(
         if !seen.insert(group.covariate.clone()) {
             continue;
         }
-        match &group.forms[level - 1].term {
+        match group.forms[level - 1].covariate_term()? {
             CovariateTerm::TreatmentContrasts {
                 reference_level, ..
             } => categorical.push(serde_json::json!({

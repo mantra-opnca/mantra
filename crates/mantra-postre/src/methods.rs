@@ -591,6 +591,17 @@ pub fn prepare_individual(
             dictionary.refused
         )));
     }
+    prepare_individual_over(bank, dictionary, digest, order)
+}
+
+/// An individual-likelihood bank prepared over a dictionary built elsewhere (the candidates'
+/// one above; a sparse library's terms, `crate::library_search`). `digest` is the bank's, checked.
+pub fn prepare_individual_over(
+    bank: &crate::individual::IndividualBank,
+    dictionary: Dictionary,
+    digest: String,
+    order: mantra_types::ReductionOrder,
+) -> Result<Prepared> {
     let mut axes: Vec<crate::bank::BankAxis> = bank.axes.clone();
     for ((label, &(a, b)), &base) in bank
         .omega
@@ -1170,7 +1181,7 @@ impl Penalty {
 
     /// Coordinates `from..from + count` added as unpenalized single-coordinate blocks (the shared
     /// axes), outside every group.
-    fn with_free(mut self, from: usize, count: usize) -> Self {
+    pub(crate) fn with_free(mut self, from: usize, count: usize) -> Self {
         for k in from..from + count {
             self.blocks.push(vec![k]);
             self.block_group.push(usize::MAX);
@@ -1188,7 +1199,7 @@ impl Penalty {
     }
 
     /// The layout the shared solver reads.
-    fn group(&self) -> mantra_fit::group_lasso::GroupPenalty {
+    pub(crate) fn group(&self) -> mantra_fit::group_lasso::GroupPenalty {
         mantra_fit::group_lasso::GroupPenalty {
             blocks: self.blocks.clone(),
             weights: self.weights.clone(),
@@ -1200,7 +1211,7 @@ use mantra_fit::group_lasso::{floored, norm};
 
 /// A penalized fit: the coefficients, the recycled objective and the penalty there, and the
 /// iterations taken.
-type PenalizedFit = (Vec<f64>, f64, f64, usize);
+pub(crate) type PenalizedFit = (Vec<f64>, f64, f64, usize);
 
 /// A bank objective as the shared solver's smooth objective.
 struct Smooth<'a>(&'a dyn BankObjective);
@@ -1234,7 +1245,7 @@ impl mantra_fit::group_lasso::SmoothObjective for Smooth<'_> {
 
 /// The penalized fit at `lambda` from `start` (coefficients `beta`), by the shared solver
 /// (`mantra_fit::group_lasso::proximal_newton`).
-fn penalized_fit(
+pub(crate) fn penalized_fit(
     recycled: &dyn BankObjective,
     units: &[f64],
     penalty: &Penalty,
@@ -1273,7 +1284,7 @@ fn penalized_fit(
 /// (the draws stop covering the subjects the near-unpenalized coefficients move); it is recorded
 /// as not reached.
 #[allow(clippy::too_many_arguments)]
-fn extend_path(
+pub(crate) fn extend_path(
     recycled: &dyn BankObjective,
     units: &[f64],
     penalty: &Penalty,
@@ -1319,7 +1330,7 @@ fn extend_path(
     out
 }
 
-fn paired_difference_se(a: &[f64], b: &[f64]) -> Option<f64> {
+pub(crate) fn paired_difference_se(a: &[f64], b: &[f64]) -> Option<f64> {
     let d: Vec<f64> = a
         .iter()
         .zip(b)

@@ -196,3 +196,40 @@ pub fn with_redraws<R>(
     }
     unreachable!("the last round returns")
 }
+
+/// The redraw rounds of [`with_redraws`] for a method that prepares the bank itself (`prepare`:
+/// its own dictionary over each round's bank) and follows no full model.
+pub fn with_redraws_over<R>(
+    inputs: &BankInputs<'_>,
+    bank: IndividualBank,
+    rounds: usize,
+    prepare: impl Fn(&IndividualBank) -> Result<crate::methods::Prepared>,
+    mut run: impl FnMut(
+        &crate::methods::Prepared,
+        &[RedrawRound],
+    ) -> Result<(Vec<crate::individual::TailSubject>, R)>,
+) -> Result<(R, IndividualBank, Vec<RedrawRound>)> {
+    let mut bank = bank;
+    let mut redraws: Vec<RedrawRound> = Vec::new();
+    for round in 0..=rounds {
+        let prepared = prepare(&bank)?;
+        let (tails, report) = run(&prepared, &redraws)?;
+        if tails.is_empty() || round == rounds {
+            return Ok((report, bank, redraws));
+        }
+        let number = redraws.len() + 1;
+        bank = redraw_subjects(inputs, &bank, &tails, number)?;
+        let mut subjects: Vec<String> = Vec::new();
+        for tail in &tails {
+            if !subjects.contains(&tail.subject) {
+                subjects.push(tail.subject.clone());
+            }
+        }
+        redraws.push(RedrawRound {
+            round: number,
+            subjects,
+            bank_digest: bank.digest.clone().unwrap_or_default(),
+        });
+    }
+    unreachable!("the last round returns")
+}

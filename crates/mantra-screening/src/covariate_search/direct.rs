@@ -41,7 +41,7 @@ pub fn structure_package(
             continue;
         }
         let form = &dictionary.groups[g].forms[level - 1];
-        let mut operation = form.operation.clone();
+        let mut operation = form.covariate_operation()?.clone();
         if let TransformOperation::AddCovariateTerm { coefficients, .. } = &mut operation {
             for coefficient in coefficients.iter_mut() {
                 debug_assert_eq!(columns[cursor].group, g);

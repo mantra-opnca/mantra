@@ -206,6 +206,27 @@ fn fingerprint(events: &Path) -> Result<String> {
     data::semantic_fingerprint(&load_events(events)?.document).map_err(anyhow::Error::msg)
 }
 
+/// A document of proposals as a lowering and a refit read it: `propose`'s
+/// (`mantra.effect-proposal/v1alpha1`), or a library search on a PostRe draw bank
+/// (`mantra.postre-library-search/v1alpha1`, issue #377).
+fn read_view(path: &std::path::Path) -> Result<discovery::ProposalView> {
+    let document: serde_json::Value = read_json(path)?;
+    let schema = document
+        .get("schema_version")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .to_string();
+    if schema == mantra_api::postre::library_search::POSTRE_LIBRARY_SEARCH_SCHEMA {
+        let report: mantra_api::postre::library_search::LibrarySearchReport =
+            serde_json::from_value(document)
+                .with_context(|| format!("read {} as a library search", path.display()))?;
+        return Ok(report.view());
+    }
+    let proposal: EffectProposal = serde_json::from_value(document)
+        .with_context(|| format!("read {} as an effect proposal", path.display()))?;
+    Ok((&proposal).into())
+}
+
 pub(crate) fn run(
     ctx: &Ctx<'_>,
     action: ProposeEffectCommand,
@@ -322,7 +343,7 @@ pub(crate) fn run(
             held_request,
             output,
         } => {
-            let document: EffectProposal = read_json(&proposal)?;
+            let document = read_view(&proposal)?;
             let bytes = fs::read(&source).with_context(|| format!("read {}", source.display()))?;
             let bytes = match fit {
                 None => bytes,
@@ -339,7 +360,7 @@ pub(crate) fn run(
                 _ => ShapeTreatment::Estimated,
             };
             let lowered =
-                discovery::lower(&bytes, &document, index, shape).map_err(anyhow::Error::msg)?;
+                discovery::lower_of(&bytes, &document, index, shape).map_err(anyhow::Error::msg)?;
             if let Some(path) = operations {
                 write_json_file(&lowered.operations, &path)?;
             }
@@ -374,7 +395,7 @@ pub(crate) fn run(
                 generic_ode_solver,
                 model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
             )?;
-            let document: EffectProposal = read_json(&proposal)?;
+            let document = read_view(&proposal)?;
             let request: RefitRequest = read_json(&request)?;
             let (package, population) = ctx.load(&source, &events)?;
             let teacher = single_level(&package, &fit)?;
@@ -383,7 +404,7 @@ pub(crate) fn run(
             let fits: Vec<Option<&fit::FitResult>> = fits.iter().map(Option::as_ref).collect();
             let (report, artifacts) = {
                 let _phase = ctx.progress.phase("effect refits");
-                discovery::refit(
+                discovery::refit_of(
                     &discovery::RefitInputs {
                         package: &package,
                         fit: &teacher,

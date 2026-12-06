@@ -3153,6 +3153,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "postre-library-search.schema.json",
+            contract_schema::<mantra_api::postre::library_search::LibrarySearchReport>(
+                mantra_api::postre::library_search::POSTRE_LIBRARY_SEARCH_SCHEMA,
+                "MANTRA PostRe sparse-library effect search on the draw bank (research)",
+            )?,
+        ),
+        (
             "covariate-search.schema.json",
             contract_schema::<mantra_api::screening::covariate_search::search::CovariateSearchReport>(
                 mantra_api::screening::covariate_search::search::COVARIATE_SEARCH_SCHEMA,

@@ -321,6 +321,26 @@ fn baseline_input(input: &InputDeclaration, subject: &SubjectEvents) -> InputVal
     }
 }
 
+/// A subject's baseline value of every declared input, in declaration order, each against its
+/// declared bounds. Every input must be a baseline covariate.
+pub fn baseline_inputs(
+    inputs: &[InputDeclaration],
+    subject: &SubjectEvents,
+) -> Result<Vec<InputValue>> {
+    inputs
+        .iter()
+        .map(|input| match input.provenance {
+            InputProvenance::BaselineCovariate { .. } => {
+                Ok(bounded(input, baseline_input(input, subject)))
+            }
+            _ => Err(invalid(format!(
+                "input {:?} is not a baseline covariate; a subject has one value of a baseline covariate alone",
+                input.id
+            ))),
+        })
+        .collect()
+}
+
 /// A numeric value against its declared bounds: outside them it is a state, never a number.
 fn bounded(input: &InputDeclaration, value: InputValue) -> InputValue {
     let (InputKind::Numeric { lower, upper }, InputValue::Value { value: v }) =

@@ -228,6 +228,31 @@ pub enum PostreCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// A sparse-library effect search on a draw bank (`mantra.postre-library-search/v1alpha1`,
+    /// issue #377, research): the request's `library` section declares a target slot, the bank
+    /// axis it acts on and a library of terms over baseline covariates (`propose-effect`'s
+    /// vocabulary: powers, logs, saturating and exponential terms, interactions under a heredity
+    /// rule). Each term's value at a subject's inputs is a column of the bank's covariate map; a
+    /// LASSO path on the recycled objective gives supports, each fitted with no penalty, and the
+    /// declared rule selects one (`one_se` on the held-out recycled objective over subject
+    /// folds, or `bic`), with no teacher and no model refit. Selection frequencies repeat the
+    /// penalized fit at the chosen penalty on bootstrap resamples of the subjects. The report is
+    /// lowered and refitted by `propose-effect lower|refit`. Never `LaplaceContinuous`; no
+    /// post-selection p-value.
+    Library {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        fit_result: PathBuf,
+        #[arg(long)]
+        bank: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Refit the structures a selection names (`mantra.postre-refit/v1alpha1`): each written as a
     /// package by `add_covariate_term` from its point projection and fitted under
     /// `LaplaceContinuous` with the population parameters, Omega and Sigma free (the fit's own
@@ -275,6 +300,7 @@ impl PostreCommand {
             Self::Lasso { .. } => "postre-lasso",
             Self::Search { .. } => "postre-search",
             Self::Projpred { .. } => "postre-projpred",
+            Self::Library { .. } => "postre-library",
             Self::FullModel { .. } => "postre-full-model",
             Self::Frem { .. } => "postre-frem",
             Self::Refit { .. } => "postre-refit",
@@ -787,6 +813,61 @@ pub(crate) fn run(
                     report.redraws = redraws.to_vec();
                     Ok((report.tails.clone(), report))
                 },
+            )
+            .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&report, output.as_deref())?;
+            Ok(super::Exit::Success)
+        }
+        PostreCommand::Library {
+            runtime,
+            model: source,
+            events,
+            fit_result,
+            bank,
+            request,
+            output,
+        } => {
+            use postre::library_search as library;
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let request: PostreRequest = read_json(&request)?;
+            request.validate().map_err(anyhow::Error::msg)?;
+            let Some(settings) = request.library.clone() else {
+                bail!("`mantra postre library` needs the request's `library` section");
+            };
+            let (package, population) = ctx.load(&source, &events)?;
+            let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let Some(fit) = fitted.fit.single_level() else {
+                bail!("mantra postre library reads a single-level fit");
+            };
+            let document: serde_json::Value = read_json(&bank)?;
+            if document.get("schema_version").and_then(|v| v.as_str())
+                != Some(postre::individual::POSTRE_DRAW_BANK_SCHEMA)
+            {
+                bail!(
+                    "`mantra postre library` reads a draw bank (`importance_draws`): a library \
+                     term is a column of each subject's individual-parameter location"
+                );
+            }
+            let draw_bank: postre::individual::IndividualBank = serde_json::from_value(document)
+                .map_err(|e| anyhow::anyhow!("read the individual bank: {e}"))?;
+            let inputs = BankInputs {
+                package: &package,
+                fit,
+                population: &population,
+                policy: &policy,
+                parent: None,
+            };
+            let _phase = ctx.progress.phase("library search on the draw bank");
+            let (report, _) = library::run_library_search(
+                &inputs,
+                draw_bank,
+                &settings,
+                policy.execution.reduction(),
+                request.bank.redraw_rounds(),
+                policy.num_threads,
             )
             .map_err(anyhow::Error::msg)?;
             ctx.write_json(&report, output.as_deref())?;

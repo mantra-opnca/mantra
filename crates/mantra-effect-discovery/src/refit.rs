@@ -8,9 +8,10 @@
 
 use crate::library::CompiledLibrary;
 use crate::lower::{
-    held_ids, held_request, lower, slot_operations, LoweredParameter, ShapeTreatment, SlotParameter,
+    held_ids, held_request, lower_of, slot_operations, LoweredParameter, ShapeTreatment,
+    SlotParameter,
 };
-use crate::proposal::{slot_expression, EffectProposal, ProposalLabel};
+use crate::proposal::{slot_expression, EffectProposal, ProposalLabel, ProposalView};
 use crate::sample::fold_assignment;
 use crate::samples::{canonical_digest, ConstantTreatment};
 use crate::MATURITY;
@@ -308,6 +309,21 @@ pub fn refit(
     document: &EffectProposal,
     request: &RefitRequest,
 ) -> Result<(RefitReport, Vec<RefitArtifact>)> {
+    refit_of(inputs, &document.into(), request)
+}
+
+/// [`refit`] of a view: the proposals of any search over the library, lowered into the base fit
+/// the view was made from.
+pub fn refit_of(
+    inputs: &RefitInputs,
+    document: &ProposalView,
+    request: &RefitRequest,
+) -> Result<(RefitReport, Vec<RefitArtifact>)> {
+    if !document.teacher && request.comparators.contains(&Comparator::Teacher) {
+        return Err(invalid(
+            "the refit request lists the `teacher` comparator and the proposals were not made from a fitted teacher; the base model is the `null` comparator".into(),
+        ));
+    }
     if request.schema_version != REFIT_REQUEST_SCHEMA {
         return Err(invalid(format!(
             "the refit request declares schema {:?}, not {REFIT_REQUEST_SCHEMA:?}",
@@ -327,7 +343,7 @@ pub fn refit(
         serde_json::to_vec(&base).map_err(|e| MantraError::Serialization(e.to_string()))?;
 
     // The subjects that are refitted: all of them, or the confirmation split's.
-    let (population, label) = match (&document.label, &document.rows.confirmation_units) {
+    let (population, label) = match (&document.label, &document.confirmation_units) {
         (ProposalLabel::DiscoverySplit, Some(units)) => {
             let keep: BTreeSet<&String> = units.iter().collect();
             let confirmation = inputs
@@ -345,7 +361,7 @@ pub fn refit(
 
     let mut candidates = Vec::new();
     for &index in &request.proposals {
-        let lowered = lower(&base_bytes, document, index, request.shape);
+        let lowered = lower_of(&base_bytes, document, index, request.shape);
         let proposal = document.proposals.get(index);
         candidates.push(match lowered {
             Ok(lowered) => Candidate {
@@ -383,9 +399,9 @@ pub fn refit(
                 model: Ok(base_bytes.clone()),
             },
             Comparator::Null => {
-                let library = CompiledLibrary::build(&document.inputs, &document.request)?;
+                let library = CompiledLibrary::of(&document.inputs, &document.library)?;
                 let constant = (document.target.constant == ConstantTreatment::Lowered)
-                    .then(|| format!("{}_0", document.request.coefficient_prefix));
+                    .then(|| format!("{}_0", document.coefficient_prefix));
                 let expression = slot_expression(
                     &library,
                     &document.inputs,
@@ -730,7 +746,7 @@ pub fn refit(
             maturity: MATURITY.into(),
             objective_name: mantra_model::quadrature::LAPLACE_CONTINUOUS_NAME.into(),
             label,
-            proposal_digest: canonical_digest(document),
+            proposal_digest: document.digest.clone(),
             teacher_fit_digest: canonical_digest(inputs.fit),
             subjects: population.subjects.len(),
             request: request.clone(),

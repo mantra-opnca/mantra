@@ -1,7 +1,9 @@
 //! The candidate library: each term a dimensionless function of the inputs that is zero at their
 //! references, its column over the rows in use, its equivalence class and its typed expression.
 
-use crate::request::{Heredity, InputChart, ProposalRequest, RowSelection, TermSpec, Weights};
+use crate::request::{
+    Heredity, InputChart, Library, ProposalRequest, RowSelection, TermSpec, Weights,
+};
 use crate::samples::{
     EffectSamples, InputDeclaration, InputProvenance, InputValue, Output, RowContext, SampleRow,
 };
@@ -100,8 +102,13 @@ fn invalid(message: String) -> MantraError {
 impl CompiledLibrary {
     /// The request's library resolved against the samples' declared inputs.
     pub fn build(inputs: &[InputDeclaration], request: &ProposalRequest) -> Result<Self> {
+        Self::of(inputs, &request.library)
+    }
+
+    /// A library resolved against declared inputs.
+    pub fn of(inputs: &[InputDeclaration], declared: &Library) -> Result<Self> {
         let mut terms = Vec::new();
-        for entry in &request.library.inputs {
+        for entry in &declared.inputs {
             let input = inputs
                 .iter()
                 .position(|i| i.id == entry.input)
@@ -160,7 +167,7 @@ impl CompiledLibrary {
             }
         }
         let mains = terms.len();
-        for interaction in &request.library.interactions {
+        for interaction in &declared.interactions {
             let find = |name: &str| {
                 terms[..mains]
                     .iter()
@@ -195,18 +202,24 @@ impl CompiledLibrary {
         Ok(Self {
             class: (0..terms.len()).collect(),
             terms,
-            heredity: request.library.heredity.unwrap_or(Heredity::None),
+            heredity: declared.heredity.unwrap_or(Heredity::None),
         })
     }
 
     /// Every term's value at a row, or the label of the first term whose domain the row leaves.
     pub fn evaluate(&self, row: &SampleRow) -> std::result::Result<Vec<f64>, String> {
+        self.evaluate_inputs(&row.inputs)
+    }
+
+    /// Every term's value at declared-order input values, or the label of the first term whose
+    /// domain they leave.
+    pub fn evaluate_inputs(&self, inputs: &[InputValue]) -> std::result::Result<Vec<f64>, String> {
         self.terms
             .iter()
             .map(|term| {
                 term.factors.iter().try_fold(1.0, |product, factor| {
                     factor
-                        .value(&row.inputs[factor.input])
+                        .value(&inputs[factor.input])
                         .map(|v| product * v)
                         .map_err(|_| term.label.clone())
                 })
@@ -216,8 +229,46 @@ impl CompiledLibrary {
 
     /// The terms that have no value at a row whose inputs all have one.
     pub fn undefined_terms(&self, row: &SampleRow) -> Vec<usize> {
-        if row
-            .inputs
+        self.undefined_at(&row.inputs)
+    }
+
+    /// One term's value at declared-order input values; none outside its domain.
+    pub fn term_value(&self, term: usize, inputs: &[InputValue]) -> Option<f64> {
+        self.terms[term]
+            .factors
+            .iter()
+            .try_fold(1.0, |product, factor| {
+                factor.value(&inputs[factor.input]).map(|v| product * v)
+            })
+            .ok()
+    }
+
+    /// The library restricted to `keep` (ascending term indices that hold every kept
+    /// interaction's parents), parents renumbered and each term its own class.
+    pub fn restricted(&self, keep: &[usize]) -> Self {
+        let position = |old: usize| keep.iter().position(|&k| k == old);
+        let terms: Vec<Term> = keep
+            .iter()
+            .map(|&k| Term {
+                label: self.terms[k].label.clone(),
+                factors: self.terms[k].factors.clone(),
+                parents: self.terms[k]
+                    .parents
+                    .iter()
+                    .filter_map(|&parent| position(parent))
+                    .collect(),
+            })
+            .collect();
+        Self {
+            class: (0..terms.len()).collect(),
+            terms,
+            heredity: self.heredity,
+        }
+    }
+
+    /// The terms that have no value at input values that all have one.
+    pub fn undefined_at(&self, inputs: &[InputValue]) -> Vec<usize> {
+        if inputs
             .iter()
             .any(|input| matches!(input, InputValue::State { .. }))
         {
@@ -228,7 +279,7 @@ impl CompiledLibrary {
                 self.terms[k]
                     .factors
                     .iter()
-                    .any(|factor| factor.value(&row.inputs[factor.input]).is_err())
+                    .any(|factor| factor.value(&inputs[factor.input]).is_err())
             })
             .collect()
     }
@@ -603,7 +654,11 @@ fn correlation(a: &[f64], b: &[f64]) -> Option<f64> {
 
 /// Equivalence classes by single linkage on `|correlation| >= threshold`, numbered by their first
 /// member. A column that is constant over the rows is refused by name.
-fn classes(columns: &[Vec<f64>], threshold: f64, library: &CompiledLibrary) -> Result<Vec<usize>> {
+pub fn classes(
+    columns: &[Vec<f64>],
+    threshold: f64,
+    library: &CompiledLibrary,
+) -> Result<Vec<usize>> {
     let p = columns.len();
     let mut class: Vec<usize> = (0..p).collect();
     for a in 0..p {

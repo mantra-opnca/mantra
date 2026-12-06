@@ -18,6 +18,7 @@ pub mod follow;
 pub mod frem_bank;
 pub mod full_model;
 pub mod individual;
+pub mod library_search;
 pub mod methods;
 pub mod missing;
 pub mod objective;

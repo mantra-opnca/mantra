@@ -58,12 +58,16 @@ pub struct CandidatesRequest {
 #[serde(deny_unknown_fields)]
 pub struct GroupForm {
     pub label: String,
-    pub term: CovariateTerm,
+    /// The covariate term the form is. None where the column is a term of another vocabulary
+    /// (a sparse-library term, issue #377), which the authoring `add_covariate_term` cannot write.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub term: Option<CovariateTerm>,
     /// The form's coefficient ids, as the materialized package names them.
     pub coefficients: Vec<String>,
-    /// The operation that writes the form into the base package.
-    #[schemars(with = "serde_json::Value")]
-    pub operation: TransformOperation,
+    /// The operation that writes the form into the base package; none where `term` is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<serde_json::Value>")]
+    pub operation: Option<TransformOperation>,
     /// Subject-by-function design values, in bank subject order. For a subject that lacks the
     /// covariate under a marginalizing rule, the node-weighted mean of its node values (never read
     /// as a value: [`Dictionary::nodes_for`] reads its nodes).
@@ -91,6 +95,29 @@ pub struct Group {
     /// others only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub missing: Vec<usize>,
+}
+
+impl GroupForm {
+    /// The form's covariate term, or the refusal of a form that is not one.
+    pub fn covariate_term(&self) -> Result<&CovariateTerm> {
+        self.term
+            .as_ref()
+            .ok_or_else(|| self.not_a_covariate_term())
+    }
+
+    /// The operation that writes the form, or the refusal of a form that has none.
+    pub fn covariate_operation(&self) -> Result<&TransformOperation> {
+        self.operation
+            .as_ref()
+            .ok_or_else(|| self.not_a_covariate_term())
+    }
+
+    fn not_a_covariate_term(&self) -> MantraError {
+        MantraError::Validation(format!(
+            "`{}` is a library term, not a covariate term of the screening vocabulary: no `add_covariate_term` writes it, and it is lowered by `propose-effect lower`",
+            self.label
+        ))
+    }
 }
 
 impl Group {
@@ -618,9 +645,9 @@ pub fn dictionary(
             }
             forms.push(GroupForm {
                 label: form_label(&term),
-                term,
+                term: Some(term),
                 coefficients: candidate.coefficients.clone(),
-                operation: candidate.operation.clone().expect("an accepted candidate"),
+                operation: Some(candidate.operation.clone().expect("an accepted candidate")),
                 columns,
                 node_columns,
             });

@@ -4,7 +4,9 @@
 //! no form for, is refused by name.
 
 use crate::library::{CompiledLibrary, Factor, Function};
-use crate::proposal::{declarations, slot_expression, typed_reference, EffectProposal, Proposal};
+use crate::proposal::{
+    declarations, slot_expression, typed_reference, EffectProposal, ProposalView, ViewedProposal,
+};
 use crate::samples::{InputProvenance, SlotScope};
 use mantra_authoring::expression_text::{self, Declarations};
 use mantra_authoring::{apply_operations, Gate, ModelDiff, TransformOperation};
@@ -106,7 +108,16 @@ pub fn lowered_expression(
     index: usize,
     shape: ShapeTreatment,
 ) -> Result<(Expression, Vec<LoweredParameter>)> {
-    let proposal: &Proposal = document.proposals.get(index).ok_or_else(|| {
+    lowered_expression_of(&document.into(), index, shape)
+}
+
+/// [`lowered_expression`] of a view.
+pub fn lowered_expression_of(
+    document: &ProposalView,
+    index: usize,
+    shape: ShapeTreatment,
+) -> Result<(Expression, Vec<LoweredParameter>)> {
+    let proposal: &ViewedProposal = document.proposals.get(index).ok_or_else(|| {
         invalid(format!(
             "the document holds {} proposals and none at index {index}",
             document.proposals.len()
@@ -128,18 +139,14 @@ pub fn lowered_expression(
         }
     }
     for label in &proposal.terms {
-        let undefined = document
-            .library
-            .iter()
-            .find(|t| &t.label == label)
-            .map_or(0, |t| t.undefined_rows);
+        let undefined = document.undefined.get(label).copied().unwrap_or(0);
         if undefined > 0 {
             return Err(invalid(format!(
                 "proposal {index} holds term {label:?}, which has no value at {undefined} sampled contexts; the regression left them out, and the lowered slot would have no value there"
             )));
         }
     }
-    let library = CompiledLibrary::build(&document.inputs, &document.request)?;
+    let library = CompiledLibrary::of(&document.inputs, &document.library)?;
     let support: Vec<usize> = proposal
         .terms
         .iter()
@@ -155,7 +162,7 @@ pub fn lowered_expression(
                 })
         })
         .collect::<Result<_>>()?;
-    let prefix = &document.request.coefficient_prefix;
+    let prefix = &document.coefficient_prefix;
     let mut parameters = Vec::new();
     if let Some(id) = &proposal.constant_parameter {
         parameters.push(LoweredParameter {
@@ -452,7 +459,17 @@ pub fn operations(
     index: usize,
     shape: ShapeTreatment,
 ) -> Result<(Vec<TransformOperation>, Expression, Vec<LoweredParameter>)> {
-    let (expression, parameters) = lowered_expression(document, index, shape)?;
+    operations_of(source, &document.into(), index, shape)
+}
+
+/// [`operations`] of a view.
+pub fn operations_of(
+    source: &[u8],
+    document: &ProposalView,
+    index: usize,
+    shape: ShapeTreatment,
+) -> Result<(Vec<TransformOperation>, Expression, Vec<LoweredParameter>)> {
+    let (expression, parameters) = lowered_expression_of(document, index, shape)?;
     let declared: Vec<SlotParameter> = parameters
         .iter()
         .map(|parameter| SlotParameter {
@@ -500,7 +517,17 @@ pub fn lower(
     index: usize,
     shape: ShapeTreatment,
 ) -> Result<Lowered> {
-    let (operations, expression, parameters) = operations(source, document, index, shape)?;
+    lower_of(source, &document.into(), index, shape)
+}
+
+/// [`lower`] of a view.
+pub fn lower_of(
+    source: &[u8],
+    document: &ProposalView,
+    index: usize,
+    shape: ShapeTreatment,
+) -> Result<Lowered> {
+    let (operations, expression, parameters) = operations_of(source, document, index, shape)?;
     let ids: Vec<String> = parameters.iter().map(|p| p.id.clone()).collect();
     let expression_text = round_trip(&expression, &declarations(&document.inputs, &ids))?;
     let transformed = apply_operations(source, &operations, Gate::Compile).map_err(|error| {

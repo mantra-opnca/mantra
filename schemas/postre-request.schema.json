@@ -51,6 +51,51 @@
       ],
       "type": "object"
     },
+    "BankComplexity": {
+      "description": "The complexity rule: which support of the path is selected. There is no teacher, so #227's\n`teacher_discrepancy` has no counterpart.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The smallest support whose held-out recycled objective over subject folds is within one\nstandard error (of the paired per-subject difference) of the path's minimum. In each fold\nthe path is solved on the training subjects and each of its supports fitted there with no\npenalty.",
+          "properties": {
+            "folds": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "one_se",
+              "type": "string"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "folds",
+            "seed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The minimum of `2 value + ln(n) k` over the path's supports, `value` the recycled\nobjective at the support's unpenalized fit, `n` the subjects and `k` the support's size.",
+          "properties": {
+            "kind": {
+              "const": "bic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "BankDesign": {
       "description": "How the points other than the anchor are placed, in chart coordinates.",
       "oneOf": [
@@ -310,6 +355,43 @@
       ],
       "type": "object"
     },
+    "BankResampling": {
+      "additionalProperties": false,
+      "properties": {
+        "max_proposals": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "resamples": {
+          "description": "Bootstrap resamples of the subjects; zero runs none.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "retain_min_frequency": {
+          "description": "A support at or above this frequency is retained as a proposal.",
+          "format": "double",
+          "type": "number"
+        },
+        "scope": {
+          "$ref": "#/$defs/ResamplingScope"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "resamples",
+        "seed",
+        "retain_min_frequency",
+        "max_proposals",
+        "scope"
+      ],
+      "type": "object"
+    },
     "BankTolerances": {
       "additionalProperties": false,
       "properties": {
@@ -438,6 +520,36 @@
         "per_column_sd"
       ],
       "type": "string"
+    },
+    "ColumnScale": {
+      "oneOf": [
+        {
+          "enum": [
+            "none"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "per_column_sd",
+          "description": "Each column divided by its standard deviation over the rows in use.",
+          "type": "string"
+        }
+      ]
+    },
+    "ConstantTreatment": {
+      "description": "What becomes of the library's constant when a proposal is lowered.",
+      "oneOf": [
+        {
+          "const": "lowered",
+          "description": "A parameter of the lowered expression.",
+          "type": "string"
+        },
+        {
+          "const": "absorbed",
+          "description": "Not lowered: the slot multiplies (or adds to) a typical value the refit estimates, so a\nsecond constant would not be identified.",
+          "type": "string"
+        }
+      ]
     },
     "CovariateChart": {
       "description": "The chart a numeric covariate's effect is written on: the coordinate `z(c)` its terms are\nfunctions of (issue #85).",
@@ -951,6 +1063,15 @@
       },
       "type": "object"
     },
+    "Heredity": {
+      "description": "Which parents an interaction needs in a support.",
+      "enum": [
+        "strong",
+        "weak",
+        "none"
+      ],
+      "type": "string"
+    },
     "ImportanceProposal": {
       "description": "The proposal's family.",
       "oneOf": [
@@ -988,6 +1109,187 @@
           "type": "object"
         }
       ]
+    },
+    "InputChart": {
+      "description": "The chart a `linear` term reads its input on.",
+      "enum": [
+        "identity",
+        "log"
+      ],
+      "type": "string"
+    },
+    "InputDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "domain": {
+          "$ref": "#/$defs/InputKind"
+        },
+        "id": {
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/InputProvenance"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "provenance",
+        "unit",
+        "domain"
+      ],
+      "type": "object"
+    },
+    "InputKind": {
+      "description": "A numeric input's declared bounds, or a categorical input's levels.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "numeric",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "upper": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "categorical",
+              "type": "string"
+            },
+            "levels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "levels"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InputProvenance": {
+      "description": "Where an input's values come from.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "baseline_covariate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A time-varying covariate at the row's event. The engine reads it under the model's own\nimputation rule through `read_through`, an individual parameter of the teacher model whose\nexpression is exactly `covariate(<covariate>)`; a lowered term reads the covariate itself.",
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "series_covariate",
+              "type": "string"
+            },
+            "read_through": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate",
+            "read_through"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An event-scoped individual parameter of the teacher model, evaluated from the state before\nthe event the row belongs to.",
+          "properties": {
+            "individual_parameter": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "pre_event_state",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "individual_parameter"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An endpoint's prediction at the row's record. Samples may carry one; the grammar has no\nslot expression that reads it, so a proposal over it cannot be lowered.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "prediction",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InteractionSpec": {
+      "additionalProperties": false,
+      "description": "The product of two declared terms, each named `<input>:<term>`.",
+      "properties": {
+        "left": {
+          "type": "string"
+        },
+        "right": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "left",
+        "right"
+      ],
+      "type": "object"
     },
     "KnotSpec": {
       "description": "Where a spline's knots are.",
@@ -1191,6 +1493,164 @@
           "type": "string"
         }
       ]
+    },
+    "Library": {
+      "additionalProperties": false,
+      "properties": {
+        "collinearity": {
+          "description": "Columns whose absolute correlation over the rows in use is at or above this are one\nequivalence class.",
+          "format": "double",
+          "type": "number"
+        },
+        "heredity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Heredity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Required where an interaction is declared."
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/LibraryInput"
+          },
+          "type": "array"
+        },
+        "interactions": {
+          "description": "Second-order interactions; none is an empty list.",
+          "items": {
+            "$ref": "#/$defs/InteractionSpec"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "inputs",
+        "interactions",
+        "collinearity"
+      ],
+      "type": "object"
+    },
+    "LibraryInput": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "description": "A declared input of the samples.",
+          "type": "string"
+        },
+        "reference": {
+          "description": "The value every term of a numeric input is zero at, in the input's unit.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reference_level": {
+          "description": "A categorical input's reference level.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scale": {
+          "description": "The identity chart's scale, in the input's unit: needed by `linear` on the identity chart\nand by `exp`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "terms": {
+          "items": {
+            "$ref": "#/$defs/TermSpec"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "input",
+        "terms"
+      ],
+      "type": "object"
+    },
+    "LibrarySearchRequest": {
+      "additionalProperties": false,
+      "description": "The `library` section of a PostRe request. Nothing has a default.",
+      "properties": {
+        "axis": {
+          "description": "The bank axis the slot acts on, by its population parameter.",
+          "type": "string"
+        },
+        "coefficient_prefix": {
+          "type": "string"
+        },
+        "column_scale": {
+          "$ref": "#/$defs/ColumnScale"
+        },
+        "complexity": {
+          "$ref": "#/$defs/BankComplexity"
+        },
+        "inputs": {
+          "description": "The library's inputs: baseline covariates.",
+          "items": {
+            "$ref": "#/$defs/InputDeclaration"
+          },
+          "type": "array"
+        },
+        "lambdas": {
+          "description": "Penalties on the path, from the smallest that keeps every term out down to `min_ratio`\nof it.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "library": {
+          "$ref": "#/$defs/Library"
+        },
+        "max_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min_ratio": {
+          "format": "double",
+          "type": "number"
+        },
+        "resampling": {
+          "$ref": "#/$defs/BankResampling"
+        },
+        "split": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Split"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target": {
+          "$ref": "#/$defs/Target",
+          "description": "The slot a proposal is lowered into: an individual parameter of the base model that holds\nits chart's null value there and acts additively on `axis`' chart coordinate."
+        }
+      },
+      "required": [
+        "target",
+        "axis",
+        "inputs",
+        "library",
+        "column_scale",
+        "lambdas",
+        "min_ratio",
+        "max_iterations",
+        "complexity",
+        "resampling",
+        "coefficient_prefix"
+      ],
+      "type": "object"
     },
     "MissingCovariates": {
       "description": "How a covariate value a subject lacks is treated.",
@@ -1657,6 +2117,16 @@
         }
       ],
       "description": "The samples per subject of a conventional method: a number, or a named rule."
+    },
+    "ResamplingScope": {
+      "description": "What a bootstrap resample of the subjects repeats.",
+      "oneOf": [
+        {
+          "const": "chosen_penalty",
+          "description": "The penalized fit at the penalty the selection chose on every subject: a frequency is\nconditional on that penalty, not on the complexity rule.",
+          "type": "string"
+        }
+      ]
     },
     "SambaCriterion": {
       "description": "The penalty per coefficient of SAMBA's linear models.",
@@ -2178,6 +2648,34 @@
         }
       ]
     },
+    "SlotScope": {
+      "description": "Whether the slot is evaluated once per subject or at each event it belongs to (#99).",
+      "enum": [
+        "continuous",
+        "event_scoped"
+      ],
+      "type": "string"
+    },
+    "Split": {
+      "additionalProperties": false,
+      "description": "A discovery and confirmation split of the units: the proposal reads the discovery units only.",
+      "properties": {
+        "discovery_fraction": {
+          "format": "double",
+          "type": "number"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "discovery_fraction",
+        "seed"
+      ],
+      "type": "object"
+    },
     "StartValues": {
       "description": "Where a structure's fit starts.",
       "oneOf": [
@@ -2357,6 +2855,234 @@
       },
       "type": "object"
     },
+    "Target": {
+      "additionalProperties": false,
+      "description": "The slot the function fills and how its value is stored.",
+      "properties": {
+        "chart": {
+          "$ref": "#/$defs/TargetChart"
+        },
+        "constant": {
+          "$ref": "#/$defs/ConstantTreatment"
+        },
+        "individual_parameter": {
+          "description": "The individual parameter whose expression is the function.",
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/SlotScope"
+        },
+        "unit": {
+          "description": "The unit of the natural value.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "individual_parameter",
+        "scope",
+        "chart",
+        "unit",
+        "constant"
+      ],
+      "type": "object"
+    },
+    "TargetChart": {
+      "description": "The chart the target's value is stored on.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln v`, for a positive target (a multiplicative effect).",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln((v - lower) / (upper - v))`, for a target inside `(lower, upper)` (a bioavailability).",
+          "properties": {
+            "kind": {
+              "const": "logit",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": "number"
+            },
+            "upper": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower",
+            "upper"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TermSpec": {
+      "description": "One candidate function of one input. Every function is dimensionless and zero at the input's\nreference: with `x = z / reference` and `u = (z - reference) / scale`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`u`, or `ln x` on the log chart.",
+          "properties": {
+            "chart": {
+              "$ref": "#/$defs/InputChart"
+            },
+            "kind": {
+              "const": "linear",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "chart"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`x^p - 1`.",
+          "properties": {
+            "kind": {
+              "const": "power",
+              "type": "string"
+            },
+            "p": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "p"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln x`.",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`sqrt(x) - 1`.",
+          "properties": {
+            "kind": {
+              "const": "sqrt",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`exp(rate u) - 1`.",
+          "properties": {
+            "kind": {
+              "const": "exp",
+              "type": "string"
+            },
+            "rate": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "rate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`x / (kappa + x) - 1 / (kappa + 1)`.",
+          "properties": {
+            "kappa": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "saturating",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "kappa"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln(x / (kappa + x)) + ln(kappa + 1)`: on a log chart, the target multiplied by a\nsaturating factor (a maturation), which no sum of the other terms is.",
+          "properties": {
+            "kappa": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "log_saturating",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "kappa"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One indicator per level other than the reference level (a categorical input).",
+          "properties": {
+            "kind": {
+              "const": "contrasts",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ToleranceRule": {
       "description": "The projection tolerance of a structure.",
       "oneOf": [
@@ -2472,6 +3198,17 @@
         }
       ],
       "description": "Recycled group LASSO (`mantra postre lasso`)."
+    },
+    "library": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LibrarySearchRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A sparse-library effect search on a draw bank (`mantra postre library`, issue #377)."
     },
     "projpred": {
       "anyOf": [
