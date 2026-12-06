@@ -1,6 +1,7 @@
 //! Independent closed-form reference functions used only by validation.
 
 use mantra_types::math;
+pub mod aggregation;
 pub mod agq;
 pub mod causal_er;
 pub mod covariate_search;

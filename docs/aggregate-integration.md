@@ -150,8 +150,13 @@ with `L_s` as in section 3, where
    normal shape is not;
 2. `l_i` is a **Laplace approximation** over an individual subject's own effects;
 3. the integrals over shared effects are Gauss-Hermite rules of declared order in the whitened
-   coordinates of each tier's covariance, centred at zero (not adaptive), at most two effects per
-   tier.
+   coordinates of each tier's covariance, **centred at the mode of the integrand and scaled by
+   its curvature there**, at most two effects per tier. A rule centred on the prior is not
+   offered as the default: an arm of a few dozen individuals makes the integrand far narrower
+   than the prior of the effect it shares, and sixty prior-centred nodes are then wrong in the
+   fourth digit of a study's log-likelihood (`mantra-reference`'s `aggregation` tests hold the
+   case). `shared_rule: prior_centred` exists for the comparison. A mode search that does not
+   converge fails its study by name, and the study stays in the denominator.
 
 A study with no individual subjects and no tier is the product of its arms' Gaussian terms; data
 with no arms at all are refused, since that is a `mantra fit`.
@@ -196,7 +201,9 @@ normal points, so the gradient differentiates the same finite sum.
   refused.
 
 The fit steps by `rtr_core` in the Gaussian law's Fisher information where there is no shared
-effect, and in the per-study score outer product otherwise; no Hessian of the objective is
+effect, and in the per-study score outer product otherwise. With a centred rule the nodes move
+with the parameters; the score differentiates the centre and scale through the mode's implicit
+function, so it is still the gradient of the number reported. No Hessian of the objective is
 required or claimed, and an uncertainty is the inverse of the named metric, never qualified.
 
 ## 8. Assessment and gates
@@ -248,6 +255,4 @@ twice).
   population in a model artifact.
 - **A score-function gradient** for law parameters: unbiased, but its variance grows with the
   dimension where the reparameterized sum is exact for the rule.
-- **Adaptive outer quadrature** centred at a study's mode: better where a study is informative,
-  but it adds a mode search whose failures need their own contract; left to a follow-up if the
-  fixed rule's error is what limits the study.
+- **A prior-centred outer rule** as the default: see section 5.
