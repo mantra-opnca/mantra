@@ -10,6 +10,7 @@ pub mod distributions;
 pub mod effect_discovery;
 pub mod em;
 pub mod frem;
+pub mod frem_geometry;
 pub mod frem_trajectory;
 pub mod generic_ode_transit;
 pub mod jet;

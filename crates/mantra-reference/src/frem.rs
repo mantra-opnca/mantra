@@ -474,7 +474,7 @@ pub fn reference_frem_ordinal_subject_loglik(
 }
 
 /// The lower Cholesky factor of a positive definite matrix, by the textbook recurrence.
-fn cholesky(matrix: &[Vec<f64>]) -> Vec<Vec<f64>> {
+pub(crate) fn cholesky(matrix: &[Vec<f64>]) -> Vec<Vec<f64>> {
     let n = matrix.len();
     let mut lower = vec![vec![0.0; n]; n];
     for i in 0..n {
