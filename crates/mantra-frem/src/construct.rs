@@ -413,14 +413,56 @@ pub fn construct(
     let covariate_lower = if k == 0 {
         Vec::new()
     } else {
-        cholesky(&covariance).map_err(|_| {
-            refuse(
-                "the covariates' sample covariance is not positive definite: a covariate is a \
-             combination of the others (duplicated, or determined by them on the subjects \
-             that record them), which the joint block refuses rather than repairs"
-                    .into(),
-            )
-        })?
+        match cholesky(&covariance) {
+            Ok(lower) => lower,
+            Err(_) => {
+                // The cross-products above are centred at each covariate's mean over every
+                // subject that records it and summed over the subjects that record both. Under
+                // missing values those are different subjects, and a correlation formed that way
+                // can leave [-1, 1] for data in which no covariate determines another (issue
+                // #213). Each pair's own correlation cannot: where the matrix built from those
+                // has a factor, it is the starting value, and the record says so.
+                let mut repaired = covariance.clone();
+                for a in 0..k {
+                    for b in 0..a {
+                        let pairs: Vec<(f64, f64)> = (0..n_subjects)
+                            .filter_map(|s| {
+                                Some((data[a].coordinates[s]?, data[b].coordinates[s]?))
+                            })
+                            .collect();
+                        let count = pairs.len() as f64;
+                        let mean_a = pairs.iter().map(|p| p.0).sum::<f64>() / count;
+                        let mean_b = pairs.iter().map(|p| p.1).sum::<f64>() / count;
+                        let cross: f64 =
+                            pairs.iter().map(|p| (p.0 - mean_a) * (p.1 - mean_b)).sum();
+                        let spread_a: f64 = pairs.iter().map(|p| (p.0 - mean_a).powi(2)).sum();
+                        let spread_b: f64 = pairs.iter().map(|p| (p.1 - mean_b).powi(2)).sum();
+                        let correlation = cross / (spread_a * spread_b).sqrt();
+                        let value = correlation * (covariance[a][a] * covariance[b][b]).sqrt();
+                        repaired[a][b] = value;
+                        repaired[b][a] = value;
+                    }
+                }
+                let lower = cholesky(&repaired).map_err(|_| {
+                    refuse(
+                        "the covariates' sample covariance is not positive definite: a covariate \
+                         is a combination of the others (duplicated, or determined by them on \
+                         the subjects that record them), which the joint block refuses rather \
+                         than repairs"
+                            .into(),
+                    )
+                })?;
+                diagnostics.push(
+                    "the covariates' starting covariance from every available value was not \
+                     positive definite, because different subjects record different covariates; \
+                     each pair's own correlation over the subjects that record both was used \
+                     instead (a starting value only)"
+                        .into(),
+                );
+                covariance = repaired;
+                lower
+            }
+        }
     };
     for a in 0..k {
         for b in 0..a {

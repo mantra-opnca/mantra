@@ -380,6 +380,62 @@ fn a_base_with_a_frem_section_and_degenerate_covariates_are_refused_by_name() {
     );
 }
 
+/// Issue #213: under missing values the starting covariance from every available value can fail
+/// to be positive definite for data in which no covariate determines another (the subjects that
+/// record both sit far from each covariate's mean over the subjects that record it). The
+/// construction then starts from each pair's own correlation, says so, and still refuses a
+/// covariate that is a function of another.
+#[test]
+fn a_starting_covariance_that_missing_values_alone_make_indefinite_is_started_from_the_pairs() {
+    let declared = json!([numeric("WT", "kg"), numeric("AGE", "a")]);
+    let both = || {
+        vec![
+            continuous("WT", FremTransform::Log { reference: 70.0 }),
+            continuous("AGE", FremTransform::Identity { reference: 40.0 }),
+        ]
+    };
+    let mut subjects: Vec<Subject> = [(120.0, 70.0), (125.0, 74.0), (130.0, 71.0)]
+        .iter()
+        .map(|&(wt, age)| vec![("WT", Some(json!(wt))), ("AGE", Some(json!(age)))])
+        .collect();
+    for i in 0..10 {
+        let step = 0.4 * i as f64;
+        subjects.push(vec![("WT", Some(json!(60.0 + step))), ("AGE", None)]);
+        subjects.push(vec![("WT", None), ("AGE", Some(json!(30.0 + step)))]);
+    }
+    let built = construct(
+        BASE.as_bytes(),
+        &build(declared.clone(), None, &subjects),
+        &request(both(), Vec::new()),
+    )
+    .unwrap();
+    assert!(
+        built
+            .record
+            .diagnostics
+            .iter()
+            .any(|d| d.contains("each pair's own correlation")),
+        "{:?}",
+        built.record.diagnostics
+    );
+    let covariance = &built.record.initial_covariance;
+    let correlation = covariance[1][0] / (covariance[0][0] * covariance[1][1]).sqrt();
+    // The three subjects that record both: 0.2514 between log weight and age.
+    assert!((correlation - 0.2514).abs() < 1e-3, "{correlation}");
+    // The same mask with age a function of log weight where both are recorded: still refused.
+    let mut determined = subjects.clone();
+    for (subject, wt) in determined.iter_mut().zip([120.0_f64, 125.0, 130.0]) {
+        subject[1] = ("AGE", Some(json!(40.0 + 60.0 * ln(wt / 70.0))));
+    }
+    assert_names(
+        &refused(
+            &build(declared, None, &determined),
+            &request(both(), Vec::new()),
+        ),
+        "the covariates' sample covariance is not positive definite",
+    );
+}
+
 /// A base whose block declares a block-diagonal structure and a Cholesky factor: the targets are
 /// read by group and the response factor is the declared one, to the bit.
 #[test]

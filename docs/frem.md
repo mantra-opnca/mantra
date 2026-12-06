@@ -131,6 +131,15 @@ than 5 subjects, or correlated beyond 0.95, is named in the diagnostics. A covar
 fewer than 2 subjects, a constant one, a pair never observed together, and a sample covariance
 that is not positive definite are each refused.
 
+The pairwise covariance is centred at each covariate's mean over every subject that records it
+and summed over the subjects that record both. Under missing values those are different subjects,
+and the matrix can fail to be positive definite for data in which no covariate determines another
+(issue #213: 2 of 20 simulated populations with two covariates correlated 0.85, one missing in a
+fifth of the subjects and the other in three tenths). Only then, each off-diagonal cell is rebuilt
+from the pair's own correlation over the subjects that record both; where that matrix has a
+factor it is the starting value, and a diagnostic says so. It is a starting value only, and a
+covariate that is a function of another on the subjects that record both is still refused.
+
 Holding the response covariance gives the PsN FREM's intermediate model: the covariate block is
 estimated with the response effects' marginal covariance fixed. A held covariate mean is not a
 chart coordinate.
@@ -231,6 +240,11 @@ predictive.
 - `explore`;
 - `information --kind population_observed_hessian`, or for a model with a categorical cell table
   (issue #302) `--kind population_mixture_laplace_nll_observed_hessian`;
+- `information --kind complete_data_louis` and the `complete_data_louis_information` uncertainty
+  metric (issue #213, `docs/saem.md` section 4), for continuous baseline covariates: the observed
+  information of the joint observed-data likelihood with no Laplace approximation, estimated
+  stochastically. A categorical cell table, an ordinal covariate and a `same` replica are refused
+  by name;
 - `frem construct`, `report`, `simulate` and `predict`;
 - `inspect-model` and `lower-model`, which carry the section.
 
@@ -238,6 +252,8 @@ predictive.
 - `simulate`, `diagnostics` (PRED, CWRES, NPDE and shrinkage are defined against the marginal
   prior), `metrics` and `outputs`;
 - every expected-information kind and the expected block-product uncertainty metric;
+- the `saem`, `importance-sampling`, `importance-em`, `nuts`, `metropolis-gibbs` and `npag`
+  stages, and adaptive Gauss-Hermite quadrature;
 - `geometry`, `identifiability`, `laplace-adequacy`, `design` and `design-sampling`;
 - `screen-models` and `screen-covariates`;
 - the occasion, group and mixture commands;
