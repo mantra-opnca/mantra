@@ -152,8 +152,9 @@ def cost_block(cells, many):
 
 def gates_block(gate_rows):
     word = {True: "met", False: "not met", None: "no value"}
-    return table(["limit", "value", "limit's number", "outcome"],
-                 [[row["gate"], g(row["value"]), g(row["limit"]), word[row["met"]]] for row in gate_rows])
+    return table(["limit", "value", "limit's number", "outcome", "teacher route's value"],
+                 [[row["gate"], g(row["value"]), g(row["limit"]), word[row["met"]], g(row["teacher"])]
+                  for row in gate_rows])
 
 
 def figures_block(mode):

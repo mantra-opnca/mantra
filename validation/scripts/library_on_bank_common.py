@@ -158,8 +158,8 @@ def gates(report, protocol):
     refits = [proposal_entry(row) for row in rows]
     out = []
 
-    def gate(name, value, limit, met):
-        out.append({"gate": name, "value": value, "limit": limit,
+    def gate(name, value, limit, met, teacher=None):
+        out.append({"gate": name, "value": value, "limit": limit, "teacher": teacher,
                     "met": None if value is None else bool(met)})
 
     anchors = [c["anchor_max"] for c in cells.values() if c["anchor_max"] is not None]
@@ -180,18 +180,22 @@ def gates(report, protocol):
     if bank is not None:
         floor = teacher - limits["class_support_margin"]
         gate("class support recovered (share), against the teacher route's less the margin",
-             bank, floor, bank >= floor)
+             bank, floor, bank >= floor, teacher)
     errors = [e["error_vs_truth"] if e and e["error_vs_truth"] is not None else float("inf")
               for e in refits]
     if errors:
         met = sum(e <= limits["refit_error_vs_truth_max"] for e in errors) / len(errors)
         gate("function error against the truth after the exact refit within the limit (share)",
              met, limits["refit_error_met_fraction_min"],
-             met >= limits["refit_error_met_fraction_min"])
+             met >= limits["refit_error_met_fraction_min"],
+             share([t.get("refit_error_vs_truth") is not None
+                    and t["refit_error_vs_truth"] <= limits["refit_error_vs_truth_max"]
+                    for t in teachers]))
         converged = sum(e is not None and e["status"] == "converged" for e in refits) / len(refits)
         gate("exact refits of the selection converged (share)", converged,
              limits["refit_converged_fraction_min"],
-             converged >= limits["refit_converged_fraction_min"])
+             converged >= limits["refit_converged_fraction_min"],
+             share([t.get("refit_status") == "converged" for t in teachers]))
     for label, key in (("the teacher route's refit", "refit_held_out_score"),
                        ("the true form", "true_form_held_out_score"),
                        ("the best conventional form", "best_conventional_held_out_score")):

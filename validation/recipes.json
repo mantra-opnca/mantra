@@ -1196,6 +1196,13 @@
    ],
    "seconds": 3171.0
   },
+  "library-on-bank-study": {
+   "head": "d17e46635a8943ca985c82fe3e0f042a1ee9705a",
+   "reports": [
+    "validation/library_on_bank/reports/study.json"
+   ],
+   "seconds": 7546.9
+  },
   "likelihood-library-evidence-full": {
    "head": "481abee47e03ce715093116454c278642b030291",
    "reports": [
