@@ -6,6 +6,12 @@
     "runs": "`just validation` (2-repeat smoke benchmark into `analytical_benchmark_smoke.json`, smoke figures, the EBE-sensitivity geometry report); the full 10-repeat benchmark on demand (`just adjoint-laplace-benchmark-full`); the issue #89 studies on demand (`just adjoint-gradient-backend-benchmark`, `just adjoint-gradient-backend-scaling-round2`)"
   },
   {
+    "dir": "aggregate_integration",
+    "evidence": "Issue #207 (research): an arm's reported means scored through the individual model, integrated over a declared population law of covariates and the model's random effects (`mantra aggregate`, `AggregateMomentGaussianNestedQuadrature`), run as the preregistered `protocol.json`. Against numpy references: each method's integrated moments by budget (plug-in, Taylor, Gauss-Hermite, randomized QMC, control variate) with the audit's own error, the nested objective of a study under a study and an arm effect, a distributed observation window against the nominal visit, and thread invariance; and simulation-estimation from individual records, mixed studies and arm means alone against the plug-in and second-order Taylor baselines. The gate table and the decision.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`-p mantra-aggregation`, `-p mantra-reference aggregation`, `-p mantra-engine --test covariate_coordinates`); `just aggregate-integration-smoke` in `just validation`; `just on-demand aggregate-integration-study`"
+  },
+  {
     "dir": "agq",
     "evidence": "Adaptive Gauss-Hermite population objective (issue #252): `n = 1` is exactly `LaplaceContinuous`, an exactly Gaussian posterior is node-count invariant, error against the true marginal integral (unwindowed Simpson) falls as `n` grows, production value/gradient/Hessian against an independent reference AGQ, plausible implementation errors far from production, the FeRx `n_agq` ladder, weak/sparse and near-Gaussian simulation-estimation, the a-priori Laplace-adequacy diagnostic, and cost/memory/bitwise thread invariance; generated tables and figures.",
     "tier": "on demand",
@@ -550,12 +556,6 @@
     "evidence": "300 subjects, 180 days (4,320 h), 56.4k events, correlated IIV ($r=0.3$), and optimizer robustness from 5 wrong initial regimes.",
     "tier": "every commit",
     "runs": "`just validation` (`verify_large_scale_fit.py` writes the verification summary from the committed benchmark); the benchmark itself on demand (`just validation-large-scale`)"
-  },
-  {
-    "dir": "aggregate_integration",
-    "evidence": "Issue #207 (research): an arm's reported means scored through the individual model, integrated over a declared population law of covariates and the model's random effects (`mantra aggregate`, `AggregateMomentGaussianNestedQuadrature`), run as the preregistered `protocol.json`. Against numpy references: each method's integrated moments by budget (plug-in, Taylor, Gauss-Hermite, randomized QMC, control variate) with the audit's own error, the nested objective of a study under a study and an arm effect, a distributed observation window against the nominal visit, and thread invariance; and simulation-estimation from individual records, mixed studies and arm means alone against the plug-in and second-order Taylor baselines. The gate table and the decision.",
-    "tier": "every commit",
-    "runs": "Tests every commit (`-p mantra-aggregation`, `-p mantra-reference aggregation`, `-p mantra-engine --test covariate_coordinates`); `just aggregate-integration-smoke` in `just validation`; `just on-demand aggregate-integration-study`"
   },
   {
     "dir": "library_on_bank",

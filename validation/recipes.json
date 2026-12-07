@@ -34,6 +34,13 @@
    ],
    "seconds": 1.8
   },
+  "aggregate-integration-study": {
+   "head": "0295a2de46b47fdbd8213d0af035ba7b00005dd4",
+   "reports": [
+    "validation/aggregate_integration/reports/study.json"
+   ],
+   "seconds": 10625.8
+  },
   "agq-benchmark": {
    "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
    "reports": [
