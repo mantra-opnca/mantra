@@ -54,6 +54,7 @@
   "fixtures/two_compartment_matrix_exponential.model.json": "ded9ed590c1c954c446451796d1140e52724032b6c2ddc34e0ccd818720f822b",
   "fixtures/two_compartment_transit_savic.model.json": "8d376ca773713a37576ef704a07cd1f1fbbf03c49f54b088d0ec89da028caf9c",
   "fixtures/two_compartment_transit_savic_multi_route.model.json": "f76089dd820fb0aaed7fb82de0543ab5c3328378f3b090cff8bdf84335f4e479",
+  "validation/aggregate_integration/fixtures/emax.model.json": "bb21fc2cd4e5177572c4210d490da86567918e32c75129166d6ec8fce017f238",
   "validation/basic/fixtures/simple_covariate.model.json": "9e2140b165b1cd4a8879dbaffb832819c9a51c5e63bd6e230e1dd01dc0e1d76f",
   "validation/basic/fixtures/simple_initial.model.json": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
   "validation/basic/fixtures/simple_truth.model.json": "a8a98fc26dd75230757c06c85771e1fece269bbd5db185cda3f186ec44b27483",

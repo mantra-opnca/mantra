@@ -207,7 +207,11 @@ fn a_fit_converges_and_says_what_it_held() {
                 request["fit"]["held"] = serde_json::json!([
                     "ln_factor(ETA_EMAX)",
                     "factor(ETA_ED50,ETA_EMAX)",
-                    "ln_factor(ETA_ED50)"
+                    "ln_factor(ETA_ED50)",
+                    // Two studies say almost nothing about the shared variances: left free, the
+                    // fit creeps along them to its iteration budget.
+                    "ln_factor(KAPPA_ARM)",
+                    "ln_factor(KAPPA_STUDY)"
                 ])
             },
             "fit.json",
@@ -224,7 +228,7 @@ fn a_fit_converges_and_says_what_it_held() {
         .filter(|row| row["held"] == true)
         .map(|row| row["name"].as_str().unwrap())
         .collect();
-    assert_eq!(held.len(), 3);
+    assert_eq!(held.len(), 5);
     for row in fit["coordinates"].as_array().unwrap() {
         assert_eq!(row["standard_error"].is_null(), row["held"] == true);
     }

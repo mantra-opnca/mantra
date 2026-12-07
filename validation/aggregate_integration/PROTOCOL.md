@@ -21,7 +21,7 @@ into a volume of one over the effect, which every kernel evaluates in closed for
 | `hierarchy` | One study of two arms under a study and an arm effect: the nested objective against a nested reference integral, by the shared rule's kind and order. |
 | `window` | An arm observed over a distributed window against the reference, and what taking the nominal visit for it costs; two records of one arm with no `repeated` declared must be refused. |
 | `threads` | One evaluation under 1, 2 and 8 threads, byte for byte. |
-| `estimation` | Trials simulated at the truth, fitted three ways: every individual's record (`mantra fit`, the benchmark), two studies with individual records and six with arm means (`mixed`), and arm means alone (`aggregate`). The aggregate fits run by the integrated moments (`gauss_hermite`) and by the plug-in and second-order Taylor baselines; the Taylor baseline, whose gradient is differenced, is fitted to arm means only (`mixed_methods`). |
+| `estimation` | Trials simulated at the truth, fitted three ways: every individual's record (`mantra fit`, the benchmark), one study with individual records and five with arm means (`mixed`), and arm means alone (`aggregate`). The aggregate fits run by the integrated moments (`gauss_hermite`) and by the plug-in and second-order Taylor baselines; the Taylor baseline, whose gradient is differenced, is fitted to arm means only (`mixed_methods`). |
 
 Every individual here is observed once, at one dose, so the two subject-level variances are
 separated from the residual variance only by how the spread changes with dose, and a fit creeps
