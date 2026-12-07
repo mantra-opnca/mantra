@@ -34,6 +34,13 @@
    ],
    "seconds": 1.8
   },
+  "aggregate-integration-multinma": {
+   "head": "4de52bdeb37b19bdba8fa4417d45e7f174b767d2",
+   "reports": [
+    "validation/aggregate_integration/reports/multinma.json"
+   ],
+   "seconds": 17.7
+  },
   "aggregate-integration-study": {
    "head": "0295a2de46b47fdbd8213d0af035ba7b00005dd4",
    "reports": [

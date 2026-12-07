@@ -1,0 +1,131 @@
+{
+ "budgets": [
+  64,
+  256,
+  1024,
+  4096
+ ],
+ "cells": [
+  "base",
+  "high_variability"
+ ],
+ "head": "4de52bdeb37b19bdba8fa4417d45e7f174b767d2",
+ "multinma_version": "0.9.1",
+ "protocol_digest": "7504e8fa1264ed757dc81df1b63c196e82d3068cdcf76383b0df16d431b26b5e",
+ "rows": [
+  {
+   "budget": 64,
+   "cell": "base",
+   "failure": null,
+   "mantra_rqmc": {
+    "audited_mean_error": 0.004401923695611664,
+    "mean_error": 0.003860685041291796,
+    "variance_error": 0.06624895745603716
+   },
+   "multinma": {
+    "mean_error": 0.0023483262628558716,
+    "variance_error": 0.08665813053906733
+   }
+  },
+  {
+   "budget": 256,
+   "cell": "base",
+   "failure": null,
+   "mantra_rqmc": {
+    "audited_mean_error": 0.0010379491112649248,
+    "mean_error": 0.0003651868733485749,
+    "variance_error": 0.012118264253455314
+   },
+   "multinma": {
+    "mean_error": 0.0006796365956256903,
+    "variance_error": 0.033511087907798644
+   }
+  },
+  {
+   "budget": 1024,
+   "cell": "base",
+   "failure": null,
+   "mantra_rqmc": {
+    "audited_mean_error": 0.00025120878032008003,
+    "mean_error": 0.0005602863862619755,
+    "variance_error": 0.013507216022822897
+   },
+   "multinma": {
+    "mean_error": 0.00028727849207566046,
+    "variance_error": 0.012911922086121103
+   }
+  },
+  {
+   "budget": 4096,
+   "cell": "base",
+   "failure": null,
+   "mantra_rqmc": {
+    "audited_mean_error": 5.2101366120375893e-05,
+    "mean_error": 9.993528377648138e-05,
+    "variance_error": 0.0016635894408754011
+   },
+   "multinma": {
+    "mean_error": 7.886068029588318e-05,
+    "variance_error": 0.0036540047538543723
+   }
+  },
+  {
+   "budget": 64,
+   "cell": "high_variability",
+   "failure": null,
+   "mantra_rqmc": {
+    "audited_mean_error": 0.020596879604982375,
+    "mean_error": 0.01374441818231661,
+    "variance_error": 0.19458289192563627
+   },
+   "multinma": {
+    "mean_error": 0.012279522356606338,
+    "variance_error": 0.1859010607330466
+   }
+  },
+  {
+   "budget": 256,
+   "cell": "high_variability",
+   "failure": null,
+   "mantra_rqmc": {
+    "audited_mean_error": 0.004722905644022137,
+    "mean_error": 0.0012820162584680547,
+    "variance_error": 0.07137942380796582
+   },
+   "multinma": {
+    "mean_error": 0.004138727630257999,
+    "variance_error": 0.08618314909752077
+   }
+  },
+  {
+   "budget": 1024,
+   "cell": "high_variability",
+   "failure": null,
+   "mantra_rqmc": {
+    "audited_mean_error": 0.0013581557121382904,
+    "mean_error": 0.0024223010381425767,
+    "variance_error": 0.048582443162132574
+   },
+   "multinma": {
+    "mean_error": 0.0016761077961518712,
+    "variance_error": 0.040989559029059576
+   }
+  },
+  {
+   "budget": 4096,
+   "cell": "high_variability",
+   "failure": null,
+   "mantra_rqmc": {
+    "audited_mean_error": 0.0003147668007239638,
+    "mean_error": 0.00038315700222729644,
+    "variance_error": 0.009584631180952232
+   },
+   "multinma": {
+    "mean_error": 0.00045002925282817946,
+    "variance_error": 0.01698358084420465
+   }
+  }
+ ],
+ "schema_version": "mantra.validation.aggregate-integration-multinma/v1alpha1",
+ "working_tree_dirty": false
+}

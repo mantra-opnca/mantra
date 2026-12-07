@@ -368,7 +368,18 @@ is of the integration alone and gates nothing: the two quasi-Monte Carlo rules e
 budgets, and both are far behind the Gauss-Hermite rule of the accuracy table on this integrand.
 
 <!-- multinma:start -->
-Not run (`just on-demand aggregate-integration-multinma`).
+multinma 0.9.1, computed at `4de52bdeb3`. Relative error against the numpy reference (the largest over the cell's arms) of an arm's mean and individual variance from multinma's integration points and from `mantra aggregate moments` by `rqmc` at the same number of points; the audited error is MANTRA's own estimate for one scramble.
+
+| cell | points | multinma mean error | `rqmc` mean error | `rqmc` audited mean error | multinma variance error | `rqmc` variance error | failure |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| base | 64 | 2.35e-03 | 3.86e-03 | 4.40e-03 | 8.67e-02 | 6.62e-02 |  |
+| base | 256 | 6.80e-04 | 3.65e-04 | 1.04e-03 | 3.35e-02 | 1.21e-02 |  |
+| base | 1024 | 2.87e-04 | 5.60e-04 | 2.51e-04 | 1.29e-02 | 1.35e-02 |  |
+| base | 4096 | 7.89e-05 | 9.99e-05 | 5.21e-05 | 3.65e-03 | 1.66e-03 |  |
+| high_variability | 64 | 1.23e-02 | 1.37e-02 | 2.06e-02 | 1.86e-01 | 1.95e-01 |  |
+| high_variability | 256 | 4.14e-03 | 1.28e-03 | 4.72e-03 | 8.62e-02 | 7.14e-02 |  |
+| high_variability | 1024 | 1.68e-03 | 2.42e-03 | 1.36e-03 | 4.10e-02 | 4.86e-02 |  |
+| high_variability | 4096 | 4.50e-04 | 3.83e-04 | 3.15e-04 | 1.70e-02 | 9.58e-03 |  |
 <!-- multinma:end -->
 
 <!-- figures:start -->
