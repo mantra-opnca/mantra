@@ -2498,7 +2498,7 @@
   },
   {
    "command": "just aggregate-integration-smoke",
-   "seconds": 60.0,
+   "seconds": 90.0,
    "after": []
   }
  ],

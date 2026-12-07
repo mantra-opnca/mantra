@@ -34,7 +34,7 @@ def read_json(path):
 
 def write_json(path, value, indent=1):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(json.dumps(value, indent=indent, sort_keys=True) + "\n")
+    Path(path).write_bytes((json.dumps(value, indent=indent, sort_keys=True) + "\n").encode())
 
 
 def digest(value):

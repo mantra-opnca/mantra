@@ -2281,6 +2281,8 @@ validation-serial:
     just sindy-effect-smoke
     # Issue #377: the sparse-library search on a draw bank, validation/library_on_bank/.
     just library-on-bank-smoke
+    # Issue #207: aggregate contributions derived from an individual model, validation/aggregate_integration/.
+    just aggregate-integration-smoke
     # Issue #213: FREM association geometry and observed-data information, validation/frem_geometry/.
     just frem-geometry-smoke
     just postre-many-smoke

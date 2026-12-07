@@ -181,8 +181,9 @@ Each computes the same `mu`, `C` under the same law, and is named in every repor
 | `rqmc` | Owen-scrambled Sobol' points through the normal quantile, residual moments analytical at each point. The scramble is fixed through a fit; independent scrambles give the error. | An unbiased moment estimate; not an unbiased log-likelihood. At most 20 continuous dimensions. |
 | `control_variate` | The second-order Taylor polynomial integrated in closed form plus the `rqmc` mean of the remainder `m - q`. | An identity where the terms exist; reported with its variance ratio against `rqmc`. |
 
-The integration error of `mu`, of `C`, of the objective and of its gradient is reported for the
-two numerical methods, and a fit's report carries it at the estimates.
+The integration error is reported with the moments: for `gauss_hermite` the change on doubling
+the order, for `rqmc` and `control_variate` the standard deviation over independent scrambles,
+which is the error of the one scramble a result uses and not the smaller error of their mean.
 
 ## 7. Derivatives
 
@@ -255,6 +256,25 @@ reported typical value; the law replaces it, and the plug-in baseline reads it.
 **Decision.** `go` (every gate passes; capability issues are opened for the production path),
 `research_only` (the operator is correct but a recovery, coverage or cost limit is not met; the
 command stays a research command), or `no_go` (an accuracy or derivative gate fails).
+
+**Outcome (held-out run, `validation/aggregate_integration/README.md`): `research_only`.** Every
+accuracy, hierarchy, window and thread gate passed. Seventeen estimation gates did not: fits
+stopped at their iteration budget in 12.5% to 25% of replicates in five cells, the 95% intervals
+of the baseline covered 0.79 to 0.83 in four, the integrated fit of arm means was no more accurate
+than the plug-in where between-subject variability is moderate (and 0.59 of its RMSE in `EMAX`
+where it is high), and arm means alone barely inform a covariate coefficient. `mantra aggregate`
+stays a research command; nothing reads it from `mantra fit`.
+
+Before a second look (one follow-up issue holds these):
+
+- the fit's cost and convergence: every evaluation nests a study search, an arm search and each
+  individual's rule, the gradient's curvature is differenced, and a fit of arm means takes about a
+  minute where the plug-in takes five seconds;
+- intervals with few studies: the covariance is an inverse curvature at the estimate, and with
+  six studies the study tier's variance is itself poorly known;
+- a reported dispersion as data beside the mean, which is what would let arm means identify the
+  residual scale and the subject-level variances that every fit here holds;
+- the `analytical` method's structural proof, which was not built.
 
 ## 9. What is not claimed
 

@@ -80,8 +80,10 @@ mixed fit 1.5 to 7 minutes, since every evaluation nests a study search, an arm 
 individual's rule.
 
 **The benchmark.** `mantra fit` on the individual records (the group-chain fitter) reported
-itself unconverged in 18 to 23 of 24 runs per scenario; its estimates are shown as they are and
-no gate reads them.
+itself unconverged in 18 to 23 of 24 runs per scenario: it ran under `mantra fit`'s default
+budget of 30 iterations, as the protocol fixed it. One development replicate rerun by hand with
+500 iterations converged at an objective `3.4e-5` nats below where 30 iterations left it, so the
+benchmark's estimates are near its optimum. They are shown as they are and no gate reads them.
 
 ## Decision
 

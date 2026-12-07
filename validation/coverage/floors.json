@@ -1,6 +1,7 @@
 {
  "minimum": 90.0,
  "crates": {
+  "mantra-aggregation": 90.0,
   "mantra-authoring": 98.01,
   "mantra-benchmark": 91.02,
   "mantra-causal-er": 91.22,
