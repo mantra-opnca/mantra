@@ -207,6 +207,43 @@
       ],
       "type": "object"
     },
+    "FremContrastDrawsRecord": {
+      "additionalProperties": false,
+      "description": "The report's record of its retained draws.",
+      "properties": {
+        "failed_draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "filename": {
+          "type": "string"
+        },
+        "quantities": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rows": {
+          "description": "Draw lines after the header, the failed ones included.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sha256": {
+          "description": "The SHA-256 of the artifact's bytes.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "filename",
+        "sha256",
+        "quantities",
+        "rows",
+        "failed_draws"
+      ],
+      "type": "object"
+    },
     "FremCoordinateContrast": {
       "additionalProperties": false,
       "properties": {
@@ -299,6 +336,40 @@
       },
       "required": [
         "estimate"
+      ],
+      "type": "object"
+    },
+    "FremJointCovariance": {
+      "additionalProperties": false,
+      "description": "The fitted joint covariance of a FREM block at the estimates: the response effects, then each\ncovariate's Gaussian coordinate (a latent row for an ordinal covariate), in the model's order.\nWithin a categorical cell where the model has a cell table.",
+      "properties": {
+        "covariance": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "response_effects": {
+          "description": "How many of `labels` are response effects; the rest are covariate coordinates.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "labels",
+        "response_effects",
+        "covariance"
       ],
       "type": "object"
     },
@@ -758,6 +829,17 @@
       ],
       "description": "The categorical covariates under the general location model (issue #302)."
     },
+    "contrast_draws": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FremContrastDrawsRecord"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The retained draws of every contrast, where the request kept them (issue #380)."
+    },
     "covariates": {
       "items": {
         "$ref": "#/$defs/FremReportCovariate"
@@ -767,6 +849,17 @@
     "interpretation": {
       "description": "What the numbers are, and are not.",
       "type": "string"
+    },
+    "joint": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FremJointCovariance"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The fitted joint covariance, where the request asked for it (issue #380)."
     },
     "model_hash": {
       "type": "string"

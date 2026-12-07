@@ -43,7 +43,17 @@ fn stratum_of(stratify: &Stratify, subject: &mantra_data::SubjectEvents) -> Resu
                 stratify.covariate
             ));
         }
-        return Ok(format!("{} = {level}", stratify.covariate));
+        if let Some(declared) = &stratify.levels {
+            if !declared.iter().any(|l| l == &level.to_string()) {
+                return Err(format!(
+                    "subject {} is at level `{level}` of `{}`, which stratify.levels does not list ({})",
+                    subject.subject.0,
+                    stratify.covariate,
+                    declared.join(", ")
+                ));
+            }
+        }
+        return Ok(stratify.level_name(&level.to_string()));
     }
     let values = mantra_engine::covariates::resolve_subject_covariates(subject);
     let Some(value) = values
@@ -51,28 +61,27 @@ fn stratum_of(stratify: &Stratify, subject: &mantra_data::SubjectEvents) -> Resu
         .find(|(k, _)| k.0 == stratify.covariate)
         .map(|(_, v)| *v)
     else {
+        if stratify.missing == vpc::MissingStratum::Stratum {
+            return Ok(stratify.missing_name());
+        }
         return Err(format!(
-            "subject {} has no baseline value of `{}`: a stratum is read from a declared covariate, never inferred",
+            "subject {} has no baseline value of `{}`: a stratum is read from a declared covariate, never inferred (`stratify.missing: stratum` makes these subjects a stratum of their own)",
             subject.subject.0, stratify.covariate
         ));
     };
+    if stratify.levels.is_some() {
+        return Err(format!(
+            "`{}` is numeric: it takes breaks, not levels",
+            stratify.covariate
+        ));
+    }
     let Some(breaks) = &stratify.breaks else {
         return Err(format!(
             "`{}` is numeric: declare its breaks",
             stratify.covariate
         ));
     };
-    let i = breaks.partition_point(|b| *b <= value);
-    Ok(match i {
-        0 => format!("{} < {}", stratify.covariate, breaks[0]),
-        i if i == breaks.len() => format!("{} >= {}", stratify.covariate, breaks[i - 1]),
-        i => format!(
-            "{} in [{}, {})",
-            stratify.covariate,
-            breaks[i - 1],
-            breaks[i]
-        ),
-    })
+    Ok(stratify.interval_name(breaks, breaks.partition_point(|b| *b <= value)))
 }
 
 /// What a VPC is computed from: the fitted plan and its package's semantic hash, the observed

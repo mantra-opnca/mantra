@@ -596,6 +596,62 @@ fn stepwise_lasso_and_search_run_on_a_draw_bank() {
     assert!(search["redraws"].is_array());
 }
 
+/// `--bundle` (issue #380): each report leaf writes its report under the kind its schema
+/// names, beside its request and the fit, and the report is the one `--output` gets.
+#[test]
+fn a_report_leaf_writes_a_bundle_holding_its_report_under_its_own_kind() {
+    let directory = directory("bundles");
+    let request = request(
+        &directory,
+        "request.json",
+        surface_design(true),
+        json!({
+            "candidates": {"groups": groups()}, "stepwise": {},
+            "lasso": {"fold_seed": 3, "lambdas": 4, "folds": 4, "rule": "min"}
+        }),
+    );
+    for (leaf, kind, file) in [
+        ("stepwise", "postre_stepwise_report", "postre-stepwise.json"),
+        ("lasso", "postre_lasso_report", "postre-lasso.json"),
+    ] {
+        let plain = json_of(&on_bank(leaf, surface_bank(), &request, &[]));
+        let bundle = directory.join(format!("{leaf}-bundle"));
+        let bundle = bundle.to_str().unwrap();
+        let manifest = json_of(&on_bank(
+            leaf,
+            surface_bank(),
+            &request,
+            &["--bundle", bundle],
+        ));
+        assert_eq!(manifest["command"], format!("postre-{leaf}"));
+        let kinds: Vec<&str> = manifest["artifacts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a["kind"].as_str().unwrap())
+            .collect();
+        for expected in [kind, "postre_request", "fit_estimates"] {
+            assert!(kinds.contains(&expected), "{expected} among {kinds:?}");
+        }
+        assert_eq!(read(&format!("{bundle}/{file}")), plain);
+        assert_eq!(json_of(&run(&["verify-bundle", bundle]))["valid"], true);
+        // An existing bundle is not replaced without --overwrite.
+        let again = on_bank(leaf, surface_bank(), &request, &["--bundle", bundle]);
+        assert!(!again.status.success());
+        // With --output too, the report goes there and the bundle is still written.
+        let output = directory.join(format!("{leaf}.json"));
+        let output = output.to_str().unwrap();
+        let both = on_bank(
+            leaf,
+            surface_bank(),
+            &request,
+            &["--bundle", bundle, "--overwrite", "--output", output],
+        );
+        assert!(both.status.success(), "{}", stderr(&both));
+        assert_eq!(read(output), plain);
+    }
+}
+
 #[test]
 fn stepwise_and_lasso_run_on_a_marginal_bank() {
     let directory = directory("marginal-methods");

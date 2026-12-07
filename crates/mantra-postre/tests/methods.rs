@@ -447,6 +447,19 @@ fn the_full_model_reports_effect_sizes_with_the_objectives_own_uncertainty() {
     let variance = c / det / 400.0;
     let group = &report.groups[0];
     assert_eq!(group.group, "CL_i~WT");
+    // What the contrasts are of and against (issue #380).
+    assert_eq!(
+        (
+            group.individual_parameter.as_str(),
+            group.covariate.as_str()
+        ),
+        ("CL_i", "WT")
+    );
+    assert_eq!(group.chart, "log");
+    assert_eq!(group.reference, Some(70.0));
+    assert!(group.reference_level.is_none());
+    assert!(group.unit.is_some());
+    assert!(group.contrasts.iter().all(|c| c.level.is_none()));
     let coefficient = &group.coefficients[0].interval;
     assert!((coefficient.estimate - estimate).abs() < 1e-5 * estimate.abs());
     assert!((coefficient.standard_error - variance.sqrt()).abs() < 1e-6 * variance.sqrt());

@@ -542,6 +542,7 @@ pub fn summarize(
             strata_names.push(s);
         }
     }
+    let strata_names = crate::vpc::order_strata(request.stratify.as_ref(), strata_names);
     let mut strata = Vec::new();
     let mut absent_total = 0usize;
     for name in &strata_names {

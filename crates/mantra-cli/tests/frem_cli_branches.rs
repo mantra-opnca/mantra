@@ -272,3 +272,131 @@ fn a_prediction_without_a_fit_takes_its_parameter_draws_from_the_uncertainty_rep
     );
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// `frem report --bundle` (issue #380) writes what a project plotset reads: the report, its
+/// request, the fit and the uncertainty report, and the retained contrast draws under the
+/// digest the report names. Retaining without draws, or with nowhere to write them, is refused.
+#[test]
+fn a_report_bundle_holds_the_report_and_the_contrast_draws_it_names() {
+    let dir = scratch("bundle");
+    let fit = read(FIT);
+    let mut uncertainty = fit["uncertainty"].clone();
+    let point: Vec<f64> = uncertainty["fitted_point"]["coordinates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect();
+    let draw = |index: usize, shift: Option<f64>| {
+        json!({
+            "draw": index,
+            "status": if shift.is_some() { "ok" } else { "failed" },
+            "standard_normal": [],
+            "coordinates": shift.map(|d| point.iter().map(|v| v + d).collect::<Vec<f64>>()),
+            "natural_values": null,
+            "objective": null,
+            "delta_objective": null,
+            "d_ofv": null,
+            "error": shift.is_none().then_some("the objective had no value"),
+        })
+    };
+    uncertainty["draws"] = json!([draw(0, Some(-0.01)), draw(1, None), draw(2, Some(0.02))]);
+    let uncertainty_path = dir.join("uncertainty.json");
+    std::fs::write(&uncertainty_path, serde_json::to_vec(&uncertainty).unwrap()).unwrap();
+    let mut request = read(REPORT_REQUEST);
+    request["retain_draws"] = json!(true);
+    let request_path = dir.join("request.json");
+    std::fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+    let base = ["frem", "report", FREM, EVENTS, "--fit-result", FIT];
+
+    // The fixture fit's own uncertainty has no draws.
+    let mut args = base.to_vec();
+    let none = dir.join("none");
+    args.extend(["--request", s(&request_path), "--bundle", s(&none)]);
+    assert!(refusal(&args).contains("retain_draws needs an uncertainty report with draws"));
+    // Draws, and nowhere to put them.
+    let mut args = base.to_vec();
+    args.extend([
+        "--request",
+        s(&request_path),
+        "--uncertainty",
+        s(&uncertainty_path),
+    ]);
+    assert!(refusal(&args).contains("pass --bundle or --draws-output"));
+
+    let bundle = dir.join("bundle");
+    let mut args = base.to_vec();
+    args.extend([
+        "--request",
+        s(&request_path),
+        "--uncertainty",
+        s(&uncertainty_path),
+        "--bundle",
+        s(&bundle),
+    ]);
+    let manifest = json_of(&args);
+    assert_eq!(manifest["command"], "frem-report");
+    // A failed draw and an unqualified uncertainty report: partial, the failure counted.
+    assert_eq!(manifest["status"], "partial");
+    let kinds: Vec<&str> = manifest["artifacts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["kind"].as_str().unwrap())
+        .collect();
+    for kind in [
+        "frem_report",
+        "frem_report_request",
+        "fit_estimates",
+        "parameter_uncertainty_report",
+        "frem_contrast_draws",
+    ] {
+        assert!(kinds.contains(&kind), "{kind} among {kinds:?}");
+    }
+    let verified = json_of(&["verify-bundle", s(&bundle)]);
+    assert_eq!(verified["valid"], true, "{verified}");
+
+    let report: Value =
+        serde_json::from_slice(&std::fs::read(bundle.join("frem-report.json")).unwrap()).unwrap();
+    let record = &report["contrast_draws"];
+    assert_eq!(record["filename"], "frem-contrast-draws.ndjson");
+    assert_eq!(record["rows"], 3);
+    assert_eq!(record["failed_draws"], 1);
+    let text = std::fs::read_to_string(bundle.join("frem-contrast-draws.ndjson")).unwrap();
+    let lines: Vec<Value> = text
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(lines.len(), 4);
+    let header = &lines[0]["stream_header"];
+    assert_eq!(
+        header["schema_version"],
+        "mantra.frem-contrast-draws/v1alpha1"
+    );
+    assert_eq!(header["model_hash"], report["model_hash"]);
+    assert_eq!(
+        header["quantities"].as_array().unwrap().len() as u64,
+        record["quantities"].as_u64().unwrap()
+    );
+    assert!(lines[2]["values"].is_null());
+    assert!(lines[2]["failure"]
+        .as_str()
+        .unwrap()
+        .contains("the objective had no value"));
+
+    // Without a bundle the draws go where --draws-output says, the same bytes.
+    let draws_path = dir.join("draws.ndjson");
+    let mut args = base.to_vec();
+    args.extend([
+        "--request",
+        s(&request_path),
+        "--uncertainty",
+        s(&uncertainty_path),
+        "--draws-output",
+        s(&draws_path),
+    ]);
+    let alone = json_of(&args);
+    assert_eq!(alone, report);
+    assert_eq!(std::fs::read_to_string(&draws_path).unwrap(), text);
+    std::fs::remove_dir_all(&dir).ok();
+}

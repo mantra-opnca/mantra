@@ -110,6 +110,7 @@ fn every_problem_of_a_request_is_named_and_refuses_the_check() {
     r.stratify = Some(Stratify {
         covariate: "WT".into(),
         breaks: Some(vec![70.0, 60.0]),
+        ..Default::default()
     });
     r.select = Some(RecordSelection {
         time: Some(TimeWindow {
@@ -368,6 +369,69 @@ fn strata_are_summarized_apart_in_their_order_of_appearance() {
     assert_eq!(s.strata[0].bins[0].observed[0].value, Some(1.5));
     assert_eq!(s.strata[1].bins[0].observed[0].value, Some(15.0));
     assert_eq!(s.strata[1].points.len(), 2);
+}
+
+#[test]
+fn declared_strata_come_in_their_declared_order_with_the_missing_stratum_last() {
+    use mantra_predictive_check::vpc::{order_strata, MissingStratum};
+    let by_breaks = Stratify {
+        covariate: "WT".into(),
+        breaks: Some(vec![60.0, 80.0]),
+        missing: MissingStratum::Stratum,
+        ..Default::default()
+    };
+    let met = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    assert_eq!(
+        order_strata(
+            Some(&by_breaks),
+            met(&["WT >= 80", "WT missing", "WT < 60", "WT in [60, 80)"])
+        ),
+        ["WT < 60", "WT in [60, 80)", "WT >= 80", "WT missing"]
+    );
+    let by_levels = Stratify {
+        covariate: "SEX".into(),
+        levels: Some(vec!["F".into(), "M".into()]),
+        ..Default::default()
+    };
+    assert_eq!(
+        order_strata(Some(&by_levels), met(&["SEX = M", "SEX = F"])),
+        ["SEX = F", "SEX = M"]
+    );
+    // Undeclared levels keep the order they were met in; no declaration, no reordering.
+    let undeclared = Stratify {
+        covariate: "SEX".into(),
+        ..Default::default()
+    };
+    assert_eq!(
+        order_strata(Some(&undeclared), met(&["SEX = M", "SEX = F"])),
+        ["SEX = M", "SEX = F"]
+    );
+    assert_eq!(order_strata(None, met(&["b", "a"])), ["b", "a"]);
+    // And the summary itself reports them so.
+    let mut case = Case::new(&[1.0, 1.0, 1.0, 1.0], &[1.0, 2.0, 10.0, 20.0], 2);
+    for (i, name) in ["SEX = M", "SEX = M", "SEX = F", "SEX = F"]
+        .iter()
+        .enumerate()
+    {
+        case.strata.insert(case.records[i].key(), (*name).into());
+    }
+    let mut r = request(Binning::DistinctX { maximum: 5 });
+    r.stratify = Some(by_levels.clone());
+    let s = case.run(&r).unwrap();
+    let names: Vec<&str> = s.strata.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["SEX = F", "SEX = M"]);
+    let both = Stratify {
+        breaks: Some(vec![1.0]),
+        levels: Some(vec!["F".into(), "F".into()]),
+        ..by_levels
+    };
+    assert_eq!(
+        both.problems(),
+        [
+            "stratify: breaks (a numeric covariate) or levels (a categorical one), not both",
+            "stratify.levels: each level once"
+        ]
+    );
 }
 
 // --- The variability correction ----------------------------------------------------------------

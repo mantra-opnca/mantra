@@ -40,6 +40,13 @@
         },
         "command": {
           "$ref": "#/$defs/CheckCommand"
+        },
+        "name": {
+          "description": "The check's name among a plot's `checks` (issue #380): what a `summary_of` argument\nreads. A plot's single `check` has none.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -79,8 +86,36 @@
             "boolean",
             "null"
           ]
+        },
+        "summary_of": {
+          "description": "The summary one of the plot's named `checks` wrote, by its name (issue #380).",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
+      "type": "object"
+    },
+    "OmittedPlot": {
+      "additionalProperties": false,
+      "description": "A plot a plotset names and does not draw, and why.",
+      "properties": {
+        "builder": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "builder",
+        "reason"
+      ],
       "type": "object"
     },
     "PlotArgument": {
@@ -117,6 +152,13 @@
               "type": "null"
             }
           ]
+        },
+        "checks": {
+          "description": "Several checks run before the plot is drawn, each named (issue #380): the same check of\ntwo models, drawn side by side. A plot has a `check` or `checks`, not both.",
+          "items": {
+            "$ref": "#/$defs/CheckStep"
+          },
+          "type": "array"
         },
         "formats": {
           "items": {
@@ -352,6 +394,13 @@
     "name": {
       "description": "Figures of a plot supersede the earlier figures of the plot of that name in a plotset of\nthis name.",
       "type": "string"
+    },
+    "omitted": {
+      "description": "The plots a starter could not write from the inputs it was given, each with the reason\n(issue #380): reported by validation and rendering, never drawn.",
+      "items": {
+        "$ref": "#/$defs/OmittedPlot"
+      },
+      "type": "array"
     },
     "plots": {
       "items": {

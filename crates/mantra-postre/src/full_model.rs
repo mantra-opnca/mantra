@@ -123,6 +123,9 @@ pub struct Contrast {
     /// The covariate value, where it is a number.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<f64>,
+    /// The level the contrast is taken at, for a categorical covariate (issue #380).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<String>,
     /// The effect on the parameter's chart.
     pub shift: Interval,
     /// `exp(shift)` with its interval's ends, on a log chart.
@@ -137,6 +140,18 @@ pub struct Contrast {
 #[serde(deny_unknown_fields)]
 pub struct GroupEffect {
     pub group: String,
+    /// What the group's contrasts are contrasts of and against (issue #380): the parameter,
+    /// its chart (`log`: a shift is a log ratio), the covariate, its declared unit, and the
+    /// reference value or level every contrast is taken against.
+    pub individual_parameter: String,
+    pub chart: String,
+    pub covariate: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_level: Option<String>,
     pub df: usize,
     /// `b_g' C_gg^-1 b_g` and its chi-square tail on `df`.
     pub wald: f64,
@@ -227,17 +242,36 @@ pub fn full_model(
         let log_chart = prepared.axes[group.axis].chart == "log";
         let form = group.richest();
         // The covariate values the contrasts are taken at, with the term's functions there.
-        let mut points: Vec<(String, Option<f64>, Vec<f64>)> = Vec::new();
+        // A contrast point: where it is, its value or level, and the dictionary row there.
+        type Point = (String, Option<f64>, Option<String>, Vec<f64>);
+        let mut points: Vec<Point> = Vec::new();
+        let facts = CovariateFacts::of(population, &group.covariate);
+        let unit = match facts.as_ref().map(|facts| &facts.value) {
+            Some(mantra_data::DeclaredValueType::Numeric { unit, .. }) => Some(unit.clone()),
+            _ => None,
+        };
+        let (reference, reference_level) = match form.covariate_term()? {
+            CovariateTerm::Linear { reference, .. }
+            | CovariateTerm::FractionalPolynomial { reference, .. }
+            | CovariateTerm::RestrictedCubicSpline { reference, .. } => (Some(*reference), None),
+            CovariateTerm::TreatmentContrasts {
+                reference_level, ..
+            } => (None, Some(reference_level.clone())),
+        };
         match form.covariate_term()? {
-            CovariateTerm::TreatmentContrasts { .. } => {
-                for (k, id) in form.coefficients.iter().enumerate() {
+            CovariateTerm::TreatmentContrasts {
+                levels,
+                reference_level,
+            } => {
+                let others = levels.iter().filter(|level| *level != reference_level);
+                for (k, (id, level)) in form.coefficients.iter().zip(others).enumerate() {
                     let mut f = vec![0.0; block.len()];
                     f[k] = 1.0;
-                    points.push((id.clone(), None, f));
+                    points.push((id.clone(), None, Some(level.clone()), f));
                 }
             }
             term => {
-                let facts = CovariateFacts::of(population, &group.covariate).ok_or_else(|| {
+                let facts = facts.as_ref().ok_or_else(|| {
                     MantraError::Validation(format!("no covariate `{}`", group.covariate))
                 })?;
                 let observed: Vec<f64> = subjects
@@ -255,7 +289,7 @@ pub fn full_model(
                     );
                     let Some(value) = value else { continue };
                     if let Some(f) = term_functions(term, &TermValue::Numeric(value)) {
-                        points.push((format!("q{q}"), Some(value), f));
+                        points.push((format!("q{q}"), Some(value), None, f));
                     }
                 }
             }
@@ -263,7 +297,7 @@ pub fn full_model(
         let mut any_relevant = false;
         let contrasts = points
             .into_iter()
-            .map(|(at, value, f)| {
+            .map(|(at, value, level, f)| {
                 let shift: f64 = f.iter().zip(&b).map(|(a, c)| a * c).sum();
                 let variance: f64 = (0..f.len())
                     .map(|i| (0..f.len()).map(|j| f[i] * sub[i][j] * f[j]).sum::<f64>())
@@ -289,6 +323,7 @@ pub fn full_model(
                 Contrast {
                     at,
                     value,
+                    level,
                     shift,
                     ratio,
                     relevance,
@@ -300,6 +335,12 @@ pub fn full_model(
         }
         groups.push(GroupEffect {
             group: group.id.clone(),
+            individual_parameter: group.individual_parameter.clone(),
+            chart: prepared.axes[group.axis].chart.clone(),
+            covariate: group.covariate.clone(),
+            unit,
+            reference,
+            reference_level,
             df: block.len(),
             wald,
             p_value: mantra_model::chi_square::sf(wald.max(0.0), block.len()),

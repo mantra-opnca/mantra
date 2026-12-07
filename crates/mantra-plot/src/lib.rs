@@ -8,6 +8,9 @@
 
 pub mod comparison;
 pub mod contour;
+pub mod covariate_correlation;
+pub mod covariate_effects;
+pub mod covariate_search;
 pub mod diagnostics;
 pub mod distribution;
 pub mod fit;

@@ -85,6 +85,9 @@ pub struct PlotsetCheck {
     pub problems: Vec<String>,
     /// Each plot's command lines, inputs as placeholders.
     pub plots: Vec<PlotLines>,
+    /// The plots the plotset names and does not draw, each with its reason (issue #380).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub omitted: Vec<figures::OmittedPlot>,
 }
 
 #[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
@@ -92,6 +95,9 @@ pub struct PlotLines {
     pub plot: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub check: Option<Vec<String>>,
+    /// The plot's named checks' command lines, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<Vec<String>>,
     pub builder: Vec<String>,
 }
 
@@ -120,6 +126,7 @@ pub fn check_plotset(plotset: &Plotset) -> PlotsetCheck {
         let mut lines = PlotLines {
             plot: plot.name.clone(),
             check: None,
+            checks: Vec::new(),
             builder: Vec::new(),
         };
         let all = plot
@@ -145,18 +152,25 @@ pub fn check_plotset(plotset: &Plotset) -> PlotsetCheck {
                 vec!["--output".to_string(), name.to_string()]
             }
         };
-        if let Some(check) = &plot.check {
+        for check in plot.all_checks() {
+            let at = match &check.name {
+                Some(name) => format!("{at}.checks.{name}"),
+                None => format!("{at}.check"),
+            };
             let mut argv = vec![check.command.word().to_string()];
             argv.extend(dummy(&check.arguments));
             argv.extend(output("summary.json"));
             let mut full = vec!["mantra".to_string()];
             full.extend(argv.iter().cloned());
             if let Err(error) = Cli::try_parse_from(&full) {
-                problems.push(format!("{at}.check: {}", parse_problem(error)));
+                problems.push(format!("{at}: {}", parse_problem(error)));
             }
             let mut shown = vec![check.command.word().to_string()];
             shown.extend(placeholders(&check.arguments));
-            lines.check = Some(shown);
+            match &check.name {
+                Some(_) => lines.checks.push(shown),
+                None => lines.check = Some(shown),
+            }
         }
         if NOT_BUILDERS.contains(&plot.builder.as_str()) {
             problems.push(format!(
@@ -191,6 +205,7 @@ pub fn check_plotset(plotset: &Plotset) -> PlotsetCheck {
         valid: problems.is_empty(),
         problems,
         plots,
+        omitted: plotset.omitted.clone(),
     }
 }
 
@@ -392,6 +407,9 @@ pub struct PlotsetRendering {
     pub written: u64,
     pub unchanged: u64,
     pub failed: u64,
+    /// The plots the plotset names and does not draw, each with its reason (issue #380).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub omitted: Vec<figures::OmittedPlot>,
 }
 
 /// A directory under the project's cache that is removed when dropped.
@@ -455,6 +473,16 @@ impl Materialized<'_> {
             );
         }
         out = out.replace(&dir.join("summary.json").display().to_string(), "<summary>");
+        if let Some(entry) = plotset.plots.iter().find(|p| p.name == plot) {
+            for name in entry.checks.iter().filter_map(|c| c.name.as_ref()) {
+                out = out.replace(
+                    &dir.join(format!("summary.{name}.json"))
+                        .display()
+                        .to_string(),
+                    &format!("<summary:{name}>"),
+                );
+            }
+        }
         for (run, (dir, manifest)) in &self.runs {
             for (path, shown) in [
                 (dir.join(&manifest.model.path), format!("<{run}/model>")),
@@ -472,6 +500,8 @@ struct PlotInputs<'a> {
     sources: &'a BTreeMap<String, ResolvedSource>,
     documents: &'a BTreeMap<String, PathBuf>,
     summary: Option<&'a Path>,
+    /// The named checks' summaries.
+    summaries: &'a BTreeMap<String, PathBuf>,
 }
 
 fn command_line(
@@ -497,6 +527,15 @@ fn command_line(
                 document: Some(document),
                 ..
             }) => inputs.documents[document].display().to_string(),
+            PlotArgument::Input(InputArgument {
+                summary_of: Some(name),
+                ..
+            }) => inputs
+                .summaries
+                .get(name)
+                .ok_or_else(|| anyhow!("the check `{name}` wrote no summary before it was read"))?
+                .display()
+                .to_string(),
             PlotArgument::Input(_) => inputs
                 .summary
                 .ok_or_else(|| anyhow!("a summary is read before a check wrote one"))?
@@ -594,8 +633,8 @@ fn render_plot(
         reason: None,
     };
     let all_arguments: Vec<PlotArgument> = plot
-        .check
-        .iter()
+        .all_checks()
+        .into_iter()
         .flat_map(|c| c.arguments.iter())
         .chain(plot.arguments.iter())
         .cloned()
@@ -622,33 +661,57 @@ fn render_plot(
     }
     let summary_path = dir.join("summary.json");
     let mut check_record = None;
-    if let Some(CheckStep { command, arguments }) = &plot.check {
+    let mut check_records = Vec::new();
+    let mut summaries = BTreeMap::new();
+    let no_summaries = BTreeMap::new();
+    for CheckStep {
+        name,
+        command,
+        arguments,
+    } in plot.all_checks()
+    {
+        let path = match name {
+            Some(name) => dir.join(format!("summary.{name}.json")),
+            None => summary_path.clone(),
+        };
         let inputs = PlotInputs {
             sources: &sources,
             documents: &documents,
             summary: None,
+            summaries: &no_summaries,
         };
         let mut argv = vec![command.word().to_string()];
         argv.extend(command_line(arguments, &inputs, runs)?);
-        argv.extend(["--output".to_string(), summary_path.display().to_string()]);
-        let warnings = run_nested(frontend, &argv)
-            .with_context(|| format!("the check `mantra {}`", command.word()))?;
+        argv.extend(["--output".to_string(), path.display().to_string()]);
+        let warnings = run_nested(frontend, &argv).with_context(|| match name {
+            Some(name) => format!("the check `{name}` (`mantra {}`)", command.word()),
+            None => format!("the check `mantra {}`", command.word()),
+        })?;
         rendering.warnings.extend(warnings);
-        let bytes = fs::read(&summary_path).context("read the check's summary")?;
+        let bytes = fs::read(&path).context("read the check's summary")?;
         let summary = store.publish_object(&bytes).map_err(anyhow::Error::msg)?;
         let mut shown = vec![command.word().to_string()];
         shown.extend(placeholders(arguments));
-        check_record = Some(FigureCheck {
+        let record = FigureCheck {
+            name: name.clone(),
             command: command.word().to_string(),
             arguments: shown,
             summary,
-        });
+        };
+        match name {
+            Some(name) => {
+                summaries.insert(name.clone(), path);
+                check_records.push(record);
+            }
+            None => check_record = Some(record),
+        }
     }
     let spec_path = dir.join("spec.json");
     let inputs = PlotInputs {
         sources: &sources,
         documents: &documents,
         summary: plot.check.as_ref().map(|_| summary_path.as_path()),
+        summaries: &summaries,
     };
     let mut argv = vec!["plot".to_string(), plot.builder.clone()];
     argv.extend(command_line(&plot.arguments, &inputs, runs)?);
@@ -697,6 +760,7 @@ fn render_plot(
         sources: resolved_sources,
         arguments: placeholders(&plot.arguments),
         check: check_record,
+        checks: check_records,
         documents: document_digests,
         spec: spec_digest,
         figure_digest: spec.digest(),
@@ -734,6 +798,12 @@ fn render_plot(
             && current.aliases == figure.aliases
             && current.check.as_ref().map(|c| &c.summary)
                 == figure.check.as_ref().map(|c| &c.summary)
+            && current
+                .checks
+                .iter()
+                .map(|c| &c.summary)
+                .collect::<Vec<_>>()
+                == figure.checks.iter().map(|c| &c.summary).collect::<Vec<_>>()
             && current
                 .exports
                 .iter()
@@ -825,7 +895,14 @@ pub fn render_plotset(
         written: 0,
         unchanged: 0,
         failed: 0,
+        omitted: plotset.omitted.clone(),
     };
+    for omitted in &plotset.omitted {
+        frontend.warning(&format!(
+            "plot `{}` ({}) is not drawn: {}",
+            omitted.name, omitted.builder, omitted.reason
+        ));
+    }
     for plot in &plotset.plots {
         if !options.plots.is_empty() && !options.plots.contains(&plot.name) {
             continue;
@@ -1218,186 +1295,720 @@ pub fn export(
     Ok(export)
 }
 
-// ---- the starter plotset -----------------------------------------------------------------------
+// ---- the starter plotsets ----------------------------------------------------------------------
+
+/// What a starter plotset is of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum StarterKind {
+    /// The diagnostic figures of a fit.
+    FitDiagnostics,
+    /// The figures of a FREM analysis: effects as a forest, a ridgeline and the two combined,
+    /// effect profiles, remaining variability, the joint and the observed correlations, and a
+    /// stratified VPC.
+    CovariateFrem,
+    /// The figures of a covariate search or screen: its path and candidate evidence, the
+    /// selected model's effects, the observed correlations, the base and selected models'
+    /// estimates and their matched, stratified VPC.
+    CovariateSearch,
+}
+
+/// The runs and documents a starter plotset is written from, each a project attempt, run or ref
+/// name.
+#[derive(Debug, Clone, Default)]
+pub struct StarterInputs {
+    /// The fit: the one diagnosed, the response model checked beside a FREM analysis, or a
+    /// search's base model.
+    pub fit: Option<String>,
+    /// A simulation of `fit` on its events.
+    pub simulation: Option<String>,
+    pub vpc_request: Option<serde_json::Value>,
+    /// `covariate-frem`: the `mantra frem report --bundle` run.
+    pub frem_report: Option<String>,
+    /// `covariate-search`: the search, stepwise or screen run.
+    pub search: Option<String>,
+    /// `covariate-search`: the fit of the selected model, and its simulation.
+    pub refit: Option<String>,
+    pub refit_simulation: Option<String>,
+    /// `covariate-search`: a `mantra postre full-model --bundle` run.
+    pub full_model: Option<String>,
+}
+
+/// A starter under construction: its sources, documents, plots and what it could not write.
+struct Starter<'a> {
+    store: &'a Store,
+    sources: BTreeMap<String, figures::SourceRule>,
+    runs: BTreeMap<String, mantra_api::project::RunRecord>,
+    documents: BTreeMap<String, serde_json::Value>,
+    plots: Vec<PlotEntry>,
+    omitted: Vec<figures::OmittedPlot>,
+}
+
+fn text(t: &str) -> PlotArgument {
+    PlotArgument::Text(t.to_string())
+}
+
+fn input(source: &str, part: Option<SourcePart>) -> PlotArgument {
+    PlotArgument::Input(InputArgument {
+        source: Some(source.into()),
+        part,
+        ..Default::default()
+    })
+}
+
+fn entry(name: &str, builder: &str, arguments: Vec<PlotArgument>) -> PlotEntry {
+    PlotEntry {
+        name: name.into(),
+        builder: builder.into(),
+        check: None,
+        checks: Vec::new(),
+        arguments,
+        theme_patches: Vec::new(),
+        size: None,
+        formats: None,
+    }
+}
+
+/// The size a starter gives a plot whose panels or rows need more than the plotset's default.
+fn starter_size(name: &str) -> Option<figures::PlotSize> {
+    let (width, height) = match name {
+        "effects-forest" | "effects-ridgeline" => (900.0, 640.0),
+        "effects-combined" | "estimates" => (1200.0, 900.0),
+        "search-path" | "search-candidates" => (900.0, 560.0),
+        "vpc-stratified" | "vpc-matched" => (1000.0, 760.0),
+        name if name.starts_with("effect-profile-") => (900.0, 480.0),
+        _ => return None,
+    };
+    Some(figures::PlotSize {
+        width,
+        height,
+        ..figures::PlotSize::default()
+    })
+}
+
+impl<'a> Starter<'a> {
+    fn new(store: &'a Store) -> Self {
+        Self {
+            store,
+            sources: BTreeMap::new(),
+            runs: BTreeMap::new(),
+            documents: BTreeMap::new(),
+            plots: Vec::new(),
+            omitted: Vec::new(),
+        }
+    }
+
+    /// Declares `name` as the run `reference` resolves to; a source no plot comes to read is
+    /// dropped at the end.
+    fn source(&mut self, name: &str, reference: &str) -> Result<&mantra_api::project::RunRecord> {
+        let id = self.store.resolve(reference).map_err(anyhow::Error::msg)?;
+        let rule = if id.starts_with("run-") {
+            figures::SourceRule::Run { run: id }
+        } else {
+            figures::SourceRule::Attempt { attempt: id }
+        };
+        let resolved =
+            figures::resolve_source(self.store, name, &rule).map_err(anyhow::Error::msg)?;
+        let run = self
+            .store
+            .run(&resolved.run_id)
+            .map_err(anyhow::Error::msg)?;
+        self.sources.insert(name.to_string(), rule);
+        self.runs.insert(name.to_string(), run);
+        Ok(&self.runs[name])
+    }
+
+    fn has(&self, source: &str, kind: &str) -> bool {
+        self.runs
+            .get(source)
+            .is_some_and(|run| run.artifacts.iter().any(|a| a.kind == kind))
+    }
+
+    /// The first artifact of one of `kinds` in `source`, parsed.
+    fn artifact(&self, source: &str, kinds: &[&str]) -> Option<serde_json::Value> {
+        let run = self.runs.get(source)?;
+        let artifact = run
+            .artifacts
+            .iter()
+            .find(|a| kinds.contains(&a.kind.as_str()))?;
+        let bytes = self.store.read_object(&artifact.digest).ok()?;
+        serde_json::from_slice(&bytes).ok()
+    }
+
+    fn plot(&mut self, name: &str, builder: &str, arguments: Vec<PlotArgument>) {
+        let mut plot = entry(name, builder, arguments);
+        plot.size = starter_size(name);
+        self.plots.push(plot);
+    }
+
+    /// Writes the plot where `reason` is none; records it as omitted, with the reason, otherwise.
+    fn plot_unless(
+        &mut self,
+        reason: Option<String>,
+        name: &str,
+        builder: &str,
+        arguments: Vec<PlotArgument>,
+    ) {
+        match reason {
+            None => self.plot(name, builder, arguments),
+            Some(reason) => self.omitted.push(figures::OmittedPlot {
+                name: name.into(),
+                builder: builder.into(),
+                reason,
+            }),
+        }
+    }
+
+    /// The `mantra vpc` check of `fit` against `simulation` under the plotset's request.
+    fn vpc_check(name: Option<&str>, fit: &str, simulation: &str) -> CheckStep {
+        CheckStep {
+            name: name.map(str::to_string),
+            command: figures::CheckCommand::Vpc,
+            arguments: vec![
+                input(fit, Some(SourcePart::Model)),
+                input(fit, Some(SourcePart::Events)),
+                text("--fit"),
+                input(fit, None),
+                text("--simulation"),
+                input(simulation, None),
+                text("--request"),
+                PlotArgument::Input(InputArgument {
+                    document: Some("vpc_request".into()),
+                    ..Default::default()
+                }),
+            ],
+        }
+    }
+
+    /// A simulation source, held to be a `simulate` run.
+    fn simulation(&mut self, name: &str, reference: &str) -> Result<()> {
+        let command = self.source(name, reference)?.command.clone();
+        if command != "simulate" {
+            bail!("{reference} is a `{command}` run, not a simulation");
+        }
+        Ok(())
+    }
+
+    fn finish(mut self, name: &str, description: String) -> Result<Plotset> {
+        use mantra_api::project::figures::{PlotSize, PlotsetTheme};
+        if self.plots.is_empty() {
+            bail!(
+                "the starter has no plot it can write: {}",
+                self.omitted
+                    .iter()
+                    .map(|o| format!("{} ({})", o.name, o.reason))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            );
+        }
+        // A plotset declares only what a plot reads.
+        let read = |arguments: &[PlotArgument], what: fn(&InputArgument) -> Option<&String>| {
+            arguments
+                .iter()
+                .filter_map(|a| match a {
+                    PlotArgument::Input(i) => what(i).cloned(),
+                    PlotArgument::Text(_) => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut sources_read = Vec::new();
+        let mut documents_read = Vec::new();
+        for plot in &self.plots {
+            for arguments in plot
+                .all_checks()
+                .into_iter()
+                .map(|c| &c.arguments)
+                .chain([&plot.arguments])
+            {
+                sources_read.extend(read(arguments, |i| i.source.as_ref()));
+                documents_read.extend(read(arguments, |i| i.document.as_ref()));
+            }
+        }
+        self.sources.retain(|name, _| sources_read.contains(name));
+        self.documents
+            .retain(|name, _| documents_read.contains(name));
+        let plotset = Plotset {
+            schema_version: mantra_api::project::PLOTSET_SCHEMA.into(),
+            plotset_id: String::new(),
+            name: name.to_string(),
+            description: Some(description),
+            theme: PlotsetTheme::default(),
+            size: PlotSize::default(),
+            formats: vec![RenderFormat::Svg, RenderFormat::Png],
+            sources: self.sources,
+            documents: self.documents,
+            plots: self.plots,
+            omitted: self.omitted,
+            aliases: BTreeMap::new(),
+            destination: None,
+            supersedes: None,
+            recorded_at: String::new(),
+            agent: None,
+        };
+        let checked = check_plotset(&plotset);
+        if !checked.valid {
+            bail!(
+                "the starter plotset is invalid: {}",
+                checked.problems.join("; ")
+            );
+        }
+        Ok(plotset)
+    }
+}
+
+fn needed<'i>(value: &'i Option<String>, kind: &str, flag: &str) -> Result<&'i str> {
+    value
+        .as_deref()
+        .ok_or_else(|| anyhow!("a `{kind}` starter needs {flag}"))
+}
+
+fn unused(inputs: &[(&Option<String>, &str)], kind: &str) -> Result<()> {
+    for (value, flag) in inputs {
+        if value.is_some() {
+            bail!("{flag} is not read by a `{kind}` starter");
+        }
+    }
+    Ok(())
+}
+
+/// The stratifying covariate of a VPC request, where it declares one.
+fn stratified_by(request: &serde_json::Value) -> Option<&str> {
+    request.get("stratify")?.get("covariate")?.as_str()
+}
+
+/// A starter plotset (`mantra project starter-plotset --kind`). Each figure the inputs cannot
+/// supply is recorded in the plotset's `omitted` with the reason, never silently left out.
+pub fn starter_plotset(
+    store: &Store,
+    name: &str,
+    kind: StarterKind,
+    inputs: StarterInputs,
+) -> Result<Plotset> {
+    match kind {
+        StarterKind::FitDiagnostics => fit_diagnostics_starter(store, name, inputs),
+        StarterKind::CovariateFrem => covariate_frem_starter(store, name, inputs),
+        StarterKind::CovariateSearch => covariate_search_starter(store, name, inputs),
+    }
+}
 
 /// A plotset of the diagnostic figures a fit's run holds the artifacts for, and a VPC where a
 /// simulation and a request are given: observations with predictions, residuals against time and
 /// the population prediction, their QQ plot, shrinkage, the fit trace, and from an uncertainty
 /// report the forest, correlations and metric spectrum.
-pub fn starter_plotset(
-    store: &Store,
-    name: &str,
-    fit: &str,
-    simulation: Option<&str>,
-    vpc_request: Option<serde_json::Value>,
-) -> Result<Plotset> {
-    use mantra_api::project::figures::{PlotSize, PlotsetTheme, SourceRule};
-    let fit_id = store.resolve(fit).map_err(anyhow::Error::msg)?;
-    let fit_rule = if fit_id.starts_with("run-") {
-        SourceRule::Run {
-            run: fit_id.clone(),
-        }
-    } else {
-        SourceRule::Attempt {
-            attempt: fit_id.clone(),
-        }
-    };
-    let resolved = figures::resolve_source(store, "fit", &fit_rule).map_err(anyhow::Error::msg)?;
-    let run = store.run(&resolved.run_id).map_err(anyhow::Error::msg)?;
-    if run.command != "fit" {
-        bail!(
-            "{fit} is a `{}` run; a starter plotset is built on a fit",
-            run.command
-        );
+fn fit_diagnostics_starter(store: &Store, name: &str, inputs: StarterInputs) -> Result<Plotset> {
+    const KIND: &str = "fit-diagnostics";
+    unused(
+        &[
+            (&inputs.frem_report, "--frem-report"),
+            (&inputs.search, "--search"),
+            (&inputs.refit, "--refit"),
+            (&inputs.refit_simulation, "--refit-simulation"),
+            (&inputs.full_model, "--full-model"),
+        ],
+        KIND,
+    )?;
+    let fit = needed(&inputs.fit, KIND, "--fit")?;
+    let mut starter = Starter::new(store);
+    let command = starter.source("fit", fit)?.command.clone();
+    if command != "fit" {
+        bail!("{fit} is a `{command}` run; a starter plotset is built on a fit");
     }
-    let has = |kind: &str| run.artifacts.iter().any(|a| a.kind == kind);
-    let source = || {
-        PlotArgument::Input(InputArgument {
-            source: Some("fit".into()),
-            part: None,
-            document: None,
-            summary: None,
-        })
-    };
-    let text = |t: &str| PlotArgument::Text(t.to_string());
-    let entry = |name: &str, builder: &str, arguments: Vec<PlotArgument>| PlotEntry {
-        name: name.into(),
-        builder: builder.into(),
-        check: None,
-        arguments,
-        theme_patches: Vec::new(),
-        size: None,
-        formats: None,
-    };
-    let mut plots = Vec::new();
-    if has("population_diagnostics") {
-        plots.push(entry(
-            "observations",
-            "observations",
-            vec![source(), text("--diagnostics"), source()],
-        ));
-        plots.push(entry(
-            "cwres-time",
-            "residuals",
-            vec![source(), text("--kind"), text("cwres")],
-        ));
-        plots.push(entry(
-            "cwres-pred",
-            "residuals",
-            vec![
-                source(),
-                text("--kind"),
-                text("cwres"),
-                text("--against"),
-                text("prediction"),
-            ],
-        ));
-        plots.push(entry(
-            "cwres-qq",
-            "residual-qq",
-            vec![source(), text("--kind"), text("cwres")],
-        ));
-        plots.push(entry("shrinkage", "shrinkage", vec![source()]));
-    }
-    plots.push(entry("trace", "trace", vec![source()]));
-    if has("parameter_uncertainty_report") {
-        plots.push(entry("forest", "forest", vec![source()]));
-        plots.push(entry("correlation", "correlation", vec![source()]));
-        plots.push(entry("spectrum", "spectrum", vec![source()]));
-    }
-    let mut sources = BTreeMap::new();
-    sources.insert("fit".to_string(), fit_rule);
-    let mut documents = BTreeMap::new();
-    match (simulation, vpc_request) {
+    let source = || input("fit", None);
+    let diagnostics = (!starter.has("fit", "population_diagnostics"))
+        .then(|| "the fit's run holds no population diagnostics".to_string());
+    starter.plot_unless(
+        diagnostics.clone(),
+        "observations",
+        "observations",
+        vec![source(), text("--diagnostics"), source()],
+    );
+    starter.plot_unless(
+        diagnostics.clone(),
+        "cwres-time",
+        "residuals",
+        vec![source(), text("--kind"), text("cwres")],
+    );
+    starter.plot_unless(
+        diagnostics.clone(),
+        "cwres-pred",
+        "residuals",
+        vec![
+            source(),
+            text("--kind"),
+            text("cwres"),
+            text("--against"),
+            text("prediction"),
+        ],
+    );
+    starter.plot_unless(
+        diagnostics.clone(),
+        "cwres-qq",
+        "residual-qq",
+        vec![source(), text("--kind"), text("cwres")],
+    );
+    starter.plot_unless(diagnostics, "shrinkage", "shrinkage", vec![source()]);
+    starter.plot("trace", "trace", vec![source()]);
+    let uncertainty = (!starter.has("fit", "parameter_uncertainty_report"))
+        .then(|| "the fit's run holds no parameter uncertainty report".to_string());
+    starter.plot_unless(uncertainty.clone(), "forest", "forest", vec![source()]);
+    starter.plot_unless(
+        uncertainty.clone(),
+        "correlation",
+        "correlation",
+        vec![source()],
+    );
+    starter.plot_unless(uncertainty, "spectrum", "spectrum", vec![source()]);
+    let with_vpc = match (&inputs.simulation, inputs.vpc_request) {
         (Some(simulation), Some(request)) => {
-            let id = store.resolve(simulation).map_err(anyhow::Error::msg)?;
-            let rule = if id.starts_with("run-") {
-                SourceRule::Run { run: id }
-            } else {
-                SourceRule::Attempt { attempt: id }
-            };
-            let simulated =
-                figures::resolve_source(store, "simulation", &rule).map_err(anyhow::Error::msg)?;
-            if simulated.command != "simulate" {
-                bail!(
-                    "{simulation} is a `{}` run, not a simulation",
-                    simulated.command
-                );
-            }
-            sources.insert("simulation".into(), rule);
-            documents.insert("vpc_request".into(), request);
-            let input = |source: &str, part: Option<SourcePart>| {
-                PlotArgument::Input(InputArgument {
-                    source: Some(source.into()),
-                    part,
-                    document: None,
-                    summary: None,
-                })
-            };
-            plots.push(PlotEntry {
-                check: Some(CheckStep {
-                    command: figures::CheckCommand::Vpc,
-                    arguments: vec![
-                        input("fit", Some(SourcePart::Model)),
-                        input("fit", Some(SourcePart::Events)),
-                        text("--fit"),
-                        input("fit", None),
-                        text("--simulation"),
-                        input("simulation", None),
-                        text("--request"),
-                        PlotArgument::Input(InputArgument {
-                            source: None,
-                            part: None,
-                            document: Some("vpc_request".into()),
-                            summary: None,
-                        }),
-                    ],
-                }),
+            starter.simulation("simulation", simulation)?;
+            starter.documents.insert("vpc_request".into(), request);
+            starter.plots.push(PlotEntry {
+                check: Some(Starter::vpc_check(None, "fit", "simulation")),
                 ..entry(
                     "vpc",
                     "vpc",
                     vec![PlotArgument::Input(InputArgument {
-                        source: None,
-                        part: None,
-                        document: None,
                         summary: Some(true),
+                        ..Default::default()
                     })],
                 )
             });
+            true
         }
-        (None, None) => {}
+        (None, None) => {
+            starter.omitted.push(figures::OmittedPlot {
+                name: "vpc".into(),
+                builder: "vpc".into(),
+                reason: "no simulation and VPC request were given (--simulation, --vpc-request)"
+                    .into(),
+            });
+            false
+        }
         _ => bail!("a VPC needs both --simulation and --vpc-request"),
-    }
-    let plotset = Plotset {
-        schema_version: mantra_api::project::PLOTSET_SCHEMA.into(),
-        plotset_id: String::new(),
-        name: name.to_string(),
-        description: Some(format!(
-            "Diagnostic figures of {fit}{}",
-            if documents.is_empty() {
-                String::new()
-            } else {
-                " and its VPC".to_string()
-            }
-        )),
-        theme: PlotsetTheme::default(),
-        size: PlotSize::default(),
-        formats: vec![RenderFormat::Svg, RenderFormat::Png],
-        sources,
-        documents,
-        plots,
-        aliases: BTreeMap::new(),
-        destination: None,
-        supersedes: None,
-        recorded_at: String::new(),
-        agent: None,
     };
-    let checked = check_plotset(&plotset);
-    if !checked.valid {
-        bail!(
-            "the starter plotset is invalid: {}",
-            checked.problems.join("; ")
+    starter.finish(
+        name,
+        format!(
+            "Diagnostic figures of {fit}{}",
+            if with_vpc { " and its VPC" } else { "" }
+        ),
+    )
+}
+
+/// The observed covariates' correlations, read from the events of `source`'s run.
+fn observed_correlation(starter: &mut Starter<'_>, source: &str) {
+    starter.plot(
+        "covariate-correlation",
+        "covariate-correlation",
+        vec![
+            input(source, Some(SourcePart::Events)),
+            text("--view"),
+            text("covariates"),
+        ],
+    );
+}
+
+fn covariate_frem_starter(store: &Store, name: &str, inputs: StarterInputs) -> Result<Plotset> {
+    const KIND: &str = "covariate-frem";
+    unused(
+        &[
+            (&inputs.search, "--search"),
+            (&inputs.refit, "--refit"),
+            (&inputs.refit_simulation, "--refit-simulation"),
+            (&inputs.full_model, "--full-model"),
+        ],
+        KIND,
+    )?;
+    let frem = needed(&inputs.frem_report, KIND, "--frem-report")?;
+    let mut starter = Starter::new(store);
+    starter.source("frem", frem)?;
+    let Some(report) = starter.artifact("frem", &[crate::frem_cli::FREM_REPORT_KIND]) else {
+        bail!("{frem} holds no FREM report: record the bundle `mantra frem report --bundle` wrote");
+    };
+    let effects = |view: &str| vec![input("frem", None), text("--view"), text(view)];
+    starter.plot("effects-forest", "covariate-effects", effects("forest"));
+    let draws = (!starter.has("frem", crate::frem_cli::FREM_CONTRAST_DRAWS_KIND)).then(|| {
+        "insufficient inputs: the FREM report retained no contrast draws (set `retain_draws: true` in its request, with an uncertainty report that has draws)".to_string()
+    });
+    starter.plot_unless(
+        draws.clone(),
+        "effects-ridgeline",
+        "covariate-effects",
+        effects("ridgeline"),
+    );
+    starter.plot_unless(
+        draws,
+        "effects-combined",
+        "covariate-effects",
+        effects("combined"),
+    );
+    // A profile per continuous covariate the report took at three values or more.
+    let covariates: Vec<String> = report["covariates"]
+        .as_array()
+        .map(|list| {
+            list.iter()
+                .filter_map(|c| c["covariate"].as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    for covariate in &covariates {
+        let values = report["subsets"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|s| s["kind"] == "marginal" && s["subset"][0] == covariate.as_str())
+            .filter_map(|s| s["effects"][0]["contrasts"].as_array())
+            .map(|contrasts| {
+                contrasts
+                    .iter()
+                    .filter(|c| c["covariate"] == covariate.as_str())
+                    .count()
+            })
+            .max()
+            .unwrap_or(0);
+        starter.plot_unless(
+            (values < 3).then(|| {
+                format!(
+                    "insufficient inputs: the report takes {covariate} at {values} values, and a profile needs three (the request's `contrasts`)"
+                )
+            }),
+            &format!("effect-profile-{covariate}"),
+            "covariate-effects",
+            vec![
+                input("frem", None),
+                text("--view"),
+                text("profile"),
+                text("--covariate"),
+                text(covariate),
+            ],
         );
     }
-    Ok(plotset)
+    starter.plot("variability", "frem-variability", vec![input("frem", None)]);
+    starter.plot_unless(
+        report.get("joint").is_none().then(|| {
+            "insufficient inputs: the FREM report holds no joint covariance (set `joint_covariance: true` in its request)".to_string()
+        }),
+        "joint-correlation",
+        "covariate-correlation",
+        vec![input("frem", None), text("--view"), text("joint")],
+    );
+    observed_correlation(&mut starter, "frem");
+    let vpc = match (&inputs.fit, &inputs.simulation, inputs.vpc_request) {
+        (Some(fit), Some(simulation), Some(request)) => {
+            let command = starter.source("fit", fit)?.command.clone();
+            if command != "fit" {
+                bail!("{fit} is a `{command}` run, not a fit");
+            }
+            starter.simulation("simulation", simulation)?;
+            // `mantra vpc` reads a simulation of a response model; a FREM model is not one.
+            let frem_model = starter.runs.get("fit").is_some_and(|run| {
+                store
+                    .read_object(&run.model.digest)
+                    .ok()
+                    .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+                    .is_some_and(|model| {
+                        model["scientific_model"]
+                            .get("frem")
+                            .is_some_and(|frem| !frem.is_null())
+                    })
+            });
+            let reason = if frem_model {
+                Some(format!(
+                    "insufficient inputs: {fit} is a fit of a FREM model, which `mantra simulate --fit` and `mantra vpc` do not read; give the fit of a response model (--fit)"
+                ))
+            } else {
+                stratified_by(&request).is_none().then(|| {
+                    "insufficient inputs: the VPC request declares no `stratify`, and this panel is the check across covariate groups".to_string()
+                })
+            };
+            starter.documents.insert("vpc_request".into(), request);
+            match reason {
+                None => {
+                    starter.plots.push(PlotEntry {
+                        check: Some(Starter::vpc_check(None, "fit", "simulation")),
+                        size: starter_size("vpc-stratified"),
+                        ..entry(
+                            "vpc-stratified",
+                            "vpc",
+                            vec![PlotArgument::Input(InputArgument {
+                                summary: Some(true),
+                                ..Default::default()
+                            })],
+                        )
+                    });
+                    None
+                }
+                some => some,
+            }
+        }
+        (None, None, None) => Some(
+            "insufficient inputs: no fit, simulation and VPC request were given (--fit, --simulation, --vpc-request)".to_string(),
+        ),
+        _ => bail!("a stratified VPC needs --fit, --simulation and --vpc-request together"),
+    };
+    if let Some(reason) = vpc {
+        starter.omitted.push(figures::OmittedPlot {
+            name: "vpc-stratified".into(),
+            builder: "vpc".into(),
+            reason,
+        });
+    }
+    starter.finish(
+        name,
+        format!("Covariate figures of the FREM analysis {frem}"),
+    )
+}
+
+fn covariate_search_starter(store: &Store, name: &str, inputs: StarterInputs) -> Result<Plotset> {
+    const KIND: &str = "covariate-search";
+    unused(&[(&inputs.frem_report, "--frem-report")], KIND)?;
+    let search = needed(&inputs.search, KIND, "--search")?;
+    let mut starter = Starter::new(store);
+    starter.source("search", search)?;
+    const PATHS: &[&str] = &[
+        "covariate_search_report",
+        "postre_stepwise_report",
+        "covariate_screening_report",
+    ];
+    const CURVES: &[&str] = &["postre_lasso_report", "postre_projpred_report"];
+    let tests = PATHS.iter().any(|k| starter.has("search", k));
+    if !tests && !CURVES.iter().any(|k| starter.has("search", k)) {
+        bail!(
+            "{search} holds no covariate search report: record the bundle `mantra search-covariates`, `mantra screen-covariates` or `mantra postre stepwise|search|lasso|projpred` wrote with --bundle"
+        );
+    }
+    let view = |view: &str| vec![input("search", None), text("--view"), text(view)];
+    starter.plot("search-path", "covariate-search", view("path"));
+    starter.plot_unless(
+        (!tests).then(|| {
+            "insufficient inputs: a penalty or projection path has no candidate tests".to_string()
+        }),
+        "search-candidates",
+        "covariate-search",
+        view("candidates"),
+    );
+    match &inputs.full_model {
+        Some(full) => {
+            starter.source("full_model", full)?;
+            let reason = (!starter.has("full_model", "postre_full_model_report")).then(|| {
+                format!("insufficient inputs: {full} holds no PostRe full-model report")
+            });
+            starter.plot_unless(
+                reason,
+                "effects-forest",
+                "covariate-effects",
+                vec![input("full_model", None), text("--view"), text("forest")],
+            );
+        }
+        None => starter.omitted.push(figures::OmittedPlot {
+            name: "effects-forest".into(),
+            builder: "covariate-effects".into(),
+            reason: "insufficient inputs: no full-model run was given (--full-model): a search report holds the selected structure, not its effects' intervals".into(),
+        }),
+    }
+    starter.omitted.push(figures::OmittedPlot {
+        name: "effects-ridgeline".into(),
+        builder: "covariate-effects".into(),
+        reason: "insufficient inputs: a search and a full model report intervals, not draws; no distribution is implied from an interval".into(),
+    });
+    observed_correlation(&mut starter, "search");
+    // The base and the selected model: their estimates, and one check of both.
+    let mut fits = Vec::new();
+    for (source, reference, flag) in [
+        ("base", &inputs.fit, "--fit"),
+        ("refit", &inputs.refit, "--refit"),
+    ] {
+        if let Some(reference) = reference {
+            let command = starter.source(source, reference)?.command.clone();
+            if command != "fit" {
+                bail!("{flag} {reference} is a `{command}` run, not a fit");
+            }
+            fits.push(source);
+        }
+    }
+    let both = fits.len() == 2;
+    let estimates = if !both {
+        Some("insufficient inputs: the base and the selected model's fits were not both given (--fit, --refit)".to_string())
+    } else {
+        fits.iter()
+            .find(|s| !starter.has(s, "parameter_uncertainty_report"))
+            .map(|s| {
+                format!(
+                    "insufficient inputs: the {s} fit's run holds no parameter uncertainty report"
+                )
+            })
+    };
+    starter.plot_unless(
+        estimates,
+        "estimates",
+        "forest",
+        vec![input("base", None), input("refit", None)],
+    );
+    let missing: Vec<&str> = [
+        (inputs.fit.is_none(), "--fit"),
+        (inputs.refit.is_none(), "--refit"),
+        (inputs.simulation.is_none(), "--simulation"),
+        (inputs.refit_simulation.is_none(), "--refit-simulation"),
+        (inputs.vpc_request.is_none(), "--vpc-request"),
+    ]
+    .iter()
+    .filter(|(absent, _)| *absent)
+    .map(|(_, flag)| *flag)
+    .collect();
+    let vpc = if let (true, Some(simulation), Some(refit_simulation), Some(request)) = (
+        both,
+        &inputs.simulation,
+        &inputs.refit_simulation,
+        inputs.vpc_request,
+    ) {
+        starter.simulation("base_simulation", simulation)?;
+        starter.simulation("refit_simulation", refit_simulation)?;
+        let stratified = stratified_by(&request).is_some();
+        starter.documents.insert("vpc_request".into(), request);
+        let summary_of = |name: &str| {
+            PlotArgument::Input(InputArgument {
+                summary_of: Some(name.into()),
+                ..Default::default()
+            })
+        };
+        starter.plots.push(PlotEntry {
+            checks: vec![
+                Starter::vpc_check(Some("base"), "base", "base_simulation"),
+                Starter::vpc_check(Some("refit"), "refit", "refit_simulation"),
+            ],
+            size: starter_size("vpc-matched"),
+            ..entry(
+                "vpc-matched",
+                "vpc",
+                vec![
+                    summary_of("base"),
+                    text("--against"),
+                    summary_of("refit"),
+                    text("--labels"),
+                    text("base,refit"),
+                ],
+            )
+        });
+        (!stratified)
+            .then(|| {
+                "the VPC request declares no `stratify`: the matched check is drawn unstratified"
+                    .to_string()
+            })
+            .map(|reason| ("vpc-stratified", reason))
+    } else {
+        Some((
+            "vpc-matched",
+            format!(
+                "insufficient inputs: a matched check needs both fits, both simulations and one request; not given: {}",
+                missing.join(", ")
+            ),
+        ))
+    };
+    if let Some((name, reason)) = vpc {
+        starter.omitted.push(figures::OmittedPlot {
+            name: name.into(),
+            builder: "vpc".into(),
+            reason,
+        });
+    }
+    starter.finish(name, format!("Covariate figures of the search {search}"))
 }

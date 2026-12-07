@@ -233,3 +233,65 @@ fn prediction_correction_divides_by_the_population_prediction_at_zero_effects() 
         }
     }
 }
+
+const COVARIATE_MODEL: &[u8] =
+    include_bytes!("../../../validation/covariates/fixtures/initial_naive.model.json");
+const COVARIATE_EVENTS: &[u8] =
+    include_bytes!("../../../validation/covariates/fixtures/population.events.json");
+
+/// The covariate events with the first subject's weight declared missing.
+fn events_with_a_missing_weight() -> SegmentedPopulation {
+    let mut document: serde_json::Value = serde_json::from_slice(COVARIATE_EVENTS).unwrap();
+    document["covariates"][0]["missingness"] =
+        serde_json::json!({"policy": "explicit_states", "states": ["not_recorded"]});
+    let record = document["records"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|r| r["kind"] == "covariate_value" && r["subject"] == "cov-001")
+        .unwrap();
+    record.as_object_mut().unwrap().remove("value");
+    record["missing"] = "not_recorded".into();
+    population(&serde_json::to_vec(&document).unwrap())
+}
+
+#[test]
+fn a_missing_stratifying_covariate_is_refused_or_a_declared_stratum_of_its_own() {
+    use mantra_predictive_check::vpc::{MissingStratum, Stratify};
+    let fitted = package(COVARIATE_MODEL);
+    let plan = fitted.compile().unwrap();
+    let hash = fitted.semantic_hash().unwrap();
+    let population = events_with_a_missing_weight();
+    let simulation = simulate(&plan, &population, config(), &hash);
+    let mut request = request();
+    request.stratify = Some(Stratify {
+        covariate: "WT".into(),
+        breaks: Some(vec![70.0]),
+        ..Default::default()
+    });
+    let run = |request: &VpcRequest| {
+        vpc(
+            sources(&plan, &hash, &population, &simulation),
+            request,
+            &RuntimePolicy::default(),
+        )
+    };
+    let refused = run(&request).unwrap_err();
+    assert!(
+        refused.contains("subject cov-001 has no baseline value of `WT`")
+            && refused.contains("stratify.missing: stratum"),
+        "{refused}"
+    );
+    request.stratify.as_mut().unwrap().missing = MissingStratum::Stratum;
+    let summary = run(&request).unwrap();
+    let names: Vec<&str> = summary.strata.iter().map(|s| s.name.as_str()).collect();
+    // cov-001 is the first subject of the records: its stratum is still reported last.
+    assert_eq!(names, ["WT < 70", "WT >= 70", "WT missing"]);
+    let missing = &summary.strata[2];
+    assert!(!missing.points.is_empty());
+    assert!(missing.points.iter().all(|p| p.subject == "cov-001"));
+    // Nothing imputed: no other stratum holds the subject.
+    assert!(summary.strata[..2]
+        .iter()
+        .all(|s| s.points.iter().all(|p| p.subject != "cov-001")));
+}

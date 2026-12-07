@@ -41,6 +41,9 @@ use serde::{Deserialize, Serialize};
 
 pub const FREM_REPORT_REQUEST_SCHEMA: &str = "mantra.frem-report-request/v1alpha1";
 pub const FREM_REPORT_SCHEMA: &str = "mantra.frem-report/v1alpha1";
+pub const FREM_CONTRAST_DRAWS_SCHEMA: &str = "mantra.frem-contrast-draws/v1alpha1";
+/// The file a retained draws artifact is written under.
+pub const FREM_CONTRAST_DRAWS_FILENAME: &str = "frem-contrast-draws.ndjson";
 
 /// What to report beyond the subsets every report has (none, each covariate alone, all).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -57,6 +60,15 @@ pub struct FremReportRequest {
     /// The quantile probabilities of a draw summary.
     #[serde(default = "default_quantiles")]
     pub quantile_probabilities: Vec<f64>,
+    /// Keep every contrast's value at each draw of the uncertainty report as a
+    /// `mantra.frem-contrast-draws/v1alpha1` artifact the report names by digest (issue #380).
+    /// Refused where the uncertainty report has no draws.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub retain_draws: bool,
+    /// Report the fitted joint covariance of the response effects and the covariates' Gaussian
+    /// coordinates (issue #380): what a joint correlation matrix is drawn from.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub joint_covariance: bool,
 }
 
 fn default_quantiles() -> Vec<f64> {
@@ -70,8 +82,177 @@ impl Default for FremReportRequest {
             subsets: Vec::new(),
             contrasts: BTreeMap::new(),
             quantile_probabilities: default_quantiles(),
+            retain_draws: false,
+            joint_covariance: false,
         }
     }
+}
+
+/// Which contrast a column of the draws artifact is (issue #380). A `contrast` is a continuous
+/// covariate's reference-to-`value` contrast conditional on `subset`; a `level_contrast` is a
+/// categorical covariate's `level` against `against`, unadjusted for the continuous covariates
+/// where `subset` is empty and adjusted for `subset` otherwise; an `ordinal_contrast` is a
+/// latent-threshold covariate's; an `unadjusted_contrast` is a continuous covariate's effect
+/// not adjusted for the categorical ones.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FremDrawQuantityKind {
+    Contrast,
+    LevelContrast,
+    OrdinalContrast,
+    UnadjustedContrast,
+}
+
+/// The scale of a retained quantity: the `shift` of the response effect's conditional mean, or
+/// its exponential, the parameter's `ratio` under a log link.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FremDrawScale {
+    Shift,
+    Ratio,
+}
+
+/// One column of the draws artifact: the same quantity as the report's estimate of that name.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremDrawQuantity {
+    pub kind: FremDrawQuantityKind,
+    pub effect: String,
+    pub covariate: String,
+    pub scale: FremDrawScale,
+    /// The covariates the quantity is conditional on, in the model's order.
+    pub subset: Vec<String>,
+    /// A continuous contrast's value, in the covariate's declared unit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub against: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremContrastDrawsHeader {
+    pub schema_version: String,
+    pub model_hash: String,
+    /// What the draws are draws of.
+    pub description: String,
+    pub quantities: Vec<FremDrawQuantity>,
+}
+
+/// One draw of the uncertainty report: every quantity's value, or why it has none. A failed
+/// draw keeps its line.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremContrastDraw {
+    pub draw: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub values: Option<Vec<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FremContrastDrawsHeaderLine {
+    stream_header: FremContrastDrawsHeader,
+}
+
+/// The retained draws (`mantra.frem-contrast-draws/v1alpha1`): a header line, then a draw a line.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FremContrastDraws {
+    pub header: FremContrastDrawsHeader,
+    pub draws: Vec<FremContrastDraw>,
+}
+
+impl FremContrastDraws {
+    pub fn to_ndjson(&self) -> Result<String> {
+        let encode = |value: serde_json::Result<String>| {
+            value.map_err(|error| MantraError::Validation(error.to_string()))
+        };
+        let mut text = encode(serde_json::to_string(&FremContrastDrawsHeaderLine {
+            stream_header: self.header.clone(),
+        }))?;
+        text.push('\n');
+        for draw in &self.draws {
+            text.push_str(&encode(serde_json::to_string(draw))?);
+            text.push('\n');
+        }
+        Ok(text)
+    }
+
+    pub fn from_ndjson(text: &str) -> Result<Self> {
+        let invalid = |line: usize, error: serde_json::Error| {
+            MantraError::Validation(format!("FREM contrast draws, line {line}: {error}"))
+        };
+        let mut lines = text.lines().enumerate();
+        let (_, first) = lines
+            .next()
+            .ok_or_else(|| MantraError::Validation("FREM contrast draws: no header line".into()))?;
+        let header = serde_json::from_str::<FremContrastDrawsHeaderLine>(first)
+            .map_err(|error| invalid(1, error))?
+            .stream_header;
+        if header.schema_version != FREM_CONTRAST_DRAWS_SCHEMA {
+            return Err(MantraError::Validation(format!(
+                "FREM contrast draws are {FREM_CONTRAST_DRAWS_SCHEMA}, not {}",
+                header.schema_version
+            )));
+        }
+        let mut draws = Vec::new();
+        for (index, line) in lines {
+            let draw: FremContrastDraw =
+                serde_json::from_str(line).map_err(|error| invalid(index + 1, error))?;
+            if draw
+                .values
+                .as_ref()
+                .is_some_and(|values| values.len() != header.quantities.len())
+            {
+                return Err(MantraError::Validation(format!(
+                    "FREM contrast draws, line {}: {} values for {} quantities",
+                    index + 1,
+                    draw.values.as_ref().map_or(0, Vec::len),
+                    header.quantities.len()
+                )));
+            }
+            draws.push(draw);
+        }
+        Ok(Self { header, draws })
+    }
+
+    /// The SHA-256 of the artifact's bytes, as the report records it.
+    pub fn sha256(&self) -> Result<String> {
+        use sha2::Digest;
+        Ok(sha2::Sha256::digest(self.to_ndjson()?.as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect())
+    }
+
+    /// Check the artifact against the record a report carries of it.
+    pub fn verify(&self, record: &FremContrastDrawsRecord) -> Result<()> {
+        let digest = self.sha256()?;
+        if digest != record.sha256 {
+            return Err(MantraError::Validation(format!(
+                "the FREM contrast draws have digest {digest}; the report names {}",
+                record.sha256
+            )));
+        }
+        Ok(())
+    }
+}
+
+/// The report's record of its retained draws.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremContrastDrawsRecord {
+    pub filename: String,
+    /// The SHA-256 of the artifact's bytes.
+    pub sha256: String,
+    pub quantities: usize,
+    /// Draw lines after the header, the failed ones included.
+    pub rows: usize,
+    pub failed_draws: usize,
 }
 
 /// One estimated quantity.
@@ -188,6 +369,63 @@ pub struct FremReport {
     pub categorical: Option<FremCategoricalReport>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uncertainty: Option<FremReportUncertainty>,
+    /// The retained draws of every contrast, where the request kept them (issue #380).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contrast_draws: Option<FremContrastDrawsRecord>,
+    /// The fitted joint covariance, where the request asked for it (issue #380).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joint: Option<FremJointCovariance>,
+}
+
+/// The fitted joint covariance of a FREM block at the estimates: the response effects, then each
+/// covariate's Gaussian coordinate (a latent row for an ordinal covariate), in the model's order.
+/// Within a categorical cell where the model has a cell table.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremJointCovariance {
+    pub labels: Vec<String>,
+    /// How many of `labels` are response effects; the rest are covariate coordinates.
+    pub response_effects: usize,
+    pub covariance: Vec<Vec<f64>>,
+}
+
+/// The joint factor's product at the point, in f64 (the cells the chart moves read from it).
+fn joint_covariance(
+    plan: &ExecutableModelPlan,
+    layout: &Layout,
+    point: &[f64],
+) -> Result<Vec<Vec<f64>>> {
+    let block = plan.frem().expect("a FREM plan");
+    let (q, n) = (layout.q, layout.q + layout.k);
+    let lee = plan.omega_lower()?;
+    let mut factor = vec![vec![0.0; n]; n];
+    for (i, row) in factor.iter_mut().enumerate() {
+        for (j, cell) in row.iter_mut().enumerate() {
+            *cell = if i < q {
+                if j < q {
+                    lee[i][j]
+                } else {
+                    0.0
+                }
+            } else {
+                block.rows[i - q][j]
+            };
+        }
+    }
+    for &(index, i, j, logged) in &layout.cells {
+        factor[i][j] = if logged {
+            mantra_types::math::exp(point[index])
+        } else {
+            point[index]
+        };
+    }
+    Ok((0..n)
+        .map(|a| {
+            (0..n)
+                .map(|b| (0..n).map(|c| factor[a][c] * factor[b][c]).sum())
+                .collect()
+        })
+        .collect())
 }
 
 /// What a fitted FREM model says about its categorical covariates (issue #302).
@@ -963,6 +1201,22 @@ pub fn report(
     uncertainty: Option<&ParameterUncertaintyReport>,
     request: &FremReportRequest,
 ) -> Result<FremReport> {
+    Ok(report_with_draws(fitted_package, population, uncertainty, request)?.0)
+}
+
+/// [`report`], with the draws artifact where the request retains it: the report's
+/// `contrast_draws` names it by digest.
+pub fn report_with_draws(
+    fitted_package: &[u8],
+    population: &SegmentedPopulation,
+    uncertainty: Option<&ParameterUncertaintyReport>,
+    request: &FremReportRequest,
+) -> Result<(FremReport, Option<FremContrastDraws>)> {
+    if request.retain_draws && uncertainty.is_none_or(|report| report.draws.is_empty()) {
+        return Err(MantraError::Validation(
+            "retain_draws needs an uncertainty report with draws: this fit has none".into(),
+        ));
+    }
     if let Some(report) = uncertainty {
         report.refuse_conditional_on_network_weights("a FREM report")?;
     }
@@ -1071,6 +1325,8 @@ pub fn report(
     };
     // Each quantity at every successful draw.
     let mut draw_values: Vec<Vec<f64>> = Vec::new();
+    // Every draw in the report's order: its row of `draw_values`, or why it has none.
+    let mut draw_rows: Vec<(usize, std::result::Result<usize, String>)> = Vec::new();
     let mut failed_draws = 0;
     if let Some(report) = uncertainty {
         for draw in &report.draws {
@@ -1080,6 +1336,13 @@ pub fn report(
                 .filter(|_| draw.status == Status::Ok)
             else {
                 failed_draws += 1;
+                draw_rows.push((
+                    draw.draw,
+                    Err(match &draw.error {
+                        Some(error) => format!("the draw failed: {error}"),
+                        None => format!("the draw has status {:?}", draw.status),
+                    }),
+                ));
                 continue;
             };
             let constants: Vec<ForwardValue> = coordinates
@@ -1095,8 +1358,14 @@ pub fn report(
                 &contrast_values,
                 0,
             ) {
-                Ok(values) => draw_values.push(values.iter().map(|v| v.value).collect()),
-                Err(_) => failed_draws += 1,
+                Ok(values) => {
+                    draw_rows.push((draw.draw, Ok(draw_values.len())));
+                    draw_values.push(values.iter().map(|v| v.value).collect());
+                }
+                Err(error) => {
+                    failed_draws += 1;
+                    draw_rows.push((draw.draw, Err(error.to_string())));
+                }
             }
         }
     }
@@ -1118,6 +1387,15 @@ pub fn report(
         }
     };
 
+    // The columns a retained artifact keeps: each contrast's index among the quantities.
+    let retained: std::cell::RefCell<Vec<(usize, FremDrawQuantity)>> = Default::default();
+    let retain = |index: usize, quantity: FremDrawQuantity| {
+        if request.retain_draws {
+            retained.borrow_mut().push((index, quantity));
+        }
+    };
+    let subset_names =
+        |subset: &[usize]| -> Vec<String> { subset.iter().map(|&a| names[a].clone()).collect() };
     let mut cursor = 0;
     let covariates: Vec<FremReportCovariate> = block
         .covariates
@@ -1155,10 +1433,22 @@ pub fn report(
             let mut contrasts = Vec::new();
             for &a in subset {
                 for &value in &contrast_values[a] {
+                    let quantity = |scale| FremDrawQuantity {
+                        kind: FremDrawQuantityKind::Contrast,
+                        effect: plan.eta_ids[r].0.clone(),
+                        covariate: names[a].clone(),
+                        scale,
+                        subset: subset_names(subset),
+                        value: Some(value),
+                        level: None,
+                        against: None,
+                    };
+                    retain(cursor, quantity(FremDrawScale::Shift));
                     let shift = estimate_at(cursor);
                     cursor += 1;
                     let (ratio, conditional_median, conditional_mean) = match &links[r] {
                         FremParameterLink::Log { .. } => {
+                            retain(cursor, quantity(FremDrawScale::Ratio));
                             let triple = (
                                 Some(estimate_at(cursor)),
                                 Some(estimate_at(cursor + 1)),
@@ -1206,13 +1496,12 @@ pub fn report(
         });
     }
     let has_ordinal = block.covariates.iter().any(|c| c.ordinal.is_some());
+    let next = |cursor: &mut usize| {
+        *cursor += 1;
+        estimate_at(*cursor - 1)
+    };
     let mut categorical = match &block.categories {
         Some(categories) => {
-            let mut estimate = || {
-                let e = estimate_at(cursor);
-                cursor += 1;
-                e
-            };
             let label_map = |cell: &[usize]| -> BTreeMap<String, String> {
                 categories
                     .covariates
@@ -1226,7 +1515,7 @@ pub fn report(
                 .iter()
                 .map(|cell| FremCellProbability {
                     levels: label_map(cell),
-                    probability: estimate(),
+                    probability: next(&mut cursor),
                 })
                 .collect();
             let level_probabilities: Vec<Vec<FremLevelProbability>> = categories
@@ -1237,7 +1526,7 @@ pub fn report(
                         .iter()
                         .map(|level| FremLevelProbability {
                             level: level.clone(),
-                            probability: estimate(),
+                            probability: next(&mut cursor),
                         })
                         .collect()
                 })
@@ -1248,15 +1537,34 @@ pub fn report(
                 for (level, against) in level_pairs(covariate) {
                     let mut effects = Vec::new();
                     for r in 0..q {
-                        let shift = estimate();
-                        let ratio =
-                            matches!(links[r], FremParameterLink::Log { .. }).then(&mut estimate);
+                        let quantity = |scale, subset: &[usize]| FremDrawQuantity {
+                            kind: FremDrawQuantityKind::LevelContrast,
+                            effect: plan.eta_ids[r].0.clone(),
+                            covariate: covariate.covariate.0.clone(),
+                            scale,
+                            subset: subset_names(subset),
+                            value: None,
+                            level: Some(covariate.levels[level].clone()),
+                            against: Some(covariate.levels[against].clone()),
+                        };
+                        retain(cursor, quantity(FremDrawScale::Shift, &[]));
+                        let shift = estimate_at(cursor);
+                        cursor += 1;
+                        let ratio = matches!(links[r], FremParameterLink::Log { .. }).then(|| {
+                            retain(cursor, quantity(FremDrawScale::Ratio, &[]));
+                            cursor += 1;
+                            estimate_at(cursor - 1)
+                        });
                         let adjusted = subsets
                             .iter()
                             .filter(|(subset, _)| !subset.is_empty())
-                            .map(|(subset, _)| FremAdjustedShift {
-                                subset: subset.iter().map(|&a| names[a].clone()).collect(),
-                                shift: estimate(),
+                            .map(|(subset, _)| {
+                                retain(cursor, quantity(FremDrawScale::Shift, subset));
+                                cursor += 1;
+                                FremAdjustedShift {
+                                    subset: subset_names(subset),
+                                    shift: estimate_at(cursor - 1),
+                                }
                             })
                             .collect();
                         effects.push(FremLevelEffect {
@@ -1270,7 +1578,7 @@ pub fn report(
                         .iter()
                         .map(|name| FremCoordinateContrast {
                             covariate: name.clone(),
-                            shift: estimate(),
+                            shift: next(&mut cursor),
                         })
                         .collect();
                     contrasts.push(FremLevelContrast {
@@ -1292,11 +1600,24 @@ pub fn report(
             for (a, name) in names.iter().enumerate() {
                 for r in 0..q {
                     for &value in &contrast_values[a] {
+                        retain(
+                            cursor,
+                            FremDrawQuantity {
+                                kind: FremDrawQuantityKind::UnadjustedContrast,
+                                effect: plan.eta_ids[r].0.clone(),
+                                covariate: name.clone(),
+                                scale: FremDrawScale::Shift,
+                                subset: Vec::new(),
+                                value: Some(value),
+                                level: None,
+                                against: None,
+                            },
+                        );
                         unadjusted_effects.push(FremUnadjustedEffect {
                             covariate: name.clone(),
                             effect: plan.eta_ids[r].0.clone(),
                             value,
-                            shift: estimate(),
+                            shift: next(&mut cursor),
                         });
                     }
                 }
@@ -1322,32 +1643,40 @@ pub fn report(
         None => None,
     };
     if has_ordinal {
-        let mut estimate = || {
-            let e = estimate_at(cursor);
-            cursor += 1;
-            e
-        };
         let mut ordinal_reports = Vec::new();
         for covariate in &block.covariates {
             let Some(ordinal) = &covariate.ordinal else {
                 continue;
             };
-            let thresholds = ordinal.values.iter().map(|_| estimate()).collect();
+            let thresholds = ordinal.values.iter().map(|_| next(&mut cursor)).collect();
             let level_probabilities = ordinal
                 .levels
                 .iter()
                 .map(|level| FremLevelProbability {
                     level: level.clone(),
-                    probability: estimate(),
+                    probability: next(&mut cursor),
                 })
                 .collect();
             let mut contrasts = Vec::new();
             for level in (0..ordinal.levels.len()).filter(|&l| l != ordinal.reference) {
                 let effects = (0..q)
                     .map(|r| {
-                        let shift = estimate();
-                        let ratio =
-                            matches!(links[r], FremParameterLink::Log { .. }).then(&mut estimate);
+                        let quantity = |scale| FremDrawQuantity {
+                            kind: FremDrawQuantityKind::OrdinalContrast,
+                            effect: plan.eta_ids[r].0.clone(),
+                            covariate: covariate.covariate.0.clone(),
+                            scale,
+                            subset: Vec::new(),
+                            value: None,
+                            level: Some(ordinal.levels[level].clone()),
+                            against: Some(ordinal.levels[ordinal.reference].clone()),
+                        };
+                        retain(cursor, quantity(FremDrawScale::Shift));
+                        let shift = next(&mut cursor);
+                        let ratio = matches!(links[r], FremParameterLink::Log { .. }).then(|| {
+                            retain(cursor, quantity(FremDrawScale::Ratio));
+                            next(&mut cursor)
+                        });
                         FremOrdinalEffect {
                             effect: plan.eta_ids[r].0.clone(),
                             shift,
@@ -1386,7 +1715,65 @@ pub fn report(
         section.ordinal = ordinal_reports;
     }
     debug_assert_eq!(cursor, values.len());
-    Ok(FremReport {
+    let retained = retained.into_inner();
+    let contrast_draws = request.retain_draws.then(|| FremContrastDraws {
+        header: FremContrastDrawsHeader {
+            schema_version: FREM_CONTRAST_DRAWS_SCHEMA.into(),
+            model_hash: model_hash.clone(),
+            description: "each quantity of the FREM report evaluated at every draw of the fit's \
+                uncertainty report: the parameters' uncertainty in the contrast, under the \
+                report's own qualification"
+                .into(),
+            quantities: retained.iter().map(|(_, q)| q.clone()).collect(),
+        },
+        draws: draw_rows
+            .iter()
+            .map(|(draw, row)| match row {
+                Ok(row) => FremContrastDraw {
+                    draw: *draw,
+                    values: Some(
+                        retained
+                            .iter()
+                            .map(|(index, _)| draw_values[*row][*index])
+                            .collect(),
+                    ),
+                    failure: None,
+                },
+                Err(failure) => FremContrastDraw {
+                    draw: *draw,
+                    values: None,
+                    failure: Some(failure.clone()),
+                },
+            })
+            .collect(),
+    });
+    let joint = if request.joint_covariance {
+        let block = plan.frem().expect("a FREM plan");
+        let mut labels: Vec<String> = subset_reports
+            .first()
+            .map(|s| s.effects.iter().map(|e| e.effect.clone()).collect())
+            .unwrap_or_default();
+        let response_effects = labels.len();
+        labels.extend(block.covariates.iter().map(|c| c.covariate.0.clone()));
+        Some(FremJointCovariance {
+            labels,
+            response_effects,
+            covariance: joint_covariance(&plan, &layout, &point)?,
+        })
+    } else {
+        None
+    };
+    let contrast_draws_record = match &contrast_draws {
+        Some(draws) => Some(FremContrastDrawsRecord {
+            filename: FREM_CONTRAST_DRAWS_FILENAME.into(),
+            sha256: draws.sha256()?,
+            quantities: draws.header.quantities.len(),
+            rows: draws.draws.len(),
+            failed_draws,
+        }),
+        None => None,
+    };
+    let report = FremReport {
         schema_version: FREM_REPORT_SCHEMA.into(),
         model_hash,
         interpretation: "associations conditional on the fitted joint model, not causal effects: \
@@ -1408,7 +1795,10 @@ pub fn report(
             failed_draws,
             quantile_probabilities: probabilities.clone(),
         }),
-    })
+        contrast_draws: contrast_draws_record,
+        joint,
+    };
+    Ok((report, contrast_draws))
 }
 
 #[cfg(test)]

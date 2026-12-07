@@ -40,6 +40,14 @@ pub struct ForestRow {
     pub density: Option<RowDensity>,
 }
 
+/// A row as a note names it: series, item and, where the rows are split, its panel.
+fn row_name(row: &ForestRow) -> String {
+    match &row.panel {
+        Some(panel) => format!("{} {} ({panel})", row.series, row.item),
+        None => format!("{} {}", row.series, row.item),
+    }
+}
+
 /// Whether the items share a value axis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemAxes {
@@ -58,6 +66,23 @@ pub struct Band {
     pub label: String,
 }
 
+/// What a forest draws of each row (issue #380).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ForestView {
+    /// The estimates with their intervals (and, under `half_eye`, each one's distribution above
+    /// it).
+    #[default]
+    Estimates,
+    /// The distributions alone, each a ridge on its row: a ridgeline of the rows' draws.
+    Ridges,
+    /// The estimates and the ridges side by side on the same rows and the same value axis.
+    Combined,
+}
+
+/// The facet levels of a combined forest: the panel of estimates and the panel of ridges.
+pub const VIEW_ESTIMATES: &str = "estimates";
+pub const VIEW_DISTRIBUTIONS: &str = "distributions";
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ForestRequest {
     pub value: Scale,
@@ -67,6 +92,7 @@ pub struct ForestRequest {
     pub band: Option<Band>,
     pub half_eye: bool,
     pub density: DensityRequest,
+    pub view: ForestView,
 }
 
 impl ForestRequest {
@@ -83,6 +109,7 @@ impl ForestRequest {
                 points: 128,
                 ..DensityRequest::default()
             },
+            view: ForestView::Estimates,
         }
     }
 }
@@ -183,6 +210,27 @@ pub fn forest(
             "a panel per item puts the series on the rows: it takes no panel per series".into(),
         ));
     }
+    let ridges = request.view != ForestView::Estimates;
+    let combined = request.view == ForestView::Combined;
+    if ridges && request.half_eye {
+        return Err(StatError(
+            "a ridge view draws each distribution on its row: it takes no half-eye".into(),
+        ));
+    }
+    if ridges && request.items == ItemAxes::PerItem {
+        return Err(StatError(
+            "a ridge view shares one value axis: it takes no panel per item".into(),
+        ));
+    }
+    if combined && request.layout == GroupLayout::Panels {
+        return Err(StatError(
+            "a combined view's panels are its estimates and its distributions: it takes no panel per series".into(),
+        ));
+    }
+    let view_levels = vec![VIEW_ESTIMATES.to_string(), VIEW_DISTRIBUTIONS.to_string()];
+    let view_column = |rows: usize, level: u32| {
+        Column::category("view", view_levels.clone(), vec![Some(level); rows])
+    };
     let items = first_appearance(rows.iter().map(|r| r.item.clone()));
     let series = first_appearance(rows.iter().map(|r| r.series.clone()));
     let panels = first_appearance(rows.iter().filter_map(|r| r.panel.clone()));
@@ -301,7 +349,12 @@ pub fn forest(
                     .collect();
                 t = t.with(Column::category(*column, levels.clone(), codes));
             }
-            figure.tables.push(t);
+            if combined {
+                t = t.with(view_column(these.len(), 0));
+            }
+            if request.view != ForestView::Ridges {
+                figure.tables.push(t);
+            }
             let id = format!("e{k}_{d}");
             let mut l = layer(
                 &id,
@@ -319,8 +372,10 @@ pub fn forest(
                 },
             );
             l.interval = Some(these[0].definition.clone());
-            estimate_layers.push(l);
-            if !request.half_eye {
+            if request.view != ForestView::Ridges {
+                estimate_layers.push(l);
+            }
+            if !request.half_eye && !ridges {
                 continue;
             }
             // The half-eyes of these rows, above each row's mark, in the series' colour.
@@ -330,11 +385,20 @@ pub fn forest(
             for r in &these {
                 let Some(density) = &r.density else {
                     skip(
-                        "no draws or interval".into(),
-                        format!("{} {}", r.series, r.item),
+                        if ridges {
+                            "no draws".into()
+                        } else {
+                            "no draws or interval".into()
+                        },
+                        row_name(r),
                     );
                     continue;
                 };
+                // A ridge is a sampled distribution: an interval alone gives none.
+                if ridges && matches!(density, RowDensity::ImpliedNormal { .. }) {
+                    skip("no draws".into(), row_name(r));
+                    continue;
+                }
                 match curve(density, log, &request.density) {
                     Ok((points, record)) => {
                         match density {
@@ -363,7 +427,7 @@ pub fn forest(
                             facet_codes.push(code);
                         }
                     }
-                    Err(e) => skip(e, format!("{} {}", r.series, r.item)),
+                    Err(e) => skip(e, row_name(r)),
                 }
             }
             if vx.is_empty() {
@@ -377,6 +441,10 @@ pub fn forest(
                 .with(Column::text("half_eye", ColumnRole::Value, texts(group)));
             if let Some((column, levels)) = &facet {
                 t = t.with(Column::category(*column, levels.clone(), facet_codes));
+            }
+            if combined {
+                let rows = t.rows();
+                t = t.with(view_column(rows, 1));
             }
             figure.tables.push(t);
             let mut h = layer(
@@ -393,19 +461,31 @@ pub fn forest(
                     ..Mapping::default()
                 },
             );
-            h.attached_to = Some(id.clone());
-            h.in_legend = false;
-            h.opacity = Some(0.35);
+            if request.view == ForestView::Ridges {
+                // The ridges are the series' own marks: they take its legend entry.
+                h.opacity = Some(0.5);
+            } else {
+                h.attached_to = Some(id.clone());
+                h.in_legend = false;
+                h.opacity = Some(0.35);
+            }
             let mut record = stat_record.unwrap_or_else(|| StatRecord {
                 transform: "implied_normal".into(),
                 algorithm: None,
                 parameters: Default::default(),
                 source_table: None,
             });
-            record.transform = "half_eye".into();
-            record.algorithm = Some(
-                "each estimate's distribution above its row, scaled to its own peak: a kernel density of its draws, or the normal its interval implies".into(),
-            );
+            if ridges {
+                record.transform = "ridge".into();
+                record.algorithm = Some(
+                    "each row's distribution on its row, scaled to its own peak: a kernel density of its draws".into(),
+                );
+            } else {
+                record.transform = "half_eye".into();
+                record.algorithm = Some(
+                    "each estimate's distribution above its row, scaled to its own peak: a kernel density of its draws, or the normal its interval implies".into(),
+                );
+            }
             record
                 .parameters
                 .insert("height_in_rows".into(), json!(height));
@@ -413,6 +493,16 @@ pub fn forest(
             h.stat = record;
             density_layers.push(h);
         }
+    }
+    if request.view == ForestView::Ridges && density_layers.is_empty() {
+        return Err(StatError(format!(
+            "insufficient inputs: a ridgeline needs draws, and no row has any ({})",
+            skipped
+                .iter()
+                .map(|(reason, rows)| format!("{reason}: {}", rows.join(", ")))
+                .collect::<Vec<_>>()
+                .join("; ")
+        )));
     }
     // Drawn bottom to top: the band, the half-eyes, the reference line, the estimates.
     if let Some(band) = &request.band {
@@ -429,7 +519,22 @@ pub fn forest(
         figure.push_reference("reference", ReferenceLine::Vertical { x });
     }
     figure.layers.extend(estimate_layers);
-    if let Some((column, levels)) = facet {
+    if combined {
+        figure.facet = Some(Facet::Grid {
+            rows: facet.map(|(column, levels)| FacetVariable {
+                column: column.into(),
+                label: column.into(),
+                levels,
+            }),
+            cols: Some(FacetVariable {
+                column: "view".into(),
+                label: "view".into(),
+                levels: view_levels.clone(),
+            }),
+            scales: FacetScales::Fixed,
+            empty: EmptyPanels::Show,
+        });
+    } else if let Some((column, levels)) = facet {
         figure.facet = Some(Facet::Wrap {
             variables: vec![FacetVariable {
                 column: column.into(),
@@ -444,6 +549,19 @@ pub fn forest(
             },
             empty: EmptyPanels::Show,
         });
+    }
+    if ridges {
+        if !draw_descriptions.is_empty() {
+            figure.notes.push(format!(
+                "ridges: densities of {}",
+                draw_descriptions.join("; ")
+            ));
+        }
+        for (reason, rows) in &skipped {
+            figure
+                .notes
+                .push(format!("ridges not drawn ({reason}): {}", rows.join(", ")));
+        }
     }
     if request.half_eye {
         if !draw_descriptions.is_empty() {
@@ -953,5 +1071,134 @@ mod tests {
         let error = exposure_rows(&sources, "reference", &metrics, 0.9, Pairing::ByRealisation)
             .unwrap_err();
         assert!(error.contains("are not from one seed"), "{error}");
+    }
+
+    /// Issue #380: the ridges alone, and the estimates beside the ridges on the same rows and
+    /// value axis. A row with an interval alone keeps its estimate and is named as having no
+    /// ridge; a ridgeline with no draws at all is refused.
+    #[test]
+    fn ridges_stand_alone_or_beside_the_estimates_on_the_same_rows() {
+        let rows = vec![
+            row("WT 50 vs 70", "marginal", 0.8, draws(0.8)),
+            row("WT 100 vs 70", "marginal", 1.3, draws(1.3)),
+            row(
+                "AGE 60 vs 40",
+                "marginal",
+                0.9,
+                Some(RowDensity::ImpliedNormal {
+                    mean: 0.9,
+                    standard_deviation: 0.05,
+                }),
+            ),
+            row("SEX F vs M", "marginal", 1.1, None),
+        ];
+        let mut request =
+            ForestRequest::new(Scale::continuous("ratio").with_transform(Transform::Log10));
+        request.reference = Some(1.0);
+        request.view = ForestView::Combined;
+        let figure = forest("f", &rows, &request).unwrap();
+        assert!(
+            figure.problems(&[]).is_empty(),
+            "{:?}",
+            figure.problems(&[])
+        );
+        // Columns: the estimates, then the distributions; one row axis for both.
+        let Some(Facet::Grid {
+            rows: None,
+            cols: Some(view),
+            scales,
+            ..
+        }) = &figure.facet
+        else {
+            panic!("{:?}", figure.facet)
+        };
+        assert_eq!(view.levels, [VIEW_ESTIMATES, VIEW_DISTRIBUTIONS]);
+        assert_eq!(*scales, FacetScales::Fixed);
+        let Scale::Discrete { levels, .. } = &figure.y else {
+            panic!()
+        };
+        assert_eq!(
+            levels,
+            &["WT 50 vs 70", "WT 100 vs 70", "AGE 60 vs 40", "SEX F vs M"]
+        );
+        let view_of = |layer: &crate::Layer| -> Vec<String> {
+            let table = figure
+                .tables
+                .iter()
+                .find(|t| Some(&t.id) == layer.table.as_ref())
+                .unwrap();
+            let mut seen: Vec<String> = Vec::new();
+            let column = table.column("view").unwrap();
+            for row in 0..column.values.len() {
+                let value = column.values.text_at(row).unwrap().to_string();
+                if !seen.contains(&value) {
+                    seen.push(value);
+                }
+            }
+            seen
+        };
+        let estimates: Vec<&crate::Layer> = figure
+            .layers
+            .iter()
+            .filter(|l| l.geom == Geom::Point)
+            .collect();
+        let ridges: Vec<&crate::Layer> = figure
+            .layers
+            .iter()
+            .filter(|l| l.geom == Geom::Polygon)
+            .collect();
+        assert_eq!((estimates.len(), ridges.len()), (1, 1));
+        assert_eq!(view_of(estimates[0]), [VIEW_ESTIMATES]);
+        assert_eq!(view_of(ridges[0]), [VIEW_DISTRIBUTIONS]);
+        assert_eq!(ridges[0].stat.transform, "ridge");
+        // All four estimates are drawn; two ridges are, and the other two are named.
+        let table = |layer: &crate::Layer| {
+            figure
+                .tables
+                .iter()
+                .find(|t| Some(&t.id) == layer.table.as_ref())
+                .unwrap()
+        };
+        assert_eq!(table(estimates[0]).rows(), 4);
+        let outline = table(ridges[0]).column("half_eye").unwrap();
+        let outlines: std::collections::BTreeSet<String> = (0..outline.values.len())
+            .filter_map(|row| outline.values.text_at(row).map(str::to_string))
+            .collect();
+        assert_eq!(outlines.len(), 2);
+        assert!(figure.notes.contains(
+            &"ridges not drawn (no draws): marginal AGE 60 vs 40, marginal SEX F vs M".to_string()
+        ));
+        assert!(figure
+            .notes
+            .contains(&"ridges: densities of 200 draws".to_string()));
+
+        // The ridges alone: no estimate layer, the series in the legend.
+        request.view = ForestView::Ridges;
+        let alone = forest("f", &rows, &request).unwrap();
+        assert!(alone.problems(&[]).is_empty(), "{:?}", alone.problems(&[]));
+        assert!(alone.facet.is_none());
+        assert!(alone.layers.iter().all(|l| l.geom != Geom::Point));
+        let ridge = alone
+            .layers
+            .iter()
+            .find(|l| l.geom == Geom::Polygon)
+            .unwrap();
+        assert!(ridge.in_legend && ridge.attached_to.is_none());
+
+        // No draws anywhere: the forest still draws, the ridgeline is refused by name.
+        let interval_only = vec![row("SEX F vs M", "marginal", 1.1, None)];
+        let error = forest("f", &interval_only, &request).unwrap_err();
+        assert!(error.0.contains("insufficient inputs"), "{}", error.0);
+        request.view = ForestView::Combined;
+        let kept = forest("f", &interval_only, &request).unwrap();
+        assert!(kept.layers.iter().any(|l| l.geom == Geom::Point));
+        assert!(kept.layers.iter().all(|l| l.geom != Geom::Polygon));
+
+        // A ridge view takes no half-eye and no panel per item.
+        request.half_eye = true;
+        assert!(forest("f", &rows, &request).is_err());
+        request.half_eye = false;
+        request.items = ItemAxes::PerItem;
+        assert!(forest("f", &rows, &request).is_err());
     }
 }

@@ -2148,6 +2148,13 @@
       ],
       "type": "object"
     },
+    "MissingStratum": {
+      "enum": [
+        "refuse",
+        "stratum"
+      ],
+      "type": "string"
+    },
     "NamedEvent": {
       "additionalProperties": false,
       "description": "An event and the name its incidence is reported under.",
@@ -2947,6 +2954,20 @@
         },
         "covariate": {
           "type": "string"
+        },
+        "levels": {
+          "description": "For a categorical covariate: its levels in the order the strata are reported (issue\n#380). A subject at a level not listed is refused by name. Absent: the order the levels\nare first met in the records.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "missing": {
+          "$ref": "#/$defs/MissingStratum",
+          "description": "What a subject with no baseline value of the covariate is (issue #380): refused, or a\nstratum of its own, named as missing and reported last. Nothing is imputed."
         }
       },
       "required": [

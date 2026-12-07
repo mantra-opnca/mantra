@@ -241,6 +241,19 @@ p-value.
   the refused groups declared before it. This is left as it is: the ids are in every recorded
   report, and they are labels, never read as positions.
 
+## Reports as project runs, and their figures
+
+`mantra search-covariates --bundle DIR`, `mantra screen-covariates --bundle DIR` and every PostRe
+report leaf (`postre stepwise|search|lasso|projpred|select|full-model|frem --bundle DIR`) write the
+report as a run bundle beside its request and the base fit (issue #380), so a project can record it
+(`mantra project record-attempt --bundle DIR`) and a plotset can read it.
+`mantra plot covariate-search` draws a search's path and candidates, and
+`mantra project starter-plotset --kind covariate-search` writes a plotset of the search, the selected
+model's effects, the base and refitted models' estimates and their matched, stratified VPC
+(`docs/plotting.md`, "Covariate analyses" and section 6; `validation/covariate_plotset/README.md`).
+A search reports the selected structure, not a package: the selected terms are written into the base
+model with `mantra model add-covariate-term` and fitted, as that page's script does.
+
 ## Reproducibility
 
 - Every conditional sample is on a stream keyed by the request's seed, the search's iteration and

@@ -293,6 +293,7 @@ pub fn summarize(
             names.push(s);
         }
     }
+    let names = crate::vpc::order_strata(request.stratify.as_ref(), names);
     let mut strata = Vec::new();
     let mut absent_total = 0usize;
     for name in &names {

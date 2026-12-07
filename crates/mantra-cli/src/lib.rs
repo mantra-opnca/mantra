@@ -2087,6 +2087,12 @@ enum Command {
         runtime: RuntimePolicyArgs,
         #[arg(long)]
         output: Option<PathBuf>,
+        /// Write a run bundle holding the report, its request and the base fit: what a project
+        /// plotset reads (issue #380).
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
     },
     VerifyBundle {
         bundle_dir: PathBuf,
@@ -9811,6 +9817,8 @@ fn run(
             request,
             runtime,
             output,
+            bundle,
+            overwrite,
         } => {
             use screening::covariate_search::request as search_request;
             let request_document: search_request::CovariateSearchRequest = read_json(&request)?;
@@ -9837,7 +9845,49 @@ fn run(
                 .map_err(anyhow::Error::msg)?
             };
             ctx.progress.failures("failed_fits", report.failed_fits);
-            ctx.write_json(&report, output.as_deref())?;
+            if let Some(ref bundle_dir) = bundle {
+                let status = if report.failed_fits == 0 && report.failure.is_none() {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let builder = bundle::RunBundleBuilder::new(
+                    bundle::new_bundle_id(),
+                    "search-covariates",
+                    status,
+                    ctx.frontend.environment(),
+                    fs::read(&source)?,
+                    fs::read(&events)?,
+                    serde_json::to_vec_pretty(&policy)?,
+                )
+                .with_artifact(
+                    "covariate-search",
+                    "covariate-search.json",
+                    "covariate_search_report",
+                    serde_json::to_vec_pretty(&report)?,
+                )
+                .with_artifact(
+                    "covariate-search-request",
+                    "covariate-search-request.json",
+                    "covariate_search_request",
+                    fs::read(&request)?,
+                )
+                .with_artifact(
+                    "fit",
+                    "fit.json",
+                    bundle::FIT_ESTIMATES_KIND,
+                    fs::read(&fit_result)?,
+                )
+                .with_counts(0, report.failed_fits);
+                let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
+                if output.is_none() {
+                    ctx.frontend
+                        .stdout(&serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                ctx.write_json(&report, output.as_deref())?;
+            }
         }
         Command::ScreenModels {
             model: source,

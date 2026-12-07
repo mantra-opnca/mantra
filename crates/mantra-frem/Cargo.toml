@@ -14,11 +14,11 @@ mantra-engine = { path = "../mantra-engine" }
 mantra-fit = { path = "../mantra-fit" }
 mantra-manifolds = { path = "../mantra-manifolds" }
 mantra-model = { path = "../mantra-model" }
-mantra-plot = { path = "../mantra-plot" }
 mantra-types = { path = "../mantra-types" }
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 
 [dev-dependencies]
 mantra-information = { path = "../mantra-information" }

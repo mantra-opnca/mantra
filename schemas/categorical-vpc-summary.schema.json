@@ -938,6 +938,13 @@
       ],
       "type": "object"
     },
+    "MissingStratum": {
+      "enum": [
+        "refuse",
+        "stratum"
+      ],
+      "type": "string"
+    },
     "QuantileType": {
       "description": "Hyndman and Fan's sample quantile definitions. `Type7` is R's and NumPy's default (linear\ninterpolation between order statistics at `(n - 1) p`); `Type6` is the Weibull plotting\nposition `p (n + 1)`; `Type2` averages at discontinuities; `Type1` is the inverse of the\nempirical distribution function.",
       "enum": [
@@ -1047,6 +1054,20 @@
         },
         "covariate": {
           "type": "string"
+        },
+        "levels": {
+          "description": "For a categorical covariate: its levels in the order the strata are reported (issue\n#380). A subject at a level not listed is refused by name. Absent: the order the levels\nare first met in the records.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "missing": {
+          "$ref": "#/$defs/MissingStratum",
+          "description": "What a subject with no baseline value of the covariate is (issue #380): refused, or a\nstratum of its own, named as missing and reported last. Nothing is imputed."
         }
       },
       "required": [

@@ -15,6 +15,10 @@
       "description": "The values each covariate's contrasts are taken at, in its declared unit. Omitted for a\ncovariate, the 5th and 95th percentiles of its recorded values.",
       "type": "object"
     },
+    "joint_covariance": {
+      "description": "Report the fitted joint covariance of the response effects and the covariates' Gaussian\ncoordinates (issue #380): what a joint correlation matrix is drawn from.",
+      "type": "boolean"
+    },
     "quantile_probabilities": {
       "default": [
         0.025,
@@ -27,6 +31,10 @@
         "type": "number"
       },
       "type": "array"
+    },
+    "retain_draws": {
+      "description": "Keep every contrast's value at each draw of the uncertainty report as a\n`mantra.frem-contrast-draws/v1alpha1` artifact the report names by digest (issue #380).\nRefused where the uncertainty report has no draws.",
+      "type": "boolean"
     },
     "schema_version": {
       "const": "mantra.frem-report-request/v1alpha1"

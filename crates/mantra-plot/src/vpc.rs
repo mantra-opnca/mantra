@@ -466,6 +466,189 @@ pub fn vpc_figure(summary: &VpcSummary, options: &VpcFigure) -> Figure {
     figure
 }
 
+/// What makes two VPC summaries the same check of two models (issue #380): the request, the
+/// observed events, the endpoint and the strata. Each difference is named.
+pub fn pair_differences(first: &VpcSummary, second: &VpcSummary) -> Vec<String> {
+    let mut out = Vec::new();
+    if first.request_digest != second.request_digest {
+        out.push(format!(
+            "the requests differ ({} and {})",
+            first.request_digest, second.request_digest
+        ));
+    }
+    match (
+        first.sources.get("events_fingerprint"),
+        second.sources.get("events_fingerprint"),
+    ) {
+        (Some(a), Some(b)) if a == b => {}
+        (Some(a), Some(b)) => out.push(format!("the observed events differ ({a} and {b})")),
+        _ => out.push("a summary does not record its events' fingerprint".into()),
+    }
+    if first.endpoint != second.endpoint {
+        out.push(format!(
+            "the endpoints differ ({} and {})",
+            first.endpoint, second.endpoint
+        ));
+    }
+    let names = |s: &VpcSummary| s.strata.iter().map(|s| s.name.clone()).collect::<Vec<_>>();
+    if names(first) != names(second) {
+        out.push(format!(
+            "the strata differ ({} and {})",
+            names(first).join(", "),
+            names(second).join(", ")
+        ));
+    }
+    out
+}
+
+/// One check of two models side by side (issue #380): a column per model and a row per stratum,
+/// on shared axes. Refused unless the two summaries are the same check ([`pair_differences`]):
+/// the same request, observed events, endpoint and strata. The observed statistics are then the
+/// same in both columns, and what differs is each model's simulated intervals.
+pub fn vpc_pair_figure(
+    first: (&str, &VpcSummary),
+    second: (&str, &VpcSummary),
+    options: &VpcFigure,
+) -> Result<Figure, String> {
+    if first.0 == second.0 {
+        return Err(format!(
+            "the two models need different labels (both are `{}`)",
+            first.0
+        ));
+    }
+    let differences = pair_differences(first.1, second.1);
+    if !differences.is_empty() {
+        return Err(format!(
+            "the two summaries are not one check of two models: {}",
+            differences.join("; ")
+        ));
+    }
+    let options = VpcFigure {
+        layout: GroupLayout::Panels,
+        ..options.clone()
+    };
+    let models = vec![first.0.to_string(), second.0.to_string()];
+    let mut figure = vpc_figure(first.1, &options);
+    let other = vpc_figure(second.1, &options);
+    let tag = |figure: &mut Figure, code: u32| {
+        for table in &mut figure.tables {
+            let rows = table.rows();
+            table.columns.push(Column::category(
+                "model",
+                models.clone(),
+                vec![Some(code); rows],
+            ));
+        }
+    };
+    tag(&mut figure, 0);
+    let mut other = other;
+    tag(&mut other, 1);
+    for mut table in other.tables {
+        table.id = format!("b.{}", table.id);
+        figure.tables.push(table);
+    }
+    for mut layer in other.layers {
+        // A reference line reads no table and is already drawn in every panel.
+        if layer.table.is_none() {
+            continue;
+        }
+        layer.id = format!("b.{}", layer.id);
+        layer.table = layer.table.map(|t| format!("b.{t}"));
+        layer.attached_to = layer.attached_to.map(|l| format!("b.{l}"));
+        // The same series as the first model's: one legend entry.
+        layer.in_legend = false;
+        figure.layers.push(layer);
+    }
+    let strata: Vec<String> = first.1.strata.iter().map(|s| s.name.clone()).collect();
+    let covariate = first
+        .1
+        .request
+        .stratify
+        .as_ref()
+        .map(|s| s.covariate.clone())
+        .unwrap_or_default();
+    figure.facet = Some(crate::Facet::Grid {
+        rows: (strata.len() > 1).then(|| crate::FacetVariable {
+            column: "stratum".into(),
+            label: covariate,
+            levels: strata,
+        }),
+        cols: Some(crate::FacetVariable {
+            column: "model".into(),
+            label: "model".into(),
+            levels: models.clone(),
+        }),
+        scales: FacetScales::Fixed,
+        empty: crate::EmptyPanels::Show,
+    });
+    figure.title = format!("{} · {} vs {}", figure.title, first.0, second.0);
+    // Each stratum's support (the same in both columns), and what each model's simulation lacks.
+    for (k, stratum) in first.1.strata.iter().enumerate() {
+        let mut subjects: Vec<&str> = stratum.points.iter().map(|p| p.subject.as_str()).collect();
+        subjects.sort_unstable();
+        subjects.dedup();
+        let lacking = |s: &mantra_predictive_check::vpc::VpcStratum| {
+            let undefined = s
+                .bins
+                .iter()
+                .filter(|b| b.simulated.iter().any(|q| q.median.is_none()))
+                .count();
+            (s.simulated_absent > 0 || undefined > 0).then(|| {
+                format!(
+                    "{} absent simulated values, {undefined} of {} {} with an undefined simulated percentile",
+                    s.simulated_absent,
+                    s.bins.len(),
+                    if matches!(first.1.request.binning, Binning::Binless { .. }) {
+                        "grid points"
+                    } else {
+                        "bins"
+                    }
+                )
+            })
+        };
+        let mut note = format!(
+            "{}: {} subjects, {} records",
+            stratum.name,
+            subjects.len(),
+            stratum.points.len()
+        );
+        for (label, s) in [(first.0, stratum), (second.0, &second.1.strata[k])] {
+            if let Some(text) = lacking(s) {
+                note.push_str(&format!("; {label}: {text}"));
+            }
+        }
+        figure.notes.push(note);
+    }
+    for note in other.notes {
+        if !figure.notes.contains(&note) {
+            figure.notes.push(format!("{}: {note}", second.0));
+        }
+    }
+    let hash = |s: &VpcSummary| {
+        s.sources
+            .get("model_hash")
+            .map(|h| h.chars().take(12).collect::<String>())
+            .unwrap_or_default()
+    };
+    figure.notes.push(format!(
+        "one check of two models: the same request, observed events, endpoint and strata; {} is model {}, {} is model {}{}",
+        first.0,
+        hash(first.1),
+        second.0,
+        hash(second.1),
+        if hash(first.1) == hash(second.1) {
+            " (the same model)"
+        } else {
+            ""
+        }
+    ));
+    figure.notes.push(format!(
+        "{}: {} replicates; {}: {} replicates",
+        first.0, first.1.replicates, second.0, second.1.replicates
+    ));
+    Ok(figure)
+}
+
 /// The fraction of records below the limit per bin, observed against the simulated interval:
 /// `None` where nothing in the check is censored. Strata are laid out as `options` says.
 pub fn censored_fraction_figure(summary: &VpcSummary, options: &VpcFigure) -> Option<Figure> {
@@ -675,6 +858,7 @@ mod tests {
             stratify: stratified.then(|| Stratify {
                 covariate: "WT".into(),
                 breaks: Some(vec![70.0]),
+                ..Default::default()
             }),
             select: None,
             correction: Correction::None,
@@ -770,6 +954,96 @@ mod tests {
         // The records lie beneath, faint.
         assert_eq!(overlaid.layers[0].id, "records");
         assert_eq!(overlaid.layers[0].opacity, Some(0.35));
+    }
+
+    #[test]
+    fn a_matched_pair_is_a_stratum_by_model_grid_and_anything_else_is_refused_by_name() {
+        let with_events = |mut s: VpcSummary, hash: &str| {
+            s.sources
+                .insert("events_fingerprint".into(), "sha256:e".into());
+            s.sources.insert("model_hash".into(), hash.into());
+            s
+        };
+        let base = with_events(summary(true, None, false), "aaaa");
+        let refit = with_events(summary(true, None, true), "bbbb");
+        let figure =
+            vpc_pair_figure(("base", &base), ("refit", &refit), &VpcFigure::default()).unwrap();
+        let Some(Facet::Grid { rows, cols, .. }) = &figure.facet else {
+            panic!("a grid: {:?}", figure.facet);
+        };
+        let strata: Vec<String> = base.strata.iter().map(|s| s.name.clone()).collect();
+        assert_eq!(rows.as_ref().unwrap().levels, strata);
+        assert_eq!(cols.as_ref().unwrap().levels, ["base", "refit"]);
+        assert_eq!(figure.panels().len(), 2 * strata.len());
+        // Every table is one model's, and the second model's layers repeat no legend entry.
+        let single = vpc_figure(&base, &VpcFigure::default());
+        assert_eq!(figure.tables.len(), 2 * single.tables.len());
+        for table in &figure.tables {
+            let model = table.column("model").expect("a model column");
+            let expected = if table.id.starts_with("b.") {
+                "refit"
+            } else {
+                "base"
+            };
+            assert!((0..table.rows()).all(|r| model.values.text_at(r) == Some(expected)));
+        }
+        assert!(figure
+            .layers
+            .iter()
+            .filter(|l| l.id.starts_with("b."))
+            .all(|l| !l.in_legend));
+        // The same values as each model's own figure.
+        for table in &single.tables {
+            let paired = figure.table(&table.id).unwrap();
+            for column in &table.columns {
+                assert_eq!(paired.column(&column.name), Some(column), "{}", table.id);
+            }
+        }
+        let notes = figure.notes.join("\n");
+        assert!(
+            notes.contains("WT < 70: 4 subjects, 12 records; refit: 1 absent simulated values"),
+            "{notes}"
+        );
+        assert!(
+            notes.contains("base is model aaaa, refit is model bbbb"),
+            "{notes}"
+        );
+        assert!(
+            figure.problems(&[]).is_empty(),
+            "{:?}",
+            figure.problems(&[])
+        );
+
+        // Another request, other events, other strata: each named.
+        let unstratified = with_events(summary(false, None, false), "cccc");
+        let refused = vpc_pair_figure(
+            ("base", &base),
+            ("refit", &unstratified),
+            &VpcFigure::default(),
+        )
+        .unwrap_err();
+        assert!(refused.contains("the requests differ"), "{refused}");
+        assert!(refused.contains("the strata differ"), "{refused}");
+        let mut elsewhere = refit.clone();
+        elsewhere
+            .sources
+            .insert("events_fingerprint".into(), "sha256:f".into());
+        let refused = vpc_pair_figure(
+            ("base", &base),
+            ("refit", &elsewhere),
+            &VpcFigure::default(),
+        )
+        .unwrap_err();
+        assert!(refused.contains("the observed events differ"), "{refused}");
+        let unrecorded = summary(true, None, false);
+        assert!(vpc_pair_figure(
+            ("a", &unrecorded),
+            ("b", &unrecorded),
+            &VpcFigure::default()
+        )
+        .unwrap_err()
+        .contains("does not record its events' fingerprint"));
+        assert!(vpc_pair_figure(("a", &base), ("a", &refit), &VpcFigure::default()).is_err());
     }
 
     #[test]

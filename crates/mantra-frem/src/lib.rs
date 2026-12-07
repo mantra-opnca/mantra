@@ -28,7 +28,10 @@ pub use predict::{
     FremSubjectPrediction, FREM_PREDICTION_REPORT_SCHEMA, FREM_PREDICTION_REQUEST_SCHEMA,
 };
 pub use report::{
-    report, FremReport, FremReportRequest, FREM_REPORT_REQUEST_SCHEMA, FREM_REPORT_SCHEMA,
+    report, report_with_draws, FremContrastDraw, FremContrastDraws, FremContrastDrawsHeader,
+    FremContrastDrawsRecord, FremDrawQuantity, FremDrawQuantityKind, FremDrawScale,
+    FremJointCovariance, FremReport, FremReportRequest, FREM_CONTRAST_DRAWS_FILENAME,
+    FREM_CONTRAST_DRAWS_SCHEMA, FREM_REPORT_REQUEST_SCHEMA, FREM_REPORT_SCHEMA,
 };
 pub use request::{
     FremCategoricalRequest, FremConstructionRequest, FremCovariateRequest,

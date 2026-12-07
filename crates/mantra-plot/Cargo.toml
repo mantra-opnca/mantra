@@ -14,12 +14,15 @@ mantra-design = { path = "../mantra-design" }
 mantra-engine = { path = "../mantra-engine" }
 mantra-explore = { path = "../mantra-explore" }
 mantra-fit = { path = "../mantra-fit" }
+mantra-frem = { path = "../mantra-frem" }
 mantra-geometry = { path = "../mantra-geometry" }
 mantra-information = { path = "../mantra-information" }
 mantra-model = { path = "../mantra-model" }
 mantra-plot-spec = { path = "../mantra-plot-spec" }
+mantra-postre = { path = "../mantra-postre" }
 mantra-predictive-check = { path = "../mantra-predictive-check" }
 mantra-project = { path = "../mantra-project" }
+mantra-screening = { path = "../mantra-screening" }
 mantra-types = { path = "../mantra-types" }
 rand.workspace = true
 rand_chacha.workspace = true

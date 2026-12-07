@@ -19,6 +19,9 @@ use mantra_api::plot_render::{self, RenderSettings};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+#[path = "covariate_plot_cli.rs"]
+pub mod covariates;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Against {
     Time,
@@ -946,6 +949,28 @@ pub enum PlotCommand {
     /// a step is never called a tangent, an eigendirection has no head, and every row the
     /// report holds keeps its state and its place in the counts.
     Vectors(VectorsArgs),
+    /// Covariate effects (issue #380): the labelled contrasts of a covariate analysis as a
+    /// forest, a ridgeline of their draws, the two side by side on the same rows and effect
+    /// axis, or one continuous covariate's effect profile. Reads a FREM report (marginal and
+    /// mutually adjusted effects apart), a PostRe full model or a PostRe selection's reference
+    /// draws; effects of different estimands are different series and share a row only where
+    /// covariate, value, reference and scale are the same.
+    CovariateEffects(covariates::EffectsArgs),
+    /// A fitted FREM model's remaining variability (issue #380): for each response effect and
+    /// conditioning subset of the covariates, the fraction of its variance the subset explains
+    /// or the variance that remains, with the report's interval.
+    FremVariability(covariates::VariabilityArgs),
+    /// A covariate search's path and candidate evidence (issue #380): the steps in order, each
+    /// candidate's statistic against the threshold it was read against, and what became of it
+    /// (chosen, met its threshold and not chosen, did not meet it, unqualified, failed,
+    /// refused; a candidate with no statistic is named, never drawn). A LASSO is drawn as its
+    /// penalty path and a projection as its held-out score by size.
+    CovariateSearch(covariates::SearchArgs),
+    /// A covariate analysis's correlation matrix (issue #380): the observed baseline
+    /// covariates of the events, each pair over the subjects with both values and its support
+    /// named, or a fitted FREM model's joint correlation of its response effects and covariate
+    /// coordinates. (The estimates' correlations are `plot correlation`.)
+    CovariateCorrelation(covariates::CorrelationArgs),
     /// A quantity over one complete rectilinear grid as a 3-D surface (issue #361): a surface
     /// exploration's evaluand over its tensor grid of two coordinates, or a decision report's
     /// criterion over two axes of its declared grid. A grid point without a finite value is a
@@ -1078,6 +1103,14 @@ pub enum PlotCommand {
         /// For a derived-metric check, the view drawn, by name (the first where absent).
         #[arg(long)]
         view: Option<String>,
+        /// A second summary of the same check under another model (issue #380): the two are
+        /// drawn side by side, a column per model and a row per stratum. Refused unless request,
+        /// observed events, endpoint and strata are the same.
+        #[arg(long, requires = "labels")]
+        against: Option<PathBuf>,
+        /// The two models' names, `SOURCE's,AGAINST's` (`base,refit`).
+        #[arg(long, requires = "against")]
+        labels: Option<String>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1185,6 +1218,10 @@ impl PlotCommand {
             Self::Comparison { .. } => "plot-comparison",
             Self::Slice { .. } => "plot-slice",
             Self::Vectors(_) => "plot-vectors",
+            Self::CovariateEffects(_) => "plot-covariate-effects",
+            Self::FremVariability(_) => "plot-frem-variability",
+            Self::CovariateSearch(_) => "plot-covariate-search",
+            Self::CovariateCorrelation(_) => "plot-covariate-correlation",
             Self::Surface(_) => "plot-surface",
             Self::Frames(_) => "plot-frames",
             Self::Sensitivity { .. } => "plot-sensitivity",
@@ -2665,6 +2702,10 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             figure.provenance.sources.extend(extra);
             write_figure(ctx, &figure, output.as_deref())?;
         }
+        PlotCommand::CovariateEffects(args) => covariates::run_effects(ctx, args)?,
+        PlotCommand::FremVariability(args) => covariates::run_variability(ctx, args)?,
+        PlotCommand::CovariateSearch(args) => covariates::run_search(ctx, args)?,
+        PlotCommand::CovariateCorrelation(args) => covariates::run_correlation(ctx, args)?,
         PlotCommand::Vectors(args) => {
             let (figure, output) = vectors_figure(args)?;
             write_figure(ctx, &figure, output.as_deref())?;
@@ -2891,6 +2932,8 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             censored_fraction,
             unit,
             view,
+            against,
+            labels,
             output,
         } => {
             let read = read_source(&source, &["vpc_summary"], "VPC summary")?;
@@ -2904,6 +2947,10 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 .unwrap_or_default();
             let layout: plot::GroupLayout = layout.into();
             use mantra_api::predictive_check::{categorical, derived, survival};
+            if against.is_some() && schema != mantra_api::predictive_check::vpc::VPC_SUMMARY_SCHEMA
+            {
+                bail!("--against draws a matched pair of continuous VPC summaries; this summary is {schema}");
+            }
             if schema != derived::DERIVED_METRIC_VPC_SUMMARY_SCHEMA && view.is_some() {
                 bail!("--view names a view of a derived-metric check; this summary is {schema}");
             }
@@ -2955,7 +3002,31 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 points,
                 layout,
             };
-            let mut figure = if censored_fraction {
+            let mut second = None;
+            let mut figure = if let (Some(against), Some(labels)) = (&against, &labels) {
+                if censored_fraction {
+                    bail!(
+                        "--against draws the check's percentiles; it takes no --censored-fraction"
+                    );
+                }
+                let [first_label, second_label]: [String; 2] = pair(labels, "--labels")?;
+                let other_read = read_source(against, &["vpc_summary"], "VPC summary")?;
+                let other: mantra_api::predictive_check::vpc::VpcSummary =
+                    serde_json::from_slice(&other_read.bytes).with_context(|| {
+                        format!(
+                            "{} is not a continuous VPC summary (a matched pair is drawn for a continuous check)",
+                            against.display()
+                        )
+                    })?;
+                let figure = plot::vpc::vpc_pair_figure(
+                    (&first_label, &summary),
+                    (&second_label, &other),
+                    &options,
+                )
+                .map_err(anyhow::Error::msg)?;
+                second = Some(other_read);
+                figure
+            } else if censored_fraction {
                 plot::vpc::censored_fraction_figure(&summary, &options).ok_or_else(|| {
                     anyhow!("nothing in the check is censored: it has no censored fraction to draw")
                 })?
@@ -2963,6 +3034,9 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 plot::vpc::vpc_figure(&summary, &options)
             };
             stamp_source(&mut figure, &read);
+            if let Some(other) = &second {
+                stamp_source(&mut figure, other);
+            }
             write_figure(ctx, &figure, output.as_deref())?;
         }
         PlotCommand::NcaCheck {

@@ -141,6 +141,11 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `surface_sources::decision_surface` | a decision report whose `enumerate` request declared its grid (`declare_grid`) | `surface REPORT --criterion C --x A --y B [--hold D=V]` |
 | `sensitivity::trajectory_figure`, `tornado_figure` | a local sensitivity report (`mantra explore-sensitivity`) | `sensitivity S [--view trajectory\|tornado]` |
 | `model_map::figure` | a model package's map, or a map or tables document of either version (`docs/model-map.md`, issue #334) | `model-map MODEL [--tile-columns N --tile K]` |
+| `covariate_effects::effects_figure`, `profile_figure` | a FREM report bundle (with its retained contrast draws), a PostRe full model, a PostRe selection's reference draws (issue #380, "Covariate analyses") | `covariate-effects SOURCE... [--view forest\|ridgeline\|combined\|profile] [--scale ratio\|shift]` |
+| `covariate_effects::frem_variability_figure` | a FREM report | `frem-variability SOURCE [--show fraction-explained\|remaining-variance]` |
+| `covariate_search::search_figure`, `lasso_figure`, `projpred_figure` | a covariate search, stepwise search or score screen; a LASSO or projection path | `covariate-search SOURCE [--view path\|candidates]` |
+| `covariate_correlation::observed_figure`, `joint_figure` | an event document's baseline covariates; a FREM report's joint covariance | `covariate-correlation SOURCE [--view covariates\|joint]` |
+| `vpc::vpc_pair_figure` | two `mantra vpc` summaries of one check | `vpc SUMMARY --against SUMMARY --labels A,B` |
 
 A builder that splits by a group (endpoints, strata, sources, effects, scenarios) draws the groups in a
 panel each or overlaid in one panel in their own colours, the caller's choice (`mantra_plot::GroupLayout`,
@@ -752,6 +757,68 @@ compared records faint beneath. Strata are panels, or with `--layout overlay` on
 carry no point marks and its smoothing is one note. `--censored-fraction` draws the fraction below the
 limit, observed against the replicates' interval.
 
+`mantra plot vpc SUMMARY --against SUMMARY --labels base,refit` (issue #380) draws two summaries as one
+check of two models: a stratum by model grid on shared axes, the second model's layers out of the
+legend. It is refused by name unless the two ran one request (by digest) on the same observed events
+(by fingerprint), endpoint and strata; the figure names both model hashes, each model's replicates and
+every stratum's subjects and records. Strata are drawn in the summary's order, which is the request's:
+a numeric covariate's intervals by its breaks, a categorical covariate's declared `levels`, then any
+level met in the data, and last the declared missing stratum (`docs/vpc.md`).
+
+### Covariate analyses
+
+Four builders read the typed reports of a covariate analysis (issue #380). Each reads a run bundle
+(`frem report --bundle`, `search-covariates --bundle`, `screen-covariates --bundle`, `postre
+stepwise|search|lasso|projpred|select|full-model|frem --bundle`) or the bare report, and dispatches on
+the report's schema; a `postre refit` or `postre library` report is refused by name.
+
+**Effects** (`covariate_effects.rs`, `mantra plot covariate-effects`). Every source is lowered to one
+row type: the parameter, the covariate, the contrast (a value against a reference with its unit, or a
+level against a reference level), the estimand, the scale (`ratio` to the reference, null 1, or `shift`
+on the parameter's chart, null 0), the method and objective as the report names them, the estimate,
+the interval with its source, level and qualification, and the draws where the source kept them. The
+estimands are a FREM effect conditional on the covariate alone (`FREM marginal`), adjusted for a named
+subset, a continuous effect unadjusted for the categorical covariates (a mixture over the cells), and a
+conditional model's coefficient (`full model`, a selection's reference). Rows are one series only
+where method and estimand are the same, and two series share a row only where covariate, value,
+reference and scale are the same; what a series does not estimate is named. A parameter no covariate
+reaches (every contrast the null exactly) is named and left out. The views:
+
+| `--view` | Draws | Needs |
+|---|---|---|
+| `forest` | each estimate with its interval, panels by parameter | a report with contrasts |
+| `ridgeline` | each contrast's density over the source's draws | draws; refused as `insufficient inputs` when no row has any |
+| `combined` | the two side by side on the same rows and effect axis | rows without draws keep their estimates and are named; no normal is implied from an interval |
+| `profile` | one continuous covariate's effect over the requested values, the reference a point of each curve, the observed range shaded from `--events` or the report | `--covariate C` and its contrasts at three values or more |
+
+`--interval auto|delta|draws` and `--level` choose a FREM report's interval; an interval keeps the
+qualification of the uncertainty report it came from, and a PostRe full model's is unqualified (a
+research estimate). Failed draws are counted in the notes and are in no quantile or density.
+
+**Remaining variability** (`mantra plot frem-variability`): for each response effect and conditioning
+subset, the fraction of its variance the subset explains, or the variance that remains.
+
+**Search evidence** (`covariate_search.rs`, `mantra plot covariate-search`). A search, a stepwise search
+and a score screen become steps of candidates, each with its statistic, the threshold it was read
+against, and a status in a fixed order: chosen, met its threshold and not chosen, did not meet it,
+unqualified, failed, refused. A candidate with no statistic is named in the notes with its reason and
+never drawn. `--view path` puts the steps in order with what each chose; `--view candidates` names
+every candidate. One threshold common to every candidate is a line on the value axis, otherwise each
+candidate carries its own tick. A statistic's Monte Carlo error, where the backend reports one, is a
+whisker. The notes hold the method, the objective, the groups a step set aside without fitting them,
+the steps that fitted nothing, the fits and failed fits, the stop and the selected structure. A LASSO
+is its penalty path and a projection its held-out score by size; neither has candidate tests, and
+`--view candidates` says so.
+
+**Correlations** (`covariate_correlation.rs`, `mantra plot covariate-correlation`). `--view covariates`
+reads an event document's baseline covariates: Pearson correlations over the subjects with both
+values, each cell's support in the notes, a two-level categorical covariate coded 0/1 and one with
+more levels named and left out. `--view joint` reads a FREM report's fitted joint covariance of the
+response effects and covariate coordinates (`joint_covariance: true` in the report request). The
+estimates' correlations are `mantra plot correlation`.
+
+Evidence: `validation/covariate_plotset/README.md`.
+
 ### Capabilities and extensions
 
 A builder reads a typed capability, not an artifact (`source.rs`): `OrderedSeriesSource` (series
@@ -903,7 +970,11 @@ content-addressed manifest:
   directory, or `"part": "model"` or `"events"` for its files), `{"document": "vpc_request"}` (one of the
   plotset's inline documents written to a file) or `{"summary": true}` (what the plot's check wrote). A
   plot may run a check first, `mantra vpc` or `mantra nca-check` with its own arguments, and draw its
-  summary. Sources are rules: `run` and `attempt` pin one run when the plotset is recorded; `ref` and
+  summary. A plot that compares checks declares `checks` instead, each with a `name`, and reads each
+  summary as `{"summary_of": NAME}` (issue #380; a plot has `check` or `checks`, never both, the names
+  are file-safe and unique, and every named summary is read). A plotset may also list `omitted` plots
+  (`name`, `builder`, `reason`): plots a starter could not write from its inputs, which validation
+  and rendering report and nothing draws. Sources are rules: `run` and `attempt` pin one run when the plotset is recorded; `ref` and
   `latest` (the attempt of an analysis that ended last with a run) are resolved when it is rendered and
   the figure records the run each gave. The plotset names a base theme (a built-in, or a theme record by
   id or ref name, pinned to its id when recorded) with patches, a page size, the formats, display
@@ -953,10 +1024,21 @@ an id, the short id a footer prints or any prefix of six or more hex characters 
 prefix is refused naming its matches), or the figure a detached file is an export of: by its bytes, else
 by the id it carries. `mantra project export-figure` writes one export's verified bytes; `mantra project
 figures [--all]` lists the current (or every) figure with its short id, plotset, plot, lifecycle and
-supersession. `mantra project starter-plotset --fit F [--simulation S --vpc-request R]` writes a plotset
-of the diagnostic figures the fit's run holds the artifacts for (observations with predictions, CWRES
-against time and the prediction, their QQ plot, shrinkage, the trace; from an uncertainty report the
-forest, correlations and metric spectrum) and, with a simulation and a request, its VPC.
+supersession.
+
+`mantra project starter-plotset --kind K` writes a plotset from runs the project holds, each named by
+attempt, run or ref. A plot whose inputs are absent is not left out silently: it is an entry of the
+plotset's `omitted` with the reason, repeated by `validate-plotset` and by `render-plotset` (as a
+warning and in its report).
+
+| `--kind` | Inputs | Plots |
+|---|---|---|
+| `fit-diagnostics` (default) | `--fit`; `--simulation` and `--vpc-request` | observations with predictions, CWRES against time and the prediction, their QQ plot, shrinkage, the trace; from an uncertainty report the forest, correlations and metric spectrum; the VPC |
+| `covariate-frem` | `--frem-report` (a `frem report --bundle` run); `--fit`, `--simulation`, `--vpc-request` for the check | the effects as a forest, a ridgeline and the two combined (the last two need `retain_draws`), a profile of each continuous covariate requested at three values or more, remaining variability, the joint correlation (needs `joint_covariance`), the observed covariates' correlations, and a VPC stratified as the request declares. The checked fit is a response model's: `simulate --fit` and `mantra vpc` do not read a FREM model, and a FREM fit given here is named in `omitted` |
+| `covariate-search` | `--search` (a search, stepwise search, screen, LASSO or projection run); `--fit` (base) and `--refit` (selected); `--simulation`, `--refit-simulation`, `--vpc-request`; `--full-model` | the search path and candidates, the full model's effects (interval only: the ridgeline is always `omitted`), the observed covariates' correlations, the two fits' estimates, and the matched VPC of base and refit as two named checks under the one request |
+
+Evidence for the covariate kinds: `validation/covariate_plotset/README.md` and
+`crates/mantra-cli/tests/covariate_plotset_cli.rs`.
 
 The workspace (`docs/tui.md`) shows a plotset's figures in turn (`plotset NAME [render]`, `figure
 next|prev`), one figure by id or short id (`figure ID`), with the cursor on its values, and writes the

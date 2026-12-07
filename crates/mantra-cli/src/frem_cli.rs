@@ -7,6 +7,7 @@
 use super::{read_json, Ctx, Exit};
 use anyhow::{bail, Context, Result};
 use clap::Subcommand;
+use mantra_api::bundle;
 use mantra_api::engine;
 use mantra_api::fit::FitResult;
 use mantra_api::frem::{self, FremConstructionRequest, FremPredictionRequest, FremReportRequest};
@@ -59,11 +60,22 @@ pub enum FremCommand {
         /// A `mantra uncertainty` report of the fit, in place of the fit's own.
         #[arg(long)]
         uncertainty: Option<PathBuf>,
-        /// A `mantra.frem-report-request/v1alpha1` document: more subsets, contrast values.
+        /// A `mantra.frem-report-request/v1alpha1` document: more subsets, contrast values,
+        /// and `retain_draws` to keep every contrast's value at each draw as an artifact.
         #[arg(long)]
         request: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
+        /// Write a run bundle: the report, its request, the fit and uncertainty report it read
+        /// and, where the request retains them, the contrast draws
+        /// (`mantra.frem-contrast-draws/v1alpha1`). What a project plotset reads.
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        /// Where the retained contrast draws are written without a bundle.
+        #[arg(long, conflicts_with = "bundle")]
+        draws_output: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
     },
     /// Simulate a FREM model under a named experiment: `joint` draws the response effects and
     /// covariates together (the covariates drawn are reported), `conditional` draws the response
@@ -120,6 +132,10 @@ impl FremCommand {
         }
     }
 }
+
+/// The bundle artifact kinds of `frem report --bundle` (issue #380).
+pub(crate) const FREM_REPORT_KIND: &str = "frem_report";
+pub(crate) const FREM_CONTRAST_DRAWS_KIND: &str = "frem_contrast_draws";
 
 fn write_new(path: &std::path::Path, bytes: &[u8], overwrite: bool) -> Result<()> {
     if path.exists() && !overwrite {
@@ -184,20 +200,30 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: FremCommand) -> Result<Exit> {
             uncertainty,
             request,
             output,
+            bundle,
+            draws_output,
+            overwrite,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let fit: FitResult = crate::read_fit_result(&fit_result)?;
-            let uncertainty = match uncertainty {
-                Some(path) => Some(read_json(&path)?),
-                None => fit.uncertainty.clone(),
-            };
-            let request: FremReportRequest = match request {
-                Some(path) => read_json(&path)?,
+            let uncertainty: Option<mantra_api::fit::ParameterUncertaintyReport> =
+                match &uncertainty {
+                    Some(path) => Some(read_json(path)?),
+                    None => fit.uncertainty.clone(),
+                };
+            let request: FremReportRequest = match &request {
+                Some(path) => read_json(path)?,
                 None => FremReportRequest::default(),
             };
-            let report = {
+            if request.retain_draws && bundle.is_none() && draws_output.is_none() {
+                bail!(
+                    "the request retains the contrast draws: pass --bundle or --draws-output \
+                     for the artifact the report names"
+                );
+            }
+            let (report, draws) = {
                 let _phase = ctx.progress.phase("report");
-                frem::report(
+                frem::report_with_draws(
                     &fitted_package(&package, &fit)?,
                     &population,
                     uncertainty.as_ref(),
@@ -205,7 +231,76 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: FremCommand) -> Result<Exit> {
                 )
                 .map_err(anyhow::Error::msg)?
             };
-            ctx.write_json(&report, output.as_deref())?;
+            let failed_draws = report.uncertainty.as_ref().map_or(0, |u| u.failed_draws);
+            ctx.progress.failures("failed_draws", failed_draws);
+            let draws = draws
+                .map(|draws| draws.to_ndjson().map_err(anyhow::Error::msg))
+                .transpose()?;
+            if let (Some(path), Some(text)) = (&draws_output, &draws) {
+                write_new(path, text.as_bytes(), overwrite)?;
+                ctx.progress.artifact(path);
+            }
+            if let Some(ref bundle_dir) = bundle {
+                // A report whose uncertainty is unqualified, or that left draws out, is partial.
+                let qualified = report.uncertainty.as_ref().is_none_or(|u| u.qualified);
+                let status = if qualified && failed_draws == 0 {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let mut builder = bundle::RunBundleBuilder::new(
+                    bundle::new_bundle_id(),
+                    "frem-report",
+                    status,
+                    ctx.frontend.environment(),
+                    fs::read(&source)?,
+                    fs::read(&events)?,
+                    serde_json::to_vec_pretty(&model::RuntimePolicy::default())?,
+                )
+                .with_artifact(
+                    "frem-report",
+                    "frem-report.json",
+                    FREM_REPORT_KIND,
+                    serde_json::to_vec_pretty(&report)?,
+                )
+                .with_artifact(
+                    "frem-report-request",
+                    "frem-report-request.json",
+                    "frem_report_request",
+                    serde_json::to_vec_pretty(&request)?,
+                )
+                .with_artifact(
+                    "fit",
+                    "fit.json",
+                    bundle::FIT_ESTIMATES_KIND,
+                    fs::read(&fit_result)?,
+                )
+                .with_counts(0, failed_draws);
+                if let Some(uncertainty) = &uncertainty {
+                    builder = builder.with_artifact(
+                        "parameter-uncertainty",
+                        "parameter-uncertainty.json",
+                        "parameter_uncertainty_report",
+                        serde_json::to_vec_pretty(uncertainty)?,
+                    );
+                }
+                if let Some(text) = &draws {
+                    builder = builder.with_artifact(
+                        "frem-contrast-draws",
+                        frem::FREM_CONTRAST_DRAWS_FILENAME,
+                        FREM_CONTRAST_DRAWS_KIND,
+                        text.clone().into_bytes(),
+                    );
+                }
+                let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
+                if output.is_none() {
+                    ctx.frontend
+                        .stdout(&serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                ctx.write_json(&report, output.as_deref())?;
+            }
         }
         FremCommand::Simulate {
             model: source,

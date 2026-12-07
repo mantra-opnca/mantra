@@ -213,6 +213,7 @@ fn a_numeric_stratum_is_the_interval_between_declared_breaks() {
     r.stratify = Some(Stratify {
         covariate: "WT".into(),
         breaks: Some(vec![60.0, 80.0]),
+        ..Default::default()
     });
     let s = vpc(c.sources(), &r, &RuntimePolicy::default()).unwrap();
     let names: Vec<(&str, usize)> = s
@@ -254,6 +255,7 @@ fn a_numeric_stratum_is_the_interval_between_declared_breaks() {
     r.stratify = Some(Stratify {
         covariate: "STUDY".into(),
         breaks: None,
+        ..Default::default()
     });
     let s = vpc(c.sources(), &r, &RuntimePolicy::default()).unwrap();
     let names: Vec<&str> = s.strata.iter().map(|s| s.name.as_str()).collect();
@@ -268,6 +270,7 @@ fn a_stratum_is_read_from_a_declared_covariate_or_refused_by_name() {
         r.stratify = Some(Stratify {
             covariate: covariate.into(),
             breaks,
+            ..Default::default()
         });
         vpc(c.sources(), &r, &RuntimePolicy::default()).unwrap_err()
     };
@@ -278,7 +281,7 @@ fn a_stratum_is_read_from_a_declared_covariate_or_refused_by_name() {
     );
     assert_eq!(
         refused("AGE", None),
-        "subject a has no baseline value of `AGE`: a stratum is read from a declared covariate, never inferred"
+        "subject a has no baseline value of `AGE`: a stratum is read from a declared covariate, never inferred (`stratify.missing: stratum` makes these subjects a stratum of their own)"
     );
 }
 
@@ -508,6 +511,7 @@ fn categorical_request() -> CategoricalVpcRequest {
         stratify: Some(Stratify {
             covariate: "STUDY".into(),
             breaks: None,
+            ..Default::default()
         }),
         select: None,
         minimum_records: 1,
@@ -840,6 +844,7 @@ fn an_event_time_check_compares_kaplan_meier_curves_with_the_simulations() {
     r.stratify = Some(Stratify {
         covariate: "STUDY".into(),
         breaks: None,
+        ..Default::default()
     });
     r.select = Some(RecordSelection {
         covariates: vec![CovariateCondition::Levels {

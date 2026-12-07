@@ -167,7 +167,7 @@ impl SourcePart {
 /// `"part": "model"` for its model file), one of the plotset's documents written to a file
 /// (`{"document": "vpc_request"}`), or the summary the plot's check wrote (`{"summary": true}`).
 /// Exactly one of the three.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct InputArgument {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -178,6 +178,9 @@ pub struct InputArgument {
     pub document: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub summary: Option<bool>,
+    /// The summary one of the plot's named `checks` wrote, by its name (issue #380).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary_of: Option<String>,
 }
 
 /// One argument of a plot's command line: literal text, or an input.
@@ -195,6 +198,10 @@ impl PlotArgument {
     pub fn placeholder(&self) -> String {
         match self {
             Self::Text(text) => text.clone(),
+            Self::Input(InputArgument {
+                summary_of: Some(name),
+                ..
+            }) => format!("<summary:{name}>"),
             Self::Input(input) => match (&input.source, &input.document, input.summary) {
                 (Some(source), _, _) => match input.part.unwrap_or_default() {
                     SourcePart::Bundle => format!("<source:{source}>"),
@@ -230,6 +237,10 @@ impl CheckCommand {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CheckStep {
+    /// The check's name among a plot's `checks` (issue #380): what a `summary_of` argument
+    /// reads. A plot's single `check` has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     pub command: CheckCommand,
     pub arguments: Vec<PlotArgument>,
 }
@@ -277,6 +288,10 @@ pub struct PlotEntry {
     pub builder: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub check: Option<CheckStep>,
+    /// Several checks run before the plot is drawn, each named (issue #380): the same check of
+    /// two models, drawn side by side. A plot has a `check` or `checks`, not both.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<CheckStep>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub arguments: Vec<PlotArgument>,
     /// JSON merge patches applied after the plotset's own.
@@ -286,6 +301,22 @@ pub struct PlotEntry {
     pub size: Option<PlotSize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub formats: Option<Vec<RenderFormat>>,
+}
+
+/// A plot a plotset names and does not draw, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OmittedPlot {
+    pub name: String,
+    pub builder: String,
+    pub reason: String,
+}
+
+impl PlotEntry {
+    /// Every check the plot runs, in order: its single `check`, or its named `checks`.
+    pub fn all_checks(&self) -> Vec<&CheckStep> {
+        self.check.iter().chain(self.checks.iter()).collect()
+    }
 }
 
 /// The theme every plot starts from.
@@ -340,6 +371,10 @@ pub struct Plotset {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub documents: BTreeMap<String, Value>,
     pub plots: Vec<PlotEntry>,
+    /// The plots a starter could not write from the inputs it was given, each with the reason
+    /// (issue #380): reported by validation and rendering, never drawn.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub omitted: Vec<OmittedPlot>,
     /// Display aliases for ids the footer prints (the exact ids stay in the metadata).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub aliases: BTreeMap<String, String>,
@@ -370,6 +405,7 @@ fn argument_problems(
     at: &str,
     plotset: &Plotset,
     summary_allowed: bool,
+    named: &[&str],
     out: &mut Vec<String>,
 ) {
     for (index, argument) in arguments.iter().enumerate() {
@@ -381,6 +417,7 @@ fn argument_problems(
             input.source.is_some(),
             input.document.is_some(),
             input.summary.is_some(),
+            input.summary_of.is_some(),
         ]
         .iter()
         .filter(|g| **g)
@@ -390,6 +427,18 @@ fn argument_problems(
                 "{at}: an input names exactly one of source, document and summary"
             ));
             continue;
+        }
+        if let Some(name) = &input.summary_of {
+            if !named.contains(&name.as_str()) {
+                out.push(format!(
+                    "{at}: no check `{name}` is declared among the plot's `checks`{}",
+                    if summary_allowed {
+                        " (its single `check` is read by `{\"summary\": true}`)"
+                    } else {
+                        ""
+                    }
+                ));
+            }
         }
         if input.part.is_some() && input.source.is_none() {
             out.push(format!("{at}: `part` belongs to a source"));
@@ -526,13 +575,52 @@ impl Plotset {
                     &format!("{at}.check"),
                     self,
                     false,
+                    &[],
                     &mut out,
                 );
+                if check.name.is_some() {
+                    out.push(format!("{at}.check: a single check takes no name"));
+                }
+                if !plot.checks.is_empty() {
+                    out.push(format!("{at}: a plot has a `check` or `checks`, not both"));
+                }
             }
-            argument_problems(&plot.arguments, &at, self, plot.check.is_some(), &mut out);
+            let mut named: Vec<&str> = Vec::new();
+            for (index, check) in plot.checks.iter().enumerate() {
+                let at = format!("{at}.checks[{index}]");
+                argument_problems(&check.arguments, &at, self, false, &[], &mut out);
+                match check.name.as_deref() {
+                    Some(name) if is_file_safe(name) && !named.contains(&name) => named.push(name),
+                    Some(name) if named.contains(&name) => {
+                        out.push(format!("{at}: a second check named `{name}`"));
+                    }
+                    Some(name) => out.push(format!(
+                        "{at}: `{name}` is not a name (letters, digits, `-`, `_` and `.`)"
+                    )),
+                    None => out.push(format!("{at}: a check among `checks` has a name")),
+                }
+            }
+            argument_problems(
+                &plot.arguments,
+                &at,
+                self,
+                plot.check.is_some(),
+                &named,
+                &mut out,
+            );
+            for name in &named {
+                let read = plot.arguments.iter().any(|a| {
+                    matches!(a, PlotArgument::Input(i) if i.summary_of.as_deref() == Some(name))
+                });
+                if !read {
+                    out.push(format!(
+                        "{at}: the check `{name}`'s summary is read by no argument (`{{\"summary_of\": \"{name}\"}}`)"
+                    ));
+                }
+            }
             let all = plot
-                .check
-                .iter()
+                .all_checks()
+                .into_iter()
                 .flat_map(|c| c.arguments.iter())
                 .chain(plot.arguments.iter());
             let mut reads_summary = false;
@@ -551,6 +639,23 @@ impl Plotset {
                 out.push(format!(
                     "{at}: the check's summary is read by no argument (`{{\"summary\": true}}`)"
                 ));
+            }
+        }
+        for (index, omitted) in self.omitted.iter().enumerate() {
+            let at = format!("omitted[{index}] ({})", omitted.name);
+            if !is_file_safe(&omitted.name) {
+                out.push(format!(
+                    "{at}.name: `{}` is not letters, digits, `-`, `_` and `.`",
+                    omitted.name
+                ));
+            }
+            if omitted.reason.trim().is_empty() {
+                out.push(format!("{at}: an omitted plot states its reason"));
+            }
+            if self.plots.iter().any(|p| p.name == omitted.name)
+                || self.omitted[..index].iter().any(|o| o.name == omitted.name)
+            {
+                out.push(format!("{at}: `{}` is named twice", omitted.name));
             }
         }
         for name in self.sources.keys() {
@@ -764,6 +869,9 @@ pub struct FigureTheme {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FigureCheck {
+    /// Its name among the plot's `checks`; absent for a single `check`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     pub command: String,
     /// Inputs as placeholders, as [`FigureManifest::arguments`].
     pub arguments: Vec<String>,
@@ -828,6 +936,9 @@ pub struct FigureManifest {
     pub arguments: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub check: Option<FigureCheck>,
+    /// The named checks the plot ran (issue #380), in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<FigureCheck>,
     /// The documents the arguments wrote to files, by name, each an object.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub documents: BTreeMap<String, Digest>,
@@ -879,7 +990,12 @@ impl FigureManifest {
     /// Every object the manifest names.
     pub fn payloads(&self) -> Vec<&Digest> {
         let mut out = vec![&self.spec, &self.theme.object];
-        out.extend(self.check.iter().map(|c| &c.summary));
+        out.extend(
+            self.check
+                .iter()
+                .chain(self.checks.iter())
+                .map(|c| &c.summary),
+        );
         out.extend(self.documents.values());
         out.extend(self.exports.iter().map(|e| &e.digest));
         out
@@ -1339,15 +1455,15 @@ mod tests {
                 source: Some("missing".into()),
                 part: None,
                 document: Some("request".into()),
-                summary: None,
+                ..Default::default()
             }));
         plotset.plots[0]
             .arguments
             .push(PlotArgument::Input(InputArgument {
                 source: None,
                 part: None,
-                document: None,
                 summary: Some(true),
+                ..Default::default()
             }));
         plotset.plots[1].name = "observations".into();
         plotset.destination = Some("../outside".into());
@@ -1381,6 +1497,7 @@ mod tests {
             sources: vec![],
             arguments: vec!["<source:fit>".into()],
             check: None,
+            checks: Vec::new(),
             documents: BTreeMap::new(),
             spec: digest.clone(),
             figure_digest: "sha256:00".into(),

@@ -47,6 +47,12 @@ mantra postre library model.json events.json --fit-result base-fit.json --bank b
     --request postre.json --output library-search.json
 ```
 
+Each report leaf but `refit` and `library` takes `--bundle DIR` (issue #380): the report as a run
+bundle with its request and the base fit, which a project records and `mantra plot covariate-effects`
+(a full model, a selection's reference draws) and `covariate-search` (stepwise, search, LASSO,
+projection) draw (`docs/plotting.md`, "Covariate analyses"). A full model's contrasts carry their
+covariate, reference, unit and level, read from the bank's dictionary.
+
 In R, `mantra_postre_bank()`, `mantra_postre_check()`, `mantra_postre_surface()`,
 `mantra_postre_select()`, `mantra_postre_stepwise()`, `mantra_postre_lasso()` and
 `mantra_postre_refit()`. `fixtures/postre/simple.request.json`

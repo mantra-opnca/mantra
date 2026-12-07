@@ -601,23 +601,48 @@ pub enum ProjectCommand {
         #[arg(long)]
         force: bool,
     },
-    /// Writes a starter plotset for a fit (an attempt, run or ref name): the diagnostic figures its
-    /// run holds the artifacts for, and with `--simulation` and `--vpc-request` a VPC. Record it
-    /// with `add-plotset`.
+    /// Writes a starter plotset from runs of the project (each an attempt, run or ref name).
+    /// `fit-diagnostics` (the default): the diagnostic figures a fit's run holds the artifacts
+    /// for, and with `--simulation` and `--vpc-request` a VPC. `covariate-frem`: a FREM report's
+    /// effects (forest, ridgeline, combined, profiles), remaining variability and correlations,
+    /// and a stratified VPC. `covariate-search`: a search's path and candidate evidence, the
+    /// selected model's effects, and the base and selected models' estimates and matched,
+    /// stratified VPC. A figure the inputs cannot supply is listed in the plotset's `omitted`
+    /// with the reason. Record it with `add-plotset`.
     StarterPlotset {
         #[arg(long)]
         project: PathBuf,
+        #[arg(long, value_enum, default_value = "fit-diagnostics")]
+        kind: crate::figure_cli::StarterKind,
+        /// The fit: the one diagnosed, the response model whose VPC stands beside a FREM analysis
+        /// (a FREM model itself is not simulated), or a search's base model.
         #[arg(long)]
-        fit: String,
+        fit: Option<String>,
         /// A simulation of the fitted model on the fit's events (`simulate --fit`), recorded in
         /// the project.
         #[arg(long, requires = "vpc_request")]
         simulation: Option<String>,
         /// A VPC request, kept in the plotset as a document.
-        #[arg(long, requires = "simulation")]
+        #[arg(long)]
         vpc_request: Option<PathBuf>,
-        #[arg(long, default_value = "diagnostics")]
-        plotset_name: String,
+        /// `covariate-frem`: the run `mantra frem report --bundle` wrote.
+        #[arg(long)]
+        frem_report: Option<String>,
+        /// `covariate-search`: the run of a search, a stepwise search or a score screen.
+        #[arg(long)]
+        search: Option<String>,
+        /// `covariate-search`: the fit of the selected model.
+        #[arg(long)]
+        refit: Option<String>,
+        /// `covariate-search`: a simulation of the selected model's fit on the same events.
+        #[arg(long, requires = "vpc_request")]
+        refit_simulation: Option<String>,
+        /// `covariate-search`: the run `mantra postre full-model --bundle` wrote.
+        #[arg(long)]
+        full_model: Option<String>,
+        /// The plotset's name (default: `diagnostics`, `covariates-frem` or `covariates-search`).
+        #[arg(long)]
+        plotset_name: Option<String>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1545,23 +1570,46 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
         }
         ProjectCommand::StarterPlotset {
             project,
+            kind,
             fit,
             simulation,
             vpc_request,
+            frem_report,
+            search,
+            refit,
+            refit_simulation,
+            full_model,
             plotset_name,
             output,
         } => {
+            use crate::figure_cli::{StarterInputs, StarterKind};
             let store = open(&project)?;
-            let request = match &vpc_request {
+            let request: Option<serde_json::Value> = match &vpc_request {
                 Some(path) => Some(super::read_json(path)?),
                 None => None,
             };
+            let plotset_name = plotset_name.unwrap_or_else(|| {
+                match kind {
+                    StarterKind::FitDiagnostics => "diagnostics",
+                    StarterKind::CovariateFrem => "covariates-frem",
+                    StarterKind::CovariateSearch => "covariates-search",
+                }
+                .to_string()
+            });
             let plotset = crate::figure_cli::starter_plotset(
                 &store,
                 &plotset_name,
-                &fit,
-                simulation.as_deref(),
-                request,
+                kind,
+                StarterInputs {
+                    fit,
+                    simulation,
+                    vpc_request: request,
+                    frem_report,
+                    search,
+                    refit,
+                    refit_simulation,
+                    full_model,
+                },
             )?;
             ctx.write_json(&plotset, output.as_deref())?;
         }

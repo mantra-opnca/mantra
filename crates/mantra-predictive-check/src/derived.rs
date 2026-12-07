@@ -1357,6 +1357,7 @@ pub fn summarize(
             names.push(n);
         }
     }
+    let names = crate::vpc::order_strata(request.stratify.as_ref(), names);
     let side_of = |s: &str, raw: Raw| context.side(scenarios[s], &doses[s], raw);
     // The observed side.
     let observed: Vec<SubjectSide> = subjects

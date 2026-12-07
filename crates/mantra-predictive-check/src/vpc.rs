@@ -140,13 +140,116 @@ pub struct LambdaScore {
 
 /// A stratification by a subject's baseline covariate: its declared level, or for a numeric
 /// covariate the interval between declared breaks it falls in.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Stratify {
     pub covariate: String,
     /// For a numeric covariate: ascending breaks; strata are `< b1`, `[b1, b2)`, ..., `>= bk`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub breaks: Option<Vec<f64>>,
+    /// For a categorical covariate: its levels in the order the strata are reported (issue
+    /// #380). A subject at a level not listed is refused by name. Absent: the order the levels
+    /// are first met in the records.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub levels: Option<Vec<String>>,
+    /// What a subject with no baseline value of the covariate is (issue #380): refused, or a
+    /// stratum of its own, named as missing and reported last. Nothing is imputed.
+    #[serde(default, skip_serializing_if = "MissingStratum::is_refuse")]
+    pub missing: MissingStratum,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MissingStratum {
+    #[default]
+    Refuse,
+    Stratum,
+}
+
+impl MissingStratum {
+    fn is_refuse(&self) -> bool {
+        *self == Self::Refuse
+    }
+}
+
+impl Stratify {
+    /// The stratum of a subject at `level`.
+    pub fn level_name(&self, level: &str) -> String {
+        format!("{} = {level}", self.covariate)
+    }
+
+    /// The stratum of the subjects with no baseline value.
+    pub fn missing_name(&self) -> String {
+        format!("{} missing", self.covariate)
+    }
+
+    /// The stratum between breaks `index - 1` and `index` (`0`: below the first; the number of
+    /// breaks: at or above the last).
+    pub fn interval_name(&self, breaks: &[f64], index: usize) -> String {
+        match index {
+            0 => format!("{} < {}", self.covariate, breaks[0]),
+            i if i == breaks.len() => format!("{} >= {}", self.covariate, breaks[i - 1]),
+            i => format!("{} in [{}, {})", self.covariate, breaks[i - 1], breaks[i]),
+        }
+    }
+
+    /// The strata this declaration orders, in its order: the intervals from the lowest, or the
+    /// declared levels; the missing stratum is always last.
+    fn declared_order(&self) -> Vec<String> {
+        match (&self.breaks, &self.levels) {
+            (Some(breaks), _) if !breaks.is_empty() => (0..=breaks.len())
+                .map(|i| self.interval_name(breaks, i))
+                .collect(),
+            (_, Some(levels)) => levels.iter().map(|l| self.level_name(l)).collect(),
+            _ => Vec::new(),
+        }
+    }
+}
+
+impl Stratify {
+    /// What is wrong with the declaration itself, beyond its breaks' order.
+    pub fn problems(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if self.breaks.is_some() && self.levels.is_some() {
+            out.push(
+                "stratify: breaks (a numeric covariate) or levels (a categorical one), not both"
+                    .into(),
+            );
+        }
+        if let Some(levels) = &self.levels {
+            if levels.is_empty() {
+                out.push("stratify.levels: at least one level".into());
+            }
+            if (1..levels.len()).any(|i| levels[..i].contains(&levels[i])) {
+                out.push("stratify.levels: each level once".into());
+            }
+        }
+        out
+    }
+}
+
+/// The strata met in the records, in the order they are reported: the declaration's order
+/// (intervals ascending, declared levels as listed), then any other in the order met, then the
+/// missing stratum.
+pub fn order_strata(stratify: Option<&Stratify>, met: Vec<String>) -> Vec<String> {
+    let Some(stratify) = stratify else {
+        return met;
+    };
+    let declared = stratify.declared_order();
+    let missing = stratify.missing_name();
+    let rank = |name: &String| -> (usize, usize) {
+        if *name == missing {
+            return (2, 0);
+        }
+        match declared.iter().position(|d| d == name) {
+            Some(i) => (0, i),
+            None => (1, 0),
+        }
+    };
+    let mut ordered = met;
+    // Stable: strata of one rank keep the order they were met in.
+    ordered.sort_by_key(rank);
+    ordered
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -306,6 +409,9 @@ impl VpcRequest {
             {
                 out.push("stratify.breaks: strictly increasing".into());
             }
+        }
+        if let Some(stratify) = &self.stratify {
+            out.extend(stratify.problems());
         }
         if let Some(select) = &self.select {
             out.extend(select.problems("select"));
@@ -741,6 +847,7 @@ pub fn summarize(
             strata_names.push(s);
         }
     }
+    let strata_names = order_strata(request.stratify.as_ref(), strata_names);
     let mut without_variability = 0usize;
     let lower_p = (1.0 - request.interval) / 2.0;
     let upper_p = 1.0 - lower_p;

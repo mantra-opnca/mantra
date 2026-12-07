@@ -330,3 +330,139 @@ fn a_prediction_request_is_refused_by_the_field_it_gets_wrong() {
         "the model has no `frem` section: a FREM prediction conditions on modelled covariates",
     );
 }
+
+/// The retained draws (issue #380) are the values the report's quantiles were taken over: every
+/// continuous contrast's column, sorted, gives the report's `draw_quantiles`; a failed draw
+/// keeps its line with a reason and no values; the report names the artifact by its digest.
+#[test]
+fn retained_contrast_draws_reproduce_the_reports_quantiles_and_keep_a_failed_draw() {
+    use mantra_frem::{
+        report_with_draws, FremContrastDraws, FremDrawQuantityKind, FremDrawScale,
+        FREM_CONTRAST_DRAWS_SCHEMA,
+    };
+    let population = population();
+    let plan = plan(&population);
+    let (labels, point) = coordinates(&plan, &population);
+    let mut request: FremReportRequest = serde_json::from_str(REPORT_REQUEST).unwrap();
+    let package = fitted_package();
+    // Three distinct successful draws and a failed one.
+    let moved = |scale: f64| -> Vec<f64> { point.iter().map(|v| v + scale * 0.01).collect() };
+    let drawn = uncertainty(
+        &labels,
+        &point,
+        vec![
+            draw(0, Some(moved(-1.0))),
+            draw(1, None),
+            draw(2, Some(moved(0.5))),
+            draw(3, Some(moved(2.0))),
+        ],
+    );
+    // Not retained: no artifact, and the report's bytes carry no record of one.
+    let (plain, none) = report_with_draws(&package, &population, Some(&drawn), &request).unwrap();
+    assert!(none.is_none() && plain.contrast_draws.is_none());
+    assert!(!serde_json::to_string(&plain)
+        .unwrap()
+        .contains("contrast_draws"));
+
+    request.retain_draws = true;
+    let (with, draws) = report_with_draws(&package, &population, Some(&drawn), &request).unwrap();
+    let draws = draws.expect("retained draws");
+    let record = with.contrast_draws.as_ref().expect("the report's record");
+    assert_eq!(draws.header.schema_version, FREM_CONTRAST_DRAWS_SCHEMA);
+    assert_eq!(draws.header.model_hash, with.model_hash);
+    assert_eq!((record.rows, record.failed_draws), (4, 1));
+    assert_eq!(record.quantities, draws.header.quantities.len());
+    draws.verify(record).unwrap();
+    // Retaining changes nothing else of the report.
+    let mut without_record = with.clone();
+    without_record.contrast_draws = None;
+    assert_eq!(without_record, plain);
+
+    // The failed draw keeps its place.
+    assert_eq!(
+        draws.draws.iter().map(|d| d.draw).collect::<Vec<_>>(),
+        [0, 1, 2, 3]
+    );
+    assert!(draws.draws[1].values.is_none());
+    assert!(draws.draws[1].failure.as_ref().unwrap().contains("Failed"));
+
+    // Every continuous contrast of every subset has its shift column, and its quantiles are the
+    // report's.
+    let probabilities = &with.uncertainty.as_ref().unwrap().quantile_probabilities;
+    let mut checked = 0;
+    for subset in &with.subsets {
+        for effect in &subset.effects {
+            for contrast in &effect.contrasts {
+                for (scale, estimate) in [
+                    (FremDrawScale::Shift, Some(&contrast.shift)),
+                    (FremDrawScale::Ratio, contrast.ratio.as_ref()),
+                ] {
+                    let Some(estimate) = estimate else { continue };
+                    let column = draws
+                        .header
+                        .quantities
+                        .iter()
+                        .position(|q| {
+                            q.kind == FremDrawQuantityKind::Contrast
+                                && q.effect == effect.effect
+                                && q.covariate == contrast.covariate
+                                && q.subset == subset.subset
+                                && q.value == Some(contrast.value)
+                                && q.scale == scale
+                        })
+                        .expect("the contrast's column");
+                    let mut values: Vec<f64> = draws
+                        .draws
+                        .iter()
+                        .filter_map(|d| d.values.as_ref().map(|v| v[column]))
+                        .collect();
+                    assert_eq!(values.len(), 3);
+                    values.sort_by(f64::total_cmp);
+                    let quantiles: Vec<f64> = probabilities
+                        .iter()
+                        .map(|&p| {
+                            mantra_types::quantile::quantile_sorted(
+                                &values,
+                                p,
+                                mantra_types::quantile::QuantileType::Type7,
+                            )
+                            .unwrap()
+                        })
+                        .collect();
+                    assert_eq!(Some(&quantiles), estimate.draw_quantiles.as_ref());
+                    checked += 1;
+                }
+            }
+        }
+    }
+    assert!(checked > 0);
+    assert_eq!(
+        checked,
+        draws
+            .header
+            .quantities
+            .iter()
+            .filter(|q| q.kind == FremDrawQuantityKind::Contrast)
+            .count()
+    );
+
+    // The artifact round-trips, and a tampered one is refused against the record.
+    let text = draws.to_ndjson().unwrap();
+    assert_eq!(text.lines().count(), 5);
+    let read = FremContrastDraws::from_ndjson(&text).unwrap();
+    assert_eq!(read, draws);
+    let mut tampered = read.clone();
+    tampered.draws[0].values.as_mut().unwrap()[0] += 1.0;
+    assert!(tampered
+        .verify(record)
+        .unwrap_err()
+        .to_string()
+        .contains("digest"));
+
+    // Without draws there is nothing to retain.
+    let empty = uncertainty(&labels, &point, Vec::new());
+    for uncertainty in [None, Some(&empty)] {
+        let error = report_with_draws(&package, &population, uncertainty, &request).unwrap_err();
+        assert!(error.to_string().contains("retain_draws needs"), "{error}");
+    }
+}

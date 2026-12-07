@@ -103,6 +103,13 @@
         "command": {
           "type": "string"
         },
+        "name": {
+          "description": "Its name among the plot's `checks`; absent for a single `check`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "summary": {
           "$ref": "#/$defs/Digest",
           "description": "The summary it wrote, an object."
@@ -413,6 +420,13 @@
           "type": "null"
         }
       ]
+    },
+    "checks": {
+      "description": "The named checks the plot ran (issue #380), in order.",
+      "items": {
+        "$ref": "#/$defs/FigureCheck"
+      },
+      "type": "array"
     },
     "comparisons": {
       "items": {

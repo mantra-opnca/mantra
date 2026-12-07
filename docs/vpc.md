@@ -62,7 +62,7 @@ a run of its own; `mantra vpc` reads it and runs nothing.
 | `quantiles` | The percentiles compared, in (0, 1). |
 | `quantile_type` | Hyndman-Fan 1 to 9, used for every quantile the check forms (`mantra_types::quantile`, the one implementation the plot catalog shares). |
 | `interval` | The level of each simulated percentile's interval across replicates. |
-| `stratify` | A baseline covariate: its declared level, or for a numeric covariate the interval between declared `breaks`. A subject with no value is refused: a stratum is read, never inferred. |
+| `stratify` | A baseline covariate: its declared level, or for a numeric covariate the interval between declared `breaks`. Strata are reported in the request's order: the intervals by their breaks, a categorical covariate's `levels` where the request declares them (a level outside them is refused by name; `levels` on a numeric covariate is refused), then any other level as met. A subject with no value is refused by default (`missing: refuse`): a stratum is read, never inferred. `missing: stratum` (issue #380) makes those subjects a stratum of their own, `<covariate> missing`, last; nothing is imputed. |
 | `select` | Optional: the records compared, by a time window, dose numbers and baseline covariates ("Selecting records" below). |
 | `correction` | `none`, `prediction {lower_bound}` or `reference {reference_description, variability}`. |
 | `simulated_lloq` | The limit simulated values are censored below. Required when an observed record is censored below a limit. |

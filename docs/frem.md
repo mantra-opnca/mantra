@@ -189,6 +189,24 @@ Uncertainty comes from the fit's own report, or from `--uncertainty`:
 - each quantity at every successful draw (its quantiles), where the report has draws, with
   failed draws counted.
 
+`--bundle DIR` (issue #380) writes the report as a run bundle, beside its request and the fit: what a
+project records and a plotset reads (`docs/plotting.md`, "Covariate analyses" and section 6). Two
+request fields serve the figures, both off by default, so a report that asks for neither keeps its
+bytes:
+
+- `retain_draws: true` keeps every contrast and level quantity at every draw of the uncertainty
+  report as `mantra.frem-contrast-draws/v1alpha1`, an NDJSON artifact beside the report (or at
+  `--draws-output`): a header line naming each quantity (subset, effect, covariate, value or level
+  and what it is against, `shift` or `ratio`), then one line per draw. A failed draw keeps its line,
+  with its reason and no values. The report records the file's name, SHA-256, quantities, rows and
+  failed draws in `contrast_draws`, and a reader holds the artifact to that record. It needs an
+  uncertainty report with draws.
+- `joint_covariance: true` adds `joint`: the fitted joint covariance of the response effects and the
+  covariate coordinates, with their labels.
+
+`mantra plot covariate-effects`, `frem-variability` and `covariate-correlation --view joint` draw the
+report; `mantra project starter-plotset --kind covariate-frem` writes the plotset.
+
 ### `frem simulate`
 
 Simulation names its experiment; neither is a default.

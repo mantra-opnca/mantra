@@ -69,6 +69,48 @@ fn a_search_from_a_fit_result_is_the_same_at_every_thread_count() {
         reports.push(fs::read(&output).unwrap());
     }
     assert!(reports.windows(2).all(|pair| pair[0] == pair[1]));
+    // `--bundle` (issue #380) holds the same report beside its request and the base fit.
+    let bundle = dir.join("bundle");
+    let run = mantra(&[
+        "search-covariates",
+        MODEL,
+        EVENTS,
+        "--fit-result",
+        FIT,
+        "--request",
+        REQUEST,
+        "--threads",
+        "2",
+        "--bundle",
+        bundle.to_str().unwrap(),
+    ]);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let manifest: Value = serde_json::from_slice(&run.stdout).unwrap();
+    assert_eq!(manifest["command"], "search-covariates");
+    assert_eq!(manifest["status"], "success");
+    let kinds: Vec<&str> = manifest["artifacts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["kind"].as_str().unwrap())
+        .collect();
+    for kind in [
+        "covariate_search_report",
+        "covariate_search_request",
+        "fit_estimates",
+    ] {
+        assert!(kinds.contains(&kind), "{kind} among {kinds:?}");
+    }
+    assert_eq!(
+        fs::read(bundle.join("covariate-search.json")).unwrap(),
+        reports[0]
+    );
+    let verified = mantra(&["verify-bundle", bundle.to_str().unwrap()]);
+    assert!(verified.status.success());
     let report = read(&dir.join("report-1.json"));
     assert_eq!(report["schema_version"], "mantra.covariate-search/v1alpha1");
     assert_eq!(report["method"], "cossac");

@@ -60,6 +60,13 @@
           "description": "`q0.05` (a quantile) or the level's coefficient id.",
           "type": "string"
         },
+        "level": {
+          "description": "The level the contrast is taken at, for a categorical covariate (issue #380).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "ratio": {
           "description": "`exp(shift)` with its interval's ends, on a log chart.",
           "items": {
@@ -144,6 +151,9 @@
     "GroupEffect": {
       "additionalProperties": false,
       "properties": {
+        "chart": {
+          "type": "string"
+        },
         "coefficients": {
           "items": {
             "$ref": "#/$defs/CoefficientEstimate"
@@ -156,6 +166,9 @@
           },
           "type": "array"
         },
+        "covariate": {
+          "type": "string"
+        },
         "df": {
           "format": "uint",
           "minimum": 0,
@@ -164,9 +177,32 @@
         "group": {
           "type": "string"
         },
+        "individual_parameter": {
+          "description": "What the group's contrasts are contrasts of and against (issue #380): the parameter,\nits chart (`log`: a shift is a log ratio), the covariate, its declared unit, and the\nreference value or level every contrast is taken against.",
+          "type": "string"
+        },
         "p_value": {
           "format": "double",
           "type": "number"
+        },
+        "reference": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reference_level": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "wald": {
           "description": "`b_g' C_gg^-1 b_g` and its chi-square tail on `df`.",
@@ -176,6 +212,9 @@
       },
       "required": [
         "group",
+        "individual_parameter",
+        "chart",
+        "covariate",
         "df",
         "wald",
         "p_value",

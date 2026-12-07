@@ -1,5 +1,26 @@
 {
   "$defs": {
+    "OmittedPlot": {
+      "additionalProperties": false,
+      "description": "A plot a plotset names and does not draw, and why.",
+      "properties": {
+        "builder": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "builder",
+        "reason"
+      ],
+      "type": "object"
+    },
     "PlotLines": {
       "properties": {
         "builder": {
@@ -16,6 +37,16 @@
             "array",
             "null"
           ]
+        },
+        "checks": {
+          "description": "The plot's named checks' command lines, in order.",
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
         },
         "plot": {
           "type": "string"
@@ -34,6 +65,13 @@
   "properties": {
     "name": {
       "type": "string"
+    },
+    "omitted": {
+      "description": "The plots the plotset names and does not draw, each with its reason (issue #380).",
+      "items": {
+        "$ref": "#/$defs/OmittedPlot"
+      },
+      "type": "array"
     },
     "plots": {
       "description": "Each plot's command lines, inputs as placeholders.",

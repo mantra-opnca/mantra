@@ -5,8 +5,9 @@
 //! the runtime policy.
 
 use super::{fitted, read_json, Ctx, RuntimePolicyArgs};
-use anyhow::{bail, Result};
+use anyhow::{bail, Context, Result};
 use clap::Subcommand;
+use mantra_api::bundle;
 use mantra_api::model;
 use mantra_api::postre::{self, BankInputs, PostreRequest, SurfaceBank};
 use std::path::PathBuf;
@@ -83,6 +84,12 @@ pub enum PostreCommand {
         bank_output: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
+        /// Write a run bundle holding the report, its request and the fit it read: what a
+        /// project plotset reads (issue #380). The bank is named by the report's digest.
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
     },
     /// Recycled stepwise selection (`mantra.postre-stepwise/v1alpha1`): forward addition then
     /// backward elimination of the request's candidate groups by the change in twice the recycled
@@ -109,6 +116,12 @@ pub enum PostreCommand {
         exact: bool,
         #[arg(long)]
         output: Option<PathBuf>,
+        /// Write a run bundle holding the report, its request and the fit it read: what a
+        /// project plotset reads (issue #380). The bank is named by the report's digest.
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
     },
     /// Recycled group LASSO (`mantra.postre-lasso/v1alpha1`): the path of the recycled objective
     /// plus a group penalty on every candidate group's standardized coefficients over the
@@ -137,6 +150,12 @@ pub enum PostreCommand {
         exact: bool,
         #[arg(long)]
         output: Option<PathBuf>,
+        /// Write a run bundle holding the report, its request and the fit it read: what a
+        /// project plotset reads (issue #380). The bank is named by the report's digest.
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
     },
     /// The full model on the bank (`mantra.postre-full-model/v1alpha1`): every candidate group at
     /// its richest form fitted at once on the recycled objective and read as an effect-size
@@ -158,6 +177,12 @@ pub enum PostreCommand {
         request: PathBuf,
         #[arg(long)]
         output: Option<PathBuf>,
+        /// Write a run bundle holding the report, its request and the fit it read: what a
+        /// project plotset reads (issue #380). The bank is named by the report's digest.
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
     },
     /// FREM on a draw bank (`mantra.postre-frem-bank/v1alpha1`): the joint Gaussian of the
     /// subjects' individual parameters and the request's `frem.covariates` coordinates fitted on
@@ -178,6 +203,12 @@ pub enum PostreCommand {
         request: PathBuf,
         #[arg(long)]
         output: Option<PathBuf>,
+        /// Write a run bundle holding the report, its request and the fit it read: what a
+        /// project plotset reads (issue #380). The bank is named by the report's digest.
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
     },
     /// A sample-based covariate search on a draw bank (`mantra.covariate-search/v1alpha1`), by the
     /// request's `search.method`: COSSAC-like (candidates ranked by tests on samples of the
@@ -205,6 +236,12 @@ pub enum PostreCommand {
         exact: bool,
         #[arg(long)]
         output: Option<PathBuf>,
+        /// Write a run bundle holding the report, its request and the fit it read: what a
+        /// project plotset reads (issue #380). The bank is named by the report's digest.
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
     },
     /// Projection predictive selection on a draw bank (`mantra.postre-projpred/v1alpha1`): the
     /// full structure's reference posterior under the request's `projpred.reference` prior (a
@@ -227,6 +264,12 @@ pub enum PostreCommand {
         request: PathBuf,
         #[arg(long)]
         output: Option<PathBuf>,
+        /// Write a run bundle holding the report, its request and the fit it read: what a
+        /// project plotset reads (issue #380). The bank is named by the report's digest.
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
     },
     /// A sparse-library effect search on a draw bank (`mantra.postre-library-search/v1alpha1`,
     /// issue #377, research): the request's `library` section declares a target slot, the bank
@@ -319,6 +362,7 @@ pub(crate) fn run(
         PostreCommand::Search { .. } => "search",
         _ => "stepwise",
     };
+    let command = action.name();
     match action {
         PostreCommand::Bank {
             runtime,
@@ -410,7 +454,19 @@ pub(crate) fn run(
             request,
             bank_output,
             output,
+            bundle,
+            overwrite,
         } => {
+            let sink = ReportSink {
+                command,
+                model: source.clone(),
+                events: events.clone(),
+                fit_result: fit_result.clone(),
+                request: request.clone(),
+                bundle,
+                overwrite,
+                output,
+            };
             let policy = runtime.policy(
                 generic_ode_solver,
                 model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
@@ -445,7 +501,7 @@ pub(crate) fn run(
             if let Some(path) = &bank_output {
                 ctx.write_json(&bank, Some(path))?;
             }
-            ctx.write_json(&report, output.as_deref())?;
+            sink.write(ctx, &report, &policy)?;
             Ok(super::Exit::Success)
         }
         PostreCommand::Refit {
@@ -505,6 +561,8 @@ pub(crate) fn run(
             bank,
             request,
             output,
+            bundle,
+            overwrite,
             exact,
         }
         | PostreCommand::Lasso {
@@ -515,6 +573,8 @@ pub(crate) fn run(
             bank,
             request,
             output,
+            bundle,
+            overwrite,
             exact,
         }
         | PostreCommand::Search {
@@ -525,8 +585,20 @@ pub(crate) fn run(
             bank,
             request,
             output,
+            bundle,
+            overwrite,
             exact,
         } => {
+            let sink = ReportSink {
+                command,
+                model: source.clone(),
+                events: events.clone(),
+                fit_result: fit_result.clone(),
+                request: request.clone(),
+                bundle,
+                overwrite,
+                output,
+            };
             let searching = matches!(action_kind, "search");
             let lasso = matches!(action_kind, "lasso");
             let policy = runtime.policy(
@@ -604,7 +676,7 @@ pub(crate) fn run(
                     let report =
                         postre::methods::lasso(&view, &prepared, settings, policy.num_threads)
                             .map_err(anyhow::Error::msg)?;
-                    ctx.write_json(&report, output.as_deref())?;
+                    sink.write(ctx, &report, &policy)?;
                 } else {
                     let Some(settings) = &request.stepwise else {
                         bail!("`mantra postre stepwise` needs the request's `stepwise` section");
@@ -612,7 +684,7 @@ pub(crate) fn run(
                     let _phase = ctx.progress.phase("exact stepwise selection");
                     let report = postre::methods::stepwise(&prepared, settings, policy.num_threads)
                         .map_err(anyhow::Error::msg)?;
-                    ctx.write_json(&report, output.as_deref())?;
+                    sink.write(ctx, &report, &policy)?;
                 }
                 return Ok(super::Exit::Success);
             }
@@ -704,7 +776,7 @@ pub(crate) fn run(
                     },
                 )
                 .map_err(anyhow::Error::msg)?;
-                ctx.write_json(&report, output.as_deref())?;
+                sink.write(ctx, &report, &policy)?;
                 return Ok(super::Exit::Success);
             }
             if searching {
@@ -734,7 +806,7 @@ pub(crate) fn run(
                     postre::methods::lasso(&bank, &prepared, lasso_request, policy.num_threads)
                         .map_err(anyhow::Error::msg)?
                 };
-                ctx.write_json(&report, output.as_deref())?;
+                sink.write(ctx, &report, &policy)?;
             } else {
                 let Some(stepwise_request) = &request.stepwise else {
                     bail!("`mantra postre stepwise` needs the request's `stepwise` section");
@@ -744,7 +816,7 @@ pub(crate) fn run(
                     postre::methods::stepwise(&prepared, stepwise_request, policy.num_threads)
                         .map_err(anyhow::Error::msg)?
                 };
-                ctx.write_json(&report, output.as_deref())?;
+                sink.write(ctx, &report, &policy)?;
             }
             Ok(super::Exit::Success)
         }
@@ -756,7 +828,19 @@ pub(crate) fn run(
             bank,
             request,
             output,
+            bundle,
+            overwrite,
         } => {
+            let sink = ReportSink {
+                command,
+                model: source.clone(),
+                events: events.clone(),
+                fit_result: fit_result.clone(),
+                request: request.clone(),
+                bundle,
+                overwrite,
+                output,
+            };
             let policy = runtime.policy(
                 generic_ode_solver,
                 model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
@@ -815,7 +899,7 @@ pub(crate) fn run(
                 },
             )
             .map_err(anyhow::Error::msg)?;
-            ctx.write_json(&report, output.as_deref())?;
+            sink.write(ctx, &report, &policy)?;
             Ok(super::Exit::Success)
         }
         PostreCommand::Library {
@@ -881,7 +965,19 @@ pub(crate) fn run(
             bank,
             request,
             output,
+            bundle,
+            overwrite,
         } => {
+            let sink = ReportSink {
+                command,
+                model: source.clone(),
+                events: events.clone(),
+                fit_result: fit_result.clone(),
+                request: request.clone(),
+                bundle,
+                overwrite,
+                output,
+            };
             let policy = runtime.policy(
                 generic_ode_solver,
                 model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
@@ -923,7 +1019,7 @@ pub(crate) fn run(
                 )
                 .map_err(anyhow::Error::msg)?
             };
-            ctx.write_json(&report, output.as_deref())?;
+            sink.write(ctx, &report, &policy)?;
             Ok(super::Exit::Success)
         }
         PostreCommand::FullModel {
@@ -934,7 +1030,19 @@ pub(crate) fn run(
             bank,
             request,
             output,
+            bundle,
+            overwrite,
         } => {
+            let sink = ReportSink {
+                command,
+                model: source.clone(),
+                events: events.clone(),
+                fit_result: fit_result.clone(),
+                request: request.clone(),
+                bundle,
+                overwrite,
+                output,
+            };
             let policy = runtime.policy(
                 generic_ode_solver,
                 model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
@@ -1029,7 +1137,7 @@ pub(crate) fn run(
                 postre::full_model::full_model(&prepared, &population, &settings, full_fit)
                     .map_err(anyhow::Error::msg)?
             };
-            ctx.write_json(&report, output.as_deref())?;
+            sink.write(ctx, &report, &policy)?;
             Ok(super::Exit::Success)
         }
         PostreCommand::Check {
@@ -1053,5 +1161,97 @@ pub(crate) fn run(
                 super::Exit::Failure
             })
         }
+    }
+}
+
+/// Where a PostRe report goes: `--output` or stdout, and with `--bundle` a run bundle holding
+/// the report under the kind its schema names, its request and the fit it read (issue #380).
+struct ReportSink {
+    command: &'static str,
+    model: PathBuf,
+    events: PathBuf,
+    fit_result: PathBuf,
+    request: PathBuf,
+    bundle: Option<PathBuf>,
+    overwrite: bool,
+    output: Option<PathBuf>,
+}
+
+/// The bundle artifact kind of a PostRe or covariate-search report, by its schema.
+pub(crate) fn report_kind(schema: &str) -> Option<&'static str> {
+    Some(match schema {
+        "mantra.postre-selection/v1alpha1" => "postre_selection_report",
+        "mantra.postre-stepwise/v1alpha1" => "postre_stepwise_report",
+        "mantra.postre-lasso/v1alpha1" => "postre_lasso_report",
+        "mantra.covariate-search/v1alpha1" => "covariate_search_report",
+        "mantra.postre-projpred/v1alpha1" => "postre_projpred_report",
+        "mantra.postre-full-model/v1alpha1" => "postre_full_model_report",
+        "mantra.postre-frem-bank/v1alpha1" => "postre_frem_bank_report",
+        _ => return None,
+    })
+}
+
+impl ReportSink {
+    fn write<T: serde::Serialize>(
+        &self,
+        ctx: &Ctx<'_>,
+        report: &T,
+        policy: &model::RuntimePolicy,
+    ) -> Result<()> {
+        if let Some(bundle_dir) = &self.bundle {
+            let document = serde_json::to_value(report)?;
+            let schema = document
+                .get("schema_version")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
+            let kind = report_kind(schema).with_context(|| {
+                format!("`mantra {}` has no bundle kind for {schema}", self.command)
+            })?;
+            let failed = document
+                .get("failed_fits")
+                .and_then(serde_json::Value::as_u64)
+                .unwrap_or(0) as usize;
+            let status = if failed == 0 {
+                bundle::RunBundleStatus::Success
+            } else {
+                bundle::RunBundleStatus::Partial
+            };
+            let stem = self.command;
+            let builder = bundle::RunBundleBuilder::new(
+                bundle::new_bundle_id(),
+                self.command,
+                status,
+                ctx.frontend.environment(),
+                std::fs::read(&self.model)?,
+                std::fs::read(&self.events)?,
+                serde_json::to_vec_pretty(policy)?,
+            )
+            .with_artifact(
+                stem,
+                format!("{stem}.json"),
+                kind,
+                serde_json::to_vec_pretty(report)?,
+            )
+            .with_artifact(
+                format!("{stem}-request"),
+                format!("{stem}-request.json"),
+                "postre_request",
+                std::fs::read(&self.request)?,
+            )
+            .with_artifact(
+                "fit",
+                "fit.json",
+                bundle::FIT_ESTIMATES_KIND,
+                std::fs::read(&self.fit_result)?,
+            )
+            .with_counts(0, failed);
+            let manifest = ctx.write_bundle(builder, bundle_dir, self.overwrite)?;
+            if self.output.is_none() {
+                ctx.frontend
+                    .stdout(&serde_json::to_string_pretty(&manifest)?);
+                return Ok(());
+            }
+        }
+        ctx.write_json(report, self.output.as_deref())
     }
 }

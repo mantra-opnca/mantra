@@ -45,6 +45,27 @@
       ],
       "type": "object"
     },
+    "OmittedPlot": {
+      "additionalProperties": false,
+      "description": "A plot a plotset names and does not draw, and why.",
+      "properties": {
+        "builder": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "builder",
+        "reason"
+      ],
+      "type": "object"
+    },
     "PlotOutcome": {
       "oneOf": [
         {
@@ -269,6 +290,13 @@
       "format": "uint64",
       "minimum": 0,
       "type": "integer"
+    },
+    "omitted": {
+      "description": "The plots the plotset names and does not draw, each with its reason (issue #380).",
+      "items": {
+        "$ref": "#/$defs/OmittedPlot"
+      },
+      "type": "array"
     },
     "plots": {
       "items": {
