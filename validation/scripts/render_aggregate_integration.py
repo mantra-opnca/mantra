@@ -121,6 +121,27 @@ def gates_block(rows):
     return table(["part", "gate", "value", "limit", "result"], body, left=2)
 
 
+def multinma_block(layer):
+    path = layer / "reports" / "multinma.json"
+    if not path.exists():
+        return "Not run (`just on-demand aggregate-integration-multinma`)."
+    report = json.loads(path.read_text())
+    rows = []
+    for r in report["rows"]:
+        ours, theirs = r.get("mantra_rqmc") or {}, r["multinma"]
+        rows.append([r["cell"], r["budget"], g(theirs["mean_error"]), g(ours.get("mean_error")),
+                     g(ours.get("audited_mean_error")), g(theirs["variance_error"]),
+                     g(ours.get("variance_error")), r["failure"] or ""])
+    return (f"multinma {report['multinma_version']}, computed at "
+            f"{evidence_provenance.describe(report)}. Relative error against the numpy reference "
+            "(the largest over the cell's arms) of an arm's mean and individual variance from "
+            "multinma's integration points and from `mantra aggregate moments` by `rqmc` at the "
+            "same number of points; the audited error is MANTRA's own estimate for one scramble.\n\n"
+            + table(["cell", "points", "multinma mean error", "`rqmc` mean error",
+                     "`rqmc` audited mean error", "multinma variance error",
+                     "`rqmc` variance error", "failure"], rows, left=1))
+
+
 def figures_block(mode):
     return "\n\n".join(f"![{alt}](assets/{asset_name(stem, 'png', mode)})" for stem, alt in (
         ("accuracy", "Integration error of each method by the individuals it evaluates"),
@@ -151,6 +172,7 @@ def main():
                              + ("" if not why else " Gates not met:\n\n"
                                 + "\n".join(f"- {r['name']}: {g(r['value'], '.3g')} against "
                                             f"{g(r['limit'], '.3g')}" for r in why)))
+        blocks["multinma"] = multinma_block(layer)
     blocks["gates"] = gates_block(rows)
     blocks["accuracy"] = accuracy_block(report["accuracy"])
     blocks["hierarchy"] = hierarchy_block(report["hierarchy"])

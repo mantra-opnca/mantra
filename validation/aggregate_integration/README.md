@@ -358,6 +358,19 @@ Errors are on each parameter's chart (the logarithm for `E0`, `EMAX` and `ED50`,
 | small_arms | mixed | `gauss_hermite` | THETA_WT | 24 | 0 | 2 | -0.380 | 0.825 | 0.92 | 85.6 |
 <!-- estimation:end -->
 
+## multinma's integration points
+
+multinma integrates an individual-level regression over an aggregate arm's covariate law at
+Sobol' points placed through a Gaussian copula (`add_integration()`). Here it is asked only for
+those points, over each arm's joint law of weight and the two subject effects, and the fixture's
+Emax mean is evaluated at them in R; no model is fitted and no Stan program runs. The comparison
+is of the integration alone and gates nothing: the two quasi-Monte Carlo rules err alike at equal
+budgets, and both are far behind the Gauss-Hermite rule of the accuracy table on this integrand.
+
+<!-- multinma:start -->
+Not run (`just on-demand aggregate-integration-multinma`).
+<!-- multinma:end -->
+
 <!-- figures:start -->
 ![Integration error of each method by the individuals it evaluates](assets/accuracy.png)
 

@@ -1717,6 +1717,15 @@ aggregate-integration-study:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_aggregate_integration.py . --mode full
     python3 validation/scripts/render_aggregate_integration.py . --mode full
 
+# Issue #207, the multinma comparator of the integration alone (on demand; needs R with multinma,
+# and fails by name without it; run it with `just on-demand aggregate-integration-multinma`):
+# multinma's integration points pushed through the fixture's mean beside `mantra aggregate moments`
+# and the numpy reference. No Stan program runs.
+aggregate-integration-multinma:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/aggregate_integration_multinma.py .
+    python3 validation/scripts/render_aggregate_integration.py . --mode full
+
 # Issue #377, the full tier (on demand; run it with `just on-demand library-on-bank-study`): the
 # cells of validation/library_on_bank/protocol.json, the teacher route read from issue #227's
 # recorded report; the runner refuses unless the protocol is frozen. Writes the report, figures and
