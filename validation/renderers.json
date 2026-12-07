@@ -68,6 +68,11 @@
   "write": true
  },
  {
+  "script": "render_covariate_plotset.py",
+  "args": [],
+  "write": true
+ },
+ {
   "script": "render_covariates.py",
   "args": [],
   "write": true

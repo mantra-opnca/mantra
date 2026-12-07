@@ -2500,6 +2500,11 @@
    "command": "just aggregate-integration-smoke",
    "seconds": 90.0,
    "after": []
+  },
+  {
+   "command": "just covariate-plotset",
+   "seconds": 10.0,
+   "after": []
   }
  ],
  "epilogue": [

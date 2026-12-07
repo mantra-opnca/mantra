@@ -851,6 +851,9 @@
   "observation-profiles-evidence": {
    "class": "core"
   },
+  "covariate-plotset": {
+   "class": "core"
+  },
   "plotsets-evidence": {
    "class": "core"
   },

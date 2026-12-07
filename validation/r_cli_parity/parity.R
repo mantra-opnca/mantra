@@ -1077,6 +1077,28 @@ parity_cases <- function() {
         "--source", "a=validation/derived_metrics/reports/oral_population.json",
         "--source", "b=validation/derived_metrics/reports/oral_population.json",
         "--reference", "a", "--metric", "cmax", "--half-eye", "--band", "0.8:1.25")),
+    # Issue #380: the covariate-analysis builders, from committed reports.
+    case("plot covariate-effects", "plot covariate-effects",
+      function(out) mantra::mantra_plot_covariate_effects(
+        "fixtures/frem/one_compartment_oral_frem.report.json", view = "forest", scale = "ratio"),
+      function(out) c("plot", "covariate-effects",
+        "fixtures/frem/one_compartment_oral_frem.report.json", "--view", "forest",
+        "--scale", "ratio")),
+    case("plot frem-variability", "plot frem-variability",
+      function(out) mantra::mantra_plot_frem_variability(
+        "fixtures/frem/one_compartment_oral_frem.report.json", show = "remaining-variance"),
+      function(out) c("plot", "frem-variability",
+        "fixtures/frem/one_compartment_oral_frem.report.json", "--show", "remaining-variance")),
+    case("plot covariate-search", "plot covariate-search",
+      function(out) mantra::mantra_plot_covariate_search(
+        "fixtures/screening/wt_covariates.covariate-screening-report.json", view = "candidates"),
+      function(out) c("plot", "covariate-search",
+        "fixtures/screening/wt_covariates.covariate-screening-report.json", "--view", "candidates")),
+    case("plot covariate-correlation", "plot covariate-correlation",
+      function(out) mantra::mantra_plot_covariate_correlation(
+        "validation/covariate_plotset/fixtures/population.events.json", view = "covariates"),
+      function(out) c("plot", "covariate-correlation",
+        "validation/covariate_plotset/fixtures/population.events.json", "--view", "covariates")),
     case("plot vpc", "plot vpc",
       function(out) mantra::mantra_plot_vpc("validation/vpc/reports/summaries/stratified.json",
         layout = "overlay", unit = "mg/L"),

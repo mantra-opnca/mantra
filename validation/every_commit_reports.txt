@@ -57,6 +57,7 @@ validation/contours/figures/saddle.filled.figure.json
 validation/contours/figures/transformed.filled.figure.json
 validation/contours/figures/transformed.gradient.figure.json
 validation/contours/reports/contours.json
+validation/covariate_plotset/reports/covariate_plotset.json
 validation/covariate_score_screening/reports/study_smoke.json
 validation/covariate_trajectories/exactness/reports/exactness.json
 validation/covariate_trajectories/reports/recovery_smoke.json

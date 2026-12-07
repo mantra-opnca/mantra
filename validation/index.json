@@ -120,6 +120,12 @@
     "runs": "`just covariance-replication`"
   },
   {
+    "dir": "covariate_plotset",
+    "evidence": "The covariate-analysis starter plotsets (issue #380): one population analysed by FREM (weight and sex) and by a COSSAC search with base and refitted models, every run recorded in a project, both starters written, recorded and rendered; a continuous and a categorical contrast, the combined forest and ridgeline from retained draws, an interval-only source with no implied distribution, the search path and candidates, the matched stratified VPC of base and refit under one request; every plotted estimate, interval, status and VPC value read back against the reports; panels the inputs cannot supply named in `omitted`; mismatched requests refused by name; every export verified through the project workflow.",
+    "tier": "every commit",
+    "runs": "`just validation` (`just covariate-plotset`); `cargo test -p mantra-cli --test figures_cli` every commit"
+  },
+  {
     "dir": "covariate_score_screening",
     "evidence": "Covariate screening by a score test at a fitted null (issue #85): populations simulated by numpy with weight, age, a correlated body-surface-area decoy, sex and a rare genotype; the null fitted with `Rtr`; ten candidates screened against the exact observed Laplace Hessian (with the robust statistic), the full and block-diagonal first-order information, and fitted for the likelihood-ratio control; size, power, agreement with the LRT gate, the score statistic against `2 dNLL`, form attribution against AIC, refusals and failures in the denominators, and the cost of the screen against fitting every candidate.",
     "tier": "on demand",

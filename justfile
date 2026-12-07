@@ -2283,6 +2283,8 @@ validation-serial:
     just library-on-bank-smoke
     # Issue #207: aggregate contributions derived from an individual model, validation/aggregate_integration/.
     just aggregate-integration-smoke
+    # Issue #380: the covariate-analysis starter plotsets, validation/covariate_plotset/.
+    just covariate-plotset
     # Issue #213: FREM association geometry and observed-data information, validation/frem_geometry/.
     just frem-geometry-smoke
     just postre-many-smoke
@@ -2577,6 +2579,14 @@ plotsets-evidence:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/plotsets_evidence.py .
     python3 validation/scripts/render_plotsets.py .
+
+# Covariate-analysis starter plotsets (issue #380, validation/covariate_plotset/README.md): one population
+# analysed by FREM and by a covariate search with base and refit, both starters rendered in a project and
+# every plotted value read back against the reports. About 10 s; part of `just validation`.
+covariate-plotset:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/covariate_plotset_evidence.py .
+    python3 validation/scripts/render_covariate_plotset.py .
 
 # Observation–prediction profile evidence (issue #327, validation/observation_profiles/README.md): a
 # sparse oral fit's individual and typical output traces against its diagnostics, the event, endpoint,

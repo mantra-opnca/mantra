@@ -1,0 +1,30 @@
+{
+  "schema_version": "mantra.vpc-request/v1alpha1",
+  "x": {
+    "kind": "time"
+  },
+  "binning": {
+    "kind": "distinct_x",
+    "maximum": 12
+  },
+  "quantiles": [
+    0.1,
+    0.5,
+    0.9
+  ],
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "stratify": {
+    "covariate": "WT",
+    "breaks": [
+      60,
+      80
+    ]
+  },
+  "correction": {
+    "kind": "none"
+  },
+  "minimum_records": 5,
+  "design_assumptions": "the observed design, each subject at its own covariates",
+  "failure_policy": "keep_in_denominator"
+}
