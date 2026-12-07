@@ -1694,6 +1694,29 @@ library-on-bank-smoke:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_library_on_bank.py . --mode smoke
     python3 validation/scripts/render_library_on_bank.py . --mode smoke
 
+# Issue #207 (research), the every-commit slice of the aggregate-integration study: one accuracy
+# cell, the hierarchy, window and thread checks and one small estimation replicate against numpy
+# references; writes validation/aggregate_integration/README.smoke.md.
+aggregate-integration-smoke:
+    python3 validation/scripts/aggregate_integration.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_aggregate_integration.py . --mode smoke
+    python3 validation/scripts/render_aggregate_integration.py . --mode smoke
+
+# Issue #207, the development pilot the protocol was frozen from (on demand): the full cells on
+# the development seed, written to validation/aggregate_integration/reports/pilot.json.
+aggregate-integration-pilot:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/aggregate_integration.py . --mode full --stage pilot
+
+# Issue #207, the held-out run under the frozen protocol (on demand; run it with
+# `just on-demand aggregate-integration-study`): the gate table and tables of
+# validation/aggregate_integration/README.md.
+aggregate-integration-study:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/aggregate_integration.py . --mode full --stage heldout
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_aggregate_integration.py . --mode full
+    python3 validation/scripts/render_aggregate_integration.py . --mode full
+
 # Issue #377, the full tier (on demand; run it with `just on-demand library-on-bank-study`): the
 # cells of validation/library_on_bank/protocol.json, the teacher route read from issue #227's
 # recorded report; the runner refuses unless the protocol is frozen. Writes the report, figures and

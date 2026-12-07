@@ -290,7 +290,7 @@ impl Default for FitSettings {
         Self {
             max_iterations: 200,
             gradient_tolerance: 1e-6,
-            decrement_tolerance: 1e-6,
+            decrement_tolerance: 1e-5,
             held: Vec::new(),
         }
     }

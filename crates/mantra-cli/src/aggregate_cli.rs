@@ -143,8 +143,8 @@ fn resolve(
     let description: PopulationDescription = read_json(&inputs.population)?;
     let (package, events) = ctx.load(&inputs.model, &inputs.events)?;
     let plan = ctx.compile_checked(&package, &events)?;
-    let data = population::resolve(&plan, &events, &description, &request)
-        .map_err(anyhow::Error::msg)?;
+    let data =
+        population::resolve(&plan, &events, &description, &request).map_err(anyhow::Error::msg)?;
     Ok(Resolved {
         plan,
         data,

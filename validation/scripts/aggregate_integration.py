@@ -285,19 +285,26 @@ def individual_fit(work, name, model, document, truth, settings):
     events_path = work / f"{name}.events.json"
     c.write_json(events_path, document)
     out = work / f"{name}.fit.json"
-    result, seconds = c.run(["fit", model, events_path, "--output", out],
+    held = work / "benchmark.held-request.json"
+    c.write_json(held, {"schema_version": "mantra.held-parameter-request/v1alpha1",
+                        "held": [{"kind": "random_effect_group", "block": "IIV",
+                                  "effects": ["ETA_EMAX", "ETA_ED50"]}]})
+    result, seconds = c.run(["fit", model, events_path, "--held-request", held, "--output", out],
                             threads=settings["threads"])
     if result.returncode != 0:
         return {"seconds": seconds, "failure": c.last_words(result)}
     fit = c.read_json(out)
-    values = {p["id"]: p["value"] for p in fit["model"]["scientific_model"]["parameters"]}
+    values = {p["id"]: p["value"] for p in fit["model"]["parameters"]}
     errors = {n: {"error": (np.log(values[n] / truth[n]) if n in LOGGED else values[n] - truth[n]),
                   "se": None, "covered": None} for n in STRUCTURAL}
-    for row in (fit.get("parameter_uncertainty") or {}).get("parameters", []):
-        if row.get("name") in errors and row.get("chart_standard_error") is not None:
-            se = row["chart_standard_error"]
-            errors[row["name"]]["se"] = se
-            errors[row["name"]]["covered"] = bool(abs(errors[row["name"]]["error"]) <= 1.959964 * se)
+    # The group-chain report's chart is the logarithm of a positive parameter and the value of
+    # a real one: the chart the errors are on.
+    for row in (fit.get("uncertainty") or {}).get("parameter_summaries", []):
+        name = row["descriptor"]["parameter"]
+        se = (row.get("coordinate") or {}).get("standard_deviation")
+        if name in errors and se is not None:
+            errors[name]["se"] = se
+            errors[name]["covered"] = bool(abs(errors[name]["error"]) <= 1.959964 * se)
     return {"seconds": seconds, "failure": None, "converged": bool(fit.get("converged")),
             "parameters": errors}
 
@@ -327,12 +334,17 @@ def estimation(work, settings, seed):
                                            design=scenario["design"])
                 for method in spec["methods"]:
                     label = method["kind"]
+                    # A baseline whose gradient is differenced is fitted to arm means only: with
+                    # individual records every difference repeats every subject's integral.
+                    if individual and label not in spec["mixed_methods"]:
+                        continue
                     request = c.request(method, shared_order=spec["shared_order"],
                                         individual_order=spec["individual_order"] if individual
                                         else None)
                     request["fit"] = {"max_iterations": spec["max_iterations"],
-                                      "gradient_tolerance": 1e-6, "decrement_tolerance": 1e-6,
-                                      "held": [] if individual else spec["held_without_individuals"]}
+                                      "gradient_tolerance": 1e-6, "decrement_tolerance": 1e-5,
+                                      "held": spec["held"] if individual
+                                      else spec["held_without_individuals"]}
                     report, seconds, failure = aggregate(
                         "fit", work, f"{scenario['name']}_{replicate}_{data}_{label}", model,
                         document, population, request, threads=settings["threads"])

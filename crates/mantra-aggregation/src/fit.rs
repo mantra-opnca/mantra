@@ -75,6 +75,10 @@ pub fn hessian(problem: &Problem<'_>, phi: &[f64], free: &[usize]) -> Result<Vec
     Ok(matrix)
 }
 
+/// Rank-one updates a differenced Hessian model takes before it is differenced again: the
+/// updates alone took over two hundred iterations where a differenced model takes about ten.
+const REDIFFERENCE_AFTER: usize = 4;
+
 type Model = (Vec<Vec<f64>>, Vec<f64>, Vec<f64>);
 
 struct Adaptive<'a, 'b> {
@@ -86,6 +90,8 @@ struct Adaptive<'a, 'b> {
     evaluated: Vec<(Vec<f64>, Vec<f64>)>,
     /// The Hessian model, and the point and gradient it was last updated at.
     model: Option<Model>,
+    /// Rank-one updates since the model was last differenced.
+    updates: usize,
 }
 
 impl Adaptive<'_, '_> {
@@ -139,8 +145,9 @@ impl ManifoldObjective for Adaptive<'_, '_> {
         })
     }
 
-    /// The gradient's central difference at the first point, then symmetric rank-one updates from the
-    /// accepted points' gradients: a differenced Hessian costs two gradients a coordinate, and
+    /// The gradient's central difference at the first point and after every
+    /// `REDIFFERENCE_AFTER` accepted points, with symmetric rank-one updates from the accepted
+    /// points' gradients between: a differenced Hessian costs two gradients a coordinate, and
     /// a gradient here is every integral of the objective.
     fn chart_hessian(
         &mut self,
@@ -154,7 +161,10 @@ impl ManifoldObjective for Adaptive<'_, '_> {
             .find(|(at, _)| at == &z)
             .map(|(_, gradient)| gradient.clone());
         self.evaluated.clear();
-        let Some((mut model, last_z, last_gradient)) = self.model.take() else {
+        let redifference = self.updates >= REDIFFERENCE_AFTER && found.is_some();
+        let Some((mut model, last_z, last_gradient)) = self.model.take().filter(|_| !redifference)
+        else {
+            self.updates = 0;
             let model = hessian(self.problem, &self.expand(&z), self.free)?;
             let gradient = match found {
                 Some(gradient) => gradient,
@@ -170,6 +180,7 @@ impl ManifoldObjective for Adaptive<'_, '_> {
             self.model = Some((model.clone(), last_z, last_gradient));
             return Ok(Some(model));
         };
+        self.updates += 1;
         let n = z.len();
         let step: Vec<f64> = (0..n).map(|a| z[a] - last_z[a]).collect();
         let change: Vec<f64> = (0..n).map(|a| gradient[a] - last_gradient[a]).collect();
@@ -190,6 +201,47 @@ impl ManifoldObjective for Adaptive<'_, '_> {
         }
         self.model = Some((model.clone(), z, gradient));
         Ok(Some(model))
+    }
+}
+
+/// Trust-region iterations between two readings of the Newton decrement.
+const ROUND: usize = 6;
+
+/// The inverse of a positive definite matrix, or why there is none.
+fn inverse_of(observed: &[Vec<f64>]) -> (Option<Vec<Vec<f64>>>, Option<String>) {
+    match mantra_model::cholesky(observed) {
+        Ok(factor) => {
+            let dimension = factor.len();
+            let mut inverse_factor = vec![vec![0.0; dimension]; dimension];
+            for column in 0..dimension {
+                for row in column..dimension {
+                    let mut value = if row == column { 1.0 } else { 0.0 };
+                    for k in column..row {
+                        value -= factor[row][k] * inverse_factor[k][column];
+                    }
+                    inverse_factor[row][column] = value / factor[row][row];
+                }
+            }
+            let covariance = (0..dimension)
+                .map(|a| {
+                    (0..dimension)
+                        .map(|b| {
+                            (0..dimension)
+                                .map(|k| inverse_factor[k][a] * inverse_factor[k][b])
+                                .sum()
+                        })
+                        .collect()
+                })
+                .collect();
+            (Some(covariance), None)
+        }
+        Err(error) => (
+            None,
+            Some(format!(
+                "the observed Hessian at the estimate is not positive definite ({error}); no \
+                 covariance is reported"
+            )),
+        ),
     }
 }
 
@@ -225,12 +277,6 @@ pub fn fit(problem: &Problem<'_>, start: &[f64]) -> Result<Fit> {
     let manifold = ProductManifold::new(vec![ManifoldFactor::Real {
         dimension: free.len(),
     }]);
-    let config = RtrCoreConfig {
-        max_iterations: settings.max_iterations,
-        gradient_tolerance: settings.gradient_tolerance,
-        metric_frame: MetricFrame::Chart,
-        ..RtrCoreConfig::default()
-    };
     let start_value = problem.refresh(start)?.0.value;
     let mut objective = Adaptive {
         problem,
@@ -238,11 +284,67 @@ pub fn fit(problem: &Problem<'_>, start: &[f64]) -> Result<Fit> {
         free: &free,
         evaluated: Vec::new(),
         model: None,
+        updates: 0,
     };
-    let free_start: Vec<f64> = free.iter().map(|index| start[*index]).collect();
-    let point = ProductPoint::from_coordinates(&manifold, &free_start)?;
-    let result = minimize_on_manifold(&manifold, &mut objective, &point, &config)?;
-    let phi = objective.expand(&result.natural);
+    // The trust region runs in rounds, and between rounds the Newton decrement is read from
+    // the gradient's central difference: a fit creeping along a direction the data do not
+    // inform (a variance collapsing to zero) never meets a gradient test in the chart's units,
+    // and is stopped where a Newton step would gain less than the declared tolerance.
+    let mut free_point: Vec<f64> = free.iter().map(|index| start[*index]).collect();
+    let (mut iterations, mut evaluations) = (0, 0);
+    let (mut rtr_converged, mut stop, mut gradient_norm);
+    let (phi, final_gradient, covariance, covariance_note, newton_decrement) = loop {
+        let config = RtrCoreConfig {
+            max_iterations: ROUND.min(settings.max_iterations - iterations),
+            gradient_tolerance: settings.gradient_tolerance,
+            metric_frame: MetricFrame::Chart,
+            ..RtrCoreConfig::default()
+        };
+        let point = ProductPoint::from_coordinates(&manifold, &free_point)?;
+        let result = minimize_on_manifold(&manifold, &mut objective, &point, &config)?;
+        iterations += result.iterations.len();
+        evaluations += result.evaluations;
+        rtr_converged = result.converged;
+        stop = format!("{:?}", result.reason);
+        gradient_norm = result.gradient_norm;
+        free_point.clone_from(&result.natural);
+        let phi = objective.expand(&result.natural);
+        let final_gradient = gradient(problem, &phi)?;
+        let observed = hessian(problem, &phi, &free)?;
+        let (covariance, covariance_note) = inverse_of(&observed);
+        // Half the gradient's squared length in the inverse Hessian: what a Newton step would
+        // still gain, in the objective's own units and whatever the coordinates' units.
+        let newton_decrement = covariance.as_ref().map(|covariance| {
+            let mut total = 0.0;
+            for a in 0..free.len() {
+                for b in 0..free.len() {
+                    total += final_gradient[free[a]] * covariance[a][b] * final_gradient[free[b]];
+                }
+            }
+            0.5 * total
+        });
+        let met = newton_decrement.is_some_and(|d| d <= settings.decrement_tolerance);
+        if met && !rtr_converged {
+            stop = "NewtonDecrement".into();
+        }
+        let ended = !stop.starts_with("MaxIterations") || iterations >= settings.max_iterations;
+        if met || rtr_converged || ended {
+            break (
+                phi,
+                final_gradient,
+                covariance,
+                covariance_note,
+                newton_decrement,
+            );
+        }
+        objective.model = Some((
+            observed,
+            result.natural.clone(),
+            free.iter().map(|index| final_gradient[*index]).collect(),
+        ));
+        objective.updates = 0;
+        objective.evaluated.clear();
+    };
     let (evaluation, centres) = problem.refresh(&phi)?;
     let has_rules = centres.roots.iter().any(|root| !root.is_empty());
     // What holding the rules costs the gradient, at the estimate.
@@ -260,54 +362,7 @@ pub fn fit(problem: &Problem<'_>, start: &[f64]) -> Result<Fit> {
     } else {
         None
     };
-    let final_gradient = gradient(problem, &phi)?;
-    let observed = hessian(problem, &phi, &free)?;
-    let (covariance, covariance_note) = match mantra_model::cholesky(&observed) {
-        Ok(factor) => {
-            let dimension = factor.len();
-            let mut inverse_factor = vec![vec![0.0; dimension]; dimension];
-            for column in 0..dimension {
-                for row in column..dimension {
-                    let mut value = if row == column { 1.0 } else { 0.0 };
-                    for k in column..row {
-                        value -= factor[row][k] * inverse_factor[k][column];
-                    }
-                    inverse_factor[row][column] = value / factor[row][row];
-                }
-            }
-            let covariance: Vec<Vec<f64>> = (0..dimension)
-                .map(|a| {
-                    (0..dimension)
-                        .map(|b| {
-                            (0..dimension)
-                                .map(|k| inverse_factor[k][a] * inverse_factor[k][b])
-                                .sum()
-                        })
-                        .collect()
-                })
-                .collect();
-            (Some(covariance), None)
-        }
-        Err(error) => (
-            None,
-            Some(format!(
-                "the observed Hessian at the estimate is not positive definite ({error}); no \
-                 covariance is reported"
-            )),
-        ),
-    };
-    // Half the gradient's squared length in the inverse Hessian: what a Newton step would
-    // still gain, in the objective's own units and whatever the coordinates' units.
-    let newton_decrement = covariance.as_ref().map(|covariance| {
-        let mut total = 0.0;
-        for a in 0..free.len() {
-            for b in 0..free.len() {
-                total += final_gradient[free[a]] * covariance[a][b] * final_gradient[free[b]];
-            }
-        }
-        0.5 * total
-    });
-    let converged = result.converged
+    let converged = rtr_converged
         || newton_decrement.is_some_and(|decrement| decrement <= settings.decrement_tolerance);
     let coordinates = problem
         .layout
@@ -338,10 +393,10 @@ pub fn fit(problem: &Problem<'_>, start: &[f64]) -> Result<Fit> {
             GradientKind::CentralDifferences
         },
         converged,
-        stop: format!("{:?}", result.reason),
-        iterations: result.iterations.len(),
-        evaluations: result.evaluations,
-        gradient_norm: result.gradient_norm,
+        stop,
+        iterations,
+        evaluations,
+        gradient_norm,
         newton_decrement,
         gradient_consistency,
         start_value,

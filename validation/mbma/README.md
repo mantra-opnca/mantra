@@ -265,15 +265,15 @@ A separate scenario, `biomarker_meta_analysis.trial_nested.*` (own model, own re
 trial-level draw `KAPPA_TRIAL`, declared through a `TRIAL` categorical covariate and a group-level
 random-effect block — the real meta-analysis scenario axis 1 was deferred to, reusing this worked
 example rather than a toy (`validation/nested_random_effects/README.md`'s stage table). It is a
-separate dataset and model, not a superset flag on this one: every execution/information/fit entry
-point still rejects a group-bearing plan outright (`reject_group_level_random_effects`, issue #81
-axis 1 phase 2), so `.trial_nested.model.json` cannot be fit yet, and the recovery table above must
-stay pinned to data with no trial-level component or its own numbers would silently go stale. The
-trial-nested fixture proves the extended model *compiles* and resolves group membership to exactly
-the right structure (4 groups of 5 arms each) against the real population
-(`crates/mantra-engine/tests/aggregate_term_guards.rs`'s
-`mbma_biomarker_trial_group_block_compiles_and_resolves_membership`); a recovery test is future
-work.
+separate dataset and model, not a superset flag on this one, and the recovery table above stays
+pinned to data with no trial-level component. The trial-nested fixture shows that the extended
+model compiles and resolves group membership to exactly the right structure (4 groups of 5 arms
+each) against the real population (`crates/mantra-engine/tests/aggregate_term_guards.rs`'s
+`mbma_biomarker_trial_group_block_compiles_and_resolves_membership`). When this was written no
+entry point ran a group-bearing plan; the group and group-chain fitters have since shipped (issue
+#81, `validation/nested_random_effects/README.md`), and a recovery of this fixture through them
+has not been run. Issue #207's study (`validation/aggregate_integration/`) is where arm means
+under a study and an arm effect are scored, by a different objective.
 
 ## Stage 4: the derivation
 

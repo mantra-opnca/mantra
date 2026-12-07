@@ -552,6 +552,12 @@
     "runs": "`just validation` (`verify_large_scale_fit.py` writes the verification summary from the committed benchmark); the benchmark itself on demand (`just validation-large-scale`)"
   },
   {
+    "dir": "aggregate_integration",
+    "evidence": "Issue #207 (research): an arm's reported means scored through the individual model, integrated over a declared population law of covariates and the model's random effects (`mantra aggregate`, `AggregateMomentGaussianNestedQuadrature`), run as the preregistered `protocol.json`. Against numpy references: each method's integrated moments by budget (plug-in, Taylor, Gauss-Hermite, randomized QMC, control variate) with the audit's own error, the nested objective of a study under a study and an arm effect, a distributed observation window against the nominal visit, and thread invariance; and simulation-estimation from individual records, mixed studies and arm means alone against the plug-in and second-order Taylor baselines. The gate table and the decision.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`-p mantra-aggregation`, `-p mantra-reference aggregation`, `-p mantra-engine --test covariate_coordinates`); `just aggregate-integration-smoke` in `just validation`; `just on-demand aggregate-integration-study`"
+  },
+  {
     "dir": "library_on_bank",
     "evidence": "Issue #377 (research): issue #227's sparse library of effect terms searched on a PostRe draw bank (`mantra postre library`), every support scored on `ImportanceRecycledMarginalContinuous` with no teacher, run as the preregistered `protocol.json`. On the covariate cells of issue #227's population study, each recorded replicate regenerated and anchored on its null objective: the selections' class support, the null control, the function error and held-out score after exact `LaplaceContinuous` refits beside the recorded teacher route's, the selection frequencies, the redraw rounds and failures, and the cost; a strong saturating cell; and a library with exponential terms on the linear truths of PostRe's many-covariate scenarios beside the recorded draw LASSO and stepwise selections. The gate table and the decision.",
     "tier": "every commit",

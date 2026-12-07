@@ -251,10 +251,33 @@ fn centre_of(
     };
     let mut precision = vec![vec![0.0; dimension]; dimension];
     let mut scale = Vec::new();
+    // Where the integrand gives no Hessian, a model of it: the starting rule's own curvature
+    // where there is one, the gradient's central difference otherwise, and then symmetric
+    // rank-one updates from the gradients the search meets (in one dimension, the secant).
+    // Differencing at every step costs two more evaluations a dimension, each of them every
+    // integral below this one.
+    let mut model: Option<Vec<Vec<f64>>> = start.and_then(|centre| {
+        let inverse = invert_lower(&centre.scale);
+        (centre.scale.len() == dimension).then(|| {
+            (0..dimension)
+                .map(|a| {
+                    (0..dimension)
+                        .map(|b| {
+                            f64::from(a == b)
+                                - (0..dimension)
+                                    .map(|k| inverse[k][a] * inverse[k][b])
+                                    .sum::<f64>()
+                        })
+                        .collect()
+                })
+                .collect()
+        })
+    });
     for _ in 0..40 {
-        let hessian_matrix = match hessian.take() {
-            Some(hessian) => hessian,
-            None => {
+        let hessian_matrix = match (hessian.take(), model.clone()) {
+            (Some(hessian), _) => hessian,
+            (None, Some(model)) => model,
+            (None, None) => {
                 let mut differenced = vec![vec![0.0; dimension]; dimension];
                 for a in 0..dimension {
                     let step = 1e-4 * (1.0 + s[a].abs());
@@ -274,6 +297,7 @@ fn centre_of(
                         differenced[b][a] = mean;
                     }
                 }
+                model = Some(differenced.clone());
                 differenced
             }
         };
@@ -329,6 +353,26 @@ fn centre_of(
             let trial: Vec<f64> = (0..dimension).map(|a| s[a] + length * step[a]).collect();
             if let Ok((trial_value, trial_gradient, trial_hessian)) = at(&trial) {
                 if penalized(trial_value, &trial) >= current + 1e-4 * length * decrement {
+                    if let (None, Some(model)) = (&trial_hessian, model.as_mut()) {
+                        let moved: Vec<f64> = (0..dimension).map(|a| trial[a] - s[a]).collect();
+                        let rest: Vec<f64> = (0..dimension)
+                            .map(|a| {
+                                trial_gradient[a]
+                                    - gradient[a]
+                                    - (0..dimension).map(|b| model[a][b] * moved[b]).sum::<f64>()
+                            })
+                            .collect();
+                        let along: f64 = rest.iter().zip(&moved).map(|(r, d)| r * d).sum();
+                        let lengths = rest.iter().map(|r| r * r).sum::<f64>().sqrt()
+                            * moved.iter().map(|d| d * d).sum::<f64>().sqrt();
+                        if along.abs() > 1e-8 * lengths {
+                            for a in 0..dimension {
+                                for b in 0..dimension {
+                                    model[a][b] += rest[a] * rest[b] / along;
+                                }
+                            }
+                        }
+                    }
                     s = trial;
                     value = trial_value;
                     gradient = trial_gradient;

@@ -974,6 +974,17 @@
    "class": "record",
    "note": "issue #377: the sparse-library search on a draw bank beside issue #227's recorded teacher route (protocol.json)"
   },
+  "aggregate-integration-smoke": {
+   "class": "core"
+  },
+  "aggregate-integration-pilot": {
+   "class": "record",
+   "note": "issue #207: the development pilot the protocol was frozen from"
+  },
+  "aggregate-integration-study": {
+   "class": "record",
+   "note": "issue #207: aggregate contributions derived from an individual model, the held-out run under the frozen protocol"
+  },
   "frem-geometry-pilot": {
    "class": "record",
    "note": "issue #213: the development pilot the protocol was frozen from"

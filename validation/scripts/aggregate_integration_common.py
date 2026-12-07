@@ -69,12 +69,11 @@ def model_at(path, truth, start=None):
     science = package["scientific_model"]
     for parameter in science["parameters"]:
         parameter["value"] = values[parameter["id"]]
-    for block, key in (("IIV", None), ("BETWEEN_ARM", "var_arm"), ("BETWEEN_STUDY", "var_study")):
+    iiv = next(b for b in science["random_effects"] if b["id"] == "IIV")
+    iiv["covariance"] = [[values["var_emax"], 0.0], [0.0, values["var_ed50"]]]
+    for block, key in (("BETWEEN_ARM", "var_arm"), ("BETWEEN_STUDY", "var_study")):
         entry = next(b for b in science["random_effects"] if b["id"] == block)
-        if key is None:
-            entry["covariance"] = [[values["var_emax"], 0.0], [0.0, values["var_ed50"]]]
-        else:
-            entry["covariance"] = [[values[key]]]
+        entry["covariance"] = [[values[key]]]
     write_json(path, package)
     return path
 
@@ -223,3 +222,108 @@ def reference_moments(truth, dose, wt_mean, wt_sd, order=80):
                np.sqrt(truth["var_ed50"]) * b, 0.0)
     mean = float((w * m).sum())
     return mean, float((w * m * m).sum() - mean * mean + truth["SIGMA"] ** 2)
+
+
+def load_protocol():
+    protocol = read_json(LAYER / "protocol.json")
+    return protocol, frozen_digest(protocol)
+
+
+def gates(report, protocol):
+    """The protocol's gates on a report: rows of `(group, name, value, limit, passed)`. A gate
+    whose rows the tier did not run is a row with no value, never a pass."""
+    g = protocol["gates"]
+    rows = []
+
+    def add(group, name, value, limit, passed):
+        rows.append({"group": group, "name": name, "value": value, "limit": limit,
+                     "passed": None if value is None else bool(passed)})
+
+    accuracy = report.get("accuracy", [])
+
+    def worst(method, key):
+        values = [r.get(key) for r in accuracy if r["method"] == method]
+        if not values or any(v is None for v in values):
+            return None
+        return max(values)
+
+    a = g["accuracy"]
+    for method, key, limit in ((a["method"], "mean_error", a["max_mean_error"]),
+                               (a["method"], "variance_error", a["max_variance_error"]),
+                               (a["coarse_method"], "mean_error", a["coarse_max_mean_error"])):
+        value = worst(method, key)
+        add("accuracy", f"{method}: largest relative {key.replace('_', ' ')}", value, limit,
+            value is not None and value <= limit)
+    ratios = [r["mean_error"] / r["audited_mean_error"] for r in accuracy
+              if r["method"] == a["randomized_method"] and r.get("audited_mean_error")]
+    value = max(ratios) if ratios else None
+    add("accuracy", f"{a['randomized_method']}: largest true error over its audited standard error",
+        value, a["randomized_max_error_over_audited"],
+        value is not None and value <= a["randomized_max_error_over_audited"])
+
+    kind, order = g["hierarchy"]["rule"]
+    value = next((r["error"] for r in report.get("hierarchy", [])
+                  if r["rule"] == kind and r["order"] == order), None)
+    add("hierarchy", f"{kind} rule of {order} nodes: error of a study's objective (nats)", value,
+        g["hierarchy"]["max_error"], value is not None and value <= g["hierarchy"]["max_error"])
+
+    w = report.get("window", {})
+    for key, limit in (("mean_error", g["window"]["max_mean_error"]),
+                       ("variance_error", g["window"]["max_variance_error"])):
+        value = w.get(key)
+        add("window", f"window: relative {key.replace('_', ' ')}", value, limit,
+            value is not None and value <= limit)
+    refused = w.get("unspecified_overlap_refusal")
+    named = bool(refused) and "repeated" in refused
+    add("window", "unspecified overlap of two records is refused by name",
+        None if "unspecified_overlap_refusal" not in w else named, True, named)
+    identical = report.get("threads", {}).get("identical")
+    add("threads", "1, 2 and 8 threads give the same bytes", identical, True, identical is True)
+
+    e = g["estimation"]
+    summary = report.get("estimation_summary", [])
+    by = {(s["scenario"], s["data"], s["method"]): s for s in summary}
+    for (scenario, data, method), cell in sorted(by.items()):
+        if method != e["method"] or data not in e["data"]:
+            continue
+        label = f"{scenario}, {data}"
+        share = (cell["failed"] + cell["not_converged"]) / cell["runs"]
+        add("estimation", f"{label}: failed or unconverged share", share,
+            e["max_failed_or_unconverged_share"], share <= e["max_failed_or_unconverged_share"])
+        plug_in = by.get((scenario, data, "plug_in"))
+        for name, p in cell["parameters"].items():
+            if p["bias"] is None:
+                add("estimation", f"{label}: {name} bias", None, e["max_abs_bias"], False)
+                continue
+            within = abs(p["bias"]) <= e["max_abs_bias"] or (
+                p["bias_standard_error"] is not None
+                and abs(p["bias"]) <= e["or_within_bias_standard_errors"] * p["bias_standard_error"])
+            add("estimation", f"{label}: {name} bias", p["bias"],
+                f"{e['max_abs_bias']} or {e['or_within_bias_standard_errors']} standard errors",
+                within)
+            if p["intervals"] >= e["minimum_intervals"]:
+                low, high = e["coverage_range"]
+                add("estimation", f"{label}: {name} coverage of 95% intervals", p["coverage"],
+                    f"{low} to {high}", low <= p["coverage"] <= high)
+            other = plug_in and plug_in["parameters"][name]["rmse"]
+            if other:
+                ratio = p["rmse"] / other
+                add("estimation", f"{label}: {name} RMSE over the plug-in's", ratio,
+                    e["max_rmse_over_plug_in"], ratio <= e["max_rmse_over_plug_in"])
+                benefit = e["benefit"]
+                if scenario == benefit["scenario"] and name in benefit["parameters"]:
+                    add("estimation", f"{label}: {name} RMSE over the plug-in's (benefit)", ratio,
+                        benefit["max_rmse_over_plug_in"], ratio <= benefit["max_rmse_over_plug_in"])
+    return rows
+
+
+def decide(rows):
+    """The protocol's decision rule on gate rows: the outcome and the gates not met."""
+    numerical = [r for r in rows if r["group"] != "estimation"]
+    failed_numerical = [r for r in numerical if not r["passed"]]
+    failed_estimation = [r for r in rows if r["group"] == "estimation" and not r["passed"]]
+    if failed_numerical:
+        return "no_go", failed_numerical
+    if failed_estimation or not any(r["group"] == "estimation" for r in rows):
+        return "research_only", failed_estimation
+    return "go", []

@@ -157,8 +157,12 @@ with `L_s` as in section 3, where
    offered as the default: an arm of a few dozen individuals makes the integrand far narrower
    than the prior of the effect it shares, and sixty prior-centred nodes are then wrong in the
    fourth digit of a study's log-likelihood (`mantra-reference`'s `aggregation` tests hold the
-   case). `shared_rule: prior_centred` exists for the comparison. A mode search that does not
-   converge fails its study by name, and the study stays in the denominator.
+   case). `shared_rule: prior_centred` exists for the comparison. Any centre and scale give a
+   valid rule, so a mode search that stalls (an integrand that is itself an integral has its own
+   evaluation error) places the rule where it stopped; an integrand with no curvature to scale a
+   rule by fails its study by name, and the study stays in the denominator. A search starts where
+   the last search of the same rule ended, which changes no result's meaning and is the same at
+   every thread count, since a study is searched by one worker.
 
 A study with no individual subjects and no tier is the product of its arms' Gaussian terms; data
 with no arms at all are refused, since that is a `mantra fit`.
@@ -212,14 +216,26 @@ following it, by 0.003). The centre's derivative is the implicit function's, its
 derivative read by central differences in the latent variable of the exact gradient. Following
 the scale would need the model's third derivatives and is not done; what that costs is measured
 at every estimate and reported (`gradient_consistency`: the gradient against central differences
-of the re-centred objective). The Hessian model is the gradient's central difference, and the
-reported covariance is its inverse at the estimate: the inverse observed Hessian of this named
-objective, never qualified. A stop the trust region does not call converged is converged where
-the Newton decrement is within `decrement_tolerance` (default `1e-6` nats).
+of the re-centred objective). The Hessian model is the gradient's central difference at the
+start, updated by symmetric rank-one steps from the accepted points (a differenced Hessian costs
+two gradients a coordinate, and a gradient is every integral of the objective); the reported
+covariance is the inverse of the gradient's central difference at the estimate: the inverse
+observed Hessian of this named objective, never qualified. A stop the trust region does not call converged is converged where
+the Newton decrement is within `decrement_tolerance` (default `1e-5` nats), read every six iterations.
 
 The Taylor baselines and the control variate have no exact gradient here (theirs would need the
 model's third derivatives): their gradient is the value's central difference, and every report
 says which it was (`gradient: exact | central_differences`).
+
+A request may hold coordinates at their starting values (`fit.held`, by the names `aggregate
+check` lists). Arm means alone do not separate a subject-level variance from the residual
+variance where the model is close to linear in the effect, and such a fit is run with those
+variances held and says so: each held coordinate is tagged in the result and has no standard
+error.
+
+A covariate the model reads must have a value on every subject (`forbidden` missingness, #60), an
+arm's subject included. An arm's own record of a covariate its law gives carries the arm's
+reported typical value; the law replaces it, and the plug-in baseline reads it.
 
 ## 8. Assessment and gates
 
@@ -250,7 +266,9 @@ command stays a research command), or `no_go` (an accuracy or derivative gate fa
   dropout. Accurate integration separates nonlinear averaging error from those; it removes none.
 - No NONMEM or FOCEI compatibility, no agreement with multinma beyond the integration of one
   overlapping regression fixture.
-- No general symbolic integrator: `analytical` proves two shapes and refuses the rest.
+- No general symbolic integrator. The prototype's `analytical` method refuses every model by name
+  ("no closed form is proved for this model"): the structural proof of the two shapes in section
+  6 was not built, and the closed forms are held only by the oracle. It is a follow-up.
 
 ## 10. Refused by name
 
