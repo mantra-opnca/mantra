@@ -59,7 +59,7 @@
               "standard_error": 0.09078407453081574
             }
           },
-          "seconds": 3.54900125,
+          "seconds": 3.6481107919999998,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -94,7 +94,7 @@
               "standard_error": 0.09071783408020591
             }
           },
-          "seconds": 1.662774292,
+          "seconds": 1.7194997920000001,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -129,7 +129,7 @@
               "standard_error": 0.08496564616213714
             }
           },
-          "seconds": 1.8265342919999998,
+          "seconds": 1.8700124580000002,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -164,7 +164,7 @@
               "standard_error": 0.09017941900809495
             }
           },
-          "seconds": 0.594889125,
+          "seconds": 0.600375041,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -199,7 +199,7 @@
               "standard_error": 0.09066917296649282
             }
           },
-          "seconds": 1.7195265,
+          "seconds": 1.758413917,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -234,7 +234,7 @@
               "standard_error": 0.09008135322266625
             }
           },
-          "seconds": 6.191695625,
+          "seconds": 6.36938475,
           "status": "fitted",
           "uncertainty_failure": null
         }
@@ -244,7 +244,7 @@
       "upstream_fit": {
         "converged": true,
         "objective": 42.474370025948254,
-        "seconds": 0.03901475
+        "seconds": 0.043301375
       }
     },
     {
@@ -281,7 +281,7 @@
               "standard_error": 0.0699348364400147
             }
           },
-          "seconds": 3.902916459,
+          "seconds": 3.995607958,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -316,7 +316,7 @@
               "standard_error": 0.06987128836875856
             }
           },
-          "seconds": 1.654431292,
+          "seconds": 1.6905389579999999,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -351,7 +351,7 @@
               "standard_error": 0.07151091675094282
             }
           },
-          "seconds": 1.7842930830000001,
+          "seconds": 1.819156625,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -386,7 +386,7 @@
               "standard_error": 0.06935455157685108
             }
           },
-          "seconds": 0.575420666,
+          "seconds": 0.579807041,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -421,7 +421,7 @@
               "standard_error": 0.06996515406407483
             }
           },
-          "seconds": 1.70902625,
+          "seconds": 1.721691375,
           "status": "fitted",
           "uncertainty_failure": null
         },
@@ -456,7 +456,7 @@
               "standard_error": 0.06942675064983736
             }
           },
-          "seconds": 6.124471042,
+          "seconds": 6.216779917,
           "status": "fitted",
           "uncertainty_failure": null
         }
@@ -466,11 +466,11 @@
       "upstream_fit": {
         "converged": true,
         "objective": 35.35176330272574,
-        "seconds": 0.021214834
+        "seconds": 0.020612166
       }
     }
   ],
-  "seconds": 49.182082875,
+  "seconds": 50.378863834,
   "truth": {
     "indirect response": {
       "omega[pd.ETA_IC50]": 0.08,

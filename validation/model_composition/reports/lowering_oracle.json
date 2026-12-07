@@ -823,6 +823,19 @@
         "central"
       ],
       "concentration_output": "central_concentration",
+      "fixture": "validation/aggregate_integration/fixtures/emax.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved random effect KAPPA_STUDY",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "validation/basic/fixtures/simple_covariate.model.json",
       "kind": "one_compartment_linear",
       "reason": "validation error: unresolved fixed parameter or covariate WT",

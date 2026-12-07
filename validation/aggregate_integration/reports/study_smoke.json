@@ -7,7 +7,7 @@
    "mean_error": 0.03243296005805272,
    "method": "plug_in",
    "particles": 1,
-   "seconds": 0.011066458013374358,
+   "seconds": 0.013483084039762616,
    "variance_error": 0.7419898670654731,
    "variance_ratio": null
   },
@@ -18,7 +18,7 @@
    "mean_error": 0.03243296005805272,
    "method": "taylor_first",
    "particles": 1,
-   "seconds": 0.01017629203852266,
+   "seconds": 0.009910084016155452,
    "variance_error": 0.08551011604021576,
    "variance_ratio": null
   },
@@ -29,7 +29,7 @@
    "mean_error": 0.0008880936771141959,
    "method": "taylor_second",
    "particles": 1,
-   "seconds": 0.010246999969240278,
+   "seconds": 0.009988708014134318,
    "variance_error": 0.05336994599931173,
    "variance_ratio": null
   },
@@ -40,7 +40,7 @@
    "mean_error": 4.6877770513642874e-08,
    "method": "gauss_hermite_5",
    "particles": 125,
-   "seconds": 0.034141709038522094,
+   "seconds": 0.07095904200104997,
    "variance_error": 1.783052496210539e-06,
    "variance_ratio": null
   },
@@ -51,7 +51,7 @@
    "mean_error": 0.0003651868733485749,
    "method": "rqmc_256",
    "particles": 256,
-   "seconds": 0.048762749996967614,
+   "seconds": 0.09495866700308397,
    "variance_error": 0.012118264253455314,
    "variance_ratio": null
   },
@@ -62,7 +62,7 @@
    "mean_error": 0.00031357071207094403,
    "method": "control_variate_256",
    "particles": 257,
-   "seconds": 0.0489730829722248,
+   "seconds": 0.08914233301766217,
    "variance_error": 0.0030460097803682103,
    "variance_ratio": 200.52425126626505
   }
@@ -97,7 +97,7 @@
    },
    "replicate": 0,
    "scenario": "base",
-   "seconds": 1.1858090829919092
+   "seconds": 1.244818250008393
   },
   {
    "converged": true,
@@ -131,7 +131,7 @@
    },
    "replicate": 0,
    "scenario": "base",
-   "seconds": 34.14578550000442,
+   "seconds": 35.771140291006304,
    "stop": "NewtonDecrement"
   },
   {
@@ -166,7 +166,7 @@
    },
    "replicate": 0,
    "scenario": "base",
-   "seconds": 38.33884116599802,
+   "seconds": 39.47254633298144,
    "stop": "GradientTolerance"
   },
   {
@@ -201,7 +201,7 @@
    },
    "replicate": 0,
    "scenario": "base",
-   "seconds": 3.0545502079767175,
+   "seconds": 3.4061764999642037,
    "stop": "NewtonDecrement"
   }
  ],
@@ -209,7 +209,7 @@
   {
    "data": "aggregate",
    "failed": 0,
-   "median_seconds": 38.33884116599802,
+   "median_seconds": 39.47254633298144,
    "method": "gauss_hermite",
    "not_converged": 0,
    "parameters": {
@@ -248,7 +248,7 @@
   {
    "data": "aggregate",
    "failed": 0,
-   "median_seconds": 3.0545502079767175,
+   "median_seconds": 3.4061764999642037,
    "method": "plug_in",
    "not_converged": 0,
    "parameters": {
@@ -287,7 +287,7 @@
   {
    "data": "individual",
    "failed": 0,
-   "median_seconds": 1.1858090829919092,
+   "median_seconds": 1.244818250008393,
    "method": "mantra_fit",
    "not_converged": 1,
    "parameters": {
@@ -326,7 +326,7 @@
   {
    "data": "mixed",
    "failed": 0,
-   "median_seconds": 34.14578550000442,
+   "median_seconds": 35.771140291006304,
    "method": "gauss_hermite",
    "not_converged": 0,
    "parameters": {
@@ -412,7 +412,7 @@
    "max_variance_error": 1e-05
   }
  },
- "head": "03899250e67fae9005e3759da99f7bfbb73ef5d4",
+ "head": "a563a4203681467e1d4c4153513cde2f3f2fc3d2",
  "hierarchy": [
   {
    "error": 1.9632382533885107e-05,
@@ -420,7 +420,7 @@
    "order": 5,
    "reference": 6.246757654192764,
    "rule": "centred",
-   "seconds": 0.3273011249839328,
+   "seconds": 1.14007191703422,
    "value": 6.2467772865752975
   },
   {
@@ -429,12 +429,12 @@
    "order": 5,
    "reference": 6.246757654192764,
    "rule": "prior_centred",
-   "seconds": 0.08604424999793991,
+   "seconds": 0.23504224995849654,
    "value": 6.260672931076565
   }
  ],
  "objective": "AggregateMomentGaussianNestedQuadrature",
- "protocol_digest": null,
+ "protocol_digest": "7504e8fa1264ed757dc81df1b63c196e82d3068cdcf76383b0df16d431b26b5e",
  "schema_version": "mantra.validation.aggregate-integration/v1alpha1",
  "seed": 20707,
  "threads": {
@@ -474,5 +474,5 @@
    0.1
   ]
  },
- "working_tree_dirty": true
+ "working_tree_dirty": false
 }
