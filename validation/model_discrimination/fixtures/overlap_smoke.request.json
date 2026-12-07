@@ -1,0 +1,72 @@
+{
+ "schema_version": "mantra.model-discrimination-request/v1alpha1",
+ "models": {
+  "a": {
+   "label": "weight on clearance"
+  },
+  "b": {
+   "label": "weight on volume"
+  }
+ },
+ "statistic": {
+  "kind": "log_score_difference",
+  "standardized": true
+ },
+ "decision": {
+  "reject_a_above": {
+   "provider": "fixed",
+   "value": 1.959963984540054
+  },
+  "reject_b_below": {
+   "provider": "fixed",
+   "value": -1.959963984540054
+  },
+  "distinguishable_above": {
+   "provider": "empirical",
+   "scenario": "same_law",
+   "level": 0.05
+  }
+ },
+ "scenarios": [
+  {
+   "id": "same_law",
+   "generator": {
+    "kind": "external",
+    "model": "nested_restricted.model.json"
+   }
+  },
+  {
+   "id": "clearance",
+   "generator": {
+    "kind": "a"
+   },
+   "truths": [
+    {
+     "id": "beta_0_75",
+     "values": {
+      "BETA_WT": 0.75
+     }
+    }
+   ]
+  },
+  {
+   "id": "volume",
+   "generator": {
+    "kind": "b"
+   },
+   "truths": [
+    {
+     "id": "beta_1",
+     "values": {
+      "BETA_V": 1.0
+     }
+    }
+   ]
+  }
+ ],
+ "replicates": {
+  "calibration": 12,
+  "evaluation": 8
+ },
+ "seed": 238
+}

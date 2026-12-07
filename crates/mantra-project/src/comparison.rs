@@ -1706,7 +1706,9 @@ struct UnitInput<'a> {
     attempt_id: &'a str,
     partition: &'a FactorPartition,
     with_observations: &'a BTreeSet<String>,
-    result: &'a CandidateResult,
+    objective_name: &'a str,
+    subjects: &'a [SubjectTerm],
+    groups: &'a [GroupTerm],
 }
 
 /// The finest partition every compared partition refines: the connected components of the
@@ -1755,9 +1757,8 @@ fn unit_term(input: &UnitInput<'_>, members: &BTreeSet<String>) -> (Option<f64>,
     if !members.iter().any(|m| input.with_observations.contains(m)) {
         return (None, SubjectStatus::NoObservations);
     }
-    if !input.result.groups.is_empty() {
+    if !input.groups.is_empty() {
         let inside: Vec<&GroupTerm> = input
-            .result
             .groups
             .iter()
             .filter(|g| g.subjects.iter().all(|m| members.contains(m)))
@@ -1771,7 +1772,6 @@ fn unit_term(input: &UnitInput<'_>, members: &BTreeSet<String>) -> (Option<f64>,
         );
     }
     let terms: Vec<&SubjectTerm> = input
-        .result
         .subjects
         .iter()
         .filter(|t| members.contains(&t.subject))
@@ -1892,10 +1892,122 @@ fn group_differences(inputs: &[UnitInput<'_>]) -> GroupDifferences {
         })
         .collect();
     GroupDifferences {
-        objective_name: reference.result.objective_name.clone(),
+        objective_name: reference.objective_name.to_string(),
         partition,
         rows,
         totals,
+    }
+}
+
+/// One independent unit of two fits of the same events: a subject, or the block of the join of
+/// the two fits' factor partitions (issue #316), with each fit's term of its objective for it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PairedUnit {
+    pub unit: String,
+    pub subjects: Vec<String>,
+    pub reference_term: Option<f64>,
+    pub reference_status: SubjectStatus,
+    pub candidate_term: Option<f64>,
+    pub candidate_status: SubjectStatus,
+}
+
+/// The units two fits' objectives are both summed over, each with both terms (issue #238).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PairedUnits {
+    /// The partition the units are the blocks of, as the factor-partition rule words it.
+    pub partition: String,
+    /// Whether each unit is one subject.
+    pub per_subject: bool,
+    pub rows: Vec<PairedUnit>,
+}
+
+/// Every independent unit of `reference` and `candidate`, two fits of the same events, with each
+/// fit's term for it: the subjects where both objectives are summed over subjects, the blocks of
+/// the join of the two factor partitions otherwise. Every unit is a row whatever its status; a
+/// term is absent where a fit failed a member or did not evaluate the unit. Unlike
+/// [`compare_loaded`] this applies no eligibility rule: whether the two terms may be subtracted
+/// is the caller's to decide from [`check_values`].
+pub fn paired_units(reference: &LoadedFit, candidate: &LoadedFit) -> PairedUnits {
+    struct Side {
+        counts: EventCounts,
+        partition: FactorPartition,
+        objective_name: String,
+        subjects: Vec<SubjectTerm>,
+        groups: Vec<GroupTerm>,
+    }
+    let side = |fit: &LoadedFit| {
+        let counts = event_counts(&fit.events);
+        Side {
+            partition: factor_partition(fit, &counts),
+            objective_name: fit.result.objective_name(),
+            subjects: subject_terms(fit, &counts),
+            groups: group_terms(fit),
+            counts,
+        }
+    };
+    let sides = [side(reference), side(candidate)];
+    let inputs: Vec<UnitInput<'_>> = sides
+        .iter()
+        .zip(["reference", "candidate"])
+        .map(|(side, attempt_id)| UnitInput {
+            attempt_id,
+            partition: &side.partition,
+            with_observations: &side.counts.with_observations,
+            objective_name: &side.objective_name,
+            subjects: &side.subjects,
+            groups: &side.groups,
+        })
+        .collect();
+    let per_subject = sides.iter().all(|side| side.partition.per_subject);
+    if per_subject {
+        let mut subjects: BTreeSet<String> = BTreeSet::new();
+        for side in &sides {
+            subjects.extend(side.counts.subjects.iter().cloned());
+            subjects.extend(side.subjects.iter().map(|term| term.subject.clone()));
+        }
+        let rows = subjects
+            .into_iter()
+            .map(|subject| {
+                let members = BTreeSet::from([subject.clone()]);
+                let (reference_term, reference_status) = unit_term(&inputs[0], &members);
+                let (candidate_term, candidate_status) = unit_term(&inputs[1], &members);
+                PairedUnit {
+                    unit: subject.clone(),
+                    subjects: vec![subject],
+                    reference_term,
+                    reference_status,
+                    candidate_term,
+                    candidate_status,
+                }
+            })
+            .collect();
+        return PairedUnits {
+            partition: sides[0].partition.value.clone(),
+            per_subject,
+            rows,
+        };
+    }
+    let differences = group_differences(&inputs);
+    PairedUnits {
+        partition: differences.partition,
+        per_subject,
+        rows: differences
+            .rows
+            .into_iter()
+            .map(|row| {
+                let candidate = row.candidates.into_values().next();
+                PairedUnit {
+                    unit: row.unit,
+                    subjects: row.subjects,
+                    reference_term: row.reference_term,
+                    reference_status: row.reference_status,
+                    candidate_term: candidate.as_ref().and_then(|term| term.term),
+                    candidate_status: candidate
+                        .map(|term| term.status)
+                        .unwrap_or(SubjectStatus::NotEvaluated),
+                }
+            })
+            .collect(),
     }
 }
 
@@ -2062,7 +2174,9 @@ pub fn compare_loaded(reference: &str, loaded: &[Loaded]) -> Result<ComparisonBo
                 attempt_id: &c.attempt_id,
                 partition: &c.values.partition,
                 with_observations: &c.counts.with_observations,
-                result: &c.result,
+                objective_name: &c.result.objective_name,
+                subjects: &c.result.subjects,
+                groups: &c.result.groups,
             })
             .collect();
         group_differences(&inputs)

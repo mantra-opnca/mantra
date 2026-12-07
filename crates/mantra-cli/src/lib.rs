@@ -16,6 +16,7 @@ mod benchmark_fit_cli;
 mod causal_er_cli;
 pub mod decomposition_cli;
 mod design_mie_be_cli;
+pub mod discriminate_cli;
 pub mod effect_discovery_cli;
 pub mod figure_cli;
 mod fitted;
@@ -214,6 +215,7 @@ impl Command {
             Command::Postre { action } => (action.name(), true),
             Command::ProposeEffect { action } => (action.name(), true),
             Command::Aggregate { action } => (action.name(), true),
+            Command::Discriminate { action } => (action.name(), true),
             Command::Prior { action } => (action.name(), true),
             Command::Plot { action } => (action.name(), true),
             Command::Job { action } => (action.name(), true),
@@ -2187,6 +2189,16 @@ enum Command {
         #[command(subcommand)]
         action: aggregate_cli::AggregateCommand,
     },
+    /// Calibrated discrimination of one prespecified pair of rival models (issue #238,
+    /// `docs/model-discrimination.md`; research): a declared statistic of the two models' fits, a
+    /// rule returning `prefer_a`, `prefer_b` or `indeterminate`, and the rule's operating
+    /// characteristics under declared generators and designs by full simulation and refitting.
+    /// The result says what the declared procedure returned under a named statistic, threshold,
+    /// design and scenario, never that a model is true.
+    Discriminate {
+        #[command(subcommand)]
+        action: discriminate_cli::DiscriminateCommand,
+    },
     /// Population priors (issue #202, `docs/population-priors.md`): check a prior against a
     /// model, simulate what it implies for the data, and make one from an earlier fit. A fit reads
     /// one with `mantra fit --population-prior`.
@@ -3099,6 +3111,34 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             contract_schema::<mantra_api::aggregation::request::AggregationRequest>(
                 mantra_api::aggregation::request::AGGREGATION_REQUEST_SCHEMA,
                 "MANTRA aggregation request",
+            )?,
+        ),
+        (
+            "model-discrimination-request.schema.json",
+            contract_schema::<mantra_api::discrimination::DiscriminationRequest>(
+                mantra_api::discrimination::MODEL_DISCRIMINATION_REQUEST_SCHEMA,
+                "MANTRA model discrimination request",
+            )?,
+        ),
+        (
+            "model-discrimination-report.schema.json",
+            contract_schema::<mantra_api::discrimination::DiscriminationReport>(
+                mantra_api::discrimination::MODEL_DISCRIMINATION_REPORT_SCHEMA,
+                "MANTRA model discrimination report",
+            )?,
+        ),
+        (
+            "model-discrimination-mapped-report.schema.json",
+            contract_schema::<mantra_api::discrimination::mapped::MappedReport>(
+                mantra_api::discrimination::mapped::MAPPED_REPORT_SCHEMA,
+                "MANTRA model discrimination mapped-power report",
+            )?,
+        ),
+        (
+            "model-discrimination-check.schema.json",
+            contract_schema::<discriminate_cli::CheckReport>(
+                discriminate_cli::CHECK_REPORT_SCHEMA,
+                "MANTRA model discrimination check",
             )?,
         ),
         (
@@ -8393,6 +8433,9 @@ fn run(
         }
         Command::Aggregate { action } => {
             return aggregate_cli::run(ctx, action, generic_ode_solver);
+        }
+        Command::Discriminate { action } => {
+            return discriminate_cli::run(ctx, action, generic_ode_solver);
         }
         Command::CausalEr {
             runtime,

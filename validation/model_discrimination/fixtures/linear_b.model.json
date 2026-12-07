@@ -1,0 +1,100 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "discrimination-linear-b",
+  "parameters": [
+   {
+    "id": "THETA",
+    "value": 1.25,
+    "unit": {
+     "symbol": "mg/h"
+    },
+    "domain": "real",
+    "role": "structural"
+   },
+   {
+    "id": "SIGMA_ADD",
+    "value": 0.5,
+    "unit": {
+     "symbol": "mg"
+    },
+    "domain": "positive",
+    "role": "residual"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "IIV",
+    "effects": [
+     "ETA"
+    ],
+    "covariance": [
+     [
+      0.09
+     ]
+    ]
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "R_i",
+    "unit": {
+     "symbol": "mg/h"
+    },
+    "expression": {
+     "op": "add",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "THETA"
+      },
+      {
+       "op": "random_effect",
+       "id": "ETA"
+      }
+     ]
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "generic_ode",
+    "id": "LINE",
+    "compartments": [
+     "X"
+    ],
+    "derivatives": [
+     {
+      "op": "individual",
+      "id": "R_i"
+     }
+    ],
+    "dosing": {
+     "mode": "direct",
+     "dose_compartment": "X"
+    }
+   }
+  ],
+  "endpoints": [
+   {
+    "id": "Y",
+    "component": "LINE",
+    "prediction": {
+     "compartment": {
+      "id": "X"
+     }
+    },
+    "likelihood": {
+     "kind": "additive_normal",
+     "sigma_add": "SIGMA_ADD"
+    }
+   }
+  ]
+ },
+ "data_bindings": [],
+ "capability_requirements": [
+  "pk.generic_ode",
+  "route.iv_bolus"
+ ],
+ "extensions": {}
+}

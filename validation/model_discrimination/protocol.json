@@ -1,0 +1,117 @@
+{
+ "schema_version": "mantra.validation.model-discrimination-protocol/v1alpha1",
+ "issue": 238,
+ "status": "frozen",
+ "note": "Written before any full run. The smoke runs of the committed fixtures (8 to 12 replicates, and 400 of the closed-form pair) were read first: they showed every fixture runs and set nothing below but the replicate counts a run can afford.",
+ "seeds": {
+  "study": 238
+ },
+ "replicates": {
+  "calibration": 2000,
+  "evaluation": 1000,
+  "interval_level": 0.95
+ },
+ "designs": {
+  "sizes": [12, 24, 48],
+  "schedules": {
+   "rich": [0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0],
+   "early": [0.5, 1.0, 2.0],
+   "late": [8.0, 12.0, 24.0],
+   "sparse": [1.0, 12.0]
+  },
+  "note": "Stage 1 to 3 use the rich schedule at each size; the geometry audit uses every size by every schedule (12 designs)."
+ },
+ "fixtures": {
+  "simple": {
+   "pair": ["linear_a", "linear_b"],
+   "regime": "two simple hypotheses, closed form",
+   "statistic": "log_score_difference",
+   "replicates": {"evaluation": 4000}
+  },
+  "nested": {
+   "pair": ["nested_restricted", "nested_full"],
+   "regime": "regular nested fixed effect",
+   "statistic": "likelihood_ratio",
+   "effects": [0.25, 0.5, 0.75]
+  },
+  "boundary": {
+   "pair": ["boundary_restricted", "nested_restricted"],
+   "regime": "nested, a variance on its boundary",
+   "statistic": "likelihood_ratio"
+  },
+  "error": {
+   "pair": ["nested_restricted", "error_additive"],
+   "regime": "strictly non-nested; a combined-error generator neither holds",
+   "statistic": "log_score_difference standardized; aic_difference and bic_difference as policies on the same fits"
+  },
+  "overlap": {
+   "pair": ["nested_full", "weight_volume"],
+   "regime": "overlapping: the same law where neither effect is present",
+   "statistic": "log_score_difference standardized with a calibrated distinguishability pretest"
+  },
+  "endpoint": {
+   "pair": ["endpoint_a", "endpoint_b"],
+   "regime": "two endpoints, a generator neither holds; each candidate is wrong for one endpoint",
+   "statistic": "log_score_difference; weighted_endpoint_utility at declared weights; each endpoint left out"
+  },
+  "site": {
+   "pair": ["site_restricted", "site_full"],
+   "regime": "nested under a site-level effect: the independent unit is the site",
+   "statistic": "log_score_difference"
+  }
+ },
+ "checks": {
+  "reference": {
+   "simple_level_and_power": "the closed-form level 0.05 and power lie inside the Clopper-Pearson intervals of the simple pair's two rates",
+   "nested_empirical_level": "at every size the type-I error of the empirically calibrated nested rule lies inside the 95% binomial region of 0.05",
+   "invariance": "a study's report is identical at 1, 2 and 8 threads and when resumed"
+  },
+  "reported_not_gated": [
+   "the nested pair's empirical 95% critical value by size against the chi-square's 3.841, and the type-I error of the chi-square rule on the same fits",
+   "the boundary pair's empirical critical value against 3.841 and against the 50:50 mixture's 2.706, and the type-I error of the chi-square rule",
+   "the non-nested pair's directional confusion matrix under the normal thresholds, AIC and BIC, and what each selects under the generator neither holds",
+   "the overlapping pair's indeterminate rate under the same law",
+   "whether the two-endpoint pair's preferred model changes between the joint score, each endpoint left out and the declared weightings",
+   "the site pair's unit and what a subject-level resampling would have reported"
+  ]
+ },
+ "accelerators": {
+  "methods": {
+   "mapped": "MCMP: one large dataset per scenario (1000 units), both models fitted once, unit differences resampled at the design's size 10000 times; the threshold is supplied (nominal, or a study's), never calibrated by the method",
+   "parametric": "parametric power estimation: the noncentrality of a noncentral chi-square fitted by maximum likelihood to the likelihood-ratio statistics of the first 100 evaluation replicates; nested pairs only",
+   "local": "the local noncentrality beta' I_eff beta from the efficient information at the null; nested fixed effects only"
+  },
+  "reference": "the full study's rate at the same threshold, read from the same fits",
+  "easy": ["nested at sizes 24 and 48, every effect", "error at sizes 24 and 48, both generators"],
+  "adversarial": ["nested at size 12", "boundary at every size", "overlap under the same law", "site with subjects resampled instead of sites", "error under the generator neither holds"],
+  "gate": {
+   "max_abs_error": 0.05,
+   "min_share_of_easy_cells": 0.9,
+   "min_fit_saving": 10.0,
+   "refusals": "a method passes only if it refuses, by name, every adversarial case its assumptions exclude that it can detect from its inputs (a non-additive unit, a group plan resampled by subject, a non-nested pair for the chi-square methods)"
+  },
+  "cost": "counted in model fits and in outer iterations; wall time is reported and never gated"
+ },
+ "geometry": {
+  "diagnostics": {
+   "cross_projection": "the rival's pseudo-true fit on the large dataset and the per-unit expected log-score gap, each direction",
+   "law_separation": "mantra-screening's local Fisher-Rao separation of the two predicted laws",
+   "tangent_angles": "principal angles between the two models' tangent spaces in the first-order marginal law"
+  },
+  "baselines": ["raw prediction distance at the typical subject", "the local condition number of each model's information", "D-optimality of each model"],
+  "target": "the full study's power (nested) or correct-preference rate (non-nested) across the 12 designs, on the nested pair at effect 0.5 and on the error pair under each generator",
+  "gate": {
+   "min_spearman": 0.9,
+   "min_margin_over_best_baseline": 0.05,
+   "on": "both pairs for the minimum; at least one pair for the margin"
+  },
+  "consequence": "a design search (`mantra design-discriminate`) is built only if a diagnostic meets the gate; otherwise the diagnostic is reported as a negative result"
+ },
+ "decision_rule": {
+  "d": "the reference checks fail: no production feature",
+  "a": "the reference checks pass and no accelerator passes its gate: full simulation and refitting only",
+  "b": "the reference checks pass and an accelerator passes its gate: simulation and refitting plus that accelerator, within the regimes it passed and with its refusals",
+  "c": "as b, and a geometry diagnostic meets its gate: a geometry-informed design surrogate whose selection is always verified by a full study",
+  "note": "a and b do not depend on the geometry gate; a geometry diagnostic that meets its gate without an accelerator is reported with a, the surrogate still requiring verification. The crate stays research maturity under every outcome."
+ }
+}

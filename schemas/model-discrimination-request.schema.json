@@ -1,0 +1,1080 @@
+{
+  "$defs": {
+    "CompositeNull": {
+      "description": "How an empirical threshold reads a null scenario of several truth points.",
+      "oneOf": [
+        {
+          "const": "plug_in",
+          "description": "The scenario has one truth point (a plug-in null); several are refused.",
+          "type": "string"
+        },
+        {
+          "const": "worst_case",
+          "description": "The most conservative of the points' quantiles: error control at every point of the grid,\nand at no truth outside it.",
+          "type": "string"
+        },
+        {
+          "const": "weighted",
+          "description": "The quantile of the points' statistics pooled by their weights.",
+          "type": "string"
+        }
+      ]
+    },
+    "Decision": {
+      "description": "What the procedure returns for one dataset.",
+      "enum": [
+        "prefer_a",
+        "prefer_b",
+        "indeterminate"
+      ],
+      "type": "string"
+    },
+    "DecisionRule": {
+      "additionalProperties": false,
+      "description": "The decision rule. A is rejected where `T` exceeds `reject_a_above`, B where `T` lies below\n`reject_b_below`; the decision is `prefer_b` where only A is rejected, `prefer_a` where only B\nis, and indeterminate where neither or both are.",
+      "properties": {
+        "distinguishable_above": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ThresholdSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where set, a dataset whose distinguishability statistic `n s^2` (the units' variance of\n`l_B,u - l_A,u`, times their number) does not exceed it is indeterminate: the two fitted\nmodels are not told apart. A nominal reference is refused (its weighted chi-square law is\nnot derived for a Laplace objective)."
+        },
+        "endpoint_constraints": {
+          "items": {
+            "$ref": "#/$defs/EndpointConstraint"
+          },
+          "type": "array"
+        },
+        "reject_a_above": {
+          "$ref": "#/$defs/ThresholdSpec"
+        },
+        "reject_b_below": {
+          "$ref": "#/$defs/ThresholdSpec"
+        },
+        "require_convergence": {
+          "default": true,
+          "description": "Whether a fit that did not converge fails its dataset (the default) or is used as it is.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "reject_a_above",
+        "reject_b_below"
+      ],
+      "type": "object"
+    },
+    "DesignSpec": {
+      "description": "One candidate design.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The events as given.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "template",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The events' subjects replicated to this many\n(`mantra_data::replication::replicate_subjects`), so a smaller design's subjects are among\na larger one's.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "subjects",
+              "type": "string"
+            },
+            "subjects": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "subjects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An event document at a path beside the request.",
+          "properties": {
+            "events": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "events",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "events"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "EndpointConstraint": {
+      "additionalProperties": false,
+      "description": "A limit on how much the preferred model may lose on one endpoint.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "max_harm_nll": {
+          "description": "The largest amount, in nats, by which the preferred model's conditional data NLL of this\nendpoint may exceed the other's; beyond it the decision is indeterminate.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "endpoint",
+        "max_harm_nll"
+      ],
+      "type": "object"
+    },
+    "FitSpec": {
+      "additionalProperties": false,
+      "description": "How a candidate is fitted to every dataset: frozen across replicates.",
+      "properties": {
+        "held": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeldParameterRequest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_iterations": {
+          "default": 30,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "optimizer": {
+          "$ref": "#/$defs/OptimizerKind",
+          "default": "rtr"
+        },
+        "starts": {
+          "description": "The declared starts, each fitted; the fit kept is the converged one of lowest objective\n(the lowest of all where none converged). None means the package's own values.",
+          "items": {
+            "$ref": "#/$defs/StartSpec"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Gates": {
+      "additionalProperties": false,
+      "properties": {
+        "power": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PowerGate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type_one_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TypeOneGate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Generator": {
+      "description": "What generates a scenario's data.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "a",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "b",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Neither candidate: a model package at a path beside the request.",
+          "properties": {
+            "kind": {
+              "const": "external",
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "model"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "HeldParameterRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "held": {
+          "items": {
+            "$ref": "#/$defs/HeldTarget"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "held"
+      ],
+      "type": "object"
+    },
+    "HeldTarget": {
+      "description": "One declared hold target. `RandomEffectGroup` is restricted to a whole block or a diagonal\nsub-block (the named `effects`' own covariance among themselves); a single interior covariance\ncell independent of its row/column is the separate `CovarianceCell` target (issue #209), on its\nown chart (`mantra_manifolds::CholeskyPattern::with_held_cells`).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A structural or residual population parameter, held at `PopulationParameter.value`.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A whole random-effect block, or a diagonal sub-block of one (a subset of its own\n`effects`), held at the block's declared `covariance` entries. Covers both subject-level\n(Omega) and occasion-level (Pi) blocks.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "random_effect_group",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One interior covariance cell of a subject-, occasion- or period-level block (issues #209,\n#325): `Cov(effects[0],\neffects[1])` held at the block's declared `covariance` entry while the variances of the two\neffects, and every other cell of their rows and columns, are fit. Always a *covariance*,\nthe model's own number: a held correlation is refused (`docs/model-ir.md`, \"Held\nparameters\"). Not a group: the effects are one pair, never a sub-block.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance_cell",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The correlation of one interior cell of a subject-level block (issue #325): `Corr(effects[0],\neffects[1])` held at the value the block's declared covariance has, `Omega_ij / sqrt(Omega_ii\nOmega_jj)`, while both variances and the covariance they make are fit. A global chart\nexists only between an effect and the *first* effect of its group (declare that one first,\nor hold the covariance), and not beside a held covariance cell; anything else is refused by\nname at resolution (`docs/model-ir.md`, \"Held parameters\").",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "correlation_cell",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Hypothesis": {
+      "additionalProperties": false,
+      "description": "A scenario declared as a hypothesis: the decision that counts as rejecting the null. Its rate\nis the type-I error under a `null` scenario and the power under an `alternative` one. Without\nthis a scenario's report is its decision probabilities and nothing is called an error.",
+      "properties": {
+        "rejection": {
+          "$ref": "#/$defs/Decision"
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        }
+      },
+      "required": [
+        "role",
+        "rejection"
+      ],
+      "type": "object"
+    },
+    "MappedSpec": {
+      "additionalProperties": false,
+      "description": "How a mapped analysis spends its budget.",
+      "properties": {
+        "pools": {
+          "default": 5,
+          "description": "Disjoint sub-pools the large dataset is split into to read the error of its finite size.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "resamples": {
+          "default": 10000,
+          "description": "Resamples of the whole pool, and of each sub-pool.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "units": {
+          "default": 1000,
+          "description": "Units of the large dataset, at least; rounded up to whole copies of the design.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "ModelSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "fit": {
+          "$ref": "#/$defs/FitSpec",
+          "default": {
+            "max_iterations": 30,
+            "optimizer": "rtr"
+          }
+        },
+        "label": {
+          "description": "What the model is called in the report; never read.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "type": "object"
+    },
+    "Models": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/ModelSpec"
+        },
+        "b": {
+          "$ref": "#/$defs/ModelSpec"
+        }
+      },
+      "required": [
+        "a",
+        "b"
+      ],
+      "type": "object"
+    },
+    "NominalReference": {
+      "description": "The reference distribution of a nominal threshold.",
+      "oneOf": [
+        {
+          "const": "chi_square",
+          "description": "Chi-square with the difference of the two models' estimated coordinates as its degrees of\nfreedom: the likelihood-ratio statistic's, for the side that rejects the restricted model.",
+          "type": "string"
+        },
+        {
+          "const": "standard_normal",
+          "description": "The standard normal: the standardized log-score difference's.",
+          "type": "string"
+        }
+      ]
+    },
+    "OptimizerKind": {
+      "description": "Supported population optimizer algorithms for fitting NLME models.",
+      "oneOf": [
+        {
+          "enum": [
+            "natural-gradient",
+            "fisher",
+            "euclidean",
+            "bfgs",
+            "lbfgs",
+            "rbfgs",
+            "rtr"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "joint-simultaneous",
+          "description": "The simultaneous joint `(theta, eta_1..N)` Newton step (issue #21), opt-in only — `Rtr`\nremains the default. On Tier-2-like regimes (correlated multi-eta Omega combined with\nsparse per-subject sampling, roughly ≤3 observations/subject) this method has a measured\nconvergence-budget gap `Rtr` does not share; see\n`validation/joint_simultaneous_step/README.md` §§8-12 before choosing it for that regime.",
+          "type": "string"
+        },
+        {
+          "const": "gage",
+          "description": "A population search (issue #306): a real-coded genetic algorithm with\npopulation-management operators over a declared box of chart coordinates. Opt-in only;\nneeds a search request (`FitConfig::global_search`). `docs/global-start.md`.",
+          "type": "string"
+        },
+        {
+          "const": "cma-es",
+          "description": "A population search (issue #306): CMA-ES with optional IPOP restarts and injection, over\na declared box of chart coordinates. Opt-in only; needs a search request.",
+          "type": "string"
+        },
+        {
+          "const": "multistart",
+          "description": "Local fits from scrambled Sobol' points in a declared box of chart coordinates (issue\n#306), the best converged one the result. Opt-in only; needs a search request whose polish\nnames the local optimizer.",
+          "type": "string"
+        },
+        {
+          "const": "full-fisher-rao-trust-region",
+          "description": "The first-order Fisher-Rao recovery step (issue #305): the natural-gradient step of the\n`FirstOrderGaussianContinuous` objective in its own full Fisher metric, inside a trust\nregion of that metric. Opt-in only; optimizes only that objective, and runs through\n`fit_first_order_gaussian` / `stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
+        },
+        {
+          "const": "iterative-two-stage",
+          "description": "The iterative two-stage recovery stage (issue #307): an EM iteration with a Gaussian\nE-step at each subject's conditional mode, a moment update of Omega and a declared\nsurrogate for the other parameters. Opt-in only; runs only the `IterativeTwoStageGaussian`\nstage, through `fit_iterative_two_stage` / `stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
+        },
+        {
+          "const": "saem",
+          "description": "The SAEM reference stage (issue #54): stochastic-approximation EM with Metropolis-Hastings\nchains on each subject's conditional distribution and the shared EM M-step. Opt-in only, a\nreference pathway; runs only the `StochasticApproximationEm` stage, through `fit_saem` /\n`stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
+        },
+        {
+          "const": "importance-sampling",
+          "description": "The importance-sampling evaluation stage (issue #54; the evaluation-only mode issue #304\nscopes): a Monte Carlo estimate of the exact marginal likelihood at the point it is given,\nwhich moves no parameter. Opt-in only; runs only the `ImportanceSamplingContinuous`\nstage, through `evaluate_importance_sampling` / `stage::fit_stage`, never\n`fit_with_optimizer`.",
+          "type": "string"
+        },
+        {
+          "const": "importance-em",
+          "description": "Importance-sampling EM (issue #304): Monte Carlo EM with an importance-sampling E-step,\nthe shared EM M-step and the ascent rule of Caffo, Jank and Jones (2005). Opt-in only;\nruns only the `ImportanceSamplingEm` stage, through `fit_importance_em` /\n`stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
+        },
+        {
+          "const": "nuts",
+          "description": "The no-U-turn sampler on the joint posterior under a declared population prior (issue\n#304), on the non-centred state. Opt-in only; runs only the `BayesianJointContinuous`\nstage, through `fit_posterior_sampling` / `stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
+        },
+        {
+          "const": "metropolis-gibbs",
+          "description": "Metropolis-within-Gibbs on the same posterior (issue #304), on the centred state: exact\ninverse-Wishart and mean-shear draws where they exist, walks elsewhere. Opt-in only; runs\nonly the `BayesianJointContinuous` stage, through `fit_posterior_sampling`.",
+          "type": "string"
+        },
+        {
+          "const": "npag",
+          "description": "NPAG (issue #304): nonparametric maximum likelihood of the random effects' mixing\ndistribution on a support in a declared box, by the primal-dual interior point and the\nadaptive grid. Opt-in only; runs only the `DiscreteMixingContinuous` stage, through\n`fit_support_distribution` / `stage::fit_stage`, never `fit_with_optimizer`.",
+          "type": "string"
+        }
+      ]
+    },
+    "PowerGate": {
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "target"
+      ],
+      "type": "object"
+    },
+    "PrecisionStop": {
+      "additionalProperties": false,
+      "description": "When the evaluation replicates of a cell stop before their count.",
+      "properties": {
+        "batch": {
+          "description": "Replicates are run in batches of this many, the rule read after each.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_half_width": {
+          "description": "Stop once the interval of every decision rate of the cell is no wider than twice this.\nThe rule reads interval widths only, never which side of a gate an estimate lies on.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "batch",
+        "max_half_width"
+      ],
+      "type": "object"
+    },
+    "Replicates": {
+      "additionalProperties": false,
+      "properties": {
+        "calibration": {
+          "default": 0,
+          "description": "Replicates of each scenario an empirical threshold names, on the calibration streams.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "evaluation": {
+          "default": 0,
+          "description": "Replicates of every scenario on the evaluation streams (the most, under `stopping`).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "stopping": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PrecisionStop"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Role": {
+      "description": "Which hypothesis a scenario is.",
+      "enum": [
+        "null",
+        "alternative"
+      ],
+      "type": "string"
+    },
+    "SampleSize": {
+      "description": "The sample size BIC counts.",
+      "oneOf": [
+        {
+          "const": "informative_records",
+          "description": "Observed, censored and aggregate records.",
+          "type": "string"
+        },
+        {
+          "const": "subjects",
+          "description": "Subjects with at least one such record.",
+          "type": "string"
+        }
+      ]
+    },
+    "ScenarioSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "generator": {
+          "$ref": "#/$defs/Generator"
+        },
+        "hypothesis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hypothesis"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "truths": {
+          "description": "The truth points; none means the generator's package as declared (one point, `declared`).",
+          "items": {
+            "$ref": "#/$defs/TruthPoint"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "generator"
+      ],
+      "type": "object"
+    },
+    "Side": {
+      "description": "One of the two candidates.",
+      "enum": [
+        "a",
+        "b"
+      ],
+      "type": "string"
+    },
+    "StartSpec": {
+      "description": "Where one fit of a candidate starts.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The package's declared values.",
+          "properties": {
+            "kind": {
+              "const": "package",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The package's values with these population parameters replaced, by id.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "values",
+              "type": "string"
+            },
+            "values": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "values"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The other candidate's kept fit, written into this package by the shared estimate transfer\n(`mantra_model::estimate_transfer`): parameters by id after `mappings`, covariance cells by\ntheir effects, everything the other model does not have at its declared value.",
+          "properties": {
+            "kind": {
+              "const": "from_fit_of_other",
+              "type": "string"
+            },
+            "mappings": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "StatisticSpec": {
+      "description": "The statistic `T` of one dataset. Every kind is oriented alike: a larger value is more\nevidence for B over A.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`2 (NLL_A - NLL_B)` of the two fits' minimized objectives. `restricted` declares which\nmodel is nested in the other (never inferred): the statistic is then the likelihood-ratio\nstatistic up to its sign, and a full fit above the restricted one by more than\n`negative_tolerance` is a failed statistic, the full fit having stopped at a local optimum.",
+          "properties": {
+            "kind": {
+              "const": "likelihood_ratio",
+              "type": "string"
+            },
+            "negative_tolerance": {
+              "default": 1e-6,
+              "format": "double",
+              "type": "number"
+            },
+            "restricted": {
+              "$ref": "#/$defs/Side"
+            }
+          },
+          "required": [
+            "kind",
+            "restricted"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`sum_u (l_B,u - l_A,u)` over the independent units both objectives are summed over, each\n`l` the unit's term of its model's named marginal approximation at that model's fit.\n`standardized` divides by `sqrt(n) s`, `s` the units' sample standard deviation (Vuong's\nform); it is refused where a unit has no term in either fit.",
+          "properties": {
+            "kind": {
+              "const": "log_score_difference",
+              "type": "string"
+            },
+            "standardized": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`AIC_A - AIC_B`, `k` each model's estimated coordinates. A named policy, never a test.",
+          "properties": {
+            "kind": {
+              "const": "aic_difference",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`BIC_A - BIC_B`. A named policy, never a test.",
+          "properties": {
+            "kind": {
+              "const": "bic_difference",
+              "type": "string"
+            },
+            "sample_size": {
+              "$ref": "#/$defs/SampleSize"
+            }
+          },
+          "required": [
+            "kind",
+            "sample_size"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`sum_e w_e (D_A,e - D_B,e) + w_shared (S_A - S_B)`: each endpoint's conditional data NLL at\nits model's joint mode and the shared terms' sum, weighted. A composite decision utility,\nnever a likelihood ratio; an endpoint with no weight is refused.",
+          "properties": {
+            "kind": {
+              "const": "weighted_endpoint_utility",
+              "type": "string"
+            },
+            "shared": {
+              "format": "double",
+              "type": "number"
+            },
+            "weights": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "weights",
+            "shared"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ThresholdSpec": {
+      "description": "Where a threshold comes from.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "This side never rejects.",
+          "properties": {
+            "provider": {
+              "const": "never",
+              "type": "string"
+            }
+          },
+          "required": [
+            "provider"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "provider": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "provider",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The reference distribution's quantile at `level`, under regularity the request declares\n(`regular: true` is required: the hypothesis is in the interior, every parameter is\nidentified under it) and each dataset's fits are checked against; a dataset whose fits\ncarry a boundary diagnostic is indeterminate, never judged by the nominal cutoff.",
+          "properties": {
+            "level": {
+              "format": "double",
+              "type": "number"
+            },
+            "provider": {
+              "const": "nominal",
+              "type": "string"
+            },
+            "reference": {
+              "$ref": "#/$defs/NominalReference"
+            },
+            "regular": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "provider",
+            "reference",
+            "level",
+            "regular"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The quantile of the statistic over the calibration replicates of `scenario`, at this\ndesign: the `1 - level` quantile for `reject_a_above`, the `level` quantile for\n`reject_b_below`. The calibration streams are never the evaluation's.",
+          "properties": {
+            "composite": {
+              "$ref": "#/$defs/CompositeNull",
+              "default": "plug_in"
+            },
+            "level": {
+              "format": "double",
+              "type": "number"
+            },
+            "provider": {
+              "const": "empirical",
+              "type": "string"
+            },
+            "scenario": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "provider",
+            "scenario",
+            "level"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TruthPoint": {
+      "additionalProperties": false,
+      "description": "One data-generating truth: the generator's package with these population parameters replaced.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "values": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "object"
+        },
+        "weight": {
+          "description": "Its weight in a `weighted` composite; absent means one.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "TypeOneGate": {
+      "additionalProperties": false,
+      "description": "The nominal type-I error a null scenario's observed rate is held against.",
+      "properties": {
+        "nominal": {
+          "format": "double",
+          "type": "number"
+        },
+        "region_level": {
+          "default": 0.95,
+          "description": "The level of the binomial prediction region of the nominal rate at the cell's replicates.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "nominal"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.model-discrimination-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "decision": {
+      "$ref": "#/$defs/DecisionRule"
+    },
+    "designs": {
+      "description": "The candidate designs; none means the events as given.",
+      "items": {
+        "$ref": "#/$defs/DesignSpec"
+      },
+      "type": "array"
+    },
+    "gates": {
+      "$ref": "#/$defs/Gates"
+    },
+    "interval_level": {
+      "default": 0.95,
+      "description": "The level of every Monte Carlo interval.",
+      "format": "double",
+      "type": "number"
+    },
+    "leave_out_endpoints": {
+      "description": "Endpoints whose observation-class records are removed from every dataset before either\nmodel is fitted (the datasets are simulated whole). Each model's residual parameters of a\nleft-out endpoint are held at its package's values, and the report names them.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "mapped": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MappedSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The budget of a mapped analysis (`mantra discriminate mapped`); a study does not read it."
+    },
+    "models": {
+      "$ref": "#/$defs/Models"
+    },
+    "replicates": {
+      "$ref": "#/$defs/Replicates",
+      "default": {
+        "calibration": 0,
+        "evaluation": 0
+      }
+    },
+    "scenarios": {
+      "description": "Data-generating scenarios; a study needs at least one.",
+      "items": {
+        "$ref": "#/$defs/ScenarioSpec"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.model-discrimination-request/v1alpha1"
+    },
+    "seed": {
+      "default": 0,
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "statistic": {
+      "$ref": "#/$defs/StatisticSpec"
+    }
+  },
+  "required": [
+    "schema_version",
+    "models",
+    "statistic",
+    "decision"
+  ],
+  "title": "MANTRA model discrimination request",
+  "type": "object"
+}

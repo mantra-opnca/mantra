@@ -19,7 +19,6 @@
 //! from the outcomes alone, so it is the same whether a run was resumed or not.
 
 use std::collections::BTreeMap;
-use std::sync::Mutex;
 
 use mantra_data::{CanonicalEventDocument, SegmentedPopulation};
 use mantra_evidence::mie_be::{analyse, MieBeInputs, Verdict};
@@ -122,17 +121,6 @@ pub struct StudyOutcome {
     pub estimates: BTreeMap<String, f64>,
 }
 
-impl StudyOutcome {
-    pub fn key(&self) -> (String, String, String, usize) {
-        (
-            self.arm.clone(),
-            self.candidate.clone(),
-            self.truth.clone(),
-            self.replicate,
-        )
-    }
-}
-
 /// Where outcomes already computed are read from and new ones written to (a checkpoint).
 pub trait OutcomeStore: Sync {
     fn completed(
@@ -157,41 +145,38 @@ impl OutcomeStore for NoStore {
     }
 }
 
-/// An append-only NDJSON checkpoint: each line one outcome; a resumed run reads every line first.
+/// An append-only NDJSON checkpoint: each line one outcome; a resumed run reads every line first
+/// (`mantra_interop::checkpoint`).
 pub struct CheckpointFile {
-    path: std::path::PathBuf,
-    done: BTreeMap<(String, String, String, usize), StudyOutcome>,
-    writer: Mutex<std::fs::File>,
+    inner: mantra_interop::checkpoint::Checkpoint<StudyOutcome>,
+}
+
+fn store_key(arm: &str, candidate: &str, truth: &str, replicate: usize) -> String {
+    serde_json::json!([arm, candidate, truth, replicate]).to_string()
 }
 
 impl CheckpointFile {
+    /// A checkpoint that does not say what its outcomes were computed from.
     pub fn open(path: &std::path::Path) -> Result<Self> {
-        let io = |error: std::io::Error| {
-            mantra_types::MantraError::Validation(format!("checkpoint {}: {error}", path.display()))
-        };
-        let mut done = BTreeMap::new();
-        if path.exists() {
-            let text = std::fs::read_to_string(path).map_err(io)?;
-            for line in text.lines().filter(|line| !line.trim().is_empty()) {
-                let outcome: StudyOutcome = serde_json::from_str(line).map_err(|error| {
-                    mantra_types::MantraError::Validation(format!(
-                        "checkpoint {}: a line is not an outcome ({error})",
-                        path.display()
-                    ))
-                })?;
-                done.insert(outcome.key(), outcome);
-            }
-        }
-        let writer = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)
-            .map_err(io)?;
-        Ok(Self {
-            path: path.to_path_buf(),
-            done,
-            writer: Mutex::new(writer),
+        Self::open_with(path, None)
+    }
+
+    /// A checkpoint of the inputs `fingerprint` names: a file of other inputs, or one holding
+    /// outcomes under no fingerprint, is refused.
+    pub fn open_for(path: &std::path::Path, fingerprint: &str) -> Result<Self> {
+        Self::open_with(path, Some(fingerprint))
+    }
+
+    fn open_with(path: &std::path::Path, fingerprint: Option<&str>) -> Result<Self> {
+        mantra_interop::checkpoint::Checkpoint::open(path, fingerprint, |outcome: &StudyOutcome| {
+            store_key(
+                &outcome.arm,
+                &outcome.candidate,
+                &outcome.truth,
+                outcome.replicate,
+            )
         })
+        .map(|inner| Self { inner })
     }
 }
 
@@ -203,29 +188,12 @@ impl OutcomeStore for CheckpointFile {
         truth: &str,
         replicate: usize,
     ) -> Option<StudyOutcome> {
-        self.done
-            .get(&(arm.into(), candidate.into(), truth.into(), replicate))
-            .cloned()
+        self.inner
+            .completed(&store_key(arm, candidate, truth, replicate))
     }
 
     fn record(&self, outcome: &StudyOutcome) -> Result<()> {
-        use std::io::Write;
-        let mut line = serde_json::to_vec(outcome)
-            .map_err(|error| mantra_types::MantraError::Serialization(error.to_string()))?;
-        line.push(b'\n');
-        let mut writer = self
-            .writer
-            .lock()
-            .expect("the checkpoint writer is not poisoned");
-        writer
-            .write_all(&line)
-            .and_then(|()| writer.flush())
-            .map_err(|error| {
-                mantra_types::MantraError::Validation(format!(
-                    "checkpoint {}: {error}",
-                    self.path.display()
-                ))
-            })
+        self.inner.record(outcome)
     }
 }
 

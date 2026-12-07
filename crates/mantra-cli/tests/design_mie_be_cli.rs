@@ -98,11 +98,10 @@ fn a_design_run_writes_its_studies_and_resumes_from_its_checkpoint_to_the_same_r
     };
     assert_eq!(status("n8"), ["uncertainty_unqualified"; 2]);
     assert_eq!(status("n12"), ["analysed"; 2]);
-    assert_eq!(
-        fs::read_to_string(&checkpoint).unwrap().lines().count(),
-        4,
-        "each outcome is checkpointed"
-    );
+    // The fingerprint of the inputs (issue #238), then one line per outcome.
+    let lines = fs::read_to_string(&checkpoint).unwrap();
+    assert!(lines.lines().next().unwrap().contains("checkpoint_of"));
+    assert_eq!(lines.lines().count(), 5, "each outcome is checkpointed");
     for candidate in ["n8", "n12"] {
         assert!(studies
             .join(format!("{candidate}.low_080.0000.events.json"))
@@ -122,6 +121,19 @@ fn a_design_run_writes_its_studies_and_resumes_from_its_checkpoint_to_the_same_r
     }
     assert_eq!(resumed, fresh);
     assert_eq!(fs::read_dir(&resumed_studies).unwrap().count(), 0);
+
+    // A checkpoint of other inputs is refused by name (issue #238): here, another request.
+    let other = dir.join("other.request.json");
+    let mut changed: Value = serde_json::from_slice(&fs::read(&request).unwrap()).unwrap();
+    changed["seed"] = Value::from(changed["seed"].as_u64().unwrap_or(0) + 1);
+    fs::write(&other, serde_json::to_vec(&changed).unwrap()).unwrap();
+    let output = design(&other, &[&checkpoint, &resumed_studies, &second], &[]);
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains("other inputs"),
+        "{}",
+        stderr(&output)
+    );
     fs::remove_dir_all(&dir).unwrap();
 }
 

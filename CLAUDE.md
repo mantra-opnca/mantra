@@ -1400,6 +1400,17 @@ crates/
                        integrated moments by method (`particles.rs`, `individual.rs`, `moments.rs`), the
                        nested objective (`objective.rs`), its fit (`fit.rs`) and reports (`report.rs`);
                        `mantra-reference`'s `aggregation.rs` is the oracle
+  mantra-discrimination  calibrated discrimination of one prespecified model pair (#238, research,
+                       docs/model-discrimination.md, `mantra discriminate check|apply|study`): the
+                       request (`request.rs`: frozen fits and starts per model, statistic, three-state
+                       rule with `never`/`fixed`/`nominal`/`empirical` thresholds, scenarios, designs),
+                       one dataset's two fits and statistic (`dataset.rs`, `statistic.rs`: likelihood
+                       ratio with a declared restricted side, log-score difference over the
+                       partition join's units and its Vuong form, AIC/BIC policies, endpoint evidence
+                       at each joint mode), the rule (`decision.rs`), the simulate-and-refit study on
+                       keyed streams with common random numbers and a fingerprinted checkpoint
+                       (`study.rs`) and the report (`report.rs`: every failure in the denominator);
+                       `mantra-reference`'s `discrimination.rs` is the closed-form oracle
   mantra-benchmark     `mantra benchmark-fit` (#86, docs/benchmark-fit.md): a short strong-scaling probe of a
                        declared fit. It times each attempted outer iteration of the production fit driver
                        (`mantra_exec::progress::Observer::attempt_started` and the finalized-iteration report;

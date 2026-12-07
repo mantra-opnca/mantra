@@ -1,0 +1,248 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "discrimination-endpoint-truth",
+  "parameters": [
+   {
+    "id": "K_EL",
+    "value": 0.12,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "K_MET",
+    "value": 0.1,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "K_M",
+    "value": 0.25,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "K12",
+    "value": 0.6,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "K21",
+    "value": 0.3,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "K_FORM",
+    "value": 0.5,
+    "unit": {
+     "symbol": "1/h"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "SIGMA_PARENT",
+    "value": 2.0,
+    "unit": {
+     "symbol": "mg"
+    },
+    "domain": "positive",
+    "role": "residual"
+   },
+   {
+    "id": "SIGMA_MET",
+    "value": 0.6,
+    "unit": {
+     "symbol": "mg"
+    },
+    "domain": "positive",
+    "role": "residual"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "IIV",
+    "effects": [
+     "ETA_EL"
+    ],
+    "covariance": [
+     [
+      0.06
+     ]
+    ]
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "k_el",
+    "unit": {
+     "symbol": "1/h"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "K_EL"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "random_effect",
+        "id": "ETA_EL"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "k_met",
+    "unit": {
+     "symbol": "1/h"
+    },
+    "expression": {
+     "op": "fixed",
+     "id": "K_MET"
+    }
+   },
+   {
+    "id": "k_m",
+    "unit": {
+     "symbol": "1/h"
+    },
+    "expression": {
+     "op": "fixed",
+     "id": "K_M"
+    }
+   },
+   {
+    "id": "k12",
+    "unit": {
+     "symbol": "1/h"
+    },
+    "expression": {
+     "op": "fixed",
+     "id": "K12"
+    }
+   },
+   {
+    "id": "k21",
+    "unit": {
+     "symbol": "1/h"
+    },
+    "expression": {
+     "op": "fixed",
+     "id": "K21"
+    }
+   },
+   {
+    "id": "k_form",
+    "unit": {
+     "symbol": "1/h"
+    },
+    "expression": {
+     "op": "fixed",
+     "id": "K_FORM"
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "matrix_exponential",
+    "id": "PK",
+    "compartments": [
+     "Parent",
+     "Tissue",
+     "Liver",
+     "Metabolite"
+    ],
+    "transfers": [
+     {
+      "from": "Parent",
+      "to": "Tissue",
+      "rate": "k12"
+     },
+     {
+      "from": "Tissue",
+      "to": "Parent",
+      "rate": "k21"
+     },
+     {
+      "from": "Parent",
+      "to": "Liver",
+      "rate": "k_met"
+     },
+     {
+      "from": "Liver",
+      "to": "Metabolite",
+      "rate": "k_form"
+     }
+    ],
+    "eliminations": [
+     {
+      "compartment": "Parent",
+      "rate": "k_el"
+     },
+     {
+      "compartment": "Metabolite",
+      "rate": "k_m"
+     }
+    ],
+    "dose_compartment": "Parent"
+   }
+  ],
+  "endpoints": [
+   {
+    "id": "PARENT",
+    "component": "PK",
+    "prediction": {
+     "compartment": {
+      "id": "Parent"
+     }
+    },
+    "likelihood": {
+     "kind": "additive_normal",
+     "sigma_add": "SIGMA_PARENT"
+    }
+   },
+   {
+    "id": "METABOLITE",
+    "component": "PK",
+    "prediction": {
+     "compartment": {
+      "id": "Metabolite"
+     }
+    },
+    "likelihood": {
+     "kind": "additive_normal",
+     "sigma_add": "SIGMA_MET"
+    }
+   }
+  ]
+ },
+ "data_bindings": [],
+ "capability_requirements": [
+  "pk.matrix_exponential",
+  "route.iv_bolus",
+  "iiv.lognormal",
+  "endpoint.multiple"
+ ],
+ "extensions": {}
+}

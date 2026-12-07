@@ -44,7 +44,18 @@ pub(crate) fn run(
     let file;
     let store: &dyn OutcomeStore = match checkpoint {
         Some(path) => {
-            file = CheckpointFile::open(path).map_err(anyhow::Error::msg)?;
+            // What the outcomes are computed from: the request, the analysis model and every
+            // file the request names, as their bytes.
+            let mut parts = vec![std::fs::read(request_path)?, std::fs::read(source)?];
+            for named in [&request.design_template, &request.analysis.scenario]
+                .into_iter()
+                .chain(request.truths.iter().map(|truth| &truth.model))
+            {
+                parts.push(std::fs::read(beside.join(named))?);
+            }
+            let parts: Vec<&[u8]> = parts.iter().map(Vec::as_slice).collect();
+            let fingerprint = mantra_api::interop::checkpoint::fingerprint(&parts);
+            file = CheckpointFile::open_for(path, &fingerprint).map_err(anyhow::Error::msg)?;
             &file
         }
         None => &NoStore,

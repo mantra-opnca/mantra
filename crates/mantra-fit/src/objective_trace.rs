@@ -15,8 +15,8 @@
 
 use crate::FitIteration;
 use mantra_engine::objective_decomposition::{
-    DecompositionStatus, PopulationObjectiveDecomposition, SharedTerm, SharedTermKind,
-    SubjectObjectiveDecomposition, TermLevel, UnavailableReason,
+    DecompositionStatus, EndpointContribution, PopulationObjectiveDecomposition, SharedTerm,
+    SharedTermKind, SubjectObjectiveDecomposition, TermLevel, UnavailableReason,
 };
 use mantra_types::{SemanticId, SubjectId};
 use schemars::JsonSchema;
@@ -422,9 +422,10 @@ impl AcceptedDecompositions {
     }
 }
 
-type SharedKey = (SharedTermKind, TermLevel, Option<usize>);
+/// What names a shared term: its kind, its level and its tier.
+pub type SharedKey = (SharedTermKind, TermLevel, Option<usize>);
 
-fn shared_key(term: &SharedTerm) -> SharedKey {
+pub fn shared_key(term: &SharedTerm) -> SharedKey {
     (term.term, term.level, term.tier)
 }
 
@@ -649,4 +650,140 @@ pub(crate) fn occasion_point(
         prior,
         with_units,
     )
+}
+
+/// One endpoint of the input against the endpoint of the other input with the same records.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ComparedEndpoint {
+    pub endpoint: String,
+    pub against_endpoint: String,
+    /// The two endpoints score their records under different likelihood declarations.
+    pub likelihood_differs: bool,
+    pub data_nll: f64,
+    pub against_data_nll: f64,
+    /// `data_nll - against_data_nll`: negative where the input's term is lower.
+    pub delta_nll: f64,
+    pub delta_ofv: f64,
+}
+
+/// One shared term of either input against the other's.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ComparedShared {
+    pub term: SharedTermKind,
+    pub level: TermLevel,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tier: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nll: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub against_nll: Option<f64>,
+    /// Absent where only one input has the term.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delta_nll: Option<f64>,
+}
+
+/// Two population decompositions on the same records, term by term.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PopulationComparison {
+    pub endpoints: Vec<ComparedEndpoint>,
+    pub shared: Vec<ComparedShared>,
+    pub total_nll: f64,
+    pub against_total_nll: f64,
+}
+
+/// The decomposition `a` against `b` (named `against` in a refusal): each endpoint of `a` beside
+/// the one endpoint of `b` that scores the same records (by fingerprint), each shared term beside
+/// its counterpart, and the totals. Refused, with the reason, where an endpoint carries no
+/// fingerprint or has no single counterpart, or a side has no objective value. Whether the two are
+/// values of one objective on one dataset is the caller's to check.
+pub fn compare_populations(
+    a: &PopulationObjectiveDecomposition,
+    b: &PopulationObjectiveDecomposition,
+    against: &str,
+) -> std::result::Result<PopulationComparison, String> {
+    let (Some(total_a), Some(total_b)) = (a.total_nll, b.total_nll) else {
+        return Err("an input has no objective value".into());
+    };
+    let mut endpoints = Vec::new();
+    let mut matched = vec![false; b.endpoints.len()];
+    for endpoint in &a.endpoints {
+        let Some(fingerprint) = &endpoint.fingerprint else {
+            return Err(format!(
+                "endpoint {} carries no fingerprint, so its records cannot be identified",
+                endpoint.endpoint.0
+            ));
+        };
+        let candidates: Vec<(usize, &EndpointContribution)> = b
+            .endpoints
+            .iter()
+            .enumerate()
+            .filter(|(_, other)| {
+                other
+                    .fingerprint
+                    .as_ref()
+                    .is_some_and(|f| f.records_digest == fingerprint.records_digest)
+            })
+            .collect();
+        let [(index, other)] = candidates.as_slice() else {
+            return Err(format!(
+                "endpoint {} has {} counterpart(s) scoring the same records in {against}",
+                endpoint.endpoint.0,
+                candidates.len(),
+            ));
+        };
+        matched[*index] = true;
+        let delta = endpoint.data_nll - other.data_nll;
+        endpoints.push(ComparedEndpoint {
+            endpoint: endpoint.endpoint.0.clone(),
+            against_endpoint: other.endpoint.0.clone(),
+            likelihood_differs: other.fingerprint.as_ref().map(|f| &f.likelihood_digest)
+                != Some(&fingerprint.likelihood_digest),
+            data_nll: endpoint.data_nll,
+            against_data_nll: other.data_nll,
+            delta_nll: delta,
+            delta_ofv: 2.0 * delta,
+        });
+    }
+    if let Some(unmatched) = matched.iter().position(|m| !m) {
+        return Err(format!(
+            "endpoint {} of {against} has no counterpart scoring the same records",
+            b.endpoints[unmatched].endpoint.0
+        ));
+    }
+    let mut keys: Vec<SharedKey> = a.shared.iter().map(shared_key).collect();
+    for key in b.shared.iter().map(shared_key) {
+        if !keys.contains(&key) {
+            keys.push(key);
+        }
+    }
+    let value = |terms: &[SharedTerm], key: SharedKey| {
+        let mine: Vec<f64> = terms
+            .iter()
+            .filter(|t| shared_key(t) == key)
+            .map(|t| t.nll)
+            .collect();
+        (!mine.is_empty()).then(|| mine.iter().sum::<f64>())
+    };
+    let shared = keys
+        .into_iter()
+        .map(|key| {
+            let (nll, against_nll) = (value(&a.shared, key), value(&b.shared, key));
+            ComparedShared {
+                term: key.0,
+                level: key.1,
+                tier: key.2,
+                nll,
+                against_nll,
+                delta_nll: nll.zip(against_nll).map(|(x, y)| x - y),
+            }
+        })
+        .collect();
+    Ok(PopulationComparison {
+        endpoints,
+        shared,
+        total_nll: total_a,
+        against_total_nll: total_b,
+    })
 }

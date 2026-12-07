@@ -1,0 +1,52 @@
+{
+ "schema_version": "mantra.model-discrimination-request/v1alpha1",
+ "models": {
+  "a": {
+   "label": "no variability of volume"
+  },
+  "b": {
+   "label": "variability of volume"
+  }
+ },
+ "statistic": {
+  "kind": "likelihood_ratio",
+  "restricted": "a"
+ },
+ "decision": {
+  "reject_a_above": {
+   "provider": "empirical",
+   "scenario": "null",
+   "level": 0.05
+  },
+  "reject_b_below": {
+   "provider": "never"
+  }
+ },
+ "scenarios": [
+  {
+   "id": "null",
+   "generator": {
+    "kind": "a"
+   },
+   "hypothesis": {
+    "role": "null",
+    "rejection": "prefer_b"
+   }
+  },
+  {
+   "id": "variance",
+   "generator": {
+    "kind": "b"
+   },
+   "hypothesis": {
+    "role": "alternative",
+    "rejection": "prefer_b"
+   }
+  }
+ ],
+ "replicates": {
+  "calibration": 12,
+  "evaluation": 8
+ },
+ "seed": 238
+}

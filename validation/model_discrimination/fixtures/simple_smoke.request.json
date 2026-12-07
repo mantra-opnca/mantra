@@ -1,0 +1,93 @@
+{
+ "schema_version": "mantra.model-discrimination-request/v1alpha1",
+ "models": {
+  "a": {
+   "label": "slope 1.0",
+   "fit": {
+    "held": {
+     "schema_version": "mantra.held-parameter-request/v1alpha1",
+     "held": [
+      {
+       "kind": "parameter",
+       "id": "THETA"
+      },
+      {
+       "kind": "parameter",
+       "id": "SIGMA_ADD"
+      },
+      {
+       "kind": "random_effect_group",
+       "block": "IIV",
+       "effects": [
+        "ETA"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "b": {
+   "label": "slope 1.25",
+   "fit": {
+    "held": {
+     "schema_version": "mantra.held-parameter-request/v1alpha1",
+     "held": [
+      {
+       "kind": "parameter",
+       "id": "THETA"
+      },
+      {
+       "kind": "parameter",
+       "id": "SIGMA_ADD"
+      },
+      {
+       "kind": "random_effect_group",
+       "block": "IIV",
+       "effects": [
+        "ETA"
+       ]
+      }
+     ]
+    }
+   }
+  }
+ },
+ "statistic": {
+  "kind": "log_score_difference"
+ },
+ "decision": {
+  "reject_a_above": {
+   "provider": "fixed",
+   "value": 0.9688701342270645
+  },
+  "reject_b_below": {
+   "provider": "never"
+  }
+ },
+ "scenarios": [
+  {
+   "id": "under_a",
+   "generator": {
+    "kind": "a"
+   },
+   "hypothesis": {
+    "role": "null",
+    "rejection": "prefer_b"
+   }
+  },
+  {
+   "id": "under_b",
+   "generator": {
+    "kind": "b"
+   },
+   "hypothesis": {
+    "role": "alternative",
+    "rejection": "prefer_b"
+   }
+  }
+ ],
+ "replicates": {
+  "evaluation": 400
+ },
+ "seed": 238
+}

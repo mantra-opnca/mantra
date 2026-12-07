@@ -1,0 +1,193 @@
+# Calibrated two-model discrimination
+
+Issue #238, research. Crate `mantra-discrimination`, command group `mantra discriminate`.
+
+A modeller has two prespecified rival models, A and B, and asks how often a declared procedure
+would prefer A, prefer B, or prefer neither, under declared data-generating scenarios and designs.
+This analysis answers that by simulating each scenario, fitting both models to every dataset and
+applying the procedure. Its result is always of the form
+
+> the declared procedure returned D under statistic S, thresholds c, design d and scenario s
+
+and never "model B is true" or "model B is better". No NONMEM or FOCEI compatibility is claimed:
+every fit is MANTRA's `LaplaceContinuous` (or another objective the fitter names), and the report
+carries that name.
+
+## 1. Artifacts
+
+| Artifact | Role |
+|---|---|
+| `mantra.model-discrimination-request/v1alpha1` | An analysis request beside two model packages and the events. Never part of a package. |
+| `mantra.model-discrimination-report/v1alpha1` | The result of `apply` (its `observed` section) or `study` (its `designs`). |
+| `mantra.model-discrimination-check/v1alpha1` | What `check` resolved: coordinates, thresholds known before a study, designs, cells, dataset count. |
+
+Paths a request names (an external generator, a design's events) are read beside the request.
+
+## 2. The procedure
+
+### 2.1 Fits
+
+Each model has a frozen fit specification: the optimizer (default `rtr`), an iteration budget, held
+parameters, and declared starts (`package`, `values`, or `from_fit_of_other`, which transfers the
+other model's estimates by the shared estimate transfer). With several starts the converged fit of
+lowest objective is kept and the report counts the datasets whose starts disagree. Nothing about a
+fit is chosen after seeing a dataset.
+
+A model whose every coordinate is held is a simple hypothesis. Its "fit" is its objective at the
+package's values; it is evaluated through `bfgs`, which takes no step, because a metric optimizer
+has no metric to factor.
+
+### 2.2 Statistics
+
+Every statistic `T` is oriented so that a larger value is more evidence for B.
+
+| `kind` | Definition | Reads |
+|---|---|---|
+| `likelihood_ratio` | `T = 2 (NLL_A - NLL_B)` of the two minimized objectives. The request declares which model is `restricted`; the degrees of freedom are the difference of the two models' estimated coordinates. A full fit worse than the restricted one beyond `negative_tolerance` is a statistic failure. | objectives |
+| `log_score_difference` | `T = sum_u (l_B,u - l_A,u) = NLL_A - NLL_B`, each term the unit's term of its model's objective at that model's fit. `standardized: true` gives Vuong's form, `sqrt(n) mean(d) / omega`, `omega^2` the variance of the unit differences with divisor `n`. | unit terms |
+| `aic_difference` | `T = AIC_A - AIC_B`. A named policy, not a test. | objectives, `k` |
+| `bic_difference` | `T = BIC_A - BIC_B`, `n` the declared sample size (subjects or informative records). A named policy, not a test. | objectives, `k` |
+| `weighted_endpoint_utility` | `T = sum_e w_e (D_A,e - D_B,e) + w_shared (S_A - S_B)`. A composite decision utility, never a likelihood ratio. | endpoint terms |
+
+The two fits must name the same objective, and a fit under a population prior is refused: a MAP
+objective is not a likelihood.
+
+### 2.3 The rule
+
+- A is rejected where `T > reject_a_above`.
+- B is rejected where `T < reject_b_below`.
+- `prefer_b` where only A is rejected, `prefer_a` where only B is.
+- `indeterminate` otherwise, with a reason: `neither_rejected`, `both_rejected`,
+  `indistinguishable` (the variance statistic `n omega^2` is not above `distinguishable_above`),
+  `endpoint_constraint:<endpoint>` (the preferred model harms a declared endpoint by more than
+  `max_harm_nll`), or `regularity_check_failed`.
+
+A classical nested test declares `reject_b_below: never`: failing to reject the restricted model
+is indeterminate, not a preference for it.
+
+### 2.4 Thresholds
+
+| `provider` | Value | Condition |
+|---|---|---|
+| `never` | none; that side is never rejected | |
+| `fixed` | the declared number | |
+| `nominal` | chi-square quantile for `likelihood_ratio` on the side that rejects the restricted model; standard normal for the standardized log-score | the request declares `regular: true`; a dataset where either fit reports a boundary diagnostic is `indeterminate`, never judged by the nominal value |
+| `empirical` | the tail quantile of the statistic over the calibration replicates of a named scenario | reported with its order-statistic Monte Carlo interval and the replicates that gave no statistic |
+
+An empirical threshold over a scenario with several truth points is a composite null and its
+treatment is named: `plug_in` (one declared point), `worst_case` (the most conservative point in
+that tail), or `weighted` (the weighted mixture of the points' samples).
+
+Calibration and evaluation replicates run on separate keyed streams. A threshold is never judged
+on the sample that set it.
+
+## 3. Estimands
+
+| Regime | Scenario declaration | What the report estimates |
+|---|---|---|
+| Nested, null declared | generator `a` (restricted) with `hypothesis: null` | `P(prefer_b)` under A: the type-I error of the procedure, with its Clopper-Pearson interval |
+| Nested, alternative declared | generator `b` at declared effect sizes with `hypothesis: alternative` | `P(prefer_b)` under each: power |
+| Strictly non-nested | generators `a` and `b`, with or without roles | the directional confusion matrix: `P(prefer_a)`, `P(prefer_b)`, `P(indeterminate)`, `P(failed)` under each |
+| Overlapping or equivalent | a generator in the intersection | the same matrix; the procedure should return `indeterminate`, and how often it does not is the estimate |
+| Neither model | an `external` generator | which candidate the procedure selects under the declared statistic. Never recovery of a true model; the report says so in a note. |
+
+The words type-I error and power appear only for a scenario that declares a hypothesis role and
+which decision counts as the rejection. Every rate's denominator is every replicate requested and
+run: a failed simulation, a failed or unconverged fit of either model, and a statistic that could
+not be formed are outcomes with their own rates. Rates conditional on a valid statistic are
+reported beside them as diagnostics.
+
+## 4. The independent unit
+
+`log_score_difference` and the variance pretest need the objective to be a sum over independent
+units. The unit is the block of the join of the two fits' factor partitions (issue #316): a
+subject where both fits are subject-level, a group where either carries a group-level effect. The
+terms come from the comparison's own loader (`mantra_project::comparison::paired_units`).
+
+Additivity is checked on every dataset, not assumed: the unit terms of each fit must sum to its
+objective within `1e-8` relative. Where they do not, the unit summary says why and a statistic
+that reads units is a named statistic failure.
+
+| Structure or record | Unit | Status |
+|---|---|---|
+| Single-level `LaplaceContinuous` (also AGQ, expected-curvature) | subject | additive |
+| Occasion or period effects (IOV) | subject: occasion effects are nested in it | additive at the subject, never at the occasion |
+| Group-level effect in either model | the coarser group | additive at the group; subject terms are not independent |
+| Censored records | their unit | part of the unit's term, alike in both models |
+| Aggregate records (`aggregate_observation`) | the arm's subject | one unit per arm; a unit is a summary, not an individual |
+| Subject with no informative record in either fit | none | left out of the count |
+| Subject failed in one fit | | no unit statistic; named |
+| Models with differing endpoint factorizations | | the total statistic is formed; endpoint evidence is unavailable and named |
+| First-order Gaussian laws | | the objective decomposition is unavailable by name; no endpoint evidence |
+| Fits under a population prior | | refused |
+| FREM packages, model-event rules | | the command refuses them by name |
+
+## 5. Vuong's assumptions under `LaplaceContinuous`
+
+The standardized statistic is asymptotically standard normal only under conditions the request
+must declare (`regular: true`) and that MANTRA cannot verify:
+
+1. Units are independent and identically distributed draws of the design. A template replicated to
+   `N` subjects satisfies this by construction; an unbalanced observed design does not exactly.
+2. Each model's estimate converges to an interior pseudo-true value with a nonsingular
+   information. A variance at zero, a parameter at a bound or a non-identified direction breaks it;
+   the boundary check catches only what the fit's own diagnostics name.
+3. The two models are strictly non-nested and distinguishable at the pseudo-true values: `omega^2 >
+   0`. Where `omega^2 = 0` (nested or overlapping models at the null) the statistic's law is a
+   weighted chi-square, not a normal; the `distinguishable_above` pretest is how a request guards
+   it, and its threshold is itself calibrated or fixed.
+4. The unit terms are terms of the likelihood. `LaplaceContinuous` is an approximation of the
+   marginal likelihood: the unit term is each subject's Laplace term, so the statistic compares
+   Laplace objectives. Where the Laplace error differs between the models the comparison carries
+   that difference. The empirical provider calibrates the statistic as computed, approximation
+   included; the nominal provider does not.
+
+For these reasons the simulate-and-refit study is the reference and a nominal threshold is an
+opt-in that the study can audit.
+
+## 6. Endpoint evidence
+
+Per endpoint, the report gives `D_A,e - D_B,e`: the difference of the endpoint's conditional data
+NLL at each model's own joint mode (issue #225), endpoints aligned by fingerprint. It is not the
+endpoint's marginal likelihood, and the shared terms (priors, Laplace correction) are reported as
+one difference, never apportioned. An `endpoint_conflict` is a dataset whose endpoints disagree in
+sign. Because the terms are conditional on the modes, an endpoint's evidence can oppose the total
+even with one endpoint: the shared terms carry the rest.
+
+## 7. Designs, replicates and streams
+
+A design is the template events, the template replicated to `N` subjects
+(`mantra_data::replication::replicate_subjects`), or a named event document. Observation values in
+a design are placeholders; the study simulates them.
+
+Replicates are fixed in number, or run in declared batches until the Clopper-Pearson interval of
+every decision rate of the cell is narrower than a declared width. The stop reads interval widths
+only, never which side of a gate an estimate lies on.
+
+Every stream is keyed by `(seed, "model-discrimination-v1/<phase>", replicate, subject, purpose)`.
+The key omits the design, the scenario and the truth point, so cells share random numbers: two
+scenarios differ by their generator, not their noise, and a design whose subjects are among
+another's shares those subjects' draws. Rates of different cells are therefore positively
+correlated; each cell's interval is still valid on its own.
+
+Results are bitwise identical at any thread count and whether or not a run was resumed
+(`--checkpoint`, an NDJSON under the fingerprint of every input file; another analysis's file is
+refused).
+
+## 8. Commands
+
+```sh
+mantra discriminate check A.model.json B.model.json events.json request.json
+mantra discriminate study A.model.json B.model.json events.json request.json --checkpoint run.ndjson
+mantra discriminate apply A.model.json B.model.json observed.events.json request.json \
+    --calibration study.report.json --design n24
+```
+
+`apply` judges one observed dataset. An empirical threshold is read from a study report of the
+same request (checked by digest); without one the dataset has a statistic and no decision.
+
+## 9. Evidence
+
+`validation/model_discrimination/`. The oracle is `mantra-reference`'s `discrimination.rs`: the
+closed-form Neyman-Pearson test of two simple linear-Gaussian hypotheses, the exact log density
+of that model, a plain-loop Vuong statistic and a summed binomial tail.

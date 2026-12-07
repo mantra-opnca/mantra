@@ -7,6 +7,7 @@ pub mod causal_er;
 pub mod covariate_search;
 pub mod derived_events;
 pub mod diagnostics;
+pub mod discrimination;
 pub mod distributions;
 pub mod effect_discovery;
 pub mod em;

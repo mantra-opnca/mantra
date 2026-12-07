@@ -188,25 +188,7 @@ pub struct ArmSelection {
     pub nonmonotone: Vec<String>,
 }
 
-/// `P(Bin(n, p) <= k)`.
-fn binomial_cdf(k: usize, n: usize, p: f64) -> f64 {
-    if k >= n {
-        return 1.0;
-    }
-    mantra_model::special::regularized_incomplete_beta(1.0 - p, (n - k) as f64, (k + 1) as f64)
-}
-
-/// The central binomial prediction region of the rate `p` over `n` studies at `level`, as rates.
-pub fn binomial_region(n: usize, p: f64, level: f64) -> [f64; 2] {
-    let tail = (1.0 - level) / 2.0;
-    let low = (0..=n)
-        .find(|&k| binomial_cdf(k, n, p) >= tail)
-        .unwrap_or(0);
-    let high = (0..=n)
-        .find(|&k| binomial_cdf(k, n, p) >= 1.0 - tail)
-        .unwrap_or(n);
-    [low as f64 / n as f64, high as f64 / n as f64]
-}
+pub use mantra_engine::derived_metrics::binomial_region;
 
 fn interval(passes: usize, studies: usize, level: f64) -> RateInterval {
     mantra_engine::derived_metrics::rate_interval(

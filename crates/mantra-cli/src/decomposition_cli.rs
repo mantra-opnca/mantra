@@ -8,13 +8,15 @@
 use super::Ctx;
 use anyhow::{anyhow, bail, Context, Result};
 use mantra_api::engine::objective_decomposition::{
-    DecompositionStatus, EndpointContribution, PopulationObjectiveDecomposition, SharedTerm,
-    SharedTermKind, TermLevel, UnavailableReason,
+    DecompositionStatus, PopulationObjectiveDecomposition, SharedTermKind, TermLevel,
+    UnavailableReason,
 };
 use mantra_api::engine::EvaluationSource;
 use mantra_api::fit::objective_trace::{
-    FitObjectiveDecomposition, PointLabel, TraceKind, Transition, UnitDecomposition,
+    compare_populations, shared_key, FitObjectiveDecomposition, PointLabel, SharedKey, TraceKind,
+    Transition, UnitDecomposition,
 };
+pub use mantra_api::fit::objective_trace::{ComparedEndpoint, ComparedShared};
 use mantra_api::{bundle, engine, fit, information};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -66,38 +68,6 @@ pub struct PathSummary {
     pub transitions: Vec<Transition>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub initial_to_final: Option<Transition>,
-}
-
-/// One endpoint of the input against the endpoint of the other input with the same records.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct ComparedEndpoint {
-    pub endpoint: String,
-    pub against_endpoint: String,
-    /// The two endpoints score their records under different likelihood declarations.
-    pub likelihood_differs: bool,
-    pub data_nll: f64,
-    pub against_data_nll: f64,
-    /// `data_nll - against_data_nll`: negative where the input's term is lower.
-    pub delta_nll: f64,
-    pub delta_ofv: f64,
-}
-
-/// One shared term of either input against the other's.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct ComparedShared {
-    pub term: SharedTermKind,
-    pub level: TermLevel,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tier: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub nll: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub against_nll: Option<f64>,
-    /// Absent where only one input has the term.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub delta_nll: Option<f64>,
 }
 
 /// The input against `--against`.
@@ -482,12 +452,6 @@ fn load_document(path: &Path, bytes: &[u8]) -> Result<Loaded> {
     )
 }
 
-type SharedKey = (SharedTermKind, TermLevel, Option<usize>);
-
-fn shared_key(term: &SharedTerm) -> SharedKey {
-    (term.term, term.level, term.tier)
-}
-
 /// The input against the other, refused where the two are not on the same data under the same
 /// objective.
 fn compare(input: &Loaded, against: &Loaded) -> Result<Comparison> {
@@ -528,84 +492,10 @@ fn compare(input: &Loaded, against: &Loaded) -> Result<Comparison> {
             source_a.event_fingerprint, source_b.event_fingerprint
         ));
     }
-    let (Some(total_a), Some(total_b)) = (a.total_nll, b.total_nll) else {
-        return refuse("an input has no objective value".into());
+    let terms = match compare_populations(a, b, &against.summary.path) {
+        Ok(terms) => terms,
+        Err(why) => return refuse(why),
     };
-    let mut endpoints = Vec::new();
-    let mut matched = vec![false; b.endpoints.len()];
-    for endpoint in &a.endpoints {
-        let Some(fingerprint) = &endpoint.fingerprint else {
-            return refuse(format!(
-                "endpoint {} carries no fingerprint, so its records cannot be identified",
-                endpoint.endpoint.0
-            ));
-        };
-        let candidates: Vec<(usize, &EndpointContribution)> = b
-            .endpoints
-            .iter()
-            .enumerate()
-            .filter(|(_, other)| {
-                other
-                    .fingerprint
-                    .as_ref()
-                    .is_some_and(|f| f.records_digest == fingerprint.records_digest)
-            })
-            .collect();
-        let [(index, other)] = candidates.as_slice() else {
-            return refuse(format!(
-                "endpoint {} has {} counterpart(s) scoring the same records in {}",
-                endpoint.endpoint.0,
-                candidates.len(),
-                against.summary.path
-            ));
-        };
-        matched[*index] = true;
-        let delta = endpoint.data_nll - other.data_nll;
-        endpoints.push(ComparedEndpoint {
-            endpoint: endpoint.endpoint.0.clone(),
-            against_endpoint: other.endpoint.0.clone(),
-            likelihood_differs: other.fingerprint.as_ref().map(|f| &f.likelihood_digest)
-                != Some(&fingerprint.likelihood_digest),
-            data_nll: endpoint.data_nll,
-            against_data_nll: other.data_nll,
-            delta_nll: delta,
-            delta_ofv: 2.0 * delta,
-        });
-    }
-    if let Some(unmatched) = matched.iter().position(|m| !m) {
-        return refuse(format!(
-            "endpoint {} of {} has no counterpart scoring the same records",
-            b.endpoints[unmatched].endpoint.0, against.summary.path
-        ));
-    }
-    let mut keys: Vec<SharedKey> = a.shared.iter().map(shared_key).collect();
-    for key in b.shared.iter().map(shared_key) {
-        if !keys.contains(&key) {
-            keys.push(key);
-        }
-    }
-    let value = |terms: &[SharedTerm], key: SharedKey| {
-        let mine: Vec<f64> = terms
-            .iter()
-            .filter(|t| shared_key(t) == key)
-            .map(|t| t.nll)
-            .collect();
-        (!mine.is_empty()).then(|| mine.iter().sum::<f64>())
-    };
-    let shared = keys
-        .into_iter()
-        .map(|key| {
-            let (nll, against_nll) = (value(&a.shared, key), value(&b.shared, key));
-            ComparedShared {
-                term: key.0,
-                level: key.1,
-                tier: key.2,
-                nll,
-                against_nll,
-                delta_nll: nll.zip(against_nll).map(|(x, y)| x - y),
-            }
-        })
-        .collect();
     let model_differs = source_a.model_hash != source_b.model_hash;
     let same_units = a.units_in_terms == b.units_in_terms && a.failed_subjects == b.failed_subjects;
     let mut notes = Vec::new();
@@ -627,12 +517,12 @@ fn compare(input: &Loaded, against: &Loaded) -> Result<Comparison> {
         against: against.summary.clone(),
         model_differs,
         same_units,
-        endpoints,
-        shared,
-        total_nll: total_a,
-        against_total_nll: total_b,
-        delta_total_nll: total_a - total_b,
-        delta_total_ofv: 2.0 * (total_a - total_b),
+        endpoints: terms.endpoints,
+        shared: terms.shared,
+        total_nll: terms.total_nll,
+        against_total_nll: terms.against_total_nll,
+        delta_total_nll: terms.total_nll - terms.against_total_nll,
+        delta_total_ofv: 2.0 * (terms.total_nll - terms.against_total_nll),
         notes,
     })
 }

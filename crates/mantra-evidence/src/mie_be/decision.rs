@@ -76,31 +76,9 @@ pub struct OverallDecision {
     pub rule: String,
 }
 
-/// `P(Bin(n, p) <= k)`.
-fn binomial_cdf(k: i64, n: usize, p: f64) -> f64 {
-    if k < 0 {
-        return 0.0;
-    }
-    let k = k as usize;
-    if k >= n {
-        return 1.0;
-    }
-    mantra_model::special::regularized_incomplete_beta(1.0 - p, (n - k) as f64, (k + 1) as f64)
-}
-
 /// The distribution-free interval of the `p` quantile of `sorted` (`n` draws) at `level`.
 pub fn order_statistic_interval(sorted: &[f64], p: f64, level: f64) -> EndpointUncertainty {
-    let n = sorted.len();
-    let tail = (1.0 - level) / 2.0;
-    // The largest l (1-based) with P(X_(l) > Q_p) = P(Bin(n,p) <= l-1) <= tail, and the smallest
-    // u with P(X_(u) < Q_p) = 1 - P(Bin(n,p) <= u-1) <= tail.
-    let lower = (1..=n)
-        .rev()
-        .find(|&l| binomial_cdf(l as i64 - 1, n, p) <= tail)
-        .map(|l| sorted[l - 1]);
-    let upper = (1..=n)
-        .find(|&u| 1.0 - binomial_cdf(u as i64 - 1, n, p) <= tail)
-        .map(|u| sorted[u - 1]);
+    let (lower, upper) = mantra_engine::derived_metrics::order_statistic_bounds(sorted, p, level);
     EndpointUncertainty {
         lower,
         upper,

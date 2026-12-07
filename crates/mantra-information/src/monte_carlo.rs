@@ -66,6 +66,57 @@ pub struct MonteCarloInformationResult {
     pub seed: u64,
 }
 
+/// One simulated replicate of `population` under `truth`, as data: replicate `replicate` of
+/// `replicates`, its observations drawn through the truth's own observation law and its streams
+/// keyed by `(seed, run, replicate, subject, purpose)`. A simulation failure is an error, never a
+/// shorter dataset. (Issue #237's study simulator, shared since issue #238.)
+#[allow(clippy::too_many_arguments)]
+pub fn simulate_keyed_replicate(
+    truth: &ExecutableModelPlan,
+    truth_hash: &str,
+    population: &SegmentedPopulation,
+    run: &str,
+    seed: u64,
+    replicate: usize,
+    replicates: usize,
+    policy: &RuntimePolicy,
+) -> Result<SegmentedPopulation> {
+    let config = mantra_engine::SimulationConfig {
+        seed,
+        replicates,
+        run_id: Some(run.into()),
+        capture_failures: false,
+        generic_ode_solver: policy.generic_ode_solver,
+        ..mantra_engine::SimulationConfig::default()
+    };
+    let range = replicate..replicate + 1;
+    let report = if truth.occasion_block.is_some() {
+        mantra_engine::simulate::simulate_population_occasion_aware_stochastic_replicates(
+            std::slice::from_ref(truth),
+            population,
+            &config,
+            policy,
+            truth_hash,
+            range,
+        )?
+    } else {
+        mantra_engine::simulate::simulate_population_stochastic_replicates(
+            std::slice::from_ref(truth),
+            population,
+            &config,
+            policy,
+            truth_hash,
+            range,
+        )?
+    };
+    if let Some(failure) = &report.simulation_failure {
+        return Err(MantraError::Numerical(format!(
+            "the study could not be simulated: {failure}"
+        )));
+    }
+    construct_replicate_population(truth, population, &report.records)
+}
+
 /// Reconstructs a `SegmentedPopulation` representing a single simulated replicate dataset.
 pub fn construct_replicate_population(
     model: &ExecutableModelPlan,

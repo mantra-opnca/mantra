@@ -77,6 +77,46 @@ pub fn rate_interval(successes: usize, trials: usize, spec: IntervalSpec) -> Opt
     })
 }
 
+/// `P(Bin(n, p) <= k)`; zero below zero, one from `n` on.
+pub fn binomial_cdf(k: i64, n: usize, p: f64) -> f64 {
+    if k < 0 {
+        return 0.0;
+    }
+    let k = k as usize;
+    if k >= n {
+        return 1.0;
+    }
+    mantra_model::special::regularized_incomplete_beta(1.0 - p, (n - k) as f64, (k + 1) as f64)
+}
+
+/// The central binomial prediction region of the rate `p` over `n` trials at `level`, as rates.
+pub fn binomial_region(n: usize, p: f64, level: f64) -> [f64; 2] {
+    let tail = (1.0 - level) / 2.0;
+    let low = (0..=n)
+        .find(|&k| binomial_cdf(k as i64, n, p) >= tail)
+        .unwrap_or(0);
+    let high = (0..=n)
+        .find(|&k| binomial_cdf(k as i64, n, p) >= 1.0 - tail)
+        .unwrap_or(n);
+    [low as f64 / n as f64, high as f64 / n as f64]
+}
+
+/// The distribution-free interval of the `p` quantile of `sorted` (`n` draws) at `level`: the
+/// order statistics `[X_(l), X_(u)]`, `l` the largest rank with `P(Bin(n, p) <= l - 1) <= tail`
+/// and `u` the smallest with `1 - P(Bin(n, p) <= u - 1) <= tail`. A side no rank covers is `None`.
+pub fn order_statistic_bounds(sorted: &[f64], p: f64, level: f64) -> (Option<f64>, Option<f64>) {
+    let n = sorted.len();
+    let tail = (1.0 - level) / 2.0;
+    let lower = (1..=n)
+        .rev()
+        .find(|&l| binomial_cdf(l as i64 - 1, n, p) <= tail)
+        .map(|l| sorted[l - 1]);
+    let upper = (1..=n)
+        .find(|&u| 1.0 - binomial_cdf(u as i64 - 1, n, p) <= tail)
+        .map(|u| sorted[u - 1]);
+    (lower, upper)
+}
+
 /// The `p` quantile of a Beta(a, b) distribution, by bisection on the regularised incomplete
 /// beta function (monotone in `x`).
 pub fn beta_quantile(p: f64, a: f64, b: f64) -> f64 {

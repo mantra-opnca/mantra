@@ -672,6 +672,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-model --test composition --test lowering --test interface_ports`, `-p mantra-fit --test omega_structure_fit --test composition_stage`, `-p mantra-engine --test output_readout --test ode_step_trace`); the lowering oracle, error matrix, step traces, `compose --check` and smoke slices in `just validation`; the full tiers on demand (`just model-composition-omega-structure-full`, `just model-composition-flatten-full`, `just model-composition-sequential-full`)"
   },
   {
+    "dir": "model_discrimination",
+    "evidence": "Issue #238 (research): calibrated discrimination of one prespecified pair of rival models (`mantra discriminate`). The fixtures of the simulate-and-refit reference: two simple linear-Gaussian hypotheses against the closed-form Neyman-Pearson test, a nested covariate pair, a variance on its boundary, strictly non-nested error models with a generator neither holds, an overlapping pair, two endpoints that disagree and a site-level pair.",
+    "tier": "tests",
+    "runs": "Tests every commit (`-p mantra-discrimination`, `-p mantra-reference discrimination`)"
+  },
+  {
     "dir": "model_events",
     "evidence": "Model-triggered events (issue #194): rescue and follow-up doses, resets and stops at model-computed times against independent closed forms, timing derivatives at orders 1-2, generated events equal to the explicit event table, the total order and the named refusals.",
     "tier": "every commit",

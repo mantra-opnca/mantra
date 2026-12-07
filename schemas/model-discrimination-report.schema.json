@@ -1,0 +1,1365 @@
+{
+  "$defs": {
+    "CalibrationPoint": {
+      "additionalProperties": false,
+      "description": "One truth point's part in an empirical threshold.",
+      "properties": {
+        "lower": {
+          "description": "The distribution-free interval of the quantile from the order statistics.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "point": {
+          "type": "string"
+        },
+        "quantile": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "requested": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "upper": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "valid": {
+          "description": "Replicates with a statistic: the quantile is over these, so it is conditional on the\nstatistic existing. The evaluation's rates are not.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "point",
+        "requested",
+        "valid"
+      ],
+      "type": "object"
+    },
+    "Cell": {
+      "additionalProperties": false,
+      "description": "One design, scenario and truth point.",
+      "properties": {
+        "conditional_on_valid_statistic": {
+          "$ref": "#/$defs/ConditionalRates",
+          "description": "For diagnosis only: over the replicates both fits and the statistic succeeded in."
+        },
+        "counts": {
+          "$ref": "#/$defs/Counts"
+        },
+        "endpoint_conflicts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Replicates in which one endpoint's term favours A and another's favours B."
+        },
+        "endpoints": {
+          "items": {
+            "$ref": "#/$defs/EndpointSummary"
+          },
+          "type": "array"
+        },
+        "failure_examples": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "description": "Up to three distinct reasons per failure.",
+          "type": "object"
+        },
+        "failures": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "fits_a": {
+          "$ref": "#/$defs/FitDiagnostics"
+        },
+        "fits_b": {
+          "$ref": "#/$defs/FitDiagnostics"
+        },
+        "gates": {
+          "items": {
+            "$ref": "#/$defs/GateResult"
+          },
+          "type": "array"
+        },
+        "generator": {
+          "description": "`a`, `b` or `external`.",
+          "type": "string"
+        },
+        "hypothesis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HypothesisRate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "indeterminate_reasons": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "point": {
+          "type": "string"
+        },
+        "rates": {
+          "$ref": "#/$defs/DecisionRates",
+          "description": "Unconditional: over every replicate run."
+        },
+        "scenario": {
+          "type": "string"
+        },
+        "statistic": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StatisticSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stopped_by": {
+          "description": "Why the evaluation stopped where it did: `count` or `precision`.",
+          "type": "string"
+        },
+        "variance_statistic": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StatisticSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The distinguishability statistic `n omega^2`, where the units give one."
+        }
+      },
+      "required": [
+        "scenario",
+        "point",
+        "generator",
+        "counts",
+        "rates",
+        "conditional_on_valid_statistic",
+        "fits_a",
+        "fits_b",
+        "stopped_by"
+      ],
+      "type": "object"
+    },
+    "CompositeNull": {
+      "description": "How an empirical threshold reads a null scenario of several truth points.",
+      "oneOf": [
+        {
+          "const": "plug_in",
+          "description": "The scenario has one truth point (a plug-in null); several are refused.",
+          "type": "string"
+        },
+        {
+          "const": "worst_case",
+          "description": "The most conservative of the points' quantiles: error control at every point of the grid,\nand at no truth outside it.",
+          "type": "string"
+        },
+        {
+          "const": "weighted",
+          "description": "The quantile of the points' statistics pooled by their weights.",
+          "type": "string"
+        }
+      ]
+    },
+    "ConditionalRates": {
+      "additionalProperties": false,
+      "properties": {
+        "indeterminate": {
+          "$ref": "#/$defs/Rate"
+        },
+        "prefer_a": {
+          "$ref": "#/$defs/Rate"
+        },
+        "prefer_b": {
+          "$ref": "#/$defs/Rate"
+        }
+      },
+      "required": [
+        "prefer_a",
+        "prefer_b",
+        "indeterminate"
+      ],
+      "type": "object"
+    },
+    "Counts": {
+      "additionalProperties": false,
+      "description": "How many replicates reached each step.",
+      "properties": {
+        "decided": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fitted_a": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fitted_b": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "indeterminate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "requested": {
+          "description": "The most replicates the request allows the cell.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "run": {
+          "description": "Replicates run: the denominator of every unconditional rate.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "simulated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "statistic_valid": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "requested",
+        "run",
+        "simulated",
+        "fitted_a",
+        "fitted_b",
+        "statistic_valid",
+        "decided",
+        "indeterminate",
+        "failed"
+      ],
+      "type": "object"
+    },
+    "Decision": {
+      "description": "What the procedure returns for one dataset.",
+      "enum": [
+        "prefer_a",
+        "prefer_b",
+        "indeterminate"
+      ],
+      "type": "string"
+    },
+    "DecisionRates": {
+      "additionalProperties": false,
+      "description": "The decision probabilities.",
+      "properties": {
+        "failed": {
+          "$ref": "#/$defs/Rate"
+        },
+        "indeterminate": {
+          "$ref": "#/$defs/Rate"
+        },
+        "prefer_a": {
+          "$ref": "#/$defs/Rate"
+        },
+        "prefer_b": {
+          "$ref": "#/$defs/Rate"
+        }
+      },
+      "required": [
+        "prefer_a",
+        "prefer_b",
+        "indeterminate",
+        "failed"
+      ],
+      "type": "object"
+    },
+    "DesignReport": {
+      "additionalProperties": false,
+      "properties": {
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/Cell"
+          },
+          "type": "array"
+        },
+        "design": {
+          "type": "string"
+        },
+        "informative_records": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "scenarios": {
+          "items": {
+            "$ref": "#/$defs/ScenarioSummary"
+          },
+          "type": "array"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "thresholds": {
+          "items": {
+            "$ref": "#/$defs/ResolvedThreshold"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "design",
+        "subjects",
+        "informative_records",
+        "thresholds",
+        "cells"
+      ],
+      "type": "object"
+    },
+    "EndpointEvidence": {
+      "additionalProperties": false,
+      "description": "One endpoint's evidence: the two fits' conditional data NLL at their own joint modes (issue\n#225), never a marginal likelihood of the endpoint.",
+      "properties": {
+        "a_data_nll": {
+          "format": "double",
+          "type": "number"
+        },
+        "b_data_nll": {
+          "format": "double",
+          "type": "number"
+        },
+        "delta": {
+          "description": "`a_data_nll - b_data_nll`: positive where B's term is lower.",
+          "format": "double",
+          "type": "number"
+        },
+        "endpoint": {
+          "description": "The endpoint's id in model A, and in model B where it differs.",
+          "type": "string"
+        },
+        "endpoint_in_b": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "endpoint",
+        "a_data_nll",
+        "b_data_nll",
+        "delta"
+      ],
+      "type": "object"
+    },
+    "EndpointSummary": {
+      "additionalProperties": false,
+      "description": "One endpoint's evidence over a cell's replicates.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "endpoint_in_b": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "favours_a": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "favours_b": {
+          "description": "Replicates in which the endpoint's term is lower under B, and under A.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mean_delta": {
+          "description": "The mean of `D_A - D_B`, the endpoint's conditional data NLL at each fit's joint mode.",
+          "format": "double",
+          "type": "number"
+        },
+        "of": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "endpoint",
+        "mean_delta",
+        "favours_b",
+        "favours_a",
+        "of"
+      ],
+      "type": "object"
+    },
+    "FitDiagnostics": {
+      "additionalProperties": false,
+      "description": "One candidate's fits over a cell.",
+      "properties": {
+        "at_boundary": {
+          "description": "Kept fits carrying a boundary diagnostic.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "converged": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fitted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "iterations": {
+          "description": "Outer iterations of every fit together: the cell's cost in a unit a rerun reproduces.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "recovery": {
+          "description": "Where the candidate is the generating model: its parameters against the truth.",
+          "items": {
+            "$ref": "#/$defs/Recovery"
+          },
+          "type": "array"
+        },
+        "starts_disagree": {
+          "description": "Kept fits another declared start reached a different objective from (by more than 1e-3\nnats): evidence of more than one mode.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "fitted",
+        "converged",
+        "at_boundary",
+        "starts_disagree",
+        "iterations"
+      ],
+      "type": "object"
+    },
+    "FitSummary": {
+      "additionalProperties": false,
+      "description": "The fit of one candidate that the procedure kept.",
+      "properties": {
+        "boundary": {
+          "description": "How many boundary diagnostics the kept fit carries.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "estimates": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "The fitted population parameters, by id.",
+          "type": "object"
+        },
+        "iterations": {
+          "description": "Outer iterations of every declared start together.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "objective": {
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "description": "The start the kept fit ran from.",
+          "type": "string"
+        },
+        "starts": {
+          "description": "Every declared start, where there is more than one.",
+          "items": {
+            "$ref": "#/$defs/StartOutcome"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "objective",
+        "converged",
+        "iterations",
+        "boundary",
+        "start",
+        "estimates"
+      ],
+      "type": "object"
+    },
+    "GateOutcome": {
+      "oneOf": [
+        {
+          "enum": [
+            "met",
+            "not_met"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "indeterminate",
+          "description": "The rate's Monte Carlo interval holds the target.",
+          "type": "string"
+        }
+      ]
+    },
+    "GateResult": {
+      "additionalProperties": false,
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "gate": {
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome"
+        }
+      },
+      "required": [
+        "gate",
+        "outcome",
+        "detail"
+      ],
+      "type": "object"
+    },
+    "HypothesisRate": {
+      "additionalProperties": false,
+      "description": "A hypothesis scenario's rejection rate, by its name.",
+      "properties": {
+        "name": {
+          "description": "`type_one_error` under a null scenario, `power` under an alternative one.",
+          "type": "string"
+        },
+        "rate": {
+          "$ref": "#/$defs/Rate"
+        },
+        "rejection": {
+          "$ref": "#/$defs/Decision"
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        }
+      },
+      "required": [
+        "role",
+        "rejection",
+        "name",
+        "rate"
+      ],
+      "type": "object"
+    },
+    "IntervalMethod": {
+      "enum": [
+        "wilson",
+        "clopper_pearson"
+      ],
+      "type": "string"
+    },
+    "ModelSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinates": {
+          "description": "Estimated coordinates (`k`).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "model_hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "model_hash",
+        "coordinates"
+      ],
+      "type": "object"
+    },
+    "ObservedDataset": {
+      "description": "One observed dataset judged by the rule.",
+      "oneOf": [
+        {
+          "properties": {
+            "statistic": {
+              "$ref": "#/$defs/StatisticValue"
+            },
+            "status": {
+              "const": "computed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "statistic"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "status": {
+              "const": "simulation_failed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "model": {
+              "$ref": "#/$defs/Side"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "status": {
+              "const": "fit_failed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "model",
+            "reason"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "model": {
+              "$ref": "#/$defs/Side"
+            },
+            "status": {
+              "const": "fit_not_converged",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "model"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "status": {
+              "const": "statistic_failed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "a": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FitSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "b": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FitSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Decision"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Absent where the dataset has no statistic or the rule could not be applied."
+        },
+        "decision_failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "endpoint_conflict": {
+          "description": "One endpoint's term favours A while another's favours B.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "event_fingerprint": {
+          "type": "string"
+        },
+        "indeterminate_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "objective_name": {
+          "description": "The objective both fits minimized, by its name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "statement": {
+          "description": "What the decision says and does not say.",
+          "type": "string"
+        },
+        "thresholds": {
+          "items": {
+            "$ref": "#/$defs/ResolvedThreshold"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "event_fingerprint",
+        "thresholds",
+        "statement"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "coupling": {
+          "description": "How the replicates' random numbers are shared between cells.",
+          "type": "string"
+        },
+        "interval_level": {
+          "format": "double",
+          "type": "number"
+        },
+        "request_digest": {
+          "type": "string"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seed",
+        "request_digest",
+        "interval_level",
+        "coupling"
+      ],
+      "type": "object"
+    },
+    "Rate": {
+      "additionalProperties": false,
+      "description": "A rate over a cell's replicates with its Clopper-Pearson interval.",
+      "properties": {
+        "count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "interval": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RateInterval"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "of": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rate": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "count",
+        "of"
+      ],
+      "type": "object"
+    },
+    "RateInterval": {
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "format": "double",
+          "type": "number"
+        },
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "method": {
+          "$ref": "#/$defs/IntervalMethod"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "method",
+        "level",
+        "lower",
+        "upper"
+      ],
+      "type": "object"
+    },
+    "Recovery": {
+      "additionalProperties": false,
+      "description": "A fitted parameter of the generating model against its truth.",
+      "properties": {
+        "bias": {
+          "format": "double",
+          "type": "number"
+        },
+        "fits": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "rmse": {
+          "format": "double",
+          "type": "number"
+        },
+        "truth": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "truth",
+        "mean",
+        "bias",
+        "rmse",
+        "fits"
+      ],
+      "type": "object"
+    },
+    "ResolvedThreshold": {
+      "additionalProperties": false,
+      "description": "A threshold as resolved for one design.",
+      "properties": {
+        "calibration": {
+          "items": {
+            "$ref": "#/$defs/CalibrationPoint"
+          },
+          "type": "array"
+        },
+        "composite": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CompositeNull"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How a null of several truth points was read: `plug_in`, `worst_case` or `weighted`."
+        },
+        "interval_level": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "level": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lower": {
+          "description": "The Monte Carlo interval of an empirical value at `interval_level`: the attaining point's\nunder `worst_case`, absent under `weighted`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "`reject_a_above`, `reject_b_below` or `distinguishable_above`.",
+          "type": "string"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "probability": {
+          "description": "The probability the quantile is taken at.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "provider": {
+          "description": "`never`, `fixed`, `nominal` or `empirical`.",
+          "type": "string"
+        },
+        "reference": {
+          "description": "The nominal reference with its degrees of freedom, as `chi_square(2)`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scenario": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "upper": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "value": {
+          "description": "Absent for `never`, and for an empirical threshold no replicate could calibrate.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "provider"
+      ],
+      "type": "object"
+    },
+    "Role": {
+      "description": "Which hypothesis a scenario is.",
+      "enum": [
+        "null",
+        "alternative"
+      ],
+      "type": "string"
+    },
+    "ScenarioSummary": {
+      "additionalProperties": false,
+      "description": "A hypothesis scenario over its truth points.",
+      "properties": {
+        "maximum": {
+          "description": "The largest and smallest of the points' rates: the worst case of a type-I error is its\nmaximum, of a power its minimum, over the declared points and nowhere else.",
+          "format": "double",
+          "type": "number"
+        },
+        "minimum": {
+          "format": "double",
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "points": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "scenario": {
+          "type": "string"
+        },
+        "weighted_mean": {
+          "description": "The points' rates averaged by their declared weights.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scenario",
+        "name",
+        "points",
+        "maximum",
+        "minimum",
+        "weighted_mean"
+      ],
+      "type": "object"
+    },
+    "Side": {
+      "description": "One of the two candidates.",
+      "enum": [
+        "a",
+        "b"
+      ],
+      "type": "string"
+    },
+    "StartOutcome": {
+      "additionalProperties": false,
+      "description": "One declared start of one fit.",
+      "properties": {
+        "converged": {
+          "type": "boolean"
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "objective": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "converged"
+      ],
+      "type": "object"
+    },
+    "StatisticDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "definition": {
+          "description": "What the number is, in words, with its orientation.",
+          "type": "string"
+        },
+        "degrees_of_freedom": {
+          "description": "The likelihood-ratio statistic's degrees of freedom.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "definition"
+      ],
+      "type": "object"
+    },
+    "StatisticSummary": {
+      "additionalProperties": false,
+      "description": "A statistic's distribution over the replicates that have one.",
+      "properties": {
+        "mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "quantiles": {
+          "description": "The 5%, 25%, 50%, 75% and 95% quantiles (Hyndman-Fan type 7).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 5,
+          "minItems": 5,
+          "type": "array"
+        },
+        "sd": {
+          "format": "double",
+          "type": "number"
+        },
+        "valid": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "valid",
+        "mean",
+        "sd",
+        "quantiles"
+      ],
+      "type": "object"
+    },
+    "StatisticValue": {
+      "additionalProperties": false,
+      "description": "The statistic of one dataset with what it was computed from.",
+      "properties": {
+        "endpoints": {
+          "items": {
+            "$ref": "#/$defs/EndpointEvidence"
+          },
+          "type": "array"
+        },
+        "endpoints_unavailable": {
+          "description": "Why there is no endpoint evidence, where there is none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nll_a": {
+          "format": "double",
+          "type": "number"
+        },
+        "nll_b": {
+          "format": "double",
+          "type": "number"
+        },
+        "shared_delta": {
+          "description": "`S_A - S_B`, the two fits' shared terms summed (prior, Laplace correction, ...).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "units": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnitSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "nll_a",
+        "nll_b"
+      ],
+      "type": "object"
+    },
+    "UnitSummary": {
+      "additionalProperties": false,
+      "description": "The units' paired terms, summarized.",
+      "properties": {
+        "additive": {
+          "description": "Whether each fit's objective is the sum of its units' terms (within\n[`ADDITIVITY_TOLERANCE`]).",
+          "type": "boolean"
+        },
+        "compared": {
+          "description": "Units with a term in both fits.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mean": {
+          "description": "The mean of `l_B,u - l_A,u` over the compared units.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "partition": {
+          "description": "The partition the units are the blocks of.",
+          "type": "string"
+        },
+        "per_subject": {
+          "type": "boolean"
+        },
+        "sd": {
+          "description": "Their standard deviation with divisor `n` (Vuong's `omega`).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unavailable": {
+          "description": "Why a unit-reading statistic is not defined, where it is not.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "units": {
+          "description": "Units with an informative record.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "variance_statistic": {
+          "description": "`n omega^2`: the distinguishability statistic.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "partition",
+        "per_subject",
+        "units",
+        "compared",
+        "additive"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.model-discrimination-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "a": {
+      "$ref": "#/$defs/ModelSummary"
+    },
+    "b": {
+      "$ref": "#/$defs/ModelSummary"
+    },
+    "designs": {
+      "items": {
+        "$ref": "#/$defs/DesignReport"
+      },
+      "type": "array"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "observed": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ObservedDataset"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "rule": {
+      "description": "The decision rule in words.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.model-discrimination-report/v1alpha1"
+    },
+    "statistic": {
+      "$ref": "#/$defs/StatisticDeclaration"
+    }
+  },
+  "required": [
+    "schema_version",
+    "a",
+    "b",
+    "statistic",
+    "rule",
+    "provenance"
+  ],
+  "title": "MANTRA model discrimination report",
+  "type": "object"
+}

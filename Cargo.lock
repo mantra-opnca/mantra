@@ -1742,6 +1742,7 @@ dependencies = [
  "mantra-causal-er",
  "mantra-data",
  "mantra-design",
+ "mantra-discrimination",
  "mantra-effect-discovery",
  "mantra-engine",
  "mantra-evidence",
@@ -1857,10 +1858,31 @@ dependencies = [
  "mantra-fit",
  "mantra-identifiability",
  "mantra-information",
+ "mantra-interop",
  "mantra-manifolds",
  "mantra-model",
  "mantra-types",
  "nalgebra 0.33.3",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mantra-discrimination"
+version = "0.1.0"
+dependencies = [
+ "mantra-data",
+ "mantra-engine",
+ "mantra-exec",
+ "mantra-fit",
+ "mantra-information",
+ "mantra-interop",
+ "mantra-model",
+ "mantra-project",
+ "mantra-reference",
+ "mantra-screening",
+ "mantra-types",
  "schemars",
  "serde",
  "serde_json",

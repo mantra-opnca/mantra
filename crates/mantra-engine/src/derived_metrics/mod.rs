@@ -21,7 +21,9 @@ mod sensitivity;
 mod series;
 mod summaries;
 mod tail;
-pub use summaries::{beta_quantile, rate_interval};
+pub use summaries::{
+    beta_quantile, binomial_cdf, binomial_region, order_statistic_bounds, rate_interval,
+};
 pub(crate) mod trajectory;
 
 pub use compute::{

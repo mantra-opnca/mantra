@@ -11,7 +11,6 @@ use mantra_data::{
     compile_event_document, CanonicalEventDocument, EventKind, EventRecord, SegmentedPopulation,
     SeriesValue,
 };
-use mantra_engine::SimulationConfig;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 
@@ -149,42 +148,7 @@ pub fn simulate_study(
     replicates: usize,
     policy: &RuntimePolicy,
 ) -> Result<SegmentedPopulation> {
-    let config = SimulationConfig {
-        seed,
-        replicates,
-        run_id: Some(STUDY_RUN.into()),
-        capture_failures: false,
-        generic_ode_solver: policy.generic_ode_solver,
-        ..SimulationConfig::default()
-    };
-    let range = replicate..replicate + 1;
-    let report = if truth.occasion_block.is_some() {
-        mantra_engine::simulate::simulate_population_occasion_aware_stochastic_replicates(
-            std::slice::from_ref(truth),
-            population,
-            &config,
-            policy,
-            truth_hash,
-            range,
-        )?
-    } else {
-        mantra_engine::simulate::simulate_population_stochastic_replicates(
-            std::slice::from_ref(truth),
-            population,
-            &config,
-            policy,
-            truth_hash,
-            range,
-        )?
-    };
-    if let Some(failure) = &report.simulation_failure {
-        return Err(MantraError::Numerical(format!(
-            "the study could not be simulated: {failure}"
-        )));
-    }
-    mantra_information::monte_carlo::construct_replicate_population(
-        truth,
-        population,
-        &report.records,
+    mantra_information::monte_carlo::simulate_keyed_replicate(
+        truth, truth_hash, population, STUDY_RUN, seed, replicate, replicates, policy,
     )
 }

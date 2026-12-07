@@ -1,0 +1,50 @@
+{
+ "schema_version": "mantra.model-discrimination-request/v1alpha1",
+ "models": {
+  "a": {
+   "label": "proportional error"
+  },
+  "b": {
+   "label": "additive error"
+  }
+ },
+ "statistic": {
+  "kind": "log_score_difference",
+  "standardized": true
+ },
+ "decision": {
+  "reject_a_above": {
+   "provider": "fixed",
+   "value": 1.959963984540054
+  },
+  "reject_b_below": {
+   "provider": "fixed",
+   "value": -1.959963984540054
+  }
+ },
+ "scenarios": [
+  {
+   "id": "under_a",
+   "generator": {
+    "kind": "a"
+   }
+  },
+  {
+   "id": "under_b",
+   "generator": {
+    "kind": "b"
+   }
+  },
+  {
+   "id": "neither",
+   "generator": {
+    "kind": "external",
+    "model": "error_combined.model.json"
+   }
+  }
+ ],
+ "replicates": {
+  "evaluation": 8
+ },
+ "seed": 238
+}
