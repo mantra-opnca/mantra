@@ -4252,7 +4252,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 115] = [
+        let cases: [(&str, &[&str]); 117] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4511,6 +4511,14 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             ("comparison.schema.json", &["validation/project/fixtures/comparison.json"]),
             ("decision.schema.json", &["validation/project/fixtures/decision.json"]),
             ("run-table.schema.json", &["validation/project/fixtures/run_table.json"]),
+            (
+                "population-description.schema.json",
+                &["validation/aggregate_integration/fixtures/emax_mixed.population-description.json"],
+            ),
+            (
+                "aggregation-request.schema.json",
+                &["validation/aggregate_integration/fixtures/emax.aggregation-request.json"],
+            ),
             (
                 "screening-request.schema.json",
                 &["fixtures/screening/simple_small.screening-request.json"],

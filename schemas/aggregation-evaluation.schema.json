@@ -1,0 +1,105 @@
+{
+  "$defs": {
+    "GradientKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "exact"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "central_differences",
+          "description": "Central differences of the value: the method's exact gradient would need the model's\nthird derivatives.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.aggregation-evaluation/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "arms": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "audit": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "coordinates": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "gradient": {
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": "array"
+    },
+    "gradient_integration_error": {
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "gradient_kind": {
+      "$ref": "#/$defs/GradientKind"
+    },
+    "individuals": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "method": {
+      "type": "string"
+    },
+    "objective": {
+      "type": "string"
+    },
+    "particles": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "mantra.aggregation-evaluation/v1alpha1"
+    },
+    "value": {
+      "description": "The negative log-likelihood, not doubled.",
+      "format": "double",
+      "type": "number"
+    },
+    "value_integration_error": {
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "objective",
+    "method",
+    "gradient_kind",
+    "value",
+    "coordinates",
+    "gradient",
+    "arms",
+    "individuals",
+    "particles"
+  ],
+  "title": "MANTRA aggregation evaluation report",
+  "type": "object"
+}

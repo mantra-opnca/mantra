@@ -1,0 +1,104 @@
+{
+  "$defs": {
+    "CheckedArm": {
+      "properties": {
+        "components": {
+          "description": "The components of its law: cells, mixture components or empirical rows.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "continuous_covariates": {
+          "description": "Covariates the law varies continuously.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "n": {
+          "format": "double",
+          "type": "number"
+        },
+        "particles": {
+          "description": "Individuals the method evaluates for it. Never a sample size.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "description": "Its group labels, by tier.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "records": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "n",
+        "records",
+        "components",
+        "continuous_covariates",
+        "particles",
+        "path"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.aggregation-check/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "arms": {
+      "items": {
+        "$ref": "#/$defs/CheckedArm"
+      },
+      "type": "array"
+    },
+    "coordinates": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "individuals": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "method": {
+      "type": "string"
+    },
+    "objective": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.aggregation-check/v1alpha1"
+    },
+    "tiers": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "objective",
+    "method",
+    "coordinates",
+    "tiers",
+    "arms",
+    "individuals"
+  ],
+  "title": "MANTRA aggregation check",
+  "type": "object"
+}

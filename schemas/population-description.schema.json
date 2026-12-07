@@ -1,0 +1,410 @@
+{
+  "$defs": {
+    "ArmPopulation": {
+      "additionalProperties": false,
+      "description": "One arm: a subject of the events whose records are aggregate observations.",
+      "properties": {
+        "derived_from": {
+          "description": "Subjects of the events with individual records who are also counted in this arm's means.\nAny entry is refused: the records and the summaries would be counted twice.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "law": {
+          "$ref": "#/$defs/CovariateLaw"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "repeated": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Repeated"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Required where the arm has more than one record."
+        },
+        "sampling": {
+          "$ref": "#/$defs/Sampling"
+        },
+        "subject": {
+          "description": "The arm's subject id in the events. Its dose records and record times are the arm's fixed\ndesign; a covariate the law does not give is read from its own covariate records.",
+          "type": "string"
+        },
+        "windows": {
+          "description": "Records whose individuals were observed over a window of times.",
+          "items": {
+            "$ref": "#/$defs/ObservationWindow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "law",
+        "provenance",
+        "sampling"
+      ],
+      "type": "object"
+    },
+    "Cell": {
+      "additionalProperties": false,
+      "properties": {
+        "law": {
+          "$ref": "#/$defs/CovariateLaw"
+        },
+        "level": {
+          "type": "string"
+        },
+        "probability": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "level",
+        "probability",
+        "law"
+      ],
+      "type": "object"
+    },
+    "CovariateLaw": {
+      "description": "The joint law of an arm's covariates.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The model reads no covariate the population varies in.",
+          "properties": {
+            "kind": {
+              "const": "none",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A multivariate normal on declared per-covariate scales.",
+          "properties": {
+            "covariance": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "covariance_cholesky": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "covariates": {
+              "items": {
+                "$ref": "#/$defs/ScaledCovariate"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "multivariate_normal",
+              "type": "string"
+            },
+            "mean": {
+              "description": "On each covariate's scale.",
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "reported_mean": {
+              "description": "The reported sample mean of the covariates on their scales, for an `estimated` law whose\nparameters are coordinates of the fit: scored as `N(mean, covariance / n)`.",
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "covariates",
+            "mean"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Rows of covariate values with weights that sum to one.",
+          "properties": {
+            "covariates": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "empirical",
+              "type": "string"
+            },
+            "rows": {
+              "items": {
+                "$ref": "#/$defs/EmpiricalRow"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "covariates",
+            "rows"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Weighted components, each a law of its own.",
+          "properties": {
+            "components": {
+              "items": {
+                "$ref": "#/$defs/MixtureComponent"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "mixture",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "components"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Cells of one categorical covariate, each with a law of the remaining covariates. Cells\nare enumerated, never sampled.",
+          "properties": {
+            "cells": {
+              "items": {
+                "$ref": "#/$defs/Cell"
+              },
+              "type": "array"
+            },
+            "covariate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "categorical",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate",
+            "cells"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CovariateScale": {
+      "description": "The scale a covariate is normal on. Never defaulted: moments on one scale say nothing of the\nother.",
+      "enum": [
+        "identity",
+        "log"
+      ],
+      "type": "string"
+    },
+    "EmpiricalRow": {
+      "additionalProperties": false,
+      "properties": {
+        "values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "weight": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "values",
+        "weight"
+      ],
+      "type": "object"
+    },
+    "MixtureComponent": {
+      "additionalProperties": false,
+      "properties": {
+        "law": {
+          "$ref": "#/$defs/CovariateLaw"
+        },
+        "weight": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "weight",
+        "law"
+      ],
+      "type": "object"
+    },
+    "ObservationWindow": {
+      "additionalProperties": false,
+      "description": "One record's observation times with weights that sum to one.",
+      "properties": {
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "weights": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "source_row",
+        "times",
+        "weights"
+      ],
+      "type": "object"
+    },
+    "Provenance": {
+      "description": "Whether the law is the population's or was fitted from a sample of it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "known",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Fitted from `from` (a table, a publication's summary). The request says how its\nparameters are then treated.",
+          "properties": {
+            "from": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "estimated",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "from"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Repeated": {
+      "oneOf": [
+        {
+          "const": "same_cohort",
+          "description": "Every record summarizes the same `n` individuals.",
+          "type": "string"
+        }
+      ]
+    },
+    "Sampling": {
+      "description": "What the arm's sampling variance conditions on.",
+      "oneOf": [
+        {
+          "const": "random_population",
+          "description": "Individuals are draws of the law: their covariates vary between replications of the arm.",
+          "type": "string"
+        },
+        {
+          "const": "fixed_roster",
+          "description": "The enrolled individuals' covariates are the law (`empirical`) and are not redrawn.",
+          "type": "string"
+        }
+      ]
+    },
+    "ScaledCovariate": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "scale": {
+          "$ref": "#/$defs/CovariateScale"
+        }
+      },
+      "required": [
+        "id",
+        "scale"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.population-description/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The declared population of every arm whose data are reported means.",
+  "properties": {
+    "arms": {
+      "items": {
+        "$ref": "#/$defs/ArmPopulation"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.population-description/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "arms"
+  ],
+  "title": "MANTRA population description",
+  "type": "object"
+}

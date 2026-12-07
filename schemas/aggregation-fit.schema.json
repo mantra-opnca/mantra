@@ -1,0 +1,272 @@
+{
+  "$defs": {
+    "CoordinateEstimate": {
+      "properties": {
+        "estimate": {
+          "format": "double",
+          "type": "number"
+        },
+        "gradient": {
+          "format": "double",
+          "type": "number"
+        },
+        "held": {
+          "description": "Held at its start by the request: not estimated, and no standard error.",
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "standard_error": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "start",
+        "estimate",
+        "gradient"
+      ],
+      "type": "object"
+    },
+    "GradientKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "exact"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "central_differences",
+          "description": "Central differences of the value: the method's exact gradient would need the model's\nthird derivatives.",
+          "type": "string"
+        }
+      ]
+    },
+    "LawEstimate": {
+      "properties": {
+        "arm": {
+          "type": "string"
+        },
+        "covariance": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "covariates": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "mean": {
+          "description": "On each covariate's declared scale.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "arm",
+        "covariates",
+        "mean",
+        "covariance"
+      ],
+      "type": "object"
+    },
+    "NaturalEstimates": {
+      "description": "The estimates in natural values.",
+      "properties": {
+        "groups": {
+          "additionalProperties": {
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "description": "Each group tier's covariance, by the tier's covariate.",
+          "type": "object"
+        },
+        "laws": {
+          "items": {
+            "$ref": "#/$defs/LawEstimate"
+          },
+          "type": "array"
+        },
+        "omega": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "parameters": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "parameters",
+        "omega",
+        "groups",
+        "laws"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.aggregation-fit/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "arms": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "converged": {
+      "description": "The trust region's own stopping rule was met, or the Newton decrement at its stop is\nwithin the request's `decrement_tolerance`. Never a claim about the exact marginal\nlikelihood.",
+      "type": "boolean"
+    },
+    "coordinates": {
+      "items": {
+        "$ref": "#/$defs/CoordinateEstimate"
+      },
+      "type": "array"
+    },
+    "covariance": {
+      "description": "Over the coordinates that are not held, in their order.",
+      "items": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "type": "array"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "covariance_kind": {
+      "type": "string"
+    },
+    "covariance_note": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "estimates": {
+      "$ref": "#/$defs/NaturalEstimates"
+    },
+    "evaluations": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "gradient": {
+      "$ref": "#/$defs/GradientKind"
+    },
+    "gradient_consistency": {
+      "description": "The largest difference, over the coordinates, between the gradient (each rule over\nshared or individual effects held where it was centred) and central differences of the\nobjective with the rules re-centred, at the estimate. Absent where there is no such rule.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "gradient_norm": {
+      "format": "double",
+      "type": "number"
+    },
+    "individuals": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "iterations": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "method": {
+      "type": "string"
+    },
+    "newton_decrement": {
+      "description": "`g' H^-1 g / 2` at the estimate, where the observed Hessian has an inverse.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "objective": {
+      "type": "string"
+    },
+    "particles_per_evaluation": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "mantra.aggregation-fit/v1alpha1"
+    },
+    "start_value": {
+      "format": "double",
+      "type": "number"
+    },
+    "stop": {
+      "type": "string"
+    },
+    "value": {
+      "format": "double",
+      "type": "number"
+    }
+  },
+  "required": [
+    "schema_version",
+    "objective",
+    "method",
+    "gradient",
+    "converged",
+    "stop",
+    "iterations",
+    "evaluations",
+    "gradient_norm",
+    "start_value",
+    "value",
+    "coordinates",
+    "estimates",
+    "covariance_kind",
+    "arms",
+    "individuals",
+    "particles_per_evaluation"
+  ],
+  "title": "MANTRA aggregation fit report",
+  "type": "object"
+}

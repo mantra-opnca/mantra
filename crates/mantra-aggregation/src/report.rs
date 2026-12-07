@@ -227,8 +227,8 @@ fn audit_plan(problem: &Problem<'_>) -> Option<(String, Vec<(usize, usize)>)> {
         )),
         Method::Rqmc { .. } | Method::ControlVariate { .. } if audit.replicates >= 2 => Some((
             format!(
-                "the standard error of the mean over {} independent scrambles (the reported \
-                 value is the first scramble's)",
+                "the standard deviation over {} independent scrambles: the error of one \
+                 scramble, which the reported value is (the first)",
                 audit.replicates
             ),
             (0..audit.replicates).map(|r| (r, 1)).collect(),
@@ -244,7 +244,9 @@ fn spread(values: &[f64], doubled: bool, reference: f64) -> f64 {
     let count = values.len() as f64;
     let mean = values.iter().sum::<f64>() / count;
     let variance = values.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / (count - 1.0);
-    math::powf(variance / count, 0.5)
+    // The reported value is one scramble's, so its error is the spread of one, not of their
+    // mean.
+    math::powf(variance, 0.5)
 }
 
 fn variants<'a>(problem: &Problem<'a>, plan: &[(usize, usize)]) -> Result<Vec<Problem<'a>>> {

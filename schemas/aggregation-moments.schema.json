@@ -1,0 +1,155 @@
+{
+  "$defs": {
+    "ArmMoments": {
+      "properties": {
+        "covariance": {
+          "description": "The covariance of one individual's records, in record order.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "mean_integration_error": {
+          "description": "The audit's estimate of the integration error of each record's mean.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "n": {
+          "format": "double",
+          "type": "number"
+        },
+        "particles": {
+          "description": "Individuals the method evaluated. Never a sample size.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/RecordMoments"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "variance_integration_error": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "variance_ratio": {
+          "description": "`control_variate` only: the variance of the plain mean over the same points, over the\ncontrolled one's, for the first record.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "subject",
+        "n",
+        "particles",
+        "records",
+        "covariance"
+      ],
+      "type": "object"
+    },
+    "RecordMoments": {
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "individual_variance": {
+          "description": "`E[v] + Var[m]`: the variance of one individual of the arm.",
+          "format": "double",
+          "type": "number"
+        },
+        "mean": {
+          "description": "`E[m]`: the model's mean of one individual of the arm.",
+          "format": "double",
+          "type": "number"
+        },
+        "reported_mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "standard_error_of_mean": {
+          "description": "`sqrt(individual_variance / n)`.",
+          "format": "double",
+          "type": "number"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "source_row",
+        "time",
+        "endpoint",
+        "reported_mean",
+        "mean",
+        "individual_variance",
+        "standard_error_of_mean"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.aggregation-moments/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "arms": {
+      "items": {
+        "$ref": "#/$defs/ArmMoments"
+      },
+      "type": "array"
+    },
+    "audit": {
+      "description": "How the integration errors were read, where an audit was asked for.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "conditional_on_shared_effects_at_zero": {
+      "description": "Under a group tier the moments are conditional on the shared effects, reported here at\nzero: the typical study and arm, not the population average over studies.",
+      "type": "boolean"
+    },
+    "method": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.aggregation-moments/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "method",
+    "conditional_on_shared_effects_at_zero",
+    "arms"
+  ],
+  "title": "MANTRA aggregation moments report",
+  "type": "object"
+}

@@ -1,0 +1,320 @@
+{
+  "$defs": {
+    "Audit": {
+      "additionalProperties": false,
+      "description": "The integration-error audit of the numerical methods.",
+      "properties": {
+        "doubled_order": {
+          "default": false,
+          "description": "Read `gauss_hermite`'s error against twice its order.",
+          "type": "boolean"
+        },
+        "replicates": {
+          "default": 0,
+          "description": "Independent scrambles (`rqmc`, `control_variate`); at least two.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "EstimatedLaw": {
+      "description": "How an `estimated` law's parameters are treated.",
+      "oneOf": [
+        {
+          "const": "plug_in",
+          "description": "Held at their declared values: a declared approximation, not population truth.",
+          "type": "string"
+        },
+        {
+          "const": "coordinates",
+          "description": "Coordinates of the fit (a single `multivariate_normal` law only).",
+          "type": "string"
+        }
+      ]
+    },
+    "FitSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "decrement_tolerance": {
+          "default": 0.00001,
+          "description": "A stop the trust region does not call converged is one where the Newton decrement is\nwithin this many nats: the gradient holds each rule's scale, so near the optimum it can\ndiffer from the value's by the rule's own error.",
+          "format": "double",
+          "type": "number"
+        },
+        "gradient_tolerance": {
+          "default": 1e-6,
+          "format": "double",
+          "type": "number"
+        },
+        "held": {
+          "description": "Coordinates held at the package's values, by the names `mantra aggregate check` lists.\nArm means alone do not separate every variance; what a fit holds, it says.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "max_iterations": {
+          "default": 200,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "IndividualRule": {
+      "additionalProperties": false,
+      "description": "The rule over an individual subject's own effects: Gauss-Hermite nodes per effect, centred at\nthe subject's conditional mode and scaled by its curvature, at least three. The\ngradient holds centre and scale, so the one-node Laplace term is not offered: its gradient is\nthe moving centre's.",
+      "properties": {
+        "order": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "order"
+      ],
+      "type": "object"
+    },
+    "Method": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "plug_in",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "taylor_first",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "taylor_second",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "analytical",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A tensor rule of `order` nodes in each continuous dimension, refused past `node_budget`\nnodes per component.",
+          "properties": {
+            "kind": {
+              "const": "gauss_hermite",
+              "type": "string"
+            },
+            "node_budget": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "order": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "order",
+            "node_budget"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`points` scrambled Sobol' points per component.",
+          "properties": {
+            "kind": {
+              "const": "rqmc",
+              "type": "string"
+            },
+            "points": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "points"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The second-order Taylor polynomial in closed form plus the `rqmc` mean of the remainder.",
+          "properties": {
+            "kind": {
+              "const": "control_variate",
+              "type": "string"
+            },
+            "points": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "points"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SharedRule": {
+      "additionalProperties": false,
+      "description": "The rule over each tier's shared effects.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/SharedRuleKind"
+        },
+        "order": {
+          "description": "Gauss-Hermite nodes per shared effect.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "order"
+      ],
+      "type": "object"
+    },
+    "SharedRuleKind": {
+      "oneOf": [
+        {
+          "const": "centred",
+          "description": "Centred at the integrand's mode and scaled by its curvature there.",
+          "type": "string"
+        },
+        {
+          "const": "prior_centred",
+          "description": "Centred on the prior: for the comparison only.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.aggregation-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "How the moments are computed, and how the result is audited and fitted.",
+  "properties": {
+    "audit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Audit"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "estimated_law": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EstimatedLaw"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Required where an arm's law is `estimated`."
+    },
+    "fit": {
+      "$ref": "#/$defs/FitSettings",
+      "default": {
+        "decrement_tolerance": 0.00001,
+        "gradient_tolerance": 1e-6,
+        "max_iterations": 200
+      }
+    },
+    "individual_rule": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/IndividualRule"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Required where the events hold subjects with individual records."
+    },
+    "method": {
+      "$ref": "#/$defs/Method"
+    },
+    "sample_size": {
+      "description": "The declared summary statistic that holds each record's `n`.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.aggregation-request/v1alpha1"
+    },
+    "seed": {
+      "default": 0,
+      "description": "The seed of the `rqmc` and `control_variate` scrambles; ignored by every other method.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "shared_rule": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SharedRule"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Required where the plan has a group tier."
+    }
+  },
+  "required": [
+    "schema_version",
+    "method",
+    "sample_size"
+  ],
+  "title": "MANTRA aggregation request",
+  "type": "object"
+}

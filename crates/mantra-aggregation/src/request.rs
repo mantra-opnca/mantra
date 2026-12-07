@@ -271,7 +271,7 @@ pub struct Audit {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
+#[serde(default, deny_unknown_fields)]
 pub struct FitSettings {
     pub max_iterations: usize,
     pub gradient_tolerance: f64,

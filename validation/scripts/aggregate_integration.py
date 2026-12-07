@@ -20,6 +20,7 @@ Every failure stays in its row and its denominator. `--mode smoke` is the every-
 protocol's held-out seeds and refuses a protocol whose digest does not match.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import sys
 import tempfile
 from pathlib import Path
@@ -310,55 +311,65 @@ def individual_fit(work, name, model, document, truth, settings):
 
 
 def estimation(work, settings, seed):
-    out = []
+    """Every scenario's replicates, `estimation.jobs` of them at a time: a replicate is its own
+    data and files, and its rows are returned in the serial order."""
     spec = settings["estimation"]
+    tasks = []
     for scenario in spec["scenarios"]:
         truth = {**c.TRUTH, **scenario.get("truth", {})}
         start = {k: truth[k] * f for k, f in spec["start_factors"].items()}
         model = c.model_at(work / f"{scenario['name']}.model.json", truth, start)
-        for replicate in range(spec["replicates"]):
-            rng = np.random.default_rng([seed, spec["scenarios"].index(scenario), replicate])
-            rows = c.simulate_trials(rng, truth, scenario["design"])
-            studies = sorted({row["study"] for row in rows})
-            base = {"scenario": scenario["name"], "replicate": replicate}
-            if scenario.get("benchmark", True):
-                name = f"{scenario['name']}_{replicate}_ipd"
-                document, _ = c.events(rows, set(studies))
-                out.append({**base, "data": "individual", "method": "mantra_fit",
-                            **individual_fit(work, name, model, document, truth, settings)})
-            for data, individual in (("mixed", set(scenario["individual"])), ("aggregate", set())):
-                if data == "mixed" and not individual:
-                    continue
-                document, summaries = c.events(rows, individual)
-                population = c.description(summaries, law=scenario.get("law", "reported"),
-                                           design=scenario["design"])
-                for method in spec["methods"]:
-                    label = method["kind"]
-                    # A baseline whose gradient is differenced is fitted to arm means only: with
-                    # individual records every difference repeats every subject's integral.
-                    if individual and label not in spec["mixed_methods"]:
-                        continue
-                    request = c.request(method, shared_order=spec["shared_order"],
-                                        individual_order=spec["individual_order"] if individual
-                                        else None)
-                    request["fit"] = {"max_iterations": spec["max_iterations"],
-                                      "gradient_tolerance": 1e-6, "decrement_tolerance": 1e-5,
-                                      "held": spec["held"] if individual
-                                      else spec["held_without_individuals"]}
-                    report, seconds, failure = aggregate(
-                        "fit", work, f"{scenario['name']}_{replicate}_{data}_{label}", model,
-                        document, population, request, threads=settings["threads"])
-                    row = {**base, "data": data, "method": label, "seconds": seconds,
-                           "failure": failure}
-                    if report is not None:
-                        row.update(converged=report["converged"], stop=report["stop"],
-                                   iterations=report["iterations"],
-                                   gradient_consistency=report.get("gradient_consistency"),
-                                   covariance=report.get("covariance") is not None,
-                                   parameters=natural(report, truth))
-                    out.append(row)
-                    print(f"  {scenario['name']} {replicate} {data} {label}: "
-                          f"{failure or row.get('stop')} {seconds:.1f}s", flush=True)
+        tasks += [(scenario, truth, model, replicate) for replicate in range(spec["replicates"])]
+    with ThreadPoolExecutor(max_workers=spec.get("jobs", 1)) as pool:
+        done = list(pool.map(lambda task: replicate_fits(work, settings, seed, *task), tasks))
+    return [row for rows in done for row in rows]
+
+
+def replicate_fits(work, settings, seed, scenario, truth, model, replicate):
+    spec = settings["estimation"]
+    out = []
+    rng = np.random.default_rng([seed, spec["scenarios"].index(scenario), replicate])
+    rows = c.simulate_trials(rng, truth, scenario["design"])
+    studies = sorted({row["study"] for row in rows})
+    base = {"scenario": scenario["name"], "replicate": replicate}
+    if scenario.get("benchmark", True):
+        name = f"{scenario['name']}_{replicate}_ipd"
+        document, _ = c.events(rows, set(studies))
+        out.append({**base, "data": "individual", "method": "mantra_fit",
+                    **individual_fit(work, name, model, document, truth, settings)})
+    for data, individual in (("mixed", set(scenario["individual"])), ("aggregate", set())):
+        if data == "mixed" and not individual:
+            continue
+        document, summaries = c.events(rows, individual)
+        population = c.description(summaries, law=scenario.get("law", "reported"),
+                                   design=scenario["design"])
+        for method in spec["methods"]:
+            label = method["kind"]
+            # A baseline whose gradient is differenced is fitted to arm means only: with
+            # individual records every difference repeats every subject's integral.
+            if individual and label not in spec["mixed_methods"]:
+                continue
+            request = c.request(method, shared_order=spec["shared_order"],
+                                individual_order=spec["individual_order"] if individual
+                                else None)
+            request["fit"] = {"max_iterations": spec["max_iterations"],
+                              "gradient_tolerance": 1e-6, "decrement_tolerance": 1e-5,
+                              "held": spec["held"] if individual
+                              else spec["held_without_individuals"]}
+            report, seconds, failure = aggregate(
+                "fit", work, f"{scenario['name']}_{replicate}_{data}_{label}", model,
+                document, population, request, threads=settings["threads"])
+            row = {**base, "data": data, "method": label, "seconds": seconds,
+                   "failure": failure}
+            if report is not None:
+                row.update(converged=report["converged"], stop=report["stop"],
+                           iterations=report["iterations"],
+                           gradient_consistency=report.get("gradient_consistency"),
+                           covariance=report.get("covariance") is not None,
+                           parameters=natural(report, truth))
+            out.append(row)
+            print(f"  {scenario['name']} {replicate} {data} {label}: "
+                  f"{failure or row.get('stop')} {seconds:.1f}s", flush=True)
     return out
 
 
@@ -422,9 +433,15 @@ def main():
             if args.only in (None, name):
                 print(name, flush=True)
                 report[name] = part()
+    path = report_path(c.LAYER / "reports", stem, args.mode)
+    if args.only is not None and path.exists():
+        # One part rerun replaces that part of the tier's report and says so.
+        earlier = c.read_json(path)
+        if earlier.get("tier") == tier:
+            rerun = sorted(set(earlier.get("parts_rerun", [])) | {args.only})
+            report = {**earlier, **report, "parts_rerun": rerun}
     if "estimation" in report:
         report["estimation_summary"] = summarize(report["estimation"])
-    path = report_path(c.LAYER / "reports", stem, args.mode)
     evidence_provenance.stamp(report, c.ROOT)
     c.write_json(path, report)
     print(f"wrote {path}")

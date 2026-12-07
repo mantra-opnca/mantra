@@ -557,6 +557,28 @@ replicate, `mie_be::replicate_seed`; reused seeds once gave every study the same
 pre-fit identifiability screen, declared gates and a selection, resumable from an NDJSON checkpoint. No NCA
 equivalence, posterior or regulatory claim. `validation/mie_bioequivalence/` is the evidence.
 
+**Aggregate contributions derived from an individual model** (issue #207, research,
+`docs/aggregate-integration.md`, `mantra-aggregation`, `mantra aggregate`): an arm's reported means
+are scored through the individual model integrated over a declared population law, never by a
+separate aggregate model.
+- A `mantra.population-description/v1alpha1` beside the events gives each arm (an
+  `aggregate_observation` subject, #206) its covariate law (multivariate normal on declared scales,
+  empirical, mixture, categorical; `known` or `estimated`), sampling and windows; it and the
+  `mantra.aggregation-request/v1alpha1` are analysis requests, never in a package.
+- The moments are `mu = E[m]` and `V = E[v] + Var[m]`, by `plug_in`, Taylor, `gauss_hermite`,
+  `rqmc` or `control_variate` (the last three audited by doubling or by scrambles; `analytical`
+  refuses every model). Covariates are differentiated as trailing fixed coordinates of the plan
+  (`ExecutableModelPlan::with_covariate_coordinates`).
+- The objective is `AggregateMomentGaussianNestedQuadrature`: a central-limit Gaussian law of each
+  arm's means, adaptive Gauss-Hermite rules (three nodes or more) over each individual's effects and
+  over the study and arm tiers of the plan's group chain, individual records of the same study
+  inside the same integral. It is never `LaplaceContinuous` and never called a marginal likelihood.
+- Its gradient holds each rule's scale and follows its centre; a fit's estimate is the zero of that
+  gradient, stopped on the Newton decrement, its covariance the inverse of the gradient's central
+  difference, never qualified. `fit.held` holds coordinates by name.
+- Results are bitwise thread-invariant; a failed study stays in the denominator.
+  `validation/aggregate_integration/` holds the preregistered protocol and the evidence.
+
 **Sparse-library proposals for empirical effect functions** (issue #227, research,
 `docs/effect-discovery.md`, `mantra-effect-discovery`, `mantra propose-effect`) are SINDy-style
 sparse symbolic regression, never called SINDy: no dynamics are identified.
@@ -1348,6 +1370,13 @@ crates/
                        lowering by authoring operations (`lower.rs`) and the refit with comparators
                        and held-out folds (`refit.rs`); `mantra propose-effect
                        folds|sample|propose|lower|refit`
+  mantra-aggregation   aggregate contributions derived from an individual model (#207, research,
+                       docs/aggregate-integration.md, `mantra aggregate check|moments|evaluate|fit|simulate`):
+                       the population description and request (`request.rs`), their resolution against
+                       plan and events (`population.rs`), the coordinates (`coordinates.rs`), each arm's
+                       integrated moments by method (`particles.rs`, `individual.rs`, `moments.rs`), the
+                       nested objective (`objective.rs`), its fit (`fit.rs`) and reports (`report.rs`);
+                       `mantra-reference`'s `aggregation.rs` is the oracle
   mantra-benchmark     `mantra benchmark-fit` (#86, docs/benchmark-fit.md): a short strong-scaling probe of a
                        declared fit. It times each attempted outer iteration of the production fit driver
                        (`mantra_exec::progress::Observer::attempt_started` and the finalized-iteration report;

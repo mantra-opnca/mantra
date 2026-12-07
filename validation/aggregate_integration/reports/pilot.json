@@ -1,0 +1,4531 @@
+{
+ "accuracy": [
+  {
+   "audited_mean_error": null,
+   "cell": "base",
+   "failure": null,
+   "mean_error": 0.03243296005805272,
+   "method": "plug_in",
+   "particles": 1,
+   "seconds": 0.06355800002347678,
+   "variance_error": 0.7419898670654731,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": null,
+   "cell": "base",
+   "failure": null,
+   "mean_error": 0.03243296005805272,
+   "method": "taylor_first",
+   "particles": 1,
+   "seconds": 0.010139583027921617,
+   "variance_error": 0.08551011604021576,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": null,
+   "cell": "base",
+   "failure": null,
+   "mean_error": 0.0008880936771141959,
+   "method": "taylor_second",
+   "particles": 1,
+   "seconds": 0.010108332964591682,
+   "variance_error": 0.05336994599931173,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 1.92824659778754e-05,
+   "cell": "base",
+   "failure": null,
+   "mean_error": 1.92799643210984e-05,
+   "method": "gauss_hermite_3",
+   "particles": 27,
+   "seconds": 0.02167075005127117,
+   "variance_error": 0.002753513338303922,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 4.6877529373813517e-08,
+   "cell": "base",
+   "failure": null,
+   "mean_error": 4.6877770513642874e-08,
+   "method": "gauss_hermite_5",
+   "particles": 125,
+   "seconds": 0.03545891598332673,
+   "variance_error": 1.783052496210539e-06,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 1.21326162182637e-12,
+   "cell": "base",
+   "failure": null,
+   "mean_error": 1.2069022678091472e-12,
+   "method": "gauss_hermite_9",
+   "particles": 729,
+   "seconds": 0.09978395799407735,
+   "variance_error": 2.4156995652152753e-10,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 0.0010379491112649248,
+   "cell": "base",
+   "failure": null,
+   "mean_error": 0.0003651868733485749,
+   "method": "rqmc_256",
+   "particles": 256,
+   "seconds": 0.08349562500370666,
+   "variance_error": 0.012118264253455314,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 0.00025120878032008003,
+   "cell": "base",
+   "failure": null,
+   "mean_error": 0.0005602863862619755,
+   "method": "rqmc_1024",
+   "particles": 1024,
+   "seconds": 0.19572987500578165,
+   "variance_error": 0.013507216022822897,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 5.2101366120375893e-05,
+   "cell": "base",
+   "failure": null,
+   "mean_error": 9.993528377648138e-05,
+   "method": "rqmc_4096",
+   "particles": 4096,
+   "seconds": 0.6308853329974227,
+   "variance_error": 0.0016635894408754011,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 0.0004244266081625547,
+   "cell": "base",
+   "failure": null,
+   "mean_error": 0.00031357071207094403,
+   "method": "control_variate_256",
+   "particles": 257,
+   "seconds": 0.07647254096809775,
+   "variance_error": 0.0030460097803682103,
+   "variance_ratio": 200.52425126626505
+  },
+  {
+   "audited_mean_error": 8.37059394482326e-05,
+   "cell": "base",
+   "failure": null,
+   "mean_error": 0.00010473130017885649,
+   "method": "control_variate_1024",
+   "particles": 1025,
+   "seconds": 0.19108891603536904,
+   "variance_error": 0.003464015638108232,
+   "variance_ratio": 195.91686372564442
+  },
+  {
+   "audited_mean_error": null,
+   "cell": "high_variability",
+   "failure": null,
+   "mean_error": 0.12006506776241462,
+   "method": "plug_in",
+   "particles": 1,
+   "seconds": 0.010272915998939425,
+   "variance_error": 0.9435073814045322,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": null,
+   "cell": "high_variability",
+   "failure": null,
+   "mean_error": 0.12006506776241462,
+   "method": "taylor_first",
+   "particles": 1,
+   "seconds": 0.010976541962008923,
+   "variance_error": 0.37765482112334087,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": null,
+   "cell": "high_variability",
+   "failure": null,
+   "mean_error": 0.01201289257733005,
+   "method": "taylor_second",
+   "particles": 1,
+   "seconds": 0.010209250031039119,
+   "variance_error": 0.26126367787968785,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 0.0008100261323083382,
+   "cell": "high_variability",
+   "failure": null,
+   "mean_error": 0.0008065249043531403,
+   "method": "gauss_hermite_3",
+   "particles": 27,
+   "seconds": 0.02235508296871558,
+   "variance_error": 0.04812521332749168,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 1.872683873464363e-05,
+   "cell": "high_variability",
+   "failure": null,
+   "mean_error": 1.8724074524528464e-05,
+   "method": "gauss_hermite_5",
+   "particles": 125,
+   "seconds": 0.03407233295729384,
+   "variance_error": 0.0004389472682311101,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 2.1533675971339693e-08,
+   "cell": "high_variability",
+   "failure": null,
+   "mean_error": 2.1535264215337605e-08,
+   "method": "gauss_hermite_9",
+   "particles": 729,
+   "seconds": 0.09509037499083206,
+   "variance_error": 1.5698774607351737e-06,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 0.004722905644022137,
+   "cell": "high_variability",
+   "failure": null,
+   "mean_error": 0.0012820162584680547,
+   "method": "rqmc_256",
+   "particles": 256,
+   "seconds": 0.07770095800515264,
+   "variance_error": 0.07137942380796582,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 0.0013581557121382904,
+   "cell": "high_variability",
+   "failure": null,
+   "mean_error": 0.0024223010381425767,
+   "method": "rqmc_1024",
+   "particles": 1024,
+   "seconds": 0.19022799999220297,
+   "variance_error": 0.048582443162132574,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 0.0003147668007239638,
+   "cell": "high_variability",
+   "failure": null,
+   "mean_error": 0.00038315700222729644,
+   "method": "rqmc_4096",
+   "particles": 4096,
+   "seconds": 0.5567037499858998,
+   "variance_error": 0.009584631180952232,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 0.003521775435611162,
+   "cell": "high_variability",
+   "failure": null,
+   "mean_error": 0.0019232028491455834,
+   "method": "control_variate_256",
+   "particles": 257,
+   "seconds": 0.09428633301286027,
+   "variance_error": 0.047130580662614704,
+   "variance_ratio": 18.531458982527813
+  },
+  {
+   "audited_mean_error": 0.0009117877530823307,
+   "cell": "high_variability",
+   "failure": null,
+   "mean_error": 0.0011004485478225612,
+   "method": "control_variate_1024",
+   "particles": 1025,
+   "seconds": 0.19087016599951312,
+   "variance_error": 0.0296051601662703,
+   "variance_ratio": 15.830754596997116
+  },
+  {
+   "audited_mean_error": null,
+   "cell": "near_degenerate_law",
+   "failure": null,
+   "mean_error": 0.030764692927013813,
+   "method": "plug_in",
+   "particles": 1,
+   "seconds": 0.010557000001426786,
+   "variance_error": 0.7478258861331469,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": null,
+   "cell": "near_degenerate_law",
+   "failure": null,
+   "mean_error": 0.030764692927013813,
+   "method": "taylor_first",
+   "particles": 1,
+   "seconds": 0.009961208037566394,
+   "variance_error": 0.08809130961746263,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": null,
+   "cell": "near_degenerate_law",
+   "failure": null,
+   "mean_error": 0.0005468812155667984,
+   "method": "taylor_second",
+   "particles": 1,
+   "seconds": 0.010565500007942319,
+   "variance_error": 0.05707995110864502,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 2.053930467125346e-05,
+   "cell": "near_degenerate_law",
+   "failure": null,
+   "mean_error": 2.0536514936852173e-05,
+   "method": "gauss_hermite_3",
+   "particles": 27,
+   "seconds": 0.021289500000420958,
+   "variance_error": 0.002868154352119491,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 5.335606389971395e-08,
+   "cell": "near_degenerate_law",
+   "failure": null,
+   "mean_error": 5.3356567671406486e-08,
+   "method": "gauss_hermite_5",
+   "particles": 125,
+   "seconds": 0.026909500011242926,
+   "variance_error": 1.8158583678074188e-06,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 2.704458559943828e-12,
+   "cell": "near_degenerate_law",
+   "failure": null,
+   "mean_error": 2.698776924313694e-12,
+   "method": "gauss_hermite_9",
+   "particles": 729,
+   "seconds": 0.07059262500843033,
+   "variance_error": 3.7536766536533663e-10,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 0.001104279145936407,
+   "cell": "near_degenerate_law",
+   "failure": null,
+   "mean_error": 0.0006805328955565947,
+   "method": "rqmc_256",
+   "particles": 256,
+   "seconds": 0.06276612496003509,
+   "variance_error": 0.01378413847449107,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 0.000298660130821413,
+   "cell": "near_degenerate_law",
+   "failure": null,
+   "mean_error": 0.0007485972912491404,
+   "method": "rqmc_1024",
+   "particles": 1024,
+   "seconds": 0.14494279195787385,
+   "variance_error": 0.030585994475006248,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 5.615961601365303e-05,
+   "cell": "near_degenerate_law",
+   "failure": null,
+   "mean_error": 0.00014341803810495054,
+   "method": "rqmc_4096",
+   "particles": 4096,
+   "seconds": 0.3787337079993449,
+   "variance_error": 0.005546711570941596,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 0.00041320322705247936,
+   "cell": "near_degenerate_law",
+   "failure": null,
+   "mean_error": 0.00037568536057804806,
+   "method": "control_variate_256",
+   "particles": 257,
+   "seconds": 0.06434187502600253,
+   "variance_error": 0.002113619551968234,
+   "variance_ratio": 203.57269795210888
+  },
+  {
+   "audited_mean_error": 9.849119543434972e-05,
+   "cell": "near_degenerate_law",
+   "failure": null,
+   "mean_error": 0.0002091947329368368,
+   "method": "control_variate_1024",
+   "particles": 1025,
+   "seconds": 0.14472329197451472,
+   "variance_error": 0.01289317851235507,
+   "variance_ratio": 209.35294716959504
+  },
+  {
+   "audited_mean_error": null,
+   "cell": "two_laws_equal_moments",
+   "failure": null,
+   "mean_error": 0.026874529692548887,
+   "method": "plug_in",
+   "particles": 2,
+   "seconds": 0.010753832990303636,
+   "variance_error": 0.5992425258349983,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": null,
+   "cell": "two_laws_equal_moments",
+   "failure": null,
+   "mean_error": 0.026874529692548887,
+   "method": "taylor_first",
+   "particles": 2,
+   "seconds": 0.009607957967091352,
+   "variance_error": 0.0644778508800908,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": null,
+   "cell": "two_laws_equal_moments",
+   "failure": null,
+   "mean_error": 0.000600141994247825,
+   "method": "taylor_second",
+   "particles": 2,
+   "seconds": 0.010010999976657331,
+   "variance_error": 0.03593527851755751,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 3.6219772195672227e-06,
+   "cell": "two_laws_equal_moments",
+   "failure": null,
+   "mean_error": 3.6219776925171303e-06,
+   "method": "gauss_hermite_3",
+   "particles": 54,
+   "seconds": 0.019593625038396567,
+   "variance_error": 0.0019822562742621186,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 1.164435862949691e-10,
+   "cell": "two_laws_equal_moments",
+   "failure": null,
+   "mean_error": 1.1644607550501117e-10,
+   "method": "gauss_hermite_5",
+   "particles": 250,
+   "seconds": 0.03346649999730289,
+   "variance_error": 2.763371057341461e-06,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 1.0095129615087317e-14,
+   "cell": "two_laws_equal_moments",
+   "failure": null,
+   "mean_error": 3.872104509896505e-15,
+   "method": "gauss_hermite_9",
+   "particles": 1458,
+   "seconds": 0.09699387499131262,
+   "variance_error": 1.5155452242788044e-10,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 0.0009359411456143754,
+   "cell": "two_laws_equal_moments",
+   "failure": null,
+   "mean_error": 0.00022766793901605835,
+   "method": "rqmc_256",
+   "particles": 512,
+   "seconds": 0.07832874997984618,
+   "variance_error": 0.01618078293040498,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 0.0002271619026198152,
+   "cell": "two_laws_equal_moments",
+   "failure": null,
+   "mean_error": 0.0004229100184937706,
+   "method": "rqmc_1024",
+   "particles": 2048,
+   "seconds": 0.18723370897350833,
+   "variance_error": 0.00645816707750536,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 4.533924685148869e-05,
+   "cell": "two_laws_equal_moments",
+   "failure": null,
+   "mean_error": 6.616284420178679e-05,
+   "method": "rqmc_4096",
+   "particles": 8192,
+   "seconds": 0.5558822089806199,
+   "variance_error": 0.0006193394643591928,
+   "variance_ratio": null
+  },
+  {
+   "audited_mean_error": 0.0004402436343315377,
+   "cell": "two_laws_equal_moments",
+   "failure": null,
+   "mean_error": 0.0002552644941161602,
+   "method": "control_variate_256",
+   "particles": 514,
+   "seconds": 0.07823154097422957,
+   "variance_error": 0.004435183631091989,
+   "variance_ratio": 335.894295808572
+  },
+  {
+   "audited_mean_error": 9.343299073820402e-05,
+   "cell": "two_laws_equal_moments",
+   "failure": null,
+   "mean_error": 5.653544983391815e-05,
+   "method": "control_variate_1024",
+   "particles": 2050,
+   "seconds": 0.18653141701361164,
+   "variance_error": 0.001653766170920487,
+   "variance_ratio": 318.60329538539185
+  }
+ ],
+ "estimation": [
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.06817607467468213,
+     "se": 0.06320284169038792
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.004337263955872059,
+     "se": 0.1014082678277389
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.0010230981897696623,
+     "se": 0.030541439036785203
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.10133251393335385,
+     "se": 0.2154280151845551
+    }
+   },
+   "replicate": 0,
+   "scenario": "base",
+   "seconds": 10.637108833005186
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.019362097535093326,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.07290998931019077,
+     "se": 0.0660160775479005
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.007877053966988345,
+     "se": 0.11147791812789785
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.004341640220693055,
+     "se": 0.033158524553073235
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.1891029171942027,
+     "se": 0.522511502504679
+    }
+   },
+   "replicate": 0,
+   "scenario": "base",
+   "seconds": 370.5293720830232,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.015942644477720536,
+   "iterations": 18,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.07653495944800248,
+     "se": 0.06513216429182007
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.009631807604685072,
+     "se": 0.11235429461031256
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.006585157631983307,
+     "se": 0.03333585249709318
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.2636625455409678,
+     "se": 0.6158304060376792
+    }
+   },
+   "replicate": 0,
+   "scenario": "base",
+   "seconds": 49.33973954198882,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.009431030162452836,
+   "iterations": 18,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.07383807341826731,
+     "se": 0.07024870972870027
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.00857509478104257,
+     "se": 0.07978769159282718
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.042396442221384945,
+     "se": 0.02249549372792649
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.09770485376470228,
+     "se": 0.5020667822268954
+    }
+   },
+   "replicate": 0,
+   "scenario": "base",
+   "seconds": 3.562869250017684,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.05879221769581886,
+     "se": 0.09714098558208677
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.13755435074773165,
+     "se": 0.10144524447170132
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.012438912594570023,
+     "se": 0.029136397921027995
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.23268678994844383,
+     "se": 0.20733335659663082
+    }
+   },
+   "replicate": 1,
+   "scenario": "base",
+   "seconds": 10.747579083021265
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.04489286846903739,
+   "iterations": 30,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.05677853600710314,
+     "se": 0.09742050107607853
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.14706448810732908,
+     "se": 0.11647351801278202
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.013996627937213901,
+     "se": 0.031863296117654615
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.6323872087755285,
+     "se": 0.5029852067165372
+    }
+   },
+   "replicate": 1,
+   "scenario": "base",
+   "seconds": 225.17979475000175,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.041568973316734925,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.05160392947045889,
+     "se": 0.09793018861044894
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.1401758650164049,
+     "se": 0.11653796097539894
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.019247775207754447,
+     "se": 0.0319267653387209
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.8829229903490565,
+     "se": 0.5935856145564238
+    }
+   },
+   "replicate": 1,
+   "scenario": "base",
+   "seconds": 63.21539045800455,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.013892425171651233,
+   "iterations": 24,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.04606339994968067,
+     "se": 0.09107017918269243
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.1488247154880602,
+     "se": 0.07842100969710922
+    },
+    "EMAX": {
+     "covered": false,
+     "error": 0.05568730209557149,
+     "se": 0.021606665104922047
+    },
+    "THETA_WT": {
+     "covered": false,
+     "error": 1.1405859968739167,
+     "se": 0.5147913825971993
+    }
+   },
+   "replicate": 1,
+   "scenario": "base",
+   "seconds": 4.802388791984413,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.08360632264848827,
+     "se": 0.07386348086483169
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.11021164322095496,
+     "se": 0.09785847192778642
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.008992063603166373,
+     "se": 0.028743692266237315
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.017122383095564908,
+     "se": 0.21432098271457686
+    }
+   },
+   "replicate": 2,
+   "scenario": "base",
+   "seconds": 10.559581750014331
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.03875812395710265,
+   "iterations": 30,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.08844396955966483,
+     "se": 0.08006815441339504
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.08923075006412517,
+     "se": 0.09750108348540192
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.005448471825408419,
+     "se": 0.028974430195376058
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.6593262175674641,
+     "se": 0.4544026771490253
+    }
+   },
+   "replicate": 2,
+   "scenario": "base",
+   "seconds": 252.07900099997642,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.036236579302271976,
+   "iterations": 30,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.08147677487959903,
+     "se": 0.08203715242893768
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.08640048462362904,
+     "se": 0.10268845780376035
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.006339059834907346,
+     "se": 0.030278365014164674
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.9037894849936039,
+     "se": 0.561255643666025
+    }
+   },
+   "replicate": 2,
+   "scenario": "base",
+   "seconds": 69.38708337501157,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.027528309286207527,
+   "iterations": 18,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.08438652521713674,
+     "se": 0.08572750919984123
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.09120988758122861,
+     "se": 0.06809418031469225
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.033854394821288825,
+     "se": 0.018825238062721357
+    },
+    "THETA_WT": {
+     "covered": false,
+     "error": -0.9191020551443033,
+     "se": 0.45620072986476123
+    }
+   },
+   "replicate": 2,
+   "scenario": "base",
+   "seconds": 3.588514250004664,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.0998390932537531,
+     "se": 0.09444963994513852
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.05713687832747367,
+     "se": 0.10039360462545585
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.018682895227411244,
+     "se": 0.03088589499048553
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.16673748721085524,
+     "se": 0.21529563738289528
+    }
+   },
+   "replicate": 3,
+   "scenario": "base",
+   "seconds": 10.939954542031046
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.04024677811131139,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.08839196130294313,
+     "se": 0.09736349446963102
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.0702188405134283,
+     "se": 0.10718070085802106
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.010734402768856288,
+     "se": 0.03260499055349854
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.24606639019649035,
+     "se": 0.5602112030114447
+    }
+   },
+   "replicate": 3,
+   "scenario": "base",
+   "seconds": 245.16806241701124,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.037951335097445416,
+   "iterations": 30,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.09016723374095736,
+     "se": 0.09722698011777564
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.06579466933883893,
+     "se": 0.10554126672040379
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.012848399789475717,
+     "se": 0.03218541928109994
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.2576902403715191,
+     "se": 0.6292738361857647
+    }
+   },
+   "replicate": 3,
+   "scenario": "base",
+   "seconds": 76.70340925001074,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.03261197559785245,
+   "iterations": 36,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.09526808755766902,
+     "se": 0.09273594644820318
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.035759647505483994,
+     "se": 0.0628623807447543
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.020138042231016673,
+     "se": 0.017599753293784375
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.2638818333642743,
+     "se": 0.48823868479724897
+    }
+   },
+   "replicate": 3,
+   "scenario": "base",
+   "seconds": 6.3906099169980735,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": false,
+     "error": 0.14154010048484242,
+     "se": 0.029894089259136357
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.1186783424787194,
+     "se": 0.10020905988259887
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.00505787732993177,
+     "se": 0.031156887870368275
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.3291290786706831,
+     "se": 0.22306035533727053
+    }
+   },
+   "replicate": 4,
+   "scenario": "base",
+   "seconds": 10.919928374991287
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.01900447476163336,
+   "iterations": 30,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": false,
+     "error": 0.15000899769259757,
+     "se": 0.03315255230553851
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.13130112787203618,
+     "se": 0.11320213787997137
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.015837565519894792,
+     "se": 0.0346000338204542
+    },
+    "THETA_WT": {
+     "covered": false,
+     "error": 1.2358440173203544,
+     "se": 0.5920830537265405
+    }
+   },
+   "replicate": 4,
+   "scenario": "base",
+   "seconds": 215.2810763749876,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 8.850531139614672e-05,
+   "iterations": 30,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": false,
+     "error": 0.14537430874498547,
+     "se": 0.031223887028403178
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.154903927442831,
+     "se": 0.12085979015016524
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.028935778716782767,
+     "se": 0.037432062582429385
+    },
+    "THETA_WT": {
+     "covered": false,
+     "error": 1.5583967690122984,
+     "se": 0.7576077621498827
+    }
+   },
+   "replicate": 4,
+   "scenario": "base",
+   "seconds": 61.96557100000791,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.01814000634071888,
+   "iterations": 60,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": false,
+     "error": 0.15909620543032554,
+     "se": 0.05482952885813442
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.0966651095649187,
+     "se": 0.10782100053503882
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.03972931055884876,
+     "se": 0.02975725009561562
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 1.3177816706662524,
+     "se": 0.7262260596976712
+    }
+   },
+   "replicate": 4,
+   "scenario": "base",
+   "seconds": 10.158947916992474,
+   "stop": "MaxIterations"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.09112625381664488,
+     "se": 0.08375219801390626
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.07794153402837482,
+     "se": 0.09693046587029892
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.022724177133659172,
+     "se": 0.030132836910952608
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.3311619255961127,
+     "se": 0.21542671847026637
+    }
+   },
+   "replicate": 5,
+   "scenario": "base",
+   "seconds": 9.770208792004269
+  },
+  {
+   "converged": false,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.042795221062590816,
+   "iterations": 60,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.08435736008104078,
+     "se": 0.08931950903982917
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.10217783759301158,
+     "se": 0.10637730111206116
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.03305374624144086,
+     "se": 0.033645335377995494
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.6746289228117119,
+     "se": 0.6102491945211188
+    }
+   },
+   "replicate": 5,
+   "scenario": "base",
+   "seconds": 376.8689908339875,
+   "stop": "MaxIterations"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.03631404559616569,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.07899648610476984,
+     "se": 0.09194251761418167
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.11040848398825043,
+     "se": 0.10988641714008736
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.03800616056801731,
+     "se": 0.035248190548517584
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.7889895854149984,
+     "se": 0.7562548790096073
+    }
+   },
+   "replicate": 5,
+   "scenario": "base",
+   "seconds": 64.52335704205325,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.047772300693038616,
+   "iterations": 18,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.08003679714201528,
+     "se": 0.08764975037882357
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.10611007663236682,
+     "se": 0.12096128970548801
+    },
+    "EMAX": {
+     "covered": false,
+     "error": 0.08292145905160231,
+     "se": 0.03241001353020367
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.02338078760332374,
+     "se": 0.9448399637949629
+    }
+   },
+   "replicate": 5,
+   "scenario": "base",
+   "seconds": 5.305913999967743,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.00497633433529147,
+     "se": 0.027807892904132273
+    },
+    "ED50": {
+     "covered": false,
+     "error": -0.5069131696529914,
+     "se": 0.20891725381105478
+    },
+    "EMAX": {
+     "covered": false,
+     "error": -0.14715855827738158,
+     "se": 0.04921201200099868
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.489130241768307,
+     "se": 0.3031136107379072
+    }
+   },
+   "replicate": 0,
+   "scenario": "high_variability",
+   "seconds": 9.711939583998173
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.18745515794434794,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.004064657928223969,
+     "se": 0.04620939609488795
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.22343921132562317,
+     "se": 0.23601319907136512
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.07514576666417883,
+     "se": 0.06090417310168322
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.644307787493493,
+     "se": 0.7340794520782344
+    }
+   },
+   "replicate": 0,
+   "scenario": "high_variability",
+   "seconds": 334.7790480830008,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.001704418628348969,
+   "iterations": 30,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.0058790896608109655,
+     "se": 0.04533479490126426
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.23307948725121674,
+     "se": 0.23522428166965736
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.091519383154544,
+     "se": 0.060653220077144826
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.16761892864146433,
+     "se": 0.8752635753771575
+    }
+   },
+   "replicate": 0,
+   "scenario": "high_variability",
+   "seconds": 55.90038162498968,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.18640547971974183,
+   "iterations": 24,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.014343850249329382,
+     "se": 0.09794383977201448
+    },
+    "ED50": {
+     "covered": false,
+     "error": -0.4372098055525506,
+     "se": 0.21974948455109222
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.012916152263344305,
+     "se": 0.05474739042445427
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.7515183534328151,
+     "se": 0.8870191898626049
+    }
+   },
+   "replicate": 0,
+   "scenario": "high_variability",
+   "seconds": 5.365034624992404,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.024101719806554938,
+     "se": 0.07345821003855073
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.07109863629863512,
+     "se": 0.16446698590120082
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.027985529908326808,
+     "se": 0.05218607053240465
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.05751881351343413,
+     "se": 0.23997867911131454
+    }
+   },
+   "replicate": 1,
+   "scenario": "high_variability",
+   "seconds": 9.796886708994862
+  },
+  {
+   "converged": false,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.42631113538235976,
+   "iterations": 60,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.007827927723488948,
+     "se": 0.08544861583443812
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.05627101105244092,
+     "se": 0.24164056656033064
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.007520364153257297,
+     "se": 0.0683633691764079
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.11417273720008281,
+     "se": 0.7551999963140903
+    }
+   },
+   "replicate": 1,
+   "scenario": "high_variability",
+   "seconds": 558.7636463329545,
+   "stop": "MaxIterations"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.01202691269088585,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.007203615509091321,
+     "se": 0.08838544305212069
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.057322209954959735,
+     "se": 0.23353032644620006
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.006362216118335429,
+     "se": 0.06888987321764442
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.5939402404964831,
+     "se": 1.088168966951178
+    }
+   },
+   "replicate": 1,
+   "scenario": "high_variability",
+   "seconds": 63.243807332997676,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.246000716574958,
+   "iterations": 60,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.06684370916350701,
+     "se": 0.10748606516668531
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.20034852799012182,
+     "se": 0.2102654416679603
+    },
+    "EMAX": {
+     "covered": false,
+     "error": 0.13502802875339137,
+     "se": 0.06444919689269604
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.4963966885746758,
+     "se": 1.07003558316534
+    }
+   },
+   "replicate": 1,
+   "scenario": "high_variability",
+   "seconds": 8.497567209007684,
+   "stop": "MaxIterations"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.04762306842746315,
+     "se": 0.026496224499765908
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.3078779612707297,
+     "se": 0.17980360189925612
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.02932334401630969,
+     "se": 0.04909593652777621
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.058646578363140134,
+     "se": 0.2605861686656103
+    }
+   },
+   "replicate": 2,
+   "scenario": "high_variability",
+   "seconds": 9.80206779204309
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.8596747712588834,
+   "iterations": 30,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.03981826854406467,
+     "se": 0.0534703686365992
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.022901123191551687,
+     "se": 0.23086681315910482
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.06777097176789093,
+     "se": 0.06606571810905687
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 1.1088760833724793,
+     "se": 0.8313404239599531
+    }
+   },
+   "replicate": 2,
+   "scenario": "high_variability",
+   "seconds": 662.8177010000218,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.00519178644511864,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.05009546818571575,
+     "se": 0.045393214928634164
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.04299374148528434,
+     "se": 0.2663374863120142
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.07812702526127158,
+     "se": 0.08467080185923587
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 1.3253332598135792,
+     "se": 1.5333549709226602
+    }
+   },
+   "replicate": 2,
+   "scenario": "high_variability",
+   "seconds": 56.39236574998358,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.19668385521174336,
+   "iterations": 60,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.09609002276079437,
+     "se": 0.11708293199966556
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.2829927725630612,
+     "se": 0.23078332197187967
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.07265024016522936,
+     "se": 0.05515631582816998
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.6413496529035001,
+     "se": 1.7465449733307292
+    }
+   },
+   "replicate": 2,
+   "scenario": "high_variability",
+   "seconds": 11.28008666599635,
+   "stop": "MaxIterations"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": false,
+     "error": 0.14086671098965967,
+     "se": 0.04045972506261012
+    },
+    "ED50": {
+     "covered": false,
+     "error": -0.566162903237939,
+     "se": 0.2039069246638209
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.04215447608633928,
+     "se": 0.04777252218136344
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.012034141876874793,
+     "se": 0.3109344080428799
+    }
+   },
+   "replicate": 3,
+   "scenario": "high_variability",
+   "seconds": 9.715927707962692
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.39428343521018444,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": false,
+     "error": 0.13709406102699395,
+     "se": 0.05926038009708965
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.32725956553788604,
+     "se": 0.2213662555512222
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.024893417735964096,
+     "se": 0.056511458424336046
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -1.086952630181875,
+     "se": 0.6952024550977142
+    }
+   },
+   "replicate": 3,
+   "scenario": "high_variability",
+   "seconds": 275.01873112499015,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.02098839607844727,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": false,
+     "error": 0.14485993548366105,
+     "se": 0.058930392316474435
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.23701292878449465,
+     "se": 0.27686113454958083
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.005269191133863149,
+     "se": 0.06836194988628715
+    },
+    "THETA_WT": {
+     "covered": false,
+     "error": -2.7120872335396595,
+     "se": 1.2747323695641068
+    }
+   },
+   "replicate": 3,
+   "scenario": "high_variability",
+   "seconds": 64.86181087500881,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.05214062815216813,
+   "iterations": 18,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.14686171620043664,
+     "se": 0.07945315493977165
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.10484372856586255,
+     "se": 0.12133762588375516
+    },
+    "EMAX": {
+     "covered": false,
+     "error": 0.14481046569767386,
+     "se": 0.032421023475830736
+    },
+    "THETA_WT": {
+     "covered": false,
+     "error": -3.8485885526720125,
+     "se": 0.8218727708923257
+    }
+   },
+   "replicate": 3,
+   "scenario": "high_variability",
+   "seconds": 5.6194350000005215,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.019044721348087573,
+     "se": 0.02942547880252807
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.015448363789450088,
+     "se": 0.17086493824924445
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.04395778159772402,
+     "se": 0.05209920409715702
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.021181196791175028,
+     "se": 0.2363157910787571
+    }
+   },
+   "replicate": 4,
+   "scenario": "high_variability",
+   "seconds": 9.450566667015664
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.8630118076848392,
+   "iterations": 30,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.009106281842704345,
+     "se": 0.04892773525673687
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.0299025818887797,
+     "se": 0.2510292503028218
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.03566132816676593,
+     "se": 0.06682999883301484
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.9615138510031591,
+     "se": 0.6777048123613795
+    }
+   },
+   "replicate": 4,
+   "scenario": "high_variability",
+   "seconds": 505.1899762499961,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.004973856552500079,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.017151626587628588,
+     "se": 0.04842757374974689
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.03922646598653712,
+     "se": 0.27290983499159566
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.020222961731901634,
+     "se": 0.07448446342897407
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 1.2953077970275952,
+     "se": 0.9382756243370769
+    }
+   },
+   "replicate": 4,
+   "scenario": "high_variability",
+   "seconds": 59.942894167033955,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.1645166771006581,
+   "iterations": 30,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.036013742602829524,
+     "se": 0.08428786130038098
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.09535973353802207,
+     "se": 0.17560881705089604
+    },
+    "EMAX": {
+     "covered": false,
+     "error": 0.11839071142294522,
+     "se": 0.0482696641808495
+    },
+    "THETA_WT": {
+     "covered": false,
+     "error": 1.9504084991890052,
+     "se": 0.848879529015847
+    }
+   },
+   "replicate": 4,
+   "scenario": "high_variability",
+   "seconds": 5.381694832991343,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.02525797742378781,
+     "se": 0.05779157202056182
+    },
+    "ED50": {
+     "covered": false,
+     "error": -0.43997745129100085,
+     "se": 0.18945254771559802
+    },
+    "EMAX": {
+     "covered": false,
+     "error": -0.11255223218986143,
+     "se": 0.04811494911197256
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.255995417466177,
+     "se": 0.26840470389762916
+    }
+   },
+   "replicate": 5,
+   "scenario": "high_variability",
+   "seconds": 9.5884243749897
+  },
+  {
+   "converged": false,
+   "covariance": false,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.6191642218912667,
+   "iterations": 60,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": null,
+     "error": -0.03337725839969652,
+     "se": null
+    },
+    "ED50": {
+     "covered": null,
+     "error": -0.08911962055108669,
+     "se": null
+    },
+    "EMAX": {
+     "covered": null,
+     "error": -0.05655425727367014,
+     "se": null
+    },
+    "THETA_WT": {
+     "covered": null,
+     "error": -0.8059633709645553,
+     "se": null
+    }
+   },
+   "replicate": 5,
+   "scenario": "high_variability",
+   "seconds": 1628.0397507910384,
+   "stop": "MaxIterations"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.037660684917314835,
+   "iterations": 30,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.035599608882525224,
+     "se": 0.07603570027113273
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.015146183281586012,
+     "se": 0.22999429112038533
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.032354644394921195,
+     "se": 0.06265807778510944
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -1.451694465237487,
+     "se": 0.9106742677540061
+    }
+   },
+   "replicate": 5,
+   "scenario": "high_variability",
+   "seconds": 60.77050300000701,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.27712303539048033,
+   "iterations": 60,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.033735472891798235,
+     "se": 0.116917287294254
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.12564312041221948,
+     "se": 0.21661393104201954
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.08810839823871275,
+     "se": 0.05351954959161658
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -1.2405235506094412,
+     "se": 1.222963157142046
+    }
+   },
+   "replicate": 5,
+   "scenario": "high_variability",
+   "seconds": 10.172620791010559,
+   "stop": "MaxIterations"
+  },
+  {
+   "converged": true,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.04771875611251377,
+     "se": 0.09562747820594047
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.0037136940276647876,
+     "se": 0.26734457188419253
+    },
+    "EMAX": {
+     "covered": false,
+     "error": -0.1525661973694022,
+     "se": 0.07780537223210295
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.11974470131920723,
+     "se": 0.554546515457825
+    }
+   },
+   "replicate": 0,
+   "scenario": "small_arms",
+   "seconds": 0.5983232079888694
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.0058769076133109435,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.02242086497145568,
+     "se": 0.10330676878165991
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.005613513488909927,
+     "se": 0.28559424427993824
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.13290720902583164,
+     "se": 0.08181289403529511
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.20340305378643442,
+     "se": 0.909018514871596
+    }
+   },
+   "replicate": 0,
+   "scenario": "small_arms",
+   "seconds": 73.21042741695419,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.006633674961692647,
+   "iterations": 15,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.0068768241857593004,
+     "se": 0.09988028456545187
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.01794255027520464,
+     "se": 0.2767696753244132
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.12974241328441316,
+     "se": 0.0807866955859525
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.24222301406291769,
+     "se": 1.3629131431772232
+    }
+   },
+   "replicate": 0,
+   "scenario": "small_arms",
+   "seconds": 62.85832716699224,
+   "stop": "GradientTolerance"
+  },
+  {
+   "converged": false,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.1445433277215653,
+   "iterations": 60,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.0002560649176248653,
+     "se": 0.11514421494351416
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.1423829326539452,
+     "se": 0.256702881094954
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.12199967863864591,
+     "se": 0.07074037462524567
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.383555372263676,
+     "se": 1.346300568781013
+    }
+   },
+   "replicate": 0,
+   "scenario": "small_arms",
+   "seconds": 9.219434291997459,
+   "stop": "MaxIterations"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.08015070148054347,
+     "se": 0.09333749356683065
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.22556214512714967,
+     "se": 0.1944219249349125
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.11216218061766532,
+     "se": 0.06212307255271618
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.29317197993746036,
+     "se": 0.3854889005884945
+    }
+   },
+   "replicate": 1,
+   "scenario": "small_arms",
+   "seconds": 1.2779022500035353
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.01702196791541022,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.07980118318538176,
+     "se": 0.06945457189316376
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.2923313358845263,
+     "se": 0.21695838548213772
+    },
+    "EMAX": {
+     "covered": false,
+     "error": 0.13867735945524018,
+     "se": 0.0645148861034574
+    },
+    "THETA_WT": {
+     "covered": false,
+     "error": 1.9030814166411352,
+     "se": 0.9476378512241597
+    }
+   },
+   "replicate": 1,
+   "scenario": "small_arms",
+   "seconds": 143.47844012500718,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.0005701281387336388,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.07034672724125945,
+     "se": 0.07855753892759906
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.25176781083361144,
+     "se": 0.2497699616773438
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.12593016353173514,
+     "se": 0.06944992022423518
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 2.0008613319820934,
+     "se": 1.2207786580100608
+    }
+   },
+   "replicate": 1,
+   "scenario": "small_arms",
+   "seconds": 55.632087957987096,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.05965649378278925,
+   "iterations": 12,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.05671903652096688,
+     "se": 0.1270648708557927
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.15000570278223213,
+     "se": 0.1927670773232
+    },
+    "EMAX": {
+     "covered": false,
+     "error": 0.10390735331696632,
+     "se": 0.05098988720113995
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 1.2465530332055197,
+     "se": 1.0568086621669759
+    }
+   },
+   "replicate": 1,
+   "scenario": "small_arms",
+   "seconds": 4.603057416970842,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.1139216269868673,
+     "se": 0.10900988266993913
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.23400187238129472,
+     "se": 0.21415429806548186
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.028975176392319783,
+     "se": 0.06765595157978146
+    },
+    "THETA_WT": {
+     "covered": false,
+     "error": 0.9224837898290703,
+     "se": 0.44164001069931935
+    }
+   },
+   "replicate": 2,
+   "scenario": "small_arms",
+   "seconds": 1.3327632500440814
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.08092441933734046,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.09419300052337087,
+     "se": 0.11593306841735594
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.2199780790563648,
+     "se": 0.22755303665619783
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.016230516007478712,
+     "se": 0.07271533599881388
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 1.0847923397615222,
+     "se": 0.8123489144568059
+    }
+   },
+   "replicate": 2,
+   "scenario": "small_arms",
+   "seconds": 103.8140301250387,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.09306440441074525,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.09201682792400456,
+     "se": 0.13082234979495438
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.22217844193660952,
+     "se": 0.2141802314063696
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.04699602901848543,
+     "se": 0.06775281374435886
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.35121937483547233,
+     "se": 0.989349055460753
+    }
+   },
+   "replicate": 2,
+   "scenario": "small_arms",
+   "seconds": 54.90003504202468,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.0928804850172291,
+   "iterations": 24,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.08473712102987907,
+     "se": 0.14804355568047575
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.20394813604931272,
+     "se": 0.1393081319777724
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.009263379086756007,
+     "se": 0.038726354330128276
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.6839575661939964,
+     "se": 0.8714306188080535
+    }
+   },
+   "replicate": 2,
+   "scenario": "small_arms",
+   "seconds": 5.1033422910259105,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.010068087436068686,
+     "se": 0.11813305716382878
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.27810901259168486,
+     "se": 0.22666133659682164
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.06312660050095648,
+     "se": 0.06234289535663727
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.5140143562691415,
+     "se": 0.4988317316241226
+    }
+   },
+   "replicate": 3,
+   "scenario": "small_arms",
+   "seconds": 1.4586208330001682
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.06964162955893827,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.003395700858090045,
+     "se": 0.11499574552480361
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.2581567975133061,
+     "se": 0.23576741558529427
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.06771676544782412,
+     "se": 0.06398018325378714
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.020940798601771227,
+     "se": 0.8861708266682994
+    }
+   },
+   "replicate": 3,
+   "scenario": "small_arms",
+   "seconds": 94.61364399996819,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.06578806441955498,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.016850258750088276,
+     "se": 0.11018919859547195
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.26169600733829146,
+     "se": 0.22661344129010458
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.07523417865494197,
+     "se": 0.062205894344375096
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.3187096161580459,
+     "se": 0.9368607984049656
+    }
+   },
+   "replicate": 3,
+   "scenario": "small_arms",
+   "seconds": 57.639560292009264,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.048261208370187096,
+   "iterations": 12,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.009087808916553364,
+     "se": 0.1191963850378806
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.2924727576498456,
+     "se": 0.15245559598728495
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.03835476739134558,
+     "se": 0.04180474912513907
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.3142175023585674,
+     "se": 0.7934762909449802
+    }
+   },
+   "replicate": 3,
+   "scenario": "small_arms",
+   "seconds": 2.9915451660053805,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.0719821841310686,
+     "se": 0.12636695568316003
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.18594147094560995,
+     "se": 0.25873438832301154
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.05863584323712245,
+     "se": 0.0720758536741183
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.6755660383135753,
+     "se": 0.48702032903708947
+    }
+   },
+   "replicate": 4,
+   "scenario": "small_arms",
+   "seconds": 0.5864073749980889
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.048892922061617126,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.058470275843615305,
+     "se": 0.12999939173834424
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.1747963415865752,
+     "se": 0.28183955717030545
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.06530291013663758,
+     "se": 0.0783386686368711
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.1812407583733645,
+     "se": 1.048445190932375
+    }
+   },
+   "replicate": 4,
+   "scenario": "small_arms",
+   "seconds": 90.26612475002185,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.015508345018832357,
+   "iterations": 60,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.058391092726229665,
+     "se": 0.13184581983486005
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.16866484299594786,
+     "se": 0.27838048353858974
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.06517383557150946,
+     "se": 0.07744267837030831
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.011714048635797059,
+     "se": 1.1297291279961963
+    }
+   },
+   "replicate": 4,
+   "scenario": "small_arms",
+   "seconds": 118.96552108303877,
+   "stop": "MaxIterations"
+  },
+  {
+   "converged": false,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.2232830452018064,
+   "iterations": 60,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.07246913428777058,
+     "se": 0.14260483260487744
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.24472337606918337,
+     "se": 0.24347644286682926
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.04138028959249063,
+     "se": 0.06533012254200314
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.19016312424584148,
+     "se": 1.146763611619318
+    }
+   },
+   "replicate": 4,
+   "scenario": "small_arms",
+   "seconds": 11.512106582988054,
+   "stop": "MaxIterations"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.16807879761482938,
+     "se": 0.09835248157141682
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.2170241828034192,
+     "se": 0.20797402348204985
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.016987238420530158,
+     "se": 0.06648018354314988
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.09158275718241815,
+     "se": 0.46386775739388425
+    }
+   },
+   "replicate": 5,
+   "scenario": "small_arms",
+   "seconds": 1.7409388750093058
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.030030466584062717,
+   "iterations": 18,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": false,
+     "error": 0.1997047689860887,
+     "se": 0.07897984117999263
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.25884609449721596,
+     "se": 0.2503428724684768
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.023648098122762473,
+     "se": 0.07215021949217652
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 1.3859133521906224,
+     "se": 1.5007403608691694
+    }
+   },
+   "replicate": 5,
+   "scenario": "small_arms",
+   "seconds": 79.61736991698854,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.037529043577450016,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": false,
+     "error": 0.20331107696218176,
+     "se": 0.08443353941399452
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.24852164496541018,
+     "se": 0.23306343978652924
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.025652535176490243,
+     "se": 0.07005399948163865
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 1.031929156187708,
+     "se": 1.099716948323963
+    }
+   },
+   "replicate": 5,
+   "scenario": "small_arms",
+   "seconds": 59.00603716599289,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.07018584518454518,
+   "iterations": 30,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": false,
+     "error": 0.20576913729341983,
+     "se": 0.08151046782906997
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.25883582268256555,
+     "se": 0.22298806035416271
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.0024649683951771806,
+     "se": 0.06187292754279808
+    },
+    "THETA_WT": {
+     "covered": false,
+     "error": 3.092300413349742,
+     "se": 0.8944160162123163
+    }
+   },
+   "replicate": 5,
+   "scenario": "small_arms",
+   "seconds": 6.017033290991094,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.07821341104752723,
+     "se": 0.10361529815067944
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.12601442249661957,
+     "se": 0.10362569919115666
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.019746738458660755,
+     "se": 0.029490993161317258
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.09447422875351763,
+     "se": 0.14543044392893564
+    }
+   },
+   "replicate": 0,
+   "scenario": "misdeclared_law",
+   "seconds": 9.383261166047305
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.06330246090431402,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.07050859203875293,
+     "se": 0.10498115590159023
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.10887866290225601,
+     "se": 0.11836592650292253
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.020433721774253844,
+     "se": 0.032651855893783374
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.13334944254287384,
+     "se": 0.44310177803013673
+    }
+   },
+   "replicate": 0,
+   "scenario": "misdeclared_law",
+   "seconds": 446.9231487090001,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.039343170216348256,
+   "iterations": 60,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.0690133093438492,
+     "se": 0.1061225522341245
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.1017484068776695,
+     "se": 0.12256673713728909
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.01941619097335945,
+     "se": 0.03329789455182279
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.31348274777719287,
+     "se": 0.5784126146299031
+    }
+   },
+   "replicate": 0,
+   "scenario": "misdeclared_law",
+   "seconds": 106.28457904199604,
+   "stop": "MaxIterations"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.02308689751817816,
+   "iterations": 18,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.07597186866087347,
+     "se": 0.10754365337668531
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.13170972580008788,
+     "se": 0.091119573126565
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.00992258784342459,
+     "se": 0.024494458684468076
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.504631212475384,
+     "se": 0.48775757793365315
+    }
+   },
+   "replicate": 0,
+   "scenario": "misdeclared_law",
+   "seconds": 4.182854875049088,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.009685058118494459,
+     "se": 0.04434360234931442
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.22901844800971588,
+     "se": 0.12197064636289233
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.0019229727622999816,
+     "se": 0.03715326052700114
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.07674412101720074,
+     "se": 0.13267260902881653
+    }
+   },
+   "replicate": 1,
+   "scenario": "misdeclared_law",
+   "seconds": 9.38597787503386
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.02709553631971606,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.005839311618784038,
+     "se": 0.05053014542067146
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.24844850341127778,
+     "se": 0.14587223823742018
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.01184996337170352,
+     "se": 0.04259619370121281
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.4068010665975803,
+     "se": 0.4057053465519018
+    }
+   },
+   "replicate": 1,
+   "scenario": "misdeclared_law",
+   "seconds": 169.0027021249989,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.0006413099868859128,
+   "iterations": 18,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.010424417029263111,
+     "se": 0.04858428982563805
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.2770271662001469,
+     "se": 0.15499906360569055
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.022204526039793393,
+     "se": 0.04669767043029538
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.8276966225216642,
+     "se": 0.5998351332615449
+    }
+   },
+   "replicate": 1,
+   "scenario": "misdeclared_law",
+   "seconds": 48.96649758302374,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.04541350194298876,
+   "iterations": 24,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.01030523310064213,
+     "se": 0.06085970750070649
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.10978088999071733,
+     "se": 0.12428482227420772
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.008242893894967462,
+     "se": 0.034726492623062474
+    },
+    "THETA_WT": {
+     "covered": false,
+     "error": 1.1486474435413965,
+     "se": 0.5842718744615344
+    }
+   },
+   "replicate": 1,
+   "scenario": "misdeclared_law",
+   "seconds": 4.881621124979574,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.1519871899584821,
+     "se": 0.08037193563872332
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.001696594908714466,
+     "se": 0.10356145972043818
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.007479426317077234,
+     "se": 0.030541269496850282
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.15612679475791658,
+     "se": 0.13778175835367268
+    }
+   },
+   "replicate": 2,
+   "scenario": "misdeclared_law",
+   "seconds": 9.45039483398432
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.04228815388523254,
+   "iterations": 30,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.133693447131368,
+     "se": 0.08456958934599071
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.04761688667110464,
+     "se": 0.1294939335200434
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.035911966887976376,
+     "se": 0.03469078027031965
+    },
+    "THETA_WT": {
+     "covered": false,
+     "error": 1.0742865867984845,
+     "se": 0.4091438637891374
+    }
+   },
+   "replicate": 2,
+   "scenario": "misdeclared_law",
+   "seconds": 230.29728945804527,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.0326587467459738,
+   "iterations": 30,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.1299978325210409,
+     "se": 0.08727554726851287
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.05829896326677053,
+     "se": 0.14629154077771975
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.042628994413328236,
+     "se": 0.04029688552916099
+    },
+    "THETA_WT": {
+     "covered": false,
+     "error": 1.2800337794591332,
+     "se": 0.6093185524539905
+    }
+   },
+   "replicate": 2,
+   "scenario": "misdeclared_law",
+   "seconds": 82.27350462501636,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.012520704378557568,
+   "iterations": 18,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.12660720214837173,
+     "se": 0.08837689300188567
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.05143923485859814,
+     "se": 0.08532895472777613
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.043577316711505,
+     "se": 0.02340322228488176
+    },
+    "THETA_WT": {
+     "covered": false,
+     "error": 1.0488827032088932,
+     "se": 0.4387376121840564
+    }
+   },
+   "replicate": 2,
+   "scenario": "misdeclared_law",
+   "seconds": 3.939891916990746,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.08551123815466005,
+     "se": 0.13233108555945672
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.024247330710828376,
+     "se": 0.09918033290742154
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.03897001543389385,
+     "se": 0.029531690287593337
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.20219206850966487,
+     "se": 0.13720871602149715
+    }
+   },
+   "replicate": 3,
+   "scenario": "misdeclared_law",
+   "seconds": 8.947029292001389
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.041289222827719296,
+   "iterations": 24,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.08854439766260302,
+     "se": 0.13192315862465867
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.003823065837020412,
+     "se": 0.11962113967898608
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.03793077543111467,
+     "se": 0.034440149144652966
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.4965970630472891,
+     "se": 0.49389122988492007
+    }
+   },
+   "replicate": 3,
+   "scenario": "misdeclared_law",
+   "seconds": 168.9284168750164,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.05622947212474826,
+   "iterations": 18,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.09427041872283581,
+     "se": 0.1379229071320895
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.004828376158834136,
+     "se": 0.11721138110903052
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.03001770521278946,
+     "se": 0.03224946815804275
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.13647567611018174,
+     "se": 0.7695796202974103
+    }
+   },
+   "replicate": 3,
+   "scenario": "misdeclared_law",
+   "seconds": 50.03601679101121,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": false,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.053261577637385926,
+   "iterations": 60,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": -0.0898436285233517,
+     "se": 0.13976916910906076
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.011278332046606554,
+     "se": 0.11406295131442347
+    },
+    "EMAX": {
+     "covered": false,
+     "error": 0.06514771106798811,
+     "se": 0.0279346744035526
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.2601574039756152,
+     "se": 0.7288667056288047
+    }
+   },
+   "replicate": 3,
+   "scenario": "misdeclared_law",
+   "seconds": 10.100358499970753,
+   "stop": "MaxIterations"
+  },
+  {
+   "converged": false,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.024462570605685865,
+     "se": 0.11160675414647603
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.05227889555529829,
+     "se": 0.10919015407767445
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.013997606579674617,
+     "se": 0.03190375727504156
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.14273316351347887,
+     "se": 0.14637638092722513
+    }
+   },
+   "replicate": 4,
+   "scenario": "misdeclared_law",
+   "seconds": 9.360501459043007
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.03060784053227211,
+   "iterations": 18,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.03427255058743617,
+     "se": 0.11188069453045857
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.044894273626088665,
+     "se": 0.1236262639609149
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.021568282537364425,
+     "se": 0.03578578750533737
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.4857470951120702,
+     "se": 0.480251365170173
+    }
+   },
+   "replicate": 4,
+   "scenario": "misdeclared_law",
+   "seconds": 170.6295449169702,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.02762219130829865,
+   "iterations": 12,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.03281806575175894,
+     "se": 0.11098165155931838
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.05550580233396252,
+     "se": 0.12726999968719238
+    },
+    "EMAX": {
+     "covered": true,
+     "error": -0.021094710429924834,
+     "se": 0.0363056205001715
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.7614154205059889,
+     "se": 0.8172916403777589
+    }
+   },
+   "replicate": 4,
+   "scenario": "misdeclared_law",
+   "seconds": 47.987736625014804,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.024197146823823342,
+   "iterations": 18,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.02920957035755878,
+     "se": 0.11838672348124557
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.08792256362224604,
+     "se": 0.10416287992010623
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.007936833771562402,
+     "se": 0.02719204554951086
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.7497039846470851,
+     "se": 0.8034753100580877
+    }
+   },
+   "replicate": 4,
+   "scenario": "misdeclared_law",
+   "seconds": 3.348560707992874,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "data": "individual",
+   "failure": null,
+   "method": "mantra_fit",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.04733545752639591,
+     "se": 0.11313998336179808
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.01919790193215805,
+     "se": 0.12171470212632014
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.005888856602953513,
+     "se": 0.034705009418583704
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": -0.13618454441361194,
+     "se": 0.14360503043827816
+    }
+   },
+   "replicate": 5,
+   "scenario": "misdeclared_law",
+   "seconds": 4.896489250008017
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "mixed",
+   "failure": null,
+   "gradient_consistency": 0.024199323817700732,
+   "iterations": 12,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.03653637767495699,
+     "se": 0.11259373186218996
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.01365291065366625,
+     "se": 0.14365626735484022
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.019397845670023894,
+     "se": 0.039704270864025455
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.4787100459901039,
+     "se": 0.49543751466244157
+    }
+   },
+   "replicate": 5,
+   "scenario": "misdeclared_law",
+   "seconds": 140.75172604201362,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.027059978771265644,
+   "iterations": 12,
+   "method": "gauss_hermite",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.03199742180233178,
+     "se": 0.11279258525466633
+    },
+    "ED50": {
+     "covered": true,
+     "error": -0.014170630100722725,
+     "se": 0.1519261691950954
+    },
+    "EMAX": {
+     "covered": true,
+     "error": 0.025524732173371145,
+     "se": 0.044303771428333104
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.7274350183188234,
+     "se": 0.8141158705267659
+    }
+   },
+   "replicate": 5,
+   "scenario": "misdeclared_law",
+   "seconds": 41.32062020798912,
+   "stop": "NewtonDecrement"
+  },
+  {
+   "converged": true,
+   "covariance": true,
+   "data": "aggregate",
+   "failure": null,
+   "gradient_consistency": 0.05181999369764867,
+   "iterations": 18,
+   "method": "plug_in",
+   "parameters": {
+    "E0": {
+     "covered": true,
+     "error": 0.033737078283115896,
+     "se": 0.11293311263724698
+    },
+    "ED50": {
+     "covered": true,
+     "error": 0.004250223858230928,
+     "se": 0.11175421954858594
+    },
+    "EMAX": {
+     "covered": false,
+     "error": 0.06275408324957388,
+     "se": 0.03193136888309744
+    },
+    "THETA_WT": {
+     "covered": true,
+     "error": 0.3191617335740742,
+     "se": 0.6601810021235869
+    }
+   },
+   "replicate": 5,
+   "scenario": "misdeclared_law",
+   "seconds": 4.433061290998012,
+   "stop": "NewtonDecrement"
+  }
+ ],
+ "estimation_summary": [
+  {
+   "data": "aggregate",
+   "failed": 0,
+   "median_seconds": 63.8693737500289,
+   "method": "gauss_hermite",
+   "not_converged": 0,
+   "parameters": {
+    "E0": {
+     "bias": 0.034688370622261676,
+     "bias_standard_error": 0.038054170407107776,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.09189060062538155
+    },
+    "ED50": {
+     "bias": 0.019027089789095248,
+     "bias_standard_error": 0.04674366492056437,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.10623973454820136
+    },
+    "EMAX": {
+     "bias": 0.012264568750025795,
+     "bias_standard_error": 0.008161568189898572,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.021988079116101306
+    },
+    "THETA_WT": {
+     "bias": 0.4746454409492061,
+     "bias_standard_error": 0.3382152138236788,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.8928807025145352
+    }
+   },
+   "runs": 6,
+   "scenario": "base"
+  },
+  {
+   "data": "aggregate",
+   "failed": 0,
+   "median_seconds": 5.054151395976078,
+   "method": "plug_in",
+   "not_converged": 1,
+   "parameters": {
+    "E0": {
+     "bias": 0.03703998190738108,
+     "bias_standard_error": 0.03968909252638965,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.09616694124043206
+    },
+    "ED50": {
+     "bias": -0.0016791440245936446,
+     "bias_standard_error": 0.041795892459704415,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.09347353987718239
+    },
+    "EMAX": {
+     "bias": 0.0457878251632855,
+     "bias_standard_error": 0.008804225521409206,
+     "coverage": 0.6666666666666666,
+     "intervals": 6,
+     "rmse": 0.04984071496620777
+    },
+    "THETA_WT": {
+     "bias": 0.32070551452136103,
+     "bias_standard_error": 0.33390856507785915,
+     "coverage": 0.6666666666666666,
+     "intervals": 6,
+     "rmse": 0.8126048708974032
+    }
+   },
+   "runs": 6,
+   "scenario": "base"
+  },
+  {
+   "data": "individual",
+   "failed": 0,
+   "median_seconds": 10.692343958013225,
+   "method": "mantra_fit",
+   "not_converged": 6,
+   "parameters": {
+    "E0": {
+     "bias": 0.03991921132131481,
+     "bias_standard_error": 0.0382268218807141,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.09433977415711255
+    },
+    "ED50": {
+     "bias": 0.00027558281833486853,
+     "bias_standard_error": 0.04262636760643911,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.09531585399337389
+    },
+    "EMAX": {
+     "bias": 0.001920485006302281,
+     "bias_standard_error": 0.0060704800246576965,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.013709190395799176
+    },
+    "THETA_WT": {
+     "bias": 0.13507507297369556,
+     "bias_standard_error": 0.08185933170157794,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.22748632106567196
+    }
+   },
+   "runs": 6,
+   "scenario": "base"
+  },
+  {
+   "data": "mixed",
+   "failed": 0,
+   "median_seconds": 248.62353170849383,
+   "method": "gauss_hermite",
+   "not_converged": 1,
+   "parameters": {
+    "E0": {
+     "bias": 0.03636381603563817,
+     "bias_standard_error": 0.03909818587236995,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.09468721037830652
+    },
+    "ED50": {
+     "bias": 0.012546603629001693,
+     "bias_standard_error": 0.04521010840562069,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.10186847781754249
+    },
+    "EMAX": {
+     "bias": 0.00850778422082965,
+     "bias_standard_error": 0.006503211897609708,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.016847587877030355
+    },
+    "THETA_WT": {
+     "bias": 0.3864505397884706,
+     "bias_standard_error": 0.2593134348681928,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.6968222924236154
+    }
+   },
+   "runs": 6,
+   "scenario": "base"
+  },
+  {
+   "data": "aggregate",
+   "failed": 0,
+   "median_seconds": 60.35669858352048,
+   "method": "gauss_hermite",
+   "not_converged": 0,
+   "parameters": {
+    "E0": {
+     "bias": 0.029197149254366634,
+     "bias_standard_error": 0.0258373643601786,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.06473268502066709
+    },
+    "ED50": {
+     "bias": -0.05256730255455736,
+     "bias_standard_error": 0.05797231180024251,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.13988304391592662
+    },
+    "EMAX": {
+     "bias": -0.010812823172603828,
+     "bias_standard_error": 0.02258477367879,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.05164568864457928
+    },
+    "THETA_WT": {
+     "bias": -0.3841166351789866,
+     "bias_standard_error": 0.6427221301965338,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 1.4876169778014356
+    }
+   },
+   "runs": 6,
+   "scenario": "high_variability"
+  },
+  {
+   "data": "aggregate",
+   "failed": 0,
+   "median_seconds": 7.058501104504103,
+   "method": "plug_in",
+   "not_converged": 3,
+   "parameters": {
+    "E0": {
+     "bias": 0.054402928014183116,
+     "bias_standard_error": 0.025918130065404055,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.07948852688880577
+    },
+    "ED50": {
+     "bias": -0.10916352759425833,
+     "bias_standard_error": 0.09587295089997251,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.24057179661831746
+    },
+    "EMAX": {
+     "bias": 0.09101194866910138,
+     "bias_standard_error": 0.023613502844840772,
+     "coverage": 0.5,
+     "intervals": 6,
+     "rmse": 0.10521959125354774
+    },
+    "THETA_WT": {
+     "bias": -0.6242114988660732,
+     "bias_standard_error": 0.7966451479891022,
+     "coverage": 0.6666666666666666,
+     "intervals": 6,
+     "rmse": 1.8875532984235233
+    }
+   },
+   "runs": 6,
+   "scenario": "high_variability"
+  },
+  {
+   "data": "individual",
+   "failed": 0,
+   "median_seconds": 9.713933645980433,
+   "method": "mantra_fit",
+   "not_converged": 6,
+   "parameters": {
+    "E0": {
+     "bias": 0.027191856311693186,
+     "bias_standard_error": 0.025351744351065665,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.06287250398930137
+    },
+    "ED50": {
+     "bias": -0.2942135354905793,
+     "bias_standard_error": 0.10828887792740595,
+     "coverage": 0.5,
+     "intervals": 6,
+     "rmse": 0.3810433175896797
+    },
+    "EMAX": {
+     "bias": -0.057860143709881524,
+     "bias_standard_error": 0.02555334529312147,
+     "coverage": 0.6666666666666666,
+     "intervals": 6,
+     "rmse": 0.08131828520373267
+    },
+    "THETA_WT": {
+     "bias": 0.01797039625187592,
+     "bias_standard_error": 0.10168345244880056,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.22808015619730454
+    }
+   },
+   "runs": 6,
+   "scenario": "high_variability"
+  },
+  {
+   "data": "mixed",
+   "failed": 0,
+   "median_seconds": 531.9768112914753,
+   "method": "gauss_hermite",
+   "not_converged": 2,
+   "parameters": {
+    "E0": {
+     "bias": 0.02345812789372559,
+     "bias_standard_error": 0.0247341445083826,
+     "coverage": 0.8,
+     "intervals": 5,
+     "rmse": 0.06007639542354511
+    },
+    "ED50": {
+     "bias": -0.09842480750989717,
+     "bias_standard_error": 0.0609444028856859,
+     "coverage": 1.0,
+     "intervals": 5,
+     "rmse": 0.16810277793309752
+    },
+    "EMAX": {
+     "bias": -0.01949390565323846,
+     "bias_standard_error": 0.020901410783466558,
+     "coverage": 1.0,
+     "intervals": 5,
+     "rmse": 0.050639482830232604
+    },
+    "THETA_WT": {
+     "bias": 0.15599240965379735,
+     "bias_standard_error": 0.3771526736512766,
+     "coverage": 1.0,
+     "intervals": 5,
+     "rmse": 0.857644639743717
+    }
+   },
+   "runs": 6,
+   "scenario": "high_variability"
+  },
+  {
+   "data": "aggregate",
+   "failed": 0,
+   "median_seconds": 49.50125718701747,
+   "method": "gauss_hermite",
+   "not_converged": 1,
+   "parameters": {
+    "E0": {
+     "bias": 0.00699233483961829,
+     "bias_standard_error": 0.03289648289506761,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.07389036257074882
+    },
+    "ED50": {
+     "bias": 0.028121611052232803,
+     "bias_standard_error": 0.05448413293503871,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.12503371032080873
+    },
+    "EMAX": {
+     "bias": 0.013310842739332992,
+     "bias_standard_error": 0.010987494093371958,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.02794286432509509
+    },
+    "THETA_WT": {
+     "bias": 0.3751261785767739,
+     "bias_standard_error": 0.30028111651989325,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.7691315846757186
+    }
+   },
+   "runs": 6,
+   "scenario": "misdeclared_law"
+  },
+  {
+   "data": "aggregate",
+   "failed": 0,
+   "median_seconds": 4.30795808302355,
+   "method": "plug_in",
+   "not_converged": 1,
+   "parameters": {
+    "E0": {
+     "bias": 0.0056739311175772284,
+     "bias_standard_error": 0.032546076243154344,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.07299608817226502
+    },
+    "ED50": {
+     "bias": -0.024293679730896207,
+     "bias_standard_error": 0.03482328516076022,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.08156892068554954
+    },
+    "EMAX": {
+     "bias": 0.032930237756503576,
+     "bias_standard_error": 0.011260957302496955,
+     "coverage": 0.6666666666666666,
+     "intervals": 6,
+     "rmse": 0.04145414762774831
+    },
+    "THETA_WT": {
+     "bias": 0.33524361736284125,
+     "bias_standard_error": 0.3017433229844684,
+     "coverage": 0.6666666666666666,
+     "intervals": 6,
+     "rmse": 0.7534145258827102
+    }
+   },
+   "runs": 6,
+   "scenario": "misdeclared_law"
+  },
+  {
+   "data": "individual",
+   "failed": 0,
+   "median_seconds": 9.371881312545156,
+   "method": "mantra_fit",
+   "not_converged": 5,
+   "parameters": {
+    "E0": {
+     "bias": 0.011624271167811841,
+     "bias_standard_error": 0.035894166935330526,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.08109919716057427
+    },
+    "ED50": {
+     "bias": 0.009578525607530468,
+     "bias_standard_error": 0.04880951038783797,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.10956089482254346
+    },
+    "EMAX": {
+     "bias": 0.0027784967588815406,
+     "bias_standard_error": 0.00847058986841062,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.019143523913669042
+    },
+    "THETA_WT": {
+     "bias": 0.01618854384613459,
+     "bias_standard_error": 0.06256165519214667,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.14082568108751856
+    }
+   },
+   "runs": 6,
+   "scenario": "misdeclared_law"
+  },
+  {
+   "data": "mixed",
+   "failed": 0,
+   "median_seconds": 169.81612352098455,
+   "method": "gauss_hermite",
+   "not_converged": 0,
+   "parameters": {
+    "E0": {
+     "bias": 0.00854811621853154,
+     "bias_standard_error": 0.03306090346962303,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.07441899611002678
+    },
+    "ED50": {
+     "bias": 0.02080274617722518,
+     "bias_standard_error": 0.05015594949554061,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.11406511560293162
+    },
+    "EMAX": {
+     "bias": 0.010514757841533365,
+     "bias_standard_error": 0.010746283297773569,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.02622924238414299
+    },
+    "THETA_WT": {
+     "bias": 0.3506661849773769,
+     "bias_standard_error": 0.20906796375308917,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.5843918553726625
+    }
+   },
+   "runs": 6,
+   "scenario": "misdeclared_law"
+  },
+  {
+   "data": "aggregate",
+   "failed": 0,
+   "median_seconds": 58.32279872900108,
+   "method": "gauss_hermite",
+   "not_converged": 1,
+   "parameters": {
+    "E0": {
+     "bias": 0.031719527975757465,
+     "bias_standard_error": 0.041815118310978935,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.09873524726160708
+    },
+    "ED50": {
+     "bias": 0.04569408285436453,
+     "bias_standard_error": 0.09295880235033543,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.21282538354234246
+    },
+    "EMAX": {
+     "bias": -0.036144804695684186,
+     "bias_standard_error": 0.03541530188987588,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.08704978429751783
+    },
+    "THETA_WT": {
+     "bias": 0.3514874057462614,
+     "bias_standard_error": 0.39203756414365054,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.9444631569821406
+    }
+   },
+   "runs": 6,
+   "scenario": "small_arms"
+  },
+  {
+   "data": "aggregate",
+   "failed": 0,
+   "median_seconds": 5.560187791008502,
+   "method": "plug_in",
+   "not_converged": 2,
+   "parameters": {
+    "E0": {
+     "bias": 0.028443660224789946,
+     "bias_standard_error": 0.04211830364953872,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.09838088899047939
+    },
+    "ED50": {
+     "bias": -0.011131567476477292,
+     "bias_standard_error": 0.0993397888856194,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.22240926256269208
+    },
+    "EMAX": {
+     "bias": -0.017437632166182437,
+     "bias_standard_error": 0.030072986980338383,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.06946937271316828
+    },
+    "THETA_WT": {
+     "bias": 0.5245476883308106,
+     "bias_standard_error": 0.5835272623038682,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 1.4062967704550964
+    }
+   },
+   "runs": 6,
+   "scenario": "small_arms"
+  },
+  {
+   "data": "individual",
+   "failed": 0,
+   "median_seconds": 1.3053327500238083,
+   "method": "mantra_fit",
+   "not_converged": 4,
+   "parameters": {
+    "E0": {
+     "bias": 0.02791970127775495,
+     "bias_standard_error": 0.04104289497424024,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.09592760738583885
+    },
+    "ED50": {
+     "bias": 0.03604190180037226,
+     "bias_standard_error": 0.09253345096539396,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.21002670407167875
+    },
+    "EMAX": {
+     "bias": -0.034688145883777624,
+     "bias_standard_error": 0.03520816736241819,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.08603105665952548
+    },
+    "THETA_WT": {
+     "bias": -0.00034776149216253494,
+     "bias_standard_error": 0.23666092848702072,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.5291900379823387
+    }
+   },
+   "runs": 6,
+   "scenario": "small_arms"
+  },
+  {
+   "data": "mixed",
+   "failed": 0,
+   "median_seconds": 92.43988437499502,
+   "method": "gauss_hermite",
+   "not_converged": 0,
+   "parameters": {
+    "E0": {
+     "bias": 0.030240479385001368,
+     "bias_standard_error": 0.04225660678449224,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.09920983155983416
+    },
+    "ED50": {
+     "bias": 0.057302647304522614,
+     "bias_standard_error": 0.09632893476369558,
+     "coverage": 1.0,
+     "intervals": 6,
+     "rmse": 0.22288990948817783
+    },
+    "EMAX": {
+     "bias": -0.027854689880882393,
+     "bias_standard_error": 0.03737785723128754,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 0.08809883543142158
+    },
+    "THETA_WT": {
+     "bias": 0.7217806690964063,
+     "bias_standard_error": 0.3496714955828446,
+     "coverage": 0.8333333333333334,
+     "intervals": 6,
+     "rmse": 1.0641043691278467
+    }
+   },
+   "runs": 6,
+   "scenario": "small_arms"
+  }
+ ],
+ "gates": {
+  "accuracy": {
+   "coarse_max_mean_error": 0.0001,
+   "coarse_method": "gauss_hermite_5",
+   "max_mean_error": 1e-06,
+   "max_variance_error": 1e-05,
+   "method": "gauss_hermite_9",
+   "randomized_max_error_over_audited": 5.0,
+   "randomized_method": "rqmc_4096"
+  },
+  "estimation": {
+   "benefit": {
+    "max_rmse_over_plug_in": 0.9,
+    "parameters": [
+     "EMAX",
+     "ED50"
+    ],
+    "scenario": "high_variability"
+   },
+   "coverage_range": [
+    0.85,
+    1.0
+   ],
+   "data": [
+    "mixed",
+    "aggregate"
+   ],
+   "max_abs_bias": 0.05,
+   "max_failed_or_unconverged_share": 0.1,
+   "max_rmse_over_plug_in": 1.1,
+   "method": "gauss_hermite",
+   "minimum_intervals": 20,
+   "or_within_bias_standard_errors": 2.0
+  },
+  "hierarchy": {
+   "max_error": 1e-05,
+   "rule": [
+    "centred",
+    9
+   ]
+  },
+  "threads": {
+   "identical": true
+  },
+  "window": {
+   "max_mean_error": 1e-06,
+   "max_variance_error": 1e-05
+  }
+ },
+ "head": "03899250e67fae9005e3759da99f7bfbb73ef5d4",
+ "hierarchy": [
+  {
+   "error": 0.0018182101039334597,
+   "failure": null,
+   "order": 3,
+   "reference": 6.246757654192764,
+   "rule": "centred",
+   "seconds": 0.24042820901377127,
+   "value": 6.248575864296697
+  },
+  {
+   "error": 1.9632382533885107e-05,
+   "failure": null,
+   "order": 5,
+   "reference": 6.246757654192764,
+   "rule": "centred",
+   "seconds": 0.3553672920097597,
+   "value": 6.2467772865752975
+  },
+  {
+   "error": 2.7180434791773678e-08,
+   "failure": null,
+   "order": 9,
+   "reference": 6.246757654192764,
+   "rule": "centred",
+   "seconds": 0.6763045830302872,
+   "value": 6.246757681373198
+  },
+  {
+   "error": 0.01391527688380112,
+   "failure": null,
+   "order": 5,
+   "reference": 6.246757654192764,
+   "rule": "prior_centred",
+   "seconds": 0.08939237496815622,
+   "value": 6.260672931076565
+  },
+  {
+   "error": 0.0007028196061416025,
+   "failure": null,
+   "order": 9,
+   "reference": 6.246757654192764,
+   "rule": "prior_centred",
+   "seconds": 0.2427304590237327,
+   "value": 6.246054834586622
+  },
+  {
+   "error": 4.2177174730539946e-07,
+   "failure": null,
+   "order": 21,
+   "reference": 6.246757654192764,
+   "rule": "prior_centred",
+   "seconds": 1.1517436670255847,
+   "value": 6.246757232421016
+  }
+ ],
+ "objective": "AggregateMomentGaussianNestedQuadrature",
+ "parts_rerun": [
+  "accuracy"
+ ],
+ "protocol_digest": null,
+ "schema_version": "mantra.validation.aggregate-integration/v1alpha1",
+ "seed": 20707,
+ "threads": {
+  "identical": true,
+  "threads": [
+   1,
+   2,
+   8
+  ]
+ },
+ "tier": "pilot",
+ "window": {
+  "failure": null,
+  "fixed_visit_as_window_mean_error": 0.051429769774428355,
+  "fixed_visit_as_window_variance_error": 0.4469462058007259,
+  "fixed_visit_mean": 2.594904712544831,
+  "fixed_visit_mean_error": 1.0503857052127305e-10,
+  "fixed_visit_variance": 0.2133927040677368,
+  "mean": 2.4679772126702306,
+  "mean_error": 7.104233379446734e-12,
+  "nominal": 4.0,
+  "reference_mean": 2.4679772126877637,
+  "reference_variance": 0.3858443903756097,
+  "times": [
+   3.0,
+   4.0,
+   5.0,
+   6.0
+  ],
+  "unspecified_overlap_refusal": "Error: validation error: arm 'A': it has several records and declares no `repeated`; whether they summarize the same individuals decides their covariance and is never assumed",
+  "variance": 0.38584439051020936,
+  "variance_error": 3.4884442564071205e-10,
+  "weights": [
+   0.2,
+   0.4,
+   0.3,
+   0.1
+  ]
+ },
+ "working_tree_dirty": true
+}
