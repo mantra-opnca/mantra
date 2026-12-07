@@ -578,9 +578,11 @@ separate aggregate model.
   difference, never qualified. `fit.held` holds coordinates by name.
 - Results are bitwise thread-invariant; a failed study stays in the denominator.
   `validation/aggregate_integration/` holds the preregistered protocol and the evidence.
-- **Stale gates (2026-12-07):** `just coverage` and `just check-heavy` have not passed since this
-  landed (each stopped at a failure since fixed, neither rerun), so `mantra-aggregation`'s coverage
-  floor is a provisional 90%, unmeasured. Rerun both with the next work that needs them, set the
+- **Stale gate (2026-12-07):** `just coverage` has not passed since this landed (it stopped at a
+  failure since fixed and was not rerun), so `mantra-aggregation`'s coverage floor is a provisional
+  90%, unmeasured; the crates issue #380 touched (`mantra-plot`, `mantra-cli`, `mantra-project`,
+  `mantra-frem`, `mantra-predictive-check`) are unmeasured since too. `just check-heavy` passed
+  again on 2026-12-07 with #380's work. Rerun coverage with the next work that needs it, set the
   floor with `coverage_ratchet.py --update`, and delete this bullet.
 
 **Sparse-library proposals for empirical effect functions** (issue #227, research,
@@ -1139,7 +1141,9 @@ crates/
                        baseline covariates to a FREM package through the authoring vocabulary, with a
                        record of what the data held), `report` (conditional coefficients, remaining
                        variability and contrasts per covariate subset, delta-method and draw
-                       uncertainty); `mantra frem construct|report|simulate`
+                       uncertainty; #380: `--bundle`, and opt-in `retain_draws`, each quantity at every
+                       draw as `mantra.frem-contrast-draws/v1alpha1` NDJSON named by digest with failed
+                       draws kept as lines, and `joint_covariance`); `mantra frem construct|report|simulate`
   mantra-fit           Euclidean, Fisher, natural-gradient and Riemannian optimizers;
                        uncertainty simulation. One catalog, run context, line search,
                        trust-region controller, coordinate layout and uncertainty pipeline
@@ -1197,9 +1201,14 @@ crates/
                        refs/comparisons/decisions/leases as roots, a `collected` payload state, `gc.lock`;
                        and (#87) theme records, plotsets and figures (`figures.rs`: `thm:`/`pls:`/`fig:`, a
                        figure's id covering all but its exports, lifecycle forward only by supersession,
-                       plotsets and figures as gc roots); the rendering, verification and resolution are
+                       plotsets and figures as gc roots; #380: a plot's named `checks` read as
+                       `{"summary_of": NAME}`, and `omitted` plots with their reasons, both skipped when empty
+                       so recorded ids do not move); the rendering, verification and resolution are
                        `mantra-cli`'s `figure_cli.rs` (`mantra project render-plotset`, `verify-figure`, ...,
-                       docs/plotting.md section 6; `validation/plotsets`)
+                       docs/plotting.md section 6; `validation/plotsets`); `starter-plotset --kind
+                       fit-diagnostics|covariate-frem|covariate-search` (#380) writes a plotset from the
+                       project's runs and lists what the inputs cannot supply in `omitted`, never silently
+                       (`validation/covariate_plotset`, `tests/covariate_plotset_cli.rs`)
   mantra-plot-spec     `mantra.plot-spec/v1alpha2` (#87, docs/plotting.md): tables with record identity, layers
                        (geometry, mapping, role, recorded stat, interval definition with its qualification),
                        scales, facets, notes, provenance, versioned extensions refused by name; v1alpha1 a
@@ -1220,7 +1229,16 @@ crates/
                        steps and eigenaxes; `mantra plot vectors`, `validation/vectors`); surfaces (#361, `surface.rs`:
                        `SurfaceGridSource` with typed sample states, a hole never filled; `surface_sources.rs`:
                        an exploration's tensor grid, a decision report's declared grid; `mantra plot surface`,
-                       `validation/surfaces`)
+                       `validation/surfaces`); covariate analyses (#380, docs/plotting.md "Covariate
+                       analyses"): `covariate_effects.rs` (FREM, PostRe full-model and selection contrasts as
+                       one row type; series by method and estimand, a shared row only where covariate, value,
+                       reference and scale agree; forest, ridgeline of retained draws, both combined, profile;
+                       an interval never implies a distribution), `covariate_search.rs` (path and candidates
+                       of a search, stepwise search or screen in fixed status order; LASSO and projection
+                       paths), `covariate_correlation.rs` (observed covariates, a FREM joint block),
+                       `vpc::vpc_pair_figure` (two summaries of one check as a stratum by model grid, refused
+                       unless request, events, endpoint and strata agree); `mantra plot covariate-effects|
+                       frem-variability|covariate-search|covariate-correlation`, `plot vpc --against`
   mantra-predictive-check  predictive checks (#87, docs/vpc.md): `mantra vpc` reads a fit, the observed events and
                        a simulation of the fitted model (`simulate --fit`, model hash checked, grid records left
                        out) and summarizes each replicate first, then across replicates: binned (edges, equal count,
@@ -1228,7 +1246,8 @@ crates/
                        with quantreg's penalty), prediction and reference correction, censoring alike on both sides,
                        every denominator kept, an optional declared record selection (`selection.rs`: time window,
                        dose number, baseline covariates; read from the design only, left-out records counted by
-                       reason; never on observed values); a discrete endpoint by category proportions (`categorical.rs`; binned, or binless by
+                       reason; never on observed values), strata in the request's order (breaks, declared
+                       `levels`, then as met) with an opt-in `missing: stratum` last (#380; default refuse); a discrete endpoint by category proportions (`categorical.rs`; binned, or binless by
                        kernel proportions or a symmetric penalized multinomial logit, `multinomial_spline.rs`), an
                        event time by Kaplan-Meier curves (`survival.rs`), state endpoints refused by name; derived metrics
                        (`derived.rs`: series and metrics in the derived-metric vocabulary, computed per subject on observed
