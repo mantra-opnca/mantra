@@ -1,0 +1,611 @@
+---
+title: "MANTRA in practice"
+subtitle: "A typical analysis from CSV to VPC,<br>then a harder one: from covariates to a dose for each weight band"
+format:
+  revealjs:
+    theme: [default, theme.scss]
+    width: 1600
+    height: 900
+    margin: 0.06
+    slide-number: c/t
+    hash: true
+    transition: none
+    embed-resources: true
+    code-overflow: wrap
+    highlight-style: github
+    code-line-numbers: false
+    menu: true
+    toc: false
+    include-in-header:
+      text: |
+        <meta name="claude:search" content="A walkthrough deck showing MANTRA, a Rust population PK/NLME runtime, at work. Part 1 takes a 45-subject oral study from a NONMEM-style CSV through data binding, model authoring, a LaplaceContinuous fit, diagnostics, parameter uncertainty and a prediction-corrected VPC. Part 2 takes an 80-subject study with weight and sex through a score screen, a COSSAC search, PostRe and FREM, a refit, a recorded project comparison and decision, and a weight-banded dose choice under parameter uncertainty. Every number and figure comes from a script in the talk folder.">
+execute:
+  echo: false
+---
+
+## What this talk shows {.smaller}
+
+::: {.columns}
+::: {.column width="48%"}
+::: {.box}
+**Part 1. A typical analysis**
+
+One oral study, from the CSV a pharmacometrician already has to a prediction-corrected VPC:
+
+bind the data → write the model → check it → fit → uncertainty → diagnostics → VPC
+:::
+:::
+::: {.column width="4%"}
+:::
+::: {.column width="48%"}
+::: {.box}
+**Part 2. A harder problem**
+
+"Which covariates, and so which dose for whom?", kept in one project:
+
+screen → search → three estimates of the same effects → refit → compare and decide → a dose per weight band, with and without parameter uncertainty
+:::
+:::
+:::
+
+Part 2 assumes Part 1 and does not repeat it. Every command shown is the one that ran.
+
+::: {.note}
+Every number, table and figure on these slides was written by `run.sh` in the talk's folder (under ten minutes on a laptop),
+with the `mantra` binary of this repository. Nothing on a slide is typed by hand from a result.
+For the concepts behind each step, see the overview deck (`talks/mantra-overview`).
+:::
+
+# Part 1. A typical analysis {.section-title}
+
+## The study {.smaller}
+
+::: {.columns}
+::: {.column width="55%"}
+- 45 subjects, one oral dose: 50, 100 or 200 mg
+- 11 samples from 0.25 to 24 h
+- body weight recorded (not used in Part 1's model)
+- LLOQ 0.05 mg/L: 22 samples below it, kept as censored records, not dropped
+
+The data arrive as a NONMEM-style CSV:
+
+```text
+ID,TIME,AMT,DV,EVID,MDV,BLQ,LLOQ,WT
+1,0.0,50.0,,1,1,0,,50.0
+1,0.25,,0.8911,0,0,0,,50.0
+1,0.5,,1.4911,0,0,0,,50.0
+...
+1,24.0,,,0,0,1,0.05,50.0
+```
+:::
+::: {.column width="45%"}
+**The steps, each one command**
+
+| step | command |
+|:---|:---|
+| data | `mantra bind-data` |
+| model | `mantra model …` |
+| check | `mantra model review`, `evaluate-population` |
+| fit | `mantra fit --bundle` |
+| look | `mantra plot …` |
+| check by simulation | `mantra simulate`, `mantra vpc` |
+:::
+:::
+
+## Data: a CSV and a binding profile {.smaller}
+
+::: {.columns}
+::: {.column width="52%"}
+The binding profile says what each column means, once, as a file:
+
+```text
+"columns": {"id": "ID", "time": "TIME", "evid": "EVID", "amt": "AMT",
+            "dv": "DV", "mdv": "MDV", "cens": "BLQ", "lloq": "LLOQ"},
+"event_codes": {"0": "observation", "1": "dose"},
+"default_route": "extravascular",
+"units": {"time": {"source_unit": "h", ...}, "amount": {...}, ...},
+"covariate_columns": [{"column": "WT",
+  "declaration": {"id": "WT", "value": {"type": "numeric", "unit": "kg"}, ...}}]
+```
+
+```sh
+mantra bind-data study.csv --binding study.binding.json \
+  --output study.events.json --report-output bind.report.json
+```
+:::
+::: {.column width="48%"}
+The report counts every record state separately:
+
+{{< include outputs/p1-bind.md >}}
+
+::: {.note}
+Censored, missing, excluded, dose and observed records are distinct states. Each source row's canonical records are kept
+in the report's lineage, and the profile and source are hashed into it.
+:::
+:::
+:::
+
+## The model, in six edits {.smaller}
+
+::: {.columns}
+::: {.column width="52%"}
+```sh
+mantra model new oral.model.json --id oral-1cmt
+mantra model add-structural oral.model.json CL 4.2 --unit L/h \
+  --domain positive --individual CL_i --mapping exponential \
+  --effect ETA_CL --block IIV --variance 0.05
+#   ... the same for V (19 L) and Ka (1.1 1/h)
+mantra model add-component oral.model.json one_compartment_linear PK \
+  --set administration=extravascular_first_order \
+  --set clearance=CL_i --set volume=V_i --set absorption_rate=Ka_i
+mantra model add-endpoint oral.model.json DV --component PK \
+  --prediction central_concentration --likelihood combined_normal \
+  --new-residual 'sigma_add=SIGMA_ADD=0.04:mg/L:nonnegative' \
+  --new-residual 'sigma_prop=SIGMA_PROP=0.05:1:nonnegative'
+```
+
+::: {.note}
+Each edit rewrites the JSON file, prints its diff and says whether the model compiles yet.
+How an effect enters (`--mapping`) and whether its spread is a variance or an SD are stated, never assumed.
+:::
+:::
+::: {.column width="48%"}
+`mantra model show oral.model.json`
+
+{{< include outputs/p1-model.md >}}
+:::
+:::
+
+## Before fitting: what does the model say? {.smaller}
+
+`mantra model review oral.model.json --events study.events.json --evaluate` restates the model in the terms the compiler reads it:
+
+{{< include outputs/p1-review.md >}}
+
+`mantra evaluate-population oral.model.json study.events.json` gives the objective at the start:
+the same `LaplaceContinuous` objective the fit will minimize, with each subject's term and its parts.
+
+::: {.note}
+The review is an audit aid, not a proof: it catches a variance written where an SD was meant, an unread covariate,
+a unit that does not match the data. It does not say the model is the right one.
+:::
+
+## The fit {.smaller}
+
+::: {.columns}
+::: {.column width="50%"}
+```sh
+mantra fit oral.model.json study.events.json --bundle fit/ \
+  --output-trace-request individual.trace.json \
+  --output-trace-request typical.trace.json
+```
+
+{{< include outputs/p1-fit.md >}}
+
+Defaults: the `LaplaceContinuous` objective (the Laplace approximation with exact
+derivatives, no finite differences) and the Riemannian trust-region optimizer. Each is named in the result.
+:::
+::: {.column width="50%"}
+The bundle is one directory with everything needed to read or rerun the fit, each file hashed in its manifest:
+
+{{< include outputs/p1-bundle.md >}}
+
+```sh
+mantra verify-bundle fit/
+```
+{{< include outputs/p1-verify.md >}}
+:::
+:::
+
+## Estimates and their uncertainty {.smaller}
+
+::: {.columns}
+::: {.column width="40%"}
+{{< include outputs/p1-estimates.md >}}
+
+::: {.note}
+Covariances of Omega are left out of the table, but they are in the plot. The standard errors are the inverse of the observed Laplace Hessian
+on each parameter's chart, mapped to the natural scale. The report checks the metric's spectrum before any ridge and says whether it is
+qualified.
+:::
+:::
+::: {.column width="60%"}
+`mantra plot forest fit/parameter-uncertainty.json`
+
+![](figures/p1-forest.png){height="560px"}
+:::
+:::
+
+## Individual fits {.smaller}
+
+`mantra plot observations study.events.json --diagnostics fit --curve-source trace --trace fit --subject 1 --subject 8 ...`
+
+![](figures/p1-obs.png){height="560px" fig-align="center"}
+
+::: {.figcap}
+The curves are the model evaluated on a 0.1 h grid at each subject's conditional mode (individual) and at η = 0 (typical),
+not lines joining the records. The points are IPRED and PRED at the records, from the diagnostics report.
+:::
+
+## Residuals {.smaller}
+
+::: {.columns}
+::: {.column width="33%"}
+![](figures/p1-cwres_time.png)
+:::
+::: {.column width="33%"}
+![](figures/p1-cwres_pred.png)
+:::
+::: {.column width="33%"}
+![](figures/p1-qq.png)
+:::
+:::
+
+```sh
+mantra plot residuals fit/diagnostics.json --kind cwres --against time        # or --against prediction
+mantra plot residual-qq fit/diagnostics.json
+```
+
+{{< include outputs/p1-shrinkage.md >}}
+
+::: {.note}
+The 22 censored records have no CWRES. They are counted in each figure's notes, not dropped silently.
+:::
+
+## A prediction-corrected VPC {.smaller}
+
+::: {.columns}
+::: {.column width="38%"}
+```sh
+mantra simulate oral.model.json study.events.json \
+  --fit fit/ --replicates 200 --seed 87 --bundle sim/
+mantra vpc oral.model.json study.events.json \
+  --fit fit/ --simulation sim/ \
+  --request vpc.request.json --output vpc.json
+mantra plot vpc vpc.json --points --unit mg/L \
+  --output vpc.plot.json
+mantra plot render vpc.plot.json --format png \
+  --output vpc.png
+```
+
+The request declares binning, quantiles, the correction and the simulated LLOQ.
+Censoring is applied the same way to observed and simulated records, and failed replicates stay in the denominator.
+:::
+::: {.column width="62%"}
+![](figures/p1-vpc.png){height="600px"}
+:::
+:::
+
+## The same analysis from R {.smaller}
+
+The R package has one function per CLI command, generated from the same parser and run in process.
+Each one returns the command's report, and a bundle it writes is the CLI's bundle.
+
+```r
+library(mantra)
+mantra_bind_data("study.csv", binding = "study.binding.json", output = "study.events.json")
+fit <- mantra_fit("oral.model.json", "study.events.json", bundle = "fit")
+fit$objective
+mantra_simulate("oral.model.json", "study.events.json", fit = "fit",
+                replicates = 200, seed = 87, bundle = "sim")
+mantra_vpc("oral.model.json", "study.events.json", simulation = "sim", fit = "fit",
+           request = "vpc.request.json", output = "vpc.json")
+```
+
+::: {.note}
+`validation/r_cli_parity` holds every R function's report and bundle to the binary's.
+:::
+
+## Part 1 in NONMEM terms {.smaller}
+
+| in a NONMEM workflow | here | the difference that matters |
+|:---|:---|:---|
+| `$INPUT`, `$DATA`, `IGNORE=` | a binding profile, `bind-data` | censored, missing, excluded and dose records stay distinct states, and the report counts them |
+| `$PK`, `$ERROR`, `$THETA`/`$OMEGA`/`$SIGMA` | one JSON model package, written by `mantra model` | typed and hashed, and it compiles or says exactly what is missing |
+| `$EST METHOD=COND INTER` | `fit` with `LaplaceContinuous` | the closest analogue, not the same algorithm; no compatibility is claimed |
+| `$COV` | `parameter-uncertainty.json`, written with every fit | says which matrix it inverted, on which chart, and whether that is qualified |
+| run directory, `.lst` | a bundle, `verify-bundle` | every file hashed, and the same bundle from the CLI or R |
+| PsN `vpc` | `simulate` → `vpc` → `plot vpc` | the request is a file, and failed replicates stay in the denominator |
+
+# Part 2. From covariates to a dose for each weight band {.section-title}
+
+## The question {.smaller}
+
+80 subjects, one oral dose of 100 mg, 7 samples each. Body weight (41–107 kg) and sex (28 of 80 male) are recorded.
+The data were simulated, so the truth is known:
+CL ∝ (WT/70)^0.75^ × 1.3 for men, V ∝ WT/70, no sex effect on V.
+
+**What do we do?**
+
+::: {.flow style="grid-template-columns: 1fr 0.15fr 1fr 0.15fr 1fr 0.15fr 1fr; font-size: 0.78em;"}
+::: {.col}
+::: {.card .model}
+**base fit**<br>no covariates
+:::
+::: {.card}
+**score screen**<br>at the base fit, no refits
+:::
+:::
+::: {.arrow}
+→
+:::
+::: {.col}
+::: {.card}
+**COSSAC search**<br>refits, forward and backward
+:::
+::: {.card}
+**PostRe**<br>one draw bank, no refits
+:::
+::: {.card}
+**FREM**<br>covariates modelled jointly
+:::
+:::
+::: {.arrow}
+→
+:::
+::: {.col}
+::: {.card .model}
+**refit** the chosen structure
+:::
+::: {.card}
+**compare and decide**<br>recorded in the project
+:::
+:::
+::: {.arrow}
+→
+:::
+::: {.col}
+::: {.card}
+**transfer** the estimates into the model
+:::
+::: {.card .model}
+**dose by weight band**<br>at the estimates and over parameter draws
+:::
+:::
+:::
+
+::: {.note}
+Every run is recorded in one project (`mantra project init`, `record-attempt`), so the dose table at the end can be traced to the data.
+:::
+
+## First look: a score screen at the base fit {.smaller}
+
+::: {.columns}
+::: {.column width="55%"}
+```sh
+mantra fit base.model.json population.events.json --bundle base/
+mantra screen-covariates base.model.json population.events.json \
+  --fit-result base/estimates.json \
+  --request screen-request.json --output screen.json
+```
+
+{{< include outputs/p2-screen.md >}}
+:::
+::: {.column width="45%"}
+Each candidate's score test is the efficient score at the base fit, against the Laplace expected information.
+That means one fit for the whole family, in under a second.
+
+It is a shortlist, not a selection. Each candidate is tested alone, against a base model that puts the whole weight
+effect into Ω. Here it passes `V~SEX`, which is not in the truth, and narrowly misses `CL~WT`, which is.
+:::
+:::
+
+## The search: COSSAC on refits {.smaller}
+
+```sh
+mantra search-covariates base.model.json population.events.json --fit-result base/estimates.json \
+  --request covariate-search-request.json --bundle search/
+```
+
+{{< include outputs/p2-search.md >}}
+
+::: {.columns}
+::: {.column width="45%"}
+{{< include outputs/p2-search-stop.md >}}
+:::
+::: {.column width="55%"}
+A test on samples of each subject's conditional distribution queues candidates. The best-ranked one is refitted,
+and its change in −2 log L decides.
+:::
+:::
+
+::: {.note}
+COSSAC as published (Ayral et al. 2021), on `LaplaceContinuous` fits. No agreement with Monolix is claimed, and the selected structure carries no post-selection p-value.
+:::
+
+## The same effects, estimated three ways {.smaller}
+
+```sh
+POSTRE="base.model.json population.events.json --fit-result base/estimates.json --request postre-request.json"
+mantra postre bank $POSTRE --output bank.json
+mantra postre full-model $POSTRE --bank bank.json --bundle full-model/
+mantra frem construct base.model.json population.events.json --request frem-construction-request.json \
+  --package frem.model.json      # then fit, uncertainty --draws 300, frem report
+```
+
+{{< include outputs/p2-effects.md >}}
+
+::: {.columns}
+::: {.column width="33%"}
+::: {.box}
+**COSSAC → refit**: four structures fitted in the search (base included), then the selected one refitted on its own.
+:::
+:::
+::: {.column width="33%"}
+::: {.box}
+**PostRe full model**: every candidate at once, from 500 importance draws at the base fit. No refits: the bank and the full model together take well under a second here.
+:::
+:::
+::: {.column width="33%"}
+::: {.box}
+**FREM**: weight and sex modelled as random variables jointly with η. The ratios are read from the fitted joint covariance.
+:::
+:::
+:::
+
+## Effect sizes with their intervals {.smaller}
+
+::: {.columns}
+::: {.column width="50%"}
+![](figures/p2-search-effects-forest.png){height="560px"}
+
+::: {.figcap}
+PostRe full model, 90% Wald intervals (a research estimate, marked unqualified in the notes)
+:::
+:::
+::: {.column width="50%"}
+![](figures/p2-frem-effects-forest.png){height="560px"}
+
+::: {.figcap}
+FREM contrasts with 5th–95th percentiles over 300 parameter draws
+:::
+:::
+:::
+
+::: {.note}
+Both figures were written by `mantra project starter-plotset --kind covariate-search|covariate-frem` from the runs recorded in the project.
+Anything the inputs cannot support is listed as omitted, not drawn. "DRAFT" is the figure's lifecycle state in the project.
+:::
+
+## Refit the chosen structure, and check it {.smaller}
+
+::: {.columns}
+::: {.column width="45%"}
+```sh
+cp base.model.json final.model.json
+mantra model add-covariate-term final.model.json CL_i WT \
+  --term linear --entry multiplicative --chart log \
+  --reference 70 --coefficient THETA_CL_WT=0:1
+mantra model add-covariate-term final.model.json V_i WT ...
+mantra model add-covariate-term final.model.json CL_i SEX \
+  --term treatment_contrasts --entry multiplicative \
+  --levels F,M --reference-level F \
+  --coefficient THETA_CL_SEX_M=0:1
+mantra fit final.model.json population.events.json \
+  --bundle final/
+```
+
+```text
+CL_i = CL * exp(ETA_CL) * exp(THETA_CL_WT * (log(WT) - log(70)))
+            * exp(THETA_CL_SEX_M * categorical_covariate_equals(SEX, M))
+```
+:::
+::: {.column width="55%"}
+![](figures/p2-search-vpc-matched.png){height="660px"}
+
+::: {.figcap}
+VPC by weight band, base (left) and refit (right): the same request, events and strata, 200 replicates each
+:::
+:::
+:::
+
+## Compare and decide, on the record {.smaller}
+
+```sh
+mantra project compare --project covariates base final --name base-vs-final
+mantra project decide --project covariates --comparison cmp:… --select final \
+  --criterion "..." --rationale "COSSAC selected CL~WT, V~WT and CL~SEX; PostRe and FREM agree ..."
+```
+
+{{< include outputs/p2-compare.md >}}
+
+::: {.note}
+A comparison first checks that the two fits can be ranked at all: the same data cut, the same records in each state,
+the same objective and likelihood treatment, the same numerical mode. If one check fails, the ranking says so rather than
+ranking anyway. The decision freezes its universe and rationale, and nothing is removed from the project.
+:::
+
+## Carry the estimates into the model {.smaller}
+
+```sh
+mantra project transfer --project covariates --from-attempt final --to rev:… --name final-estimates
+mantra project extract  --project covariates rev:… --model-file fitted.model.json
+mantra project lineage  --project covariates rev:…
+```
+
+{{< include outputs/p2-lineage.md >}}
+
+The transfer is a new model revision `initialized_from` the final fit. The record shows every value taken, what had no place,
+and the source's convergence and audit. The dose decision that follows runs on this package, so the dose table traces back to the fit.
+
+## Who gets which dose? {.smaller}
+
+::: {.columns}
+::: {.column width="50%"}
+A decision request, separate from the model:
+
+```text
+"decisions": [{"id": "dose", "kind": "event_amount",
+  "selector": {"kind": "all_doses"},
+  "domain": {"kind": "discrete",
+             "values": [80, 100, 120, 140, 160, 180]},
+  "unit": "mg",
+  "bands": {"covariate": "WT",
+            "cutpoints": [55, 70, 85]}}],
+"criteria": [{"id": "auc_on_target", "role": "objective",
+  "statistic": {"kind": "target_loss",
+    "metric": {"target": {"endpoint": "DV"},
+      "trajectory": {"kind": "continuous_prediction",
+                     "window": {"start": 0, "end": 24}},
+      "metric": {"kind": "integral"}},
+    "error": "log_ratio", "target": 25.0,
+    "reduction": "rmse"}}],
+"population": {"kind": "population", "draws": 1}
+```
+:::
+::: {.column width="50%"}
+- 120 virtual adults, 45–110 kg, half of them men, each with their own η draw
+- one dose per weight band, chosen from the grid
+- the loss is the RMSE of log(AUC~0–24~ / 25 mg·h/L) over the band's subjects
+
+```sh
+mantra design fitted.model.json virtual-population.events.json \
+  dosing.request.json --output dosing.json
+```
+
+Then the same request again with `"parameter_treatment": "expected_over_parameter_draws"`:
+
+```sh
+mantra uncertainty final.model.json population.events.json \
+  --fit-result final/estimates.json --draws 50 --output unc.json
+mantra design final.model.json \
+  virtual-population.events.json dosing-uncertain.request.json \
+  --parameter-uncertainty-report unc.json
+```
+:::
+:::
+
+## The dose table {.smaller}
+
+{{< include outputs/p2-dosing.md >}}
+
+{{< include outputs/p2-dosing-notes.md >}}
+
+Read across a row: a band whose dose moves between the two columns, or whose draws split between doses, is where
+more data or a finer grid would pay off. A band whose draws all agree is settled.
+
+::: {.note}
+The variability between subjects is drawn once and held fixed across every candidate and every parameter draw (common random numbers),
+so a change in the selected dose reflects parameter uncertainty, not new noise. A draw that fails stays in the denominator.
+:::
+
+## What Part 2 did not need to leave MANTRA for {.smaller}
+
+| step | done with |
+|:---|:---|
+| a first look at 4 candidates | `screen-covariates`: one base fit, score tests |
+| a selection | `search-covariates`: COSSAC on exact refits |
+| effect sizes without refits | `postre bank` + `postre full-model` |
+| covariates as random variables | `frem construct` / `fit` / `frem report` |
+| writing the model | `model add-covariate-term` |
+| figures from recorded runs | `project starter-plotset` / `render-plotset` |
+| a recorded choice | `project compare` / `decide` |
+| estimates into the model | `project transfer` / `extract` |
+| a dose for each weight band | `design`, at the estimates and over 50 parameter draws |
+
+Not shown: occasion effects (IOV), model-integrated bioequivalence, SAEM and NUTS, model-triggered dosing, and fitting stages run as a
+pipeline. The overview deck covers them.
+
+::: {.note}
+Rerun everything with `./run.sh` in `talks/mantra-walkthrough`.
+:::

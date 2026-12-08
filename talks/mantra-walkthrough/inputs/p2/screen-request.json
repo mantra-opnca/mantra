@@ -1,0 +1,54 @@
+{
+ "schema_version": "mantra.covariate-screening-request/v1alpha1",
+ "gate": {
+  "statistic": "information",
+  "alpha": 0.05,
+  "multiplicity": "none"
+ },
+ "candidates": [
+  {
+   "individual_parameter": "CL_i",
+   "covariate": "WT",
+   "entry": "multiplicative",
+   "forms": [
+    {
+     "kind": "linear",
+     "reference": 70.0
+    }
+   ]
+  },
+  {
+   "individual_parameter": "V_i",
+   "covariate": "WT",
+   "entry": "multiplicative",
+   "forms": [
+    {
+     "kind": "linear",
+     "reference": 70.0
+    }
+   ]
+  },
+  {
+   "individual_parameter": "CL_i",
+   "covariate": "SEX",
+   "entry": "multiplicative",
+   "forms": [
+    {
+     "kind": "treatment_contrasts",
+     "reference_level": "F"
+    }
+   ]
+  },
+  {
+   "individual_parameter": "V_i",
+   "covariate": "SEX",
+   "entry": "multiplicative",
+   "forms": [
+    {
+     "kind": "treatment_contrasts",
+     "reference_level": "F"
+    }
+   ]
+  }
+ ]
+}

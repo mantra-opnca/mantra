@@ -1,0 +1,55 @@
+{
+  "schema_version": "mantra.output-trace-request/v1alpha1",
+  "context": {
+    "kind": "conditional_modes",
+    "source": "population_evaluation"
+  },
+  "schedule": {
+    "kind": "union",
+    "schedules": [
+      {
+        "kind": "grid",
+        "start": 0.0,
+        "end": 24.0,
+        "step": 0.1,
+        "event_side": "after"
+      },
+      {
+        "kind": "events",
+        "selector": {
+          "record_classes": [
+            "dose"
+          ]
+        },
+        "record_side": "before"
+      },
+      {
+        "kind": "events",
+        "selector": {
+          "record_classes": [
+            "dose"
+          ]
+        },
+        "record_side": "after"
+      },
+      {
+        "kind": "events",
+        "selector": {
+          "record_classes": [
+            "observation"
+          ]
+        },
+        "record_side": "after"
+      }
+    ]
+  },
+  "row_quantities": [
+    {
+      "id": "conc",
+      "source": {
+        "kind": "endpoint_prediction",
+        "endpoint": "DV"
+      }
+    }
+  ]
+}

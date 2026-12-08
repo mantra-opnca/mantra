@@ -1,0 +1,6 @@
+# Rendered output: `quarto render` writes it here; the source is what is kept.
+/*.html
+/*_files/
+/.quarto/
+/run/
+/run.log
