@@ -295,3 +295,129 @@ fn a_missing_stratifying_covariate_is_refused_or_a_declared_stratum_of_its_own()
         .iter()
         .all(|s| s.points.iter().all(|p| p.subject != "cov-001")));
 }
+
+/// The covariate events with a categorical covariate declared F, M, U and met, subject by
+/// subject, as M, F, U, M, ...
+fn events_with_a_categorical_covariate() -> SegmentedPopulation {
+    let mut document: serde_json::Value = serde_json::from_slice(COVARIATE_EVENTS).unwrap();
+    document["covariates"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "id": "SEX",
+            "value": {"type": "categorical", "levels": ["F", "M", "U"]},
+            "missingness": {"policy": "forbidden"},
+        }));
+    let records = document["records"].as_array_mut().unwrap();
+    let mut subjects: Vec<String> = Vec::new();
+    for record in records.iter() {
+        let subject = record["subject"].as_str().unwrap().to_string();
+        if !subjects.contains(&subject) {
+            subjects.push(subject);
+        }
+    }
+    for (index, subject) in subjects.iter().enumerate() {
+        let level = ["M", "F", "U"][index % 3];
+        records.push(serde_json::json!({
+            "subject": subject,
+            "time": 0.0,
+            "order": null,
+            "source_row": 100_000 + index,
+            "kind": "covariate_value",
+            "covariate": "SEX",
+            "value": level,
+        }));
+    }
+    population(&serde_json::to_vec(&document).unwrap())
+}
+
+#[test]
+fn categorical_strata_take_the_declared_level_order_and_an_unlisted_level_is_refused() {
+    use mantra_predictive_check::vpc::Stratify;
+    let fitted = package(COVARIATE_MODEL);
+    let plan = fitted.compile().unwrap();
+    let hash = fitted.semantic_hash().unwrap();
+    let population = events_with_a_categorical_covariate();
+    let simulation = simulate(&plan, &population, config(), &hash);
+    let run = |stratify: Stratify| {
+        let mut request = request();
+        request.stratify = Some(stratify);
+        vpc(
+            sources(&plan, &hash, &population, &simulation),
+            &request,
+            &RuntimePolicy::default(),
+        )
+    };
+    let by = |covariate: &str| Stratify {
+        covariate: covariate.into(),
+        ..Default::default()
+    };
+    let names = |summary: &mantra_predictive_check::vpc::VpcSummary| -> Vec<String> {
+        summary.strata.iter().map(|s| s.name.clone()).collect()
+    };
+    // Undeclared: the order the levels are first met in the records.
+    let met = run(by("SEX")).unwrap();
+    assert_eq!(names(&met), ["SEX = M", "SEX = F", "SEX = U"]);
+    // Declared: that order, whatever the records' order; the strata hold the same subjects.
+    let declared = run(Stratify {
+        levels: Some(vec!["U".into(), "F".into(), "M".into()]),
+        ..by("SEX")
+    })
+    .unwrap();
+    assert_eq!(names(&declared), ["SEX = U", "SEX = F", "SEX = M"]);
+    let subjects = |summary: &mantra_predictive_check::vpc::VpcSummary, name: &str| {
+        let mut subjects: Vec<String> = summary
+            .strata
+            .iter()
+            .find(|s| s.name == name)
+            .unwrap()
+            .points
+            .iter()
+            .map(|p| p.subject.clone())
+            .collect();
+        subjects.sort();
+        subjects.dedup();
+        subjects
+    };
+    let males = subjects(&declared, "SEX = M");
+    assert_eq!(males.len(), 20);
+    assert_eq!(males[0], "cov-001");
+    assert_eq!(males, subjects(&met, "SEX = M"));
+    assert_eq!(subjects(&declared, "SEX = U")[0], "cov-003");
+
+    let refused = run(Stratify {
+        levels: Some(vec!["F".into(), "M".into()]),
+        ..by("SEX")
+    })
+    .unwrap_err();
+    assert!(
+        refused.contains(
+            "subject cov-003 is at level `U` of `SEX`, which stratify.levels does not list (F, M)"
+        ),
+        "{refused}"
+    );
+    let refused = run(Stratify {
+        breaks: Some(vec![0.5]),
+        ..by("SEX")
+    })
+    .unwrap_err();
+    assert!(
+        refused.contains("`SEX` is a categorical covariate: it takes no breaks"),
+        "{refused}"
+    );
+    // A numeric covariate takes breaks, and nothing else.
+    let refused = run(Stratify {
+        levels: Some(vec!["light".into()]),
+        ..by("WT")
+    })
+    .unwrap_err();
+    assert!(
+        refused.contains("`WT` is numeric: it takes breaks, not levels"),
+        "{refused}"
+    );
+    let refused = run(by("WT")).unwrap_err();
+    assert!(
+        refused.contains("`WT` is numeric: declare its breaks"),
+        "{refused}"
+    );
+}

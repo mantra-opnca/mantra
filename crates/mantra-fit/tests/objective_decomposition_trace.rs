@@ -386,3 +386,116 @@ fn the_iterative_two_stage_stage_decomposes_each_adopted_iterate() {
         assert_eq!(transition.within_tolerance, Some(true), "{transition:?}");
     }
 }
+
+#[test]
+fn two_decompositions_are_compared_endpoint_by_endpoint_on_the_records_they_score() {
+    use mantra_engine::objective_decomposition::EndpointFingerprint;
+    use mantra_fit::objective_trace::compare_populations;
+
+    let config = FitConfig {
+        max_iterations: 1,
+        ..FitConfig::default()
+    };
+    let result = fit_with_optimizer(
+        OptimizerKind::Rtr,
+        &initial(),
+        &population(),
+        &RuntimePolicy::default(),
+        &config,
+    )
+    .unwrap();
+    let decomposition = result.objective_decomposition.as_deref().unwrap();
+    let mut a = decomposition.initial.as_ref().unwrap().population.clone();
+    assert_eq!(a.endpoints.len(), 2);
+    // An endpoint is identified by the records it scores, never by its name.
+    let unstamped = compare_populations(&a, &a, "the other run").unwrap_err();
+    assert!(
+        unstamped.contains("carries no fingerprint, so its records cannot be identified"),
+        "{unstamped}"
+    );
+    for (index, endpoint) in a.endpoints.iter_mut().enumerate() {
+        endpoint.fingerprint = Some(EndpointFingerprint {
+            likelihood_digest: "likelihood".into(),
+            records_digest: format!("records-{index}"),
+        });
+    }
+
+    let same = compare_populations(&a, &a, "the other run").unwrap();
+    assert_eq!(same.total_nll, a.total_nll.unwrap());
+    assert_eq!(same.against_total_nll, same.total_nll);
+    assert!(same
+        .endpoints
+        .iter()
+        .all(|endpoint| endpoint.delta_nll == 0.0 && !endpoint.likelihood_differs));
+    assert!(!same.shared.is_empty());
+    assert!(same.shared.iter().all(|term| term.delta_nll == Some(0.0)));
+
+    // The other run names its endpoints in the other order, scores the first 1.5 nats higher
+    // under another likelihood, and has no first shared term.
+    let mut b = a.clone();
+    b.endpoints.reverse();
+    let moved = b.endpoints.len() - 1;
+    b.endpoints[moved].data_nll += 1.5;
+    b.endpoints[moved]
+        .fingerprint
+        .as_mut()
+        .unwrap()
+        .likelihood_digest = "another".into();
+    let dropped = b.shared.remove(0);
+    let compared = compare_populations(&a, &b, "the other run").unwrap();
+    let first = &compared.endpoints[0];
+    assert_eq!(first.endpoint, a.endpoints[0].endpoint.0);
+    assert_eq!(first.against_endpoint, first.endpoint);
+    assert!(first.likelihood_differs);
+    assert_eq!(first.delta_nll, -1.5);
+    assert_eq!(first.delta_ofv, -3.0);
+    assert_eq!(compared.endpoints[1].delta_nll, 0.0);
+    assert!(!compared.endpoints[1].likelihood_differs);
+    let missing: Vec<_> = compared
+        .shared
+        .iter()
+        .filter(|term| term.against_nll.is_none())
+        .collect();
+    assert_eq!(missing.len(), 1);
+    assert_eq!(missing[0].term, dropped.term);
+    assert_eq!(missing[0].nll, Some(dropped.nll));
+    assert_eq!(missing[0].delta_nll, None);
+    // A term only the other run has is listed too, from its side.
+    let reversed = compare_populations(&b, &a, "the first run").unwrap();
+    assert_eq!(reversed.shared.len(), compared.shared.len());
+    assert!(reversed
+        .shared
+        .iter()
+        .any(|term| term.nll.is_none() && term.against_nll == Some(dropped.nll)));
+
+    // Other records are another endpoint: no counterpart on either side.
+    let mut other_records = a.clone();
+    other_records.endpoints[1]
+        .fingerprint
+        .as_mut()
+        .unwrap()
+        .records_digest = "elsewhere".into();
+    let refusal = compare_populations(&a, &other_records, "the other run").unwrap_err();
+    assert!(
+        refusal.contains("has 0 counterpart(s) scoring the same records in the other run"),
+        "{refusal}"
+    );
+    let mut fewer = a.clone();
+    fewer.endpoints.pop();
+    let refusal = compare_populations(&fewer, &a, "the other run").unwrap_err();
+    assert!(
+        refusal.contains("of the other run has no counterpart scoring the same records"),
+        "{refusal}"
+    );
+    let mut twice = a.clone();
+    twice.endpoints[1].fingerprint = twice.endpoints[0].fingerprint.clone();
+    let refusal = compare_populations(&a, &twice, "the other run").unwrap_err();
+    assert!(refusal.contains("has 2 counterpart(s)"), "{refusal}");
+
+    let mut failed = a.clone();
+    failed.total_nll = None;
+    assert_eq!(
+        compare_populations(&a, &failed, "the other run").unwrap_err(),
+        "an input has no objective value"
+    );
+}

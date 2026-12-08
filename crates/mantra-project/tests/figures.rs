@@ -146,3 +146,211 @@ fn a_plotset_is_prepared_with_its_pins_checked_and_a_theme_that_is_not_recorded_
         "{error}"
     );
 }
+
+/// A plot that runs two named checks and reads both summaries, beside a plot the inputs could
+/// not supply (issue #380).
+fn paired_document() -> Plotset {
+    serde_json::from_value(serde_json::json!({
+        "schema_version": "mantra.plotset/v1alpha1",
+        "name": "covariates",
+        "sources": {
+            "base": {"kind": "attempt", "attempt": "import-20261017-120000-0001"},
+            "full": {"kind": "ref", "name": "golden"}
+        },
+        "documents": {"request": {"bins": 4}},
+        "plots": [{
+            "name": "vpc-pair",
+            "builder": "vpc",
+            "checks": [
+                {"name": "base", "command": "vpc", "arguments": [
+                    {"source": "base", "part": "model"}, "--request", {"document": "request"}
+                ]},
+                {"name": "full", "command": "vpc", "arguments": [
+                    {"source": "full", "part": "model"}, "--request", {"document": "request"}
+                ]}
+            ],
+            "arguments": [{"summary_of": "base"}, "--against", {"summary_of": "full"}]
+        }],
+        "omitted": [
+            {"name": "frem-ridges", "builder": "covariate-effects", "reason": "the FREM report retained no draws"}
+        ]
+    }))
+    .unwrap()
+}
+
+#[test]
+fn named_checks_are_read_by_name_and_an_omitted_plot_keeps_its_reason() {
+    let document = paired_document();
+    assert!(document.problems().is_empty(), "{:?}", document.problems());
+    let plot = document.plot("vpc-pair").unwrap();
+    let names: Vec<Option<&str>> = plot
+        .all_checks()
+        .iter()
+        .map(|c| c.name.as_deref())
+        .collect();
+    assert_eq!(names, [Some("base"), Some("full")]);
+    let placeholders: Vec<String> = plot.arguments.iter().map(|a| a.placeholder()).collect();
+    assert_eq!(
+        placeholders,
+        ["<summary:base>", "--against", "<summary:full>"]
+    );
+    assert!(document.plot("frem-ridges").is_none());
+
+    // Recorded, the omitted plot and the named checks are part of the content the id covers.
+    let store = store();
+    let prepared = prepare_plotset(&store, document.clone(), None, &recorder()).unwrap();
+    prepared.validate().unwrap();
+    assert_eq!(prepared.omitted, document.omitted);
+    let mut without = document.clone();
+    without.omitted.clear();
+    let other = prepare_plotset(&store, without.clone(), None, &recorder()).unwrap();
+    assert_ne!(other.plotset_id, prepared.plotset_id);
+    // A plotset with neither writes neither field, so an earlier plotset's id does not move.
+    without.plots[0].checks.clear();
+    without.plots[0].arguments.clear();
+    let text = serde_json::to_string(&without).unwrap();
+    assert!(
+        !text.contains("omitted") && !text.contains("checks"),
+        "{text}"
+    );
+
+    // A recorded plotset is held to its id, its time and agent, and a theme that exists.
+    let mut renamed = prepared.clone();
+    renamed.name = "other".into();
+    let error = renamed.validate().unwrap_err();
+    assert!(error.contains("is not its content's id"), "{error}");
+    let mut anonymous = prepared.clone();
+    anonymous.agent = None;
+    let error = anonymous.with_id().unwrap().validate().unwrap_err();
+    assert_eq!(error, "a recorded plotset has its time and agent");
+    let mut sepia = prepared;
+    sepia.theme.base = "sepia".into();
+    let error = sepia.with_id().unwrap().validate().unwrap_err();
+    assert!(
+        error.starts_with("theme.base `sepia` is neither a built-in"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_plotset_names_every_problem_of_its_checks_arguments_and_omitted_plots() {
+    let plotset: Plotset = serde_json::from_value(serde_json::json!({
+        "schema_version": "mantra.plotset/v0",
+        "name": "bad name",
+        "theme": {"base": " ", "patches": [3]},
+        "size": {"width": 0.0, "height": 480.0, "dpi": 192.0},
+        "formats": [],
+        "sources": {
+            "fit": {"kind": "run", "run": " "},
+            "a b": {"kind": "ref", "name": ""},
+            "late": {"kind": "latest", "analysis": ""},
+            "att": {"kind": "attempt", "attempt": ""}
+        },
+        "documents": {"req": {}, "bad doc": {}},
+        "plots": [
+            {
+                "name": "bad/name",
+                "builder": " ",
+                "size": {"width": 720.0, "height": -1.0, "dpi": 192.0},
+                "theme_patches": [1],
+                "formats": ["svg", "svg"],
+                "check": {"name": "single", "command": "vpc", "arguments": [{"summary": true}]},
+                "checks": [
+                    {"name": "base", "command": "vpc", "arguments": []},
+                    {"name": "base", "command": "vpc", "arguments": []},
+                    {"name": "no/pe", "command": "nca-check", "arguments": []},
+                    {"command": "vpc", "arguments": []}
+                ],
+                "arguments": [
+                    {"summary_of": "other"},
+                    {"part": "model", "document": "req"},
+                    {"document": "nowhere"},
+                    {"summary": false}
+                ]
+            },
+            {
+                "name": "pair",
+                "builder": "vpc",
+                "checks": [
+                    {"name": "base", "command": "vpc", "arguments": [{"source": "fit"}]},
+                    {"name": "full", "command": "vpc", "arguments": []}
+                ],
+                "arguments": [{"summary_of": "base"}, {"summary_of": "ghost"}]
+            },
+            {"name": "lone", "builder": "vpc", "check": {"command": "vpc", "arguments": []}}
+        ],
+        "omitted": [
+            {"name": "pair", "builder": "x", "reason": "r"},
+            {"name": "bad name", "builder": "x", "reason": " "},
+            {"name": "twice", "builder": "x", "reason": "r"},
+            {"name": "twice", "builder": "x", "reason": "r"}
+        ],
+        "aliases": {"an:1": " "}
+    }))
+    .unwrap();
+    let problems = plotset.problems();
+    for expected in [
+        "schema_version: `mantra.plotset/v0` is not mantra.plotset/v1alpha1",
+        "name: `bad name` is not letters, digits, `-`, `_` and `.`",
+        "size.width: 0 is not positive",
+        "formats: at least one format",
+        "plots[0].formats: a format is listed twice",
+        "theme.patches: a merge patch is a JSON object",
+        "theme.base: a built-in theme or a theme record",
+        "sources: `a b` is not letters, digits, `-`, `_` and `.`",
+        "documents: `bad doc` is not letters, digits, `-`, `_` and `.`",
+        "sources.fit: the rule names nothing",
+        "sources.a b: the rule names nothing",
+        "sources.late: the rule names nothing",
+        "sources.att: the rule names nothing",
+        "plots[0].name: `bad/name` is not letters, digits, `-`, `_` and `.`",
+        "plots[0].builder: a `mantra plot` builder",
+        "plots[0].size.height: -1 is not positive",
+        "plots[0].theme_patches: a merge patch is a JSON object",
+        "plots[0].check.arguments[0]: a summary is what the plot's check writes; only the plot's own arguments read it, after a check",
+        "plots[0].check: a single check takes no name",
+        "plots[0]: a plot has a `check` or `checks`, not both",
+        "plots[0].checks[1]: a second check named `base`",
+        "plots[0].checks[2]: `no/pe` is not a name (letters, digits, `-`, `_` and `.`)",
+        "plots[0].checks[3]: a check among `checks` has a name",
+        "plots[0].arguments[0]: no check `other` is declared among the plot's `checks` (its single `check` is read by `{\"summary\": true}`)",
+        "plots[0].arguments[1]: `part` belongs to a source",
+        "plots[0].arguments[2]: no document `nowhere` is declared",
+        "plots[0].arguments[3]: `summary` is `true` or absent",
+        "plots[0]: the check `base`'s summary is read by no argument (`{\"summary_of\": \"base\"}`)",
+        "plots[1].arguments[1]: no check `ghost` is declared among the plot's `checks`",
+        "plots[1]: the check `full`'s summary is read by no argument (`{\"summary_of\": \"full\"}`)",
+        "plots[2]: the check's summary is read by no argument (`{\"summary\": true}`)",
+        "omitted[0] (pair): `pair` is named twice",
+        "omitted[1] (bad name).name: `bad name` is not letters, digits, `-`, `_` and `.`",
+        "omitted[1] (bad name): an omitted plot states its reason",
+        "omitted[3] (twice): `twice` is named twice",
+        "sources.late: no plot reads it",
+        "documents.bad doc: no plot reads it",
+        "aliases: an alias maps an id to a display text, neither empty",
+    ] {
+        assert!(
+            problems.iter().any(|p| p == expected),
+            "{expected}\n{problems:#?}"
+        );
+    }
+    // What is sound is not named: the read source and document, the first of two omitted
+    // plots of one name, and the named check an argument reads.
+    for absent in [
+        "sources.fit: no plot reads it",
+        "documents.req: no plot reads it",
+        "omitted[2] (twice)",
+        "plots[1]: the check `base`",
+    ] {
+        assert!(
+            !problems.iter().any(|p| p.contains(absent)),
+            "{absent}\n{problems:#?}"
+        );
+    }
+    // No plot at all is a problem of its own.
+    let mut empty = paired_document();
+    empty.plots.clear();
+    assert!(empty
+        .problems()
+        .contains(&"plots: a plotset holds at least one plot".to_string()));
+}

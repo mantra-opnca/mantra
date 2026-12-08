@@ -5,7 +5,7 @@
 #[path = "support/predictive.rs"]
 mod predictive;
 
-use mantra_plot::vpc::{censored_fraction_figure, vpc_figure, VpcFigure};
+use mantra_plot::vpc::{censored_fraction_figure, vpc_figure, vpc_pair_figure, VpcFigure};
 use mantra_plot::{ColorScale, Facet, GroupLayout};
 use mantra_predictive_check::vpc::VpcSummary;
 use predictive::{has_note, json, layer_ids, numbers, renders, texts, typed};
@@ -244,4 +244,85 @@ fn the_censored_fraction_is_drawn_per_stratum_in_panels_or_colours() {
         .layers
         .iter()
         .all(|l| l.mapping.fill.as_deref() == Some("stratum")));
+}
+
+#[test]
+fn a_pair_of_binless_checks_counts_grid_points_and_names_every_difference() {
+    let base: VpcSummary = typed(json("vpc_binless_aqr_stratified.json"));
+    let mut full = base.clone();
+    full.sources
+        .insert("model_hash".into(), "0123456789abcdef0123".into());
+    full.strata[0].simulated_absent = 4;
+    full.replicates = base.replicates + 5;
+    let figure = vpc_pair_figure(("base", &base), ("full", &full), &options()).unwrap();
+    assert!(
+        figure.title.ends_with(" · base vs full"),
+        "{}",
+        figure.title
+    );
+    match &figure.facet {
+        Some(Facet::Grid { rows, cols, .. }) => {
+            let rows = rows.as_ref().unwrap();
+            assert_eq!(rows.label, "WT");
+            assert_eq!(rows.levels, ["WT < 70", "WT >= 70"]);
+            let cols = cols.as_ref().unwrap();
+            assert_eq!(cols.column, "model");
+            assert_eq!(cols.levels, ["base", "full"]);
+        }
+        other => panic!("{other:?}"),
+    }
+    // A binless check has grid points, not bins; only the model that lacks values is named.
+    assert_eq!(
+        figure
+            .notes
+            .iter()
+            .filter(|n| n.starts_with("WT "))
+            .collect::<Vec<_>>(),
+        [
+            "WT < 70: 1 subjects, 6 records; full: 4 absent simulated values, 0 of 4 grid points with an undefined simulated percentile",
+            "WT >= 70: 1 subjects, 6 records",
+        ]
+    );
+    assert!(has_note(
+        &figure,
+        "base is model ec6d74c918c1, full is model 0123456789ab"
+    ));
+    assert!(!has_note(&figure, "(the same model)"));
+    assert!(has_note(
+        &figure,
+        &format!(
+            "base: {} replicates; full: {} replicates",
+            base.replicates, full.replicates
+        )
+    ));
+    // The second model's tables and layers are its own, and take no second legend entry.
+    let second: Vec<_> = figure
+        .layers
+        .iter()
+        .filter(|l| l.id.starts_with("b."))
+        .collect();
+    assert!(!second.is_empty());
+    assert!(second
+        .iter()
+        .all(|l| !l.in_legend && l.table.as_deref().is_some_and(|t| t.starts_with("b."))));
+    for table in &figure.tables {
+        let code = if table.id.starts_with("b.") {
+            "full"
+        } else {
+            "base"
+        };
+        let model = &table.column("model").unwrap().values;
+        assert!((0..table.rows()).all(|r| model.text_at(r) == Some(code)));
+    }
+
+    // Another endpoint, or a summary that does not say which events it read, is not the same
+    // check: each difference is named.
+    let mut other = full.clone();
+    other.endpoint = "EFFECT".into();
+    other.sources.remove("events_fingerprint");
+    let refused = vpc_pair_figure(("base", &base), ("full", &other), &options()).unwrap_err();
+    assert_eq!(
+        refused,
+        "the two summaries are not one check of two models: a summary does not record its events' fingerprint; the endpoints differ (DV and EFFECT)"
+    );
 }

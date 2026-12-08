@@ -516,3 +516,179 @@ fn the_tested_direction_s_information_ignores_a_block_it_shares_nothing_with() {
     let singular = tested_efficient_information(&matrix(1.0), &[1]).unwrap();
     assert!((singular.schur[0][0] - by_hand).abs() < 1e-14);
 }
+
+fn simple_case(edit: impl Fn(&mut Value)) -> Case {
+    Case::new(
+        "linear_a.model.json",
+        "linear_b.model.json",
+        "linear.events.json",
+        "simple_smoke.request.json",
+        edit,
+    )
+}
+
+#[test]
+fn a_precision_stop_ends_a_cell_once_every_interval_is_narrow() {
+    let stopping = |max_half_width: f64| {
+        simple_case(|document| {
+            document["replicates"] = json!({
+                "evaluation": 120,
+                "stopping": {"batch": 40, "max_half_width": max_half_width},
+            });
+        })
+        .study()
+    };
+    // A Clopper-Pearson interval over 40 replicates is at most 0.32 wide: the first batch
+    // already meets a half-width of 0.2, and no count up to 120 meets one of 0.01.
+    let loose = stopping(0.2);
+    let tight = stopping(0.01);
+    for (cell, all) in loose.designs[0].cells.iter().zip(&tight.designs[0].cells) {
+        assert_eq!(cell.stopped_by, "precision");
+        assert_eq!(cell.counts.run, 40);
+        assert_eq!(all.stopped_by, "count");
+        assert_eq!(all.counts.run, 120);
+        for rate in [&cell.rates.prefer_a, &cell.rates.prefer_b] {
+            let interval = rate.interval.as_ref().unwrap();
+            assert_eq!(rate.of, 40);
+            assert!(interval.upper - interval.lower <= 0.4);
+        }
+        // The rule read widths, not sides: the longer run's intervals are narrower, not met.
+        let interval = all.rates.prefer_b.interval.as_ref().unwrap();
+        assert!(interval.upper - interval.lower > 0.02);
+    }
+}
+
+#[test]
+fn a_hypothesis_over_several_truth_points_is_summarized_by_its_declared_weights() {
+    let case = nested_case(|document| {
+        document["designs"] = json!([{"kind": "subjects", "id": "n12", "subjects": 12}]);
+        document["replicates"] = json!({"evaluation": 8});
+        document["scenarios"][1]["truths"] = json!([
+            {"id": "beta_0_75", "values": {"BETA_WT": 0.75}, "weight": 3.0},
+            {"id": "beta_2", "values": {"BETA_WT": 2.0}},
+        ]);
+    });
+    let report = case.study();
+    let design = &report.designs[0];
+    let rates: Vec<f64> = design
+        .cells
+        .iter()
+        .filter(|cell| cell.scenario == "effect")
+        .map(|cell| cell.hypothesis.as_ref().unwrap().rate.rate.unwrap())
+        .collect();
+    assert_eq!(rates.len(), 2);
+    // The larger effect is rejected at least as often on the same streams, and more often here.
+    assert!(rates[1] > rates[0], "{rates:?}");
+    // Only a scenario with more than one point is summarized.
+    assert_eq!(design.scenarios.len(), 1);
+    let summary = &design.scenarios[0];
+    assert_eq!(summary.scenario, "effect");
+    assert_eq!(summary.name, "power");
+    assert_eq!(summary.points, 2);
+    assert_eq!(summary.minimum, rates[0]);
+    assert_eq!(summary.maximum, rates[1]);
+    // An undeclared weight is one.
+    let expected = (3.0 * rates[0] + rates[1]) / 4.0;
+    assert!((summary.weighted_mean - expected).abs() < 1e-15);
+}
+
+#[test]
+fn a_nominal_threshold_is_its_reference_s_quantile_on_the_rejecting_tail() {
+    use mantra_discrimination::dataset::Pair;
+    use mantra_discrimination::study::fixed_thresholds;
+    // Model b restricted: T is oriented to B, the likelihood-ratio statistic is -T, and B is
+    // rejected where T lies below minus the chi-square cutoff.
+    let reversed = Case::new(
+        "nested_full.model.json",
+        "nested_restricted.model.json",
+        "pk_weight.events.json",
+        "nested_smoke.request.json",
+        |document| {
+            document["statistic"] = json!({"kind": "likelihood_ratio", "restricted": "b"});
+            document["decision"] = json!({
+                "reject_a_above": {"provider": "never"},
+                "reject_b_below": {
+                    "provider": "nominal", "reference": "chi_square", "level": 0.05,
+                    "regular": true,
+                },
+            });
+            document["gates"] = json!({});
+        },
+    );
+    let pair = Pair::new(
+        &reversed.a,
+        &reversed.b,
+        &reversed.request,
+        &reversed.policy,
+    )
+    .unwrap();
+    let thresholds = fixed_thresholds(&pair, &reversed.request).unwrap();
+    assert_eq!(thresholds[0].0, "reject_a_above");
+    assert_eq!(thresholds[0].1.as_ref().unwrap().value, None);
+    let below = thresholds[1].1.as_ref().unwrap();
+    assert_eq!(below.reference.as_deref(), Some("chi_square(1)"));
+    assert!((below.value.unwrap() + 3.841458820694124).abs() < 1e-9);
+
+    let vuong = Case::new(
+        "error_additive.model.json",
+        "error_combined.model.json",
+        "pk_weight.events.json",
+        "error_smoke.request.json",
+        |document| {
+            for name in ["reject_a_above", "reject_b_below"] {
+                document["decision"][name] = json!({
+                    "provider": "nominal", "reference": "standard_normal", "level": 0.025,
+                    "regular": true,
+                });
+            }
+        },
+    );
+    let pair = Pair::new(&vuong.a, &vuong.b, &vuong.request, &vuong.policy).unwrap();
+    let thresholds = fixed_thresholds(&pair, &vuong.request).unwrap();
+    for ((_, threshold), expected) in thresholds
+        .iter()
+        .zip([1.959963984540054, -1.959963984540054])
+    {
+        let threshold = threshold.as_ref().unwrap();
+        assert_eq!(threshold.reference.as_deref(), Some("standard_normal"));
+        assert!((threshold.value.unwrap() - expected).abs() < 1e-9);
+    }
+}
+
+#[test]
+fn a_study_without_an_endpoint_says_what_it_removed_and_held() {
+    let case = endpoint_case(|document| {
+        document["replicates"]["evaluation"] = json!(2);
+        document["leave_out_endpoints"] = json!(["METABOLITE"]);
+    });
+    let report = case.study();
+    let note = report
+        .notes
+        .iter()
+        .find(|note| note.starts_with("the records of METABOLITE were removed"))
+        .expect("the left-out note");
+    assert!(!note.contains("nothing"), "{note}");
+    // The generator is neither candidate, and the report says what its rates then mean.
+    assert!(report
+        .notes
+        .iter()
+        .any(|note| note.starts_with("a scenario generated by neither candidate")));
+    for cell in &report.designs[0].cells {
+        assert_eq!(cell.counts.run, 2);
+        // No fit saw the left-out endpoint's records: its term is zero in both fits, and it
+        // favours neither model in any replicate.
+        let left_out = cell
+            .endpoints
+            .iter()
+            .find(|endpoint| endpoint.endpoint == "METABOLITE")
+            .unwrap();
+        assert_eq!(left_out.mean_delta, 0.0);
+        assert_eq!(left_out.favours_a + left_out.favours_b, 0);
+        let kept = cell
+            .endpoints
+            .iter()
+            .find(|endpoint| endpoint.endpoint == "PARENT")
+            .unwrap();
+        assert_eq!(kept.favours_a + kept.favours_b, kept.of);
+    }
+}
