@@ -19,6 +19,9 @@ format:
     code-line-numbers: false
     menu: true
     toc: false
+    include-in-header:
+      text: |
+        <meta name="claude:search" content="A slide deck introducing MANTRA, a Rust population PK/NLME modelling runtime, to pharmacometricians. It maps familiar NONMEM concepts (analytical kernels, ODE solvers, objective functions, optimizers, model authoring) to MANTRA, then covers its distinctive tools such as PostRe covariate selection and its development roadmap. A reveal.js presentation with tables, code samples and validation figures.">
 execute:
   echo: false
 ---
