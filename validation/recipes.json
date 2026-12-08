@@ -1381,6 +1381,13 @@
    ],
    "seconds": 122.6
   },
+  "model-discrimination-study": {
+   "head": "7d7f81ccfecc5f313d5fd28f08a4454c82cae109",
+   "reports": [
+    "validation/model_discrimination/reports/study.json"
+   ],
+   "seconds": 4150.9
+  },
   "model-events-decision-recovery": {
    "head": "f048e2cb83662bb8b6c0e53b435c29950d376244",
    "reports": [

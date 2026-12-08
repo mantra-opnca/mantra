@@ -159,8 +159,16 @@ def boundary_block(part):
                      cell["hypothesis"]["name"].replace("_", " "), pct(cell["hypothesis"]),
                      *(g(others[name][key]["hypothesis"]["rate"]) for name, _ in BOUNDARY_RULES),
                      cell["counts"]["failed"]])
-    return table(["Design", "Cell", "Empirical 95% critical value", "Rate", "Empirical rule",
-                  *(label for _, label in BOUNDARY_RULES), "Failed"], rows, left=2)
+    levels = []
+    for design, cell in common.cells_of(part["empirical"], "null"):
+        rate = cell["hypothesis"]
+        low, high = common.binomial_region(rate["of"], 0.05)
+        levels.append(f"{design['design']} {rate['count']}/{rate['of']} "
+                      f"({'inside' if low <= rate['count'] <= high else 'outside'} [{low}, {high}])")
+    return (table(["Design", "Cell", "Empirical 95% critical value", "Rate", "Empirical rule",
+                   *(label for _, label in BOUNDARY_RULES), "Failed"], rows, left=2)
+            + "\n\nThe empirical rule's rejections under A against the binomial region of 0.05: "
+            + "; ".join(levels) + ".")
 
 
 def confusion_rows(study, label=None):
@@ -267,13 +275,45 @@ def geometry_block(report, protocol):
     designs = {name: series["designs"] for name, series in correlations.items()}
     text = (f"Spearman's rank correlation with the study's rate across the designs "
             f"({', '.join(f'{name}: {count}' for name, count in designs.items())}); signed for a diagnostic, "
-            "absolute for a baseline. Blank: the quantity does not exist for the series.\n\n"
+            "absolute for a baseline. Blank: the quantity is missing on at least one design of the series "
+            "(an information matrix that is not positive definite on the sparse schedule, a large fit that "
+            "did not converge, a tested direction of a pair that is not nested) or is the same on all of "
+            "them, and so ranks nothing.\n\n"
             + table(["Quantity", "Kind", *names], rows, left=2)
             + f"\n\nGate: at least {gate['min_spearman']} on every series and "
               f"{gate['min_margin_over_best_baseline']} above the best baseline on one. ")
     text += ("Met by: " + ", ".join(f"`{key}`" for key in passed) + "." if passed
              else "No diagnostic meets it.")
     return text
+
+
+def findings_block(report, protocol):
+    """The numbers the page's conclusions rest on, read from the report."""
+    rows = common.accelerator_rows(report)
+    gates = common.accelerator_gates(report, protocol)
+    geometry = common.geometry_gates(report, protocol)
+    lines = []
+    for method in ("mapped", "estimated", "local"):
+        small = [abs(r["error"]) for r in rows
+                 if r["method"] == method and r["pair"] == "nested" and r["design"].startswith("n12_")
+                 and r.get("error") is not None]
+        boundary = [r["error"] for r in rows
+                    if r["method"] == method and r["pair"] == "boundary" and r.get("error") is not None]
+        refused = sum(1 for r in rows if r["method"] == method and r.get("error") is None)
+        text = (f"- `{method}`: {'passes' if gates[method]['passes'] else 'does not pass'} its gate; "
+                f"largest error on the nested pair at 12 subjects {max(small):.3f}" if small else
+                f"- `{method}`: {'passes' if gates[method]['passes'] else 'does not pass'} its gate")
+        if boundary:
+            text += f"; on the boundary pair {min(boundary):+.3f} to {max(boundary):+.3f}"
+        lines.append(text + f"; not assessed in {refused} of {sum(1 for r in rows if r['method'] == method)} cells.")
+    for key, value in geometry["diagnostics"].items():
+        if value["minimum"] is None:
+            continue
+        lines.append(f"- `{key}`: smallest correlation over its series {value['minimum']:+.2f}"
+                     + ("" if value["covers_both_pairs"] else ", not defined on every series")
+                     + (f", best margin over a baseline {value['best_margin']:+.2f}"
+                        if value["best_margin"] is not None else "") + ".")
+    return "\n".join(lines)
 
 
 def reference_block(report):
@@ -322,6 +362,7 @@ def main():
                            f"{report['wall_seconds']['total'] / 60:.0f} minutes.")
         blocks["outcome"] = (f"Outcome under the frozen protocol: **`{decision['outcome']}`**, "
                              f"{decision['text']}.")
+        blocks["findings"] = findings_block(report, protocol)
     blocks["reference"] = reference_block(report)
     blocks["simple"] = simple_block(parts["simple"])
     blocks["nested"] = nested_block(parts["nested"])

@@ -434,6 +434,14 @@ def main():
     write("boundary_smoke.request.json", boundary_request({"calibration": 12, "evaluation": 8}))
     write("nested_smoke.request.json",
           nested_request({"calibration": 12, "evaluation": 8}, [12, 24], [0.75]))
+    # The same pair at a supplied threshold with the accelerators' settings: what `mapped`,
+    # `parametric` and `apply` run on without a study report (the R parity cases).
+    accelerated = nested_request({"calibration": 12, "evaluation": 12}, [12, 24], [0.75])
+    accelerated["decision"]["reject_a_above"] = {"provider": "fixed", "value": 3.841458820694124}
+    accelerated["gates"] = {}
+    accelerated["mapped"] = {"units": 96, "resamples": 200, "pools": 2}
+    accelerated["parametric"] = {"replicates": 12, "bootstrap": 20}
+    write("nested_accelerators_smoke.request.json", accelerated)
 
 
 if __name__ == "__main__":

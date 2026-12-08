@@ -37,6 +37,8 @@ Threshold 0.9689 on `l_B - l_A` (per-subject squared distance 0.6356).
 | n12_rich | variance | 1.437 [1.061, ] | power | 1.000 [0.631, 1.000] | 1.000 | 1.000 | 1.000 | 1.000 | 0 |
 | n24_rich | null | 2.324 [1.888, ] | type one error | 0.250 [0.032, 0.651] | 0.000 | 0.000 | 0.125 | 0.250 | 0 |
 | n24_rich | variance | 2.324 [1.888, ] | power | 1.000 [0.631, 1.000] | 1.000 | 1.000 | 1.000 | 1.000 | 0 |
+
+The empirical rule's rejections under A against the binomial region of 0.05: n12_rich 2/8 (inside [0, 2]); n24_rich 2/8 (inside [0, 2]).
 <!-- boundary:end -->
 
 <!-- error:start -->
@@ -148,7 +150,7 @@ Gate: within 0.05 of the study in at least 90% of the easy cells it assesses, at
 <!-- accelerator_gate:end -->
 
 <!-- geometry:start -->
-Spearman's rank correlation with the study's rate across the designs (nested: 4, error/under_a: 4, error/under_b: 4); signed for a diagnostic, absolute for a baseline. Blank: the quantity does not exist for the series.
+Spearman's rank correlation with the study's rate across the designs (nested: 4, error/under_a: 4, error/under_b: 4); signed for a diagnostic, absolute for a baseline. Blank: the quantity is missing on at least one design of the series (an information matrix that is not positive definite on the sparse schedule, a large fit that did not converge, a tested direction of a pair that is not nested) or is the same on all of them, and so ranks nothing.
 
 | Quantity | Kind | nested | error/under_a | error/under_b |
 |---|---|---:|---:|---:|

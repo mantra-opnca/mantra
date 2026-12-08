@@ -611,6 +611,28 @@ sparse symbolic regression, never called SINDy: no dynamics are identified.
 - `mantra-reference`'s `effect_discovery.rs` is the oracle;
   `validation/sindy_effect_functions/` holds the preregistered protocol and the evidence.
 
+**Calibrated discrimination of one prespecified model pair** (issue #238, research,
+`docs/model-discrimination.md`, `mantra-discrimination`, `mantra discriminate`) is a decision by
+simulation and refitting, never a test read off one fit.
+- A `mantra.model-discrimination-request/v1alpha1` beside two packages and the events freezes each
+  model's fit and starts, one statistic oriented so that larger favours B (`likelihood_ratio` with a
+  declared restricted side, never inferred; `log_score_difference` over the partition join's units
+  and its Vuong form; AIC/BIC and weighted endpoint utility as named policies, never tests) and a
+  three-state rule (`prefer_a`, `prefer_b`, `indeterminate`) with `never`/`fixed`/`nominal`/
+  `empirical` thresholds. "Type-I error" and "power" are said only of a declared null or
+  alternative scenario.
+- `study` simulates and refits on keyed streams (calibration apart from evaluation), every failed
+  simulation, fit or statistic in the unconditional denominator; its checkpoint holds fits, never
+  decisions, and refuses another request's fit settings. Results are bitwise thread-invariant.
+- A group-level pair's independent unit is the group; resampling subjects is refused by name.
+- `mapped` (one large fit pair, resampled unit terms) and `parametric` (a noncentral chi-square by
+  an estimated or a local noncentrality, `delta' I_eff delta` from the reduced first-order
+  Fisher-Rao information; likelihood ratio only) are accelerators; `geometry` reports predicted-law
+  separations and the tested direction. The frozen study gave outcome `b`: the study is the
+  analysis, the two parametric estimates are planning aids for a regular nested pair (low at 12
+  subjects, wrong on a boundary), mapped power and every geometry diagnostic missed their gates,
+  and no design search was built. `validation/model_discrimination/` is the evidence.
+
 A **tuning sweep** (issue #176, `docs/tuning.md`, `mantra-tuning`, `mantra project tune`) runs
 declared modeling and analysis choices inside a project.
 - A `mantra.tuning-request/v1alpha1` pins the base revision, view and `fit` analysis by id and
@@ -1401,7 +1423,7 @@ crates/
                        nested objective (`objective.rs`), its fit (`fit.rs`) and reports (`report.rs`);
                        `mantra-reference`'s `aggregation.rs` is the oracle
   mantra-discrimination  calibrated discrimination of one prespecified model pair (#238, research,
-                       docs/model-discrimination.md, `mantra discriminate check|apply|study`): the
+                       docs/model-discrimination.md, `mantra discriminate`): the
                        request (`request.rs`: frozen fits and starts per model, statistic, three-state
                        rule with `never`/`fixed`/`nominal`/`empirical` thresholds, scenarios, designs),
                        one dataset's two fits and statistic (`dataset.rs`, `statistic.rs`: likelihood
@@ -1410,6 +1432,8 @@ crates/
                        at each joint mode), the rule (`decision.rs`), the simulate-and-refit study on
                        keyed streams with common random numbers and a fingerprinted checkpoint
                        (`study.rs`) and the report (`report.rs`: every failure in the denominator);
+                       the accelerators (`mapped.rs`, `parametric.rs`) and the diagnostics
+                       (`geometry.rs`), `mantra discriminate mapped|parametric|geometry`;
                        `mantra-reference`'s `discrimination.rs` is the closed-form oracle
   mantra-benchmark     `mantra benchmark-fit` (#86, docs/benchmark-fit.md): a short strong-scaling probe of a
                        declared fit. It times each attempted outer iteration of the production fit driver

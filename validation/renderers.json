@@ -1303,6 +1303,17 @@
   "write": true
  },
  {
+  "script": "render_model_discrimination.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/model_discrimination/reports/study.json"
+  ]
+ },
+ {
   "script": "render_library_on_bank.py",
   "args": [
    "--mode",

@@ -260,3 +260,11 @@ same request (checked by digest); without one the dataset has a statistic and no
 `validation/model_discrimination/`. The oracle is `mantra-reference`'s `discrimination.rs`: the
 closed-form Neyman-Pearson test of two simple linear-Gaussian hypotheses, the exact log density
 of that model, a plain-loop Vuong statistic and a summed binomial tail.
+
+The preregistered study (`protocol.json`, `just on-demand model-discrimination-study`) gave
+outcome `b`: simulation and refitting is the analysis, and `discriminate parametric`'s two
+estimates are planning accelerators for a regular nested pair judged by its likelihood ratio.
+They read low at 12 subjects, the estimated one overstates power for a variance on its boundary,
+and a study confirms what they suggest. Mapped power did not meet its gate. No geometry
+diagnostic ranked the designs of both pairs, so there is no design search: `discriminate
+geometry` reports the diagnostics and is never a surrogate for power.
