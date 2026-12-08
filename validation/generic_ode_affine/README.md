@@ -56,10 +56,10 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | verdict | packages |
 |:--|--:|
 | affine | 26 |
-| affine, with constant input | 38 |
+| affine, with constant input | 40 |
 | not affine | 82 |
 | does not compile | 3 |
-| **total** | 149 |
+| **total** | 151 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -194,6 +194,8 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/model_composition/flattened/pkpd_biomarker.model.json` | 3 | not affine | state in a denominator in dpd.R/dt |
 | `validation/model_composition/flattened/pkpd_effect_emax.model.json` | 3 | affine | 5 rates, 0 constant terms |
 | `validation/model_composition/flattened/pkpd_irm.model.json` | 3 | not affine | state in a denominator in dpd.R/dt |
+| `validation/model_discrimination/fixtures/linear_a.model.json` | 1 | affine, with constant input | 0 rates, 1 constant terms |
+| `validation/model_discrimination/fixtures/linear_b.model.json` | 1 | affine, with constant input | 0 rates, 1 constant terms |
 | `validation/model_events/fixtures/grazing.model.json` | 2 | affine | 3 rates, 0 constant terms |
 | `validation/model_events/fixtures/guard_recovery_start.model.json` | 1 | affine | 1 rates, 0 constant terms |
 | `validation/model_events/fixtures/platelet.model.json` | 11 | not affine | `sqrt` of the state in dCENT/dt; `sqrt` of the state in dPERIPH/dt; `sqrt` of the state in dPERIPH2/dt; `pow` of the state in dPP1/dt; `pow` of the state in dPP2/dt; `sqrt` of the state in dCE/dt |

@@ -487,6 +487,7 @@ validation/model_composition/reports/processed_oracle.json
 validation/model_composition/reports/processed_reference.json
 validation/model_composition/reports/sequential_recovery_smoke.json
 validation/model_composition/reports/step_traces.json
+validation/model_discrimination/reports/study_smoke.json
 validation/model_events/objectives/reports/objectives_smoke.json
 validation/model_events/reports/agreement.json
 validation/model_events/reports/decision_recovery_smoke.json

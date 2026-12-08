@@ -3053,6 +3053,246 @@
     },
     {
       "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/model_discrimination/fixtures/boundary_restricted.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 5.0336129741671005,
+        "generic_ode": 5.033612974167102,
+        "relative_gap": 2.944101398292727e-16
+      },
+      "max_relative_gap": {
+        "conditional_nll": 1.4293089601508822e-15,
+        "gradient": 4.179728916995179e-15,
+        "hessian": 1.89163886025018e-15,
+        "prediction": 2.9646043268856745e-16
+      },
+      "smallest_prediction_at_modes": 1.1690039853378944,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus",
+        "intravenous finite-duration",
+        "extravascular finite-duration"
+      ],
+      "compartments": [
+        "Parent",
+        "Tissue",
+        "Metabolite"
+      ],
+      "concentration_output": null,
+      "fixture": "validation/model_discrimination/fixtures/endpoint_a.model.json",
+      "kind": "matrix_exponential",
+      "laplace_objective": {
+        "closed_form": 139.09133191715802,
+        "generic_ode": 139.09133191715802,
+        "relative_gap": 0.0
+      },
+      "max_relative_gap": {
+        "conditional_nll": 0.0,
+        "gradient": 0.0,
+        "hessian": 0.0,
+        "prediction": 0.0
+      },
+      "smallest_prediction_at_modes": 0.1431437185845585,
+      "status": "lowered",
+      "subjects": 4
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus",
+        "intravenous finite-duration",
+        "extravascular finite-duration"
+      ],
+      "compartments": [
+        "Parent",
+        "Liver",
+        "Metabolite"
+      ],
+      "concentration_output": null,
+      "fixture": "validation/model_discrimination/fixtures/endpoint_b.model.json",
+      "kind": "matrix_exponential",
+      "laplace_objective": {
+        "closed_form": 187.32512296047216,
+        "generic_ode": 187.32512296047216,
+        "relative_gap": 0.0
+      },
+      "max_relative_gap": {
+        "conditional_nll": 0.0,
+        "gradient": 0.0,
+        "hessian": 0.0,
+        "prediction": 0.0
+      },
+      "smallest_prediction_at_modes": 0.0049199467823865485,
+      "status": "lowered",
+      "subjects": 4
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus",
+        "intravenous finite-duration",
+        "extravascular finite-duration"
+      ],
+      "compartments": [
+        "Parent",
+        "Tissue",
+        "Liver",
+        "Metabolite"
+      ],
+      "concentration_output": null,
+      "fixture": "validation/model_discrimination/fixtures/endpoint_truth.model.json",
+      "kind": "matrix_exponential",
+      "laplace_objective": {
+        "closed_form": 137.11068852732782,
+        "generic_ode": 137.11068852732782,
+        "relative_gap": 0.0
+      },
+      "max_relative_gap": {
+        "conditional_nll": 0.0,
+        "gradient": 0.0,
+        "hessian": 0.0,
+        "prediction": 0.0
+      },
+      "smallest_prediction_at_modes": 0.004871617407133106,
+      "status": "lowered",
+      "subjects": 4
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/model_discrimination/fixtures/error_additive.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 3.7690027491365585,
+        "generic_ode": 3.7690027491365594,
+        "relative_gap": 1.8623986322107536e-16
+      },
+      "max_relative_gap": {
+        "conditional_nll": 1.2510552892331971e-15,
+        "gradient": 5.693281624072296e-15,
+        "hessian": 5.913671267639961e-15,
+        "prediction": 2.588577718324284e-16
+      },
+      "smallest_prediction_at_modes": 1.1613290628097575,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/model_discrimination/fixtures/error_combined.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 4.402662340673876,
+        "generic_ode": 4.402662340673874,
+        "relative_gap": 3.287928668106778e-16
+      },
+      "max_relative_gap": {
+        "conditional_nll": 6.076706773212592e-16,
+        "gradient": 1.3516224847014891e-15,
+        "hessian": 2.078621277950421e-15,
+        "prediction": 2.588577718324284e-16
+      },
+      "smallest_prediction_at_modes": 1.1978499398827747,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/model_discrimination/fixtures/nested_full.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved fixed parameter or covariate WT",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/model_discrimination/fixtures/nested_restricted.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 7.112012608842797,
+        "generic_ode": 7.112012608842794,
+        "relative_gap": 3.284678399286265e-16
+      },
+      "max_relative_gap": {
+        "conditional_nll": 1.3656834702884917e-15,
+        "gradient": 2.351653918716038e-15,
+        "hessian": 1.928812931522402e-15,
+        "prediction": 2.588577718324284e-16
+      },
+      "smallest_prediction_at_modes": 1.187974792978504,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/model_discrimination/fixtures/site_full.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved random effect KAPPA_SITE",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/model_discrimination/fixtures/site_restricted.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved random effect KAPPA_SITE",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/model_discrimination/fixtures/weight_volume.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved fixed parameter or covariate WT",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
         "intravenous bolus",
         "intravenous finite-duration",
         "extravascular finite-duration"

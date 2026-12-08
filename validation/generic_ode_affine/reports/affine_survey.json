@@ -1549,6 +1549,24 @@
       ]
     },
     {
+      "path": "validation/model_discrimination/fixtures/linear_a.model.json",
+      "model": "discrimination-linear-a",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/model_discrimination/fixtures/linear_b.model.json",
+      "model": "discrimination-linear-b",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 1
+    },
+    {
       "path": "validation/model_events/fixtures/grazing.model.json",
       "model": "model-events-grazing",
       "compartments": 2,
