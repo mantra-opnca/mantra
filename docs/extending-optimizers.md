@@ -175,6 +175,15 @@ distribution through `fit_support_distribution` or `stage::fit_stage`, a
 that times steps excludes it, and `validation/large_scale` runs it as a row whose objective is the
 negative log-likelihood at its support, compared bit for bit across thread counts.
 
+`group-lasso` (issue #368, `docs/group-lasso.md`) is the catalog's penalized fit
+(`OptimizerFamily::PenalizedProximalNewton`, `OptimizerKind::is_penalized`): proximal Newton on
+`LaplaceContinuous` plus a declared group-LASSO penalty, through `fit_with_optimizer`, on
+single-level plans. It needs `FitConfig::group_lasso` and every other optimizer refuses one. Its
+result is a `FitResult` with a `group_lasso` record, which `FitResult::penalized()` names and every
+reader of a marginal fit refuses through `group_lasso::refuse_penalized`. A loop over the catalog
+that fits a model without real-domain coefficients skips it by `is_penalized`, and a benchmark
+table excludes it by name with that reason.
+
 ## Episodes and the saddle audit
 
 A single-level fitter opens its `FitRunContext`, runs its loop as an episode and finishes the run

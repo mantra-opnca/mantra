@@ -764,8 +764,9 @@ method is compared with.
   `GroupPenalty`) and the objective (`ProductionObjective`, each subject's term, gradient and
   Hessian at any free chart coordinates) are `mantra-fit`'s, shared with the bank's LASSO.
   `mantra_fit::group_lasso::fit_group_lasso` is the library's fit at one penalty, a penalized
-  estimate named `lasso(LaplaceContinuous)` with its own result type. It is not a catalog
-  optimizer: `mantra fit --optimizer group-lasso` is issue #368.
+  estimate named `lasso(LaplaceContinuous)` with its own result type; `mantra fit --optimizer
+  group-lasso` (issue #368, `docs/group-lasso.md`) is the same fit as a catalog optimizer, whose
+  result is a fit result that marginal-fit readers refuse.
 - **What the bank gives.** The dictionary's axes and subjects. Its draws or surfaces are not read.
 - **Limits.** One form per candidate group. The sample-based searches on exact fits need no bank
   and are `mantra search-covariates` (issue #365, `docs/covariate-search.md`).
@@ -973,6 +974,21 @@ post-selection p-value.
 - The horseshoe potential's gradient matches finite differences.
 - The size rule and the gate are tested on declared scores.
 - The report is byte-identical at 1 and 8 threads.
+
+## 7b. Declared shrinkage references, export and decision (issue #379)
+
+`docs/bayesian-covariate-search.md` is the description; in short:
+
+- `projpred`'s `reference` takes `{"kind": "shrinkage", "prior": {...}}`: a regularized horseshoe
+  or a Bayesian group LASSO with every scale's law declared, sampled by NUTS on the draw bank's
+  objective. The record adds the hyperparameters' diagnostics, each group's shrinkage, a `nuisance`
+  statement of what was held, and (with `retain_reference_draws`) the reference's draws. The
+  `horseshoe` arm above is unchanged.
+- `postre export` writes a selected structure (or the full dictionary) as a model package with a
+  population prior and a held request, and a record of the digests it came from. Only the structure
+  and starting values transfer; a recycled posterior is never written as a prior.
+- `postre decide` applies a declared interval rule and contrast probabilities to draws, as a
+  selection decision apart from the posterior.
 
 ## 8. Final refit
 

@@ -593,6 +593,23 @@ without its spread is `validation/neural_roughness`: it does not, at any `tau` f
 width from 3 to 10 (the spread stays two to seven times the mechanistic model's at the median grid
 point), so no `tau` is recommended.
 
+## 16. Grouped shrinkage factors (issue #379)
+
+`regularized_horseshoe` and `bayesian_group_lasso` put a scale mixture of normals over declared
+groups of real-domain coefficients. Each carries hyperparameters of its own (a global and local
+scales, a slab, a rate), whose laws are declared and never defaulted: half-Cauchy, half-Student-t,
+half-normal, exponential, lognormal, gamma, inverse-gamma, or a fixed constant.
+
+Such a factor is **hierarchical**, and differs from every other factor here in one respect: only
+a posterior sampler reads it. Every fitter that reports a point refuses it by name, as do `prior
+from-fit` and a prior's term at a point, since the joint density of coefficients and scales has no
+proper mode. `prior check` reports the declaration, and `prior predictive` draws from it exactly.
+The factors of this document on other parameters are declared beside it as usual.
+
+The declarations, the samplers' treatment, and the route from PostRe are
+`docs/bayesian-covariate-search.md`. The penalized group LASSO (`--optimizer group-lasso`,
+`docs/group-lasso.md`) refuses a population prior.
+
 ## References
 
 - **[S1]** NONMEM, *NWPRI* help entry. <https://nmhelp.tingjieguo.com/nwpri>

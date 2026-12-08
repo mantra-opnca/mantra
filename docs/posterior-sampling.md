@@ -199,6 +199,17 @@ resumes after the last unbroken segment of each chain, at any thread count, and 
 byte-identical to an uninterrupted run's (`tests/stochastic_parallel_invariance.rs`,
 `tests/posterior_sampling_cli.rs`).
 
+## Hierarchical prior factors (issue #379)
+
+A `regularized_horseshoe` or `bayesian_group_lasso` factor adds its hyperparameters to the sampled
+state. Each draw's `population` stays the model's chart coordinates; the hyperparameters are each
+draw's `auxiliary`, named in the draws header and summarized in the result's `auxiliary` with the
+same diagnostics, and the qualification rule reads them. Without such a factor both fields are
+absent and no artifact moves. NUTS samples them with the non-centred state; Metropolis-within-Gibbs
+adds a step after the mean block (exact draws where the declared law is conjugate, a keyed walk on
+the log scale elsewhere). `mantra held-out-density` scores held-out subjects under a sample or a
+fit. See `docs/bayesian-covariate-search.md`.
+
 ## What it refuses
 
 By name:

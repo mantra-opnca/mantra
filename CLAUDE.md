@@ -287,6 +287,37 @@ the source, every read `sqrt(s) eta'`, evaluations listing `latent_effects`, and
 informed on the fixed-effect metric as a covariance coordinate. Reports tag a dependent `derived`
 (or `tied_to`) with its chained Jacobian row. The occasion and group fitters refuse sigma relations (they read held parameters, issue #325). `validation/parameter_relations/` is the evidence.
 
+**Bayesian covariate search** (issue #379, research, `docs/bayesian-covariate-search.md`,
+`validation/covariates_bayesian/`): a grouped regularized horseshoe and a Bayesian group LASSO as one
+shared density (`mantra-fit`'s `population_prior/shrinkage.rs`: `ShrinkagePrior`, scale mixture
+`beta_k = z_k s_g(a) / u_k`, every scale's law a declared `ScaleDistribution`, never defaulted).
+- As population-prior factors (`regularized_horseshoe`, `bayesian_group_lasso`) they are
+  **hierarchical**: only `nuts` and `metropolis-gibbs` read one, and every reader that reports a
+  point refuses it by name (`population_prior::refuse_hierarchical`).
+- The sampled state gains the hyperparameters (`[c; w; a]`); a draw's `population` stays chart
+  coordinates and its `auxiliary` lists them, both skipped when empty so no existing artifact moves.
+  The Gibbs sampler's hyper step draws exactly where the law is conjugate and walks elsewhere.
+- `mantra held-out-density` (`posterior_sampling/held_out.rs`): held-out subjects' log predictive
+  density by importance sampling at each subject's mode, `PosteriorPredictiveHeldOutDensity` over a
+  sample's draws or `PlugInHeldOutDensity` at a fit, one estimator for both.
+- PostRe: `projpred`'s `reference: {kind: shrinkage, prior}` (`ShrinkagePotential`; the older
+  `horseshoe` arm is kept to the bit), `postre export` (a structure's package, prior and held
+  request with a provenance record; structure and starts only, never a recycled posterior as a
+  prior) and `postre decide` (a declared interval rule and contrast probabilities from draws, a
+  selection decision apart from the posterior).
+
+**The group LASSO as a catalog optimizer** (issue #368, `docs/group-lasso.md`): `mantra fit
+--optimizer group-lasso --group-lasso-request FILE` (`FitConfig::group_lasso`,
+`group_lasso/catalog.rs`) is proximal Newton on `LaplaceContinuous` plus the penalty, single-level
+plans only, converged on the proximal condition. Its result is a `FitResult` with a `group_lasso`
+record (`lasso(<objective>)`, likelihood and penalty apart, each group's norm and KKT residual).
+`FitResult::penalized()` names it and every marginal-fit reader refuses it through
+`group_lasso::refuse_penalized` (uncertainty, SIR, the score screen's null, PostRe's banks,
+information criteria; `CheckRule::GroupLasso` in a project comparison); the default uncertainty
+step records `uncertainty_unavailable`. It refuses a population prior, model events, a mixture and
+a FREM plan. A catalog loop on a model with no real-domain coefficient skips it by
+`OptimizerKind::is_penalized`.
+
 ## Scientific constraints
 
 The authoritative, tool-agnostic list of invariants lives in [`AGENTS.md`](AGENTS.md)
