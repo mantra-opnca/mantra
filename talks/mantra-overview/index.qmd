@@ -1,9 +1,6 @@
 ---
 title: "MANTRA"
 subtitle: "Manifold Analysis and NLME Transport Runtime Architecture<br>a geometry-first population PK/NLME runtime"
-author: "John Prybylski"
-date: "December 2026"
-date-format: "MMMM YYYY"
 format:
   revealjs:
     theme: [default, theme.scss]
