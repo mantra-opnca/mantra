@@ -604,11 +604,10 @@ Objectives are named for what they are: `ImportanceRecycledMarginalContinuous`, 
 
 ## PostRe evidence {.smaller}
 
-![](figures/pmx_coveval_selection.png){width="100%"}
 
 ::: {.columns}
 ::: {.column width="50%"}
-**PMX-CovEval** (Karlsen et al. 2026), 11 scenarios ported from the published benchmark (above):
+**PMX-CovEval** (Karlsen et al. 2026), 11 scenarios ported from the published benchmark (below):
 
 - draw stepwise selected the **same pairs as SCM in 10 of 11** scenarios
 - wall time over all 11: SCM **12.3 h**, draw bank + stepwise **0.95 h** (9–20× on the large pooled
@@ -622,6 +621,10 @@ Objectives are named for what they are: `ImportanceRecycledMarginalContinuous`, 
 - with 20% of covariates missing, FREM on the bank marginalizes them and matches refitted FREM
 :::
 :::
+
+![](figures/pmx_coveval_selection.png){height="350px" fig-align="center"}
+
+<span class="figcap">PMX-CovEval: each method's selected covariate pairs against the truth, by scenario (`validation/pmx_coveval`).</span>
 
 ## More covariate tooling {.smaller}
 
