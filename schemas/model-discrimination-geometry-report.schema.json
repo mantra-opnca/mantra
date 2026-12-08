@@ -1,0 +1,350 @@
+{
+  "$defs": {
+    "GeometryCell": {
+      "additionalProperties": false,
+      "properties": {
+        "generator": {
+          "type": "string"
+        },
+        "information": {
+          "items": {
+            "$ref": "#/$defs/InformationSummary"
+          },
+          "type": "array"
+        },
+        "point": {
+          "type": "string"
+        },
+        "scenario": {
+          "type": "string"
+        },
+        "separations": {
+          "items": {
+            "$ref": "#/$defs/Separation"
+          },
+          "type": "array"
+        },
+        "tested_direction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TestedDirection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tested_direction_unavailable": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "scenario",
+        "point",
+        "generator",
+        "separations",
+        "information"
+      ],
+      "type": "object"
+    },
+    "GeometryDesign": {
+      "additionalProperties": false,
+      "properties": {
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/GeometryCell"
+          },
+          "type": "array"
+        },
+        "design": {
+          "type": "string"
+        },
+        "informative_records": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "design",
+        "subjects",
+        "informative_records",
+        "cells"
+      ],
+      "type": "object"
+    },
+    "InformationSummary": {
+      "additionalProperties": false,
+      "description": "One candidate's information over the design.",
+      "properties": {
+        "candidate": {
+          "$ref": "#/$defs/Side"
+        },
+        "condition_number": {
+          "description": "Largest over smallest eigenvalue of the information scaled to a unit diagonal.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "coordinates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "log_determinant": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unavailable": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "candidate",
+        "coordinates"
+      ],
+      "type": "object"
+    },
+    "ModelSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinates": {
+          "description": "Estimated coordinates (`k`).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "model_hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "model_hash",
+        "coordinates"
+      ],
+      "type": "object"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "coupling": {
+          "description": "How the replicates' random numbers are shared between cells.",
+          "type": "string"
+        },
+        "interval_level": {
+          "format": "double",
+          "type": "number"
+        },
+        "request_digest": {
+          "type": "string"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seed",
+        "request_digest",
+        "interval_level",
+        "coupling"
+      ],
+      "type": "object"
+    },
+    "Separation": {
+      "additionalProperties": false,
+      "description": "The generator against one candidate that is not it.",
+      "properties": {
+        "candidate": {
+          "$ref": "#/$defs/Side"
+        },
+        "population_under_candidate": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "population_under_generator": {
+          "description": "The first-order marginal-law quadratic form, under the generator's law and under the\ncandidate's.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "raw_prediction_distance": {
+          "description": "The baseline: the unweighted sum of squared differences of the typical predictions.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "typical_under_generator": {
+          "description": "The typical subject's, under the generator's residual law.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unavailable": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "candidate"
+      ],
+      "type": "object"
+    },
+    "Side": {
+      "description": "One of the two candidates.",
+      "enum": [
+        "a",
+        "b"
+      ],
+      "type": "string"
+    },
+    "StatisticDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "definition": {
+          "description": "What the number is, in words, with its orientation.",
+          "type": "string"
+        },
+        "degrees_of_freedom": {
+          "description": "The likelihood-ratio statistic's degrees of freedom.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "definition"
+      ],
+      "type": "object"
+    },
+    "TestedDirection": {
+      "additionalProperties": false,
+      "description": "The tested direction of a nested pair in the full model's information at the null.",
+      "properties": {
+        "angle_degrees": {
+          "description": "The angle, in degrees, between the shift and the nuisance tangent space in the\ninformation metric: `asin sqrt(efficient / information)`. Ninety is orthogonal (the\nnuisance parameters cost the test nothing), zero is confounded.",
+          "format": "double",
+          "type": "number"
+        },
+        "efficient_information": {
+          "description": "`delta' I_eff delta`: with them estimated; the local noncentrality.",
+          "format": "double",
+          "type": "number"
+        },
+        "information": {
+          "description": "`delta' I_tt delta`: the shift's information with the nuisance parameters known.",
+          "format": "double",
+          "type": "number"
+        },
+        "shift": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "tested": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "tested",
+        "shift",
+        "information",
+        "efficient_information",
+        "angle_degrees"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.model-discrimination-geometry-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "a": {
+      "$ref": "#/$defs/ModelSummary"
+    },
+    "b": {
+      "$ref": "#/$defs/ModelSummary"
+    },
+    "designs": {
+      "items": {
+        "$ref": "#/$defs/GeometryDesign"
+      },
+      "type": "array"
+    },
+    "information": {
+      "description": "What every information here is.",
+      "type": "string"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "schema_version": {
+      "const": "mantra.model-discrimination-geometry-report/v1alpha1"
+    },
+    "statistic": {
+      "$ref": "#/$defs/StatisticDeclaration"
+    }
+  },
+  "required": [
+    "schema_version",
+    "a",
+    "b",
+    "statistic",
+    "information",
+    "designs",
+    "provenance",
+    "notes"
+  ],
+  "title": "MANTRA model discrimination geometry report",
+  "type": "object"
+}

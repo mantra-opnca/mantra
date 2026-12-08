@@ -76,6 +76,53 @@ pub fn quantile(p: f64, df: usize) -> Result<f64> {
     Ok(0.5 * (lower + upper))
 }
 
+/// The Poisson weights of a noncentral chi-square's mixture, `(j, ln w_j)` with
+/// `w_j = e^(-lambda/2) (lambda/2)^j / j!`, over the `j` that carry all but `1e-16` of the mass.
+fn noncentral_terms(noncentrality: f64) -> Vec<(usize, f64)> {
+    let half = 0.5 * noncentrality;
+    if half <= 0.0 {
+        return vec![(0, 0.0)];
+    }
+    let reach = 12.0 * half.sqrt() + 40.0;
+    let first = (half - reach).max(0.0).floor() as usize;
+    let last = (half + reach).ceil() as usize;
+    (first..=last)
+        .map(|j| {
+            let ln_weight = -half + j as f64 * math::ln(half)
+                - crate::special_functions::ln_gamma(j as f64 + 1.0);
+            (j, ln_weight)
+        })
+        .collect()
+}
+
+/// `P(X > x)` for `X` noncentral chi-square with `df` degrees of freedom and noncentrality
+/// `noncentrality >= 0`: the Poisson mixture of central survival functions (issue #238).
+pub fn noncentral_sf(x: f64, df: usize, noncentrality: f64) -> f64 {
+    if x <= 0.0 {
+        return 1.0;
+    }
+    noncentral_terms(noncentrality)
+        .into_iter()
+        .map(|(j, ln_weight)| math::exp(ln_weight) * sf(x, df + 2 * j))
+        .sum::<f64>()
+        .clamp(0.0, 1.0)
+}
+
+/// The log density of the same law at `x > 0`.
+pub fn noncentral_ln_pdf(x: f64, df: usize, noncentrality: f64) -> f64 {
+    let terms: Vec<f64> = noncentral_terms(noncentrality)
+        .into_iter()
+        .map(|(j, ln_weight)| {
+            let half_k = 0.5 * (df + 2 * j) as f64;
+            ln_weight + (half_k - 1.0) * math::ln(x)
+                - 0.5 * x
+                - half_k * std::f64::consts::LN_2
+                - crate::special_functions::ln_gamma(half_k)
+        })
+        .collect();
+    math::log_sum_exp(&terms)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -101,6 +148,41 @@ mod tests {
         // ln Q(2, 1000) = -993.0912452206848 (mpmath): sf underflows, ln_sf keeps its digits.
         assert_eq!(sf(2000.0, 4), 0.0);
         assert!((ln_sf(2000.0, 4) + 993.091_245_220_684_8).abs() < 1e-9);
+    }
+
+    // Reference values from scipy.stats.ncx2 (scipy 1.13.1).
+    #[test]
+    fn the_noncentral_law_matches_scipy_and_reduces_to_the_central_one() {
+        for (x, df, lambda, tail, ln_pdf) in [
+            (
+                3.841_458_820_694_124,
+                1,
+                2.5,
+                0.352_608_082_444_702_5,
+                -2.354_734_530_802_808_5,
+            ),
+            (
+                5.991,
+                2,
+                10.0,
+                0.815_447_632_724_628,
+                -2.873_267_927_684_644,
+            ),
+            (
+                30.0,
+                3,
+                60.0,
+                0.992_285_652_682_590_5,
+                -6.232_851_123_682_817,
+            ),
+        ] {
+            assert!(
+                (noncentral_sf(x, df, lambda) - tail).abs() < 1e-12,
+                "{x} {df} {lambda}"
+            );
+            assert!((noncentral_ln_pdf(x, df, lambda) - ln_pdf).abs() < 1e-11);
+        }
+        assert!((noncentral_sf(3.0, 2, 0.0) - sf(3.0, 2)).abs() < 1e-15);
     }
 
     #[test]

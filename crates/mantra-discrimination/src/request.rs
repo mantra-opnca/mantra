@@ -85,6 +85,9 @@ pub struct DiscriminationRequest {
     /// The budget of a mapped analysis (`mantra discriminate mapped`); a study does not read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mapped: Option<crate::mapped::MappedSpec>,
+    /// The budget of the parametric accelerators (`mantra discriminate parametric`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parametric: Option<crate::parametric::ParametricSpec>,
     #[serde(default)]
     pub seed: u64,
     /// The level of every Monte Carlo interval.

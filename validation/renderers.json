@@ -1295,6 +1295,14 @@
   ]
  },
  {
+  "script": "render_model_discrimination.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
+ },
+ {
   "script": "render_library_on_bank.py",
   "args": [
    "--mode",

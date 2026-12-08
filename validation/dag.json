@@ -2502,6 +2502,11 @@
    "after": []
   },
   {
+   "command": "just model-discrimination-smoke",
+   "seconds": 60.0,
+   "after": []
+  },
+  {
    "command": "just covariate-plotset",
    "seconds": 10.0,
    "after": []

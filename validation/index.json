@@ -673,9 +673,9 @@
   },
   {
     "dir": "model_discrimination",
-    "evidence": "Issue #238 (research): calibrated discrimination of one prespecified pair of rival models (`mantra discriminate`). The fixtures of the simulate-and-refit reference: two simple linear-Gaussian hypotheses against the closed-form Neyman-Pearson test, a nested covariate pair, a variance on its boundary, strictly non-nested error models with a generator neither holds, an overlapping pair, two endpoints that disagree and a site-level pair.",
-    "tier": "tests",
-    "runs": "Tests every commit (`-p mantra-discrimination`, `-p mantra-reference discrimination`)"
+    "evidence": "Issue #238 (research): calibrated discrimination of one prespecified pair of rival models (`mantra discriminate`), run as the preregistered `protocol.json`. Two simple linear-Gaussian hypotheses against the closed-form Neyman-Pearson test; a nested covariate pair's empirical critical values, type-I error and power by size beside the chi-square rule on the same fits; a variance on its boundary; strictly non-nested error models with a generator neither holds, under Vuong's statistic, AIC and BIC; an overlapping pair; two endpoints that disagree under the joint score, declared weightings and each endpoint left out; a site-level pair. The accelerators (mapped power, estimated and local noncentrality) beside the study with their cost and refusals, the geometry diagnostics ranked against the study's power across designs, the gate tables and the decision.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`-p mantra-discrimination`, `-p mantra-reference discrimination`); `just model-discrimination-smoke` in `just validation`; `just on-demand model-discrimination-study`"
   },
   {
     "dir": "model_events",

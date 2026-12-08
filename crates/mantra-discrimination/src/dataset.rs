@@ -274,7 +274,7 @@ impl<'a> Pair<'a> {
         })
     }
 
-    fn package(&self, side: Side) -> &'a ModelPackage {
+    pub fn package(&self, side: Side) -> &'a ModelPackage {
         match side {
             Side::A => self.packages[0],
             Side::B => self.packages[1],

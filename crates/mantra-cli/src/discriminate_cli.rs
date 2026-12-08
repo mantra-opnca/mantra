@@ -95,6 +95,33 @@ pub enum DiscriminateCommand {
         #[arg(long, requires = "calibration")]
         design: Option<String>,
     },
+    /// Parametric accelerators of a nested likelihood-ratio test's power
+    /// (`mantra.model-discrimination-parametric-report/v1alpha1`): the statistic under each
+    /// alternative read as noncentral chi-square, its noncentrality fitted to a study's first
+    /// replicates (read from and written to `--checkpoint`, the study's own) or computed from
+    /// the first-order information at the null with nothing simulated. Regular theory, to be
+    /// read beside a study; any other statistic is refused.
+    Parametric {
+        #[command(flatten)]
+        inputs: Inputs,
+        #[arg(long)]
+        checkpoint: Option<PathBuf>,
+        /// A study report of the same request, for an empirical threshold.
+        #[arg(long)]
+        calibration: Option<PathBuf>,
+        #[arg(long, requires = "calibration")]
+        design: Option<String>,
+    },
+    /// Geometry diagnostics of the pair over each design
+    /// (`mantra.model-discrimination-geometry-report/v1alpha1`): separations of the predicted
+    /// laws, a nested pair's tested direction in the first-order information (its efficient
+    /// information, local noncentrality and angle to the nuisance tangent space), and the
+    /// baselines (raw prediction distance, condition number, log determinant). Nothing is
+    /// simulated or fitted. Diagnostics, never a power.
+    Geometry {
+        #[command(flatten)]
+        inputs: Inputs,
+    },
 }
 
 impl DiscriminateCommand {
@@ -104,15 +131,19 @@ impl DiscriminateCommand {
             Self::Apply { .. } => "discriminate-apply",
             Self::Study { .. } => "discriminate-study",
             Self::Mapped { .. } => "discriminate-mapped",
+            Self::Parametric { .. } => "discriminate-parametric",
+            Self::Geometry { .. } => "discriminate-geometry",
         }
     }
 
     fn inputs(&self) -> &Inputs {
         match self {
             Self::Check { inputs }
+            | Self::Geometry { inputs }
             | Self::Apply { inputs, .. }
             | Self::Study { inputs, .. }
-            | Self::Mapped { inputs, .. } => inputs,
+            | Self::Mapped { inputs, .. }
+            | Self::Parametric { inputs, .. } => inputs,
         }
     }
 }
@@ -345,6 +376,16 @@ fn check(resolved: &Resolved) -> Result<CheckReport> {
     })
 }
 
+/// The checkpoint at `path`, under the fingerprint of everything the fits are computed from.
+fn open_checkpoint(resolved: &Resolved, path: Option<&Path>) -> Result<Option<CheckpointFile>> {
+    path.map(|path| {
+        let parts: Vec<&[u8]> = resolved.bytes.iter().map(Vec::as_slice).collect();
+        let fingerprint = mantra_api::interop::checkpoint::fingerprint(&parts);
+        CheckpointFile::open(path, &fingerprint).map_err(anyhow::Error::msg)
+    })
+    .transpose()
+}
+
 /// The calibrating report and the design of it whose thresholds apply.
 fn calibrating(
     calibration: Option<&Path>,
@@ -421,17 +462,53 @@ pub(crate) fn run(
             };
             ctx.write_json(&report, output)?;
         }
-        DiscriminateCommand::Study { checkpoint, .. } => {
-            let file;
-            let store: &dyn OutcomeStore = match checkpoint {
-                Some(path) => {
-                    let parts: Vec<&[u8]> = resolved.bytes.iter().map(Vec::as_slice).collect();
-                    let fingerprint = mantra_api::interop::checkpoint::fingerprint(&parts);
-                    file = CheckpointFile::open(path, &fingerprint).map_err(anyhow::Error::msg)?;
-                    &file
-                }
-                None => &NoStore,
+        DiscriminateCommand::Geometry { .. } => {
+            let report = discrimination::geometry::run_geometry(&StudyInputs {
+                a: &resolved.a,
+                b: &resolved.b,
+                externals: &resolved.externals,
+                template: &resolved.template,
+                design_events: &resolved.design_events,
+                request: &resolved.request,
+                policy: &resolved.policy,
+                store: &NoStore,
+            })
+            .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&report, output)?;
+        }
+        DiscriminateCommand::Parametric {
+            checkpoint,
+            calibration,
+            design,
+            ..
+        } => {
+            let calibrated = calibrating(calibration.as_deref(), design.as_ref())?;
+            let file = open_checkpoint(&resolved, checkpoint.as_deref())?;
+            let store: &dyn OutcomeStore = file.as_ref().map_or(&NoStore, |file| file);
+            let report = {
+                let _phase = ctx.progress.phase("parametric power");
+                discrimination::parametric::run_parametric(
+                    &StudyInputs {
+                        a: &resolved.a,
+                        b: &resolved.b,
+                        externals: &resolved.externals,
+                        template: &resolved.template,
+                        design_events: &resolved.design_events,
+                        request: &resolved.request,
+                        policy: &resolved.policy,
+                        store,
+                    },
+                    calibrated
+                        .as_ref()
+                        .map(|(report, design)| (report, design.as_str())),
+                )
+                .map_err(anyhow::Error::msg)?
             };
+            ctx.write_json(&report, output)?;
+        }
+        DiscriminateCommand::Study { checkpoint, .. } => {
+            let file = open_checkpoint(&resolved, checkpoint.as_deref())?;
+            let store: &dyn OutcomeStore = file.as_ref().map_or(&NoStore, |file| file);
             let report = {
                 let _phase = ctx.progress.phase("model discrimination study");
                 discrimination::run_study(&StudyInputs {

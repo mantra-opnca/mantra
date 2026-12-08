@@ -8,7 +8,9 @@
 
 pub mod dataset;
 pub mod decision;
+pub mod geometry;
 pub mod mapped;
+pub mod parametric;
 pub mod report;
 pub mod request;
 pub mod statistic;

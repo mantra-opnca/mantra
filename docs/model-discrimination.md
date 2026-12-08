@@ -174,7 +174,70 @@ Results are bitwise identical at any thread count and whether or not a run was r
 (`--checkpoint`, an NDJSON under the fingerprint of every input file; another analysis's file is
 refused).
 
-## 8. Commands
+## 8. Endpoint policies
+
+The default is the joint analysis. Two declared alternatives change what is decided, never how a
+statistic is read:
+
+- `leave_out_endpoints` names endpoints whose records are removed before either model is fitted,
+  on every simulated and observed dataset alike. A residual parameter only those endpoints read is
+  held at its package value in each model (a note in the report lists them). What remains may no
+  longer inform a model: a fit that then stops short is a counted failure of that model, not a
+  preference for the other.
+- `weighted_endpoint_utility` is a statistic: a weighted sum of the endpoints' terms of section 6
+  and, with a declared weight, the shared remainder. It is a declared policy, calibrated as a
+  whole or given fixed thresholds; it is never a likelihood ratio and takes no nominal threshold.
+  An endpoint with no declared weight is a failed statistic, never a weight of zero. The rule's
+  `endpoint_constraints` make a preference indeterminate while it costs a named endpoint more
+  than a declared amount.
+
+## 9. Accelerators
+
+Each estimates the power of a rule without the study's full count of fits. None is the reference,
+and each refuses by name what it cannot assess.
+
+**Mapped power** (`discriminate mapped`, after the Monte Carlo mapped power of Vong, Bergstrand,
+Nyberg and Karlsson). Per design and alternative cell, one dataset of at least `mapped.units`
+subjects (the design repeated) is simulated and both models are fitted to it once. The units'
+paired terms are then resampled at the design's size, the same number from each design subject's
+copies, and the rule applied to each resample's sum. It reports the rate with a finite-pool
+standard error (the spread across `pools` disjoint sub-pools) apart from the resampling error.
+It assumes the estimates at the design's size are those of the large fit, so it ignores the
+optimism of refitting: on the nested fixture it reads low power too low. Refused: a null scenario
+(the pool is drawn under an alternative), a unit that is not the subject, an objective whose
+units do not add to it, a statistic that reads endpoint terms, and an empirical threshold with no
+study report to read it from.
+
+**Parametric power** (`discriminate parametric`), for a likelihood-ratio statistic of a declared
+nested pair only, reading the statistic under an alternative as noncentral chi-square with the
+test's degrees of freedom:
+
+- *estimated* (after Ueckert, Karlsson and Hooker): the noncentrality fitted by maximum
+  likelihood to the statistics of the study's first `parametric.replicates` evaluation replicates
+  (the study's own keyed replicates, through its checkpoint), with a percentile interval over
+  keyed bootstrap resamples. A replicate with no statistic is left out of the fit and counted
+  (`valid` beside `replicates`).
+- *local*: `delta' I_eff delta`, the tested parameters' shift in their efficient information
+  within the full model's first-order Fisher-Rao information at the null (reduced variant; the
+  full variant's dependence of the covariance on the fixed effects overstated the noncentrality
+  about fourfold on the nested fixture). Nothing is simulated or fitted. Refused where the
+  generator is not the full model, the truth point moves a parameter both models have, or a
+  tested parameter is not real-domain.
+
+Both are regular theory: neither is offered for a boundary test or a non-nested pair.
+
+## 10. Geometry diagnostics
+
+`discriminate geometry` simulates and fits nothing. Per design and alternative cell it reports
+the first-order marginal-law and typical-subject separations of the generator from each candidate
+that is not it (`mantra-screening`'s quadratic forms, never called distances); for a nested pair,
+the tested direction's information with the nuisance parameters known and estimated and the angle
+between the two (ninety degrees: the nuisance parameters cost the test nothing); and the
+baselines a diagnostic must beat: the unweighted squared distance of typical predictions, and
+each candidate's information condition number and log determinant. These are diagnostics of the
+models and the design, never a power; a design chosen from them is verified by a study.
+
+## 11. Commands
 
 ```sh
 mantra discriminate check A.model.json B.model.json events.json request.json
@@ -183,10 +246,16 @@ mantra discriminate apply A.model.json B.model.json observed.events.json request
     --calibration study.report.json --design n24
 ```
 
+```sh
+mantra discriminate mapped A.model.json B.model.json events.json request.json
+mantra discriminate parametric A.model.json B.model.json events.json request.json --checkpoint run.ndjson
+mantra discriminate geometry A.model.json B.model.json events.json request.json
+```
+
 `apply` judges one observed dataset. An empirical threshold is read from a study report of the
 same request (checked by digest); without one the dataset has a statistic and no decision.
 
-## 9. Evidence
+## 12. Evidence
 
 `validation/model_discrimination/`. The oracle is `mantra-reference`'s `discrimination.rs`: the
 closed-form Neyman-Pearson test of two simple linear-Gaussian hypotheses, the exact log density

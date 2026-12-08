@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 use crate::dataset::{analyse_dataset, DatasetStatus, FitSummary, Pair};
 use crate::decision::{ResolvedRule, ResolvedThreshold};
 use crate::report::{DiscriminationReport, ModelSummary, Provenance, StatisticDeclaration};
-use crate::request::{Decision, DiscriminationRequest, Role, StatisticSpec};
+use crate::request::{Decision, DiscriminationRequest, Role, Side, StatisticSpec};
 use crate::statistic::{statistic, Evidence, UnitSummary};
 use crate::study::{self, STUDY_RUN};
 
@@ -366,6 +366,19 @@ pub fn run_mapped(inputs: &MappedInputs<'_>) -> Result<MappedReport> {
                 (replica.subject.0.as_str(), (stratum, replica.pass - 1))
             })
             .collect();
+        // Known from the plans, before a dataset is simulated or a model fitted: a group tier
+        // makes the group the independent unit.
+        let grouped = [Side::A, Side::B].into_iter().find_map(|side| {
+            let plan = mantra_fit::compile_with_held(pair.package(side), None, &population).ok()?;
+            (!plan.group_chain.is_empty()).then(|| {
+                format!(
+                    "the independent unit is not the subject (model {} has a group-level random \
+                     effect): the large dataset replicates the design's subjects, never its \
+                     groups, and resampling subjects would treat dependent terms as independent",
+                    side.word()
+                )
+            })
+        });
         let mut cells = Vec::new();
         for scenario in &request.scenarios {
             for point in scenario.points() {
@@ -387,6 +400,11 @@ pub fn run_mapped(inputs: &MappedInputs<'_>) -> Result<MappedReport> {
                          design's size, which a mapped analysis does not do"
                             .into(),
                     );
+                    cells.push(cell);
+                    continue;
+                }
+                if let Some(reason) = &grouped {
+                    cell.not_assessed = Some(reason.clone());
                     cells.push(cell);
                     continue;
                 }

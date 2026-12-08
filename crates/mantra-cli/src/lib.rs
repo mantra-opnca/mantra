@@ -3135,6 +3135,20 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "model-discrimination-parametric-report.schema.json",
+            contract_schema::<mantra_api::discrimination::parametric::ParametricReport>(
+                mantra_api::discrimination::parametric::PARAMETRIC_REPORT_SCHEMA,
+                "MANTRA model discrimination parametric-power report",
+            )?,
+        ),
+        (
+            "model-discrimination-geometry-report.schema.json",
+            contract_schema::<mantra_api::discrimination::geometry::GeometryReport>(
+                mantra_api::discrimination::geometry::GEOMETRY_REPORT_SCHEMA,
+                "MANTRA model discrimination geometry report",
+            )?,
+        ),
+        (
             "model-discrimination-check.schema.json",
             contract_schema::<discriminate_cli::CheckReport>(
                 discriminate_cli::CHECK_REPORT_SCHEMA,

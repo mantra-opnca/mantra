@@ -559,6 +559,27 @@
         }
       ]
     },
+    "ParametricSpec": {
+      "additionalProperties": false,
+      "description": "How a parametric analysis spends its budget.",
+      "properties": {
+        "bootstrap": {
+          "default": 1000,
+          "description": "Bootstrap resamples of those statistics for the power's interval.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "replicates": {
+          "default": 100,
+          "description": "Evaluation replicates of each alternative cell the noncentrality is fitted to: a study's\nfirst this many.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "PowerGate": {
       "additionalProperties": false,
       "properties": {
@@ -1041,6 +1062,17 @@
     },
     "models": {
       "$ref": "#/$defs/Models"
+    },
+    "parametric": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ParametricSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The budget of the parametric accelerators (`mantra discriminate parametric`)."
     },
     "replicates": {
       "$ref": "#/$defs/Replicates",

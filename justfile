@@ -1726,6 +1726,24 @@ aggregate-integration-multinma:
     python3 validation/scripts/aggregate_integration_multinma.py .
     python3 validation/scripts/render_aggregate_integration.py . --mode full
 
+# Issue #238, the smoke tier: every part of the model-discrimination study at a handful of
+# replicates (the fixtures rewritten first); writes validation/model_discrimination/README.smoke.md.
+model-discrimination-smoke:
+    python3 validation/scripts/model_discrimination_fixtures.py
+    python3 validation/scripts/model_discrimination_study.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_model_discrimination.py . --mode smoke
+    python3 validation/scripts/render_model_discrimination.py . --mode smoke
+
+# Issue #238, the full tier (on demand; run it with `just on-demand model-discrimination-study`):
+# the frozen validation/model_discrimination/protocol.json, resumable from the checkpoints under
+# target/model_discrimination/full/. Writes the report, figures and tables of
+# validation/model_discrimination/README.md.
+model-discrimination-study:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/model_discrimination_study.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_model_discrimination.py . --mode full
+    python3 validation/scripts/render_model_discrimination.py . --mode full
+
 # Issue #377, the full tier (on demand; run it with `just on-demand library-on-bank-study`): the
 # cells of validation/library_on_bank/protocol.json, the teacher route read from issue #227's
 # recorded report; the runner refuses unless the protocol is frozen. Writes the report, figures and
@@ -2283,6 +2301,8 @@ validation-serial:
     just library-on-bank-smoke
     # Issue #207: aggregate contributions derived from an individual model, validation/aggregate_integration/.
     just aggregate-integration-smoke
+    # Issue #238: calibrated two-model discrimination, validation/model_discrimination/.
+    just model-discrimination-smoke
     # Issue #380: the covariate-analysis starter plotsets, validation/covariate_plotset/.
     just covariate-plotset
     # Issue #213: FREM association geometry and observed-data information, validation/frem_geometry/.

@@ -787,3 +787,36 @@ pub fn thresholds_with(
         })
         .collect())
 }
+
+/// The evaluation replicates `range` of one cell, read from the store or computed and recorded:
+/// the same keyed replicates a study of the request runs.
+#[allow(clippy::too_many_arguments)]
+pub fn evaluation_outcomes(
+    inputs: &StudyInputs<'_>,
+    pair: &Pair<'_>,
+    design: &DesignSpec,
+    document: &CanonicalEventDocument,
+    population: &SegmentedPopulation,
+    scenario: &ScenarioSpec,
+    point: &TruthPoint,
+    range: std::ops::Range<usize>,
+) -> Result<Vec<ReplicateOutcome>> {
+    let (package, _) = truth_package(inputs, scenario, point)?;
+    let truth = mantra_fit::compile_with_held(&package, None, population)?;
+    let hash = package.package_hash()?;
+    run_replicates(
+        inputs,
+        pair,
+        &CellSetting {
+            design: design.id(),
+            scenario: &scenario.id,
+            point: &point.id,
+            truth: &truth,
+            truth_hash: &hash,
+            document,
+            population,
+        },
+        Phase::Evaluation,
+        range,
+    )
+}
