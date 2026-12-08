@@ -1,0 +1,797 @@
+---
+title: "MANTRA"
+subtitle: "Manifold Analysis and NLME Transport Runtime Architecture<br>a geometry-first population PK/NLME runtime"
+author: "John Prybylski"
+date: "December 2026"
+date-format: "MMMM YYYY"
+format:
+  revealjs:
+    theme: [default, theme.scss]
+    width: 1600
+    height: 900
+    margin: 0.06
+    slide-number: c/t
+    hash: true
+    transition: none
+    embed-resources: true
+    code-overflow: wrap
+    highlight-style: github
+    code-line-numbers: false
+    menu: true
+    toc: false
+execute:
+  echo: false
+---
+
+## What this talk covers {.smaller}
+
+::: {.columns}
+::: {.column width="50%"}
+**1. The core idea**
+
+- one portable model package, many analyses
+- quantities that always say what they are
+- geometry: the parameter space as a manifold
+
+**2. What you already use in NONMEM, and where it lives here**
+
+- analytical kernels, ODE solvers, events
+- objectives, optimizers, uncertainty
+- authoring, data binding, diagnostics
+:::
+
+::: {.column width="50%"}
+**3. What only MANTRA does**
+
+- exact derivatives, named information, honest failures
+- **PostRe**: covariate selection without refitting
+- design, decisions, extended inference, evidence
+
+**4. Where it is going**
+
+- the G0 → G3 / X roadmap and open issues
+- known gaps for a NONMEM user
+
+::: {.note}
+MANTRA is research software: it is not validated for clinical or regulatory decisions, and it
+does not claim NONMEM or FOCEI compatibility. Every objective is reported under its own name for
+that reason.
+:::
+:::
+:::
+
+# The core idea {.section-title}
+
+## What MANTRA is {.smaller}
+
+::: {.columns}
+::: {.column width="55%"}
+- A **Rust** scientific core (35 crates), with
+  - the `mantra` **CLI** (58 commands),
+  - a native **R package**: one function per CLI command, run in process, held to the binary's
+    output by parity tests,
+  - a bounded, certificate-producing **PharmPy adapter**.
+- A **typed model package** (`mantra.model-package/v1alpha5`): a JSON graph, compiled once to an
+  executable plan that every algorithm consumes.
+- **Validation as a shipped artifact**: ~200 studies under `validation/`, regenerated and
+  drift-checked; independent reference implementations for the scientific kernels.
+:::
+
+::: {.column width="45%"}
+::: {.box}
+**What it is not (yet)**
+
+- not a NONMEM / NM-TRAN reader, and not a FOCEI re-implementation
+- no claim of equal objective values with any other tool
+- not validated for regulatory use
+
+**What it aims to be**
+
+one scientific model that supports simulation, likelihood, information, fitting, design and
+language bindings, without being rebuilt per task and without numerical policy or dataset
+bindings leaking into it.
+:::
+:::
+:::
+
+## The portable model package
+
+::: {.flow}
+::: {.col}
+<div class="card model"><b>Model package</b><br>parameters · Ω · expressions · component · endpoints · likelihoods</div>
+<div class="card model"><b>Data binding</b><br>CSV column roles · EVID classes · units · declared covariates</div>
+<div class="card side"><b>Analysis request</b><br>objective · optimizer · prior · design · VPC · search</div>
+<div class="card side"><b>Runtime policy</b><br>threads · ODE solver · tolerances: never changes a bit</div>
+:::
+<div class="arrow">→</div>
+<div class="plan">ExecutableModelPlan<br><span style="font-weight:400">compiled once, hashed</span></div>
+<div class="arrow">→</div>
+::: {.col}
+<div class="out">simulate</div>
+<div class="out">evaluate · diagnostics</div>
+<div class="out">information · geometry</div>
+<div class="out">fit · uncertainty</div>
+<div class="out">design · decisions</div>
+:::
+:::
+
+
+- Four **separate artifacts**: model, data binding, analysis request, runtime policy. The model's
+  semantic hash does not change when you rebind data or change a solver.
+- Nothing downstream reads hard-coded `CL`/`V`/`KA` fields: every path reads the compiled plan.
+
+## Principles a pharmacometrician will notice {.smaller}
+
+| Principle | What it means in practice |
+|---|---|
+| **Name what you computed** | never "the FIM": expected vs observed vs Monte Carlo score vs Louis, its chart, its random-effect treatment. An objective is `LaplaceContinuous`, never "FOCEI". |
+| **Record states are distinct** | dose, observed, missing, censored and excluded records are never merged; MDV-style flags are declared, not inferred from coding. |
+| **Failures stay in the denominator** | a failed subject, replicate, draw or candidate is counted and named, never filtered out. |
+| **Refuse rather than approximate silently** | a zero residual variance (proportional error before the first dose) is refused by name, not floored; a lossy model translation is an error unless you opt in. |
+| **Bitwise reproducibility** | 1, 2 or 8 threads give the same bits; sums run in a declared order; every random stream is keyed. |
+| **Independent reference paths** | production and oracle code share types, never the algorithm being checked. |
+
+## Geometry first
+
+The population parameters live on a **product manifold**:
+positive parameters on a log chart, each Ω block on the log-Cholesky chart of the SPD cone, bounded
+parameters on logit charts.
+
+$$
+\theta \in (0,\infty)^{p} \times \mathrm{SPD}(q) \times \cdots,
+\qquad
+\text{metric } G(\theta) = I(\theta)\ \text{(a declared information operator)}
+$$
+
+- The **default optimizer** is a Riemannian trust region (Steihaug–Toint truncated CG) with the
+  Fisher information as metric and the exact Hessian through each subject's conditional mode (implicit
+  function theorem).
+- Natural-gradient steps are invariant to how a parameter is written: the same fit for a
+  coefficient written in units from $2^{-30}$ to $2^{30}$.
+- The same geometry powers **uncertainty**, **identifiability**, **design** and **model screening**,
+  rather than each being a separate tool.
+
+::: {.note}
+Random effects are handled in the basis where each block's prior is the identity ($\eta = L z$),
+never through $\Omega^{-1}$: a collapsing variance no longer destroys the gradient.
+:::
+
+# Familiar ground: NONMEM concepts in MANTRA {.section-title}
+
+## A rough map from control stream to package {.smaller}
+
+| NONMEM | MANTRA | Note |
+|---|---|---|
+| `$THETA` | `parameters` (unit, domain, role) | units are UCUM, checked by dimension |
+| `$OMEGA` / `BLOCK` / `SAME` / `FIX` | `random_effects` blocks; `same` relation; held parameters | a single covariance *cell* or correlation can be held |
+| `$SIGMA` + `$ERROR` | `endpoints` with a `likelihood` | each endpoint owns its residual parameters |
+| `$PK` | `individual_parameters` expressions | `bounded_variability` for logit/exp forms |
+| `ADVAN/TRANS` | analytical `components` | the route belongs to the dose *event* |
+| `$DES` | `generic_ode` component | derivatives as typed expressions |
+| `$MIX` | `population_mixture` | `mantra classify` for posterior class |
+| IOV via `$OMEGA` per occasion | occasion / period / group levels | nested study–arm levels too |
+| `$EST` (chained) | `mantra fit`, `mantra fit-pipeline` | stages hand over by declared transfer |
+| `$COV` | `mantra uncertainty`, `sir` | metric reported before any ridge |
+| `$SIM` / `$TABLE` | `simulate`, `diagnostics`, `outputs` | IPRED, IWRES, CWRES, NPDE |
+| dataset + `$INPUT` | `bind-data` profile | EVID classes, MDV/CENS codes, ADDL/II |
+
+::: {.note}
+A map for orientation only: these are not translations with equal semantics, and MANTRA does not
+read control streams. The PharmPy adapter is the bridge for models expressed in PharmPy.
+:::
+
+## Analytical built-ins {.smaller}
+
+::: {.columns}
+::: {.column width="55%"}
+| Component | Covers |
+|---|---|
+| `one_compartment_linear` | IV bolus, infusion, first-order absorption |
+| `mammillary_linear` | 0–3 peripherals in closed form; >3 compile to a matrix exponential, with a notice |
+| absorption submodels | first-order, zero-order, parallel, K0KA, K0KA*, Savic transit, split ("complex") dosing with release windows |
+| `transit_absorption_linear` | transit chain with IV routed straight to central |
+| Michaelis–Menten, zero-order elimination | nonlinear specialized kernels |
+| `matrix_exponential` | any linear system; Padé [6/6] with Higham scaling |
+
+Lag, F, rate and duration are **dose values**, from the record or the model, with exact derivatives
+through a moving lag.
+:::
+
+::: {.column width="45%"}
+**Robustness you do not see**
+
+- the mammillary eigen-decomposition uses the **arrowhead** structure: a cancellation-free
+  characteristic polynomial. The textbook cubic gave a three-compartment fit an objective
+  **1.29 nats too low** at large Q.
+- small-argument series where the closed form loses digits (`|x| ≤ 0.5`).
+- a `generic_ode` proved **affine** in its state runs on the matrix exponential automatically.
+
+**Routes are declared sets**: a component lists the routes it accepts; an undeclared route on a dose is
+an error, never a coercion.
+:::
+:::
+
+## ODE solvers and events {.smaller}
+
+::: {.columns}
+::: {.column width="50%"}
+**Steppers** (`generic_ode`), chosen *per derivative order*:
+
+| Method | Use |
+|---|---|
+| `bdf` | default; stiff-safe |
+| `auto` | `tsit45`, falling back to `bdf` on a typed stiffness failure; default for 2nd order |
+| `tsit45` | explicit, non-stiff |
+| `esdirk34`, `rodas4` | research comparators |
+| `rodas4_jet` | Rosenbrock on jet-valued state: Jacobian size independent of the number of parameters |
+
+Exact forward sensitivities to 2nd (and higher) order, plus a checkpointed adjoint. Default
+`rtol 1e-8`, `atol 1e-10`.
+:::
+
+::: {.column width="50%"}
+**Time and events**
+
+- **Clocks**: a model reads time only through a named clock (`time_since` a dose, nominal time,
+  regimen cycle, calendar), always with a unit.
+- **Model-triggered events** (MTIME-like, and more): doses, resets and stops at times the model
+  computes; threshold triggers located inside the solve; guards and registers for dynamic dosing
+  rules. Checked against mrgsolve's dynamic-dosing platelet example.
+- Resets, state starts, ADDL/II expanded to explicit records.
+
+::: {.note}
+Why `auto` at 2nd order: at the same `rtol`, `bdf`'s global error is ~100× `tsit45`'s on a non-stiff
+model, and the conditional-mode search runs on the 2nd-order solve.
+:::
+:::
+:::
+
+## Objective functions: every one under its own name {.smaller}
+
+| Objective | What it is | Closest familiar idea (not an equivalence) |
+|---|---|---|
+| `LaplaceContinuous` <span class="tag prod">default</span> | one-node Laplace at the exact conditional mode with the **exact** conditional Hessian | `LAPLACIAN` |
+| `AdaptiveGaussHermiteContinuous {n}` | adaptive Gauss–Hermite, `n` nodes per dimension; `n = 1` is Laplace | AGQ |
+| `LaplaceExpectedCurvatureContinuous` | one-node term, expected-information curvature | FOCE-I-style curvature |
+| `FirstOrderGaussianContinuous` | Gaussian law linearized at η = 0, exact score and Fisher | FO |
+| `FirstOrderConditionalGaussianContinuous` | linearized at each subject's mode, differentiated through it | FOCE (linearized) |
+| `ImportanceSamplingContinuous` | Monte Carlo estimate of the exact marginal, with its SE | IMP evaluation |
+| `StochasticApproximationEm` <span class="tag ref">reference</span> | SAEM with MH chains, never called exact | SAEM |
+| `DiscreteMixingContinuous` | nonparametric mixing distribution (NPAG) | NPAG / Pmetrics |
+| `BayesianJointContinuous` | joint posterior under a declared prior (NUTS, Gibbs) | BAYES / Stan |
+
+`mantra laplace-adequacy` predicts, per subject, how far the one-node Laplace term is from the exact
+integral (Shun–McCullagh correction), and can measure the AGQ gain beside it.
+
+## Residual error and likelihoods {.smaller}
+
+::: {.columns}
+::: {.column width="50%"}
+**Continuous**
+
+- additive, proportional, combined (variance-additive *and* SD-additive), power, log-normal
+- **dTBS**: Box–Cox, Tukey g-h, heavy-tail transforms of both sides
+- left-censoring (M3-like, `−ln Φ`), interval and right censoring
+- multiple endpoints, each with its own residual parameters
+- `sample_size_scaled` and aggregate records for **MBMA** summaries
+
+**Discrete and time-to-event**
+
+- a 31-family distribution library (Stan names) plus survival families
+- count, ordinal, TTE; right and interval censoring in the library families
+:::
+
+::: {.column width="50%"}
+**Structured likelihoods**
+
+- `mixed_likelihood`: zero-inflation, hurdles, finite mixtures (CUB)
+- `observed_lag_likelihood`: condition on the previous observed DV (Markov models)
+- `hidden_markov_likelihood`: a latent Markov chain behind an endpoint; `mantra decode` gives
+  Viterbi paths and filtered states
+- `custom`: a typed expression for the negative log density, with exact derivatives
+
+::: {.note}
+Every likelihood declares how its expected information is computed (closed form, enumerated, or a
+Monte Carlo score), so the default optimizer works on all of them.
+:::
+:::
+:::
+
+## Optimizers {.smaller}
+
+::: {.columns}
+::: {.column width="52%"}
+| Family | Names |
+|---|---|
+| Riemannian | `rtr` <span class="tag prod">default</span>, `rbfgs`, `natural-gradient`, `fisher` |
+| Euclidean | `bfgs`, `lbfgs`, `euclidean` |
+| Joint | `joint-simultaneous` (θ and all η in one Newton step) |
+| Global | `gage` (GA), `cma-es` (IPOP), `multistart` (Sobol') |
+| Stages | `full-fisher-rao-trust-region`, `iterative-two-stage`, `saem`, `importance-em`, `importance-sampling` |
+| Sampling / nonparametric | `nuts`, `metropolis-gibbs`, `npag` |
+| Penalized | `group-lasso` |
+
+`mantra fit-pipeline` chains stages (e.g. ITS → SAEM → IMP → Laplace); only a final
+marginal-integral stage that meets its own convergence rule is **authoritative**.
+:::
+
+::: {.column width="48%"}
+```text
+$ mantra fit simple_initial.model.json \
+             simple_population.events.json
+Riemannian trust-region (Steihaug-Toint tCG)
+on product manifold with Fisher information
+metric and exact implicit-function-theorem
+Hessian
+
+iter  objective      |grad|
+   0  -28.9346       1.94
+   1  -31.8505       0.957
+   2  -32.5880       0.790
+   3  -32.9426       0.141
+   4  -32.9841       0.0201
+   5  -32.98432      2.1e-4
+   6  -32.98432      4.5e-8   converged
+```
+<span class="figcap">One-compartment example from `validation/basic`: 7 iterations, 0.15 s.</span>
+
+- An opt-in **saddle audit** checks every converged exit with the exact observed Hessian, and can
+  escape along negative curvature.
+:::
+:::
+
+## Random-effect structures and parameter constraints {.smaller}
+
+::: {.columns}
+::: {.column width="50%"}
+**Levels**
+
+- IIV with dense or block-diagonal Ω, carried by its Cholesky factor
+- IOV: occasion and period levels; lumped IOV
+- **group** levels and group chains (study → arm → subject)
+- population mixtures
+- **FREM**: covariates modelled jointly with the effects; missing covariates marginalized, never
+  imputed; categorical covariates and covariate *trajectories* over time
+- segmented IOV with **inferred** occasion boundaries
+:::
+
+::: {.column width="50%"}
+**Constraints**
+
+- `bounded_variability`: η acts additively on a parameter's chart (exponential, logit, reflected)
+- η transforms (Box–Cox, heavy-tail)
+- **relations**: `same`, scaled replicas (`factor`), and orderings (`lt`, `le`, …) between parameters
+- **held** parameters, including one covariance cell or one correlation held while both variances
+  are fit
+- population **priors** (`$PRIOR`-like): normal, log-normal, Student t, inverse-Wishart (with its
+  `nwpri` reading named), giving a named MAP objective
+:::
+:::
+
+## Uncertainty you can trust (or that says why not) {.smaller}
+
+::: {.columns}
+::: {.column width="55%"}
+- **Default** after every fit: inverse of the declared metric (observed Laplace Hessian, or the
+  expected information) → SE, RSE, correlation.
+- The metric's **spectrum is reported before any ridge**: eigenvalues in chart units, inertia,
+  the ridge taken. Only a full-rank metric gives a *qualified* report.
+- Directions are classified against a tighter **reference** evaluation, not by their own
+  eigenvalues: a near-null of unknown sign is `indeterminate`, not a number.
+- Optional: affine or connection-aware **draws**, **dOFV** qualification, **SIR**, the **Louis**
+  information, subject **bootstrap**.
+- A fit is never lost to its uncertainty: it is kept with `uncertainty_unavailable` and the reason.
+:::
+
+::: {.column width="45%"}
+::: {.box}
+**Why it matters**
+
+`validation/uncertainty_failure` builds four cases where an inverse Hessian still produces
+plausible-looking standard errors:
+
+- a parameter with an exact null direction (F from oral data only)
+- a converged fit at a symmetry saddle
+- an absent variance
+- a nearly singular conditional Hessian
+
+MANTRA marks each report unqualified and names the cause.
+:::
+:::
+:::
+
+## Authoring: a command surface, not a text editor {.smaller}
+
+::: {.columns}
+::: {.column width="56%"}
+```{.bash code-line-numbers="false"}
+mantra model new oral.json --id oral-one-compartment
+mantra model add-structural oral.json CL 4.0 \
+    --unit L/h --domain positive \
+    --individual CL_i --mapping exponential \
+    --effect ETA_CL --block IIV --variance 0.09
+mantra model add-structural oral.json V 20.0 ...
+mantra model add-structural oral.json Ka 1.2 ...
+mantra model set-covariance oral.json ETA_CL ETA_V 0.01
+mantra model add-component oral.json \
+    one_compartment_linear PK \
+    --set administration=extravascular_first_order \
+    --set clearance=CL_i --set volume=V_i \
+    --set absorption_rate=Ka_i
+mantra model add-endpoint oral.json DV --component PK \
+    --prediction central_concentration \
+    --likelihood combined_normal \
+    --new-residual sigma_add=SIGMA_ADD=0.05:mg/L:nonnegative \
+    --new-residual sigma_prop=SIGMA_PROP=0.1:1:nonnegative
+```
+<span class="figcap">Six edits after `new`; the result has the committed fixture's semantic hash
+(`validation/model_authoring`).</span>
+:::
+
+::: {.column width="44%"}
+```{.text code-line-numbers="false"}
+$ mantra model show oral.json
+individual parameters (3)
+  CL_i = CL * exp(ETA_CL)  [L/h]
+  V_i  = V * exp(ETA_V)    [L]
+  Ka_i = Ka * exp(ETA_KA)  [1/h]
+components (1)
+  PK: one_compartment_linear
+endpoints (1)
+  DV: PK central_concentration —
+      combined_normal(SIGMA_ADD, SIGMA_PROP)
+```
+
+- Expressions are written as text, e.g. `CL * (WT/70)^0.75 * exp(ETA_CL)`, parsed into the typed
+  graph.
+- `model status` lists what a draft still lacks, with repair commands; `explain` documents every
+  kind; `review` restates what the model *means*.
+- The same operations are recorded by project revisions, and in R as `mantra_model_*()` functions
+  that pipe.
+:::
+:::
+
+## Seeing a model: the model map
+
+::: {.columns}
+::: {.column width="58%"}
+![](../../validation/model_map/assets/oral_one_compartment.png){height="700px"}
+:::
+::: {.column width="42%"}
+- `mantra model show --view map`: an **N²** matrix of the compiled plan, row source → column target.
+- Inputs, transfers, removals, observations and dose modifiers (amount, lag, F) as typed relations.
+- `--profile dependency` adds which parameters, effects and covariates each node reads.
+- Drawn by `mantra plot model-map`; the same data as tables for review.
+
+::: {.note}
+Presentation only: never part of the package or its hash.
+:::
+:::
+:::
+
+## Data, diagnostics and predictive checks {.smaller}
+
+::: {.columns}
+::: {.column width="45%"}
+**Data binding** (`bind-data`)
+
+- a versioned profile: column roles, EVID classes, MDV/CENS codes, routes, unit conversions
+- ADDL/II expanded to explicit dose records, each with lineage
+- covariates are **declared**: time-invariant once, time-varying as a series with a declared
+  interpolation; no implicit carry-forward
+- a semantic fingerprint per dataset
+
+**Diagnostics**: IPRED, IWRES, CWRES, NPDE; objective **decomposition** per endpoint and subject.
+
+**VPC** binned or binless (additive quantile regression), pc/rc-corrected, censoring handled
+alike on both sides; categorical and Kaplan–Meier VPCs; an **NCA check** of observed vs simulated
+profiles.
+:::
+::: {.column width="55%"}
+![](../../validation/vpc/assets/binless_aqr.png){width="100%"}
+:::
+:::
+
+# What only MANTRA does {.section-title}
+
+## Exact derivatives, checked independently {.smaller}
+
+::: {.columns}
+::: {.column width="58%"}
+![](../../validation/ferx/assets/ferx_fixed_point_agreement.png){width="100%"}
+:::
+::: {.column width="42%"}
+**FeRx cross-validation** (29 cases, Tiers 0–6 gated: warfarin anchors, linear ladder, nonlinear,
+lag, events, IOV, censoring, two endpoints).
+
+- At the same parameters and η, both tools report the conditional objective, mode, score, Hessian,
+  Laplace term, population gradient and observed Hessian.
+- MANTRA's derivatives are **exact**; FeRx's are finite differences, which hit a noise floor
+  (top right).
+- The gaps that remain are documented findings (FeRx's proposal jitter, ODE tolerances, a
+  variance floor MANTRA refuses).
+
+::: {.note}
+Like-for-like on the exact one-node Laplace objective only; FeRx's own FOCEI and AGQ are kept as
+separate, labelled arms.
+:::
+:::
+:::
+
+## Named information and identifiability {.smaller}
+
+::: {.columns}
+::: {.column width="50%"}
+**Four information matrices, never conflated**
+
+- expected Fisher information (by record, closed form or enumerated)
+- observed (Laplace Hessian)
+- Monte Carlo score outer product
+- **Louis** complete-data information over MCMC, with its own Monte Carlo error
+
+Each is reported with its chart, expectation and random-effect treatment.
+
+**Commands**: `information`, `geometry` (eigenspectrum, effective rank, weak directions,
+curvature), `identifiability` (pre- or post-fit: null / weak / informed directions, never an
+unqualified "identifiable").
+:::
+::: {.column width="50%"}
+![](../../validation/surfaces/assets/lift_real_grid.png){width="92%"}
+<span class="figcap">`mantra explore` + `plot surface`: the Laplace objective over log CL × log V with its exact
+gradient, every evaluation's state recorded.</span>
+:::
+:::
+
+## Failures you are told about {.smaller}
+
+::: {.columns}
+::: {.column width="50%"}
+- **Conditional-Hessian audit** on every fit: a subject whose Laplace block is nearly singular
+  against its prior is named in the result and on stderr.
+- **No Laplace term from a shifted factor**: a block with no Cholesky factor at its mode fails
+  by name instead of being quietly damped.
+- **Zero-variance records** refused by name, with a declared way out
+  (`--exclude-zero-variance-records`, recorded in the output).
+:::
+::: {.column width="50%"}
+- **Saddle audit / escape** (opt-in): a gradient test cannot tell a saddle from a minimum; the
+  audit reads the exact observed Hessian at every converged exit.
+- Every evaluation **decomposes its objective**: per-endpoint data terms, priors by level, the
+  Laplace correction, reconciled to the total.
+:::
+:::
+
+![](../../validation/saddle_reset/assets/saddle-reset.png){height="270px" fig-align="center"}
+
+<span class="figcap">`validation/saddle_reset`: every optimizer converges at the saddle S3 without the audit
+(left two panels); with escape, resets reach the minimum within one iteration budget.</span>
+
+## PostRe: covariate selection without refitting {.smaller}
+
+<span class="kicker">Only in MANTRA today (translatable in principle)</span>
+
+::: {.columns}
+::: {.column width="55%"}
+**The idea**: bank the likelihood **once** around a qualified base fit, then let every covariate
+method read the bank instead of refitting a model per candidate. *PostRe is to covariate selection
+what SIR is to the bootstrap.*
+
+- **Draw bank**: for each subject, $K$ draws of its individual parameters $\phi_{ik}$ from a
+  t proposal at its conditional mode, each with its **exact** observation term
+  $\ln p(y_i \mid \phi_{ik})$.
+- A candidate covariate model (locations, Ω, covariate map) **reweights** the same draws:
+  importance-recycled marginal likelihood, common random numbers across candidates.
+- Ω is part of what is recycled: a covariate that explains a parameter's spread shows as that
+  variance falling.
+- Draws are followed or redrawn when a fit leaves a subject's support (Pareto k checked).
+:::
+::: {.column width="45%"}
+::: {.box}
+**Methods on one bank**
+
+- draw **stepwise** and **SCM+** <span class="tag prod">promoted</span>
+- the **full model** (FFEM) and **FREM** as effect-size estimators <span class="tag prod">promoted</span>
+- COSSAC-like, SAMBA-like searches
+- LASSO, ALASSO, PsN-style AALASSO
+- projection predictive selection (`projpred`)
+- Bayesian shrinkage references (horseshoe, group LASSO)
+
+Objectives are named for what they are: `ImportanceRecycledMarginalContinuous`, never
+`LaplaceContinuous`. Selected sets are confirmed by exact refits.
+:::
+:::
+:::
+
+## PostRe evidence {.smaller}
+
+![](figures/pmx_coveval_selection.png){width="100%"}
+
+::: {.columns}
+::: {.column width="50%"}
+**PMX-CovEval** (Karlsen et al. 2026), 11 scenarios ported from the published benchmark (above):
+
+- draw stepwise selected the **same pairs as SCM in 10 of 11** scenarios
+- wall time over all 11: SCM **12.3 h**, draw bank + stepwise **0.95 h** (9–20× on the large pooled
+  scenarios; no gain where a single fit is already cheap)
+:::
+::: {.column width="50%"}
+**Many covariates** (12 correlated covariates, 150 subjects, 3 scenarios × 20 replicates):
+
+- full model and FREM on the bank reproduce the refitted models' bias, RMSE and coverage to the
+  **third decimal**; draw stepwise matched refitted stepwise in **38 of 38** replicates
+- with 20% of covariates missing, FREM on the bank marginalizes them and matches refitted FREM
+:::
+:::
+
+## More covariate tooling {.smaller}
+
+::: {.columns}
+::: {.column width="50%"}
+- **Score-test screen** (`screen-covariates`): every candidate term scored at the fitted null, no
+  candidate fitted; efficient score, robust statistic, a declared gate over the family; optional
+  weighted-χ² calibration.
+- **Conventional searches on exact fits**: stepwise, SCM+, COSSAC, SAMBA, covSAMBA with each
+  structure refitted (Laplace or SAEM + IMP).
+- **Group LASSO** as a catalog optimizer (proximal Newton on the Laplace objective).
+- **Bayesian covariate search**: regularized horseshoe and Bayesian group LASSO priors, sampled by
+  NUTS / Gibbs; held-out predictive density for comparison.
+:::
+::: {.column width="50%"}
+- **FREM workflow**: `frem construct` from a base model, `frem report` for conditional coefficients
+  and remaining variability per covariate subset, with draws.
+- **Effect discovery** <span class="tag res">research</span>: sparse-library (SINDy-style)
+  proposals for an effect function learned by a network or spline, lowered back into the model
+  and refitted.
+- **Plotsets**: forest, ridgeline and search-path figures from a project's runs, listing what the
+  inputs could not supply.
+:::
+:::
+
+## Beyond Laplace: one engine, many inference routes {.smaller}
+
+::: {.columns}
+::: {.column width="50%"}
+- **SAEM** (reference) and **Louis** information over Metropolis–Hastings chains
+- **importance sampling** evaluation with Pareto k diagnostics, and **importance EM** with an
+  ascent rule
+- **NPAG** with an adaptive grid; the sequential **IMM** filter over its support
+:::
+::: {.column width="50%"}
+- **NUTS** and **Metropolis-within-Gibbs** on the joint posterior; posterior predictive
+  simulation and VPC; simulation-based calibration
+- every stochastic path is **bitwise thread-invariant** (1, 2 and 8 threads)
+:::
+:::
+
+![](../../validation/posterior_stan/assets/agreement.png){height="370px" fig-align="center"}
+
+<span class="figcap">`validation/posterior_stan`: MANTRA's NUTS and Gibbs against Stan, 720 posterior mean and SD
+comparisons in Monte Carlo SE units, all inside the preregistered bound.</span>
+
+## Design, decisions and evidence analyses {.smaller}
+
+| Capability | What it does |
+|---|---|
+| **Optimal design** (`design-sampling`) | D / A / c / Ds / compound criteria on the exact Laplace expected information; Bayesian and robust worlds; sampling windows, budgets, group allocation; PopED/PFIM certificates; simulation-estimation |
+| **Decisions** (`design`) | choose dose, interval or banded dosing policies against exposure/response criteria, under parameter uncertainty |
+| **MIE bioequivalence** (`mie-be`) | model-integrated evidence for a 2×2 crossover, with a prospective design study of type-I error and power |
+| **Model discrimination** (`discriminate`) <span class="tag res">research</span> | a calibrated decision between two prespecified models by simulation and refitting |
+| **Causal exposure–response** (`causal-er`) | parametric g-formula from a fitted popPK model, assumptions declared |
+| **Aggregate data** (`aggregate`) <span class="tag res">research</span> | arm-level means scored through the individual model integrated over a population law |
+| **Neural components** | declarative feed-forward networks lowered into ordinary expressions, exact derivatives, in covariate models or ODE right-hand sides |
+
+## Reproducible work, not just reproducible numbers {.smaller}
+
+::: {.columns}
+::: {.column width="50%"}
+- **Run bundles**: atomic, hash-verified directories of request, inputs, result and provenance;
+  `verify-bundle` checks them.
+- **Projects** (`mantra project`): content-addressed model revisions, data views, attempts and run
+  records; comparisons and decisions recorded with their eligibility checks; lineage and garbage
+  collection.
+- **Tuning sweeps** over declared modeling choices, with a frozen selection rule.
+:::
+::: {.column width="50%"}
+- **Jobs** that outlive the terminal; remote execution on Slurm sites through declared profiles.
+- **`mantra ui`**: a terminal workspace over projects, models and runs.
+- **Plots** with recorded statistics and provenance in the file (SVG/PNG, byte-reproducible).
+- **Validation drift gate**: ~270 commands regenerate the committed evidence; any change fails
+  until it is committed or explained.
+:::
+:::
+
+# Roadmap {.section-title}
+
+## Roadmap tiers {.smaller}
+
+| Tier | Scope | Status |
+|---|---|---|
+| **G0** | portable numerical kernel: package, binding, simulation, sensitivities, likelihood, information, manifolds | **complete** (2026-09-08, 40 issues) |
+| **G1** | population geometry and commutability: Laplace objective, multiple endpoints, adapter, natural-gradient / Riemannian fitting, CLI/R parity, calibration | **active** |
+| **G2** | design and screening: ordered-time/group design, robust/Bayesian criteria, model-space evidence, IIV/IOV proposals, tool comparisons | mostly delivered; Bayesian design follow-up open (#383) |
+| **G3** | broader hierarchical geometry: BLQ/IOV information, stochastic/Louis information, importance audits, neural components | in progress |
+| **X** | exploratory: variational geometry, discrete/TTE geometry, nonparametric manifolds, accelerators | research only, never presented as G1–G3 evidence |
+
+About 335 issues closed to date.
+
+## What is next {.smaller}
+
+::: {style="font-size: 0.92em"}
+
+::: {.columns}
+::: {.column width="50%"}
+**Usability and infrastructure**
+
+- a CLI-first user manual and cross-tool reference site (#310)
+- a curated, regression-tested model example library (#236)
+- CI and cross-platform validation (#13); Windows test failures (#369)
+
+**Scientific capability (G2/G3)**
+
+- prior-aware Bayesian design and discrimination for sparse data (#383)
+- censoring-aware expected information and BLQ design (#51)
+- Laplace metrics audited against importance sampling and quadrature (#53)
+- log-space predictions at extreme random effects (#357)
+- native closed-form model-triggered events (#332)
+:::
+::: {.column width="50%"}
+**Workflows**
+
+- first-class **PBPK** (#342) and **QSP** (#329) workflows on the geometric engine
+- **model averaging** for prediction and decisions (#322)
+- causal DAG artifacts and graph-directed assessment (#301)
+- continuous Pareto dosing-regimen optimization (#350)
+- PostRe banks on occasion, group, mixture and FREM plans (#367)
+- Model Master File evidence assembly, G4 (#328)
+
+**Exploratory (X)**
+
+- PDE / DDE / SDE execution and information (#22)
+- variational EM and natural gradients (#55)
+- discrete / TTE information geometry (#57); accelerators (#58, #88)
+- GP-ODE corrections (#337); image observations (#73)
+:::
+:::
+:::
+
+## Gaps a NONMEM user will hit today {.smaller}
+
+- **No control-stream reader.** Models are authored with `mantra model` or translated through PharmPy;
+  a lossy translation is refused.
+- **Steady-state dosing (`SS`) is not bound** from data yet; ADDL/II is.
+- **Objective values are not NONMEM's.** `LaplaceContinuous` uses the exact Hessian; compare fits within
+  MANTRA, or like-for-like as in the FeRx study.
+- **Stricter than you are used to.** Ambiguous simultaneous events, undeclared routes, zero residual
+  variances and lossy translations are errors, not warnings.
+- **One structural component per package.** Larger systems are composed (`mantra compose`) into one
+  `generic_ode`, never run side by side.
+- **Research software**: no CI yet, no regulatory validation, and some modules are explicitly
+  labelled `research`.
+
+## Discussion
+
+::: {.columns}
+::: {.column width="50%"}
+**Questions for you**
+
+- Which NONMEM workflows would you try first here?
+- Where would PostRe save you the most time?
+- Which gaps would stop you from using it at all?
+:::
+::: {.column width="50%"}
+**Try it**
+
+```bash
+cd fixtures
+mantra inspect-model one_compartment_oral.model.json
+mantra simulate one_compartment_oral.model.json \
+  one_compartment_oral.events.json
+cd ../validation/basic/fixtures
+mantra fit simple_initial.model.json \
+  simple_population.events.json
+mantra model explain component one_compartment_linear
+```
+
+Docs: `docs/architecture.md`, `docs/model-ir.md`, `validation/README.md`.
+:::
+:::
