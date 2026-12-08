@@ -1,0 +1,220 @@
+{
+  "issues": [
+    379,
+    368
+  ],
+  "frozen": "2026-12-08",
+  "question": "Does a grouped regularized horseshoe or a Bayesian group LASSO on covariate coefficients keep weak effects, shrink null ones and predict held-out subjects better than FFEM, FREM, SCM+ and COSSAC, and how much does PostRe's draw bank change the answer against a direct fit of the records?",
+  "design": {
+    "source": "Pourzanjani and Davis, doi 10.1002/psp4.70198: two-compartment infusion, CL, V1, Q and V2 by 10 correlated standardized covariates (40 relationships), effects of 1, 0.5, 0.25 and 0.05 on the log scale",
+    "grids": {
+      "paper": "effect_scale 1: sparsity 0, 10, 50 and 70% non-zero by 12, 40 and 300 subjects. Direct fits and comparators. The bank's cheap arms (full model, FREM, SCM+) are attempted and their failures counted; its references are not run here.",
+      "reduced": "effect_scale 0.3 at 50% non-zero by 12, 40 and 300 subjects, the same covariates and noise streams as the paper's 50% cells. Where every pilot base fit qualified for a bank: the bank against the direct fit."
+    },
+    "omega": "diagonal in the fitted models (a dense 4x4 Omega is not estimable at 12 subjects)",
+    "test_set": "300 subjects per cell, the same for every replicate"
+  },
+  "arms": {
+    "main_sampler": "Metropolis-within-Gibbs for both priors in every cell, four times the NUTS schedule",
+    "costly": "NUTS (target acceptance 0.99) and SCM+ on exact refits: the reduced grid's 12-subject cell, first replicate",
+    "decision_rule": "a relationship is selected where its central 95% interval excludes zero (posterior arms) or its normal 95% interval does (estimator arms); a selection arm reports its set"
+  },
+  "priors": {
+    "source": "validation/covariates_bayesian/reports/prior_grid.json",
+    "regularized_horseshoe": "global half-Cauchy 0.032, local half-Cauchy 1, slab Student's t df 3 scale 0.5",
+    "bayesian_group_lasso": "lambda^2 ~ Gamma(shape 1, rate 0.001)"
+  },
+  "analysis": {
+    "metrics": "bias, MSE, Type 1, Type 2, Type S, Type M, 95% interval coverage by effect size, held-out log predictive density gain over the covariate-free model",
+    "paired": "bank posterior against the direct posterior (held as the bank, and free): per relationship the z-score of the means against the direct fit's standard deviation, the ratio of standard deviations, and agreement of the selections",
+    "denominators": "a failed, unqualified, timed-out or skipped arm is counted by reason in every table; a command not finished in `command_seconds` is a failure by that name",
+    "agreement_tolerance": "the bank is said to agree with the direct fit in a cell where the median absolute z is below 0.5 and the median SD ratio lies in [0.8, 1.25] in every replicate both ran"
+  },
+  "calibration": {
+    "replicates_per_arm": 200,
+    "arms": "regularized horseshoe and Bayesian group LASSO under NUTS and Metropolis-within-Gibbs, and a control with the global scale a tenth of the declared one",
+    "pass": "every quantity's rank histogram inside the simultaneous band; the control outside it"
+  },
+  "pilot": "target/covariates_bayesian/pilot_*.json (not evidence): 12 subjects about 10 minutes a dataset without references, 40 about 20, 300 about 35 to 80; a bank reference 3 to more than 15 minutes at 12 subjects",
+  "study": {
+    "covariates": 10,
+    "test": 300,
+    "bank_draws": 1000,
+    "chains": [
+      4,
+      500,
+      1000
+    ],
+    "effect_draws": 200,
+    "lpd_thin": 40,
+    "skip": {},
+    "command_seconds": 1800,
+    "replicates": 1,
+    "nuts": {
+      "largest_subjects": 12,
+      "replicates": 1,
+      "reason": "run on the reduced grid's 12-subject cell, first replicate only"
+    },
+    "cells": [
+      {
+        "subjects": 12,
+        "share_nonzero": 0.0,
+        "effect_scale": 1.0,
+        "replicates": 6,
+        "costly_largest_subjects": 0,
+        "skip": {
+          "bank_rhs": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes",
+          "bank_bgl": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes"
+        }
+      },
+      {
+        "subjects": 40,
+        "share_nonzero": 0.0,
+        "effect_scale": 1.0,
+        "replicates": 3,
+        "costly_largest_subjects": 0,
+        "skip": {
+          "bank_rhs": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes",
+          "bank_bgl": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes"
+        }
+      },
+      {
+        "subjects": 300,
+        "share_nonzero": 0.0,
+        "effect_scale": 1.0,
+        "replicates": 1,
+        "costly_largest_subjects": 0,
+        "skip": {
+          "bank_rhs": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes",
+          "bank_bgl": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes",
+          "lasso": "not finished in 15 minutes on 14 threads in the pilot at 300 subjects"
+        }
+      },
+      {
+        "subjects": 12,
+        "share_nonzero": 0.1,
+        "effect_scale": 1.0,
+        "replicates": 6,
+        "costly_largest_subjects": 0,
+        "skip": {
+          "bank_rhs": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes",
+          "bank_bgl": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes"
+        }
+      },
+      {
+        "subjects": 40,
+        "share_nonzero": 0.1,
+        "effect_scale": 1.0,
+        "replicates": 3,
+        "costly_largest_subjects": 0,
+        "skip": {
+          "bank_rhs": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes",
+          "bank_bgl": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes"
+        }
+      },
+      {
+        "subjects": 300,
+        "share_nonzero": 0.1,
+        "effect_scale": 1.0,
+        "replicates": 1,
+        "costly_largest_subjects": 0,
+        "skip": {
+          "bank_rhs": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes",
+          "bank_bgl": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes",
+          "lasso": "not finished in 15 minutes on 14 threads in the pilot at 300 subjects"
+        }
+      },
+      {
+        "subjects": 12,
+        "share_nonzero": 0.5,
+        "effect_scale": 1.0,
+        "replicates": 6,
+        "costly_largest_subjects": 0,
+        "skip": {
+          "bank_rhs": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes",
+          "bank_bgl": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes"
+        }
+      },
+      {
+        "subjects": 40,
+        "share_nonzero": 0.5,
+        "effect_scale": 1.0,
+        "replicates": 3,
+        "costly_largest_subjects": 0,
+        "skip": {
+          "bank_rhs": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes",
+          "bank_bgl": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes"
+        }
+      },
+      {
+        "subjects": 300,
+        "share_nonzero": 0.5,
+        "effect_scale": 1.0,
+        "replicates": 1,
+        "costly_largest_subjects": 0,
+        "skip": {
+          "bank_rhs": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes",
+          "bank_bgl": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes",
+          "lasso": "not finished in 15 minutes on 14 threads in the pilot at 300 subjects"
+        }
+      },
+      {
+        "subjects": 12,
+        "share_nonzero": 0.7,
+        "effect_scale": 1.0,
+        "replicates": 6,
+        "costly_largest_subjects": 0,
+        "skip": {
+          "bank_rhs": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes",
+          "bank_bgl": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes"
+        }
+      },
+      {
+        "subjects": 40,
+        "share_nonzero": 0.7,
+        "effect_scale": 1.0,
+        "replicates": 3,
+        "costly_largest_subjects": 0,
+        "skip": {
+          "bank_rhs": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes",
+          "bank_bgl": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes"
+        }
+      },
+      {
+        "subjects": 300,
+        "share_nonzero": 0.7,
+        "effect_scale": 1.0,
+        "replicates": 1,
+        "costly_largest_subjects": 0,
+        "skip": {
+          "bank_rhs": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes",
+          "bank_bgl": "read on the reduced grid: at these effect sizes the pilot's banks failed their own check (Pareto k near 1) or their base fits were refused, and a reference took 3 to more than 15 minutes",
+          "lasso": "not finished in 15 minutes on 14 threads in the pilot at 300 subjects"
+        }
+      },
+      {
+        "subjects": 12,
+        "share_nonzero": 0.5,
+        "effect_scale": 0.3,
+        "replicates": 4
+      },
+      {
+        "subjects": 40,
+        "share_nonzero": 0.5,
+        "effect_scale": 0.3,
+        "replicates": 2
+      },
+      {
+        "subjects": 300,
+        "share_nonzero": 0.5,
+        "effect_scale": 0.3,
+        "replicates": 1,
+        "skip": {
+          "bank_rhs": "not finished in 15 minutes on 14 threads in the pilot at 300 subjects",
+          "bank_bgl": "not finished in 15 minutes on 14 threads in the pilot at 300 subjects",
+          "lasso": "not finished in 15 minutes on 14 threads in the pilot at 300 subjects"
+        }
+      }
+    ]
+  }
+}

@@ -1199,6 +1199,8 @@ saem:
 stochastic-invariance-smoke:
     cargo test -p mantra-fit --test stochastic_parallel_invariance
     cargo test -p mantra-fit --test posterior_predictive the_same_at_every_thread_count
+    cargo test -p mantra-fit --test posterior_shrinkage the_same_at_every_thread_count
+    cargo test -p mantra-fit --test group_lasso_catalog
     cargo test -p mantra-cli --test saem_cli the_same_at_every_thread_count
     cargo test -p mantra-cli --test posterior_sampling_cli the_same_at_every_thread_count
     cargo test -p mantra-screening --test covariate_search_conditional
@@ -1268,6 +1270,29 @@ posterior-sbc-smoke:
     cargo build -q --release -p mantra-cli
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/posterior_sbc.py . --mode smoke --workers 4
     python3 validation/scripts/render_posterior_sbc.py . --mode smoke
+
+# Issues #379 and #368, every commit: the Bayesian covariate search study's pipeline at one small
+# cell (horseshoe and group-LASSO priors by NUTS and Gibbs, on the draw bank and on the records,
+# beside the full model, SCM+, COSSAC and the group LASSO through the catalog optimizer), the prior
+# predictive sparsity grid, and the calibration pipeline at eight replicates; writes the smoke-marked
+# files of validation/covariates_bayesian/. About four minutes.
+covariates-bayesian-smoke:
+    cargo build -q --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/covariates_bayesian_prior_grid.py .
+    python3 validation/scripts/covariates_bayesian_study.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/covariates_bayesian_sbc.py . --mode smoke --workers 4
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_covariates_bayesian.py . --mode smoke
+    python3 validation/scripts/covariates_bayesian_verify.py . --mode smoke
+
+# Issues #379 and #368, on demand: the frozen study (validation/covariates_bayesian/protocol.json)
+# (two grids, 47 datasets, two at a time) and the calibration at 200 replicates per arm. About 18 h.
+covariates-bayesian:
+    cargo build -q --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/covariates_bayesian_prior_grid.py .
+    python3 validation/scripts/covariates_bayesian_study.py . --mode full --workers 2
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/covariates_bayesian_sbc.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_covariates_bayesian.py . --mode full
+    python3 validation/scripts/covariates_bayesian_verify.py . --mode full
 
 # Issue #304, on demand: the preregistered calibration (validation/posterior_sbc/README.md), 1000
 # replicates per arm (NUTS, Metropolis-within-Gibbs, the control), on every core but two.
@@ -2285,6 +2310,7 @@ validation-serial:
     just posterior-predictive
     just nonparametric
     just posterior-sbc-smoke
+    just covariates-bayesian-smoke
     just saem
     just population-prior
     just population-prior-study-smoke

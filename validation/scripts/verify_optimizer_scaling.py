@@ -79,6 +79,7 @@ def main():
                 **optimizer_catalog.objective_exclusions(),
                 **optimizer_catalog.sampler_exclusions(),
                 **optimizer_catalog.nonparametric_exclusions(),
+                **optimizer_catalog.penalized_exclusions(),
             },
             what=f"optimizer scaling tier {tier['tier']}",
         )

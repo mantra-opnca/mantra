@@ -329,6 +329,7 @@ def main():
 
     optimizer_catalog.require_accounted_for(
         [opt["optimizer"] for opt in opt_scaling],
+        excluded=optimizer_catalog.penalized_exclusions(),
         what="the parallel scaling report",
     )
     for opt in opt_scaling:

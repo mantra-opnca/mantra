@@ -2415,6 +2415,11 @@
    "after": []
   },
   {
+   "command": "just covariates-bayesian-smoke",
+   "seconds": 240.0,
+   "after": []
+  },
+  {
    "command": "python3 validation/scripts/model_map_evidence.py .",
    "seconds": 10.0,
    "after": []

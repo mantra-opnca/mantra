@@ -923,6 +923,12 @@
   "positive-definiteness": {
    "class": "core"
   },
+  "covariates-bayesian": {
+   "class": "heavy"
+  },
+  "covariates-bayesian-smoke": {
+   "class": "core"
+  },
   "posterior-predictive": {
    "class": "core"
   },

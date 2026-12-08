@@ -20,3 +20,6 @@ docs/assets/
 # Notes and reports another assistant writes at the repository root
 /reports/
 /research_notes/
+# Local scratch output (NONMEM/RHS walkthroughs, rendered PDFs)
+/output/
+/tmp/

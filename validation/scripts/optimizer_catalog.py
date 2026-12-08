@@ -42,12 +42,14 @@ def default_first(local_only=False):
     `local_only` leaves out the population searches (issue #306), which need a search request
     declared for the model they search and take no per-iteration step, the recovery stages
     (issues #305, #307), which optimize another objective, and the posterior samplers (issue #304),
-    which need a population prior and return draws.
+    which need a population prior and return draws,
+    and the penalized fit (issue #368), which needs declared coefficient groups.
     """
     specs = [s for s in catalog()
              if not (local_only and s["family"] in ("population-search", "first-order-trust-region",
                                                     "expectation-maximization", "evaluation",
-                                                    "posterior-sampling"))]
+                                                    "posterior-sampling",
+                                                    "penalized-proximal-newton"))]
     return [s["name"] for s in specs if s["status"] == "default"] + [s["name"] for s in specs if s["status"] != "default"]
 
 
@@ -99,6 +101,13 @@ def nonparametric_exclusions(reason="NPAG (issue #304) returns a support distrib
                              "effects, not an iterate; its costs are measured in validation/nonparametric"):
     """`require_accounted_for`'s exclusions for every nonparametric stage, with one reason."""
     return {name: reason for name in nonparametric_optimizers()}
+
+
+def penalized_exclusions(reason="a penalized fit (issue #368) needs declared groups of real-domain "
+                         "coefficients, which the benchmark models have none of; it is timed in "
+                         "validation/covariates_bayesian"):
+    """`require_accounted_for`'s exclusions for every penalized optimizer, with one reason."""
+    return {spec["name"]: reason for spec in catalog() if spec["family"] == "penalized-proximal-newton"}
 
 
 def display_names():

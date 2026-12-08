@@ -1,0 +1,20 @@
+{
+  "groups": [
+    {
+      "id": "CL~WT",
+      "parameters": [
+        "BETA_CL"
+      ]
+    },
+    {
+      "id": "V~WT",
+      "parameters": [
+        "BETA_V"
+      ]
+    }
+  ],
+  "lambda": 0.5,
+  "units": {
+    "BETA_V": 2.0
+  }
+}

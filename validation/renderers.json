@@ -1141,6 +1141,14 @@
   ]
  },
  {
+  "script": "render_covariates_bayesian.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
+ },
+ {
   "script": "render_posterior_sbc.py",
   "args": [
    "--mode",
