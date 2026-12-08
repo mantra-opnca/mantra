@@ -578,12 +578,6 @@ separate aggregate model.
   difference, never qualified. `fit.held` holds coordinates by name.
 - Results are bitwise thread-invariant; a failed study stays in the denominator.
   `validation/aggregate_integration/` holds the preregistered protocol and the evidence.
-- **Stale gate (2026-12-07):** `just coverage` has not passed since this landed (it stopped at a
-  failure since fixed and was not rerun), so `mantra-aggregation`'s coverage floor is a provisional
-  90%, unmeasured; the crates issue #380 touched (`mantra-plot`, `mantra-cli`, `mantra-project`,
-  `mantra-frem`, `mantra-predictive-check`) are unmeasured since too. `just check-heavy` passed
-  again on 2026-12-07 with #380's work. Rerun coverage with the next work that needs it, set the
-  floor with `coverage_ratchet.py --update`, and delete this bullet.
 
 **Sparse-library proposals for empirical effect functions** (issue #227, research,
 `docs/effect-discovery.md`, `mantra-effect-discovery`, `mantra propose-effect`) are SINDy-style
