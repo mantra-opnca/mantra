@@ -200,6 +200,10 @@ pub struct PosteriorDraw {
     /// The draw's index among its chain's retained draws.
     pub draw: usize,
     pub population: Vec<f64>,
+    /// The hyperparameters of the prior's hierarchical factors at the draw, each on its log scale
+    /// (issue #379); absent without one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub auxiliary: Vec<f64>,
     /// The posterior's negative log density at the draw, by part: the potential, never a log density.
     pub potential: PotentialParts,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -215,6 +219,10 @@ pub struct DrawsHeader {
     pub optimizer: String,
     /// The population chart coordinates each draw's `population` lists.
     pub parameters: Vec<String>,
+    /// The hyperparameters each draw's `auxiliary` lists (issue #379); absent without a
+    /// hierarchical prior factor.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub auxiliary: Vec<String>,
     /// The random effects each subject's `eta` lists, where they are retained.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<String>,
@@ -287,6 +295,12 @@ pub struct PosteriorSampleResult {
     /// The population chart coordinates, in the closures' theta order.
     pub parameters: Vec<String>,
     pub coordinates: Vec<PosteriorSummary>,
+    /// The hyperparameters of the prior's hierarchical factors (issue #379: a regularized
+    /// horseshoe's `ln tau`, `ln lambda_g` and `ln c^2`, a Bayesian group LASSO's `ln tau_g^2` and
+    /// `ln lambda^2`), sampled with the population and held to the same qualification rule;
+    /// absent without one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub auxiliary: Vec<PosteriorSummary>,
     pub natural: Vec<NaturalSummary>,
     /// The potential's parts over the retained draws (`likelihood`, `latent`, `prior`,
     /// `jacobian`, `total`).

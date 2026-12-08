@@ -546,16 +546,18 @@ fn the_exact_backend_is_the_production_objective_with_its_own_derivatives() {
     for (k, value) in x.iter_mut().enumerate() {
         *value += 0.02 * ((k % 3) as f64 - 1.0) + 0.01;
     }
-    let at = objective.evaluate(&x).unwrap();
+    // An objective follows its own iteration: each evaluation's mode searches start from the
+    // last evaluated point's modes. A difference quotient needs every point searched from the
+    // same seeds (the modes are solved to a tolerance, which a quotient over 1e-5 magnifies), so
+    // each point is read from an objective of its own.
+    let fresh = |x: &[f64]| prepared.objective(&full).evaluate(x).unwrap();
+    let at = fresh(&x);
     let h = 1e-5;
     for j in 0..x.len() {
         let (mut plus, mut minus) = (x.clone(), x.clone());
         plus[j] += h;
         minus[j] -= h;
-        let (a, b) = (
-            objective.evaluate(&plus).unwrap(),
-            objective.evaluate(&minus).unwrap(),
-        );
+        let (a, b) = (fresh(&plus), fresh(&minus));
         let slope = (a.value - b.value) / (2.0 * h);
         assert!(
             (at.gradient[j] - slope).abs() < 1e-5 * (1.0 + slope.abs()),

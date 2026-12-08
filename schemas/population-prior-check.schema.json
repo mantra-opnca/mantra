@@ -285,8 +285,82 @@
             "normalized"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A grouped shrinkage prior (issue #379): its family, the groups in the factor's order with\neach one's size and weight, each coefficient's unit and the hyperparameters a sampler\ncarries for it. `value_at_model` is its centred density at the model's coefficients and\n`reference_auxiliary` (the horseshoe's scales at their medians, the group LASSO's at their\nmeans): a description of the declaration, never a term of a fit.",
+          "properties": {
+            "auxiliary": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "family": {
+              "type": "string"
+            },
+            "groups": {
+              "items": {
+                "$ref": "#/$defs/ShrinkageGroupCheck"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "shrinkage",
+              "type": "string"
+            },
+            "reference_auxiliary": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "units": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "family",
+            "groups",
+            "units",
+            "auxiliary",
+            "reference_auxiliary"
+          ],
+          "type": "object"
         }
       ]
+    },
+    "ShrinkageGroupCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "size": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "weight": {
+          "description": "The group LASSO's weight; absent for a horseshoe, which reads none.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "size"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.population-prior-check/v1alpha1",

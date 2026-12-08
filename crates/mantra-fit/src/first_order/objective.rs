@@ -343,7 +343,10 @@ impl PopulationObjective {
     /// `config` reports for the objective it minimizes (issue #202).
     pub fn declared_name(&self, config: &FitConfig) -> String {
         let name = self.name(config);
-        if config.population_prior.is_some() {
+        if config.group_lasso.is_some() {
+            // A penalized fit (issue #368), which reads no population prior.
+            crate::group_lasso::lasso_objective_name(&name)
+        } else if config.population_prior.is_some() {
             crate::population_prior::map_objective_name(&name)
         } else {
             name

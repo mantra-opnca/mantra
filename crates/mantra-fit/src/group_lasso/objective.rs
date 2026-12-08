@@ -105,7 +105,9 @@ impl ProductionObjective {
         &self.subjects
     }
 
-    /// Every subject's term at the coordinates `theta`, with its derivatives when asked.
+    /// Every subject's term at the coordinates `theta`, with its derivatives when asked, each
+    /// mode search started from the seeds the objective was built with: a function of `theta`
+    /// alone, which callers on several threads may share.
     pub fn terms(
         &self,
         theta: &[f64],
@@ -117,14 +119,38 @@ impl ProductionObjective {
                 return Ok(last.clone());
             }
         }
+        let (terms, _) = self.compute(key, theta, derivatives, &self.seeds)?;
+        let terms = Arc::new(terms);
+        *self.last.lock().expect("the last evaluation") = Some(terms.clone());
+        Ok(terms)
+    }
+
+    /// The terms at `theta` with every mode search started from `seeds`, and the modes found.
+    /// Far from the point the seeds were solved at, a search from them can end where a subject's
+    /// conditional Hessian has no factor, and so no Laplace term (issue #276); such a point is
+    /// searched once more from the prior mean before it is refused.
+    fn compute(
+        &self,
+        key: Vec<u64>,
+        theta: &[f64],
+        derivatives: bool,
+        seeds: &SubjectModeCache,
+    ) -> std::result::Result<(SubjectTerms, SubjectModeCache), String> {
         let plan = apply_coordinates_of(&self.plan, theta).map_err(|e| e.to_string())?;
-        let evaluation = evaluate_population_with_cache(
-            &plan,
-            &self.population,
-            &self.policy,
-            Some(&self.seeds),
-        )
-        .map_err(|e| e.to_string())?;
+        let from_seeds =
+            evaluate_population_with_cache(&plan, &self.population, &self.policy, Some(seeds));
+        let (evaluation, seeds) = match from_seeds {
+            Ok(evaluation) => (evaluation, Some(seeds)),
+            Err(seeded) => (
+                evaluate_population_with_cache(&plan, &self.population, &self.policy, None)
+                    .map_err(|_| seeded.to_string())?,
+                None,
+            ),
+        };
+        let mut modes = SubjectModeCache::new();
+        for subject in &evaluation.subjects {
+            modes.record(subject.subject.clone(), subject.eta.clone());
+        }
         let position = |id: &str| self.subjects.iter().position(|s| s == id);
         let n = self.subjects.len();
         let mut values = vec![f64::NAN; n];
@@ -143,7 +169,7 @@ impl ProductionObjective {
                     &plan,
                     &self.population,
                     &self.policy,
-                    Some(&self.seeds),
+                    seeds,
                 )
                 .map_err(|e| e.to_string())?;
             gradients = vec![Vec::new(); n];
@@ -162,12 +188,64 @@ impl ProductionObjective {
                 return Err("a subject has no derivative contribution".into());
             }
         }
-        let terms = Arc::new(SubjectTerms {
-            key,
-            values,
-            gradients,
-            hessians,
-        });
+        Ok((
+            SubjectTerms {
+                key,
+                values,
+                gradients,
+                hessians,
+            },
+            modes,
+        ))
+    }
+}
+
+/// The objective read along one iteration (a penalized fit, or a path of them warm-started in
+/// turn): every mode search starts from the modes of the last point evaluated with derivatives,
+/// which is the point a solver adopted, as every fitter's searches do. A trial read for its value
+/// alone moves no seed, so a trial and its adoption are the same evaluation. From the objective's
+/// own seeds alone, a path that had moved far from them lost its line search to subjects whose
+/// search ended where the conditional Hessian has no factor (`validation/covariates_bayesian`).
+/// One iteration owns one of these, so its terms are a function of the points it adopted and of
+/// nothing another thread does.
+pub struct FollowedObjective<'a> {
+    objective: &'a ProductionObjective,
+    seeds: Mutex<SubjectModeCache>,
+    last: Mutex<Option<Arc<SubjectTerms>>>,
+}
+
+impl<'a> FollowedObjective<'a> {
+    pub fn new(objective: &'a ProductionObjective) -> Self {
+        Self {
+            objective,
+            seeds: Mutex::new(objective.seeds.clone()),
+            last: Mutex::new(None),
+        }
+    }
+
+    /// The objective followed.
+    pub fn objective(&self) -> &'a ProductionObjective {
+        self.objective
+    }
+
+    /// Every subject's term at `theta`, with its derivatives when asked.
+    pub fn terms(
+        &self,
+        theta: &[f64],
+        derivatives: bool,
+    ) -> std::result::Result<Arc<SubjectTerms>, String> {
+        let key: Vec<u64> = theta.iter().map(|v| v.to_bits()).collect();
+        if let Some(last) = self.last.lock().expect("the last evaluation").as_ref() {
+            if last.key == key && (last.has_derivatives() || !derivatives) {
+                return Ok(last.clone());
+            }
+        }
+        let seeds = self.seeds.lock().expect("the seeds").clone();
+        let (terms, modes) = self.objective.compute(key, theta, derivatives, &seeds)?;
+        if derivatives {
+            *self.seeds.lock().expect("the seeds") = modes;
+        }
+        let terms = Arc::new(terms);
         *self.last.lock().expect("the last evaluation") = Some(terms.clone());
         Ok(terms)
     }

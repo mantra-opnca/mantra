@@ -204,6 +204,7 @@ impl Command {
             Command::FitPipeline { output, .. } => ("fit-pipeline", output.is_none()),
             Command::VerifyBundle { output, .. } => ("verify-bundle", output.is_none()),
             Command::Optimizers => ("optimizers", true),
+            Command::HeldOutDensity { output, .. } => ("held-out-density", output.is_none()),
             Command::ObjectiveDecomposition { output, .. } => {
                 ("objective-decomposition", output.is_none())
             }
@@ -1841,6 +1842,16 @@ enum Command {
         /// declares, and put in the searched chart coordinates before the fit.
         #[arg(long, requires = "search_request")]
         search_project: Option<PathBuf>,
+        /// Issue #368: a group-LASSO request, required by `--optimizer group-lasso` and refused
+        /// for every other optimizer: groups of real-domain fixed effects, the penalty `lambda`,
+        /// each group's weight (the root of its size unless given) and each parameter's unit.
+        /// The fit minimizes `LaplaceContinuous` plus `lambda sum_g w_g ||u_g theta_g||` on a
+        /// single-level plan; its estimate is `lasso(<objective>)`, recorded with the likelihood
+        /// and the penalty apart, and is refused by every reader of a marginal fit
+        /// (uncertainty, SIR, the score screen, PostRe's banks, information criteria). See
+        /// `docs/group-lasso.md`. The bundle carries the request.
+        #[arg(long)]
+        group_lasso_request: Option<PathBuf>,
         /// The population objective (issues #305, #222): `marginal-integral` (the default; the
         /// `LaplaceContinuous`, adaptive Gauss-Hermite or expected-curvature Laplace objective),
         /// or a first-order Gaussian law, optimized only by `--optimizer
@@ -2117,6 +2128,34 @@ enum Command {
         /// How many units to list: a count, or `all`.
         #[arg(long, default_value = "20")]
         subjects: String,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// The log predictive density of subjects a fit never read (issue #379,
+    /// `mantra.held-out-density/v1alpha1`): per subject, `ln` of the average over parameter draws
+    /// and random-effect draws of `p(y | eta) N(eta; 0, Omega) / q(eta)`, each subject's proposal
+    /// `q` placed at its conditional mode under the reference parameters. With
+    /// `--posterior-sample` the parameters are the sample's retained draws
+    /// (`PosteriorPredictiveHeldOutDensity`); with `--fit` they are the fit's point
+    /// (`PlugInHeldOutDensity`), so a Bayesian and a point-estimate arm are scored on one scale.
+    /// Reports each subject's Monte Carlo standard error, effective sample size and Pareto k; a
+    /// failed draw stays in its denominator. Never a marginal fit objective.
+    HeldOutDensity {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        /// The model package the fit or the sample was made from.
+        model: PathBuf,
+        /// The held-out subjects' events.
+        events: PathBuf,
+        /// The `mantra.held-out-density-request/v1alpha1`.
+        #[arg(long)]
+        request: PathBuf,
+        /// A posterior sample: a stage result or its run bundle.
+        #[arg(long, conflicts_with = "fit_result")]
+        posterior_sample: Option<PathBuf>,
+        /// A fit result or its run bundle: the plug-in density at its estimates.
+        #[arg(long)]
+        fit_result: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -3268,6 +3307,41 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "postre-export.schema.json",
+            contract_schema::<mantra_api::postre::export::ExportRecord>(
+                mantra_api::postre::export::POSTRE_EXPORT_SCHEMA,
+                "MANTRA PostRe export record: a structure, prior and held request for a direct Bayesian fit (issue #379, research)",
+            )?,
+        ),
+        (
+            "postre-decision.schema.json",
+            contract_schema::<mantra_api::postre::decide::DecisionReport>(
+                mantra_api::postre::decide::POSTRE_DECISION_SCHEMA,
+                "MANTRA PostRe selection decision from posterior draws (issue #379, research)",
+            )?,
+        ),
+        (
+            "held-out-density-request.schema.json",
+            contract_schema::<fit::posterior_sampling::held_out::HeldOutDensityRequest>(
+                fit::posterior_sampling::held_out::HELD_OUT_DENSITY_REQUEST_SCHEMA,
+                "MANTRA held-out predictive density request (issue #379)",
+            )?,
+        ),
+        (
+            "held-out-density.schema.json",
+            contract_schema::<fit::posterior_sampling::held_out::HeldOutDensityReport>(
+                fit::posterior_sampling::held_out::HELD_OUT_DENSITY_SCHEMA,
+                "MANTRA held-out predictive density report: posterior predictive or plug-in (issue #379)",
+            )?,
+        ),
+        (
+            "group-lasso-request.schema.json",
+            contract_schema::<fit::group_lasso::GroupLassoRequest>(
+                fit::group_lasso::GROUP_LASSO_REQUEST_SCHEMA,
+                "MANTRA group-LASSO request of the group-lasso optimizer (issue #368)",
+            )?,
+        ),
+        (
             "postre-library-search.schema.json",
             contract_schema::<mantra_api::postre::library_search::LibrarySearchReport>(
                 mantra_api::postre::library_search::POSTRE_LIBRARY_SEARCH_SCHEMA,
@@ -4312,7 +4386,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 117] = [
+        let cases: [(&str, &[&str]); 118] = [
             (
                 "model-package.schema.json",
                 &[
@@ -4703,6 +4777,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "covariate-screening-report.schema.json",
                 &["fixtures/screening/wt_covariates.covariate-screening-report.json"],
+            ),
+            (
+                "group-lasso-request.schema.json",
+                &["validation/covariates_bayesian/fixtures/wt.group-lasso-request.json"],
             ),
             (
                 "frem-construction-request.schema.json",
@@ -8735,6 +8813,7 @@ fn run(
             output_trace_request,
             search_request,
             search_project,
+            group_lasso_request,
             population_objective,
             first_order_information,
             prior_moment_nodes,
@@ -8789,6 +8868,7 @@ fn run(
                 && support_request.is_none()
                 && segmentation_request.is_none()
                 && search_request.is_none()
+                && group_lasso_request.is_none()
                 && population_prior.is_none();
             let stage_request: Option<fit::pipeline::StageFitRequest> =
                 stage_request.as_deref().map(read_json).transpose()?;
@@ -8887,8 +8967,33 @@ fn run(
                     Ok::<_, anyhow::Error>(Box::new(request))
                 })
                 .transpose()?;
+            let group_lasso_bytes = group_lasso_request
+                .as_deref()
+                .map(|path| fs::read(path).with_context(|| format!("read {}", path.display())))
+                .transpose()?;
+            let group_lasso = group_lasso_bytes
+                .as_deref()
+                .map(|bytes| {
+                    let request: fit::group_lasso::GroupLassoRequest =
+                        serde_json::from_slice(bytes).context("parse the group-LASSO request")?;
+                    request.check().map_err(anyhow::Error::msg)?;
+                    Ok::<_, anyhow::Error>(Box::new(request))
+                })
+                .transpose()?;
+            if group_lasso.is_some()
+                && (uncertainty_request.is_some()
+                    || uncertainty_draws.is_some()
+                    || uncertainty_d_ofv)
+            {
+                // Refused before the fit (issue #323): the step would refuse it alone.
+                anyhow::bail!(fit::group_lasso::penalized_refusal(
+                    &fit::group_lasso::lasso_objective_name("the objective"),
+                    "the fit's parameter uncertainty",
+                ));
+            }
             let config = fit::FitConfig {
                 global_search,
+                group_lasso,
                 fisher_rao,
                 iterative_two_stage,
                 saem,
@@ -9286,6 +9391,11 @@ fn run(
                     latent_settings: &latent_settings,
                     held: held_request_document.as_ref(),
                     uncertainty: match &uncertainty_request_document {
+                        Some(_) if config.group_lasso.is_some() => {
+                            "none: a penalized estimate has no standard error \
+                             (uncertainty_unavailable names it)"
+                                .to_string()
+                        }
                         Some(_) => "the parameter uncertainty report after the fit; an error in \
                                     it keeps the fit (uncertainty_unavailable)"
                             .to_string(),
@@ -9446,6 +9556,15 @@ fn run(
 
                 // A population search (issue #306): its request as given, and every candidate it
                 // evaluated, the archive's hash recorded in the estimates.
+                // A penalized fit (issue #368): its request as given.
+                if let (Some(bytes), true) = (&group_lasso_bytes, result.group_lasso.is_some()) {
+                    builder = builder.with_artifact(
+                        "group-lasso-request",
+                        "group-lasso-request.json",
+                        "group_lasso_request",
+                        bytes.clone(),
+                    );
+                }
                 if let (Some(bytes), Some(report)) =
                     (&search_request_bytes, result.global_search.as_deref())
                 {
@@ -10169,6 +10288,76 @@ fn run(
                 &subjects,
                 output.as_deref(),
             )?;
+        }
+        Command::HeldOutDensity {
+            runtime,
+            model: source,
+            events,
+            request,
+            posterior_sample,
+            fit_result,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let request: fit::posterior_sampling::HeldOutDensityRequest = read_json(&request)?;
+            let (package, population) = ctx.load(&source, &events)?;
+            let with_held = |package: &model::ModelPackage,
+                             held: Option<&model::held::HeldParameterRequest>|
+             -> Result<model::ExecutableModelPlan> {
+                let plan = ctx.compile_checked(package, &population)?;
+                match held {
+                    Some(request) => {
+                        let held = model::held::resolve_held_parameters(
+                            &package.scientific_model,
+                            request,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        plan.with_held_parameters(&held).map_err(anyhow::Error::msg)
+                    }
+                    None => Ok(plan),
+                }
+            };
+            let _phase = ctx.progress.phase("held-out density");
+            let report = match (posterior_sample, fit_result) {
+                (Some(path), None) => {
+                    let read = posterior_cli::read_posterior_sample(&package, &path)?;
+                    let plan = with_held(&package, read.sample.held.as_ref())?;
+                    let draws: Vec<Vec<f64>> =
+                        read.draws.iter().map(|d| d.population.clone()).collect();
+                    fit::posterior_sampling::held_out_density(
+                        &plan,
+                        &population,
+                        &policy,
+                        fit::posterior_sampling::HeldOutParameters::Draws(&draws),
+                        &request,
+                    )
+                }
+                (None, Some(path)) => {
+                    let fitted = fitted::read_fitted_for(&package, &path)?;
+                    let Some(result) = fitted.fit.single_level() else {
+                        anyhow::bail!("mantra held-out-density reads a single-level fit");
+                    };
+                    let mut at = package.clone();
+                    at.scientific_model = result.model.clone();
+                    let plan = with_held(&at, result.held.as_ref())?;
+                    fit::posterior_sampling::held_out_density(
+                        &plan,
+                        &population,
+                        &policy,
+                        fit::posterior_sampling::HeldOutParameters::Point,
+                        &request,
+                    )
+                }
+                _ => anyhow::bail!(
+                    "mantra held-out-density reads `--posterior-sample` or `--fit-result`, one \
+                     of them"
+                ),
+            }
+            .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&report, output.as_deref())?;
         }
         Command::Optimizers => {
             let catalog: Vec<&fit::OptimizerSpec> = fit::OptimizerKind::ALL

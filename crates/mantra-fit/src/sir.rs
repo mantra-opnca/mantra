@@ -1031,6 +1031,7 @@ pub fn estimate_sir_uncertainty(
     request: &SirRequest,
 ) -> Result<SirReport> {
     request.validate()?;
+    crate::group_lasso::refuse_penalized(fit, "estimate_sir_uncertainty")?;
     if fit.population_prior.is_some() {
         return Err(mantra_types::MantraError::Validation(
             "estimate_sir_uncertainty: the fit is a maximum a posteriori fit under a population \

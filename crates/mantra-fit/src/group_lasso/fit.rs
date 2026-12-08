@@ -15,20 +15,16 @@ use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::objective::ProductionObjective;
+use super::objective::{FollowedObjective, ProductionObjective};
 use super::solver::{proximal_newton, GroupPenalty, SmoothEvaluation, SmoothObjective};
 
-/// One penalized group: fixed-effect parameters shrunk together.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct GroupLassoGroup {
-    pub id: String,
-    /// Real-domain fixed effects (their chart coordinate is their value).
-    pub parameters: Vec<String>,
-    /// The group's weight; omitted, the root of its size.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub weight: Option<f64>,
-}
+/// One penalized group: fixed-effect parameters shrunk together. The declaration the Bayesian
+/// shrinkage priors share (issue #379).
+pub type GroupLassoGroup = crate::population_prior::CoefficientGroup;
+
+/// The identifier of the request's JSON schema (`schemas/group-lasso-request.schema.json`). The
+/// document itself carries no `schema_version`: it is the library request, read as it was.
+pub const GROUP_LASSO_REQUEST_SCHEMA: &str = "mantra.group-lasso-request/v1alpha1";
 
 /// A group-LASSO fit at one penalty.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -79,7 +75,7 @@ pub fn lasso_objective_name(objective: &str) -> String {
     format!("lasso({objective})")
 }
 
-struct Whole<'a>(&'a ProductionObjective);
+pub(super) struct Whole<'a>(pub(super) FollowedObjective<'a>);
 
 impl SmoothObjective for Whole<'_> {
     fn evaluate(&self, x: &[f64]) -> std::result::Result<SmoothEvaluation, String> {
@@ -107,6 +103,88 @@ impl SmoothObjective for Whole<'_> {
     }
 }
 
+/// The request resolved against an objective's coordinates: the penalty's blocks (the declared
+/// groups first, then every other coordinate as its own unpenalized block) and each
+/// coordinate's unit.
+pub(super) struct Layout {
+    pub penalty: GroupPenalty,
+    pub units: Vec<f64>,
+}
+
+impl GroupLassoRequest {
+    /// The refusals that need no plan: the penalty, a group and a budget.
+    pub fn check(&self) -> Result<()> {
+        let refuse = |message: String| Err(MantraError::Validation(message));
+        if !(self.lambda >= 0.0 && self.lambda.is_finite()) {
+            return refuse(format!(
+                "a group LASSO's lambda is nonnegative, not {}",
+                self.lambda
+            ));
+        }
+        if self.groups.is_empty() || self.max_iterations == 0 {
+            return refuse("a group LASSO needs a group and at least one iteration".into());
+        }
+        Ok(())
+    }
+
+    pub(super) fn layout(&self, labels: &[String]) -> Result<Layout> {
+        let request = self;
+        let refuse = |message: String| Err(MantraError::Validation(message));
+        request.check()?;
+        let mut blocks = Vec::new();
+        let mut weights = Vec::new();
+        let mut seen = std::collections::BTreeSet::new();
+        for group in &request.groups {
+            if group.parameters.is_empty() {
+                return refuse(format!("group `{}` names no parameter", group.id));
+            }
+            let mut block = Vec::new();
+            for parameter in &group.parameters {
+                let Some(k) = labels.iter().position(|label| label == parameter) else {
+                    return refuse(format!(
+                        "group `{}`: `{parameter}` is not a free real-domain fixed effect of the \
+                         plan (a penalized coefficient's chart coordinate is its value)",
+                        group.id
+                    ));
+                };
+                if !seen.insert(k) {
+                    return refuse(format!("`{parameter}` is in two groups"));
+                }
+                block.push(k);
+            }
+            let weight = group.weight.unwrap_or((block.len() as f64).sqrt());
+            if weight.is_nan() || weight < 0.0 {
+                return refuse(format!("group `{}` has a negative weight", group.id));
+            }
+            blocks.push(block);
+            weights.push(weight);
+        }
+        // Every other coordinate is its own unpenalized block.
+        for k in 0..labels.len() {
+            if !seen.contains(&k) {
+                blocks.push(vec![k]);
+                weights.push(0.0);
+            }
+        }
+        let mut units = vec![1.0; labels.len()];
+        for (parameter, unit) in &request.units {
+            let Some(k) = labels.iter().position(|label| label == parameter) else {
+                return refuse(format!(
+                    "a unit is declared for `{parameter}`, which is no coordinate"
+                ));
+            };
+            if !(*unit > 0.0 && unit.is_finite()) {
+                return refuse(format!("`{parameter}`'s unit is positive, not {unit}"));
+            }
+            units[k] = *unit;
+        }
+        Ok(Layout {
+            penalty: GroupPenalty { blocks, weights },
+            units,
+        })
+    }
+}
+
 /// Fits `plan` on `population` under the request's group penalty, from the plan's own values,
 /// each subject's mode search seeded from `seeds`.
 pub fn fit_group_lasso(
@@ -116,68 +194,12 @@ pub fn fit_group_lasso(
     request: &GroupLassoRequest,
     seeds: SubjectModeCache,
 ) -> Result<GroupLassoResult> {
-    let refuse = |message: String| Err(MantraError::Validation(message));
-    if !(request.lambda >= 0.0 && request.lambda.is_finite()) {
-        return refuse(format!(
-            "a group LASSO's lambda is nonnegative, not {}",
-            request.lambda
-        ));
-    }
-    if request.groups.is_empty() || request.max_iterations == 0 {
-        return refuse("a group LASSO needs a group and at least one iteration".into());
-    }
+    request.check()?;
     let objective = ProductionObjective::new(plan.clone(), population, policy, seeds)?;
     let labels = objective.labels().to_vec();
-    let mut blocks = Vec::new();
-    let mut weights = Vec::new();
-    let mut seen = std::collections::BTreeSet::new();
-    for group in &request.groups {
-        if group.parameters.is_empty() {
-            return refuse(format!("group `{}` names no parameter", group.id));
-        }
-        let mut block = Vec::new();
-        for parameter in &group.parameters {
-            let Some(k) = labels.iter().position(|label| label == parameter) else {
-                return refuse(format!(
-                    "group `{}`: `{parameter}` is not a free real-domain fixed effect of the \
-                     plan (a penalized coefficient's chart coordinate is its value)",
-                    group.id
-                ));
-            };
-            if !seen.insert(k) {
-                return refuse(format!("`{parameter}` is in two groups"));
-            }
-            block.push(k);
-        }
-        let weight = group.weight.unwrap_or((block.len() as f64).sqrt());
-        if weight.is_nan() || weight < 0.0 {
-            return refuse(format!("group `{}` has a negative weight", group.id));
-        }
-        blocks.push(block);
-        weights.push(weight);
-    }
-    // Every other coordinate is its own unpenalized block.
-    for k in 0..labels.len() {
-        if !seen.contains(&k) {
-            blocks.push(vec![k]);
-            weights.push(0.0);
-        }
-    }
-    let mut units = vec![1.0; labels.len()];
-    for (parameter, unit) in &request.units {
-        let Some(k) = labels.iter().position(|label| label == parameter) else {
-            return refuse(format!(
-                "a unit is declared for `{parameter}`, which is no coordinate"
-            ));
-        };
-        if !(*unit > 0.0 && unit.is_finite()) {
-            return refuse(format!("`{parameter}`'s unit is positive, not {unit}"));
-        }
-        units[k] = *unit;
-    }
-    let penalty = GroupPenalty { blocks, weights };
+    let Layout { penalty, units } = request.layout(&labels)?;
     let fit = proximal_newton(
-        &Whole(&objective),
+        &Whole(FollowedObjective::new(&objective)),
         &units,
         &penalty,
         request.lambda,

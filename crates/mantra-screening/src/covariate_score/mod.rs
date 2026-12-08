@@ -269,6 +269,11 @@ pub fn screen_covariates(
              offered at a posterior mode (issue #202)"
         )));
     }
+    if let Some(objective) = &fit.penalized {
+        return Err(MantraError::Validation(
+            mantra_fit::group_lasso::penalized_refusal(objective, "the covariate score screen"),
+        ));
+    }
     validate_fit_structure(&package.scientific_model, &fit.model, fit.held.as_ref())?;
     let source_model_hash = package.semantic_hash()?;
     let mut fitted_package = package.clone();

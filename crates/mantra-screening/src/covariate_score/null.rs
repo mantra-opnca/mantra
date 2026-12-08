@@ -25,6 +25,9 @@ pub struct NullFit {
     /// The digest of the population prior the fit was a maximum a posteriori fit under (issue
     /// #202); a score test is the likelihood's and refuses one.
     pub population_prior: Option<String>,
+    /// The objective of a penalized fit, `lasso(<objective>)` (issue #368), which no score test
+    /// reads; none for a marginal fit.
+    pub penalized: Option<String>,
 }
 
 impl From<&FitResult> for NullFit {
@@ -49,6 +52,7 @@ impl From<&FitResult> for NullFit {
             conditional_hessian_audit: fit.conditional_hessian_audit.clone(),
             approximation,
             population_prior: fit.population_prior.as_ref().map(|r| r.digest.clone()),
+            penalized: fit.penalized().map(str::to_string),
         }
     }
 }
@@ -67,6 +71,7 @@ macro_rules! structured_null {
                     conditional_hessian_audit: fit.conditional_hessian_audit.clone(),
                     approximation: MarginalApproximation::LaplaceContinuous,
                     population_prior: fit.population_prior.as_ref().map(|r| r.digest.clone()),
+                    penalized: None,
                 }
             }
         }

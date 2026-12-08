@@ -444,8 +444,9 @@ pub fn load_frozen(
 
 /// The request roles a sweep that sets fit settings cannot fold into one stage request: each
 /// sets a part of the fit configuration from its own document.
-const UNFOLDED_FIT_REQUESTS: [&str; 4] = [
+const UNFOLDED_FIT_REQUESTS: [&str; 5] = [
     "search_request",
+    "group_lasso_request",
     "fisher_rao_request",
     "its_request",
     "population_prior",

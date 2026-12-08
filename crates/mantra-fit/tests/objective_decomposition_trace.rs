@@ -162,6 +162,11 @@ fn every_local_optimizer_decomposes_its_initial_accepted_and_final_points() {
                 "a support distribution: its objective is a sum over support points, not \
                  Laplace terms",
             ),
+            (
+                OptimizerKind::GroupLasso,
+                "a penalized fit needs declared coefficient groups (issue #368): \
+                 `tests/group_lasso_catalog.rs`",
+            ),
         ],
     )
     .unwrap();

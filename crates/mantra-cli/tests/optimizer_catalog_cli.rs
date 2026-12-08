@@ -80,15 +80,32 @@ fn search_request_args(spelling: &str) -> Vec<&'static str> {
             "--saem-request",
             "crates/mantra-cli/tests/fixtures/probe_saem.json",
         ],
+        Ok(OptimizerKind::GroupLasso) => vec![
+            "--group-lasso-request",
+            "validation/covariates_bayesian/fixtures/wt.group-lasso-request.json",
+        ],
         _ => Vec::new(),
     }
 }
 
 fn fitted_optimizer_label(spelling: &str) -> String {
+    // A penalized fit (issue #368) needs coefficients to penalize, which this test's model has
+    // none of: it runs on the covariate fixture with its request.
+    let penalized = spelling
+        .parse::<OptimizerKind>()
+        .is_ok_and(OptimizerKind::is_penalized);
+    let (model, events) = if penalized {
+        (
+            "validation/covariates_bayesian/fixtures/wt_coefficients.model.json",
+            "validation/basic/fixtures/simple_covariate.events.json",
+        )
+    } else {
+        (MODEL, EVENTS)
+    };
     let mut args = vec![
         "fit",
-        MODEL,
-        EVENTS,
+        model,
+        events,
         "--optimizer",
         spelling,
         "--max-iterations",

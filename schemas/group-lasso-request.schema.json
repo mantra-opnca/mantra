@@ -1,0 +1,69 @@
+{
+  "$defs": {
+    "CoefficientGroup": {
+      "additionalProperties": false,
+      "description": "A group of coefficients shrunk, or penalized, together: the one declaration the Bayesian\nshrinkage factors and the penalized group LASSO (`GroupLassoRequest`, issue #368) share.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "parameters": {
+          "description": "Real-domain fixed effects (their chart coordinate is their value).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "weight": {
+          "description": "The group's weight; omitted, the root of its size.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "parameters"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.group-lasso-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A group-LASSO fit at one penalty.",
+  "properties": {
+    "groups": {
+      "items": {
+        "$ref": "#/$defs/CoefficientGroup"
+      },
+      "type": "array"
+    },
+    "lambda": {
+      "format": "double",
+      "type": "number"
+    },
+    "max_iterations": {
+      "default": 100,
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "units": {
+      "additionalProperties": {
+        "format": "double",
+        "type": "number"
+      },
+      "description": "The unit each parameter is penalized in (`u`); omitted, one.",
+      "type": "object"
+    }
+  },
+  "required": [
+    "groups",
+    "lambda"
+  ],
+  "title": "MANTRA group-LASSO request of the group-lasso optimizer (issue #368)",
+  "type": "object"
+}

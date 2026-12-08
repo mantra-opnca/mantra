@@ -1,0 +1,92 @@
+{
+  "$defs": {
+    "ImportanceProposal": {
+      "description": "The proposal's family.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A multivariate Student's t with this many degrees of freedom (more than two, so that it\nhas a covariance to be scaled by).",
+          "properties": {
+            "degrees_of_freedom": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "student_t",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "degrees_of_freedom"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A multivariate normal.",
+          "properties": {
+            "kind": {
+              "const": "normal",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.held-out-density-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "How the density is sampled.",
+  "properties": {
+    "effect_draws": {
+      "description": "Random-effect draws per parameter draw (per subject).",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "minimum_effective_sample_size": {
+      "description": "The least effective sample size a subject's weights may have for the report to be\nqualified.",
+      "format": "double",
+      "type": "number"
+    },
+    "proposal": {
+      "$ref": "#/$defs/ImportanceProposal"
+    },
+    "proposal_scale": {
+      "default": 1.0,
+      "description": "A multiplier on the proposal's scale.",
+      "format": "double",
+      "type": "number"
+    },
+    "schema_version": {
+      "const": "mantra.held-out-density-request/v1alpha1"
+    },
+    "seed": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "thin": {
+      "default": 1,
+      "description": "Every `thin`-th retained draw of a posterior sample is read, from each chain's first.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "seed",
+    "effect_draws",
+    "proposal",
+    "minimum_effective_sample_size"
+  ],
+  "title": "MANTRA held-out predictive density request (issue #379)",
+  "type": "object"
+}

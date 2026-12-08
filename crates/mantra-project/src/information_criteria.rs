@@ -65,6 +65,12 @@ pub fn refusal(result: &mantra_fit::AnyFitResult) -> Option<String> {
             result.objective_name()
         ));
     }
+    if let Some(record) = result.group_lasso() {
+        return Some(mantra_fit::group_lasso::penalized_refusal(
+            &record.objective,
+            "an information criterion",
+        ));
+    }
     None
 }
 

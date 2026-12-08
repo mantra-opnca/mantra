@@ -18,6 +18,14 @@
 //! error far in the tail; `mantra_engine::zero_variance::is_zero_density`, gate GB) gives an
 //! infinite potential, not a failure. Every other evaluation failure stays one.
 //!
+//! A prior with a hierarchical factor (issue #379: a regularized horseshoe, a Bayesian group
+//! LASSO) adds its hyperparameters `a` as a trailing block, `[c; w_1..w_N; a]`, and the slots of
+//! the coefficients it covers hold the standardized `z_k` with `beta_k = z_k s_g(a) / u_k`: the
+//! non-centred form, in which `z ~ N(0, I)` whatever the scales are. [`PosteriorTarget::
+//! population_at`] maps a state to the chart coordinates, and every reader of a state's
+//! population coordinates goes through it. The potential is the centred density's with the
+//! change of variable's `-sum_k ln(s_g / u_k)`, reported in `jacobian`.
+//!
 //! Every population sum goes through `mantra_exec::reduce::Accumulator` in subject order, and the
 //! subjects run through `mantra_exec::try_map`, so the potential and its gradient are the same
 //! bits at any thread count.
@@ -81,6 +89,9 @@ pub struct PosteriorTarget<'a> {
     labels: Vec<String>,
     population_dimension: usize,
     latent_dimension: usize,
+    /// The length of the prior's auxiliary block, which ends the state.
+    auxiliary_dimension: usize,
+    auxiliary_labels: Vec<String>,
     /// The lane count the runtime policy asks for (issue #362): every subject's first-order
     /// engine pass at a state is then taken in one batch, those that can share a lane pass in
     /// one. One asks for none.
@@ -164,7 +175,10 @@ impl<'a> PosteriorTarget<'a> {
             )));
         }
         let latent_dimension = MovingBasis::for_omega(plan)?.latent_dimension();
+        let auxiliary_labels = bound.resolved_auxiliary_labels();
         Ok(Self {
+            auxiliary_dimension: auxiliary_labels.len(),
+            auxiliary_labels,
             plan,
             population,
             policy,
@@ -210,20 +224,140 @@ impl<'a> PosteriorTarget<'a> {
 
     /// The state's length.
     pub fn dimension(&self) -> usize {
+        self.auxiliary_offset() + self.auxiliary_dimension
+    }
+
+    /// The number of hyperparameters the prior's hierarchical factors carry, which end the state.
+    pub fn auxiliary_dimension(&self) -> usize {
+        self.auxiliary_dimension
+    }
+
+    /// Their labels, in the state's order.
+    pub fn auxiliary_labels(&self) -> &[String] {
+        &self.auxiliary_labels
+    }
+
+    fn auxiliary_offset(&self) -> usize {
         self.population_dimension + self.subjects() * self.latent_dimension
+    }
+
+    /// The state's auxiliary block.
+    pub fn auxiliary_at<'s>(&self, state: &'s [f64]) -> &'s [f64] {
+        &state[self.auxiliary_offset()..]
+    }
+
+    /// The state of population chart coordinates `population`, hyperparameters `auxiliary` and
+    /// every latent vector at zero: the coefficients a hierarchical factor covers standardized
+    /// by their scales.
+    pub fn state_at(&self, population: &[f64], auxiliary: &[f64]) -> Result<Vec<f64>> {
+        if population.len() != self.population_dimension
+            || auxiliary.len() != self.auxiliary_dimension
+        {
+            return Err(MantraError::Validation(format!(
+                "a posterior start of {} population coordinates and {} hyperparameters where {} \
+                 and {} were expected",
+                population.len(),
+                auxiliary.len(),
+                self.population_dimension,
+                self.auxiliary_dimension
+            )));
+        }
+        let mut state = population.to_vec();
+        for (f, prior, range) in self.prior.shrinkage_factors() {
+            let sd = prior.standard_deviations(&auxiliary[range])?;
+            for (&i, sd) in self.prior.factor_indices(f).iter().zip(sd) {
+                state[i] /= sd;
+            }
+        }
+        state.resize(self.auxiliary_offset(), 0.0);
+        state.extend_from_slice(auxiliary);
+        Ok(state)
+    }
+
+    /// The hyperparameters a start takes when it has none of its own
+    /// (`ShrinkagePrior::reference_auxiliary` of each hierarchical factor).
+    pub fn reference_auxiliary(&self) -> Vec<f64> {
+        self.prior
+            .shrinkage_factors()
+            .into_iter()
+            .flat_map(|(_, prior, _)| prior.reference_auxiliary())
+            .collect()
     }
 
     /// The plan's own point with every latent vector at zero.
     pub fn start(&self) -> Result<Vec<f64>> {
-        let mut state = coordinates_of(self.plan)?;
-        state.resize(self.dimension(), 0.0);
-        Ok(state)
+        self.state_at(&coordinates_of(self.plan)?, &self.reference_auxiliary())
+    }
+
+    /// The population chart coordinates of `state`.
+    pub fn population_at(&self, state: &[f64]) -> Result<Vec<f64>> {
+        self.check(state)?;
+        let mut population = state[..self.population_dimension].to_vec();
+        let auxiliary = self.auxiliary_at(state);
+        for (f, prior, range) in self.prior.shrinkage_factors() {
+            let sd = prior.standard_deviations(&auxiliary[range])?;
+            for (&i, sd) in self.prior.factor_indices(f).iter().zip(sd) {
+                population[i] *= sd;
+            }
+        }
+        Ok(population)
     }
 
     /// The plan at the state's population coordinates.
     pub fn plan_at(&self, state: &[f64]) -> Result<ExecutableModelPlan> {
-        self.check(state)?;
-        apply_coordinates_of(self.plan, &state[..self.population_dimension])
+        apply_coordinates_of(self.plan, &self.population_at(state)?)
+    }
+
+    /// The prior's density at `state` on the state's own coordinates, and the gradient of it and
+    /// of `data` (the likelihood's gradient over the chart coordinates) over the population slots
+    /// and the auxiliary block.
+    fn prior_at(
+        &self,
+        state: &[f64],
+        population: &[f64],
+        data: Option<&[f64]>,
+    ) -> Result<(f64, f64, Vec<f64>, Vec<f64>)> {
+        if self.auxiliary_dimension() == 0 {
+            let (density, _) = self.prior.chart_density_with(population, &[])?;
+            let mut gradient = density.gradient;
+            if let Some(data) = data {
+                for (g, d) in gradient.iter_mut().zip(data) {
+                    *g += d;
+                }
+            }
+            return Ok((density.prior, density.jacobian, gradient, Vec::new()));
+        }
+        let auxiliary = self.auxiliary_at(state);
+        let (density, mut auxiliary_gradient) =
+            self.prior.chart_density_with(population, auxiliary)?;
+        let mut gradient = density.gradient;
+        if let Some(data) = data {
+            for (g, d) in gradient.iter_mut().zip(data) {
+                *g += d;
+            }
+        }
+        let mut jacobian = density.jacobian;
+        for (f, prior, range) in self.prior.shrinkage_factors() {
+            let scales = prior.scales(&auxiliary[range.clone()])?;
+            for ((&i, &g), unit) in self
+                .prior
+                .factor_indices(f)
+                .iter()
+                .zip(prior.group_of())
+                .zip(prior.units())
+            {
+                let sd = scales.scale[g] / unit;
+                jacobian -= mantra_types::math::ln(sd);
+                // d beta_k / d a_j = beta_k d ln s_g / d a_j; the change of variable adds
+                // -d ln s_g / d a_j.
+                let through = gradient[i] * population[i] - 1.0;
+                for &(j, derivative) in &scales.log_derivatives[g] {
+                    auxiliary_gradient[range.start + j] += through * derivative;
+                }
+                gradient[i] *= sd;
+            }
+        }
+        Ok((density.prior, jacobian, gradient, auxiliary_gradient))
     }
 
     /// The plan at population coordinates alone (a centred sampler's).
@@ -297,7 +431,8 @@ impl<'a> PosteriorTarget<'a> {
 
     /// The potential at `state`, from value-only evaluations.
     pub fn potential(&self, state: &[f64]) -> Result<PotentialParts> {
-        let plan = self.plan_at(state)?;
+        let population = self.population_at(state)?;
+        let plan = apply_coordinates_of(self.plan, &population)?;
         let basis = MovingBasis::for_omega(&plan)?;
         let indices: Vec<usize> = (0..self.subjects()).collect();
         let solver = self.policy.generic_ode_solver;
@@ -316,21 +451,28 @@ impl<'a> PosteriorTarget<'a> {
         for term in &terms {
             likelihood.add(term);
         }
-        let prior = self
-            .prior
-            .chart_density(&state[..self.population_dimension])?;
+        let (prior, jacobian, _, _) = self.prior_at(state, &population, None)?;
         Ok(PotentialParts {
             likelihood: likelihood.finish(),
             latent: self.latent_part(state),
-            prior: prior.prior,
-            jacobian: prior.jacobian,
+            prior,
+            jacobian,
         })
     }
 
     /// The potential at `state` and its gradient over the whole state, from one first-order pass
     /// per subject (`mantra_information::subject_moving_joint_gradient_at`).
     pub fn potential_with_gradient(&self, state: &[f64]) -> Result<PotentialWithGradient> {
-        let plan = self.plan_at(state)?;
+        // With no hierarchical factor the state's population slots are the chart coordinates:
+        // read in place, as before the auxiliary block existed (the allocation count of issue
+        // #341 holds this).
+        let population: std::borrow::Cow<'_, [f64]> = if self.auxiliary_dimension() == 0 {
+            self.check(state)?;
+            std::borrow::Cow::Borrowed(&state[..self.population_dimension])
+        } else {
+            std::borrow::Cow::Owned(self.population_at(state)?)
+        };
+        let plan = apply_coordinates_of(self.plan, &population)?;
         let basis = MovingBasis::for_omega(&plan)?;
         let indices: Vec<usize> = (0..self.subjects()).collect();
         let solver = self.policy.generic_ode_solver;
@@ -383,13 +525,13 @@ impl<'a> PosteriorTarget<'a> {
         // as a divergence, as Stan ends one at a log density of minus infinity. Its gradient is
         // never read.
         let Some(terms) = terms.into_iter().collect::<Option<Vec<_>>>() else {
-            let prior = self.prior.chart_density(&state[..p])?;
+            let (prior, jacobian, _, _) = self.prior_at(state, &population, None)?;
             return Ok(PotentialWithGradient {
                 parts: PotentialParts {
                     likelihood: f64::INFINITY,
                     latent: self.latent_part(state),
-                    prior: prior.prior,
-                    jacobian: prior.jacobian,
+                    prior,
+                    jacobian,
                 },
                 gradient: vec![0.0; self.dimension()],
             });
@@ -403,20 +545,18 @@ impl<'a> PosteriorTarget<'a> {
             gradient[p + i * k..p + (i + 1) * k].copy_from_slice(&term.latent_gradient);
         }
         let latent = self.latent_part(state);
-        let prior = self.prior.chart_density(&state[..p])?;
-        for (g, (data, prior)) in gradient
-            .iter_mut()
-            .zip(population_gradient.finish().iter().zip(&prior.gradient))
-        {
-            *g = data + prior;
-        }
+        let (prior, jacobian, population_gradient, auxiliary_gradient) =
+            self.prior_at(state, &population, Some(&population_gradient.finish()))?;
+        gradient[..p].copy_from_slice(&population_gradient);
+        let offset = self.auxiliary_offset();
+        gradient[offset..].copy_from_slice(&auxiliary_gradient);
         Ok(PotentialWithGradient {
             parts: PotentialParts {
                 // The subjects' joint terms carry `1/2 w'w`; the observation part is what is left.
                 likelihood: joint.finish() - latent,
                 latent,
-                prior: prior.prior,
-                jacobian: prior.jacobian,
+                prior,
+                jacobian,
             },
             gradient,
         })

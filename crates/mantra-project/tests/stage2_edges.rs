@@ -153,7 +153,7 @@ fn every_comparison_rule_refuses_by_name() {
     assert_eq!(Standing::Compared.word(), "compared");
     assert_eq!(SubjectStatus::NotEvaluated.word(), "not evaluated");
     assert_eq!(SubjectStatus::NoObservations.word(), "no observations");
-    assert_eq!(CheckRule::ALL.len(), 9);
+    assert_eq!(CheckRule::ALL.len(), 10);
     assert_eq!(CheckRule::PopulationPrior.word(), "population prior");
     assert!(good.candidate("nobody").is_none() && good.result("nobody").is_none());
 }

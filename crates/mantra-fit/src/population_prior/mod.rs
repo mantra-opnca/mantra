@@ -18,6 +18,7 @@ pub mod record;
 pub(crate) mod resolve;
 pub(crate) mod roughness;
 pub(crate) mod sampling;
+pub mod shrinkage;
 #[cfg(test)]
 mod tests;
 
@@ -41,6 +42,9 @@ pub use record::{
     POPULATION_PRIOR_CHECK_SCHEMA,
 };
 pub(crate) use resolve::ResolvedPopulationPrior;
+pub use shrinkage::{
+    CoefficientGroup, HorseshoeSlab, LassoRate, ScaleDistribution, ShrinkageFamily, ShrinkagePrior,
+};
 
 use mantra_types::{MantraError, Result};
 
@@ -109,6 +113,26 @@ pub fn map_objective_name(objective: &str) -> String {
     format!("map({objective})")
 }
 
+/// The one entry point that reads a factor with sampled hyperparameters of its own (issue #379).
+pub(crate) const HIERARCHICAL_READER: &str = "fit_posterior_sampling";
+
+/// Refuses, by name, a prior with a hierarchical factor (a regularized horseshoe, a Bayesian group
+/// LASSO) for a reader that reports a point: such a factor is a density of the coefficients and
+/// their scales together, its density in the coefficients alone is unbounded at zero (the
+/// horseshoe) or is another, penalized objective (the group LASSO), and neither is a maximum a
+/// posteriori term.
+pub fn refuse_hierarchical(document: &PopulationPriorDocument, reader: &str) -> Result<()> {
+    if let Some((index, kind)) = document.hierarchical_factor() {
+        return Err(MantraError::Unsupported(format!(
+            "{reader}: population prior factor {index} is a {kind}, a density of its coefficients \
+             and their sampled scales that has no mode to report (issue #379); it is read by a \
+             posterior sampler (`--optimizer nuts` or `metropolis-gibbs`). The penalized estimate \
+             is `--optimizer group-lasso`"
+        )));
+    }
+    Ok(())
+}
+
 /// Refuses a population prior on an entry point that does not read one.
 pub(crate) fn require_read_by(config: &crate::FitConfig, entry_point: &str) -> Result<()> {
     if config.population_prior.is_some() && !READERS.contains(&entry_point) {
@@ -116,6 +140,11 @@ pub(crate) fn require_read_by(config: &crate::FitConfig, entry_point: &str) -> R
             "{entry_point} does not read a population prior (FitConfig::population_prior; issue \
              #202): its objective, gradient and metric would ignore it"
         )));
+    }
+    if let Some(document) = &config.population_prior {
+        if entry_point != HIERARCHICAL_READER {
+            refuse_hierarchical(document, entry_point)?;
+        }
     }
     Ok(())
 }
@@ -126,6 +155,7 @@ pub fn population_prior_value(
     document: &PopulationPriorDocument,
     plan: &mantra_model::ExecutableModelPlan,
 ) -> Result<f64> {
+    refuse_hierarchical(document, "a population prior's value at a point")?;
     std::sync::Arc::new(ResolvedPopulationPrior::resolve(document, plan)?).value_at_plan(plan)
 }
 
@@ -149,6 +179,7 @@ pub(crate) fn bound_for(
     let Some(document) = &config.population_prior else {
         return Ok(None);
     };
+    refuse_hierarchical(document, "a fit that reports a point")?;
     let resolved = std::sync::Arc::new(ResolvedPopulationPrior::resolve(document, plan)?);
     Ok(Some(BoundPopulationPrior::bind(resolved, layout, order)?))
 }
@@ -170,6 +201,7 @@ pub fn population_prior_term_at_plan(
     document: &PopulationPriorDocument,
     plan: &mantra_model::ExecutableModelPlan,
 ) -> Result<PopulationPriorTermAtPlan> {
+    refuse_hierarchical(document, "a population prior's term at a point")?;
     let resolved = std::sync::Arc::new(ResolvedPopulationPrior::resolve(document, plan)?);
     let point = crate::read_coordinates(plan)?;
     let bound = BoundPopulationPrior::bind(

@@ -78,6 +78,10 @@ fn fit_every_optimizer_reaches_an_iov_lumped_model_via_cli() {
         if !kind.fits_marginal_objective() {
             continue;
         }
+        // A penalized fit needs coefficients to penalize (issue #368): `tests/group_lasso_catalog.rs`.
+        if kind.is_penalized() {
+            continue;
+        }
         let optimizer = kind.name();
         let mut args = vec![
             "fit",

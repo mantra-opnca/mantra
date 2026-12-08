@@ -104,8 +104,11 @@ pub enum PostreCommand {
         events: PathBuf,
         #[arg(long)]
         fit_result: PathBuf,
+        /// The bank. Without one, the commands that read only the candidate dictionary
+        /// (`export`, `decide --posterior-sample`, `lasso --exact`, `stepwise --exact`) build
+        /// the structure from the fit and the request alone, and say so in what they write.
         #[arg(long)]
-        bank: PathBuf,
+        bank: Option<PathBuf>,
         #[arg(long)]
         request: PathBuf,
         /// Run the method on the production objective (`LaplaceContinuous`), every evaluation a
@@ -138,8 +141,11 @@ pub enum PostreCommand {
         events: PathBuf,
         #[arg(long)]
         fit_result: PathBuf,
+        /// The bank. Without one, the commands that read only the candidate dictionary
+        /// (`export`, `decide --posterior-sample`, `lasso --exact`, `stepwise --exact`) build
+        /// the structure from the fit and the request alone, and say so in what they write.
         #[arg(long)]
-        bank: PathBuf,
+        bank: Option<PathBuf>,
         #[arg(long)]
         request: PathBuf,
         /// Run the method on the production objective (`LaplaceContinuous`), every evaluation a
@@ -224,8 +230,11 @@ pub enum PostreCommand {
         events: PathBuf,
         #[arg(long)]
         fit_result: PathBuf,
+        /// The bank. Without one, the commands that read only the candidate dictionary
+        /// (`export`, `decide --posterior-sample`, `lasso --exact`, `stepwise --exact`) build
+        /// the structure from the fit and the request alone, and say so in what they write.
         #[arg(long)]
-        bank: PathBuf,
+        bank: Option<PathBuf>,
         #[arg(long)]
         request: PathBuf,
         /// Run the method on the production objective (`LaplaceContinuous`), every evaluation a
@@ -317,6 +326,82 @@ pub enum PostreCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Export a structure for a direct Bayesian fit (`mantra.postre-export/v1alpha1`, issue
+    /// #379): the structure's model package, a population prior of the request's declared
+    /// shrinkage family over its coefficient groups (the groups and units a bank reference
+    /// reads) with explicit flat factors on what is sampled beside them, and a held request for
+    /// what the request's `nuisance` holds. The structure is the full dictionary, or the one
+    /// `--report` selected (a `projpred` or `stepwise` report of this bank), whose coefficients
+    /// start the fit. Only the structure and the starts transfer: no posterior of the recycled
+    /// objective is written as a prior. Fit the export with `mantra fit --optimizer nuts` or
+    /// `metropolis-gibbs`, `--population-prior`, `--held-request` and a sampling request.
+    Export {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        fit_result: PathBuf,
+        /// The bank. Without one, the commands that read only the candidate dictionary
+        /// (`export`, `decide --posterior-sample`, `lasso --exact`, `stepwise --exact`) build
+        /// the structure from the fit and the request alone, and say so in what they write.
+        #[arg(long)]
+        bank: Option<PathBuf>,
+        #[arg(long)]
+        request: PathBuf,
+        /// The report whose selected structure is exported; without one, the full dictionary.
+        #[arg(long, conflicts_with = "group")]
+        report: Option<PathBuf>,
+        /// A dictionary group of the exported structure, by id (`CL_i~WT`), at its first form;
+        /// repeat it for each. For a structure another method selected (`search-covariates`, a
+        /// LASSO): its coefficients start at zero.
+        #[arg(long)]
+        group: Vec<String>,
+        /// Where the structure's model package is written.
+        #[arg(long)]
+        output_model: PathBuf,
+        /// Where the population prior is written.
+        #[arg(long)]
+        output_prior: PathBuf,
+        /// Where the held request is written, when the export holds anything.
+        #[arg(long)]
+        output_held: Option<PathBuf>,
+        /// The export record.
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Read a declared decision from posterior draws (`mantra.postre-decision/v1alpha1`, issue
+    /// #379): per candidate group, whether a coefficient's central interval at the request's
+    /// level excludes zero, and the share of draws whose effect ratio at each contrast lies
+    /// below, inside and above the clinical relevance band. The draws are a direct fit's
+    /// (`--posterior-sample` of the package `--exported-model`, with its `--export` record) or a
+    /// bank reference's retained ones (`--reference`, a `projpred` report). A decision is kept
+    /// apart from the posterior and carries no post-selection p-value.
+    Decide {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        fit_result: PathBuf,
+        /// The bank. Without one, the commands that read only the candidate dictionary
+        /// (`export`, `decide --posterior-sample`, `lasso --exact`, `stepwise --exact`) build
+        /// the structure from the fit and the request alone, and say so in what they write.
+        #[arg(long)]
+        bank: Option<PathBuf>,
+        #[arg(long)]
+        request: PathBuf,
+        /// A direct fit's posterior sample: a stage result or its run bundle.
+        #[arg(long, requires_all = ["export", "exported_model"], conflicts_with = "reference")]
+        posterior_sample: Option<PathBuf>,
+        /// The export record the direct fit was made from.
+        #[arg(long)]
+        export: Option<PathBuf>,
+        /// The exported model package the direct fit sampled.
+        #[arg(long)]
+        exported_model: Option<PathBuf>,
+        /// A `projpred` report whose reference retained its draws.
+        #[arg(long)]
+        reference: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Check a bank from its file alone (`mantra.postre-bank-check/v1alpha1`): its digest, one
     /// entry per design point and subject, contiguous design ids from the anchor, its totals, its
     /// anchor and reconciliation checks, and with `--parent` that the parent's points are its first
@@ -347,6 +432,8 @@ impl PostreCommand {
             Self::FullModel { .. } => "postre-full-model",
             Self::Frem { .. } => "postre-frem",
             Self::Refit { .. } => "postre-refit",
+            Self::Export { .. } => "postre-export",
+            Self::Decide { .. } => "postre-decide",
             Self::Check { .. } => "postre-check",
         }
     }
@@ -553,6 +640,232 @@ pub(crate) fn run(
             ctx.write_json(&report, output.as_deref())?;
             Ok(super::Exit::Success)
         }
+        PostreCommand::Export {
+            model: source,
+            events,
+            fit_result,
+            bank,
+            request,
+            report,
+            group,
+            output_model,
+            output_prior,
+            output_held,
+            output,
+        } => {
+            let request: PostreRequest = read_json(&request)?;
+            let Some(settings) = request.export.clone() else {
+                bail!("`mantra postre export` needs the request's `export` section");
+            };
+            let (package, population) = ctx.load(&source, &events)?;
+            let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let Some(fit) = fitted.fit.single_level() else {
+                bail!("mantra postre export reads a single-level fit");
+            };
+            let (draw_bank, prepared) = draw_bank_dictionary(
+                bank.as_deref(),
+                &package,
+                fit,
+                &population,
+                &request,
+                "export",
+            )?;
+            let (structure, coefficients, source_record) = match &report {
+                None if !group.is_empty() => {
+                    let groups = &prepared.dictionary.groups;
+                    if let Some(unknown) =
+                        group.iter().find(|id| !groups.iter().any(|g| g.id == **id))
+                    {
+                        bail!("`--group {unknown}` is not a group of the request's dictionary");
+                    }
+                    (
+                        groups
+                            .iter()
+                            .map(|g| usize::from(group.contains(&g.id)))
+                            .collect(),
+                        None,
+                        postre::export::ExportSource {
+                            kind: "declared_groups".into(),
+                            report_digest: None,
+                        },
+                    )
+                }
+                None => (
+                    prepared.dictionary.full(),
+                    None,
+                    postre::export::ExportSource {
+                        kind: "full_dictionary".into(),
+                        report_digest: None,
+                    },
+                ),
+                Some(path) => {
+                    let document: serde_json::Value = read_json(path)?;
+                    let (structure, coefficients) =
+                        selected_structure(&document, &draw_bank, path)?;
+                    (
+                        structure,
+                        coefficients,
+                        postre::export::ExportSource {
+                            kind: document["schema_version"]
+                                .as_str()
+                                .unwrap_or_default()
+                                .to_string(),
+                            report_digest: Some(
+                                mantra_api::data::canonical_hash(&document)
+                                    .map_err(anyhow::Error::msg)?,
+                            ),
+                        },
+                    )
+                }
+            };
+            let exported = postre::export::export(&postre::export::ExportInputs {
+                package: &package,
+                fit,
+                bank: &draw_bank,
+                dictionary: &prepared.dictionary,
+                structure: &structure,
+                coefficients: coefficients.as_deref(),
+                prior: settings.prior,
+                coefficient_scale: settings.coefficient_scale,
+                nuisance: settings.nuisance,
+                source: source_record,
+            })
+            .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&exported.package, Some(&output_model))?;
+            ctx.write_json(&exported.prior, Some(&output_prior))?;
+            match (&exported.held, &output_held) {
+                (Some(held), Some(path)) => ctx.write_json(held, Some(path))?,
+                (Some(_), None) => bail!(
+                    "this export holds parameters: name where the held request is written with \
+                     `--output-held`"
+                ),
+                (None, _) => {}
+            }
+            ctx.write_json(&exported.record, output.as_deref())?;
+            Ok(super::Exit::Success)
+        }
+        PostreCommand::Decide {
+            model: source,
+            events,
+            fit_result,
+            bank,
+            request,
+            posterior_sample,
+            export,
+            exported_model,
+            reference,
+            output,
+        } => {
+            let request: PostreRequest = read_json(&request)?;
+            let Some(settings) = request.decision.clone() else {
+                bail!("`mantra postre decide` needs the request's `decision` section");
+            };
+            let (package, population) = ctx.load(&source, &events)?;
+            let fitted = fitted::read_fitted_for(&package, &fit_result)?;
+            let Some(fit) = fitted.fit.single_level() else {
+                bail!("mantra postre decide reads a single-level fit");
+            };
+            if bank.is_none() && posterior_sample.is_none() {
+                bail!("`mantra postre decide --reference` reads the bank its reference was fitted on: give `--bank`");
+            }
+            let (draw_bank, prepared) = draw_bank_dictionary(
+                bank.as_deref(),
+                &package,
+                fit,
+                &population,
+                &request,
+                "decide",
+            )?;
+            let digest = draw_bank.digest.clone().unwrap_or_default();
+            let (structure, draws, source_record): (Vec<usize>, Vec<Vec<f64>>, _) =
+                match (posterior_sample, reference) {
+                    (Some(sample), None) => {
+                        let record: postre::export::ExportRecord =
+                            read_json(&export.expect("clap requires it"))?;
+                        if record.bank_digest != digest {
+                            bail!("the export was made from another bank");
+                        }
+                        let exported = model::load_model_package(&std::fs::read(
+                            exported_model.expect("clap requires it"),
+                        )?)
+                        .map_err(anyhow::Error::msg)?
+                        .package;
+                        let read = super::posterior_cli::read_posterior_sample(&exported, &sample)?;
+                        let header = &read.sample.draws_artifact.header;
+                        let columns = record
+                            .units
+                            .iter()
+                            .map(|coefficient| {
+                                header
+                                    .parameters
+                                    .iter()
+                                    .position(|label| *label == coefficient.parameter)
+                                    .with_context(|| {
+                                        format!(
+                                            "the posterior sample has no coordinate `{}`",
+                                            coefficient.parameter
+                                        )
+                                    })
+                            })
+                            .collect::<Result<Vec<usize>>>()?;
+                        let draws = read
+                            .draws
+                            .iter()
+                            .map(|draw| columns.iter().map(|&k| draw.population[k]).collect())
+                            .collect();
+                        (
+                            record.structure,
+                            draws,
+                            postre::decide::DecisionSource {
+                                objective: read.sample.objective_name.clone(),
+                                qualified: read.sample.qualified(),
+                                digest: Some(read.digest),
+                            },
+                        )
+                    }
+                    (None, Some(path)) => {
+                        let report: postre::projpred::ProjpredReport = read_json(&path)?;
+                        if report.bank_digest != digest {
+                            bail!("the reference was fitted on another bank");
+                        }
+                        let Some(retained) = &report.reference.retained else {
+                            bail!(
+                                "the reference retained no draws: set `retain_reference_draws` in \
+                             the request's `projpred` section"
+                            );
+                        };
+                        let p = report.reference.labels.len();
+                        (
+                            prepared.dictionary.full(),
+                            retained.draws.iter().map(|x| x[..p].to_vec()).collect(),
+                            postre::decide::DecisionSource {
+                                objective: report.reference.objective.clone(),
+                                qualified: report.reference.qualified,
+                                digest: Some(
+                                    mantra_api::data::canonical_hash(&report)
+                                        .map_err(anyhow::Error::msg)?,
+                                ),
+                            },
+                        )
+                    }
+                    _ => bail!(
+                        "`mantra postre decide` reads `--posterior-sample` (a direct fit) or \
+                     `--reference` (a bank reference's retained draws)"
+                    ),
+                };
+            let report = postre::decide::decide(
+                &prepared.dictionary,
+                &prepared.axes,
+                &population,
+                &structure,
+                &draws,
+                &settings,
+                source_record,
+            )
+            .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&report, output.as_deref())?;
+            Ok(super::Exit::Success)
+        }
         PostreCommand::Stepwise {
             runtime,
             model: source,
@@ -611,7 +924,16 @@ pub(crate) fn run(
             let Some(fit) = fitted.fit.single_level() else {
                 bail!("mantra postre {action_kind} reads a single-level fit");
             };
-            let document: serde_json::Value = read_json(&bank)?;
+            let document: serde_json::Value = match &bank {
+                Some(bank) => read_json(bank)?,
+                None if exact && !searching => {
+                    serde_json::to_value(structure_only(&package, fit, &population, &request)?)?
+                }
+                None => bail!(
+                    "`mantra postre {action_kind}` reads a bank: give `--bank` (only `--exact` \
+                     runs without one)"
+                ),
+            };
             let order = policy.execution.reduction();
             let individual = document.get("schema_version").and_then(|v| v.as_str())
                 == Some(postre::individual::POSTRE_DRAW_BANK_SCHEMA);
@@ -1146,7 +1468,17 @@ pub(crate) fn run(
             numerical_mode,
             output,
         } => {
-            let bank: SurfaceBank = read_json(&bank)?;
+            let document: serde_json::Value = read_json(&bank)?;
+            if document.get("schema_version").and_then(|v| v.as_str())
+                == Some(postre::individual::POSTRE_DRAW_BANK_SCHEMA)
+            {
+                bail!(
+                    "`mantra postre check` re-derives a surface bank's checks; a draw bank \
+                     (`importance_draws`) records its own in `checks` when it is built"
+                );
+            }
+            let bank: SurfaceBank = serde_json::from_value(document)
+                .map_err(|e| anyhow::anyhow!("read the bank: {e}"))?;
             let parent: Option<SurfaceBank> = parent.as_deref().map(read_json).transpose()?;
             let mut policy = model::RuntimePolicy::default();
             if numerical_mode == "relaxed" {
@@ -1166,6 +1498,101 @@ pub(crate) fn run(
 
 /// Where a PostRe report goes: `--output` or stdout, and with `--bundle` a run bundle holding
 /// the report under the kind its schema names, its request and the fit it read (issue #380).
+/// A draw bank and the request's dictionary over it.
+fn draw_bank_dictionary(
+    bank: Option<&std::path::Path>,
+    package: &model::ModelPackage,
+    fit: &mantra_api::fit::FitResult,
+    population: &mantra_api::data::SegmentedPopulation,
+    request: &PostreRequest,
+    command: &str,
+) -> Result<(
+    postre::individual::IndividualBank,
+    postre::methods::Prepared,
+)> {
+    let draw_bank: postre::individual::IndividualBank = match bank {
+        Some(bank) => {
+            let document: serde_json::Value = read_json(bank)?;
+            if document.get("schema_version").and_then(|v| v.as_str())
+                != Some(postre::individual::POSTRE_DRAW_BANK_SCHEMA)
+            {
+                bail!("`mantra postre {command}` reads a draw bank (`importance_draws`)");
+            }
+            serde_json::from_value(document)
+                .map_err(|e| anyhow::anyhow!("read the individual bank: {e}"))?
+        }
+        None => structure_only(package, fit, population, request)?,
+    };
+    let prepared = postre::methods::prepare_individual(
+        &draw_bank,
+        &fit.model,
+        population,
+        request,
+        command,
+        mantra_api::types::ReductionOrder::OrderedLeftFold,
+    )
+    .map_err(anyhow::Error::msg)?;
+    Ok((draw_bank, prepared))
+}
+
+/// The structure of a draw bank with no draw, from the fit and the request alone: what a command
+/// given no `--bank` reads its candidate dictionary from.
+fn structure_only(
+    package: &model::ModelPackage,
+    fit: &mantra_api::fit::FitResult,
+    population: &mantra_api::data::SegmentedPopulation,
+    request: &PostreRequest,
+) -> Result<postre::individual::IndividualBank> {
+    postre::individual::structure_only_bank(
+        &BankInputs {
+            package,
+            fit,
+            population,
+            policy: &model::RuntimePolicy::default(),
+            parent: None,
+        },
+        request,
+    )
+    .map_err(anyhow::Error::msg)
+}
+
+/// The structure a report selected on `bank`, with its coefficients where the report fitted
+/// them: a `projpred` report's projection means, a `stepwise` report's fit.
+fn selected_structure(
+    document: &serde_json::Value,
+    bank: &postre::individual::IndividualBank,
+    path: &std::path::Path,
+) -> Result<(Vec<usize>, Option<Vec<f64>>)> {
+    if document["bank_digest"].as_str() != bank.digest.as_deref() {
+        bail!("{} was made on another bank", path.display());
+    }
+    let numbers = |value: &serde_json::Value| -> Option<Vec<f64>> {
+        value.as_array()?.iter().map(|v| v.as_f64()).collect()
+    };
+    let levels = |value: &serde_json::Value| -> Option<Vec<usize>> {
+        Some(numbers(value)?.into_iter().map(|v| v as usize).collect())
+    };
+    match document["schema_version"].as_str() {
+        Some(postre::projpred::POSTRE_PROJPRED_SCHEMA) => {
+            let structure = levels(&document["selected"])
+                .with_context(|| format!("{} selected no structure", path.display()))?;
+            let means = document["projected"]
+                .as_array()
+                .map(|rows| rows.iter().filter_map(|row| row["mean"].as_f64()).collect());
+            Ok((structure, means))
+        }
+        Some("mantra.postre-stepwise/v1alpha1") => {
+            let structure = levels(&document["selected_structure"])
+                .with_context(|| format!("{} selected no structure", path.display()))?;
+            Ok((structure, numbers(&document["fit"]["coefficients"])))
+        }
+        other => bail!(
+            "`mantra postre export --report` reads a projpred or stepwise report, not {}",
+            other.unwrap_or("a document with no schema")
+        ),
+    }
+}
+
 struct ReportSink {
     command: &'static str,
     model: PathBuf,

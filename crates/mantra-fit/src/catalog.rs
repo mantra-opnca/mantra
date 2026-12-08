@@ -78,6 +78,12 @@ pub enum OptimizerKind {
     /// adaptive grid. Opt-in only; runs only the `DiscreteMixingContinuous` stage, through
     /// `fit_support_distribution` / `stage::fit_stage`, never `fit_with_optimizer`.
     Npag,
+    /// The group LASSO of the production objective at one declared penalty (issue #368):
+    /// `LaplaceContinuous` plus `lambda sum_g w_g ||u_g theta_g||` over declared groups of
+    /// real-domain fixed effects, by proximal Newton steps. Opt-in only; needs a group-LASSO
+    /// request (`FitConfig::group_lasso`). Its estimate is `lasso(<objective>)`, a penalized
+    /// one, which every reader of a marginal fit refuses by name. `docs/group-lasso.md`.
+    GroupLasso,
 }
 
 /// Whether an optimizer is what a fit runs when none is named.
@@ -120,6 +126,10 @@ pub enum OptimizerFamily {
     /// A discrete mixing distribution of the random effects by nonparametric maximum likelihood:
     /// a support and its weights, never a Gaussian Omega (issue #304).
     Nonparametric,
+    /// Proximal Newton steps on the objective plus a group penalty: the exact Hessian's
+    /// quadratic model with the penalty kept as it is, block coordinate descent for the
+    /// direction and a backtracking search on the penalized value (issue #368).
+    PenalizedProximalNewton,
 }
 
 /// The population objective an optimizer optimizes (issue #305).
@@ -229,7 +239,7 @@ const SINGLE_LEVEL_AND_GROUPS: &[mantra_engine::LatentStructure] = &[
 ];
 
 /// One entry per [`OptimizerKind`], in declaration order.
-static CATALOG: [OptimizerSpec; 19] = [
+static CATALOG: [OptimizerSpec; 20] = [
     OptimizerSpec {
         kind: OptimizerKind::NaturalGradient,
         name: "natural-gradient",
@@ -541,11 +551,27 @@ static CATALOG: [OptimizerSpec; 19] = [
         objective: ObjectiveSupport::DiscreteMixingContinuous,
         latent_structures: SINGLE_LEVEL,
     },
+    OptimizerSpec {
+        kind: OptimizerKind::GroupLasso,
+        name: "group-lasso",
+        aliases: &[alias("group_lasso")],
+        status: OptimizerStatus::OptIn,
+        family: OptimizerFamily::PenalizedProximalNewton,
+        entry_point: "fit_group_lasso",
+        display_name: "Group LASSO (proximal Newton, one penalty)",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: false,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+        marginal_approximation: false,
+        objective: ObjectiveSupport::MarginalIntegral,
+        latent_structures: SINGLE_LEVEL,
+    },
 ];
 
 impl OptimizerKind {
     /// Every production optimizer, in the order reports and help text list them.
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::NaturalGradient,
         Self::Fisher,
         Self::Euclidean,
@@ -565,12 +591,20 @@ impl OptimizerKind {
         Self::Nuts,
         Self::MetropolisGibbs,
         Self::Npag,
+        Self::GroupLasso,
     ];
 
     /// Whether this optimizer is a population search (issue #306): it ranks candidates by the
     /// objective's value, takes no gradient and needs a search request.
     pub fn is_population_search(self) -> bool {
         self.spec().family == OptimizerFamily::PopulationSearch
+    }
+
+    /// Whether this optimizer's estimate is a penalized one (issue #368): it needs a group-LASSO
+    /// request over real-domain fixed effects, so a plan without one has no such fit, and its
+    /// result is refused by every reader of a marginal fit.
+    pub fn is_penalized(self) -> bool {
+        self.spec().family == OptimizerFamily::PenalizedProximalNewton
     }
 
     /// Whether this optimizer fits the subject-marginal integral through `fit_with_optimizer`
@@ -843,6 +877,8 @@ mod tests {
                 "metropolis-gibbs",
                 "metropolis_gibbs",
                 "npag",
+                "group-lasso",
+                "group_lasso",
             ]
         );
         assert_eq!(
@@ -852,7 +888,7 @@ mod tests {
                  'euclidean', 'bfgs', 'lbfgs', 'rbfgs', 'rtr', 'riemannian-trust-region', \
                  'joint-simultaneous', 'gage', 'cma-es', 'multistart', \
                  'full-fisher-rao-trust-region', 'iterative-two-stage', 'saem', \
-                 'importance-sampling', 'importance-em', 'nuts', 'metropolis-gibbs', 'npag'"
+                 'importance-sampling', 'importance-em', 'nuts', 'metropolis-gibbs', 'npag', 'group-lasso'"
                     .into()
             )
             .to_string()

@@ -2512,6 +2512,11 @@
           "const": "npag",
           "description": "NPAG (issue #304): nonparametric maximum likelihood of the random effects' mixing\ndistribution on a support in a declared box, by the primal-dual interior point and the\nadaptive grid. Opt-in only; runs only the `DiscreteMixingContinuous` stage, through\n`fit_support_distribution` / `stage::fit_stage`, never `fit_with_optimizer`.",
           "type": "string"
+        },
+        {
+          "const": "group-lasso",
+          "description": "The group LASSO of the production objective at one declared penalty (issue #368):\n`LaplaceContinuous` plus `lambda sum_g w_g ||u_g theta_g||` over declared groups of\nreal-domain fixed effects, by proximal Newton steps. Opt-in only; needs a group-LASSO\nrequest (`FitConfig::group_lasso`). Its estimate is `lasso(<objective>)`, a penalized\none, which every reader of a marginal fit refuses by name. `docs/group-lasso.md`.",
+          "type": "string"
         }
       ]
     },

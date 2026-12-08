@@ -406,6 +406,10 @@ fn every_optimizer_stops_on_a_nearly_singular_block_when_asked() {
         if !optimizer.fits_marginal_objective() {
             continue;
         }
+        // A penalized fit needs coefficients to penalize (issue #368): `tests/group_lasso_catalog.rs`.
+        if optimizer.is_penalized() {
+            continue;
+        }
         // A population search has no step for the audit's stop to refuse; its result carries
         // the audit at the point it reports (`finalize_result`), as `tests/global_search_fit.rs`
         // reads.

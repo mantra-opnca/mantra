@@ -673,6 +673,22 @@ impl Request {
                     "none"
                 }
             ));
+            // A penalized fit (issue #368); the row is absent for every other fit.
+            if let Some(penalty) = fit
+                .configuration
+                .get("group_lasso")
+                .filter(|request| !request.is_null())
+            {
+                push(format!(
+                    "  penalty          group LASSO, lambda {} over {} groups (a penalized \
+                     estimate, not a marginal fit)",
+                    penalty.get("lambda").cloned().unwrap_or_default(),
+                    penalty
+                        .get("groups")
+                        .and_then(|groups| groups.as_array())
+                        .map_or(0, Vec::len)
+                ));
+            }
             push(format!("  uncertainty      {}", fit.uncertainty));
             if let Some(stopping) = fit.configuration.get("stopping") {
                 push(format!("  stopping         {stopping}"));

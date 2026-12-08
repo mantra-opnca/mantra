@@ -210,11 +210,43 @@ pub fn proximal_newton(
     start: &[f64],
     max_iterations: usize,
 ) -> std::result::Result<ProximalFit, ProximalFailure> {
+    let (fit, stop) =
+        proximal_newton_traced(objective, units, penalty, lambda, start, max_iterations)?;
+    if stop.settled {
+        Ok(fit)
+    } else {
+        Err(ProximalFailure::Unsettled(max_iterations))
+    }
+}
+
+/// How a proximal Newton iteration ended.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProximalStop {
+    /// The predicted decrease of the penalized objective fell within its stop; `false` where
+    /// the budget ran out first.
+    pub settled: bool,
+    /// The smooth objective's gradient at the point, in `x`.
+    pub gradient: Vec<f64>,
+    /// The smooth value and the penalty at every point adopted, the start first.
+    pub path: Vec<(f64, f64)>,
+}
+
+/// [`proximal_newton`] with its path, its last gradient, and the point the budget ended at
+/// where it did not settle (the same iteration, bit for bit).
+pub fn proximal_newton_traced(
+    objective: &dyn SmoothObjective,
+    units: &[f64],
+    penalty: &GroupPenalty,
+    lambda: f64,
+    start: &[f64],
+    max_iterations: usize,
+) -> std::result::Result<(ProximalFit, ProximalStop), ProximalFailure> {
     let p = start.len();
     let to_x = |gamma: &[f64]| -> Vec<f64> { (0..p).map(|k| gamma[k] / units[k]).collect() };
     let mut gamma: Vec<f64> = (0..p).map(|k| start[k] * units[k]).collect();
     let evaluate = |gamma: &[f64]| objective.evaluate(&to_x(gamma));
     let mut at = evaluate(&gamma).map_err(ProximalFailure::Start)?;
+    let mut path = vec![(at.value, penalty.value(lambda, &gamma))];
     for iteration in 0..max_iterations {
         let gradient: Vec<f64> = (0..p).map(|k| at.gradient[k] / units[k]).collect();
         let raw: Vec<Vec<f64>> = (0..p)
@@ -224,48 +256,88 @@ pub fn proximal_newton(
                     .collect()
             })
             .collect();
-        let hessian = floored(&raw).map_err(|e| ProximalFailure::Numerical(e.to_string()))?;
-        let d = newton_direction(&gradient, &hessian, &gamma, penalty, lambda);
+        let floored_hessian =
+            floored(&raw).map_err(|e| ProximalFailure::Numerical(e.to_string()))?;
         let penalized = at.value + penalty.value(lambda, &gamma);
-        let trial_penalty = |t: f64| {
-            let x: Vec<f64> = (0..p).map(|k| gamma[k] + t * d[k]).collect();
-            penalty.value(lambda, &x)
-        };
-        let quadratic: f64 = (0..p)
-            .map(|i| {
-                gradient[i] * d[i] + 0.5 * d[i] * (0..p).map(|j| hessian[i][j] * d[j]).sum::<f64>()
-            })
-            .sum();
-        let predicted = quadratic + trial_penalty(1.0) - penalty.value(lambda, &gamma);
-        if predicted > -1e-10 * (1.0 + penalized.abs()) {
-            return Ok(ProximalFit {
-                x: to_x(&gamma),
-                value: at.value,
-                penalty: penalty.value(lambda, &gamma),
-                iterations: iteration,
-            });
-        }
-        // Trials read the value alone; the derivatives are formed once, at the accepted point.
-        let mut t = 1.0;
+        let largest = (0..p)
+            .map(|i| floored_hessian[i][i])
+            .fold(0.0_f64, f64::max)
+            .max(1e-8);
+        // The model's curvature is the objective's own where a step along its direction
+        // decreases the penalized objective. Where none does (an observed Hessian far from a
+        // minimum is indefinite, and its floored directions are steps of any length: one fold of
+        // 32 subjects and 40 coefficients predicted a decrease of 4.6e9 and found none), the
+        // curvature is damped, `H + mu I` with `mu` a growing share of the largest diagonal
+        // entry, which shortens the direction towards the proximal gradient's. A damped model
+        // only proposes: a step is accepted on the objective's own decrease, and the stop reads
+        // the undamped model alone.
         let mut accepted = None;
-        for _ in 0..40 {
-            let x: Vec<f64> = (0..p).map(|k| gamma[k] + t * d[k]).collect();
-            if let Ok(value) = objective.value(&to_x(&x)) {
-                if value + penalty.value(lambda, &x) <= penalized + 1e-2 * t * predicted {
-                    if let Ok(e) = evaluate(&x) {
-                        accepted = Some((x, e));
-                        break;
+        let mut undamped = None;
+        for damping in [0.0, 1e-4, 1e-2, 1.0, 1e2, 1e4] {
+            let mut hessian = floored_hessian.clone();
+            for (i, row) in hessian.iter_mut().enumerate() {
+                row[i] += damping * largest;
+            }
+            let d = newton_direction(&gradient, &hessian, &gamma, penalty, lambda);
+            let trial_penalty = |t: f64| {
+                let x: Vec<f64> = (0..p).map(|k| gamma[k] + t * d[k]).collect();
+                penalty.value(lambda, &x)
+            };
+            let quadratic: f64 = (0..p)
+                .map(|i| {
+                    gradient[i] * d[i]
+                        + 0.5 * d[i] * (0..p).map(|j| hessian[i][j] * d[j]).sum::<f64>()
+                })
+                .sum();
+            let predicted = quadratic + trial_penalty(1.0) - penalty.value(lambda, &gamma);
+            if damping == 0.0 {
+                if predicted > -1e-10 * (1.0 + penalized.abs()) {
+                    return Ok((
+                        ProximalFit {
+                            x: to_x(&gamma),
+                            value: at.value,
+                            penalty: penalty.value(lambda, &gamma),
+                            iterations: iteration,
+                        },
+                        ProximalStop {
+                            settled: true,
+                            gradient: at.gradient,
+                            path,
+                        },
+                    ));
+                }
+                undamped = Some((predicted, d.clone()));
+            } else if predicted > -1e-10 * (1.0 + penalized.abs()) {
+                // A damped model that predicts no decrease proposes nothing.
+                continue;
+            }
+            // Trials read the value alone; the derivatives are formed once, at the accepted
+            // point.
+            let mut t = 1.0;
+            for _ in 0..40 {
+                let x: Vec<f64> = (0..p).map(|k| gamma[k] + t * d[k]).collect();
+                if let Ok(value) = objective.value(&to_x(&x)) {
+                    if value + penalty.value(lambda, &x) <= penalized + 1e-2 * t * predicted {
+                        if let Ok(e) = evaluate(&x) {
+                            accepted = Some((x, e));
+                            break;
+                        }
                     }
                 }
+                t *= 0.5;
             }
-            t *= 0.5;
+            if accepted.is_some() {
+                break;
+            }
         }
         match accepted {
             Some((x, e)) => {
                 gamma = x;
                 at = e;
+                path.push((at.value, penalty.value(lambda, &gamma)));
             }
             None => {
+                let (predicted, d) = undamped.expect("the undamped direction is formed first");
                 let full: Vec<f64> = (0..p).map(|k| gamma[k] + d[k]).collect();
                 return Err(ProximalFailure::NoStep {
                     predicted,
@@ -275,7 +347,19 @@ pub fn proximal_newton(
             }
         }
     }
-    Err(ProximalFailure::Unsettled(max_iterations))
+    Ok((
+        ProximalFit {
+            x: to_x(&gamma),
+            value: at.value,
+            penalty: penalty.value(lambda, &gamma),
+            iterations: max_iterations,
+        },
+        ProximalStop {
+            settled: false,
+            gradient: at.gradient,
+            path,
+        },
+    ))
 }
 
 #[cfg(test)]
@@ -288,6 +372,36 @@ mod tests {
             blocks: vec![vec![0], vec![1, 2]],
             weights: vec![if forced { 0.0 } else { 1.0 }, 2f64.sqrt()],
         }
+    }
+
+    /// Fails under: a direction read from the floored Hessian alone. The forced coordinate's
+    /// term `1e6 (y^4/4 - y)` has no curvature at the start, so the floored model's step is
+    /// `1e14` long and forty halvings leave it at 91, where the quartic is far above the start:
+    /// no step. Damped, the direction is short enough for the search, and the fit reaches the
+    /// minimum at `y = 1` with the penalized block at its soft threshold.
+    #[test]
+    fn a_direction_no_step_decreases_along_is_damped_rather_than_refused() {
+        struct Flat;
+        impl SmoothObjective for Flat {
+            fn evaluate(&self, x: &[f64]) -> std::result::Result<SmoothEvaluation, String> {
+                let (y, a, b) = (x[0], x[1] - 3.0, x[2] - 4.0);
+                Ok(SmoothEvaluation {
+                    value: 1e6 * (y.powi(4) / 4.0 - y) + 0.5 * (a * a + b * b),
+                    gradient: vec![1e6 * (y.powi(3) - 1.0), a, b],
+                    hessian: vec![
+                        vec![3e6 * y * y, 0.0, 0.0],
+                        vec![0.0, 1.0, 0.0],
+                        vec![0.0, 0.0, 1.0],
+                    ],
+                })
+            }
+        }
+        let fit = proximal_newton(&Flat, &[1.0; 3], &layout(true), 1.0, &[0.0; 3], 200).unwrap();
+        assert!((fit.x[0] - 1.0).abs() < 1e-6, "{:?}", fit.x);
+        // The block (3, 4) of length 5 under `lambda w = sqrt(2)`.
+        let shrink = 1.0 - 2f64.sqrt() / 5.0;
+        assert!((fit.x[1] - 3.0 * shrink).abs() < 1e-6, "{:?}", fit.x);
+        assert!((fit.x[2] - 4.0 * shrink).abs() < 1e-6, "{:?}", fit.x);
     }
 
     /// On a separable quadratic `f = sum (gamma - c)^2 / 2` the group LASSO's solution is the

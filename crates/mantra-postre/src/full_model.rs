@@ -184,6 +184,86 @@ const NOTE: &str = "Every candidate group is estimated at once on the recycled o
                     held parameters' uncertainty nor the importance estimate's Monte Carlo error. \
                     No group is selected unless a clinical relevance band is declared.";
 
+/// A contrast point: where it is, its value or level, and the dictionary row there.
+pub(crate) type ContrastPoint = (String, Option<f64>, Option<String>, Vec<f64>);
+
+/// What a group's contrasts are taken at and against.
+pub(crate) struct ContrastFrame {
+    pub points: Vec<ContrastPoint>,
+    pub unit: Option<String>,
+    pub reference: Option<f64>,
+    pub reference_level: Option<String>,
+}
+
+/// The covariate values `group`'s contrasts are taken at (each level of a categorical covariate,
+/// the declared quantiles of a numeric one's observed values over `subjects`), with its
+/// form `form`'s functions there.
+pub(crate) fn contrast_frame(
+    population: &SegmentedPopulation,
+    subjects: &[String],
+    group: &crate::candidates::Group,
+    form: &crate::candidates::GroupForm,
+    quantiles: &[f64],
+) -> Result<ContrastFrame> {
+    let width = form.coefficients.len();
+    let mut points: Vec<ContrastPoint> = Vec::new();
+    let facts = CovariateFacts::of(population, &group.covariate);
+    let unit = match facts.as_ref().map(|facts| &facts.value) {
+        Some(mantra_data::DeclaredValueType::Numeric { unit, .. }) => Some(unit.clone()),
+        _ => None,
+    };
+    let (reference, reference_level) = match form.covariate_term()? {
+        CovariateTerm::Linear { reference, .. }
+        | CovariateTerm::FractionalPolynomial { reference, .. }
+        | CovariateTerm::RestrictedCubicSpline { reference, .. } => (Some(*reference), None),
+        CovariateTerm::TreatmentContrasts {
+            reference_level, ..
+        } => (None, Some(reference_level.clone())),
+    };
+    match form.covariate_term()? {
+        CovariateTerm::TreatmentContrasts {
+            levels,
+            reference_level,
+        } => {
+            let others = levels.iter().filter(|level| *level != reference_level);
+            for (k, (id, level)) in form.coefficients.iter().zip(others).enumerate() {
+                let mut f = vec![0.0; width];
+                f[k] = 1.0;
+                points.push((id.clone(), None, Some(level.clone()), f));
+            }
+        }
+        term => {
+            let facts = facts.as_ref().ok_or_else(|| {
+                MantraError::Validation(format!("no covariate `{}`", group.covariate))
+            })?;
+            let observed: Vec<f64> = subjects
+                .iter()
+                .filter_map(|id| match facts.values.get(id).and_then(|v| v.first()) {
+                    Some(SeriesValue::Number(value)) => Some(*value),
+                    _ => None,
+                })
+                .collect();
+            for &q in quantiles {
+                let (value, _) = mantra_types::quantile::quantile(
+                    &observed,
+                    q,
+                    mantra_types::quantile::QuantileType::Type7,
+                );
+                let Some(value) = value else { continue };
+                if let Some(f) = term_functions(term, &TermValue::Numeric(value)) {
+                    points.push((format!("q{q}"), Some(value), None, f));
+                }
+            }
+        }
+    }
+    Ok(ContrastFrame {
+        points,
+        unit,
+        reference,
+        reference_level,
+    })
+}
+
 /// The full model's report from its fit `fit` on `prepared`'s bank.
 pub fn full_model(
     prepared: &Prepared,
@@ -240,60 +320,18 @@ pub fn full_model(
             .and_then(|l| mantra_engine::solve_cholesky(&l, &b))
             .map(|solved| b.iter().zip(&solved).map(|(u, v)| u * v).sum::<f64>())?;
         let log_chart = prepared.axes[group.axis].chart == "log";
-        let form = group.richest();
-        // The covariate values the contrasts are taken at, with the term's functions there.
-        // A contrast point: where it is, its value or level, and the dictionary row there.
-        type Point = (String, Option<f64>, Option<String>, Vec<f64>);
-        let mut points: Vec<Point> = Vec::new();
-        let facts = CovariateFacts::of(population, &group.covariate);
-        let unit = match facts.as_ref().map(|facts| &facts.value) {
-            Some(mantra_data::DeclaredValueType::Numeric { unit, .. }) => Some(unit.clone()),
-            _ => None,
-        };
-        let (reference, reference_level) = match form.covariate_term()? {
-            CovariateTerm::Linear { reference, .. }
-            | CovariateTerm::FractionalPolynomial { reference, .. }
-            | CovariateTerm::RestrictedCubicSpline { reference, .. } => (Some(*reference), None),
-            CovariateTerm::TreatmentContrasts {
-                reference_level, ..
-            } => (None, Some(reference_level.clone())),
-        };
-        match form.covariate_term()? {
-            CovariateTerm::TreatmentContrasts {
-                levels,
-                reference_level,
-            } => {
-                let others = levels.iter().filter(|level| *level != reference_level);
-                for (k, (id, level)) in form.coefficients.iter().zip(others).enumerate() {
-                    let mut f = vec![0.0; block.len()];
-                    f[k] = 1.0;
-                    points.push((id.clone(), None, Some(level.clone()), f));
-                }
-            }
-            term => {
-                let facts = facts.as_ref().ok_or_else(|| {
-                    MantraError::Validation(format!("no covariate `{}`", group.covariate))
-                })?;
-                let observed: Vec<f64> = subjects
-                    .iter()
-                    .filter_map(|id| match facts.values.get(id).and_then(|v| v.first()) {
-                        Some(SeriesValue::Number(value)) => Some(*value),
-                        _ => None,
-                    })
-                    .collect();
-                for &q in &request.contrast_quantiles {
-                    let (value, _) = mantra_types::quantile::quantile(
-                        &observed,
-                        q,
-                        mantra_types::quantile::QuantileType::Type7,
-                    );
-                    let Some(value) = value else { continue };
-                    if let Some(f) = term_functions(term, &TermValue::Numeric(value)) {
-                        points.push((format!("q{q}"), Some(value), None, f));
-                    }
-                }
-            }
-        }
+        let ContrastFrame {
+            points,
+            unit,
+            reference,
+            reference_level,
+        } = contrast_frame(
+            population,
+            &subjects,
+            group,
+            group.richest(),
+            &request.contrast_quantiles,
+        )?;
         let mut any_relevant = false;
         let contrasts = points
             .into_iter()

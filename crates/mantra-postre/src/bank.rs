@@ -325,6 +325,11 @@ pub(crate) fn qualify(fit: &FitResult) -> Result<()> {
     if fit.population_prior.is_some() {
         problems.push("it is a maximum a posteriori fit under a population prior".into());
     }
+    if let Some(objective) = fit.penalized() {
+        problems.push(format!(
+            "it is a penalized estimate, {objective}, not a marginal fit (issue #368)"
+        ));
+    }
     if fit.conditional_hessian_audit.is_some() {
         problems.push("its conditional-Hessian audit names a block (issue #271)".into());
     }
@@ -354,8 +359,14 @@ pub(crate) fn qualify(fit: &FitResult) -> Result<()> {
 /// The base fit's plan, refused unless the fit is qualified and the plan single-level with no
 /// mixture or FREM block, with the fitted package's semantic hash.
 pub(crate) fn fitted_plan(inputs: &BankInputs<'_>) -> Result<(ExecutableModelPlan, String)> {
+    qualify(inputs.fit)?;
+    fitted_plan_of(inputs)
+}
+
+/// The same plan of a fit that need not be qualified: what a structure read from the fit alone
+/// needs (its axes and subjects), where no subject term is banked.
+pub(crate) fn fitted_plan_of(inputs: &BankInputs<'_>) -> Result<(ExecutableModelPlan, String)> {
     let fit = inputs.fit;
-    qualify(fit)?;
     mantra_fit::uncertainty::validate_fit_structure(
         &inputs.package.scientific_model,
         &fit.model,

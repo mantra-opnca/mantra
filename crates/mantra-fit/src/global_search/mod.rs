@@ -875,6 +875,34 @@ pub fn probe_config(
     plan: &ExecutableModelPlan,
     config: &FitConfig,
 ) -> FitConfig {
+    if optimizer == OptimizerKind::GroupLasso {
+        // A penalized fit needs its request (issue #368): one group of the plan's first free
+        // real-domain fixed effect at a small penalty. A plan with none has no penalized fit,
+        // and the fitter says so.
+        let coefficient = plan
+            .free_fixed_parameter_ids()
+            .iter()
+            .find(|id| {
+                plan.model.parameters.iter().any(|parameter| {
+                    parameter.id == **id && parameter.domain == mantra_model::ParameterDomain::Real
+                })
+            })
+            .map(|id| id.0.clone())
+            .unwrap_or_else(|| "no_real_domain_fixed_effect".into());
+        return FitConfig {
+            group_lasso: Some(Box::new(crate::group_lasso::GroupLassoRequest {
+                groups: vec![crate::group_lasso::GroupLassoGroup {
+                    id: "probe".into(),
+                    parameters: vec![coefficient],
+                    weight: None,
+                }],
+                lambda: 1e-3,
+                units: Default::default(),
+                max_iterations: 100,
+            })),
+            ..config.clone()
+        };
+    }
     if !optimizer.is_population_search() {
         return config.clone();
     }

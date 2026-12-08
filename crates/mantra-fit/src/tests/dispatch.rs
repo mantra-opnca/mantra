@@ -32,6 +32,10 @@ fn fitting_rejects_occasion_level_random_effects() {
         if !optimizer.fits_marginal_objective() {
             continue;
         }
+        // A penalized fit needs coefficients to penalize (issue #368): `tests/group_lasso_catalog.rs`.
+        if optimizer.is_penalized() {
+            continue;
+        }
         let error =
             fit_with_optimizer(optimizer, &initial, &population, &policy, &config).unwrap_err();
         assert!(
@@ -242,6 +246,10 @@ fn fit_with_optimizer_dispatches_all_variants() {
         if !optimizer.fits_marginal_objective() {
             continue;
         }
+        // A penalized fit needs coefficients to penalize (issue #368): `tests/group_lasso_catalog.rs`.
+        if optimizer.is_penalized() {
+            continue;
+        }
         let config = crate::global_search::probe_config(optimizer, &initial, &config);
         let res = fit_with_optimizer(optimizer, &initial, &population, &policy, &config);
         assert!(
@@ -338,6 +346,10 @@ fn fit_with_optimizer_dispatches_all_variants_for_an_iov_lumped_model() {
         // The first-order recovery step optimizes another objective and returns a stage
         // result, not a marginal fit (issue #305; `tests/first_order_recovery.rs`).
         if !optimizer.fits_marginal_objective() {
+            continue;
+        }
+        // A penalized fit needs coefficients to penalize (issue #368): `tests/group_lasso_catalog.rs`.
+        if optimizer.is_penalized() {
             continue;
         }
         let config = crate::global_search::probe_config(optimizer, &initial, &config);

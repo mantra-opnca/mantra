@@ -171,6 +171,28 @@ pub enum PopulationPriorFactorDetails {
         held_weights: usize,
         normalized: bool,
     },
+    /// A grouped shrinkage prior (issue #379): its family, the groups in the factor's order with
+    /// each one's size and weight, each coefficient's unit and the hyperparameters a sampler
+    /// carries for it. `value_at_model` is its centred density at the model's coefficients and
+    /// `reference_auxiliary` (the horseshoe's scales at their medians, the group LASSO's at their
+    /// means): a description of the declaration, never a term of a fit.
+    Shrinkage {
+        family: String,
+        groups: Vec<ShrinkageGroupCheck>,
+        units: Vec<f64>,
+        auxiliary: Vec<String>,
+        reference_auxiliary: Vec<f64>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ShrinkageGroupCheck {
+    pub id: String,
+    pub size: usize,
+    /// The group LASSO's weight; absent for a horseshoe, which reads none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weight: Option<f64>,
 }
 
 impl ResolvedPopulationPrior {
@@ -180,7 +202,7 @@ impl ResolvedPopulationPrior {
     ) -> mantra_types::Result<PopulationPriorCheck> {
         use super::document::{PopulationPriorFactor, ScalarFamily};
         use super::families::ScalarKind;
-        let values = self.factor_values_at_plan(plan)?;
+        let values = self.check_values_at_plan(plan)?;
         let mut factors = Vec::new();
         for (index, (factor, declared)) in
             self.factors.iter().zip(&self.document.factors).enumerate()
@@ -191,7 +213,9 @@ impl ResolvedPopulationPrior {
                 | PopulationPriorFactor::Flat { measure, .. } => measure.label().to_string(),
                 PopulationPriorFactor::InverseWishart { .. } => "covariance_entries".into(),
                 // The weights' identity charts, where the two measures coincide.
-                PopulationPriorFactor::NetworkRoughness { .. } => "chart".into(),
+                PopulationPriorFactor::NetworkRoughness { .. }
+                | PopulationPriorFactor::RegularizedHorseshoe { .. }
+                | PopulationPriorFactor::BayesianGroupLasso { .. } => "chart".into(),
             };
             let details = match (factor, declared) {
                 (
@@ -286,6 +310,35 @@ impl ResolvedPopulationPrior {
                         normalized: false,
                     }
                 }
+                (
+                    ResolvedFactor::Shrinkage {
+                        prior,
+                        auxiliary_labels,
+                        ..
+                    },
+                    PopulationPriorFactor::RegularizedHorseshoe { groups, .. }
+                    | PopulationPriorFactor::BayesianGroupLasso { groups, .. },
+                ) => {
+                    let weighted = matches!(
+                        prior.family(),
+                        super::shrinkage::ShrinkageFamily::BayesianGroupLasso { .. }
+                    );
+                    PopulationPriorFactorDetails::Shrinkage {
+                        family: prior.family().name().into(),
+                        groups: groups
+                            .iter()
+                            .zip(prior.weights())
+                            .map(|(group, weight)| ShrinkageGroupCheck {
+                                id: group.id.clone(),
+                                size: group.parameters.len(),
+                                weight: weighted.then_some(*weight),
+                            })
+                            .collect(),
+                        units: prior.units().to_vec(),
+                        auxiliary: auxiliary_labels.clone(),
+                        reference_auxiliary: prior.reference_auxiliary(),
+                    }
+                }
                 _ => unreachable!("a resolved factor has its declaration's kind"),
             };
             factors.push(PopulationPriorFactorCheck {
@@ -305,5 +358,34 @@ impl ResolvedPopulationPrior {
             value_at_model: values.iter().fold(0.0, |sum, value| sum + value),
             factors,
         })
+    }
+}
+
+impl ResolvedPopulationPrior {
+    /// Each factor's `-log pi` at a plan's own point for `mantra prior check`: a hierarchical
+    /// factor (issue #379) at its reference hyperparameters, every other as a fit reads it.
+    fn check_values_at_plan(
+        self: &std::sync::Arc<Self>,
+        plan: &mantra_model::ExecutableModelPlan,
+    ) -> mantra_types::Result<Vec<f64>> {
+        use super::bound::{BoundPopulationPrior, VectorOrder};
+        let point = crate::read_coordinates(plan)?;
+        let bound = BoundPopulationPrior::bind(
+            std::sync::Arc::clone(self),
+            point.layout(),
+            VectorOrder::Chart,
+        )?;
+        let x = point.to_vec();
+        let mut values = Vec::with_capacity(self.factors.len());
+        for (f, factor) in self.factors.iter().enumerate() {
+            values.push(match factor {
+                ResolvedFactor::Shrinkage { prior, .. } => {
+                    let beta: Vec<f64> = bound.factor_indices(f).iter().map(|&i| x[i]).collect();
+                    prior.centred(&beta, &prior.reference_auxiliary())?.value
+                }
+                _ => bound.factor_value(f, &x)?,
+            });
+        }
+        Ok(values)
     }
 }

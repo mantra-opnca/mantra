@@ -95,6 +95,16 @@ pub fn check_model_events_fit(
         // Not verified with events (issue #54): every proposal of every chain would decide the
         // model's events again, and no study has held the stage to another fitter's objective.
         // Nor is the importance-sampling evaluation: every draw would decide the events again.
+        // Not verified with events (issue #368): no study has held a penalized fit of such a
+        // plan to the objective another fitter reaches.
+        OptimizerKind::GroupLasso => {
+            return Err(MantraError::Unsupported(
+                "the `group-lasso` optimizer is not verified with model-triggered events \
+                 (issue #368): fit such a plan with `rtr`, `bfgs` or `lbfgs` \
+                 (docs/model-events.md)"
+                    .into(),
+            ))
+        }
         OptimizerKind::ImportanceSampling => {
             return Err(MantraError::Unsupported(
                 "the `importance-sampling` evaluation is not verified with model-triggered \

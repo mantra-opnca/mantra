@@ -15,6 +15,10 @@ fn every_optimizer_reports_a_start_that_meets_the_gradient_test_without_moving()
         if !optimizer.fits_marginal_objective() {
             continue;
         }
+        // A penalized fit needs coefficients to penalize (issue #368): `tests/group_lasso_catalog.rs`.
+        if optimizer.is_penalized() {
+            continue;
+        }
         // A population search takes no step and has no trace entry to stop on: what it reports
         // at a start is `tests/global_search_fit.rs`'s.
         if optimizer.is_population_search() {

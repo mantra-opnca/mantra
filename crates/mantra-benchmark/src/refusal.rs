@@ -29,6 +29,16 @@ pub fn refusals(request: &FitBenchmarkRequest, structure: LatentStructure) -> Ve
     let optimizer = fit.optimizer;
     let config = &fit.config;
     let mut refused = Vec::new();
+    if optimizer == mantra_fit::OptimizerKind::GroupLasso || config.group_lasso.is_some() {
+        refused.push(Refusal::new(
+            "unsupported_penalized_fit",
+            format!(
+                "{} takes proximal Newton steps on a penalized objective, which the probe's \
+                 attempted-iteration timer does not observe",
+                optimizer.name()
+            ),
+        ));
+    }
     if optimizer.is_population_search() || config.global_search.is_some() {
         refused.push(Refusal::new(
             "unsupported_population_search",

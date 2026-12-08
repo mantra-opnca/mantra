@@ -133,6 +133,14 @@ fn fit_in_region(
     let coordinates = (0..p)
         .map(|j| PosteriorSummary::of(labels[j].clone(), &by_chain(&|row| row.draw.population[j])))
         .collect::<Result<Vec<_>>>()?;
+    let auxiliary = target
+        .auxiliary_labels()
+        .iter()
+        .enumerate()
+        .map(|(j, label)| {
+            PosteriorSummary::of(label.clone(), &by_chain(&|row| row.draw.auxiliary[j]))
+        })
+        .collect::<Result<Vec<_>>>()?;
     let descriptors = natural_parameter_descriptors_of(plan)?;
     let natural = descriptors
         .iter()
@@ -166,7 +174,7 @@ fn fit_in_region(
 
     let rule = rules.qualification;
     let minimum_ess = rule.minimum_ess_per_chain * rules.chains as f64;
-    for summary in &coordinates {
+    for summary in coordinates.iter().chain(&auxiliary) {
         match summary.r_hat {
             Some(r) if r <= rule.maximum_r_hat => {}
             Some(r) => reasons.push(format!(
@@ -223,6 +231,7 @@ fn fit_in_region(
         objective: POSTERIOR_SAMPLING_OBJECTIVE.into(),
         optimizer: name.into(),
         parameters: labels.to_vec(),
+        auxiliary: target.auxiliary_labels().to_vec(),
         effects: if retained {
             plan.eta_ids.iter().map(|id| id.0.clone()).collect()
         } else {
@@ -250,17 +259,28 @@ fn fit_in_region(
     Ok(PosteriorSampleResult {
         objective_name: POSTERIOR_SAMPLING_OBJECTIVE.into(),
         optimizer: name.into(),
-        state: if nuts {
-            "non-centred: population chart coordinates c and each subject's w_i ~ N(0, I), \
-             eta_i = B(c) w_i"
-        } else {
-            "centred: population chart coordinates c and each subject's eta_i"
+        state: match (nuts, auxiliary.is_empty()) {
+            (true, true) => {
+                "non-centred: population chart coordinates c and each subject's w_i ~ N(0, I), \
+                 eta_i = B(c) w_i"
+            }
+            (false, true) => "centred: population chart coordinates c and each subject's eta_i",
+            (true, false) => {
+                "non-centred: population chart coordinates c, each subject's w_i ~ N(0, I) with \
+                 eta_i = B(c) w_i, and the prior's hyperparameters a, each shrunk coefficient \
+                 carried as z_k ~ N(0, 1) with beta_k = z_k s_g(a) / u_k"
+            }
+            (false, false) => {
+                "centred: population chart coordinates c, each subject's eta_i and the prior's \
+                 hyperparameters a"
+            }
         }
         .into(),
         output_model,
         model,
         parameters: labels.to_vec(),
         coordinates,
+        auxiliary,
         natural,
         potential,
         chains,
@@ -331,6 +351,21 @@ fn starts(
             let starts = (0..rules.chains)
                 .map(|chain| {
                     let mut state = base.clone();
+                    // The hyperparameters on a stream of their own, so a prior without any
+                    // starts where it did.
+                    if jitter > 0.0 && target.auxiliary_dimension() > 0 {
+                        let mut rng = KeyedRng::new(
+                            rules.seed,
+                            Some("posterior-start/v1"),
+                            chain,
+                            "__auxiliary__",
+                            "jitter",
+                        );
+                        let offset = state.len() - target.auxiliary_dimension();
+                        for value in state.iter_mut().skip(offset) {
+                            *value += jitter * (2.0 * rng.sample_uniform() - 1.0);
+                        }
+                    }
                     if jitter > 0.0 {
                         let mut rng = KeyedRng::new(
                             rules.seed,
@@ -356,8 +391,8 @@ fn starts(
             ))
         }
         StartPolicy::Prior => {
-            let (draws, _, prior_rejections) =
-                crate::population_prior::predictive::draw_population_prior(
+            let (draws, _, prior_rejections, auxiliaries) =
+                crate::population_prior::predictive::draw_population_prior_with_auxiliary(
                     resolved,
                     plan,
                     rules.seed,
@@ -366,12 +401,9 @@ fn starts(
             let layout = crate::read_coordinates(plan)?.layout().clone();
             let starts = draws
                 .iter()
-                .map(|chart| {
-                    let mut state = layout.to_theta_order(chart);
-                    state.resize(target.dimension(), 0.0);
-                    state
-                })
-                .collect();
+                .zip(&auxiliaries)
+                .map(|(chart, auxiliary)| target.state_at(&layout.to_theta_order(chart), auxiliary))
+                .collect::<Result<Vec<_>>>()?;
             Ok((
                 starts,
                 StartRecord {
@@ -392,7 +424,6 @@ fn nuts_rows(
     retain_latent: bool,
     threads: Option<usize>,
 ) -> Result<Vec<Vec<Row>>> {
-    let p = target.population_dimension();
     let plan = target.plan();
     runs.iter()
         .map(|run| {
@@ -409,12 +440,14 @@ fn nuts_rows(
                     .then(|| target.effects_at(q))
                     .transpose()
                     .map_err(failed)?;
+                let population = target.population_at(q).map_err(failed)?;
                 Ok(Row {
-                    natural: parameter_point_at_of(plan, &q[..p])?.natural_values,
+                    natural: parameter_point_at_of(plan, &population)?.natural_values,
                     draw: PosteriorDraw {
                         chain: run.chain,
                         draw: d,
-                        population: q[..p].to_vec(),
+                        population,
+                        auxiliary: target.auxiliary_at(q).to_vec(),
                         potential,
                         eta,
                     },
@@ -443,6 +476,7 @@ fn gibbs_rows(
                         chain: run.chain,
                         draw: d,
                         population: draw.population.clone(),
+                        auxiliary: draw.auxiliary.clone(),
                         potential: draw.parts.clone(),
                         eta: draw.latent.clone(),
                     },

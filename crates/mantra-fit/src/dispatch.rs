@@ -286,6 +286,9 @@ pub fn fit_with_optimizer(
                 config,
             )
         }
+        OptimizerKind::GroupLasso => {
+            crate::group_lasso::catalog::fit(initial, population, policy, config)
+        }
         OptimizerKind::FullFisherRaoTrustRegion
         | OptimizerKind::IterativeTwoStage
         | OptimizerKind::Saem

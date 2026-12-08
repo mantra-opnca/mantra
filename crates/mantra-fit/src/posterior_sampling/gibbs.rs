@@ -111,6 +111,8 @@ impl GibbsSettings {
 pub struct GibbsStart {
     pub population: Vec<f64>,
     pub latent: Vec<Vec<f64>>,
+    /// The hyperparameters of the prior's hierarchical factors (issue #379); empty without one.
+    pub auxiliary: Vec<f64>,
 }
 
 impl GibbsStart {
@@ -122,10 +124,11 @@ impl GibbsStart {
         let p = target.population_dimension();
         let k = target.latent_dimension();
         Ok(Self {
-            population: state[..p].to_vec(),
+            population: target.population_at(state)?,
             latent: (0..target.subjects())
                 .map(|i| basis.eta(&state[p + i * k..p + (i + 1) * k]))
                 .collect(),
+            auxiliary: target.auxiliary_at(state).to_vec(),
         })
     }
 }
@@ -144,6 +147,22 @@ pub struct GibbsCounts {
     pub mean: KernelCounts,
     /// The random walk on every other population coordinate.
     pub walk: KernelCounts,
+    /// Exact draws of a hierarchical factor's scales from their conditional (issue #379: the
+    /// Bayesian group LASSO's). Omitted where none was.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub hyper_exact_draws: usize,
+    /// The random walk on the hyperparameters no exact draw covers (the regularized
+    /// horseshoe's). Omitted where it proposed nothing.
+    #[serde(default, skip_serializing_if = "is_unused")]
+    pub hyper_walk: KernelCounts,
+}
+
+fn is_zero(count: &usize) -> bool {
+    *count == 0
+}
+
+fn is_unused(counts: &KernelCounts) -> bool {
+    *counts == KernelCounts::default()
 }
 
 impl GibbsCounts {
@@ -160,6 +179,8 @@ impl GibbsCounts {
             omega_walk: less(&self.omega_walk, &earlier.omega_walk),
             mean: less(&self.mean, &earlier.mean),
             walk: less(&self.walk, &earlier.walk),
+            hyper_exact_draws: self.hyper_exact_draws - earlier.hyper_exact_draws,
+            hyper_walk: less(&self.hyper_walk, &earlier.hyper_walk),
         }
     }
 
@@ -169,6 +190,7 @@ impl GibbsCounts {
             + self.omega_walk.failed
             + self.mean.failed
             + self.walk.failed
+            + self.hyper_walk.failed
     }
 }
 
@@ -177,6 +199,9 @@ impl GibbsCounts {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GibbsDraw {
     pub population: Vec<f64>,
+    /// The prior's hyperparameters (issue #379); empty without a hierarchical factor.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub auxiliary: Vec<f64>,
     pub latent: Option<Vec<Vec<f64>>>,
     pub parts: PotentialParts,
 }
@@ -397,6 +422,9 @@ impl Blocks {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct GibbsState {
     population: Vec<f64>,
+    /// The prior's hyperparameters; their walk scales follow the population's in `walk_scales`.
+    #[serde(default)]
+    auxiliary: Vec<f64>,
     chains: Vec<ConditionalChain>,
     walk_scales: Vec<f64>,
     walk_adapted: Vec<usize>,
@@ -449,6 +477,7 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
     ) -> Result<Self> {
         if start.population.len() != target.population_dimension()
             || start.latent.len() != target.subjects()
+            || start.auxiliary.len() != target.auxiliary_dimension()
         {
             return Err(MantraError::Validation(format!(
                 "metropolis-gibbs: chain {chain}'s start has {} population coordinates and {} \
@@ -479,7 +508,7 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
                 ))
             })
         })?;
-        let walked = blocks.walked().len();
+        let walked = blocks.walked().len() + target.auxiliary_dimension();
         Ok(Self {
             target,
             settings,
@@ -489,6 +518,7 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
             chain,
             state: GibbsState {
                 population: start.population.clone(),
+                auxiliary: start.auxiliary.clone(),
                 chains,
                 walk_scales: vec![settings.initial_walk_scale; walked],
                 walk_adapted: vec![0; walked],
@@ -550,7 +580,10 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
     }
 
     fn prior_term(&self, population: &[f64]) -> Result<f64> {
-        let density = self.target.prior().chart_density(population)?;
+        let (density, _) = self
+            .target
+            .prior()
+            .chart_density_with(population, &self.state.auxiliary)?;
         Ok(density.prior + density.jacobian)
     }
 
@@ -769,13 +802,14 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         r: &[f64],
         c: &[f64],
     ) -> Result<ShearProposal> {
-        let density = self.target.prior().chart_density(c)?;
-        let term = self.target.prior().term(c)?;
+        let prior = self.target.prior();
+        let (density, _) = prior.chart_density_with(c, &self.state.auxiliary)?;
+        let hessian = prior.hessian_with(c, &self.state.auxiliary)?;
         let k = coordinates.len();
         let mut with_prior = g.to_vec();
         for (x, &i) in coordinates.iter().enumerate() {
             for (y, &j) in coordinates.iter().enumerate() {
-                with_prior[x][y] += term.hessian[i][j];
+                with_prior[x][y] += hessian[i][j];
             }
         }
         let (precision, linear, factor) = match cholesky(&with_prior) {
@@ -971,6 +1005,66 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         Ok(())
     }
 
+    /// Step 5: the hyperparameters of the prior's hierarchical factors (issue #379), given the
+    /// coefficients alone (no data pass): drawn exactly where the conditional has a sampler (the
+    /// Bayesian group LASSO's scales, and its rate under the conjugate gamma), walked one at a
+    /// time on their log scales elsewhere (the regularized horseshoe's, a rate under any other
+    /// declared law).
+    fn sweep_hyper(&mut self, iteration: usize, adapting: bool) -> Result<()> {
+        let prior = self.target.prior();
+        let factors = prior.shrinkage_factors();
+        if factors.is_empty() {
+            return Ok(());
+        }
+        let offset = self.blocks.walked().len();
+        let mut rng = self.stream(iteration, "hyper");
+        for (f, shrinkage, range) in factors {
+            let beta: Vec<f64> = prior
+                .factor_indices(f)
+                .iter()
+                .map(|&i| self.state.population[i])
+                .collect();
+            let current = self.state.auxiliary[range.clone()].to_vec();
+            let (mut a, walked_indices) =
+                shrinkage.conditional_auxiliary(&beta, &current, &mut rng)?;
+            if walked_indices.len() < a.len() {
+                self.state.counts.hyper_exact_draws += 1;
+            }
+            if walked_indices.is_empty() {
+                self.state.auxiliary[range].copy_from_slice(&a);
+                continue;
+            }
+            let mut value = shrinkage.centred(&beta, &a)?.value;
+            for j in walked_indices {
+                let walked = offset + range.start + j;
+                let xi = rng.sample_standard_normal();
+                let uniform = rng.sample_uniform();
+                let mut candidate = a.clone();
+                candidate[j] += self.state.walk_scales[walked] * xi;
+                self.state.counts.hyper_walk.proposed += 1;
+                let accepted = match shrinkage.centred(&beta, &candidate) {
+                    Ok(term)
+                        if term.value.is_finite() && math::ln(uniform) < value - term.value =>
+                    {
+                        a = candidate;
+                        value = term.value;
+                        self.state.counts.hyper_walk.accepted += 1;
+                        true
+                    }
+                    Ok(_) => false,
+                    Err(error) => {
+                        self.state.counts.hyper_walk.failed += 1;
+                        self.fail("hyper", error.to_string());
+                        false
+                    }
+                };
+                self.adapt(walked, accepted, adapting);
+            }
+            self.state.auxiliary[range].copy_from_slice(&a);
+        }
+        Ok(())
+    }
+
     fn counts(&self) -> GibbsCounts {
         let mut counts = self.state.counts.clone();
         for chain in &self.state.chains {
@@ -993,12 +1087,17 @@ impl<'t, 'a> GibbsChain<'t, 'a> {
         self.sweep_omega(iteration, adapting)?;
         self.sweep_mean(iteration)?;
         self.sweep_walk(iteration, adapting)?;
+        self.sweep_hyper(iteration, adapting)?;
         let plan = self.target.plan_at_population(&self.state.population)?;
         let whitening = subject_whitening(&plan)?;
         let eta = self.effects(&whitening);
-        let density = self.target.prior().chart_density(&self.state.population)?;
+        let (density, _) = self
+            .target
+            .prior()
+            .chart_density_with(&self.state.population, &self.state.auxiliary)?;
         Ok(GibbsDraw {
             population: self.state.population.clone(),
+            auxiliary: self.state.auxiliary.clone(),
             parts: PotentialParts {
                 likelihood: self.observation_sum(),
                 latent: self.latent_term(&whitening, &eta)?,
@@ -1093,6 +1192,14 @@ fn run_chain(
             .iter()
             .zip(&sampler.state.walk_scales)
             .map(|(&index, &scale)| (labels[index].clone(), scale))
+            .chain(
+                target
+                    .auxiliary_labels()
+                    .iter()
+                    .zip(&sampler.state.walk_scales[blocks.walked().len()..])
+                    .filter(|_| sampler.state.counts.hyper_walk.proposed > 0)
+                    .map(|(label, &scale)| (label.clone(), scale)),
+            )
             .collect(),
         failures: sampler.take_failures(),
         warmup_failures: sampler.state.warmup_failures.clone(),

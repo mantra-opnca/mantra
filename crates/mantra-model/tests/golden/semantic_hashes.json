@@ -104,6 +104,7 @@
   "validation/covariates/fixtures/initial_covariate.model.json": "05b052d37b181b2aa7c0b1865123375736d129b6c1dbf75f4fbad8125669b95b",
   "validation/covariates/fixtures/initial_naive.model.json": "6ca6b6a509f3066abbfbd7b349385d7da4804798b299d7a44765ac2f65d328db",
   "validation/covariates/fixtures/truth.model.json": "a38fb056856a93e0bff58362d3fe7235e45d670c4628f8e0992d0d173b253b53",
+  "validation/covariates_bayesian/fixtures/wt_coefficients.model.json": "387d333851355da309539a06a1267172fae44a47757148fbc37db26481e69cde",
   "validation/covariates_time_varying/fixtures/initial_covariate.model.json": "eefeb3e3ec08f9faa022acae30c838c5985b03e8e9a662e115ac3388368112f9",
   "validation/covariates_time_varying/fixtures/initial_covariate_generic_ode_smooth.model.json": "6c8fa4c33912ff9ab77ae990b7d314053541a11a744060647e2766f4fb2411dd",
   "validation/covariates_time_varying/fixtures/initial_covariate_smooth.model.json": "fcd33823b12b21b191b090415e74610b2b9e01aba7d191703f3161ce9084bc9e",

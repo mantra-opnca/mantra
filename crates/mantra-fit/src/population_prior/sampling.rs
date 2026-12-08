@@ -70,8 +70,11 @@ fn jacobian_of(factor: &ResolvedFactor) -> Jacobian {
         ResolvedFactor::Scalar { variable, .. } => coordinates_of(std::slice::from_ref(variable)),
         ResolvedFactor::Gaussian { variables, .. } => coordinates_of(variables),
         ResolvedFactor::InverseWishart { density, .. } => Jacobian::Unit { q: density.q },
-        // Weights on identity charts: the chart is the natural value.
-        ResolvedFactor::NetworkRoughness { .. } => Jacobian::None,
+        // Weights, and regression coefficients, on identity charts: the chart is the natural
+        // value.
+        ResolvedFactor::NetworkRoughness { .. } | ResolvedFactor::Shrinkage { .. } => {
+            Jacobian::None
+        }
         ResolvedFactor::Flat {
             measure: PriorMeasure::Chart,
             ..
@@ -183,7 +186,40 @@ impl BoundPopulationPrior {
     /// `-ln` of the prior's density on the chart at `x`, as a sampler reads it (see the module
     /// documentation). The prior must have passed
     /// [`ResolvedPopulationPrior::refuse_for_sampling`].
+    #[cfg(test)]
     pub(crate) fn chart_density(&self, x: &[f64]) -> Result<ChartDensity> {
+        Ok(self.chart_density_with(x, &[])?.0)
+    }
+
+    /// [`Self::chart_density`] of a prior with hierarchical factors (issue #379) at their
+    /// hyperparameters `auxiliary` (the prior's auxiliary block, each on its log scale with its
+    /// Jacobian), and the gradient over that block. A shrinkage factor is read centred: the
+    /// coefficients' normal density at its scales plus the scales' own.
+    pub(crate) fn chart_density_with(
+        &self,
+        x: &[f64],
+        auxiliary: &[f64],
+    ) -> Result<(ChartDensity, Vec<f64>)> {
+        // Only a hierarchical factor reads a range; a prior with none builds no list (issue
+        // #341's allocation count).
+        let hierarchical = self
+            .resolved()
+            .factors
+            .iter()
+            .any(|factor| matches!(factor, ResolvedFactor::Shrinkage { .. }));
+        let ranges = if hierarchical {
+            self.auxiliary_ranges()
+        } else {
+            Vec::new()
+        };
+        let expected = ranges.last().map_or(0, |range| range.end);
+        if auxiliary.len() != expected {
+            return Err(MantraError::Validation(format!(
+                "population prior: {} hyperparameters given to a prior that carries {expected}",
+                auxiliary.len()
+            )));
+        }
+        let mut auxiliary_gradient = vec![0.0; expected];
         let mut density = ChartDensity {
             prior: 0.0,
             jacobian: 0.0,
@@ -192,6 +228,15 @@ impl BoundPopulationPrior {
         let resolved = self.resolved();
         for (f, factor) in resolved.factors.iter().enumerate() {
             let local_x = self.gather_factor(f, x)?;
+            if let ResolvedFactor::Shrinkage { prior, .. } = factor {
+                let term = prior.centred(&local_x, &auxiliary[ranges[f].clone()])?;
+                density.prior += term.value;
+                for (a, &i) in self.factor_indices(f).iter().enumerate() {
+                    density.gradient[i] += term.gradient_coefficients[a];
+                }
+                auxiliary_gradient[ranges[f].clone()].copy_from_slice(&term.gradient_auxiliary);
+                continue;
+            }
             let own = local_term(factor, &local_x, super::bound::Need::Gradient)?;
             let (jacobian, jacobian_gradient) =
                 local_jacobian(&jacobian_of(factor), &local_x, &resolved.labels[f])?;
@@ -201,6 +246,40 @@ impl BoundPopulationPrior {
                 density.gradient[i] += own.gradient[a] + jacobian_gradient[a];
             }
         }
-        Ok(density)
+        Ok((density, auxiliary_gradient))
+    }
+
+    /// The prior's exact Hessian over the bound vector at `x` and `auxiliary`: [`Self::term`]'s
+    /// where the prior has no hierarchical factor, and with one its coefficients' conditional
+    /// precision `diag((u_k / s_g)^2)` at the given scales.
+    pub(crate) fn hessian_with(&self, x: &[f64], auxiliary: &[f64]) -> Result<Vec<Vec<f64>>> {
+        if self.shrinkage_factors().is_empty() {
+            return Ok(self.term(x)?.hessian);
+        }
+        let n = self.dimension();
+        let ranges = self.auxiliary_ranges();
+        let mut hessian = vec![vec![0.0; n]; n];
+        let resolved = self.resolved();
+        for (f, factor) in resolved.factors.iter().enumerate() {
+            let indices = self.factor_indices(f);
+            if let ResolvedFactor::Shrinkage { prior, .. } = factor {
+                let sd = prior.standard_deviations(&auxiliary[ranges[f].clone()])?;
+                for (&i, sd) in indices.iter().zip(sd) {
+                    hessian[i][i] += 1.0 / (sd * sd);
+                }
+                continue;
+            }
+            let local = local_term(
+                factor,
+                &self.gather_factor(f, x)?,
+                super::bound::Need::Hessian,
+            )?;
+            for (a, &i) in indices.iter().enumerate() {
+                for (b, &j) in indices.iter().enumerate() {
+                    hessian[i][j] += local.hessian[a][b];
+                }
+            }
+        }
+        Ok(hessian)
     }
 }

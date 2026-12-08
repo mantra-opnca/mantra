@@ -1,0 +1,546 @@
+{
+  "$defs": {
+    "CoefficientGroup": {
+      "additionalProperties": false,
+      "description": "A group of coefficients shrunk, or penalized, together: the one declaration the Bayesian\nshrinkage factors and the penalized group LASSO (`GroupLassoRequest`, issue #368) share.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "parameters": {
+          "description": "Real-domain fixed effects (their chart coordinate is their value).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "weight": {
+          "description": "The group's weight; omitted, the root of its size.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "parameters"
+      ],
+      "type": "object"
+    },
+    "ExportCoefficient": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "start": {
+          "description": "The value written into the package: the direct fit's start.",
+          "format": "double",
+          "type": "number"
+        },
+        "unit": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "label",
+        "unit",
+        "start"
+      ],
+      "type": "object"
+    },
+    "ExportNuisance": {
+      "description": "What the direct fit does with the coordinates that are not candidate coefficients.",
+      "oneOf": [
+        {
+          "const": "free",
+          "description": "Every parameter of the package is sampled; no held request is written.",
+          "type": "string"
+        },
+        {
+          "const": "held_as_bank",
+          "description": "What a draw bank holds is held: every structural and residual parameter that is not one\nof the bank's locations. The locations and Omega are sampled, as the bank samples them.",
+          "type": "string"
+        },
+        {
+          "const": "held_with_omega",
+          "description": "As `held_as_bank`, and every subject-level random-effect block is held at the base fit's\ncovariance too: the coefficients and the locations alone are sampled.",
+          "type": "string"
+        }
+      ]
+    },
+    "ExportSource": {
+      "additionalProperties": false,
+      "description": "Where the exported structure came from.",
+      "properties": {
+        "kind": {
+          "description": "`full_dictionary`, or the schema of the report that selected the structure.",
+          "type": "string"
+        },
+        "report_digest": {
+          "description": "The canonical SHA-256 of that report; none for the full dictionary.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "HorseshoeSlab": {
+      "description": "The regularized horseshoe's slab.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`c = scale`, a constant.",
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`c^2 ~ InvGamma(df / 2, df scale^2 / 2)`: a Student-t slab, `c^2` sampled.",
+          "properties": {
+            "df": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "student_t",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "df",
+            "scale"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "LassoRate": {
+      "description": "The Bayesian group LASSO's rate `lambda`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`lambda` itself, a constant.",
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "lambda": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lambda"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`lambda^2 ~ Gamma(shape, rate)`, sampled: the conjugate law, drawn exactly by the\nMetropolis-within-Gibbs sampler.",
+          "properties": {
+            "kind": {
+              "const": "gamma",
+              "type": "string"
+            },
+            "rate": {
+              "format": "double",
+              "type": "number"
+            },
+            "shape": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "shape",
+            "rate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Any declared law of `lambda` itself, sampled (walked by Metropolis-within-Gibbs).",
+          "properties": {
+            "distribution": {
+              "$ref": "#/$defs/ScaleDistribution"
+            },
+            "kind": {
+              "const": "prior",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "distribution"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ScaleDistribution": {
+      "description": "The law of a positive scale (the horseshoe's `tau` or `lambda_g`), declared, never defaulted.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`C+(0, scale)`: the horseshoe's own.",
+          "properties": {
+            "kind": {
+              "const": "half_cauchy",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A Student-t of `df` degrees of freedom and scale `scale`, folded at zero.",
+          "properties": {
+            "df": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "half_student_t",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "df",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`N(0, scale^2)` folded at zero.",
+          "properties": {
+            "kind": {
+              "const": "half_normal",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`Exponential(rate)`.",
+          "properties": {
+            "kind": {
+              "const": "exponential",
+              "type": "string"
+            },
+            "rate": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "rate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln x ~ N(mu, sigma^2)`.",
+          "properties": {
+            "kind": {
+              "const": "lognormal",
+              "type": "string"
+            },
+            "mu": {
+              "format": "double",
+              "type": "number"
+            },
+            "sigma": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "mu",
+            "sigma"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`Gamma(shape, rate)`.",
+          "properties": {
+            "kind": {
+              "const": "gamma",
+              "type": "string"
+            },
+            "rate": {
+              "format": "double",
+              "type": "number"
+            },
+            "shape": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "shape",
+            "rate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`InvGamma(shape, scale)`: `1 / x ~ Gamma(shape, rate = scale)`.",
+          "properties": {
+            "kind": {
+              "const": "inverse_gamma",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            },
+            "shape": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "shape",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The constant `value`: no hyperparameter is sampled.",
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ShrinkageFamily": {
+      "description": "Which prior, with its declared constants: the declaration a population-prior factor carries\nbeside its groups, and the one PostRe's sampled references read.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "global": {
+              "$ref": "#/$defs/ScaleDistribution"
+            },
+            "kind": {
+              "const": "regularized_horseshoe",
+              "type": "string"
+            },
+            "local": {
+              "$ref": "#/$defs/ScaleDistribution"
+            },
+            "slab": {
+              "$ref": "#/$defs/HorseshoeSlab"
+            }
+          },
+          "required": [
+            "kind",
+            "global",
+            "local",
+            "slab"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "bayesian_group_lasso",
+              "type": "string"
+            },
+            "rate": {
+              "$ref": "#/$defs/LassoRate"
+            }
+          },
+          "required": [
+            "kind",
+            "rate"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.postre-export/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The record of an export (`mantra.postre-export/v1alpha1`).",
+  "properties": {
+    "bank_digest": {
+      "type": "string"
+    },
+    "base_fit_digest": {
+      "description": "The canonical SHA-256 of the base fit the bank read.",
+      "type": "string"
+    },
+    "groups": {
+      "items": {
+        "$ref": "#/$defs/CoefficientGroup"
+      },
+      "type": "array"
+    },
+    "held_digest": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "maturity": {
+      "type": "string"
+    },
+    "no_bank": {
+      "description": "Present where no bank was read: the structure was built from the fit and the request\nalone (`individual::structure_only_bank`), `bank_digest` is that structure's, and this\nsays so with what a bank would have refused the base fit for.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "nuisance": {
+      "$ref": "#/$defs/ExportNuisance"
+    },
+    "nuisance_statement": {
+      "description": "What is sampled and what is held, and how that differs from the bank's own reference.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "package_semantic_hash": {
+      "description": "The semantic hash of the exported package and the digests of the documents beside it.",
+      "type": "string"
+    },
+    "population_fingerprint": {
+      "description": "The fingerprint of the population the bank was built on: the training subjects.",
+      "type": "string"
+    },
+    "prior": {
+      "$ref": "#/$defs/ShrinkageFamily"
+    },
+    "prior_digest": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.postre-export/v1alpha1"
+    },
+    "source": {
+      "$ref": "#/$defs/ExportSource"
+    },
+    "structure": {
+      "description": "The structure: each dictionary group's form (0: absent).",
+      "items": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "structure_label": {
+      "type": "string"
+    },
+    "transfers": {
+      "type": "string"
+    },
+    "units": {
+      "description": "Each coefficient's unit `u`: the prior reads `u beta`.",
+      "items": {
+        "$ref": "#/$defs/ExportCoefficient"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "maturity",
+    "bank_digest",
+    "population_fingerprint",
+    "base_fit_digest",
+    "source",
+    "structure",
+    "structure_label",
+    "groups",
+    "units",
+    "prior",
+    "nuisance",
+    "nuisance_statement",
+    "package_semantic_hash",
+    "prior_digest",
+    "transfers"
+  ],
+  "title": "MANTRA PostRe export record: a structure, prior and held request for a direct Bayesian fit (issue #379, research)",
+  "type": "object"
+}

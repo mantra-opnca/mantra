@@ -49,6 +49,10 @@ fn holding_a_nonzero_omega_group_converges_free_parameters_on_every_supported_op
         if !optimizer.fits_marginal_objective() {
             continue;
         }
+        // A penalized fit needs coefficients to penalize (issue #368): `tests/group_lasso_catalog.rs`.
+        if optimizer.is_penalized() {
+            continue;
+        }
         let config = crate::global_search::polished_probe_config(optimizer, &initial, &config);
         let result = fit_with_optimizer(optimizer, &initial, &population, &policy, &config)
             .unwrap_or_else(|error| {
@@ -293,6 +297,10 @@ fn holding_an_interior_cell_at_the_free_optimum_reaches_it_on_every_marginal_opt
 
     for optimizer in OptimizerKind::ALL {
         if !optimizer.fits_marginal_objective() {
+            continue;
+        }
+        // A penalized fit needs coefficients to penalize (issue #368): `tests/group_lasso_catalog.rs`.
+        if optimizer.is_penalized() {
             continue;
         }
         let config = crate::global_search::polished_probe_config(optimizer, &initial, &config);

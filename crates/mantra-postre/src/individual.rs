@@ -262,6 +262,33 @@ pub fn build_individual_bank(
     inputs: &BankInputs<'_>,
     request: &PostreRequest,
 ) -> Result<IndividualBank> {
+    build(inputs, request, true)
+}
+
+/// A draw bank's structure with no draw: its axes, Omega layout and subjects read from the fit
+/// and the request alone, for the readers that need only the candidate dictionary (an export,
+/// a decision read from a direct fit's draws, the methods on exact fits). The base fit need not
+/// be one a bank accepts, since no subject term is banked; what a bank would have refused it for
+/// is named in the limitations. It fails its own check by name, is never written by a command,
+/// and no recycled objective can be read from it.
+pub fn structure_only_bank(
+    inputs: &BankInputs<'_>,
+    request: &PostreRequest,
+) -> Result<IndividualBank> {
+    build(inputs, request, false)
+}
+
+/// What a structure-only bank's check says.
+pub const STRUCTURE_ONLY: &str = "structure only: no draw was taken, so no bank was read";
+
+impl IndividualBank {
+    /// No subject holds a draw (`structure_only_bank`).
+    pub fn is_structure_only(&self) -> bool {
+        self.subjects.iter().all(|subject| subject.draws.is_empty())
+    }
+}
+
+fn build(inputs: &BankInputs<'_>, request: &PostreRequest, drawn: bool) -> Result<IndividualBank> {
     request.validate()?;
     let BankDesign::ImportanceDraws {
         draws,
@@ -289,7 +316,11 @@ pub fn build_individual_bank(
     settings.validate()?;
     let started = std::time::Instant::now();
     let fit = inputs.fit;
-    let (plan, fitted_hash) = fitted_plan(inputs)?;
+    let (plan, fitted_hash) = if drawn {
+        fitted_plan(inputs)?
+    } else {
+        crate::bank::fitted_plan_of(inputs)?
+    };
     if !plan.free_omega_held_cells().is_empty() {
         return refuse("a draw bank reads Omega on its free log-Cholesky chart with no held cell");
     }
@@ -415,6 +446,21 @@ pub fn build_individual_bank(
                     ))
                 })?;
             let eta = &evaluation.eta;
+            if !drawn {
+                return Ok(SubjectDraws {
+                    subject: subjects[i].0.clone(),
+                    location: location.clone(),
+                    mode: (0..q).map(|a| location[a] + eta[a]).collect(),
+                    covariance: Vec::new(),
+                    draws: Vec::new(),
+                    log_likelihood: Vec::new(),
+                    log_proposal: Vec::new(),
+                    failed: Vec::new(),
+                    first_failure: None,
+                    laplace_nll: evaluation.laplace_nll,
+                    redraws: Vec::new(),
+                });
+            }
             let (_, _, hessian) =
                 mantra_engine::conditional_nll_gradient_hessian(&plan, events[i], eta, solver)?;
             let lower = mantra_model::cholesky(&hessian).map_err(|e| {
@@ -462,7 +508,7 @@ pub fn build_individual_bank(
         design_digest: canonical_hash(&design_request)?,
         approximation: crate::DRAW_RECYCLED_OBJECTIVE.into(),
     };
-    let limitations = vec![
+    let mut limitations = vec![
         format!(
             "Each subject term is {DRAW_BANK_ESTIMAND} on the bank's draws (docs/postre.md \
              section 5b), not LaplaceContinuous; every location, Omega and the covariate effects \
@@ -472,6 +518,15 @@ pub fn build_individual_bank(
          base fit."
             .into(),
     ];
+    if !drawn {
+        limitations.insert(
+            0,
+            match crate::bank::qualify(fit) {
+                Ok(()) => format!("{STRUCTURE_ONLY}."),
+                Err(why) => format!("{STRUCTURE_ONLY}. {why}."),
+            },
+        );
+    }
     let mut bank = IndividualBank {
         schema_version: POSTRE_DRAW_BANK_SCHEMA.into(),
         maturity: MATURITY.into(),
@@ -498,7 +553,11 @@ pub fn build_individual_bank(
         digest: None,
         cost: BankCost::default(),
     };
-    bank.checks = draw_checks(&bank, inputs.policy.execution.reduction());
+    if drawn {
+        bank.checks = draw_checks(&bank, inputs.policy.execution.reduction());
+    } else {
+        bank.checks.problems = vec![STRUCTURE_ONLY.to_string()];
+    }
     bank.digest = Some(individual_bank_digest(&bank)?);
     bank.cost.wall_seconds = started.elapsed().as_secs_f64();
     Ok(bank)

@@ -120,6 +120,9 @@ pub struct ExactObjective<'a> {
     /// The plan coordinate of each of the structure's coefficients.
     index: Vec<usize>,
     subjects: Option<Vec<usize>>,
+    /// The production objective as this iteration follows it: mode searches seeded from the
+    /// last adopted point's modes.
+    followed: mantra_fit::group_lasso::FollowedObjective<'a>,
 }
 
 impl<'a> ExactObjective<'a> {
@@ -145,6 +148,7 @@ impl<'a> ExactObjective<'a> {
             columns,
             index,
             subjects: None,
+            followed: mantra_fit::group_lasso::FollowedObjective::new(&backend.objective),
         }
     }
 
@@ -190,11 +194,7 @@ impl BankObjective for ExactObjective<'_> {
 
     fn evaluate(&self, x: &[f64]) -> std::result::Result<RecycledEvaluation, SupportExit> {
         let (theta, order) = self.theta(x);
-        let at = self
-            .backend
-            .objective
-            .terms(&theta, true)
-            .map_err(|_| self.exit())?;
+        let at = self.followed.terms(&theta, true).map_err(|_| self.exit())?;
         let n = order.len();
         let mut value = 0.0;
         let mut gradient = vec![0.0; n];
@@ -218,8 +218,7 @@ impl BankObjective for ExactObjective<'_> {
     fn value(&self, x: &[f64]) -> std::result::Result<f64, SupportExit> {
         let (theta, _) = self.theta(x);
         let at = self
-            .backend
-            .objective
+            .followed
             .terms(&theta, false)
             .map_err(|_| self.exit())?;
         Ok(self.list().into_iter().map(|i| at.values[i]).sum())
@@ -227,8 +226,7 @@ impl BankObjective for ExactObjective<'_> {
 
     fn held_out(&self, x: &[f64], i: usize) -> Option<f64> {
         let (theta, _) = self.theta(x);
-        self.backend
-            .objective
+        self.followed
             .terms(&theta, false)
             .ok()
             .map(|at| at.values[i])

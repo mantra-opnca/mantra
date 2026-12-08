@@ -1716,6 +1716,11 @@
           "type": "string"
         },
         {
+          "const": "group_lasso",
+          "description": "The penalty a fit was penalized under (issue #368): none, or the group LASSO's objective,\nits `lambda` and the digest of its groups, weights and units. A penalized objective and a\nmarginal one, or two under different penalties, are different functions and are neither\nranked nor set side by side.",
+          "type": "string"
+        },
+        {
           "const": "factor_partition",
           "description": "The partition of the subjects into the independent units the objective is summed over\n(issue #316): each subject of a single-level or occasion-level fit, each group of a\ngroup-level fit, each root unit of a group chain. It holds where one candidate's partition\nrefines the other's (subjects refine sites), compared by member sets, never by labels;\nthe recorded value names the units' covariate, their count and the digest of\n`{label: members}`.",
           "type": "string"

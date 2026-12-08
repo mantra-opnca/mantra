@@ -81,6 +81,12 @@ pub struct FitConfig {
     /// nothing, so every other fit's configuration is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub global_search: Option<Box<crate::global_search::GlobalSearchRequest>>,
+    /// The group-LASSO request the `group-lasso` optimizer fits under (issue #368,
+    /// `docs/group-lasso.md`): groups of real-domain fixed effects, the penalty, weights and
+    /// units. An analysis request, never part of a model package; `None` for every other
+    /// optimizer, which refuses one by name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_lasso: Option<Box<crate::group_lasso::GroupLassoRequest>>,
     /// The population objective (issue #305): an analysis request. The default is the
     /// subject-marginal integral `marginal_approximation` approximates, every earlier release's,
     /// and serializes to nothing; `first_order_gaussian_continuous` is optimized only by
@@ -171,6 +177,7 @@ impl Default for FitConfig {
             latent_coordinates: LatentCoordinates::default(),
             saddle_audit: crate::SaddleAuditRequest::default(),
             global_search: None,
+            group_lasso: None,
             population_objective: crate::PopulationObjective::default(),
             fisher_rao: None,
             iterative_two_stage: None,
@@ -220,6 +227,53 @@ impl FitConfig {
                      search (gage, cma-es, multistart); {entry_point} would ignore it (issue #306)"
                 )
             }));
+        }
+        let penalized = family == crate::OptimizerFamily::PenalizedProximalNewton;
+        if penalized != self.group_lasso.is_some() {
+            return Err(MantraError::Validation(if penalized {
+                format!(
+                    "{entry_point} is a penalized fit and needs a group-LASSO request \
+                     (FitConfig::group_lasso; `mantra fit --group-lasso-request`) (issue #368)"
+                )
+            } else {
+                format!(
+                    "a group-LASSO request (FitConfig::group_lasso) is read only by the \
+                     group-lasso optimizer; {entry_point} would ignore it (issue #368)"
+                )
+            }));
+        }
+        if penalized {
+            // The proximal Newton iteration has its own stop and budget (the request's): every
+            // declared knob of another family would be dropped.
+            let mut dropped = Vec::new();
+            if !self.stopping.is_default() {
+                dropped.push("stopping");
+            }
+            if !self.saddle_audit.is_default() {
+                dropped.push("saddle_audit");
+            }
+            if !self.latent_coordinates.is_default() {
+                dropped.push("latent_coordinates");
+            }
+            if !self.fixed_effect_metric.is_default() {
+                dropped.push("fixed_effect_metric");
+            }
+            if !dropped.is_empty() {
+                return Err(MantraError::Validation(format!(
+                    "{entry_point} takes proximal Newton steps under its own stop, so {} would \
+                     have no effect (issue #368); leave them at their defaults",
+                    dropped.join(", ")
+                )));
+            }
+            if self.population_prior.is_some() {
+                return Err(MantraError::Unsupported(format!(
+                    "{entry_point} does not read a population prior (issue #368): a penalized \
+                     estimate under a prior is not an estimate this release names; fit the \
+                     prior's maximum a posteriori estimate with another optimizer, or declare a \
+                     `bayesian_group_lasso` factor and sample it"
+                )));
+            }
+            return Ok(());
         }
         if search {
             // An unpolished search has no local step: a declared local knob would be dropped.

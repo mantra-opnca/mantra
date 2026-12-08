@@ -161,6 +161,23 @@ pub(crate) fn draw_population_prior(
     seed: u64,
     count: usize,
 ) -> Result<(Vec<Vec<f64>>, Vec<usize>, usize)> {
+    let (draws, order, rejections, _) =
+        draw_population_prior_with_auxiliary(prior, plan, seed, count)?;
+    Ok((draws, order, rejections))
+}
+
+/// Chart draws, the covered coordinates' order, the truncation rejections and each draw's
+/// auxiliary block.
+pub(crate) type PriorDraws = (Vec<Vec<f64>>, Vec<usize>, usize, Vec<Vec<f64>>);
+
+/// [`draw_population_prior`] with each draw's auxiliary block (issue #379): the hyperparameters a
+/// hierarchical factor's coefficients were drawn under, on their log scales.
+pub(crate) fn draw_population_prior_with_auxiliary(
+    prior: &Arc<ResolvedPopulationPrior>,
+    plan: &ExecutableModelPlan,
+    seed: u64,
+    count: usize,
+) -> Result<PriorDraws> {
     if let Some(label) = prior
         .factors
         .iter()
@@ -187,8 +204,10 @@ pub(crate) fn draw_population_prior(
     let base = base.to_vec();
     let mut rejections = 0;
     let mut draws = Vec::with_capacity(count);
+    let mut auxiliaries = Vec::with_capacity(count);
     for draw in 0..count {
         let mut x = base.clone();
+        let mut auxiliary = Vec::new();
         for (index, factor) in prior.factors.iter().enumerate() {
             let mut rng = KeyedRng::new(
                 seed,
@@ -259,6 +278,11 @@ pub(crate) fn draw_population_prior(
                 ResolvedFactor::InverseWishart { density, .. } => {
                     draw_inverse_wishart(density, &mut rng)?
                 }
+                ResolvedFactor::Shrinkage { prior, .. } => {
+                    let (beta, a) = prior.draw(&mut rng)?;
+                    auxiliary.extend(a);
+                    beta
+                }
                 ResolvedFactor::Flat { .. } | ResolvedFactor::NetworkRoughness { .. } => {
                     unreachable!("refused above")
                 }
@@ -268,11 +292,12 @@ pub(crate) fn draw_population_prior(
             }
         }
         draws.push(x);
+        auxiliaries.push(auxiliary);
     }
     let order: Vec<usize> = (0..prior.factors.len())
         .flat_map(|f| bound.factor_indices(f).to_vec())
         .collect();
-    Ok((draws, order, rejections))
+    Ok((draws, order, rejections, auxiliaries))
 }
 
 /// The prior-predictive simulation of `prior` over `population`: `config.replicates` draws, each

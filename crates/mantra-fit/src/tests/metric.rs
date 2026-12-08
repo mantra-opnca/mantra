@@ -574,6 +574,10 @@ fn fixed_effect_metric_is_rejected_for_optimizers_without_a_fisher_block() {
         if !optimizer.fits_marginal_objective() {
             continue;
         }
+        // A penalized fit needs coefficients to penalize (issue #368): `tests/group_lasso_catalog.rs`.
+        if optimizer.is_penalized() {
+            continue;
+        }
         let config = crate::global_search::probe_config(optimizer, &initial, &config);
         let outcome = fit_with_optimizer(
             optimizer,

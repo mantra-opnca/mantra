@@ -984,6 +984,7 @@ pub(crate) fn finalize_result(
         saddle_audit: None,
         global_search: None,
         population_prior,
+        group_lasso: None,
         objective_decomposition: None,
     })
 }

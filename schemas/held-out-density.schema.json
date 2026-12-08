@@ -1,0 +1,287 @@
+{
+  "$defs": {
+    "HeldOutDensityRequest": {
+      "additionalProperties": false,
+      "description": "How the density is sampled.",
+      "properties": {
+        "effect_draws": {
+          "description": "Random-effect draws per parameter draw (per subject).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "minimum_effective_sample_size": {
+          "description": "The least effective sample size a subject's weights may have for the report to be\nqualified.",
+          "format": "double",
+          "type": "number"
+        },
+        "proposal": {
+          "$ref": "#/$defs/ImportanceProposal"
+        },
+        "proposal_scale": {
+          "default": 1.0,
+          "description": "A multiplier on the proposal's scale.",
+          "format": "double",
+          "type": "number"
+        },
+        "schema_version": {
+          "description": "Always [`HELD_OUT_DENSITY_REQUEST_SCHEMA`].",
+          "type": "string"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "thin": {
+          "default": 1,
+          "description": "Every `thin`-th retained draw of a posterior sample is read, from each chain's first.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "seed",
+        "effect_draws",
+        "proposal",
+        "minimum_effective_sample_size"
+      ],
+      "type": "object"
+    },
+    "HeldOutFailure": {
+      "additionalProperties": false,
+      "description": "A subject the density could not be estimated for: kept, named, never dropped from the count.",
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "message"
+      ],
+      "type": "object"
+    },
+    "HeldOutSubject": {
+      "additionalProperties": false,
+      "properties": {
+        "draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "effective_sample_size": {
+          "format": "double",
+          "type": "number"
+        },
+        "failed_draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "first_failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "log_predictive_density": {
+          "description": "`ln` of the estimated predictive density of the subject's records.",
+          "format": "double",
+          "type": "number"
+        },
+        "observations": {
+          "description": "The observations scored.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pareto_k": {
+          "description": "Pareto `k` of the weights' tail, where it has one.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "placement": {
+          "$ref": "#/$defs/ProposalPlacement"
+        },
+        "standard_error": {
+          "description": "The delta-method standard error of `log_predictive_density` over the weights, as if\nindependent.",
+          "format": "double",
+          "type": "number"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "zero_weight_draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "subject",
+        "observations",
+        "log_predictive_density",
+        "standard_error",
+        "effective_sample_size",
+        "placement",
+        "draws",
+        "zero_weight_draws",
+        "failed_draws"
+      ],
+      "type": "object"
+    },
+    "ImportanceProposal": {
+      "description": "The proposal's family.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A multivariate Student's t with this many degrees of freedom (more than two, so that it\nhas a covariance to be scaled by).",
+          "properties": {
+            "degrees_of_freedom": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "student_t",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "degrees_of_freedom"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A multivariate normal.",
+          "properties": {
+            "kind": {
+              "const": "normal",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ProposalPlacement": {
+      "description": "Where a subject's proposal was placed.",
+      "oneOf": [
+        {
+          "const": "conditional_mode",
+          "description": "The conditional mode and covariance at the reference parameters.",
+          "type": "string"
+        },
+        {
+          "const": "prior",
+          "description": "The reference parameters' prior: the subject had no conditional mode there.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.held-out-density/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "estimand": {
+      "description": "[`POSTERIOR_PREDICTIVE_HELD_OUT_DENSITY`] or [`PLUG_IN_HELD_OUT_DENSITY`].",
+      "type": "string"
+    },
+    "failures": {
+      "items": {
+        "$ref": "#/$defs/HeldOutFailure"
+      },
+      "type": "array"
+    },
+    "log_predictive_density": {
+      "description": "The sum of the subjects' `log_predictive_density`; absent while any subject failed, since a\nsum over the rest is of another set of subjects.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "monte_carlo_standard_error": {
+      "description": "Its Monte Carlo standard error: the root of the subjects' squared standard errors.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "parameter_draws": {
+      "description": "The parameter draws read (one for a point).",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "qualified": {
+      "type": "boolean"
+    },
+    "reasons": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "request": {
+      "$ref": "#/$defs/HeldOutDensityRequest"
+    },
+    "schema_version": {
+      "const": "mantra.held-out-density/v1alpha1"
+    },
+    "subject_standard_error": {
+      "description": "`sqrt(N var_i(lpd_i))`: the sum's standard error over subjects, as a sample of them.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "subjects": {
+      "items": {
+        "$ref": "#/$defs/HeldOutSubject"
+      },
+      "type": "array"
+    },
+    "total_subjects": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "estimand",
+    "request",
+    "parameter_draws",
+    "total_subjects",
+    "subjects",
+    "failures",
+    "qualified",
+    "reasons",
+    "notes"
+  ],
+  "title": "MANTRA held-out predictive density report: posterior predictive or plug-in (issue #379)",
+  "type": "object"
+}

@@ -1082,6 +1082,35 @@
       ],
       "type": "string"
     },
+    "CoefficientGroup": {
+      "additionalProperties": false,
+      "description": "A group of coefficients shrunk, or penalized, together: the one declaration the Bayesian\nshrinkage factors and the penalized group LASSO (`GroupLassoRequest`, issue #368) share.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "parameters": {
+          "description": "Real-domain fixed effects (their chart coordinate is their value).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "weight": {
+          "description": "The group's weight; omitted, the root of its size.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "parameters"
+      ],
+      "type": "object"
+    },
     "Comparison": {
       "enum": [
         "greater_than",
@@ -1841,6 +1870,13 @@
       "additionalProperties": false,
       "description": "The draws artifact's first line.",
       "properties": {
+        "auxiliary": {
+          "description": "The hyperparameters each draw's `auxiliary` lists (issue #379); absent without a\nhierarchical prior factor.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "effects": {
           "description": "The random effects each subject's `eta` lists, where they are retained.",
           "items": {
@@ -6156,6 +6192,16 @@
       "additionalProperties": false,
       "description": "What the population blocks proposed, and the inverse-Wishart draws.",
       "properties": {
+        "hyper_exact_draws": {
+          "description": "Exact draws of a hierarchical factor's scales from their conditional (issue #379: the\nBayesian group LASSO's). Omitted where none was.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "hyper_walk": {
+          "$ref": "#/$defs/KernelCounts",
+          "description": "The random walk on the hyperparameters no exact draw covers (the regularized\nhorseshoe's). Omitted where it proposed nothing."
+        },
         "mean": {
           "$ref": "#/$defs/KernelCounts",
           "description": "The mu-referenced coefficients' move."
@@ -6770,6 +6816,54 @@
         "prior_sd"
       ],
       "type": "string"
+    },
+    "HorseshoeSlab": {
+      "description": "The regularized horseshoe's slab.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`c = scale`, a constant.",
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`c^2 ~ InvGamma(df / 2, df scale^2 / 2)`: a Student-t slab, `c^2` sampled.",
+          "properties": {
+            "df": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "student_t",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "df",
+            "scale"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "ImportanceDiagnosticsRequest": {
       "additionalProperties": false,
@@ -8855,6 +8949,72 @@
         "passes_in_lanes"
       ],
       "type": "object"
+    },
+    "LassoRate": {
+      "description": "The Bayesian group LASSO's rate `lambda`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`lambda` itself, a constant.",
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "lambda": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lambda"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`lambda^2 ~ Gamma(shape, rate)`, sampled: the conjugate law, drawn exactly by the\nMetropolis-within-Gibbs sampler.",
+          "properties": {
+            "kind": {
+              "const": "gamma",
+              "type": "string"
+            },
+            "rate": {
+              "format": "double",
+              "type": "number"
+            },
+            "shape": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "shape",
+            "rate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Any declared law of `lambda` itself, sampled (walked by Metropolis-within-Gibbs).",
+          "properties": {
+            "distribution": {
+              "$ref": "#/$defs/ScaleDistribution"
+            },
+            "kind": {
+              "const": "prior",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "distribution"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "LatentSeed": {
       "additionalProperties": false,
@@ -14334,6 +14494,81 @@
             "tau"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A grouped regularized horseshoe over regression coefficients (issue #379,\n`docs/population-priors.md` section 16; Piironen and Vehtari 2017): `beta_k ~ N(0, (tau\nlambda~_g / u_k)^2)` with a global scale `tau`, one local scale `lambda_g` per group and\nthe declared slab. The scales' laws are declared: `half_cauchy` for both is the horseshoe\nproper, `half_student_t`, `half_normal` and `exponential` are lighter-tailed, and `fixed`\nlocal scales under a sampled global one are a Gaussian (hierarchical ridge) prior. Its coordinates are real-domain fixed effects on the identity chart\n(the natural and chart measures coincide) and it carries its own sampled hyperparameters,\nso only a posterior sampler reads it: it has no mode for a fit to report. It applies no\ngroup-size scaling, and a group's `weight` is refused.",
+          "properties": {
+            "global": {
+              "$ref": "#/$defs/ScaleDistribution",
+              "description": "The global scale's law; its scale is the declared sparsity."
+            },
+            "groups": {
+              "items": {
+                "$ref": "#/$defs/CoefficientGroup"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "regularized_horseshoe",
+              "type": "string"
+            },
+            "local": {
+              "$ref": "#/$defs/ScaleDistribution",
+              "description": "Each group's local scale's law."
+            },
+            "slab": {
+              "$ref": "#/$defs/HorseshoeSlab"
+            },
+            "units": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "description": "The unit `u` each coefficient's prior is written in; omitted, one.",
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "groups",
+            "global",
+            "local",
+            "slab"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A Bayesian group LASSO over regression coefficients (issue #379; Park and Casella 2008,\nKyung et al. 2010): `beta_g | tau_g^2 ~ N(0, tau_g^2 / u^2)`, `tau_g^2 ~ Gamma((m_g + 1)/2,\n(w_g lambda)^2 / 2)`, whose marginal is the normalized group prior proportional to\n`exp(-w_g lambda ||u_g beta_g||)`; `w_g` is the group's `weight`, the root of its size\nunless declared. Read by a posterior sampler only, as the horseshoe is. It is not the\npenalized group LASSO (`mantra fit --optimizer group-lasso`), whose estimate is a mode of\nthe marginal density with the scales integrated out.",
+          "properties": {
+            "groups": {
+              "items": {
+                "$ref": "#/$defs/CoefficientGroup"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "bayesian_group_lasso",
+              "type": "string"
+            },
+            "rate": {
+              "$ref": "#/$defs/LassoRate"
+            },
+            "units": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "groups",
+            "rate"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -14420,6 +14655,14 @@
       "additionalProperties": false,
       "description": "One retained draw: its population chart coordinates (in `parameters`' order), the parts of the\npotential there, and, where retained, every subject's random effects `eta`.",
       "properties": {
+        "auxiliary": {
+          "description": "The hyperparameters of the prior's hierarchical factors at the draw, each on its log scale\n(issue #379); absent without one.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
         "chain": {
           "format": "uint",
           "minimum": 0,
@@ -14508,6 +14751,13 @@
       "additionalProperties": false,
       "description": "A posterior-sampling stage's result. A sample is never `converged`: its `qualification` says\nwhether it met the declared rule.",
       "properties": {
+        "auxiliary": {
+          "description": "The hyperparameters of the prior's hierarchical factors (issue #379: a regularized\nhorseshoe's `ln tau`, `ln lambda_g` and `ln c^2`, a Bayesian group LASSO's `ln tau_g^2` and\n`ln lambda^2`), sampled with the population and held to the same qualification rule;\nabsent without one.",
+          "items": {
+            "$ref": "#/$defs/PosteriorSummary"
+          },
+          "type": "array"
+        },
         "boundary_diagnostics": {
           "items": {
             "type": "string"
@@ -17237,6 +17487,183 @@
         }
       ]
     },
+    "ScaleDistribution": {
+      "description": "The law of a positive scale (the horseshoe's `tau` or `lambda_g`), declared, never defaulted.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`C+(0, scale)`: the horseshoe's own.",
+          "properties": {
+            "kind": {
+              "const": "half_cauchy",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A Student-t of `df` degrees of freedom and scale `scale`, folded at zero.",
+          "properties": {
+            "df": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "half_student_t",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "df",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`N(0, scale^2)` folded at zero.",
+          "properties": {
+            "kind": {
+              "const": "half_normal",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`Exponential(rate)`.",
+          "properties": {
+            "kind": {
+              "const": "exponential",
+              "type": "string"
+            },
+            "rate": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "rate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln x ~ N(mu, sigma^2)`.",
+          "properties": {
+            "kind": {
+              "const": "lognormal",
+              "type": "string"
+            },
+            "mu": {
+              "format": "double",
+              "type": "number"
+            },
+            "sigma": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "mu",
+            "sigma"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`Gamma(shape, rate)`.",
+          "properties": {
+            "kind": {
+              "const": "gamma",
+              "type": "string"
+            },
+            "rate": {
+              "format": "double",
+              "type": "number"
+            },
+            "shape": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "shape",
+            "rate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`InvGamma(shape, scale)`: `1 / x ~ Gamma(shape, rate = scale)`.",
+          "properties": {
+            "kind": {
+              "const": "inverse_gamma",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            },
+            "shape": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "shape",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The constant `value`: no hyperparameter is sampled.",
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ScaleSummary": {
       "additionalProperties": false,
       "properties": {
@@ -19772,6 +20199,11 @@
         {
           "const": "joint_merit",
           "description": "The joint-simultaneous step: its iterations step a merit over the fixed and random effects\ntogether, so no point between the initial and the final one is a value of the declared\nobjective.",
+          "type": "string"
+        },
+        {
+          "const": "penalized_proximal",
+          "description": "A penalized fit (issue #368): its iterations step the objective plus a penalty, so the\npath is the declared objective at the initial and at the final point.",
           "type": "string"
         }
       ]

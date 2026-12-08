@@ -1,0 +1,374 @@
+{
+  "$defs": {
+    "ClinicalRelevance": {
+      "additionalProperties": false,
+      "description": "A band of effect ratios inside which a covariate's effect does not matter.",
+      "properties": {
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lower",
+        "upper"
+      ],
+      "type": "object"
+    },
+    "CoefficientDecision": {
+      "additionalProperties": false,
+      "description": "A quantity over the draws.",
+      "properties": {
+        "interval_excludes_zero": {
+          "type": "boolean"
+        },
+        "label": {
+          "type": "string"
+        },
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "median": {
+          "format": "double",
+          "type": "number"
+        },
+        "probability_positive": {
+          "format": "double",
+          "type": "number"
+        },
+        "sd": {
+          "format": "double",
+          "type": "number"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "mean",
+        "sd",
+        "median",
+        "lower",
+        "upper",
+        "probability_positive",
+        "interval_excludes_zero"
+      ],
+      "type": "object"
+    },
+    "ContrastDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "band_probabilities": {
+          "description": "The share of draws whose ratio is below, inside and above the band.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "level": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ratio": {
+          "description": "`exp(shift)` on a log chart: its median and interval ends.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "relevance": {
+          "description": "`relevant`, `not_relevant` or `inconclusive` at the declared probability.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "shift": {
+          "$ref": "#/$defs/DrawSummary",
+          "description": "The effect on the parameter's chart."
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "at",
+        "shift"
+      ],
+      "type": "object"
+    },
+    "DecisionRequest": {
+      "additionalProperties": false,
+      "description": "The decision's request: the request's `decision` section.",
+      "properties": {
+        "clinical_relevance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ClinicalRelevance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contrast_quantiles": {
+          "description": "The quantiles of a numeric covariate's observed values its contrasts are taken at.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "level": {
+          "description": "The central interval's level; a group is selected where one of its coefficients'\nintervals excludes zero. Declared, never defaulted.",
+          "format": "double",
+          "type": "number"
+        },
+        "relevance_probability": {
+          "description": "The probability a contrast's ratio lies outside the band at or above which it is\n`relevant`, and inside it at or above which it is `not_relevant`; with a band only.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "level",
+        "contrast_quantiles"
+      ],
+      "type": "object"
+    },
+    "DecisionSource": {
+      "additionalProperties": false,
+      "description": "What the draws are of.",
+      "properties": {
+        "digest": {
+          "description": "The digest of the draws' artifact or of the report that retained them.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "objective": {
+          "description": "The objective the draws are draws of, by its own name.",
+          "type": "string"
+        },
+        "qualified": {
+          "description": "Whether the sample met its own qualification rule.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "objective",
+        "qualified"
+      ],
+      "type": "object"
+    },
+    "DrawSummary": {
+      "additionalProperties": false,
+      "description": "A quantity over the draws.",
+      "properties": {
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "median": {
+          "format": "double",
+          "type": "number"
+        },
+        "sd": {
+          "format": "double",
+          "type": "number"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "mean",
+        "sd",
+        "median",
+        "lower",
+        "upper"
+      ],
+      "type": "object"
+    },
+    "GroupDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "chart": {
+          "type": "string"
+        },
+        "coefficients": {
+          "items": {
+            "$ref": "#/$defs/CoefficientDecision"
+          },
+          "type": "array"
+        },
+        "contrasts": {
+          "items": {
+            "$ref": "#/$defs/ContrastDecision"
+          },
+          "type": "array"
+        },
+        "covariate": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        },
+        "individual_parameter": {
+          "type": "string"
+        },
+        "reference": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reference_level": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "selected": {
+          "description": "One of the group's coefficients' intervals excludes zero.",
+          "type": "boolean"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "group",
+        "individual_parameter",
+        "chart",
+        "covariate",
+        "coefficients",
+        "contrasts",
+        "selected"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.postre-decision/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "draws": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "groups": {
+      "items": {
+        "$ref": "#/$defs/GroupDecision"
+      },
+      "type": "array"
+    },
+    "maturity": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "qualified": {
+      "description": "Whether the decision may be read: the sample's own qualification.",
+      "type": "boolean"
+    },
+    "relevant_groups": {
+      "description": "Under a clinical relevance band: the groups with a relevant contrast.",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "request": {
+      "$ref": "#/$defs/DecisionRequest"
+    },
+    "rule": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.postre-decision/v1alpha1"
+    },
+    "selected_groups": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "source": {
+      "$ref": "#/$defs/DecisionSource"
+    },
+    "structure": {
+      "items": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "maturity",
+    "source",
+    "request",
+    "rule",
+    "draws",
+    "structure",
+    "groups",
+    "selected_groups",
+    "qualified",
+    "note"
+  ],
+  "title": "MANTRA PostRe selection decision from posterior draws (issue #379, research)",
+  "type": "object"
+}

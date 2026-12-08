@@ -62,6 +62,11 @@ pub enum CheckRule {
     /// #202): objectives under different priors, or one with and one without, are different
     /// functions and are neither ranked nor set side by side.
     PopulationPrior,
+    /// The penalty a fit was penalized under (issue #368): none, or the group LASSO's objective,
+    /// its `lambda` and the digest of its groups, weights and units. A penalized objective and a
+    /// marginal one, or two under different penalties, are different functions and are neither
+    /// ranked nor set side by side.
+    GroupLasso,
     /// The partition of the subjects into the independent units the objective is summed over
     /// (issue #316): each subject of a single-level or occasion-level fit, each group of a
     /// group-level fit, each root unit of a group chain. It holds where one candidate's partition
@@ -72,7 +77,7 @@ pub enum CheckRule {
 }
 
 impl CheckRule {
-    pub const ALL: [CheckRule; 9] = [
+    pub const ALL: [CheckRule; 10] = [
         Self::DataCut,
         Self::EffectiveObservations,
         Self::ObjectiveDeclaration,
@@ -81,6 +86,7 @@ impl CheckRule {
         Self::ParameterCharts,
         Self::UncertaintyDefinition,
         Self::PopulationPrior,
+        Self::GroupLasso,
         Self::FactorPartition,
     ];
 
@@ -94,6 +100,7 @@ impl CheckRule {
             Self::ParameterCharts => "parameter charts",
             Self::UncertaintyDefinition => "uncertainty definition",
             Self::PopulationPrior => "population prior",
+            Self::GroupLasso => "group lasso penalty",
             Self::FactorPartition => "factor partition",
         }
     }
@@ -1688,6 +1695,30 @@ pub fn check_values(
         fit.result.population_prior().map_or_else(
             || "none".to_string(),
             |record| format!("sha256:{}", record.digest),
+        ),
+    );
+    values.insert(
+        CheckRule::GroupLasso,
+        fit.result.group_lasso().map_or_else(
+            || "none".to_string(),
+            |record| {
+                let declared = serde_json::json!({
+                    "groups": record
+                        .groups
+                        .iter()
+                        .map(|group| serde_json::json!({
+                            "id": group.id, "parameters": group.parameters, "weight": group.weight
+                        }))
+                        .collect::<Vec<_>>(),
+                    "units": record.units,
+                });
+                format!(
+                    "{} lambda {} groups sha256:{}",
+                    record.objective,
+                    record.lambda,
+                    mantra_data::canonical_hash(&declared).unwrap_or_default()
+                )
+            },
         ),
     );
     let partition = factor_partition(fit, counts);

@@ -110,7 +110,26 @@ fn a_maximum_a_posteriori_null_is_refused_by_its_prior_digest() {
         conditional_hessian_audit: None,
         approximation: MarginalApproximation::LaplaceContinuous,
         population_prior,
+        penalized: None,
     };
+    // A penalized fit is no null either (issue #368).
+    let Err(error) = screen_covariates(
+        &package,
+        &NullFit {
+            penalized: Some("lasso(LaplaceContinuous)".into()),
+            ..null(None)
+        },
+        &population,
+        &RuntimePolicy::default(),
+        &request,
+    ) else {
+        panic!("a penalized null was screened");
+    };
+    assert!(
+        error.to_string().contains("lasso(LaplaceContinuous)")
+            && error.to_string().contains("penalized estimate"),
+        "{error}"
+    );
     let Err(error) = screen_covariates(
         &package,
         &null(Some("abc123".into())),

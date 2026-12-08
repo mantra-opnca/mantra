@@ -147,7 +147,8 @@ fn two_fits_are_compared_decided_tabled_exported_moved_imported_and_materialized
     assert_eq!(comparison["uncertainty"]["verdict"], "commensurate");
     assert_eq!(comparison["counts"]["compared"], 2);
     let checks = comparison["checks"].as_array().unwrap();
-    assert_eq!(checks.len(), 9);
+    // The nine checks of issue #290 and the group LASSO's (#368).
+    assert_eq!(checks.len(), 10);
     assert!(checks.iter().all(|c| c["holds"] == true), "{checks:?}");
     let differences = &comparison["subject_differences"];
     assert_eq!(differences["totals"]["subjects"], 8);

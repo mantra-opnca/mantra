@@ -158,6 +158,19 @@
     },
     {
       "candidates": {
+        "import-20261017-120000-0002": "none",
+        "import-20261017-120000-0004": "none"
+      },
+      "gates": [
+        "ranking",
+        "uncertainty"
+      ],
+      "holds": true,
+      "reference": "none",
+      "rule": "group_lasso"
+    },
+    {
+      "candidates": {
         "import-20261017-120000-0002": "subjects (8)",
         "import-20261017-120000-0004": "subjects (8)"
       },
@@ -170,7 +183,7 @@
       "rule": "factor_partition"
     }
   ],
-  "comparison_id": "cmp:818665bc1d944c0fc0f153d154215588163ee1a9223add1496c952114d397680",
+  "comparison_id": "cmp:bab705bc548315c2d71d3897a4a2bb3f18cc74c013252d38b0b509819d3f6192",
   "counts": {
     "candidates": 4,
     "compared": 3,

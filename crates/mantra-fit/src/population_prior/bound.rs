@@ -36,7 +36,7 @@ pub(crate) struct PopulationPriorTerm {
 pub(super) struct LocalTerm {
     pub(super) value: f64,
     pub(super) gradient: Vec<f64>,
-    hessian: Vec<Vec<f64>>,
+    pub(super) hessian: Vec<Vec<f64>>,
     metric: Vec<Vec<f64>>,
 }
 
@@ -51,7 +51,16 @@ pub(crate) struct BoundPopulationPrior {
 /// One factor's terms at its own coordinates `x`. `need` says what the caller reads; every factor
 /// but a network roughness computes all four at no real cost and ignores it.
 pub(super) fn local_term(factor: &ResolvedFactor, x: &[f64], need: Need) -> Result<LocalTerm> {
+    if let ResolvedFactor::Shrinkage { prior, .. } = factor {
+        return Err(MantraError::Unsupported(format!(
+            "population prior: a {} is a density of its coefficients and their sampled scales \
+             (issue #379); it has no term at the coefficients alone, and only a posterior sampler \
+             reads it",
+            prior.family().name()
+        )));
+    }
     Ok(match factor {
+        ResolvedFactor::Shrinkage { .. } => unreachable!("refused above"),
         ResolvedFactor::Scalar {
             variable, density, ..
         } => {
@@ -214,6 +223,17 @@ impl BoundPopulationPrior {
             .collect()
     }
 
+    /// One factor's `-log pi`.
+    pub(crate) fn factor_value(&self, factor: usize, x: &[f64]) -> Result<f64> {
+        self.check(x)?;
+        Ok(local_term(
+            &self.resolved.factors[factor],
+            &self.gather(factor, x),
+            Need::Value,
+        )?
+        .value)
+    }
+
     /// `-log pi`, summed over the factors left to right in document order.
     pub(crate) fn value(&self, x: &[f64]) -> Result<f64> {
         Ok(self
@@ -306,6 +326,49 @@ impl BoundPopulationPrior {
     pub(super) fn gather_factor(&self, factor: usize, x: &[f64]) -> Result<Vec<f64>> {
         self.check(x)?;
         Ok(self.gather(factor, x))
+    }
+
+    /// Each factor's range in the prior's auxiliary block (issue #379): empty for every
+    /// closed-form factor.
+    pub(crate) fn auxiliary_ranges(&self) -> Vec<std::ops::Range<usize>> {
+        let mut start = 0;
+        self.resolved
+            .factors
+            .iter()
+            .map(|factor| {
+                let range = start..start + factor.auxiliary_labels().len();
+                start = range.end;
+                range
+            })
+            .collect()
+    }
+
+    /// The auxiliary block's labels.
+    pub(crate) fn resolved_auxiliary_labels(&self) -> Vec<String> {
+        self.resolved.auxiliary_labels()
+    }
+
+    /// The shrinkage factors: each with its index, its coefficients' vector indices and its
+    /// range of the auxiliary block.
+    pub(crate) fn shrinkage_factors(
+        &self,
+    ) -> Vec<(
+        usize,
+        &super::shrinkage::ShrinkagePrior,
+        std::ops::Range<usize>,
+    )> {
+        let ranges = self.auxiliary_ranges();
+        self.resolved
+            .factors
+            .iter()
+            .enumerate()
+            .filter_map(|(f, factor)| match factor {
+                ResolvedFactor::Shrinkage { prior, .. } => {
+                    Some((f, prior.as_ref(), ranges[f].clone()))
+                }
+                _ => None,
+            })
+            .collect()
     }
 
     /// The vector indices any factor reads, ascending.

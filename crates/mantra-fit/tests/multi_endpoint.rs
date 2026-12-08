@@ -232,6 +232,10 @@ fn every_optimizer_estimates_both_endpoints_error_models() {
         if !optimizer.fits_marginal_objective() {
             continue;
         }
+        // A penalized fit needs coefficients to penalize (issue #368): `tests/group_lasso_catalog.rs`.
+        if optimizer.is_penalized() {
+            continue;
+        }
         assert_estimates_each_endpoints_own_sigma(optimizer);
     }
 }

@@ -5,6 +5,7 @@
 //! hyperparameters, a measure and its charts. What a factor *targets* (ids, domains, covariance
 //! units, overlaps) is checked against the compiled plan by [`super::resolve`].
 
+use super::shrinkage::{CoefficientGroup, HorseshoeSlab, LassoRate, ScaleDistribution};
 use mantra_types::{math, MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -134,6 +135,39 @@ pub enum PopulationPriorFactor {
         tau: f64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         weight_sd: Option<f64>,
+    },
+    /// A grouped regularized horseshoe over regression coefficients (issue #379,
+    /// `docs/population-priors.md` section 16; Piironen and Vehtari 2017): `beta_k ~ N(0, (tau
+    /// lambda~_g / u_k)^2)` with a global scale `tau`, one local scale `lambda_g` per group and
+    /// the declared slab. The scales' laws are declared: `half_cauchy` for both is the horseshoe
+    /// proper, `half_student_t`, `half_normal` and `exponential` are lighter-tailed, and `fixed`
+    /// local scales under a sampled global one are a Gaussian (hierarchical ridge) prior. Its coordinates are real-domain fixed effects on the identity chart
+    /// (the natural and chart measures coincide) and it carries its own sampled hyperparameters,
+    /// so only a posterior sampler reads it: it has no mode for a fit to report. It applies no
+    /// group-size scaling, and a group's `weight` is refused.
+    RegularizedHorseshoe {
+        groups: Vec<CoefficientGroup>,
+        /// The unit `u` each coefficient's prior is written in; omitted, one.
+        #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+        units: std::collections::BTreeMap<String, f64>,
+        /// The global scale's law; its scale is the declared sparsity.
+        global: ScaleDistribution,
+        /// Each group's local scale's law.
+        local: ScaleDistribution,
+        slab: HorseshoeSlab,
+    },
+    /// A Bayesian group LASSO over regression coefficients (issue #379; Park and Casella 2008,
+    /// Kyung et al. 2010): `beta_g | tau_g^2 ~ N(0, tau_g^2 / u^2)`, `tau_g^2 ~ Gamma((m_g + 1)/2,
+    /// (w_g lambda)^2 / 2)`, whose marginal is the normalized group prior proportional to
+    /// `exp(-w_g lambda ||u_g beta_g||)`; `w_g` is the group's `weight`, the root of its size
+    /// unless declared. Read by a posterior sampler only, as the horseshoe is. It is not the
+    /// penalized group LASSO (`mantra fit --optimizer group-lasso`), whose estimate is a mode of
+    /// the marginal density with the scales integrated out.
+    BayesianGroupLasso {
+        groups: Vec<CoefficientGroup>,
+        #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+        units: std::collections::BTreeMap<String, f64>,
+        rate: LassoRate,
     },
 }
 
@@ -440,12 +474,37 @@ impl PopulationPriorDocument {
                 // roughness conditional on it.
                 PopulationPriorFactor::InverseWishart { .. }
                 | PopulationPriorFactor::NetworkRoughness { .. } => factors.push(factor.clone()),
+                PopulationPriorFactor::RegularizedHorseshoe { groups, .. }
+                | PopulationPriorFactor::BayesianGroupLasso { groups, .. } => {
+                    if let Some(name) = groups
+                        .iter()
+                        .flat_map(|group| &group.parameters)
+                        .find(|name| is_held(name))
+                    {
+                        return Err(invalid(format!(
+                            "factor {index}: `{name}` is held, and a {} given one of its \
+                             coefficients is not a factor of this vocabulary (the group's scale \
+                             is shared with the others)",
+                            factor.kind_label()
+                        )));
+                    }
+                    factors.push(factor.clone());
+                }
             }
         }
         Ok(Self {
             factors,
             ..self.clone()
         })
+    }
+
+    /// The first factor that carries sampled hyperparameters of its own, by index and kind.
+    pub fn hierarchical_factor(&self) -> Option<(usize, &'static str)> {
+        self.factors
+            .iter()
+            .enumerate()
+            .find(|(_, factor)| factor.is_hierarchical())
+            .map(|(index, factor)| (index, factor.kind_label()))
     }
 
     /// The canonical (JCS) SHA-256 of the document, hex.
@@ -502,7 +561,22 @@ impl PopulationPriorFactor {
             Self::NetworkRoughness {
                 network, output, ..
             } => vec![format!("{network}.{output}")],
+            Self::RegularizedHorseshoe { groups, .. } | Self::BayesianGroupLasso { groups, .. } => {
+                groups
+                    .iter()
+                    .flat_map(|group| group.parameters.iter().cloned())
+                    .collect()
+            }
         }
+    }
+
+    /// Whether the factor carries sampled hyperparameters of its own (issue #379): a density of
+    /// its coefficients and their scales together, which only a posterior sampler reads.
+    pub fn is_hierarchical(&self) -> bool {
+        matches!(
+            self,
+            Self::RegularizedHorseshoe { .. } | Self::BayesianGroupLasso { .. }
+        )
     }
 
     pub fn kind_label(&self) -> &'static str {
@@ -512,6 +586,8 @@ impl PopulationPriorFactor {
             Self::InverseWishart { .. } => "inverse_wishart",
             Self::Flat { .. } => "flat",
             Self::NetworkRoughness { .. } => "network_roughness",
+            Self::RegularizedHorseshoe { .. } => "regularized_horseshoe",
+            Self::BayesianGroupLasso { .. } => "bayesian_group_lasso",
         }
     }
 
@@ -685,8 +761,79 @@ impl PopulationPriorFactor {
                 }
                 Ok(())
             }
+            Self::RegularizedHorseshoe {
+                groups,
+                units,
+                global,
+                local,
+                slab,
+            } => {
+                global.validate("the global scale")?;
+                local.validate("the local scale")?;
+                slab.validate()?;
+                check_groups(groups, units)?;
+                if let Some(group) = groups.iter().find(|group| group.weight.is_some()) {
+                    return Err(invalid(format!(
+                        "group `{}` declares a weight: a regularized horseshoe gives each group \
+                         its own local scale and applies no group-size scaling",
+                        group.id
+                    )));
+                }
+                Ok(())
+            }
+            Self::BayesianGroupLasso {
+                groups,
+                units,
+                rate,
+            } => {
+                rate.validate()?;
+                check_groups(groups, units)?;
+                for group in groups {
+                    if let Some(weight) = group.weight {
+                        positive_finite(&format!("group `{}`'s weight", group.id), weight)?;
+                    }
+                }
+                Ok(())
+            }
         }
     }
+}
+
+/// A shrinkage factor's groups and units, checked without a model: every group named once and
+/// non-empty, no coefficient in two groups, every unit positive and of a grouped coefficient.
+fn check_groups(
+    groups: &[CoefficientGroup],
+    units: &std::collections::BTreeMap<String, f64>,
+) -> Result<()> {
+    if groups.is_empty() {
+        return Err(invalid(
+            "a shrinkage factor names at least one group".into(),
+        ));
+    }
+    let mut ids = std::collections::BTreeSet::new();
+    let mut members = std::collections::BTreeSet::new();
+    for group in groups {
+        if !ids.insert(&group.id) {
+            return Err(invalid(format!("group `{}` is declared twice", group.id)));
+        }
+        if group.parameters.is_empty() {
+            return Err(invalid(format!("group `{}` names no parameter", group.id)));
+        }
+        for parameter in &group.parameters {
+            if !members.insert(parameter) {
+                return Err(invalid(format!("`{parameter}` is in two groups")));
+            }
+        }
+    }
+    for (parameter, unit) in units {
+        if !members.contains(parameter) {
+            return Err(invalid(format!(
+                "a unit is declared for `{parameter}`, which no group names"
+            )));
+        }
+        positive_finite(&format!("`{parameter}`'s unit"), *unit)?;
+    }
+    Ok(())
 }
 
 impl ScalarFamily {

@@ -970,6 +970,11 @@
           "const": "joint_merit",
           "description": "The joint-simultaneous step: its iterations step a merit over the fixed and random effects\ntogether, so no point between the initial and the final one is a value of the declared\nobjective.",
           "type": "string"
+        },
+        {
+          "const": "penalized_proximal",
+          "description": "A penalized fit (issue #368): its iterations step the objective plus a penalty, so the\npath is the declared objective at the initial and at the final point.",
+          "type": "string"
         }
       ]
     },

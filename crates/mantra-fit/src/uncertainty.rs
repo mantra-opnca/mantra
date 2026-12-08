@@ -1401,6 +1401,7 @@ pub fn estimate_parameter_uncertainty(
     request: &ParameterUncertaintyRequest,
 ) -> Result<ParameterUncertaintyReport> {
     request.validate()?;
+    crate::group_lasso::refuse_penalized(fit, "estimate_parameter_uncertainty")?;
     crate::population_prior::posterior::refuse_frequentist_calibration(
         fit.population_prior.is_some(),
         request.draws.is_some(),
@@ -1897,6 +1898,7 @@ mod tests {
             saddle_audit: None,
             global_search: None,
             population_prior: None,
+            group_lasso: None,
             objective_decomposition: None,
         };
         (fit, population, policy)
@@ -2003,6 +2005,7 @@ mod tests {
             saddle_audit: None,
             global_search: None,
             population_prior: None,
+            group_lasso: None,
             objective_decomposition: None,
         };
         let request = ParameterUncertaintyRequest {

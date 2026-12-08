@@ -86,6 +86,10 @@ fn every_fit_family_lowers_each_subjects_stream_once() {
         if !optimizer.fits_marginal_objective() {
             continue;
         }
+        // A penalized fit needs coefficients to penalize (issue #368): `tests/group_lasso_catalog.rs`.
+        if optimizer.is_penalized() {
+            continue;
+        }
         let short = mantra_fit::global_search::probe_config(optimizer, &basic_plan, &short);
         let laplace = lowered(|| {
             fit_with_optimizer(optimizer, &basic_plan, &basic, &policy, &short).unwrap();

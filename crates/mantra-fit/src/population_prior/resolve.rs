@@ -121,6 +121,14 @@ pub(crate) enum ResolvedFactor {
         addresses: Vec<PriorAddress>,
         roughness: Box<super::roughness::ResolvedRoughness>,
     },
+    /// A grouped shrinkage prior (issue #379): the coefficients' addresses in the prior's own
+    /// order, and the hyperparameters' labels. Its hyperparameters are no coordinate of the plan:
+    /// a sampler carries them beside the population coordinates.
+    Shrinkage {
+        addresses: Vec<PriorAddress>,
+        prior: Box<super::shrinkage::ShrinkagePrior>,
+        auxiliary_labels: Vec<String>,
+    },
 }
 
 /// What a `flat` factor covers.
@@ -140,7 +148,18 @@ impl ResolvedFactor {
             Self::Gaussian { addresses, .. }
             | Self::InverseWishart { addresses, .. }
             | Self::Flat { addresses, .. }
-            | Self::NetworkRoughness { addresses, .. } => addresses.clone(),
+            | Self::NetworkRoughness { addresses, .. }
+            | Self::Shrinkage { addresses, .. } => addresses.clone(),
+        }
+    }
+
+    /// The factor's own sampled hyperparameters' labels; empty for every closed-form factor.
+    pub(crate) fn auxiliary_labels(&self) -> &[String] {
+        match self {
+            Self::Shrinkage {
+                auxiliary_labels, ..
+            } => auxiliary_labels,
+            _ => &[],
         }
     }
 }
@@ -865,8 +884,99 @@ impl ResolvedPopulationPrior {
                 tau,
                 weight_sd,
             } => network_roughness(plan, network, output, lines, *tau, *weight_sd),
+            PopulationPriorFactor::RegularizedHorseshoe {
+                groups,
+                units,
+                global,
+                local,
+                slab,
+            } => shrinkage(
+                plan,
+                groups,
+                units,
+                super::shrinkage::ShrinkageFamily::RegularizedHorseshoe {
+                    global: *global,
+                    local: *local,
+                    slab: *slab,
+                },
+            ),
+            PopulationPriorFactor::BayesianGroupLasso {
+                groups,
+                units,
+                rate,
+            } => shrinkage(
+                plan,
+                groups,
+                units,
+                super::shrinkage::ShrinkageFamily::BayesianGroupLasso { rate: *rate },
+            ),
         }
     }
+
+    /// Every factor's sampled hyperparameters' labels, in document order: the auxiliary block a
+    /// posterior sampler carries (issue #379). Empty for a prior of closed-form factors.
+    pub(crate) fn auxiliary_labels(&self) -> Vec<String> {
+        self.factors
+            .iter()
+            .flat_map(|factor| factor.auxiliary_labels().iter().cloned())
+            .collect()
+    }
+}
+
+/// A shrinkage factor against `plan`: every coefficient a free real-domain fixed effect, whose
+/// chart coordinate is its value.
+fn shrinkage(
+    plan: &ExecutableModelPlan,
+    groups: &[super::shrinkage::CoefficientGroup],
+    units: &BTreeMap<String, f64>,
+    family: super::shrinkage::ShrinkageFamily,
+) -> Result<(ResolvedFactor, String, Vec<String>)> {
+    let mut addresses = Vec::new();
+    let mut labels = Vec::new();
+    let mut group_of = Vec::new();
+    let mut coefficient_units = Vec::new();
+    for (g, group) in groups.iter().enumerate() {
+        for parameter in &group.parameters {
+            let slot = parameter_slot(plan, parameter)?;
+            if slot.address.block != BlockKey::Fixed || slot.chart != ParameterDomain::Real {
+                return Err(refused(format!(
+                    "`{parameter}` is not a real-domain fixed effect: a {} is a prior on \
+                     regression coefficients, whose chart coordinate is their value",
+                    family.name()
+                )));
+            }
+            addresses.push(slot.address);
+            labels.push(slot.label);
+            group_of.push(g);
+            coefficient_units.push(units.get(parameter).copied().unwrap_or(1.0));
+        }
+    }
+    let weights = match family {
+        super::shrinkage::ShrinkageFamily::RegularizedHorseshoe { .. } => None,
+        super::shrinkage::ShrinkageFamily::BayesianGroupLasso { .. } => Some(
+            groups
+                .iter()
+                .map(|group| {
+                    group
+                        .weight
+                        .unwrap_or((group.parameters.len() as f64).sqrt())
+                })
+                .collect(),
+        ),
+    };
+    let prior =
+        super::shrinkage::ShrinkagePrior::new(family, group_of, coefficient_units, weights)?;
+    let ids: Vec<String> = groups.iter().map(|group| group.id.clone()).collect();
+    let auxiliary_labels = prior.auxiliary_labels(&ids);
+    Ok((
+        ResolvedFactor::Shrinkage {
+            addresses,
+            prior: Box::new(prior),
+            auxiliary_labels,
+        },
+        format!("{}({})", family.name(), ids.join(", ")),
+        labels,
+    ))
 }
 
 /// A roughness factor against `plan`: the network, output and inputs named, every slot read from

@@ -36,6 +36,7 @@
 
 use mantra_engine::chain_diagnostics::{ess_bulk, ess_tail, rank_normalized_r_hat};
 use mantra_engine::KeyedRng;
+use mantra_fit::population_prior::{ShrinkageFamily, ShrinkagePrior};
 use mantra_fit::posterior_sampling::nuts::{run_chains, ChainSchedule, NutsSettings, Potential};
 use mantra_model::cholesky;
 use mantra_types::{math, MantraError, Result};
@@ -55,6 +56,10 @@ pub const DRAW_MAP_GAUSSIAN: &str = "draw_map(gaussian_group)";
 pub const DRAW_MAP_ARD: &str = "draw_map(ard_group)";
 pub const DRAW_MAP_CV_GAUSSIAN: &str = "draw_map(cv_gaussian_group)";
 pub const DRAW_POSTERIOR_HORSESHOE: &str = "draw_posterior(grouped_regularized_horseshoe)";
+/// A sampled reference under a declared shrinkage family (issue #379): `draw_posterior(<family>)`.
+pub fn draw_posterior_name(family: &ShrinkageFamily) -> String {
+    format!("draw_posterior({})", family.name())
+}
 
 const RUN: &str = "postre-projpred";
 /// A group's precision at or above this, in its standardized units, is pruned.
@@ -103,6 +108,14 @@ pub struct ProjpredRequest {
     /// subjects of a fold do not inform has no mode and the fold's reference is a named failure.
     #[serde(default = "default_omega_scale")]
     pub omega_scale: Option<f64>,
+    /// Keep the reference's draws in its record (issue #379): the arguments the projection
+    /// reads, and a declared shrinkage reference's hyperparameters at each.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub retain_reference_draws: bool,
+    /// Fit the reference and stop (issue #379): no projection, path or fold is run, and the
+    /// report says so. For a study that reads the reference's posterior alone.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reference_only: bool,
 }
 
 /// The yardstick of a size's held-out score.
@@ -136,6 +149,22 @@ pub enum DrawReference {
     Horseshoe {
         global_scale: f64,
         slab_scale: f64,
+        #[serde(default = "default_chains")]
+        chains: usize,
+        #[serde(default = "default_warmup")]
+        warmup: usize,
+        #[serde(default = "default_warmup")]
+        samples_per_chain: usize,
+        #[serde(default = "horseshoe_nuts")]
+        nuts: NutsSettings,
+    },
+    /// A declared grouped shrinkage prior by NUTS (issue #379): the regularized horseshoe with
+    /// declared scale laws and slab, or the Bayesian group LASSO, the same density a direct fit's
+    /// population-prior factor reads (`mantra_fit::population_prior::ShrinkagePrior`), over the
+    /// full structure's groups in the request's coefficient units. Its hyperparameters are
+    /// sampled, summarized and held to the qualification rule with the coefficients.
+    Shrinkage {
+        prior: ShrinkageFamily,
         #[serde(default = "default_chains")]
         chains: usize,
         #[serde(default = "default_warmup")]
@@ -240,6 +269,13 @@ impl ProjpredRequest {
             {
                 refuse("a horseshoe reference has positive scales, a chain and a draw per chain")
             }
+            DrawReference::Shrinkage {
+                chains,
+                samples_per_chain,
+                ..
+            } if *chains == 0 || *samples_per_chain == 0 => {
+                refuse("a sampled reference has a chain and a draw per chain")
+            }
             _ => Ok(()),
         }
     }
@@ -278,6 +314,34 @@ pub struct ScaleScore {
     pub failures: Vec<String>,
 }
 
+/// A reference's retained draws: the draws its projections read, in order.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RetainedDraws {
+    /// The coordinates of each draw: the coefficients, then every sampled nuisance coordinate.
+    pub labels: Vec<String>,
+    pub draws: Vec<Vec<f64>>,
+    /// A declared shrinkage reference's hyperparameters, each on its log scale, and their
+    /// values at each draw.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hyperparameters: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub auxiliary: Vec<Vec<f64>>,
+}
+
+/// One group's shrinkage under a sampled reference.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupShrinkage {
+    pub group: String,
+    /// The posterior mean and 5%/95% quantiles of the group's prior scale `s_g`.
+    pub scale_mean: f64,
+    pub scale_q05: f64,
+    pub scale_q95: f64,
+    /// The posterior mean of `1 / (1 + s_g^2)`.
+    pub kappa_mean: f64,
+}
+
 /// What a reference fit reports.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -305,6 +369,21 @@ pub struct DrawReferenceRecord {
     pub scale_grid: Vec<ScaleScore>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<CoefficientDiagnostics>,
+    /// A declared shrinkage reference's sampled hyperparameters, each on its log scale (issue
+    /// #379), with the same diagnostics as the coefficients.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hyperparameters: Vec<CoefficientDiagnostics>,
+    /// Per group, the posterior mean of the shrinkage factor `kappa_g = 1 / (1 + s_g^2)` of its
+    /// standardized coefficients' prior scale `s_g`: near one where the group is shrunk to zero,
+    /// near zero where it is left alone. A summary of the prior's scales, not a selection.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shrinkage: Vec<GroupShrinkage>,
+    /// The reference's draws, where the request retains them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retained: Option<RetainedDraws>,
+    /// What the reference did with every coordinate that is not a candidate coefficient.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nuisance: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub divergences: Option<usize>,
     pub qualified: bool,
@@ -659,6 +738,10 @@ fn record_of(ctx: &Context<'_>, name: &str, kind: &str, point: &[f64]) -> DrawRe
         ard_rounds: None,
         scale_grid: Vec::new(),
         diagnostics: Vec::new(),
+        hyperparameters: Vec::new(),
+        shrinkage: Vec::new(),
+        retained: None,
+        nuisance: None,
         divergences: None,
         qualified: true,
         unqualified_because: Vec::new(),
@@ -1017,6 +1100,314 @@ fn horseshoe(
     })
 }
 
+/// A declared shrinkage prior's potential over `[z (p); theta and Omega (r); a (m)]` (issue
+/// #379): the coefficients standardized, `beta_k = z_k s_g(a) / u_k`, the bank's objective at the
+/// argument, the prior's centred density with the change of variable's `-sum ln(s_g / u_k)`, and
+/// an optional Gaussian prior on the coordinates after the coefficients.
+pub struct ShrinkagePotential<'a, 'b> {
+    objective: &'a IndividualObjective<'b>,
+    prior: ShrinkagePrior,
+    nuisance: Option<(Vec<f64>, Vec<f64>)>,
+}
+
+impl<'a, 'b> ShrinkagePotential<'a, 'b> {
+    /// `family` over `objective`'s coefficients, each one's group in the order its columns first
+    /// appear and its prior in units `units`.
+    pub fn new(
+        objective: &'a IndividualObjective<'b>,
+        units: Vec<f64>,
+        family: ShrinkageFamily,
+    ) -> Result<Self> {
+        let mut order: Vec<usize> = Vec::new();
+        let group_of: Vec<usize> = objective
+            .columns
+            .iter()
+            .map(|c| match order.iter().position(|g| *g == c.group) {
+                Some(k) => k,
+                None => {
+                    order.push(c.group);
+                    order.len() - 1
+                }
+            })
+            .collect();
+        Ok(Self {
+            objective,
+            prior: ShrinkagePrior::new(family, group_of, units, None)?,
+            nuisance: None,
+        })
+    }
+
+    /// The same potential with a Gaussian prior of `precision` about `centre` on each coordinate
+    /// after the coefficients.
+    pub fn with_nuisance_prior(mut self, precision: Vec<f64>, centre: Vec<f64>) -> Self {
+        assert_eq!(precision.len(), self.nuisance());
+        assert_eq!(centre.len(), self.nuisance());
+        self.nuisance = Some((precision, centre));
+        self
+    }
+
+    pub fn prior(&self) -> &ShrinkagePrior {
+        &self.prior
+    }
+
+    fn nuisance(&self) -> usize {
+        self.objective.dimension() - self.prior.coefficients()
+    }
+
+    /// The hyperparameters of a state.
+    pub fn auxiliary<'q>(&self, q: &'q [f64]) -> &'q [f64] {
+        &q[self.objective.dimension()..]
+    }
+
+    /// The objective's argument at `q`.
+    pub fn argument(&self, q: &[f64]) -> Result<Vec<f64>> {
+        let p = self.prior.coefficients();
+        let sd = self.prior.standard_deviations(self.auxiliary(q))?;
+        let mut x: Vec<f64> = (0..p).map(|k| q[k] * sd[k]).collect();
+        x.extend_from_slice(&q[p..self.objective.dimension()]);
+        Ok(x)
+    }
+
+    /// The state whose argument is `x` at hyperparameters `a`.
+    pub fn state(&self, x: &[f64], a: &[f64]) -> Result<Vec<f64>> {
+        let p = self.prior.coefficients();
+        let sd = self.prior.standard_deviations(a)?;
+        let mut q: Vec<f64> = (0..p).map(|k| x[k] / sd[k]).collect();
+        q.extend_from_slice(&x[p..]);
+        q.extend_from_slice(a);
+        Ok(q)
+    }
+}
+
+impl Potential for ShrinkagePotential<'_, '_> {
+    fn dimension(&self) -> usize {
+        self.objective.dimension() + self.prior.auxiliary_dimension()
+    }
+
+    fn potential_with_gradient(&self, q: &[f64]) -> Result<(f64, Vec<f64>)> {
+        let (p, r) = (self.prior.coefficients(), self.nuisance());
+        let a = self.auxiliary(q);
+        let x = self.argument(q)?;
+        // Outside the draws' coverage the bank has no density: a rejection.
+        let Ok((value, dx)) = self.objective.evaluate_gradient(&x) else {
+            return Ok((f64::INFINITY, vec![0.0; q.len()]));
+        };
+        let scales = self.prior.scales(a)?;
+        let (hyper, hyper_gradient) = self.prior.hyper(a)?;
+        let mut gradient = vec![0.0; q.len()];
+        gradient[p + r..].copy_from_slice(&hyper_gradient);
+        let mut potential = value + hyper;
+        for k in 0..p {
+            let g = self.prior.group_of()[k];
+            potential += 0.5 * q[k] * q[k];
+            gradient[k] = dx[k] * scales.scale[g] / self.prior.units()[k] + q[k];
+            // d beta_k / d a_j = beta_k d ln s_g / d a_j.
+            let through = dx[k] * x[k];
+            for &(j, derivative) in &scales.log_derivatives[g] {
+                gradient[p + r + j] += through * derivative;
+            }
+        }
+        gradient[p..p + r].copy_from_slice(&dx[p..p + r]);
+        if let Some((precision, centre)) = &self.nuisance {
+            for i in 0..r {
+                let d = q[p + i] - centre[i];
+                potential += 0.5 * precision[i] * d * d;
+                gradient[p + i] += precision[i] * d;
+            }
+        }
+        Ok((potential, gradient))
+    }
+}
+
+/// A quantile by the repository's default rule; not a number where there is no value.
+fn quantile_of(values: &[f64], p: f64) -> f64 {
+    mantra_types::quantile::quantile(values, p, mantra_types::quantile::QuantileType::Type7)
+        .0
+        .unwrap_or(f64::NAN)
+}
+
+/// Mean, sample standard deviation and chain diagnostics of one quantity, by chain.
+fn diagnostics_of(label: &str, chains: &[Vec<f64>]) -> CoefficientDiagnostics {
+    let all: Vec<f64> = chains.iter().flatten().copied().collect();
+    let n = all.len().max(1) as f64;
+    let mean = all.iter().sum::<f64>() / n;
+    let sd = (all.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0).max(1.0)).sqrt();
+    CoefficientDiagnostics {
+        label: label.into(),
+        mean,
+        sd,
+        r_hat: rank_normalized_r_hat(chains),
+        ess_bulk: ess_bulk(chains),
+        ess_tail: ess_tail(chains),
+    }
+}
+
+/// A sampled reference under a declared shrinkage family.
+#[allow(clippy::too_many_arguments)]
+fn shrinkage(
+    ctx: &Context<'_>,
+    objective: &IndividualObjective<'_>,
+    family: ShrinkageFamily,
+    chains: usize,
+    warmup: usize,
+    samples_per_chain: usize,
+    nuts: &NutsSettings,
+    start: &[f64],
+    stream: &str,
+    threads: Option<usize>,
+) -> std::result::Result<Fitted, String> {
+    let p = ctx.columns.len();
+    let potential = ShrinkagePotential::new(objective, ctx.units.clone(), family)
+        .map_err(|e| e.to_string())?
+        .with_nuisance_prior(ctx.nuisance_precision.clone(), ctx.centre[p..].to_vec());
+    let schedule = ChainSchedule {
+        seed: ctx.request.seed,
+        run: format!("{RUN}-{}-{stream}", family.name()),
+        warmup,
+        draws: samples_per_chain,
+    };
+    let reference = potential.prior().reference_auxiliary();
+    let starts = (0..chains)
+        .map(|chain| {
+            let mut rng = KeyedRng::new(ctx.request.seed, Some(RUN), chain, stream, "start");
+            // About `start`, a point the draws cover, at scales jittered about their reference.
+            let a: Vec<f64> = reference
+                .iter()
+                .map(|value| value + 0.1 * rng.sample_standard_normal())
+                .collect();
+            potential.state(start, &a)
+        })
+        .collect::<Result<Vec<Vec<f64>>>>()
+        .map_err(|e| e.to_string())?;
+    let runs =
+        run_chains(&potential, nuts, &schedule, &starts, threads).map_err(|e| e.to_string())?;
+    let dimension = objective.dimension();
+    let auxiliary = potential.prior().auxiliary_dimension();
+    let groups = ctx.groups.len();
+    let mut sampled: Vec<Vec<f64>> = Vec::new();
+    let mut per_coefficient: Vec<Vec<Vec<f64>>> = vec![Vec::new(); p];
+    let mut per_hyper: Vec<Vec<Vec<f64>>> = vec![Vec::new(); auxiliary];
+    let mut group_scales: Vec<Vec<f64>> = vec![Vec::new(); groups];
+    let mut divergences = 0;
+    for run in &runs {
+        divergences += run.sampling.divergences;
+        let arguments = run
+            .draws
+            .iter()
+            .map(|t| potential.argument(&t.q))
+            .collect::<Result<Vec<Vec<f64>>>>()
+            .map_err(|e| e.to_string())?;
+        for (k, chain) in per_coefficient.iter_mut().enumerate() {
+            chain.push(arguments.iter().map(|x| x[k]).collect());
+        }
+        for (j, chain) in per_hyper.iter_mut().enumerate() {
+            chain.push(run.draws.iter().map(|t| t.q[dimension + j]).collect());
+        }
+        for t in &run.draws {
+            let scales = potential
+                .prior()
+                .scales(potential.auxiliary(&t.q))
+                .map_err(|e| e.to_string())?;
+            for (g, scale) in scales.scale.iter().enumerate() {
+                group_scales[g].push(*scale);
+            }
+        }
+        sampled.extend(arguments.into_iter().zip(&run.draws).map(|(mut x, t)| {
+            x.extend_from_slice(&t.q[dimension..]);
+            x
+        }));
+    }
+    let n = sampled.len().max(1) as f64;
+    let point: Vec<f64> = (0..dimension)
+        .map(|k| sampled.iter().map(|x| x[k]).sum::<f64>() / n)
+        .collect();
+    let mut record = record_of(ctx, &draw_posterior_name(&family), "posterior_mean", &point);
+    record.diagnostics = (0..p)
+        .map(|k| diagnostics_of(&record.labels[k], &per_coefficient[k]))
+        .collect();
+    let ids: Vec<String> = ctx
+        .groups
+        .iter()
+        .map(|&g| ctx.prepared.dictionary.groups[g].id.clone())
+        .collect();
+    record.hyperparameters = potential
+        .prior()
+        .auxiliary_labels(&ids)
+        .iter()
+        .zip(&per_hyper)
+        .map(|(label, chains)| diagnostics_of(label, chains))
+        .collect();
+    record.shrinkage = ids
+        .iter()
+        .zip(&group_scales)
+        .map(|(id, scales)| {
+            let count = scales.len().max(1) as f64;
+            GroupShrinkage {
+                group: id.clone(),
+                scale_mean: scales.iter().sum::<f64>() / count,
+                scale_q05: quantile_of(scales, 0.05),
+                scale_q95: quantile_of(scales, 0.95),
+                kappa_mean: scales.iter().map(|s| 1.0 / (1.0 + s * s)).sum::<f64>() / count,
+            }
+        })
+        .collect();
+    record.nuisance = Some(match ctx.request.omega_scale {
+        Some(scale) => format!(
+            "every other population location and Omega's log-Cholesky coordinates are sampled \
+             with the coefficients; Omega's under a Gaussian prior of standard deviation {scale} \
+             about the base fit's, the locations under none; residual parameters are held at \
+             the base fit's (the bank's draws carry their observation terms)"
+        ),
+        None => "every other population location and Omega's log-Cholesky coordinates are \
+                 sampled with the coefficients under no prior; residual parameters are held at \
+                 the base fit's (the bank's draws carry their observation terms)"
+            .into(),
+    });
+    record.divergences = Some(divergences);
+    if divergences > 0 {
+        record.unqualified_because.push(format!(
+            "{divergences} divergent transition(s) after warm-up"
+        ));
+    }
+    for d in record.diagnostics.iter().chain(&record.hyperparameters) {
+        if d.r_hat.is_none_or(|r| r > 1.01) {
+            record
+                .unqualified_because
+                .push(format!("{}: R-hat {:?} above 1.01", d.label, d.r_hat));
+        }
+        let short = |e: Option<f64>| e.is_none_or(|e| e < 100.0);
+        if short(d.ess_bulk) || short(d.ess_tail) {
+            record
+                .unqualified_because
+                .push(format!("{}: bulk or tail ESS below 100", d.label));
+        }
+    }
+    record.objective_value = objective.evaluate_gradient(&point).ok().map(|(v, _)| v);
+    let kept = thin(&sampled, ctx.request.draws);
+    let draws: Vec<Vec<f64>> = kept.iter().map(|x| x[..dimension].to_vec()).collect();
+    if ctx.request.retain_reference_draws {
+        let mut labels = record.labels.clone();
+        labels.extend(objective.nuisance_labels());
+        record.retained = Some(RetainedDraws {
+            labels,
+            draws: draws.clone(),
+            hyperparameters: record
+                .hyperparameters
+                .iter()
+                .map(|d| d.label.clone())
+                .collect(),
+            auxiliary: kept.iter().map(|x| x[dimension..].to_vec()).collect(),
+        });
+    }
+    record.draws = draws.len();
+    record.qualified = record.unqualified_because.is_empty();
+    Ok(Fitted {
+        point,
+        draws,
+        record,
+    })
+}
+
 /// `count` of `draws`, evenly spaced (all of them where there are no more).
 fn thin(draws: &[Vec<f64>], count: usize) -> Vec<Vec<f64>> {
     let total = draws.len();
@@ -1072,6 +1463,24 @@ fn fit_arm(
             objective,
             *global_scale,
             *slab_scale,
+            *chains,
+            *warmup,
+            *samples_per_chain,
+            nuts,
+            start,
+            stream,
+            threads,
+        ),
+        DrawReference::Shrinkage {
+            prior,
+            chains,
+            warmup,
+            samples_per_chain,
+            nuts,
+        } => shrinkage(
+            ctx,
+            objective,
+            *prior,
             *chains,
             *warmup,
             *samples_per_chain,
@@ -1700,9 +2109,32 @@ pub fn projpred(
         }
     };
     fitted.record.scale_grid = scale_scores;
+    if request.retain_reference_draws && fitted.record.retained.is_none() {
+        let mut labels = fitted.record.labels.clone();
+        labels.extend(everyone.nuisance_labels());
+        fitted.record.retained = Some(RetainedDraws {
+            labels,
+            draws: fitted.draws.clone(),
+            hyperparameters: Vec::new(),
+            auxiliary: Vec::new(),
+        });
+    }
     if fitted.draws.is_empty() {
         failures.push("the reference has no draw to project".into());
         return Ok(empty(fitted.record, failures));
+    }
+    if request.reference_only {
+        // The subjects to redraw are the full run's: a reference sampled on a bank whose draws
+        // do not cover it is redrawn at its posterior mean before it is reported.
+        let mut tails = prepared.take_stalled();
+        tails.extend(everyone.pareto_check(&fitted.point).over);
+        let mut report = empty(fitted.record, failures);
+        report.tails = tails;
+        report.note = format!(
+            "The request declared `reference_only`: the reference was fitted on every subject \
+             and no projection, path or fold was run. {NOTE}"
+        );
+        return Ok(report);
     }
     // The path on every subject.
     let everyone_subjects: Vec<usize> = (0..n).collect();

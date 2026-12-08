@@ -228,6 +228,11 @@ pub struct FitResult {
     /// fit without one, whose result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_prior: Option<Box<crate::population_prior::PopulationPriorRecord>>,
+    /// A penalized fit's record (issue #368): the objective it minimized, `lasso(<objective>)`,
+    /// with the likelihood and the penalty apart, each group's norm and the proximal
+    /// condition's residual. Absent for every other fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_lasso: Option<Box<crate::group_lasso::GroupLassoRecord>>,
     /// The objective decomposed into each endpoint's data term and the shared terms at the
     /// initial point, every accepted point and the final point, with the change between them
     /// (issue #225). Absent on a result written before it existed.

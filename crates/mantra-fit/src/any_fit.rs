@@ -868,6 +868,19 @@ impl AnyFitResult {
         each!(self, r => r.population_prior.as_deref())
     }
 
+    /// A penalized fit's record (issue #368): a single-level fit by the `group-lasso`
+    /// optimizer; no structured fitter runs it.
+    pub fn group_lasso(&self) -> Option<&crate::group_lasso::GroupLassoRecord> {
+        match self {
+            Self::SingleLevel(r) => r.group_lasso.as_deref(),
+            Self::Occasion(_)
+            | Self::Group(_)
+            | Self::GroupChain(_)
+            | Self::GroupOccasion(_)
+            | Self::SegmentedOccasion(_) => None,
+        }
+    }
+
     /// The held-parameter request of a fit of any structure (issue #325).
     pub fn held(&self) -> Option<&HeldParameterRequest> {
         match self {

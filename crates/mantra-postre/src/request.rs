@@ -79,6 +79,12 @@ pub struct PostreRequest {
     /// A sparse-library effect search on a draw bank (`mantra postre library`, issue #377).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub library: Option<crate::library_search::LibrarySearchRequest>,
+    /// The export of a structure for a direct Bayesian fit (`mantra postre export`, issue #379).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub export: Option<crate::export::ExportRequest>,
+    /// The declared decision read from posterior draws (`mantra postre decide`, issue #379).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision: Option<crate::decide::DecisionRequest>,
 }
 
 /// What a bank holds.
@@ -514,6 +520,9 @@ impl PostreRequest {
         }
         if let Some(rule) = &self.augmentation_loop {
             rule.validate()?;
+        }
+        if let Some(decision) = &self.decision {
+            decision.validate()?;
         }
         if let Some(projpred) = &self.projpred {
             projpred.validate()?;

@@ -728,7 +728,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PolicyVariant::SupportDistribution,
         ),
     ];
-    OptimizerKind::require_accounted_for(&optimizers.map(|(kind, _, _)| kind), &[])
+    OptimizerKind::require_accounted_for(
+        &optimizers.map(|(kind, _, _)| kind),
+        &[(OptimizerKind::GroupLasso, "a penalized fit (issue #368) needs declared groups of real-domain coefficients, which this model has none of; it is held in tests/group_lasso_catalog.rs and timed in validation/covariates_bayesian")],
+    )
         .expect("every catalog optimizer is run or explicitly excluded");
 
     let mut optimizer_scaling_results = Vec::new();

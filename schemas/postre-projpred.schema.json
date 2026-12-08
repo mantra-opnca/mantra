@@ -409,11 +409,25 @@
           },
           "type": "array"
         },
+        "hyperparameters": {
+          "description": "A declared shrinkage reference's sampled hyperparameters, each on its log scale (issue\n#379), with the same diagnostics as the coefficients.",
+          "items": {
+            "$ref": "#/$defs/CoefficientDiagnostics"
+          },
+          "type": "array"
+        },
         "labels": {
           "items": {
             "type": "string"
           },
           "type": "array"
+        },
+        "nuisance": {
+          "description": "What the reference did with every coordinate that is not a candidate coefficient.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "objective": {
           "type": "string"
@@ -448,9 +462,27 @@
         "qualified": {
           "type": "boolean"
         },
+        "retained": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RetainedDraws"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The reference's draws, where the request retains them."
+        },
         "scale_grid": {
           "items": {
             "$ref": "#/$defs/ScaleScore"
+          },
+          "type": "array"
+        },
+        "shrinkage": {
+          "description": "Per group, the posterior mean of the shrinkage factor `kappa_g = 1 / (1 + s_g^2)` of its\nstandardized coefficients' prior scale `s_g`: near one where the group is shrunk to zero,\nnear zero where it is left alone. A summary of the prior's scales, not a selection.",
+          "items": {
+            "$ref": "#/$defs/GroupShrinkage"
           },
           "type": "array"
         },
@@ -636,6 +668,41 @@
       "required": [
         "group",
         "pruned"
+      ],
+      "type": "object"
+    },
+    "GroupShrinkage": {
+      "additionalProperties": false,
+      "description": "One group's shrinkage under a sampled reference.",
+      "properties": {
+        "group": {
+          "type": "string"
+        },
+        "kappa_mean": {
+          "description": "The posterior mean of `1 / (1 + s_g^2)`.",
+          "format": "double",
+          "type": "number"
+        },
+        "scale_mean": {
+          "description": "The posterior mean and 5%/95% quantiles of the group's prior scale `s_g`.",
+          "format": "double",
+          "type": "number"
+        },
+        "scale_q05": {
+          "format": "double",
+          "type": "number"
+        },
+        "scale_q95": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "group",
+        "scale_mean",
+        "scale_q05",
+        "scale_q95",
+        "kappa_mean"
       ],
       "type": "object"
     },
@@ -915,6 +982,51 @@
         "round",
         "subjects",
         "bank_digest"
+      ],
+      "type": "object"
+    },
+    "RetainedDraws": {
+      "additionalProperties": false,
+      "description": "A reference's retained draws: the draws its projections read, in order.",
+      "properties": {
+        "auxiliary": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "draws": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "hyperparameters": {
+          "description": "A declared shrinkage reference's hyperparameters, each on its log scale, and their\nvalues at each draw.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "labels": {
+          "description": "The coordinates of each draw: the coefficients, then every sampled nuisance coordinate.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "labels",
+        "draws"
       ],
       "type": "object"
     },
