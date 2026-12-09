@@ -1,0 +1,54 @@
+{
+  "schema_version": "mantra.population-prior/v1alpha1",
+  "description": "exported by mantra postre export for structure `CL_i~WT:linear + V_i~WT:linear + Ka_i~WT:linear`",
+  "factors": [
+    {
+      "kind": "bayesian_group_lasso",
+      "groups": [
+        {
+          "id": "CL_i~WT",
+          "parameters": [
+            "SCR1_1"
+          ]
+        },
+        {
+          "id": "V_i~WT",
+          "parameters": [
+            "SCR2_1"
+          ]
+        },
+        {
+          "id": "Ka_i~WT",
+          "parameters": [
+            "SCR3_1"
+          ]
+        }
+      ],
+      "rate": {
+        "kind": "gamma",
+        "shape": 1.0,
+        "rate": 0.001
+      }
+    },
+    {
+      "kind": "flat",
+      "parameters": [
+        "CL",
+        "V",
+        "Ka",
+        "SIGMA_ADD",
+        "SIGMA_PROP"
+      ],
+      "measure": "chart"
+    },
+    {
+      "kind": "flat",
+      "effects": [
+        "ETA_CL",
+        "ETA_V",
+        "ETA_KA"
+      ],
+      "measure": "natural"
+    }
+  ]
+}

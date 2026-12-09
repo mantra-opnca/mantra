@@ -1,0 +1,302 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "simple-population-initial",
+    "parameters": [
+      {
+        "id": "CL",
+        "value": 4.02670685035209,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 17.930955357967047,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "Ka",
+        "value": 1.051188076372684,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_ADD",
+        "value": 0.025758716157939156,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "SIGMA_PROP",
+        "value": 0.051580080781605545,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "SCR1_1",
+        "value": 0.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "structural"
+      },
+      {
+        "id": "SCR2_1",
+        "value": 0.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "structural"
+      },
+      {
+        "id": "SCR3_1",
+        "value": 0.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "structural"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_KA"
+        ],
+        "covariance": [
+          [
+            0.013255841488792313,
+            0.007737829714891577,
+            0.002234220128481838
+          ],
+          [
+            0.007737829714891577,
+            0.020533036764711465,
+            -0.010378252532957042
+          ],
+          [
+            0.002234220128481838,
+            -0.010378252532957042,
+            0.07751544060532986
+          ]
+        ],
+        "covariance_cholesky": [
+          [
+            0.11513401534208868,
+            0.0,
+            0.0
+          ],
+          [
+            0.06720715586875668,
+            0.12655526446870596,
+            0.0
+          ],
+          [
+            0.019405387033914128,
+            -0.09231092403056564,
+            0.2619495464092599
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "CL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "fixed",
+                    "id": "SCR1_1"
+                  },
+                  {
+                    "op": "subtract",
+                    "left": {
+                      "op": "log",
+                      "arg": {
+                        "op": "covariate",
+                        "id": "WT"
+                      }
+                    },
+                    "right": {
+                      "op": "constant",
+                      "value": 4.248495242049359
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "V"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_V"
+              }
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "fixed",
+                    "id": "SCR2_1"
+                  },
+                  {
+                    "op": "subtract",
+                    "left": {
+                      "op": "log",
+                      "arg": {
+                        "op": "covariate",
+                        "id": "WT"
+                      }
+                    },
+                    "right": {
+                      "op": "constant",
+                      "value": 4.248495242049359
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "Ka_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "Ka"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_KA"
+              }
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "fixed",
+                    "id": "SCR3_1"
+                  },
+                  {
+                    "op": "subtract",
+                    "left": {
+                      "op": "log",
+                      "arg": {
+                        "op": "covariate",
+                        "id": "WT"
+                      }
+                    },
+                    "right": {
+                      "op": "constant",
+                      "value": 4.248495242049359
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "one_compartment_linear",
+        "id": "PK",
+        "administration": "extravascular_first_order",
+        "clearance": "CL_i",
+        "volume": "V_i",
+        "absorption_rate": "Ka_i"
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": "central_concentration",
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SIGMA_ADD",
+          "sigma_prop": "SIGMA_PROP"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.one_compartment",
+    "route.extravascular_first_order",
+    "iiv.lognormal",
+    "covariate.time_invariant"
+  ],
+  "extensions": {
+    "validation_role": "simple-population-initial"
+  }
+}

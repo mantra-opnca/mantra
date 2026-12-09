@@ -1,0 +1,1760 @@
+{
+  "schema_version": "mantra.stage-result/v1alpha1",
+  "header": {
+    "stage_id": "fit",
+    "objective_name": "BayesianJointContinuous",
+    "population_objective": {
+      "kind": "bayesian_joint_continuous"
+    },
+    "optimizer": "metropolis-gibbs",
+    "metric": "none: Markov chains on the joint posterior",
+    "model": {
+      "id": "simple-population-initial",
+      "parameters": [
+        {
+          "id": "CL",
+          "value": 4.02670685035209,
+          "unit": {
+            "symbol": "L/h"
+          },
+          "domain": "positive",
+          "role": "structural"
+        },
+        {
+          "id": "V",
+          "value": 17.930955357967047,
+          "unit": {
+            "symbol": "L"
+          },
+          "domain": "positive",
+          "role": "structural"
+        },
+        {
+          "id": "Ka",
+          "value": 1.051188076372684,
+          "unit": {
+            "symbol": "1/h"
+          },
+          "domain": "positive",
+          "role": "structural"
+        },
+        {
+          "id": "SIGMA_ADD",
+          "value": 0.025758716157939156,
+          "unit": {
+            "symbol": "mg/L"
+          },
+          "domain": "nonnegative",
+          "role": "residual"
+        },
+        {
+          "id": "SIGMA_PROP",
+          "value": 0.051580080781605545,
+          "unit": {
+            "symbol": "1"
+          },
+          "domain": "nonnegative",
+          "role": "residual"
+        },
+        {
+          "id": "SCR1_1",
+          "value": 0.0,
+          "unit": {
+            "symbol": "1"
+          },
+          "domain": "real",
+          "role": "structural"
+        },
+        {
+          "id": "SCR2_1",
+          "value": 0.0,
+          "unit": {
+            "symbol": "1"
+          },
+          "domain": "real",
+          "role": "structural"
+        },
+        {
+          "id": "SCR3_1",
+          "value": 0.0,
+          "unit": {
+            "symbol": "1"
+          },
+          "domain": "real",
+          "role": "structural"
+        }
+      ],
+      "random_effects": [
+        {
+          "id": "IIV",
+          "effects": [
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA"
+          ],
+          "covariance": [
+            [
+              0.013255841488792313,
+              0.007737829714891577,
+              0.002234220128481838
+            ],
+            [
+              0.007737829714891577,
+              0.020533036764711465,
+              -0.010378252532957042
+            ],
+            [
+              0.002234220128481838,
+              -0.010378252532957042,
+              0.07751544060532986
+            ]
+          ],
+          "covariance_cholesky": [
+            [
+              0.11513401534208868,
+              0.0,
+              0.0
+            ],
+            [
+              0.06720715586875668,
+              0.12655526446870596,
+              0.0
+            ],
+            [
+              0.019405387033914128,
+              -0.09231092403056564,
+              0.2619495464092599
+            ]
+          ]
+        }
+      ],
+      "individual_parameters": [
+        {
+          "id": "CL_i",
+          "unit": {
+            "symbol": "L/h"
+          },
+          "expression": {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "CL"
+              },
+              {
+                "op": "exp",
+                "arg": {
+                  "op": "random_effect",
+                  "id": "ETA_CL"
+                }
+              },
+              {
+                "op": "exp",
+                "arg": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "fixed",
+                      "id": "SCR1_1"
+                    },
+                    {
+                      "op": "subtract",
+                      "left": {
+                        "op": "log",
+                        "arg": {
+                          "op": "covariate",
+                          "id": "WT"
+                        }
+                      },
+                      "right": {
+                        "op": "constant",
+                        "value": 4.248495242049359
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "V_i",
+          "unit": {
+            "symbol": "L"
+          },
+          "expression": {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "V"
+              },
+              {
+                "op": "exp",
+                "arg": {
+                  "op": "random_effect",
+                  "id": "ETA_V"
+                }
+              },
+              {
+                "op": "exp",
+                "arg": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "fixed",
+                      "id": "SCR2_1"
+                    },
+                    {
+                      "op": "subtract",
+                      "left": {
+                        "op": "log",
+                        "arg": {
+                          "op": "covariate",
+                          "id": "WT"
+                        }
+                      },
+                      "right": {
+                        "op": "constant",
+                        "value": 4.248495242049359
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "Ka_i",
+          "unit": {
+            "symbol": "1/h"
+          },
+          "expression": {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "Ka"
+              },
+              {
+                "op": "exp",
+                "arg": {
+                  "op": "random_effect",
+                  "id": "ETA_KA"
+                }
+              },
+              {
+                "op": "exp",
+                "arg": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "fixed",
+                      "id": "SCR3_1"
+                    },
+                    {
+                      "op": "subtract",
+                      "left": {
+                        "op": "log",
+                        "arg": {
+                          "op": "covariate",
+                          "id": "WT"
+                        }
+                      },
+                      "right": {
+                        "op": "constant",
+                        "value": 4.248495242049359
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "components": [
+        {
+          "kind": "one_compartment_linear",
+          "id": "PK",
+          "administration": "extravascular_first_order",
+          "clearance": "CL_i",
+          "volume": "V_i",
+          "absorption_rate": "Ka_i"
+        }
+      ],
+      "endpoints": [
+        {
+          "id": "DV",
+          "component": "PK",
+          "prediction": "central_concentration",
+          "likelihood": {
+            "kind": "combined_normal",
+            "sigma_add": "SIGMA_ADD",
+            "sigma_prop": "SIGMA_PROP"
+          }
+        }
+      ]
+    },
+    "active": [
+      "CL",
+      "V",
+      "Ka",
+      "SIGMA_ADD",
+      "SIGMA_PROP",
+      "SCR1_1",
+      "SCR2_1",
+      "SCR3_1",
+      "omega(IIV)"
+    ],
+    "held": [],
+    "source_chart": "the marginal fitters' joint chart (log/identity fixed effects, log residual scales, log-Cholesky covariances), with each subject's random effects",
+    "converged": false,
+    "terminal_reason": "schedule_completed_unqualified",
+    "finite_accepted_point": true,
+    "standing": {
+      "objective": -69.19350912242344,
+      "total_subjects": 8,
+      "failed_subjects": 0
+    },
+    "boundary_diagnostics": [],
+    "cost": {
+      "iterations": 200,
+      "objective_evaluations": 2600,
+      "gradient_evaluations": 0,
+      "wall_seconds": 0.079697167
+    }
+  },
+  "payload": {
+    "kind": "posterior_sample",
+    "result": {
+      "objective_name": "BayesianJointContinuous",
+      "optimizer": "metropolis-gibbs",
+      "state": "centred: population chart coordinates c, each subject's eta_i and the prior's hyperparameters a",
+      "rules": {
+        "seed": 379,
+        "chains": 2,
+        "warmup": 60,
+        "draws": 40,
+        "start": {
+          "kind": "package",
+          "jitter": 0.2
+        },
+        "retain_latent": false,
+        "output_model": "start",
+        "qualification": {
+          "maximum_r_hat": 1.01,
+          "minimum_ess_per_chain": 100.0,
+          "maximum_divergences": 0
+        },
+        "metropolis_gibbs": {
+          "subject_sweep": {
+            "prior_independence": 2,
+            "random_walk": 2,
+            "coordinate_walk": 2,
+            "acceptance_target": 0.4,
+            "adapt": false
+          },
+          "walk_acceptance_target": 0.44,
+          "initial_walk_scale": 0.1
+        }
+      },
+      "model": {
+        "id": "simple-population-initial",
+        "parameters": [
+          {
+            "id": "CL",
+            "value": 4.02670685035209,
+            "unit": {
+              "symbol": "L/h"
+            },
+            "domain": "positive",
+            "role": "structural"
+          },
+          {
+            "id": "V",
+            "value": 17.930955357967047,
+            "unit": {
+              "symbol": "L"
+            },
+            "domain": "positive",
+            "role": "structural"
+          },
+          {
+            "id": "Ka",
+            "value": 1.051188076372684,
+            "unit": {
+              "symbol": "1/h"
+            },
+            "domain": "positive",
+            "role": "structural"
+          },
+          {
+            "id": "SIGMA_ADD",
+            "value": 0.025758716157939156,
+            "unit": {
+              "symbol": "mg/L"
+            },
+            "domain": "nonnegative",
+            "role": "residual"
+          },
+          {
+            "id": "SIGMA_PROP",
+            "value": 0.051580080781605545,
+            "unit": {
+              "symbol": "1"
+            },
+            "domain": "nonnegative",
+            "role": "residual"
+          },
+          {
+            "id": "SCR1_1",
+            "value": 0.0,
+            "unit": {
+              "symbol": "1"
+            },
+            "domain": "real",
+            "role": "structural"
+          },
+          {
+            "id": "SCR2_1",
+            "value": 0.0,
+            "unit": {
+              "symbol": "1"
+            },
+            "domain": "real",
+            "role": "structural"
+          },
+          {
+            "id": "SCR3_1",
+            "value": 0.0,
+            "unit": {
+              "symbol": "1"
+            },
+            "domain": "real",
+            "role": "structural"
+          }
+        ],
+        "random_effects": [
+          {
+            "id": "IIV",
+            "effects": [
+              "ETA_CL",
+              "ETA_V",
+              "ETA_KA"
+            ],
+            "covariance": [
+              [
+                0.013255841488792313,
+                0.007737829714891577,
+                0.002234220128481838
+              ],
+              [
+                0.007737829714891577,
+                0.020533036764711465,
+                -0.010378252532957042
+              ],
+              [
+                0.002234220128481838,
+                -0.010378252532957042,
+                0.07751544060532986
+              ]
+            ],
+            "covariance_cholesky": [
+              [
+                0.11513401534208868,
+                0.0,
+                0.0
+              ],
+              [
+                0.06720715586875668,
+                0.12655526446870596,
+                0.0
+              ],
+              [
+                0.019405387033914128,
+                -0.09231092403056564,
+                0.2619495464092599
+              ]
+            ]
+          }
+        ],
+        "individual_parameters": [
+          {
+            "id": "CL_i",
+            "unit": {
+              "symbol": "L/h"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "CL"
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_CL"
+                  }
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "multiply",
+                    "args": [
+                      {
+                        "op": "fixed",
+                        "id": "SCR1_1"
+                      },
+                      {
+                        "op": "subtract",
+                        "left": {
+                          "op": "log",
+                          "arg": {
+                            "op": "covariate",
+                            "id": "WT"
+                          }
+                        },
+                        "right": {
+                          "op": "constant",
+                          "value": 4.248495242049359
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "V_i",
+            "unit": {
+              "symbol": "L"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "V"
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_V"
+                  }
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "multiply",
+                    "args": [
+                      {
+                        "op": "fixed",
+                        "id": "SCR2_1"
+                      },
+                      {
+                        "op": "subtract",
+                        "left": {
+                          "op": "log",
+                          "arg": {
+                            "op": "covariate",
+                            "id": "WT"
+                          }
+                        },
+                        "right": {
+                          "op": "constant",
+                          "value": 4.248495242049359
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "Ka_i",
+            "unit": {
+              "symbol": "1/h"
+            },
+            "expression": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "Ka"
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "random_effect",
+                    "id": "ETA_KA"
+                  }
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "multiply",
+                    "args": [
+                      {
+                        "op": "fixed",
+                        "id": "SCR3_1"
+                      },
+                      {
+                        "op": "subtract",
+                        "left": {
+                          "op": "log",
+                          "arg": {
+                            "op": "covariate",
+                            "id": "WT"
+                          }
+                        },
+                        "right": {
+                          "op": "constant",
+                          "value": 4.248495242049359
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "components": [
+          {
+            "kind": "one_compartment_linear",
+            "id": "PK",
+            "administration": "extravascular_first_order",
+            "clearance": "CL_i",
+            "volume": "V_i",
+            "absorption_rate": "Ka_i"
+          }
+        ],
+        "endpoints": [
+          {
+            "id": "DV",
+            "component": "PK",
+            "prediction": "central_concentration",
+            "likelihood": {
+              "kind": "combined_normal",
+              "sigma_add": "SIGMA_ADD",
+              "sigma_prop": "SIGMA_PROP"
+            }
+          }
+        ]
+      },
+      "output_model": "start",
+      "parameters": [
+        "log_CL",
+        "log_V",
+        "log_Ka",
+        "SCR1_1",
+        "SCR2_1",
+        "SCR3_1",
+        "log_SIGMA_ADD",
+        "log_SIGMA_PROP",
+        "omega_log_cholesky_0_0",
+        "omega_log_cholesky_1_0",
+        "omega_log_cholesky_1_1",
+        "omega_log_cholesky_2_0",
+        "omega_log_cholesky_2_1",
+        "omega_log_cholesky_2_2"
+      ],
+      "coordinates": [
+        {
+          "name": "log_CL",
+          "mean": 1.573288254812042,
+          "sd": 1.2180991360375677,
+          "mcse_mean": 0.21090288772674962,
+          "mcse_sd": 0.38674518798745733,
+          "q05": -0.2434244224663198,
+          "q50": 1.4067712729007655,
+          "q95": 3.7543184129957643,
+          "mcse_q05": 0.52134879714746,
+          "mcse_q50": 0.04174225449805258,
+          "mcse_q95": 0.7705040471269771,
+          "r_hat": 1.7355518548569673,
+          "ess_bulk": 37.724114217209454,
+          "ess_tail": 49.17996206627246,
+          "draws": 80
+        },
+        {
+          "name": "log_V",
+          "mean": 2.9798139953413982,
+          "sd": 0.6393286755784647,
+          "mcse_mean": 0.09111536138322594,
+          "mcse_sd": 0.19077518969879323,
+          "q05": 2.1005096761044046,
+          "q50": 2.8827712115328192,
+          "q95": 4.273764176259605,
+          "mcse_q05": 0.14892439728879603,
+          "mcse_q50": 0.0196616925036468,
+          "mcse_q95": 0.6479653282068301,
+          "r_hat": 1.5854593807766277,
+          "ess_bulk": 72.0981783917526,
+          "ess_tail": 51.705189707806305,
+          "draws": 80
+        },
+        {
+          "name": "log_Ka",
+          "mean": 0.16447857048855222,
+          "sd": 0.8334080870808935,
+          "mcse_mean": 0.12162375015894232,
+          "mcse_sd": 0.2559170691261755,
+          "q05": -0.9500054241923052,
+          "q50": 0.08729783964535442,
+          "q95": 1.4429506139926342,
+          "mcse_q05": 0.4185443903713567,
+          "mcse_q50": 0.0451910184666706,
+          "mcse_q95": 0.5919104782691099,
+          "r_hat": 1.312464539114652,
+          "ess_bulk": 67.56084143696522,
+          "ess_tail": 21.535845848682357,
+          "draws": 80
+        },
+        {
+          "name": "SCR1_1",
+          "mean": 0.048205946768689376,
+          "sd": 0.09269663712625383,
+          "mcse_mean": 0.01695979361497683,
+          "mcse_sd": 0.01897231428850683,
+          "q05": -0.04043171722798628,
+          "q50": 0.021868677347824446,
+          "q95": 0.25404029925502913,
+          "mcse_q05": 0.016890988511353535,
+          "mcse_q50": 0.018468838842410896,
+          "mcse_q95": 0.045140054853365044,
+          "r_hat": 1.1371039465449577,
+          "ess_bulk": 38.526469723486606,
+          "ess_tail": 81.02345415778254,
+          "draws": 80
+        },
+        {
+          "name": "SCR2_1",
+          "mean": -0.04522759903136225,
+          "sd": 0.10385517747797278,
+          "mcse_mean": 0.016699801638342854,
+          "mcse_sd": 0.015599970105620647,
+          "q05": -0.2803654338887248,
+          "q50": -0.014498517950330542,
+          "q95": 0.06192754141436531,
+          "mcse_q05": 0.029684182599663184,
+          "mcse_q50": 0.007778226654335526,
+          "mcse_q95": 0.014902978339553792,
+          "r_hat": 1.005020359857609,
+          "ess_bulk": 47.271067348953125,
+          "ess_tail": 39.52,
+          "draws": 80
+        },
+        {
+          "name": "SCR3_1",
+          "mean": -0.0008940150366746758,
+          "sd": 0.10713274264581882,
+          "mcse_mean": 0.01264588731459626,
+          "mcse_sd": 0.034934725885411404,
+          "q05": -0.12518102415420732,
+          "q50": -0.004125496674540497,
+          "q95": 0.13779676014549372,
+          "mcse_q05": 0.06467924065528899,
+          "mcse_q50": 0.005681749632342349,
+          "mcse_q95": 0.09059005018177485,
+          "r_hat": 1.020838177113996,
+          "ess_bulk": 66.29070192024325,
+          "ess_tail": 39.32338308457709,
+          "draws": 80
+        },
+        {
+          "name": "log_SIGMA_ADD",
+          "mean": -3.6114955993571485,
+          "sd": 0.25932116470032296,
+          "mcse_mean": 0.10555335078091845,
+          "mcse_sd": 0.037603468258669455,
+          "q05": -3.956726212137398,
+          "q50": -3.664118922960369,
+          "q95": -3.142706353463259,
+          "mcse_q05": 0.02470838270294795,
+          "mcse_q50": 0.13448617423053055,
+          "mcse_q95": null,
+          "r_hat": 1.2258091281709034,
+          "ess_bulk": 7.5329839234409235,
+          "ess_tail": null,
+          "draws": 80
+        },
+        {
+          "name": "log_SIGMA_PROP",
+          "mean": -2.9818635657987764,
+          "sd": 0.15944343293732663,
+          "mcse_mean": 0.07539181138543097,
+          "mcse_sd": 0.01418408012186935,
+          "q05": -3.2224368138038484,
+          "q50": -2.982677434652487,
+          "q95": -2.751316741535877,
+          "mcse_q05": 0.0193435133073927,
+          "mcse_q50": 0.08780591274784744,
+          "mcse_q95": 0.03280764816356463,
+          "r_hat": 1.4787016016210666,
+          "ess_bulk": 4.824513848209844,
+          "ess_tail": 23.30930838828398,
+          "draws": 80
+        },
+        {
+          "name": "omega_log_cholesky_0_0",
+          "mean": -0.0336378315043671,
+          "sd": 1.264736979353682,
+          "mcse_mean": 0.7857617712938735,
+          "mcse_sd": 0.1689040075626286,
+          "q05": -1.7486643716315782,
+          "q50": 0.019691623464621055,
+          "q95": 1.4277742857286857,
+          "mcse_q05": 0.1840616654591709,
+          "mcse_q50": 1.2534134462581368,
+          "mcse_q95": 0.31051376060085545,
+          "r_hat": 2.408187723444934,
+          "ess_bulk": 3.0089023599290043,
+          "ess_tail": 13.950073421439066,
+          "draws": 80
+        },
+        {
+          "name": "omega_log_cholesky_1_0",
+          "mean": 1.0110424272660337,
+          "sd": 1.0187091461922955,
+          "mcse_mean": 0.6038627557416947,
+          "mcse_sd": 0.09569214709658272,
+          "q05": -0.06263707861107082,
+          "q50": 0.3863713926642255,
+          "q95": 2.5139425026398463,
+          "mcse_q05": 0.12032742310575728,
+          "mcse_q50": 0.9714142960845087,
+          "mcse_q95": 0.07429496477177477,
+          "r_hat": 1.8170315001289752,
+          "ess_bulk": 3.649912112493508,
+          "ess_tail": 15.439309294057894,
+          "draws": 80
+        },
+        {
+          "name": "omega_log_cholesky_1_1",
+          "mean": -1.408563765273885,
+          "sd": 0.49733199753236634,
+          "mcse_mean": 0.24215335909054325,
+          "mcse_sd": 0.1292154125533484,
+          "q05": -2.1291026224232974,
+          "q50": -1.4401130104526914,
+          "q95": -0.28893468796221705,
+          "mcse_q05": 0.1030911376874113,
+          "mcse_q50": 0.16727140045077593,
+          "mcse_q95": null,
+          "r_hat": 1.4531665946166457,
+          "ess_bulk": 4.688319840706968,
+          "ess_tail": null,
+          "draws": 80
+        },
+        {
+          "name": "omega_log_cholesky_2_0",
+          "mean": 1.152119159212726,
+          "sd": 1.2269415878771577,
+          "mcse_mean": 0.7158414426769375,
+          "mcse_sd": 0.2713712116608705,
+          "q05": -0.23390676371502594,
+          "q50": 0.8187486578023883,
+          "q95": 2.879942020944936,
+          "mcse_q05": 0.0693796500579594,
+          "mcse_q50": 1.1556344920364379,
+          "mcse_q95": 0.10141756385877287,
+          "r_hat": 2.420725781379276,
+          "ess_bulk": 3.037583626838038,
+          "ess_tail": 37.60514596734289,
+          "draws": 80
+        },
+        {
+          "name": "omega_log_cholesky_2_1",
+          "mean": -0.38316338574000763,
+          "sd": 0.5236733188856115,
+          "mcse_mean": 0.20202187774328748,
+          "mcse_sd": 0.057895693432959104,
+          "q05": -1.1435778879763705,
+          "q50": -0.2523287810672663,
+          "q95": 0.42666109464734764,
+          "mcse_q05": 0.20910039008691217,
+          "mcse_q50": 0.36936103120594854,
+          "mcse_q95": 0.29104871149229233,
+          "r_hat": 1.1830448564766765,
+          "ess_bulk": 8.18259015253526,
+          "ess_tail": 13.950073421439058,
+          "draws": 80
+        },
+        {
+          "name": "omega_log_cholesky_2_2",
+          "mean": -0.903357086109145,
+          "sd": 0.3452565170404462,
+          "mcse_mean": 0.12057147205146995,
+          "mcse_sd": 0.0598788309507828,
+          "q05": -1.3711037580376497,
+          "q50": -0.9617283783539838,
+          "q95": -0.16749446729060347,
+          "mcse_q05": 0.06552089864489696,
+          "mcse_q50": 0.1987327425228061,
+          "mcse_q95": 0.17806175819559128,
+          "r_hat": 1.22268558173928,
+          "ess_bulk": 9.54217654519261,
+          "ess_tail": 41.910868868226984,
+          "draws": 80
+        }
+      ],
+      "auxiliary": [
+        {
+          "name": "ln_tau2[CL_i~WT]",
+          "mean": -5.979730375835031,
+          "sd": 1.9965216867753597,
+          "mcse_mean": 0.6842844538363443,
+          "mcse_sd": 0.27527907127918355,
+          "q05": -8.66370557772907,
+          "q50": -5.905013663326853,
+          "q95": -2.705829727878001,
+          "mcse_q05": 1.7292035157115349,
+          "mcse_q50": 0.6103465934941479,
+          "mcse_q95": 0.8145116560757761,
+          "r_hat": 1.222621828986862,
+          "ess_bulk": 7.85812177188365,
+          "ess_tail": 20.177883977167138,
+          "draws": 80
+        },
+        {
+          "name": "ln_tau2[V_i~WT]",
+          "mean": -5.909113236423873,
+          "sd": 1.618491306880954,
+          "mcse_mean": 0.342704982447202,
+          "mcse_sd": 0.15235912005985533,
+          "q05": -8.45129710742138,
+          "q50": -5.88660471689664,
+          "q95": -3.4659538691295477,
+          "mcse_q05": 0.3779115977161229,
+          "mcse_q50": 0.3663042529039999,
+          "mcse_q95": 0.42812663364088377,
+          "r_hat": 1.060039563857626,
+          "ess_bulk": 21.854082876808647,
+          "ess_tail": 38.07321772639691,
+          "draws": 80
+        },
+        {
+          "name": "ln_tau2[Ka_i~WT]",
+          "mean": -6.272917474041515,
+          "sd": 2.0928506600668975,
+          "mcse_mean": 0.551165778034839,
+          "mcse_sd": 0.37724513784067176,
+          "q05": -9.35705044507258,
+          "q50": -6.250537306825691,
+          "q95": -2.5859995321269533,
+          "mcse_q05": 1.3776391775591188,
+          "mcse_q50": 0.3304512345242525,
+          "mcse_q95": 0.9833003601462398,
+          "r_hat": 1.1417251269796551,
+          "ess_bulk": 14.890612612994781,
+          "ess_tail": 20.076608109893023,
+          "draws": 80
+        },
+        {
+          "name": "ln_lambda2",
+          "mean": 6.184464801293383,
+          "sd": 1.3003157832612686,
+          "mcse_mean": 0.5549995275227856,
+          "mcse_sd": 0.25064386016572016,
+          "q05": 3.356091084039601,
+          "q50": 6.219085817297849,
+          "q95": 7.941568644228335,
+          "mcse_q05": 0.9192929387117268,
+          "mcse_q50": 0.6656939924714167,
+          "mcse_q95": 0.24045846035947793,
+          "r_hat": 1.3180465580859038,
+          "ess_bulk": 5.968556663349498,
+          "ess_tail": 22.054556006964592,
+          "draws": 80
+        }
+      ],
+      "natural": [
+        {
+          "kind": "fixed_positive",
+          "chart": "log_positive",
+          "summary": {
+            "name": "CL",
+            "mean": 53.5164992006431,
+            "sd": 401.8180228763583,
+            "mcse_mean": 42.86992619594151,
+            "mcse_sd": 184.8230385175585,
+            "q05": 0.7839389043633189,
+            "q50": 4.082752014335746,
+            "q95": 42.71140403996689,
+            "mcse_q05": 0.5172297947438543,
+            "mcse_q50": 0.17126454574730232,
+            "mcse_q95": 24.113542997951832,
+            "r_hat": 1.7543205075292705,
+            "ess_bulk": 37.724114217209454,
+            "ess_tail": 49.17996206627246,
+            "draws": 80
+          }
+        },
+        {
+          "kind": "fixed_positive",
+          "chart": "log_positive",
+          "summary": {
+            "name": "V",
+            "mean": 26.526395717996827,
+            "sd": 34.431897064093384,
+            "mcse_mean": 5.847093329301415,
+            "mcse_sd": 9.123985283582057,
+            "q05": 8.170679174825462,
+            "q50": 17.863765700342615,
+            "q95": 71.83296128180206,
+            "mcse_q05": 1.1792173382784923,
+            "mcse_q50": 0.3545449315423941,
+            "mcse_q95": 44.35371061016323,
+            "r_hat": 1.6071701916191385,
+            "ess_bulk": 72.0981783917526,
+            "ess_tail": 51.705189707806305,
+            "draws": 80
+          }
+        },
+        {
+          "kind": "fixed_positive",
+          "chart": "log_positive",
+          "summary": {
+            "name": "Ka",
+            "mean": 1.9790764665301672,
+            "sd": 4.101349758026437,
+            "mcse_mean": 0.7861435726312316,
+            "mcse_sd": 1.5500793993446254,
+            "q05": 0.38674044686719306,
+            "q50": 1.0912699739492067,
+            "q95": 4.245372380673558,
+            "mcse_q05": 0.11847501208616143,
+            "mcse_q50": 0.04869082125293067,
+            "mcse_q95": 2.219446626168446,
+            "r_hat": 1.3135700810157196,
+            "ess_bulk": 67.56084143696522,
+            "ess_tail": 21.535845848682357,
+            "draws": 80
+          }
+        },
+        {
+          "kind": "fixed_real",
+          "chart": "identity_euclidean",
+          "summary": {
+            "name": "SCR1_1",
+            "mean": 0.048205946768689376,
+            "sd": 0.09269663712625383,
+            "mcse_mean": 0.01695979361497683,
+            "mcse_sd": 0.01897231428850683,
+            "q05": -0.04043171722798628,
+            "q50": 0.021868677347824446,
+            "q95": 0.25404029925502913,
+            "mcse_q05": 0.016890988511353535,
+            "mcse_q50": 0.018468838842410896,
+            "mcse_q95": 0.045140054853365044,
+            "r_hat": 1.1371039465449577,
+            "ess_bulk": 38.526469723486606,
+            "ess_tail": 81.02345415778254,
+            "draws": 80
+          }
+        },
+        {
+          "kind": "fixed_real",
+          "chart": "identity_euclidean",
+          "summary": {
+            "name": "SCR2_1",
+            "mean": -0.04522759903136225,
+            "sd": 0.10385517747797278,
+            "mcse_mean": 0.016699801638342854,
+            "mcse_sd": 0.015599970105620647,
+            "q05": -0.2803654338887248,
+            "q50": -0.014498517950330542,
+            "q95": 0.06192754141436531,
+            "mcse_q05": 0.029684182599663184,
+            "mcse_q50": 0.007778226654335526,
+            "mcse_q95": 0.014902978339553792,
+            "r_hat": 1.005020359857609,
+            "ess_bulk": 47.271067348953125,
+            "ess_tail": 39.52,
+            "draws": 80
+          }
+        },
+        {
+          "kind": "fixed_real",
+          "chart": "identity_euclidean",
+          "summary": {
+            "name": "SCR3_1",
+            "mean": -0.0008940150366746758,
+            "sd": 0.10713274264581882,
+            "mcse_mean": 0.01264588731459626,
+            "mcse_sd": 0.034934725885411404,
+            "q05": -0.12518102415420732,
+            "q50": -0.004125496674540497,
+            "q95": 0.13779676014549372,
+            "mcse_q05": 0.06467924065528899,
+            "mcse_q50": 0.005681749632342349,
+            "mcse_q95": 0.09059005018177485,
+            "r_hat": 1.020838177113996,
+            "ess_bulk": 66.29070192024325,
+            "ess_tail": 39.32338308457709,
+            "draws": 80
+          }
+        },
+        {
+          "kind": "residual_scale",
+          "chart": "log_positive",
+          "summary": {
+            "name": "SIGMA_ADD",
+            "mean": 0.02795667647598915,
+            "sd": 0.007669097138073507,
+            "mcse_mean": 0.0031383526877941125,
+            "mcse_sd": 0.0013318978040787318,
+            "q05": 0.019125625151619318,
+            "q50": 0.02562743643566022,
+            "q95": 0.04316581771822737,
+            "mcse_q05": 0.0004783111878154337,
+            "mcse_q50": 0.0035259155423980823,
+            "mcse_q95": null,
+            "r_hat": 1.2258091281709034,
+            "ess_bulk": 7.5329839234409235,
+            "ess_tail": null,
+            "draws": 80
+          }
+        },
+        {
+          "kind": "residual_scale",
+          "chart": "log_positive",
+          "summary": {
+            "name": "SIGMA_PROP",
+            "mean": 0.05133237437718596,
+            "sd": 0.008074414492726613,
+            "mcse_mean": 0.0038213245711106823,
+            "mcse_sd": 0.0006750663676913283,
+            "q05": 0.03985781375464839,
+            "q50": 0.05065702409316997,
+            "q95": 0.06384374013156792,
+            "mcse_q05": 0.0007612556676057543,
+            "mcse_q50": 0.0044847107234659705,
+            "mcse_q95": 0.002057336665953806,
+            "r_hat": 1.4787016016210666,
+            "ess_bulk": 4.824513848209844,
+            "ess_tail": 23.30930838828398,
+            "draws": 80
+          }
+        },
+        {
+          "kind": "omega_variance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "summary": {
+            "name": "omega_variance[ETA_CL]",
+            "mean": 7.77709402059848,
+            "sd": 15.077743096290355,
+            "mcse_mean": 6.96385225547266,
+            "mcse_sd": 6.974927171829361,
+            "q05": 0.03027815622063096,
+            "q50": 2.3271020748104037,
+            "q95": 18.066685056147566,
+            "mcse_q05": 0.016098195240118764,
+            "mcse_q50": 6.935189378255215,
+            "mcse_q95": 17.193724190556907,
+            "r_hat": 2.408187723444934,
+            "ess_bulk": 3.0089023599290043,
+            "ess_tail": 13.950073421439066,
+            "draws": 80
+          }
+        },
+        {
+          "kind": "omega_covariance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "summary": {
+            "name": "omega_covariance[ETA_V,ETA_CL]",
+            "mean": 3.6726802602090194,
+            "sd": 5.3188593768604,
+            "mcse_mean": 2.8955926122607982,
+            "mcse_sd": 1.9503373114432139,
+            "q05": -0.02599322608105702,
+            "q50": 0.1456738598186973,
+            "q95": 10.661080404369558,
+            "mcse_q05": 0.05018281021968753,
+            "mcse_q50": 3.6602732346204077,
+            "mcse_q95": 4.835891554293413,
+            "r_hat": 2.0481601282273245,
+            "ess_bulk": 3.414152838327272,
+            "ess_tail": 13.950073421439066,
+            "draws": 80
+          }
+        },
+        {
+          "kind": "omega_variance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "summary": {
+            "name": "omega_variance[ETA_V]",
+            "mean": 2.152543657500327,
+            "sd": 2.4806089476410786,
+            "mcse_mean": 1.4136880484704688,
+            "mcse_sd": 0.3199623812167578,
+            "q05": 0.030614906595456157,
+            "q50": 0.42805706998022885,
+            "q95": 6.432807912471011,
+            "mcse_q05": 0.013586900622290515,
+            "mcse_q50": 2.13426069585126,
+            "mcse_q95": 0.3831887841484871,
+            "r_hat": 1.9187770629276877,
+            "ess_bulk": 3.5044177559309215,
+            "ess_tail": 18.911353032659413,
+            "draws": 80
+          }
+        },
+        {
+          "kind": "omega_covariance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "summary": {
+            "name": "omega_covariance[ETA_KA,ETA_CL]",
+            "mean": 4.430132796253185,
+            "sd": 7.349309077433722,
+            "mcse_mean": 3.787586790202808,
+            "mcse_sd": 2.9706043852911552,
+            "q05": -0.1147004079938823,
+            "q50": 1.0208237368451165,
+            "q95": 12.105572848741394,
+            "mcse_q05": 0.03526560683114657,
+            "mcse_q50": 3.4200264798879494,
+            "mcse_q95": 4.924766448517973,
+            "r_hat": 2.6406438648963753,
+            "ess_bulk": 2.9210776343149445,
+            "ess_tail": 13.950073421439066,
+            "draws": 80
+          }
+        },
+        {
+          "kind": "omega_covariance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "summary": {
+            "name": "omega_covariance[ETA_KA,ETA_V]",
+            "mean": 1.9848045279454123,
+            "sd": 2.9281363400692366,
+            "mcse_mean": 1.6796097923610638,
+            "mcse_sd": 0.9481475653242963,
+            "q05": -0.11355274177111675,
+            "q50": 0.2173171062352905,
+            "q95": 6.702766351414719,
+            "mcse_q05": 0.0781766892776824,
+            "mcse_q50": 1.9511039471888372,
+            "mcse_q95": 0.9288917384961373,
+            "r_hat": 1.9148437799964284,
+            "ess_bulk": 3.5291820508154434,
+            "ess_tail": 13.950073421439066,
+            "draws": 80
+          }
+        },
+        {
+          "kind": "omega_variance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "summary": {
+            "name": "omega_variance[ETA_KA]",
+            "mean": 3.447674083686878,
+            "sd": 4.093329701783755,
+            "mcse_mean": 2.1875109829234183,
+            "mcse_sd": 1.147086858893783,
+            "q05": 0.13654167597949324,
+            "q50": 1.6595994323802465,
+            "q95": 9.454412232078493,
+            "mcse_q05": 0.04000984620553414,
+            "mcse_q50": 3.024225571328559,
+            "mcse_q95": 0.41846520451816627,
+            "r_hat": 2.272135488010052,
+            "ess_bulk": 3.136987373858573,
+            "ess_tail": 34.37358661239257,
+            "draws": 80
+          }
+        }
+      ],
+      "potential": [
+        {
+          "name": "likelihood",
+          "mean": -69.19350912242344,
+          "sd": 3.152424508903689,
+          "mcse_mean": 0.5895943480315875,
+          "mcse_sd": 0.282089897969759,
+          "q05": -74.68072870502772,
+          "q50": -69.00965998832879,
+          "q95": -64.54632520392866,
+          "mcse_q05": 0.8600931421816256,
+          "mcse_q50": 0.5142658576311021,
+          "mcse_q95": 1.1093559817035867,
+          "r_hat": 1.034838124225296,
+          "ess_bulk": 28.355340437142754,
+          "ess_tail": 56.995663373438994,
+          "draws": 80
+        },
+        {
+          "name": "latent",
+          "mean": -12.615607451153895,
+          "sd": 11.550143810440487,
+          "mcse_mean": 6.890567763653784,
+          "mcse_sd": 1.1976018298997515,
+          "q05": -29.32563064259633,
+          "q50": -13.014255923179482,
+          "q95": 4.378530786699206,
+          "mcse_q05": 3.973688659194723,
+          "mcse_q50": 9.43856546907765,
+          "mcse_q95": 4.478701537656126,
+          "r_hat": 1.921603855313181,
+          "ess_bulk": 3.4199298071998028,
+          "ess_tail": 13.950073421439066,
+          "draws": 80
+        },
+        {
+          "name": "prior",
+          "mean": 2.0974015103673933,
+          "sd": 3.133884577326123,
+          "mcse_mean": 1.0349351682234473,
+          "mcse_sd": 0.3014877489102888,
+          "q05": -1.9382573829550622,
+          "q50": 1.8361394593424816,
+          "q95": 7.973751128333034,
+          "mcse_q05": 0.2698062785589803,
+          "mcse_q50": 1.0313203711598147,
+          "mcse_q95": 0.9752152722424645,
+          "r_hat": 1.1730737507570392,
+          "ess_bulk": 9.18784501060439,
+          "ess_tail": 95.07618283881315,
+          "draws": 80
+        },
+        {
+          "name": "jacobian",
+          "mean": 4.087515252377579,
+          "sd": 5.883425440970028,
+          "mcse_mean": 3.5889835454243544,
+          "mcse_sd": 0.4448542436623695,
+          "q05": -4.040497457334772,
+          "q50": 4.413371941616193,
+          "q95": 12.288892661254584,
+          "mcse_q05": 2.102008372261933,
+          "mcse_q50": 5.055641121903411,
+          "mcse_q95": 1.3079741872040147,
+          "r_hat": 1.8442634793702253,
+          "ess_bulk": 3.516749428838715,
+          "ess_tail": 13.950073421439052,
+          "draws": 80
+        },
+        {
+          "name": "total",
+          "mean": -75.62419981083238,
+          "sd": 7.645232768182167,
+          "mcse_mean": 3.995954018009699,
+          "mcse_sd": 0.6420048627044024,
+          "q05": -86.23475333104025,
+          "q50": -75.35581041490227,
+          "q95": -62.64167215694605,
+          "mcse_q05": 2.6563039822631964,
+          "mcse_q50": 5.719092542882237,
+          "mcse_q95": 2.5176254624328287,
+          "r_hat": 1.7134056708787915,
+          "ess_bulk": 3.904926274665587,
+          "ess_tail": 17.641597028783664,
+          "draws": 80
+        }
+      ],
+      "chains": [
+        {
+          "kernel": "metropolis_gibbs",
+          "chain": 0,
+          "warmup": {
+            "subjects": [
+              {
+                "proposed": 960,
+                "accepted": 4,
+                "failed": 0
+              },
+              {
+                "proposed": 960,
+                "accepted": 297,
+                "failed": 0
+              },
+              {
+                "proposed": 2880,
+                "accepted": 906,
+                "failed": 0
+              }
+            ],
+            "omega_exact_draws": 0,
+            "omega_walk": {
+              "proposed": 360,
+              "accepted": 189,
+              "failed": 0
+            },
+            "mean": {
+              "proposed": 60,
+              "accepted": 60,
+              "failed": 0
+            },
+            "walk": {
+              "proposed": 120,
+              "accepted": 57,
+              "failed": 0
+            },
+            "hyper_exact_draws": 60
+          },
+          "sampling": {
+            "subjects": [
+              {
+                "proposed": 640,
+                "accepted": 2,
+                "failed": 0
+              },
+              {
+                "proposed": 640,
+                "accepted": 297,
+                "failed": 0
+              },
+              {
+                "proposed": 1920,
+                "accepted": 765,
+                "failed": 0
+              }
+            ],
+            "omega_exact_draws": 0,
+            "omega_walk": {
+              "proposed": 240,
+              "accepted": 113,
+              "failed": 0
+            },
+            "mean": {
+              "proposed": 40,
+              "accepted": 40,
+              "failed": 0
+            },
+            "walk": {
+              "proposed": 80,
+              "accepted": 43,
+              "failed": 0
+            },
+            "hyper_exact_draws": 40
+          },
+          "walk_scales": [
+            {
+              "coordinate": "omega_log_cholesky_0_0",
+              "scale": 0.9052292288343549
+            },
+            {
+              "coordinate": "omega_log_cholesky_1_0",
+              "scale": 0.2107923130104685
+            },
+            {
+              "coordinate": "omega_log_cholesky_1_1",
+              "scale": 0.7389279211724331
+            },
+            {
+              "coordinate": "omega_log_cholesky_2_0",
+              "scale": 0.5935490790290784
+            },
+            {
+              "coordinate": "omega_log_cholesky_2_1",
+              "scale": 0.39429879198037876
+            },
+            {
+              "coordinate": "omega_log_cholesky_2_2",
+              "scale": 0.6697369661530898
+            },
+            {
+              "coordinate": "log_SIGMA_ADD",
+              "scale": 0.3782453355641514
+            },
+            {
+              "coordinate": "log_SIGMA_PROP",
+              "scale": 0.19578417338468387
+            }
+          ],
+          "failures": []
+        },
+        {
+          "kernel": "metropolis_gibbs",
+          "chain": 1,
+          "warmup": {
+            "subjects": [
+              {
+                "proposed": 960,
+                "accepted": 13,
+                "failed": 0
+              },
+              {
+                "proposed": 960,
+                "accepted": 265,
+                "failed": 0
+              },
+              {
+                "proposed": 2880,
+                "accepted": 854,
+                "failed": 0
+              }
+            ],
+            "omega_exact_draws": 0,
+            "omega_walk": {
+              "proposed": 360,
+              "accepted": 192,
+              "failed": 0
+            },
+            "mean": {
+              "proposed": 60,
+              "accepted": 60,
+              "failed": 0
+            },
+            "walk": {
+              "proposed": 120,
+              "accepted": 62,
+              "failed": 0
+            },
+            "hyper_exact_draws": 60
+          },
+          "sampling": {
+            "subjects": [
+              {
+                "proposed": 640,
+                "accepted": 0,
+                "failed": 0
+              },
+              {
+                "proposed": 640,
+                "accepted": 74,
+                "failed": 0
+              },
+              {
+                "proposed": 1920,
+                "accepted": 586,
+                "failed": 0
+              }
+            ],
+            "omega_exact_draws": 0,
+            "omega_walk": {
+              "proposed": 240,
+              "accepted": 91,
+              "failed": 0
+            },
+            "mean": {
+              "proposed": 40,
+              "accepted": 40,
+              "failed": 0
+            },
+            "walk": {
+              "proposed": 80,
+              "accepted": 32,
+              "failed": 0
+            },
+            "hyper_exact_draws": 40
+          },
+          "walk_scales": [
+            {
+              "coordinate": "omega_log_cholesky_0_0",
+              "scale": 0.7701062991386323
+            },
+            {
+              "coordinate": "omega_log_cholesky_1_0",
+              "scale": 0.38106262394103063
+            },
+            {
+              "coordinate": "omega_log_cholesky_1_1",
+              "scale": 0.6255240308283206
+            },
+            {
+              "coordinate": "omega_log_cholesky_2_0",
+              "scale": 1.104616137826958
+            },
+            {
+              "coordinate": "omega_log_cholesky_2_1",
+              "scale": 0.8861846865033555
+            },
+            {
+              "coordinate": "omega_log_cholesky_2_2",
+              "scale": 0.8362172286355336
+            },
+            {
+              "coordinate": "log_SIGMA_ADD",
+              "scale": 0.6071731784647137
+            },
+            {
+              "coordinate": "log_SIGMA_PROP",
+              "scale": 0.34547661000413993
+            }
+          ],
+          "failures": []
+        }
+      ],
+      "counts": {
+        "chains": 2,
+        "warmup": 60,
+        "draws": 40,
+        "divergences": 0,
+        "warmup_divergences": 0,
+        "failed_transitions": 0,
+        "warmup_failed_transitions": 0,
+        "failed_proposals": 0,
+        "warmup_failed_proposals": 0,
+        "saturations": 0,
+        "cost_kind": "value",
+        "warmup_subject_passes": 12480,
+        "sampling_subject_passes": 8320
+      },
+      "qualification": {
+        "qualified": false,
+        "reasons": [
+          "R-hat of log_CL is 1.7356, above 1.01",
+          "bulk ESS of log_CL is 37.7, below 200 (100 per chain)",
+          "tail ESS of log_CL is 49.2, below 200 (100 per chain)",
+          "R-hat of log_V is 1.5855, above 1.01",
+          "bulk ESS of log_V is 72.1, below 200 (100 per chain)",
+          "tail ESS of log_V is 51.7, below 200 (100 per chain)",
+          "R-hat of log_Ka is 1.3125, above 1.01",
+          "bulk ESS of log_Ka is 67.6, below 200 (100 per chain)",
+          "tail ESS of log_Ka is 21.5, below 200 (100 per chain)",
+          "R-hat of SCR1_1 is 1.1371, above 1.01",
+          "bulk ESS of SCR1_1 is 38.5, below 200 (100 per chain)",
+          "tail ESS of SCR1_1 is 81.0, below 200 (100 per chain)",
+          "bulk ESS of SCR2_1 is 47.3, below 200 (100 per chain)",
+          "tail ESS of SCR2_1 is 39.5, below 200 (100 per chain)",
+          "R-hat of SCR3_1 is 1.0208, above 1.01",
+          "bulk ESS of SCR3_1 is 66.3, below 200 (100 per chain)",
+          "tail ESS of SCR3_1 is 39.3, below 200 (100 per chain)",
+          "R-hat of log_SIGMA_ADD is 1.2258, above 1.01",
+          "bulk ESS of log_SIGMA_ADD is 7.5, below 200 (100 per chain)",
+          "tail ESS of log_SIGMA_ADD is undefined",
+          "R-hat of log_SIGMA_PROP is 1.4787, above 1.01",
+          "bulk ESS of log_SIGMA_PROP is 4.8, below 200 (100 per chain)",
+          "tail ESS of log_SIGMA_PROP is 23.3, below 200 (100 per chain)",
+          "R-hat of omega_log_cholesky_0_0 is 2.4082, above 1.01",
+          "bulk ESS of omega_log_cholesky_0_0 is 3.0, below 200 (100 per chain)",
+          "tail ESS of omega_log_cholesky_0_0 is 14.0, below 200 (100 per chain)",
+          "R-hat of omega_log_cholesky_1_0 is 1.8170, above 1.01",
+          "bulk ESS of omega_log_cholesky_1_0 is 3.6, below 200 (100 per chain)",
+          "tail ESS of omega_log_cholesky_1_0 is 15.4, below 200 (100 per chain)",
+          "R-hat of omega_log_cholesky_1_1 is 1.4532, above 1.01",
+          "bulk ESS of omega_log_cholesky_1_1 is 4.7, below 200 (100 per chain)",
+          "tail ESS of omega_log_cholesky_1_1 is undefined",
+          "R-hat of omega_log_cholesky_2_0 is 2.4207, above 1.01",
+          "bulk ESS of omega_log_cholesky_2_0 is 3.0, below 200 (100 per chain)",
+          "tail ESS of omega_log_cholesky_2_0 is 37.6, below 200 (100 per chain)",
+          "R-hat of omega_log_cholesky_2_1 is 1.1830, above 1.01",
+          "bulk ESS of omega_log_cholesky_2_1 is 8.2, below 200 (100 per chain)",
+          "tail ESS of omega_log_cholesky_2_1 is 14.0, below 200 (100 per chain)",
+          "R-hat of omega_log_cholesky_2_2 is 1.2227, above 1.01",
+          "bulk ESS of omega_log_cholesky_2_2 is 9.5, below 200 (100 per chain)",
+          "tail ESS of omega_log_cholesky_2_2 is 41.9, below 200 (100 per chain)",
+          "R-hat of ln_tau2[CL_i~WT] is 1.2226, above 1.01",
+          "bulk ESS of ln_tau2[CL_i~WT] is 7.9, below 200 (100 per chain)",
+          "tail ESS of ln_tau2[CL_i~WT] is 20.2, below 200 (100 per chain)",
+          "R-hat of ln_tau2[V_i~WT] is 1.0600, above 1.01",
+          "bulk ESS of ln_tau2[V_i~WT] is 21.9, below 200 (100 per chain)",
+          "tail ESS of ln_tau2[V_i~WT] is 38.1, below 200 (100 per chain)",
+          "R-hat of ln_tau2[Ka_i~WT] is 1.1417, above 1.01",
+          "bulk ESS of ln_tau2[Ka_i~WT] is 14.9, below 200 (100 per chain)",
+          "tail ESS of ln_tau2[Ka_i~WT] is 20.1, below 200 (100 per chain)",
+          "R-hat of ln_lambda2 is 1.3180, above 1.01",
+          "bulk ESS of ln_lambda2 is 6.0, below 200 (100 per chain)",
+          "tail ESS of ln_lambda2 is 22.1, below 200 (100 per chain)"
+        ]
+      },
+      "start": {
+        "policy": {
+          "kind": "package",
+          "jitter": 0.2
+        }
+      },
+      "total_subjects": 8,
+      "posterior_mean_observation_term": -69.19350912242344,
+      "boundary_diagnostics": [],
+      "draws_artifact": {
+        "filename": "posterior-draws.ndjson",
+        "header": {
+          "schema_version": "mantra.posterior-draws/v1alpha1",
+          "objective": "BayesianJointContinuous",
+          "optimizer": "metropolis-gibbs",
+          "parameters": [
+            "log_CL",
+            "log_V",
+            "log_Ka",
+            "SCR1_1",
+            "SCR2_1",
+            "SCR3_1",
+            "log_SIGMA_ADD",
+            "log_SIGMA_PROP",
+            "omega_log_cholesky_0_0",
+            "omega_log_cholesky_1_0",
+            "omega_log_cholesky_1_1",
+            "omega_log_cholesky_2_0",
+            "omega_log_cholesky_2_1",
+            "omega_log_cholesky_2_2"
+          ],
+          "auxiliary": [
+            "ln_tau2[CL_i~WT]",
+            "ln_tau2[V_i~WT]",
+            "ln_tau2[Ka_i~WT]",
+            "ln_lambda2"
+          ]
+        },
+        "rows": 80,
+        "sha256": "bfaef2b17186979cc44fe65d62a0937d50b4cae9816eca45fde621e04f65bf79"
+      },
+      "population_prior": {
+        "schema_version": "mantra.population-prior/v1alpha1",
+        "digest": "99754e5e53137b1af3072dd494238c2583726e1717c0095b168de74a6882c95e",
+        "declaration": {
+          "schema_version": "mantra.population-prior/v1alpha1",
+          "description": "exported by mantra postre export for structure `CL_i~WT:linear + V_i~WT:linear + Ka_i~WT:linear`",
+          "factors": [
+            {
+              "kind": "bayesian_group_lasso",
+              "groups": [
+                {
+                  "id": "CL_i~WT",
+                  "parameters": [
+                    "SCR1_1"
+                  ]
+                },
+                {
+                  "id": "V_i~WT",
+                  "parameters": [
+                    "SCR2_1"
+                  ]
+                },
+                {
+                  "id": "Ka_i~WT",
+                  "parameters": [
+                    "SCR3_1"
+                  ]
+                }
+              ],
+              "rate": {
+                "kind": "gamma",
+                "shape": 1.0,
+                "rate": 0.001
+              }
+            },
+            {
+              "kind": "flat",
+              "parameters": [
+                "CL",
+                "V",
+                "Ka",
+                "SIGMA_ADD",
+                "SIGMA_PROP"
+              ],
+              "measure": "chart"
+            },
+            {
+              "kind": "flat",
+              "effects": [
+                "ETA_CL",
+                "ETA_V",
+                "ETA_KA"
+              ],
+              "measure": "natural"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "schema_version": "mantra.postre-export/v1alpha1",
+  "maturity": "research",
+  "bank_digest": "fed4943064df6c6935bf8848725e842ce1c2de9cf7bba20d0e74aee11bffb8ee",
+  "no_bank": "structure only: no draw was taken, so no bank was read.",
+  "population_fingerprint": "edbb5d394216c3f713e5c99e303cf51f05f8df134adc562414444901677a1b4e",
+  "base_fit_digest": "583b6c4bde204880bbffab41d9e2a14a570494fa36a439902b8f23cd66ab821e",
+  "source": {
+    "kind": "full_dictionary"
+  },
+  "structure": [
+    1,
+    1,
+    1
+  ],
+  "structure_label": "CL_i~WT:linear + V_i~WT:linear + Ka_i~WT:linear",
+  "groups": [
+    {
+      "id": "CL_i~WT",
+      "parameters": [
+        "SCR1_1"
+      ]
+    },
+    {
+      "id": "V_i~WT",
+      "parameters": [
+        "SCR2_1"
+      ]
+    },
+    {
+      "id": "Ka_i~WT",
+      "parameters": [
+        "SCR3_1"
+      ]
+    }
+  ],
+  "units": [
+    {
+      "parameter": "SCR1_1",
+      "label": "CL_i~WT:SCR1_1",
+      "unit": 1.0,
+      "start": 0.0
+    },
+    {
+      "parameter": "SCR2_1",
+      "label": "V_i~WT:SCR2_1",
+      "unit": 1.0,
+      "start": 0.0
+    },
+    {
+      "parameter": "SCR3_1",
+      "label": "Ka_i~WT:SCR3_1",
+      "unit": 1.0,
+      "start": 0.0
+    }
+  ],
+  "prior": {
+    "kind": "bayesian_group_lasso",
+    "rate": {
+      "kind": "gamma",
+      "shape": 1.0,
+      "rate": 0.001
+    }
+  },
+  "nuisance": "free",
+  "nuisance_statement": [
+    "sampled under an explicit flat factor on their chart coordinates, as a bank reference samples its locations: CL, V, Ka, SIGMA_ADD, SIGMA_PROP",
+    "every random-effect covariance is sampled under a flat factor on its entries; a bank reference's Omega is instead under no prior or a Gaussian of `omega_scale` on its log-Cholesky coordinates about the base fit's, a law this vocabulary has no factor for (a flat law on that chart gives an improper posterior), so the two differ in Omega's prior",
+    "nothing is held: residual parameters and every structural parameter are sampled, where a bank holds what its draws were made under"
+  ],
+  "package_semantic_hash": "bd8336f512617be1e550ee15760f52d21253aed1da18596f9e89115fe19d9701",
+  "prior_digest": "99754e5e53137b1af3072dd494238c2583726e1717c0095b168de74a6882c95e",
+  "transfers": "the structure and the starting values only: the prior is the declared one, and no posterior of the recycled objective is written as a prior"
+}

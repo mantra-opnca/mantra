@@ -1,0 +1,11 @@
+{
+ "schema_version": "mantra.held-out-density-request/v1alpha1",
+ "seed": 379,
+ "thin": 4,
+ "effect_draws": 50,
+ "proposal": {
+  "kind": "student_t",
+  "degrees_of_freedom": 4.0
+ },
+ "minimum_effective_sample_size": 5.0
+}
