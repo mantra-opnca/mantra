@@ -821,6 +821,12 @@ def process(mode, slugs, tier, mantra):
         print(f"\nFAILED {slug}:", file=sys.stderr)
         for problem in found:
             print("  " + problem.replace("\n", "\n  "), file=sys.stderr)
+    if problems and mode != "check":
+        # refresh and generate-data write what was missing (expected files, events): only what is
+        # still wrong after they ran counts
+        problems = load_all(slugs)[2]
+        for problem in problems:
+            print(f"still a metadata problem: {problem}", file=sys.stderr)
     return 1 if failures or problems else 0
 
 

@@ -1,0 +1,74 @@
+schema = "mantra.example/v1"
+slug = "viral-kinetics-target-cell-limited"
+title = "Target-cell-limited influenza viral kinetics"
+section = "disease"
+summary = "Baccam et al.'s target-cell-limited model on log10 viral load, values below the quantification limit scored as left-censored records (M3), T0 fixed for identifiability"
+tags = ["viral-dynamics", "infectious-disease", "generic-ode", "blq", "censoring", "log-state"]
+maturity = "runnable"
+provenance = "adapted"
+capabilities = ["generic_ode", "initial_state", "output_ports", "additive_normal", "left_censoring", "laplace_continuous"]
+validation_evidence = ["validation/global_start/IDENTIFIABILITY.md", "validation/global_start/fixtures/README.md", "validation/ode/README.md"]
+model = "model.json"
+events = "events.json"
+extra_files = ["design.py"]
+
+[[references]]
+citation = "Baccam P, Beauchemin C, Macken CA, Hayden FG, Perelson AS. Kinetics of influenza A virus infection in humans. J Virol. 2006;80(15):7590-7599."
+doi = "10.1128/JVI.01623-05"
+role = "model structure (target-cell-limited model) and the order of the parameter values"
+
+[[references]]
+citation = "Beal SL. Ways to fit a PK model with some data below the quantification limit. J Pharmacokinet Pharmacodyn. 2001;28:481-504."
+doi = "10.1023/A:1012299115260"
+role = "M3 likelihood of a below-LLOQ record"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2361203
+description = "20 untreated infected subjects, log10 viral titre at 12 times from 0.5 to 10 days post infection, simulated from the model's own values; values below 0.5 log10 TCID50/mL written as left-censored records."
+
+[data.lloq]
+LOG10_VIRAL_LOAD = 0.5
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "One replicate with random effects and residual noise drawn (censoring is a property of the data file, not of the simulation)."
+args = ["simulate", "{model}", "{events}", "--seed", "13", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values, censored records scored by their tail probability."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-8
+
+[[workflows]]
+name = "fit"
+tier = "full"
+description = "Fit BETA, DELTA, PT0, CLEAR and V0 with their IIV and the residual SD from perturbed starting values (rtr)."
+args = ["fit", "{model}", "{events}", "--threads", "1", "--output", "{out}"]
+start = { BETA = 4.0e-5, DELTA = 3.2, PT0 = 3.5e6, CLEAR = 2.5, V0 = 0.15 }
+rtol = 1e-4
+atol = 1e-7
+
+[[workflows]]
+name = "simulate-fit"
+tier = "full"
+description = "Two replicates of the design simulated at the fitted estimates (simulate --fit), as a posterior predictive check would."
+args = ["simulate", "{model}", "{events}", "--fit", "{fit.out}", "--seed", "21", "--replicates", "2", "--threads", "1", "--output", "{out}"]
+rtol = 1e-4
+atol = 1e-7

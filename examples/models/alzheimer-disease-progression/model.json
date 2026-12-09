@@ -1,0 +1,278 @@
+{
+  "capability_requirements": [
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "A",
+          "P"
+        ],
+        "derivatives": [
+          {
+            "args": [
+              {
+                "arg": {
+                  "id": "KEQ",
+                  "op": "fixed"
+                },
+                "op": "negate"
+              },
+              {
+                "id": "A",
+                "op": "state"
+              }
+            ],
+            "op": "multiply"
+          },
+          {
+            "args": [
+              {
+                "id": "ALPHA_i",
+                "op": "individual"
+              },
+              {
+                "left": {
+                  "op": "constant",
+                  "value": 1.0
+                },
+                "op": "subtract",
+                "right": {
+                  "denominator": {
+                    "op": "constant",
+                    "value": 80.0
+                  },
+                  "numerator": {
+                    "args": [
+                      {
+                        "id": "EPROT",
+                        "op": "fixed"
+                      },
+                      {
+                        "id": "KEQ",
+                        "op": "fixed"
+                      },
+                      {
+                        "id": "A",
+                        "op": "state"
+                      }
+                    ],
+                    "op": "multiply"
+                  },
+                  "op": "divide"
+                }
+              }
+            ],
+            "op": "multiply"
+          }
+        ],
+        "dosing": {
+          "dose_compartment": "A",
+          "mode": "direct"
+        },
+        "id": "DISEASE",
+        "kind": "generic_ode"
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "DISEASE",
+        "id": "ADAS_COG",
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SIGMA_ADAS"
+        },
+        "prediction": {
+          "output": {
+            "id": "ADAS"
+          }
+        },
+        "unit": {
+          "symbol": "1"
+        }
+      }
+    ],
+    "id": "alzheimer-disease-progression",
+    "individual_parameters": [
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "S0",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_S0",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "S0_i",
+        "unit": {
+          "symbol": "1"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "ALPHA",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_ALPHA",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "ALPHA_i",
+        "unit": {
+          "symbol": "1/d"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "args": [
+              {
+                "id": "S0_i",
+                "op": "individual"
+              },
+              {
+                "id": "P",
+                "op": "state"
+              },
+              {
+                "arg": {
+                  "args": [
+                    {
+                      "id": "EOFF",
+                      "op": "fixed"
+                    },
+                    {
+                      "id": "KEQ",
+                      "op": "fixed"
+                    },
+                    {
+                      "id": "A",
+                      "op": "state"
+                    },
+                    {
+                      "op": "constant",
+                      "value": 0.0125
+                    }
+                  ],
+                  "op": "multiply"
+                },
+                "op": "negate"
+              }
+            ],
+            "op": "add"
+          },
+          "id": "ADAS"
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "S0",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 28.7
+      },
+      {
+        "domain": "positive",
+        "id": "ALPHA",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/d"
+        },
+        "value": 0.01689
+      },
+      {
+        "domain": "positive",
+        "id": "KEQ",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/d"
+        },
+        "value": 0.03316
+      },
+      {
+        "domain": "positive",
+        "id": "EOFF",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 2.99
+      },
+      {
+        "domain": "positive",
+        "id": "EPROT",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.5
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SIGMA_ADAS",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 3.14
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.1,
+            0.0
+          ],
+          [
+            0.0,
+            0.09
+          ]
+        ],
+        "effects": [
+          "ETA_S0",
+          "ETA_ALPHA"
+        ],
+        "id": "IIV",
+        "structure": {
+          "blocks": [
+            [
+              "ETA_S0"
+            ],
+            [
+              "ETA_ALPHA"
+            ]
+          ],
+          "kind": "block_diagonal"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,75 @@
+schema = "mantra.example/v1"
+slug = "pkpd-composition"
+title = "A PK/PD model composed from two packages"
+section = "advanced"
+summary = "An oral one-compartment PK package and an indirect-response (inhibition of production) PD package joined through declared ports by `mantra compose` into one flattened generic_ode package, then simulated and fitted to concentration and response"
+tags = ["composition", "pkpd", "indirect-response", "ports", "multi-endpoint", "generic-ode"]
+maturity = "runnable"
+provenance = "inspired"
+capabilities = ["model_composition", "interface_ports", "lowered_analytical_kernel", "generic_ode", "multiple_endpoints", "block_diagonal_omega", "proportional_normal", "additive_normal", "laplace_continuous"]
+validation_evidence = ["validation/model_composition/README.md"]
+model = "model.json"
+events = "events.json"
+extra_files = ["design.py", "pkpd.composition.json", "pk.model.json", "pd.model.json"]
+
+[[references]]
+citation = "Dayneka NL, Garg V, Jusko WJ. Comparison of four basic models of indirect pharmacodynamic responses. J Pharmacokinet Biopharm. 1993;21(4):457-478."
+doi = "10.1007/BF01061691"
+role = "indirect-response model I (inhibition of the production of the response)"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2361206
+description = "18 subjects in three oral single-dose arms of 6 (10, 30 and 100 mg), concentration at 7 times to 24 h and the response at baseline and 7 times to 48 h, simulated from the flattened package's own values."
+
+[[workflows]]
+name = "compose"
+tier = "quick"
+description = "Flatten the composition over its two child packages (each pinned by semantic hash) into one package."
+args = ["compose", "{dir}/pkpd.composition.json", "--child", "pk={dir}/pk.model.json", "--child", "pd={dir}/pd.model.json", "--output", "{out}", "--record", "{tmp}/composition-record.json"]
+summary = ["schema_version", "scientific_model.id", "scientific_model.parameters[*].id", "scientific_model.components[0].kind", "scientific_model.components[0].compartments", "scientific_model.endpoints[*].id"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "compose-check"
+tier = "quick"
+description = "The package compose writes has the committed model.json's semantic hash (compare expected/model-check.json)."
+args = ["model", "check", "{compose.out}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the committed flattened package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "One replicate of both endpoints with random effects and residual noise drawn."
+args = ["simulate", "{model}", "{events}", "--seed", "18", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective of the flattened package at its values."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-8
+
+[[workflows]]
+name = "fit"
+tier = "full"
+description = "Fit the PK and PD parameters jointly from both endpoints, from perturbed starting values (rtr)."
+args = ["fit", "{model}", "{events}", "--threads", "1", "--output", "{out}"]
+start = { "pk.CL" = 3.0, "pk.V" = 40.0, "pd.KOUT" = 0.3, "pd.IC50" = 1.5 }
+rtol = 1e-4
+atol = 1e-7

@@ -1,0 +1,367 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "viral_kinetics_target_cell_limited",
+    "parameters": [
+      {
+        "id": "BETA",
+        "value": 2.7e-05,
+        "unit": {
+          "symbol": "1/d"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "DELTA",
+        "value": 4.0,
+        "unit": {
+          "symbol": "1/d"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "PT0",
+        "value": 4800000.0,
+        "unit": {
+          "symbol": "1/d"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "CLEAR",
+        "value": 3.0,
+        "unit": {
+          "symbol": "1/d"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V0",
+        "value": 0.093,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_LOG10V",
+        "value": 0.25,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_BETA",
+          "ETA_DELTA"
+        ],
+        "covariance": [
+          [
+            0.09,
+            0.0
+          ],
+          [
+            0.0,
+            0.09
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "BETA_i",
+        "unit": {
+          "symbol": "1/d"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "BETA"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_BETA"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "DELTA_i",
+        "unit": {
+          "symbol": "1/d"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "DELTA"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_DELTA"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "PT0_i",
+        "unit": {
+          "symbol": "1/d"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "PT0"
+        }
+      },
+      {
+        "id": "CLEAR_i",
+        "unit": {
+          "symbol": "1/d"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "CLEAR"
+        }
+      },
+      {
+        "id": "W0_i",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "log",
+          "arg": {
+            "op": "divide",
+            "numerator": {
+              "op": "fixed",
+              "id": "V0"
+            },
+            "denominator": {
+              "op": "constant",
+              "value": 1e-06
+            }
+          }
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "TCL",
+        "compartments": [
+          "TAU",
+          "IOTA",
+          "W"
+        ],
+        "derivatives": [
+          {
+            "op": "negate",
+            "arg": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "BETA_i"
+                },
+                {
+                  "op": "state",
+                  "id": "TAU"
+                },
+                {
+                  "op": "constant",
+                  "value": 1e-06
+                },
+                {
+                  "op": "exp",
+                  "arg": {
+                    "op": "state",
+                    "id": "W"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "op": "add",
+            "args": [
+              {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "constant",
+                    "value": 1000000.0
+                  },
+                  {
+                    "op": "multiply",
+                    "args": [
+                      {
+                        "op": "individual",
+                        "id": "BETA_i"
+                      },
+                      {
+                        "op": "state",
+                        "id": "TAU"
+                      },
+                      {
+                        "op": "constant",
+                        "value": 1e-06
+                      },
+                      {
+                        "op": "exp",
+                        "arg": {
+                          "op": "state",
+                          "id": "W"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "negate",
+                "arg": {
+                  "op": "multiply",
+                  "args": [
+                    {
+                      "op": "individual",
+                      "id": "DELTA_i"
+                    },
+                    {
+                      "op": "state",
+                      "id": "IOTA"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "op": "add",
+            "args": [
+              {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "divide",
+                    "numerator": {
+                      "op": "individual",
+                      "id": "PT0_i"
+                    },
+                    "denominator": {
+                      "op": "constant",
+                      "value": 1.0
+                    }
+                  },
+                  {
+                    "op": "state",
+                    "id": "IOTA"
+                  },
+                  {
+                    "op": "exp",
+                    "arg": {
+                      "op": "negate",
+                      "arg": {
+                        "op": "state",
+                        "id": "W"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "op": "negate",
+                "arg": {
+                  "op": "individual",
+                  "id": "CLEAR_i"
+                }
+              }
+            ]
+          }
+        ],
+        "dosing": {
+          "mode": "routes",
+          "iv": {
+            "compartment": "IOTA"
+          }
+        },
+        "initial_state": {
+          "TAU": {
+            "source": "literal",
+            "value": 1.0
+          },
+          "W": {
+            "source": "individual",
+            "id": "W0_i"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "LOG10_VIRAL_LOAD",
+        "component": "TCL",
+        "prediction": {
+          "output": {
+            "id": "LOG10V"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SIGMA_LOG10V"
+        }
+      }
+    ],
+    "interface": {
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "LOG10V",
+          "expression": {
+            "op": "divide",
+            "numerator": {
+              "op": "add",
+              "args": [
+                {
+                  "op": "state",
+                  "id": "W"
+                },
+                {
+                  "op": "constant",
+                  "value": -13.815510557964274
+                }
+              ]
+            },
+            "denominator": {
+              "op": "constant",
+              "value": 2.302585092994046
+            }
+          }
+        }
+      ]
+    }
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.generic_ode"
+  ],
+  "extensions": {}
+}

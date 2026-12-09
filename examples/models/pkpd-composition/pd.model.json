@@ -1,0 +1,234 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "pd-irm",
+    "parameters": [
+      {
+        "id": "KIN",
+        "value": 12.0,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KOUT",
+        "value": 0.4,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "IMAX",
+        "value": 0.8,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "IC50",
+        "value": 0.9,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_RESP",
+        "value": 1.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_IC50"
+        ],
+        "covariance": [
+          [
+            0.08
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "IC50_i",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "IC50"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_IC50"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "R0_i",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "divide",
+          "numerator": {
+            "op": "fixed",
+            "id": "KIN"
+          },
+          "denominator": {
+            "op": "fixed",
+            "id": "KOUT"
+          }
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "PD",
+        "compartments": [
+          "R"
+        ],
+        "derivatives": [
+          {
+            "op": "subtract",
+            "left": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "KIN"
+                },
+                {
+                  "op": "subtract",
+                  "left": {
+                    "op": "constant",
+                    "value": 1.0
+                  },
+                  "right": {
+                    "op": "divide",
+                    "numerator": {
+                      "op": "multiply",
+                      "args": [
+                        {
+                          "op": "fixed",
+                          "id": "IMAX"
+                        },
+                        {
+                          "op": "covariate",
+                          "id": "CP"
+                        }
+                      ]
+                    },
+                    "denominator": {
+                      "op": "add",
+                      "args": [
+                        {
+                          "op": "individual",
+                          "id": "IC50_i"
+                        },
+                        {
+                          "op": "covariate",
+                          "id": "CP"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "KOUT"
+                },
+                {
+                  "op": "state",
+                  "id": "R"
+                }
+              ]
+            }
+          }
+        ],
+        "dosing": {
+          "mode": "routes",
+          "iv": {
+            "compartment": "R"
+          }
+        },
+        "initial_state": {
+          "R": {
+            "source": "individual",
+            "id": "R0_i"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "RESP",
+        "component": "PD",
+        "prediction": {
+          "compartment": {
+            "id": "R"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SIGMA_RESP"
+        }
+      }
+    ],
+    "interface": {
+      "inputs": [
+        {
+          "id": "CP_IN",
+          "covariate": "CP",
+          "unit": {
+            "symbol": "mg/L"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "id": "RESPONSE",
+          "unit": {
+            "symbol": "1"
+          },
+          "expression": {
+            "op": "state",
+            "id": "R"
+          }
+        }
+      ]
+    }
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.generic_ode"
+  ],
+  "extensions": {}
+}

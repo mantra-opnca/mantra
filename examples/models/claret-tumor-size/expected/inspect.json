@@ -1,0 +1,79 @@
+{
+ "capability_requirements": [
+  "covariate.time_invariant",
+  "iiv.lognormal",
+  "pk.generic_ode"
+ ],
+ "execution": {
+  "components": [
+   {
+    "affine_in_state": {
+     "affine": false,
+     "reasons": [
+      {
+       "compartment": "Y",
+       "reason": {
+        "kind": "product_of_states"
+       }
+      }
+     ]
+    },
+    "authored_kind": "generic_ode",
+    "executes_on": "integrator",
+    "id": "TSD",
+    "resolved_backend": "integrator"
+   }
+  ],
+  "notices": []
+ },
+ "migration": null,
+ "mu_reference": {
+  "not_referenced": [],
+  "referenced": [
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_Y0",
+    "parameter": "Y0_i",
+    "population": "Y0",
+    "source": {
+     "kind": "proved"
+    }
+   },
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_KL",
+    "parameter": "KL_i",
+    "population": "KL",
+    "source": {
+     "kind": "proved"
+    }
+   },
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_KD0",
+    "parameter": "KD0_i",
+    "population": "KD0",
+    "source": {
+     "kind": "proved"
+    }
+   }
+  ]
+ },
+ "random_effect_transforms": [],
+ "reads": {
+  "clocks": [],
+  "time": {
+   "read": false,
+   "units": []
+  }
+ },
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": "claret-tumor-size-dynamics",
+ "semantic_hash": "7b5127d7eb1a4f6ab2d3540561aedc4fef87d3d897f2d4e780c813dee21b73cf"
+}

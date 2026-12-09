@@ -1,0 +1,282 @@
+{
+  "capability_requirements": [
+    "covariate.time_invariant",
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "Y",
+          "R"
+        ],
+        "derivatives": [
+          {
+            "left": {
+              "args": [
+                {
+                  "id": "KL_i",
+                  "op": "individual"
+                },
+                {
+                  "id": "Y",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "id": "KD0_i",
+                  "op": "individual"
+                },
+                {
+                  "id": "R",
+                  "op": "state"
+                },
+                {
+                  "id": "EXPO",
+                  "op": "covariate"
+                },
+                {
+                  "id": "Y",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "args": [
+              {
+                "arg": {
+                  "id": "LAMBDA",
+                  "op": "fixed"
+                },
+                "op": "negate"
+              },
+              {
+                "id": "R",
+                "op": "state"
+              }
+            ],
+            "op": "multiply"
+          }
+        ],
+        "dosing": {
+          "dose_compartment": "Y",
+          "mode": "direct"
+        },
+        "id": "TSD",
+        "initial_state": {
+          "R": {
+            "source": "literal",
+            "value": 1.0
+          },
+          "Y": {
+            "id": "Y0_i",
+            "source": "individual"
+          }
+        },
+        "kind": "generic_ode"
+      }
+    ],
+    "covariates": [
+      {
+        "id": "EXPO",
+        "imputation": "step_forward"
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "TSD",
+        "id": "TUMOR_SIZE",
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SIGMA_ADD",
+          "sigma_prop": "SIGMA_PROP"
+        },
+        "prediction": {
+          "compartment": {
+            "id": "Y"
+          }
+        },
+        "unit": {
+          "symbol": "mm"
+        }
+      }
+    ],
+    "id": "claret-tumor-size-dynamics",
+    "individual_parameters": [
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "Y0",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_Y0",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "Y0_i",
+        "unit": {
+          "symbol": "mm"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "KL",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_KL",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "KL_i",
+        "unit": {
+          "symbol": "1/wk"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "KD0",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_KD0",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "KD0_i",
+        "unit": {
+          "symbol": "1/wk"
+        }
+      }
+    ],
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "Y0",
+        "role": "structural",
+        "unit": {
+          "symbol": "mm"
+        },
+        "value": 100.0
+      },
+      {
+        "domain": "positive",
+        "id": "KL",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/wk"
+        },
+        "value": 0.021
+      },
+      {
+        "domain": "positive",
+        "id": "KD0",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/wk"
+        },
+        "value": 0.1
+      },
+      {
+        "domain": "positive",
+        "id": "LAMBDA",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/wk"
+        },
+        "value": 0.053
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SIGMA_ADD",
+        "role": "residual",
+        "unit": {
+          "symbol": "mm"
+        },
+        "value": 2.0
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SIGMA_PROP",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.08
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.09,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.16,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.16
+          ]
+        ],
+        "effects": [
+          "ETA_Y0",
+          "ETA_KL",
+          "ETA_KD0"
+        ],
+        "id": "IIV",
+        "structure": {
+          "blocks": [
+            [
+              "ETA_Y0"
+            ],
+            [
+              "ETA_KL"
+            ],
+            [
+              "ETA_KD0"
+            ]
+          ],
+          "kind": "block_diagonal"
+        }
+      }
+    ]
+  }
+}

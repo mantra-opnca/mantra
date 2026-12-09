@@ -1,0 +1,66 @@
+schema = "mantra.example/v1"
+slug = "simeoni-tumor-growth"
+title = "Simeoni tumour growth inhibition in xenografts"
+section = "disease"
+summary = "Exponential-then-linear xenograft growth (psi = 20 switch) with paclitaxel moving proliferating cells through three damaged-cell transit compartments; control and two q4d x3 dose arms"
+tags = ["oncology", "tumour-growth", "xenograft", "transit-compartments", "generic-ode", "pkpd"]
+maturity = "runnable"
+provenance = "adapted"
+capabilities = ["generic_ode", "initial_state", "output_ports", "combined_normal", "block_diagonal_omega", "laplace_continuous"]
+validation_evidence = ["validation/ode/README.md"]
+model = "model.json"
+events = "events.json"
+extra_files = ["design.py"]
+
+[authoring]
+script = "build.sh"
+
+[[references]]
+citation = "Simeoni M, Magni P, Cammia C, De Nicolao G, Croci V, Pesenti E, Germani M, Poggesi I, Rocchetti M. Predictive pharmacokinetic-pharmacodynamic modeling of tumor growth kinetics in xenograft models after administration of anticancer agents. Cancer Res. 2004;64(3):1094-1101."
+doi = "10.1158/0008-5472.CAN-03-2524"
+role = "model structure; paclitaxel parameter values and plasma PK (as restated in the nlmixr2lib encoding)"
+
+[[references]]
+citation = "nlmixr2lib model library: oncology_xenograft_simeoni_2004 (Simeoni 2004 paclitaxel experiment 1, with page references to the paper's Table 2 and Results)."
+url = "https://github.com/nlmixr2/nlmixr2lib/blob/main/inst/modeldb/therapeuticArea/oncology/oncology_xenograft_simeoni_2004.R"
+role = "secondary source for the parameter values (the original table was not accessible to the author of this example)"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2361201
+description = "24 mice in three arms of 8 (vehicle control; paclitaxel 15 and 30 mg/kg IV bolus on days 8, 12 and 16), tumour weight every two days from day 4 to day 22 (measured before the day's dose), simulated from the model's own values."
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "One replicate with random effects and residual noise drawn."
+args = ["simulate", "{model}", "{events}", "--seed", "14", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-8
+
+[[workflows]]
+name = "fit"
+tier = "full"
+description = "Fit growth, drug potency and damage-transit parameters, their IIV and the residual error from perturbed starting values (rtr); the paclitaxel PK stays at the source's separately fitted values. About two minutes."
+args = ["fit", "{model}", "{events}", "--threads", "1", "--output", "{out}"]
+start = { W0 = 0.08, LAMBDA0 = 0.2, LAMBDA1 = 1.1, K2 = 0.0004, K1 = 0.6 }
+rtol = 1e-4
+atol = 1e-7

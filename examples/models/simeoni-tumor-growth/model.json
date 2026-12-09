@@ -1,0 +1,549 @@
+{
+  "capability_requirements": [
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "A",
+          "AP",
+          "X1",
+          "X2",
+          "X3",
+          "X4"
+        ],
+        "derivatives": [
+          {
+            "args": [
+              {
+                "args": [
+                  {
+                    "arg": {
+                      "args": [
+                        {
+                          "op": "constant",
+                          "value": 20.832
+                        },
+                        {
+                          "op": "constant",
+                          "value": 0.144
+                        }
+                      ],
+                      "op": "add"
+                    },
+                    "op": "negate"
+                  },
+                  {
+                    "id": "A",
+                    "op": "state"
+                  }
+                ],
+                "op": "multiply"
+              },
+              {
+                "args": [
+                  {
+                    "op": "constant",
+                    "value": 2.0112
+                  },
+                  {
+                    "id": "AP",
+                    "op": "state"
+                  }
+                ],
+                "op": "multiply"
+              }
+            ],
+            "op": "add"
+          },
+          {
+            "left": {
+              "args": [
+                {
+                  "op": "constant",
+                  "value": 0.144
+                },
+                {
+                  "id": "A",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "op": "constant",
+                  "value": 2.0112
+                },
+                {
+                  "id": "AP",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "left": {
+              "denominator": {
+                "base": {
+                  "args": [
+                    {
+                      "op": "constant",
+                      "value": 1.0
+                    },
+                    {
+                      "base": {
+                        "args": [
+                          {
+                            "denominator": {
+                              "id": "LAMBDA1_i",
+                              "op": "individual"
+                            },
+                            "numerator": {
+                              "id": "LAMBDA0_i",
+                              "op": "individual"
+                            },
+                            "op": "divide"
+                          },
+                          {
+                            "args": [
+                              {
+                                "id": "X1",
+                                "op": "state"
+                              },
+                              {
+                                "id": "X2",
+                                "op": "state"
+                              },
+                              {
+                                "id": "X3",
+                                "op": "state"
+                              },
+                              {
+                                "id": "X4",
+                                "op": "state"
+                              }
+                            ],
+                            "op": "add"
+                          }
+                        ],
+                        "op": "multiply"
+                      },
+                      "exponent": {
+                        "op": "constant",
+                        "value": 20.0
+                      },
+                      "op": "pow"
+                    }
+                  ],
+                  "op": "add"
+                },
+                "exponent": {
+                  "denominator": {
+                    "op": "constant",
+                    "value": 20.0
+                  },
+                  "numerator": {
+                    "op": "constant",
+                    "value": 1.0
+                  },
+                  "op": "divide"
+                },
+                "op": "pow"
+              },
+              "numerator": {
+                "args": [
+                  {
+                    "id": "LAMBDA0_i",
+                    "op": "individual"
+                  },
+                  {
+                    "id": "X1",
+                    "op": "state"
+                  }
+                ],
+                "op": "multiply"
+              },
+              "op": "divide"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "id": "K2_i",
+                  "op": "individual"
+                },
+                {
+                  "denominator": {
+                    "op": "constant",
+                    "value": 0.81
+                  },
+                  "numerator": {
+                    "args": [
+                      {
+                        "op": "constant",
+                        "value": 1000.0
+                      },
+                      {
+                        "id": "A",
+                        "op": "state"
+                      }
+                    ],
+                    "op": "multiply"
+                  },
+                  "op": "divide"
+                },
+                {
+                  "id": "X1",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "left": {
+              "args": [
+                {
+                  "id": "K2_i",
+                  "op": "individual"
+                },
+                {
+                  "denominator": {
+                    "op": "constant",
+                    "value": 0.81
+                  },
+                  "numerator": {
+                    "args": [
+                      {
+                        "op": "constant",
+                        "value": 1000.0
+                      },
+                      {
+                        "id": "A",
+                        "op": "state"
+                      }
+                    ],
+                    "op": "multiply"
+                  },
+                  "op": "divide"
+                },
+                {
+                  "id": "X1",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "id": "K1",
+                  "op": "fixed"
+                },
+                {
+                  "id": "X2",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "args": [
+              {
+                "id": "K1",
+                "op": "fixed"
+              },
+              {
+                "left": {
+                  "id": "X2",
+                  "op": "state"
+                },
+                "op": "subtract",
+                "right": {
+                  "id": "X3",
+                  "op": "state"
+                }
+              }
+            ],
+            "op": "multiply"
+          },
+          {
+            "args": [
+              {
+                "id": "K1",
+                "op": "fixed"
+              },
+              {
+                "left": {
+                  "id": "X3",
+                  "op": "state"
+                },
+                "op": "subtract",
+                "right": {
+                  "id": "X4",
+                  "op": "state"
+                }
+              }
+            ],
+            "op": "multiply"
+          }
+        ],
+        "dosing": {
+          "dose_compartment": "A",
+          "mode": "direct"
+        },
+        "id": "TGI",
+        "initial_state": {
+          "X1": {
+            "id": "W0_i",
+            "source": "individual"
+          }
+        },
+        "kind": "generic_ode"
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "TGI",
+        "id": "TUMOR_WEIGHT",
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SIGMA_ADD",
+          "sigma_prop": "SIGMA_PROP"
+        },
+        "prediction": {
+          "output": {
+            "id": "WTUMOR"
+          }
+        },
+        "unit": {
+          "symbol": "g"
+        }
+      }
+    ],
+    "id": "simeoni-tumor-growth-inhibition",
+    "individual_parameters": [
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "W0",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_W0",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "W0_i",
+        "unit": {
+          "symbol": "g"
+        }
+      },
+      {
+        "expression": {
+          "id": "LAMBDA0",
+          "op": "fixed"
+        },
+        "id": "LAMBDA0_i",
+        "unit": {
+          "symbol": "1/d"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "LAMBDA1",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_LAMBDA1",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "LAMBDA1_i",
+        "unit": {
+          "symbol": "g/d"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "K2",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_K2",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "K2_i",
+        "unit": {
+          "symbol": "mL/(ng.d)"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "args": [
+              {
+                "id": "X1",
+                "op": "state"
+              },
+              {
+                "id": "X2",
+                "op": "state"
+              },
+              {
+                "id": "X3",
+                "op": "state"
+              },
+              {
+                "id": "X4",
+                "op": "state"
+              }
+            ],
+            "op": "add"
+          },
+          "id": "WTUMOR"
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "W0",
+        "role": "structural",
+        "unit": {
+          "symbol": "g"
+        },
+        "value": 0.055
+      },
+      {
+        "domain": "positive",
+        "id": "LAMBDA0",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/d"
+        },
+        "value": 0.273
+      },
+      {
+        "domain": "positive",
+        "id": "LAMBDA1",
+        "role": "structural",
+        "unit": {
+          "symbol": "g/d"
+        },
+        "value": 0.814
+      },
+      {
+        "domain": "positive",
+        "id": "K2",
+        "role": "structural",
+        "unit": {
+          "symbol": "mL/(ng.d)"
+        },
+        "value": 0.000629
+      },
+      {
+        "domain": "positive",
+        "id": "K1",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/d"
+        },
+        "value": 0.968
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SIGMA_ADD",
+        "role": "residual",
+        "unit": {
+          "symbol": "g"
+        },
+        "value": 0.01
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SIGMA_PROP",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.1
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.04,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.04,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.09
+          ]
+        ],
+        "effects": [
+          "ETA_W0",
+          "ETA_LAMBDA1",
+          "ETA_K2"
+        ],
+        "id": "IIV",
+        "structure": {
+          "blocks": [
+            [
+              "ETA_W0"
+            ],
+            [
+              "ETA_LAMBDA1"
+            ],
+            [
+              "ETA_K2"
+            ]
+          ],
+          "kind": "block_diagonal"
+        }
+      }
+    ]
+  }
+}

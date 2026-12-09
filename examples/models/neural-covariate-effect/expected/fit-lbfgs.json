@@ -1,0 +1,86 @@
+{
+ "converged": true,
+ "estimates": {
+  "parameters": {
+   "CL": 6.579163679303893,
+   "EFF_L1_B0": -0.09978316774590576,
+   "EFF_L1_B1": -0.09987092472193318,
+   "EFF_L1_B2": 0.0999122780777699,
+   "EFF_L1_B3": -0.099850457441007,
+   "EFF_L1_W0_0": 0.03362436985710268,
+   "EFF_L1_W0_1": 0.38147909458008067,
+   "EFF_L1_W1_0": 0.033699477607502595,
+   "EFF_L1_W1_1": 0.3815235234706159,
+   "EFF_L1_W2_0": -0.03357007414995648,
+   "EFF_L1_W2_1": -0.38149142566832694,
+   "EFF_L1_W3_0": 0.03368050630106891,
+   "EFF_L1_W3_1": 0.3815845469435024,
+   "EFF_L2_B0": -0.28735378839610404,
+   "EFF_L2_W0_0": 0.5988450960973742,
+   "EFF_L2_W0_1": 0.5988092086913372,
+   "EFF_L2_W0_2": -0.5988488774345273,
+   "EFF_L2_W0_3": 0.5988273183079921,
+   "Ka": 1.1516340069181445,
+   "SIGMA_ADD": 0.03445693428030339,
+   "SIGMA_PROP": 0.10166155647069455,
+   "V": 22.525853499200736
+  },
+  "random_effects": {
+   "IIV": [
+    [
+     0.08567279228954244,
+     0.049512844696137634,
+     0.026578799582677587
+    ],
+    [
+     0.049512844696137634,
+     0.17229802053192386,
+     0.03949152485043476
+    ],
+    [
+     0.026578799582677587,
+     0.03949152485043476,
+     0.16289170812533793
+    ]
+   ]
+  }
+ },
+ "latent_structure": "single_level",
+ "objective": 53.220708412965095,
+ "optimizer": "damped_lbfgs_product_manifold",
+ "uncertainty": {
+  "metric_operator": "full_observed_laplace_hessian",
+  "qualified": false,
+  "standard_errors": {
+   "CL": 0.40250989590691,
+   "EFF_L1_B0": null,
+   "EFF_L1_B1": null,
+   "EFF_L1_B2": null,
+   "EFF_L1_B3": null,
+   "EFF_L1_W0_0": null,
+   "EFF_L1_W0_1": null,
+   "EFF_L1_W1_0": null,
+   "EFF_L1_W1_1": null,
+   "EFF_L1_W2_0": null,
+   "EFF_L1_W2_1": null,
+   "EFF_L1_W3_0": null,
+   "EFF_L1_W3_1": null,
+   "EFF_L2_B0": null,
+   "EFF_L2_W0_0": null,
+   "EFF_L2_W0_1": null,
+   "EFF_L2_W0_2": null,
+   "EFF_L2_W0_3": null,
+   "Ka": 0.10598564904776821,
+   "SIGMA_ADD": 0.005784270844902943,
+   "SIGMA_PROP": 0.008180184599392942,
+   "V": 1.9727348518132906,
+   "omega_covariance[ETA_KA,ETA_CL]": 0.0278806535329101,
+   "omega_covariance[ETA_KA,ETA_V]": 0.040754360179158455,
+   "omega_covariance[ETA_V,ETA_CL]": 0.028420463568955355,
+   "omega_variance[ETA_CL]": 0.025718531595529774,
+   "omega_variance[ETA_KA]": 0.05943475658196284,
+   "omega_variance[ETA_V]": 0.052399175014365994
+  },
+  "status": "warning"
+ }
+}

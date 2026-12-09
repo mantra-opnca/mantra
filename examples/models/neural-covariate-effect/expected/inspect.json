@@ -1,0 +1,103 @@
+{
+ "capability_requirements": [
+  "pk.one_compartment",
+  "route.extravascular_first_order",
+  "iiv.lognormal",
+  "covariate.time_invariant",
+  "model.neural_network"
+ ],
+ "execution": {
+  "components": [
+   {
+    "authored_kind": "one_compartment_linear",
+    "id": "PK",
+    "resolved_backend": null
+   }
+  ],
+  "notices": []
+ },
+ "migration": null,
+ "mu_reference": {
+  "not_referenced": [],
+  "referenced": [
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_CL",
+    "parameter": "CL_i",
+    "population": "CL",
+    "source": {
+     "kind": "proved"
+    }
+   },
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_V",
+    "parameter": "V_i",
+    "population": "V",
+    "source": {
+     "kind": "proved"
+    }
+   },
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_KA",
+    "parameter": "Ka_i",
+    "population": "Ka",
+    "source": {
+     "kind": "proved"
+    }
+   }
+  ]
+ },
+ "networks": [
+  {
+   "constant_slots": 0,
+   "distinct_calls": 1,
+   "free_parameters": 17,
+   "id": "EFF",
+   "initialization": {
+    "digest": "sha256:384333adca7169732b154a8904407de9b07b283da76111de0ad09a7963d87835",
+    "method": "glorot_uniform",
+    "seed": 17
+   },
+   "inputs": [
+    "WT",
+    "AGE"
+   ],
+   "layers": [
+    {
+     "activation": "tanh",
+     "bias": true,
+     "skip_from": null,
+     "width": 4
+    },
+    {
+     "activation": "identity",
+     "bias": true,
+     "skip_from": null,
+     "width": 1
+    }
+   ],
+   "outputs": [
+    "EFFECT"
+   ]
+  }
+ ],
+ "random_effect_transforms": [],
+ "reads": {
+  "clocks": [],
+  "time": {
+   "read": false,
+   "units": []
+  }
+ },
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": "neural-covariate-oral-one-compartment",
+ "semantic_hash": "ff58cb25d2cafd1f9951f7db598a4109beabe5371e3975cc5ec1a5ab8439b60e"
+}

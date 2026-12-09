@@ -91,6 +91,23 @@ platforms and for deliberate numerical changes:
 
 Do not loosen a tolerance to make a failure go away. Find out what moved.
 
+### Practical notes
+
+These are lessons from writing the first examples:
+- **One subject-level block.** A package has one subject-level random-effect block. To fix the covariances
+  at zero, declare its `structure` as `block_diagonal` with singleton groups (`mantra model patch`). A
+  dense Omega estimated from a few dozen subjects often runs into a correlation of one.
+- **`generic_ode` dosing.** A `generic_ode` declares `dosing` even when the events carry no dose, as in a
+  disease model. Declare a direct route and say in the README that no dose is given.
+- **`--threads`.** `simulate`, `fit` and `information` take `--threads 1`, but `evaluate-population` and
+  `diagnostics` do not accept the flag.
+- **Fit time.** Keep a quick-tier fit to a few seconds. Fewer subjects, fewer random effects, or a
+  held request (`--held-request`) for what the design cannot inform are all acceptable; say in the
+  README what was held or dropped, and why. A slow fit belongs in the full tier.
+- **Truth against estimate.** When an estimate is far from its generating value, compare the objective
+  at both points. If it is lower at the estimate, the data set itself supports the estimate. Report the
+  random effects the simulation realized (their mean and variance) next to Omega.
+
 ### References
 
 Cite every source with a DOI, PMID or URL that you have checked resolves to that work. Keep the DOI

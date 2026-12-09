@@ -1,0 +1,60 @@
+{
+ "converged": true,
+ "estimates": {
+  "parameters": {
+   "pd.IC50": 0.9796695645763016,
+   "pd.IMAX": 0.8272402539020703,
+   "pd.KIN": 11.985809487617047,
+   "pd.KOUT": 0.399800039153468,
+   "pd.SIGMA_RESP": 0.9722379439273834,
+   "pk.CL": 4.036182836087665,
+   "pk.KA": 1.0397604835634966,
+   "pk.SIGMA_CONC": 0.0970999282003581,
+   "pk.V": 27.7817344643647
+  },
+  "random_effects": {
+   "IIV": [
+    [
+     0.052602809437579466,
+     0.027621917160444983,
+     0.0
+    ],
+    [
+     0.027621917160444983,
+     0.061438109424270554,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0881965310878986
+    ]
+   ]
+  }
+ },
+ "latent_structure": "single_level",
+ "objective": 33.25283516585242,
+ "optimizer": "riemannian_trust_region_product_manifold",
+ "uncertainty": {
+  "metric_operator": "full_observed_laplace_hessian",
+  "qualified": true,
+  "standard_errors": {
+   "omega_covariance[pd.ETA_IC50,pk.ETA_CL]": 0.0,
+   "omega_covariance[pd.ETA_IC50,pk.ETA_V]": 0.0,
+   "omega_covariance[pk.ETA_V,pk.ETA_CL]": 0.015405999742648708,
+   "omega_variance[pd.ETA_IC50]": 0.038593463251384165,
+   "omega_variance[pk.ETA_CL]": 0.01799538745653111,
+   "omega_variance[pk.ETA_V]": 0.021233944528799207,
+   "pd.IC50": 0.14132125738363283,
+   "pd.IMAX": 0.05721060763243883,
+   "pd.KIN": 0.7432254634107855,
+   "pd.KOUT": 0.02447138287273237,
+   "pd.SIGMA_RESP": 0.061484724246196866,
+   "pk.CL": 0.22178707868747266,
+   "pk.KA": 0.034597922473587596,
+   "pk.SIGMA_CONC": 0.00721542385631459,
+   "pk.V": 1.686343675539856
+  },
+  "status": "ok"
+ }
+}

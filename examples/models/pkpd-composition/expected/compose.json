@@ -1,0 +1,25 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model.components[0].compartments": [
+  "pk.central",
+  "pk.depot",
+  "pd.R"
+ ],
+ "scientific_model.components[0].kind": "generic_ode",
+ "scientific_model.endpoints[*].id": [
+  "pk.CONC",
+  "pd.RESP"
+ ],
+ "scientific_model.id": "pkpd-irm",
+ "scientific_model.parameters[*].id": [
+  "pk.CL",
+  "pk.V",
+  "pk.KA",
+  "pk.SIGMA_CONC",
+  "pd.KIN",
+  "pd.KOUT",
+  "pd.IMAX",
+  "pd.IC50",
+  "pd.SIGMA_RESP"
+ ]
+}

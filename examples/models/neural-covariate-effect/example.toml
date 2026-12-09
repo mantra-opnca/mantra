@@ -1,0 +1,79 @@
+schema = "mantra.example/v1"
+slug = "neural-covariate-effect"
+title = "A learned covariate effect: a feed-forward network on clearance"
+section = "advanced"
+summary = "Oral one-compartment PK whose clearance is multiplied by a declared 2 -> 4 tanh -> 1 positive network of weight and age (17 weights), fitted under an L2 weight penalty declared as a population prior (MAP)"
+tags = ["neural-network", "covariates", "machine-learning", "pk", "population-prior", "map"]
+maturity = "runnable"
+provenance = "inspired"
+capabilities = ["networks", "one_compartment_linear", "extravascular_first_order", "time_invariant_covariates", "combined_normal", "population_prior", "laplace_continuous"]
+validation_evidence = ["validation/neural_prediction/README.md", "validation/population_prior/README.md"]
+model = "model.json"
+events = "events.json"
+extra_files = ["weight-prior.json"]
+
+[[references]]
+citation = "Valderrama D, Ponce-Bobadilla AV, Mensing S, Froehlich H, Stodtmann S. Integrating machine learning with pharmacokinetic models: Benefits of scientific machine learning in adding neural networks components to existing PK models. CPT Pharmacometrics Syst Pharmacol. 2024;13(1):41-53."
+doi = "10.1002/psp4.13054"
+role = "neural-network components inside a population PK model"
+
+[[references]]
+citation = "Mould DR, Upton RN. Basic concepts in population modeling, simulation, and model-based drug development - Part 2: introduction to pharmacokinetic modeling methods. CPT Pharmacometrics Syst Pharmacol. 2013;2:e38."
+doi = "10.1038/psp.2013.14"
+role = "the one-compartment oral model the network modifies"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "none"
+description = "The repository fixture fixtures/neural_covariate.events.json, kept as it is: 24 subjects (WT 50-95 kg, AGE 22-72 years), 100 mg oral at time 0, 10 samples each, simulated from this package's own values (its network at the seeded Glorot draw) by validation/scripts/neural_network_examples.py with seed 56."
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "inspect"
+tier = "quick"
+description = "The compiled plan: the network's shape, its 17 free weights and the one distinct call, lowered into ordinary scalar definitions."
+args = ["inspect-model", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "Two replicates with random effects and residual noise drawn."
+args = ["simulate", "{model}", "{events}", "--seed", "19", "--replicates", "2", "--threads", "1", "--output", "{out}"]
+rtol = 1e-8
+atol = 1e-10
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values (no prior: an evaluation, not a fit)."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-8
+atol = 1e-10
+
+[[workflows]]
+name = "fit-lbfgs"
+tier = "quick"
+description = "MAP fit, map(LaplaceContinuous) under the declared weight penalty, by lbfgs (the optimizer the network evidence used), from perturbed CL, V and Ka."
+args = ["fit", "{model}", "{events}", "--population-prior", "{dir}/weight-prior.json", "--optimizer", "lbfgs", "--max-iterations", "150", "--threads", "1", "--output", "{out}"]
+start = { CL = 3.0, V = 25.0, Ka = 0.8 }
+rtol = 1e-4
+atol = 1e-6
+
+[[workflows]]
+name = "fit"
+tier = "full"
+description = "The same MAP fit by the default rtr, which needs about 100 iterations here: it reaches the lbfgs optimum."
+args = ["fit", "{model}", "{events}", "--population-prior", "{dir}/weight-prior.json", "--max-iterations", "150", "--threads", "1", "--output", "{out}"]
+start = { CL = 3.0, V = 25.0, Ka = 0.8 }
+rtol = 1e-4
+atol = 1e-6

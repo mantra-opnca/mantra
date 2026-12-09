@@ -1,0 +1,361 @@
+{
+  "capability_requirements": [
+    "covariate.time_invariant",
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "G",
+          "X"
+        ],
+        "derivatives": [
+          {
+            "left": {
+              "args": [
+                {
+                  "id": "SG_i",
+                  "op": "individual"
+                },
+                {
+                  "id": "FPG",
+                  "op": "covariate"
+                },
+                {
+                  "id": "VOL_i",
+                  "op": "individual"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "id": "SG_i",
+                      "op": "individual"
+                    },
+                    {
+                      "id": "X",
+                      "op": "state"
+                    }
+                  ],
+                  "op": "add"
+                },
+                {
+                  "id": "G",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "args": [
+              {
+                "args": [
+                  {
+                    "arg": {
+                      "id": "P2_i",
+                      "op": "individual"
+                    },
+                    "op": "negate"
+                  },
+                  {
+                    "id": "X",
+                    "op": "state"
+                  }
+                ],
+                "op": "multiply"
+              },
+              {
+                "args": [
+                  {
+                    "id": "P2_i",
+                    "op": "individual"
+                  },
+                  {
+                    "id": "SI_i",
+                    "op": "individual"
+                  },
+                  {
+                    "left": {
+                      "id": "INS",
+                      "op": "covariate"
+                    },
+                    "op": "subtract",
+                    "right": {
+                      "id": "INS_BL",
+                      "op": "covariate"
+                    }
+                  }
+                ],
+                "op": "multiply"
+              }
+            ],
+            "op": "add"
+          }
+        ],
+        "dosing": {
+          "dose_compartment": "G",
+          "mode": "direct"
+        },
+        "id": "MINMOD",
+        "initial_state": {
+          "G": {
+            "id": "GB_i",
+            "source": "individual"
+          }
+        },
+        "kind": "generic_ode"
+      }
+    ],
+    "covariates": [
+      {
+        "id": "INS",
+        "imputation": {
+          "smooth": {
+            "curve": "linear"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "MINMOD",
+        "id": "PLASMA_GLUCOSE",
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SIGMA_ADD",
+          "sigma_prop": "SIGMA_PROP"
+        },
+        "prediction": {
+          "output": {
+            "id": "GLUCOSE"
+          }
+        },
+        "unit": {
+          "symbol": "mg/dL"
+        }
+      }
+    ],
+    "id": "glucose-minimal-model-ivgtt",
+    "individual_parameters": [
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "SG",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_SG",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "SG_i",
+        "unit": {
+          "symbol": "1/min"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "VOL",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_VOL",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "VOL_i",
+        "unit": {
+          "symbol": "dL/kg"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "SI",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_SI",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "SI_i",
+        "unit": {
+          "symbol": "L/(pmol.min)"
+        }
+      },
+      {
+        "expression": {
+          "id": "P2",
+          "op": "fixed"
+        },
+        "id": "P2_i",
+        "unit": {
+          "symbol": "1/min"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "FPG",
+              "op": "covariate"
+            },
+            {
+              "id": "VOL_i",
+              "op": "individual"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "GB_i",
+        "unit": {
+          "symbol": "mg/kg"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "denominator": {
+              "id": "VOL_i",
+              "op": "individual"
+            },
+            "numerator": {
+              "id": "G",
+              "op": "state"
+            },
+            "op": "divide"
+          },
+          "id": "GLUCOSE"
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "SG",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/min"
+        },
+        "value": 0.0192
+      },
+      {
+        "domain": "positive",
+        "id": "VOL",
+        "role": "structural",
+        "unit": {
+          "symbol": "dL/kg"
+        },
+        "value": 1.7
+      },
+      {
+        "domain": "positive",
+        "id": "SI",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/(pmol.min)"
+        },
+        "value": 0.0000583
+      },
+      {
+        "domain": "positive",
+        "id": "P2",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/min"
+        },
+        "value": 0.0254
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SIGMA_ADD",
+        "role": "residual",
+        "unit": {
+          "symbol": "mg/dL"
+        },
+        "value": 4.28
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SIGMA_PROP",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.0227
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.0441,
+            -0.01701,
+            0.0
+          ],
+          [
+            -0.01701,
+            0.0108,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.2256
+          ]
+        ],
+        "effects": [
+          "ETA_SG",
+          "ETA_VOL",
+          "ETA_SI"
+        ],
+        "id": "IIV",
+        "structure": {
+          "blocks": [
+            [
+              "ETA_SG",
+              "ETA_VOL"
+            ],
+            [
+              "ETA_SI"
+            ]
+          ],
+          "kind": "block_diagonal"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,227 @@
+{
+ "schema_version": "mantra.population-prior/v1alpha1",
+ "description": "An L2 penalty on the network's weights and biases: an independent normal(0, 1) on each one's chart coordinate (identity), declared as a population prior so the fit is the MAP estimate map(LaplaceContinuous).",
+ "factors": [
+  {
+   "kind": "scalar",
+   "parameter": "EFF_L1_W0_0",
+   "measure": "chart",
+   "chart": "identity_euclidean",
+   "family": {
+    "kind": "normal",
+    "mean": 0.0,
+    "dispersion": {
+     "sd": 1.0
+    }
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "EFF_L1_W0_1",
+   "measure": "chart",
+   "chart": "identity_euclidean",
+   "family": {
+    "kind": "normal",
+    "mean": 0.0,
+    "dispersion": {
+     "sd": 1.0
+    }
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "EFF_L1_W1_0",
+   "measure": "chart",
+   "chart": "identity_euclidean",
+   "family": {
+    "kind": "normal",
+    "mean": 0.0,
+    "dispersion": {
+     "sd": 1.0
+    }
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "EFF_L1_W1_1",
+   "measure": "chart",
+   "chart": "identity_euclidean",
+   "family": {
+    "kind": "normal",
+    "mean": 0.0,
+    "dispersion": {
+     "sd": 1.0
+    }
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "EFF_L1_W2_0",
+   "measure": "chart",
+   "chart": "identity_euclidean",
+   "family": {
+    "kind": "normal",
+    "mean": 0.0,
+    "dispersion": {
+     "sd": 1.0
+    }
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "EFF_L1_W2_1",
+   "measure": "chart",
+   "chart": "identity_euclidean",
+   "family": {
+    "kind": "normal",
+    "mean": 0.0,
+    "dispersion": {
+     "sd": 1.0
+    }
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "EFF_L1_W3_0",
+   "measure": "chart",
+   "chart": "identity_euclidean",
+   "family": {
+    "kind": "normal",
+    "mean": 0.0,
+    "dispersion": {
+     "sd": 1.0
+    }
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "EFF_L1_W3_1",
+   "measure": "chart",
+   "chart": "identity_euclidean",
+   "family": {
+    "kind": "normal",
+    "mean": 0.0,
+    "dispersion": {
+     "sd": 1.0
+    }
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "EFF_L1_B0",
+   "measure": "chart",
+   "chart": "identity_euclidean",
+   "family": {
+    "kind": "normal",
+    "mean": 0.0,
+    "dispersion": {
+     "sd": 1.0
+    }
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "EFF_L1_B1",
+   "measure": "chart",
+   "chart": "identity_euclidean",
+   "family": {
+    "kind": "normal",
+    "mean": 0.0,
+    "dispersion": {
+     "sd": 1.0
+    }
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "EFF_L1_B2",
+   "measure": "chart",
+   "chart": "identity_euclidean",
+   "family": {
+    "kind": "normal",
+    "mean": 0.0,
+    "dispersion": {
+     "sd": 1.0
+    }
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "EFF_L1_B3",
+   "measure": "chart",
+   "chart": "identity_euclidean",
+   "family": {
+    "kind": "normal",
+    "mean": 0.0,
+    "dispersion": {
+     "sd": 1.0
+    }
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "EFF_L2_W0_0",
+   "measure": "chart",
+   "chart": "identity_euclidean",
+   "family": {
+    "kind": "normal",
+    "mean": 0.0,
+    "dispersion": {
+     "sd": 1.0
+    }
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "EFF_L2_W0_1",
+   "measure": "chart",
+   "chart": "identity_euclidean",
+   "family": {
+    "kind": "normal",
+    "mean": 0.0,
+    "dispersion": {
+     "sd": 1.0
+    }
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "EFF_L2_W0_2",
+   "measure": "chart",
+   "chart": "identity_euclidean",
+   "family": {
+    "kind": "normal",
+    "mean": 0.0,
+    "dispersion": {
+     "sd": 1.0
+    }
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "EFF_L2_W0_3",
+   "measure": "chart",
+   "chart": "identity_euclidean",
+   "family": {
+    "kind": "normal",
+    "mean": 0.0,
+    "dispersion": {
+     "sd": 1.0
+    }
+   }
+  },
+  {
+   "kind": "scalar",
+   "parameter": "EFF_L2_B0",
+   "measure": "chart",
+   "chart": "identity_euclidean",
+   "family": {
+    "kind": "normal",
+    "mean": 0.0,
+    "dispersion": {
+     "sd": 1.0
+    }
+   }
+  }
+ ]
+}
