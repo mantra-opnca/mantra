@@ -61,6 +61,9 @@ validation/covariate_plotset/reports/covariate_plotset.json
 validation/covariate_score_screening/reports/study_smoke.json
 validation/covariate_trajectories/exactness/reports/exactness.json
 validation/covariate_trajectories/reports/recovery_smoke.json
+validation/covariates_bayesian/reports/prior_grid.json
+validation/covariates_bayesian/reports/sbc_smoke.json
+validation/covariates_bayesian/reports/study_smoke.json
 validation/critical_values/reports/oracle_smoke.json
 validation/critical_values/reports/study_smoke.json
 validation/curvature_geometry/reports/analytic_fixtures.json

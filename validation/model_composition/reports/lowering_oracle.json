@@ -1301,6 +1301,19 @@
         "central"
       ],
       "concentration_output": "central_concentration",
+      "fixture": "validation/covariates_bayesian/fixtures/wt_coefficients.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved fixed parameter or covariate WT",
+      "status": "lowered, not compared"
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "validation/covariates_time_varying/fixtures/initial_covariate.model.json",
       "kind": "one_compartment_linear",
       "reason": "validation error: unresolved fixed parameter or covariate WT",

@@ -47,6 +47,9 @@
   "chains": 4,
   "kept": 99,
   "start": "prior",
+  "nuts": {
+   "target_acceptance": 0.99
+  },
   "by_sampler": {
    "nuts": {
     "warmup": 1000,

@@ -275,6 +275,8 @@ cargo run -p mantra-cli -- fit validation/basic/fixtures/simple_initial.model.js
   outside its owning constant, a schema identifier held by two constants, a crate missing from the
   repo map above, and a script optimizer list the catalog does not accept.
 - A new on-demand recipe needs a class in `validation/on_demand.json`.
+- A node added to `validation/dag.json` by hand shifts every later node's `after` index at or past
+  its position by one; five commits forgot, and a study ran before the one that cleans its folder.
 - If `just check` suddenly takes many minutes with high system CPU, look at `target/` first
   (`find target/debug -type f | wc -l`; healthy is ~10k files) and `cargo clean --profile dev`.
 

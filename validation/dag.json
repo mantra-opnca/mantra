@@ -2445,7 +2445,7 @@
    "command": "python3 validation/scripts/verify_vectors.py .",
    "seconds": 1.0,
    "after": [
-    373
+    374
    ]
   },
   {
@@ -2457,8 +2457,8 @@
    "command": "python3 validation/scripts/verify_surfaces.py .",
    "seconds": 1.0,
    "after": [
-    375,
-    379
+    376,
+    380
    ]
   },
   {
@@ -2476,14 +2476,14 @@
    "command": "python3 validation/scripts/verify_observation_profiles.py .",
    "seconds": 1.0,
    "after": [
-    371
+    372
    ]
   },
   {
    "command": "python3 validation/scripts/surfaces_lift_evidence.py .",
    "seconds": 15.0,
    "after": [
-    375
+    376
    ]
   },
   {

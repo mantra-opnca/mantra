@@ -24,7 +24,9 @@
    0.25,
    0.05
   ],
-  "effect_scale": 1.0,
+  "effect_scales": [
+   1.0
+  ],
   "truth": {
    "CL": 5.0,
    "V1": 20.0,
@@ -113,6 +115,8 @@
    "cell": "n30_s50",
    "subjects": 30,
    "share_nonzero": 0.5,
+   "effect_scale": 1.0,
+   "replicates": 1,
    "truth": {
     "CL_i~X01": {
      "effect": -1.0,
@@ -147,7 +151,6 @@
      "size": 0.0
     }
    },
-   "replicates": 1,
    "metrics": [
     {
      "arm": "direct_rhs_gibbs",
@@ -197,7 +200,7 @@
       "mean": 49.5311713117635,
       "unqualified": 1
      },
-     "median_seconds": 1.4160735829500481,
+     "median_seconds": 2.0249601249815896,
      "unqualified": 1,
      "divergences": 0
     },
@@ -249,7 +252,7 @@
       "mean": 44.692749168871615,
       "unqualified": 1
      },
-     "median_seconds": 1.3806380840251222,
+     "median_seconds": 1.9461207500426099,
      "unqualified": 1,
      "divergences": 0
     },
@@ -301,7 +304,7 @@
       "mean": 50.51006245533483,
       "unqualified": 1
      },
-     "median_seconds": 35.444115124992095,
+     "median_seconds": 99.25217975000851,
      "unqualified": 1,
      "divergences": 0
     },
@@ -353,7 +356,7 @@
       "mean": 44.616338697424794,
       "unqualified": 1
      },
-     "median_seconds": 35.224851083010435,
+     "median_seconds": 71.8537332500564,
      "unqualified": 1,
      "divergences": 0
     },
@@ -405,7 +408,7 @@
       "mean": null,
       "unqualified": 0
      },
-     "median_seconds": 20.867692333064042,
+     "median_seconds": 39.79212512494996,
      "unqualified": 1,
      "divergences": 37
     },
@@ -457,7 +460,7 @@
       "mean": null,
       "unqualified": 0
      },
-     "median_seconds": 24.29221120791044,
+     "median_seconds": 37.84643829090055,
      "unqualified": 1,
      "divergences": 42
     },
@@ -509,7 +512,7 @@
       "mean": null,
       "unqualified": 0
      },
-     "median_seconds": 1.3029336669715121,
+     "median_seconds": 2.2150660409824923,
      "unqualified": 1,
      "divergences": 0
     },
@@ -611,7 +614,7 @@
       "mean": null,
       "unqualified": 0
      },
-     "median_seconds": 0.053148041013628244
+     "median_seconds": 0.09614150004927069
     },
     {
      "arm": "bank_frem",
@@ -761,7 +764,7 @@
       "mean": 53.061886224271575,
       "unqualified": 0
      },
-     "median_seconds": 0.5456015419913456
+     "median_seconds": 0.6532993330620229
     },
     {
      "arm": "scm_plus_exact",
@@ -811,7 +814,7 @@
       "mean": 53.061886224271575,
       "unqualified": 0
      },
-     "median_seconds": 6.4384649159619585
+     "median_seconds": 8.68512425001245
     },
     {
      "arm": "cossac",
@@ -861,7 +864,7 @@
       "mean": 50.370880837877905,
       "unqualified": 0
      },
-     "median_seconds": 1.819450041046366
+     "median_seconds": 2.164288916043006
     },
     {
      "arm": "lasso",
@@ -911,7 +914,7 @@
       "mean": 50.370880837877905,
       "unqualified": 0
      },
-     "median_seconds": 14.83485208300408
+     "median_seconds": 21.138997999951243
     }
    ],
    "failures": []
@@ -1028,14 +1031,14 @@
       "failed_subjects": 0,
       "qualified": true,
       "parameter_draws": 1,
-      "seconds": 0.028332666028290987
+      "seconds": 0.038501915987581015
      }
     },
     "direct_rhs": {
      "kind": "posterior",
      "optimizer": "nuts",
      "nuisance": "free",
-     "seconds": 35.444115124992095,
+     "seconds": 99.25217975000851,
      "draws": 160,
      "qualified": false,
      "unqualified_reasons": 81,
@@ -1833,14 +1836,14 @@
       "failed_subjects": 0,
       "qualified": false,
       "parameter_draws": 16,
-      "seconds": 0.10140854096971452
+      "seconds": 0.11493266699835658
      }
     },
     "direct_bgl": {
      "kind": "posterior",
      "optimizer": "nuts",
      "nuisance": "free",
-     "seconds": 35.224851083010435,
+     "seconds": 71.8537332500564,
      "draws": 160,
      "qualified": false,
      "unqualified_reasons": 78,
@@ -2632,14 +2635,14 @@
       "failed_subjects": 0,
       "qualified": false,
       "parameter_draws": 16,
-      "seconds": 0.10297329199966043
+      "seconds": 0.08653012500144541
      }
     },
     "direct_rhs_gibbs": {
      "kind": "posterior",
      "optimizer": "metropolis-gibbs",
      "nuisance": "free",
-     "seconds": 1.4160735829500481,
+     "seconds": 2.0249601249815896,
      "draws": 640,
      "qualified": false,
      "unqualified_reasons": 60,
@@ -4396,14 +4399,14 @@
       "failed_subjects": 0,
       "qualified": false,
       "parameter_draws": 64,
-      "seconds": 0.37736854201648384
+      "seconds": 0.3037151249591261
      }
     },
     "direct_bgl_gibbs": {
      "kind": "posterior",
      "optimizer": "metropolis-gibbs",
      "nuisance": "free",
-     "seconds": 1.3806380840251222,
+     "seconds": 1.9461207500426099,
      "draws": 640,
      "qualified": false,
      "unqualified_reasons": 26,
@@ -6156,14 +6159,14 @@
       "failed_subjects": 0,
       "qualified": false,
       "parameter_draws": 64,
-      "seconds": 0.3340276670642197
+      "seconds": 0.3187173749320209
      }
     },
     "direct_rhs_matched": {
      "kind": "posterior",
      "optimizer": "metropolis-gibbs",
      "nuisance": "held_as_bank",
-     "seconds": 1.3029336669715121,
+     "seconds": 2.2150660409824923,
      "draws": 640,
      "qualified": false,
      "unqualified_reasons": 56,
@@ -7885,7 +7888,7 @@
      "kind": "posterior",
      "optimizer": "nuts",
      "nuisance": "bank",
-     "seconds": 20.867692333064042,
+     "seconds": 39.79212512494996,
      "draws": 160,
      "qualified": false,
      "unqualified_reasons": 22,
@@ -8639,7 +8642,7 @@
      "kind": "posterior",
      "optimizer": "nuts",
      "nuisance": "bank",
-     "seconds": 24.29221120791044,
+     "seconds": 37.84643829090055,
      "draws": 160,
      "qualified": false,
      "unqualified_reasons": 23,
@@ -9488,12 +9491,12 @@
       "failed_subjects": 0,
       "qualified": true,
       "parameter_draws": 1,
-      "seconds": 0.027836374938488007
+      "seconds": 0.03113058302551508
      }
     },
     "bank_ffem": {
      "kind": "sampling_law",
-     "seconds": 0.053148041013628244,
+     "seconds": 0.09614150004927069,
      "redraw_rounds": 0,
      "estimates": {
       "CL_i~X01": {
@@ -9556,7 +9559,7 @@
     },
     "scm_plus": {
      "kind": "post_selection",
-     "seconds": 0.5456015419913456,
+     "seconds": 0.6532993330620229,
      "selected": [
       "CL_i~X01",
       "Q_i~X01",
@@ -9646,13 +9649,13 @@
       "failed_subjects": 0,
       "qualified": true,
       "parameter_draws": 1,
-      "seconds": 0.02577475004363805
+      "seconds": 0.028503292007371783
      },
      "structure_fits": 25
     },
     "scm_plus_exact": {
      "kind": "post_selection",
-     "seconds": 6.4384649159619585,
+     "seconds": 8.68512425001245,
      "selected": [
       "CL_i~X01",
       "Q_i~X01",
@@ -9742,13 +9745,13 @@
       "failed_subjects": 0,
       "qualified": true,
       "parameter_draws": 1,
-      "seconds": 0.028016541968099773
+      "seconds": 0.026982750045135617
      },
      "structure_fits": 25
     },
     "cossac": {
      "kind": "post_selection",
-     "seconds": 1.819450041046366,
+     "seconds": 2.164288916043006,
      "selected": [
       "CL_i~X01",
       "Q_i~X01",
@@ -9842,13 +9845,13 @@
       "failed_subjects": 0,
       "qualified": true,
       "parameter_draws": 1,
-      "seconds": 0.027728333021514118
+      "seconds": 0.027655042009428144
      },
      "structure_fits": 5
     },
     "lasso": {
      "kind": "post_selection",
-     "seconds": 14.83485208300408,
+     "seconds": 21.138997999951243,
      "selected": [
       "CL_i~X01",
       "Q_i~X01",
@@ -9942,12 +9945,12 @@
       "failed_subjects": 0,
       "qualified": true,
       "parameter_draws": 1,
-      "seconds": 0.028169624973088503
+      "seconds": 0.02878749999217689
      },
      "lambda": 18.60604237867729,
      "path_failures": 0,
      "catalog": {
-      "seconds": 0.4945368339540437,
+      "seconds": 0.7244255000259727,
       "converged": true,
       "objective": "lasso(LaplaceContinuous)",
       "likelihood": 317.2701599148551,
@@ -9981,11 +9984,11 @@
    "base_fit": {
     "objective": 369.33706919548194,
     "converged": true,
-    "seconds": 0.2853857090231031
+    "seconds": 0.47568591695744544
    },
    "bank": {
     "built": true,
-    "seconds": 0.05246954201720655,
+    "seconds": 0.1058897499460727,
     "passed": false,
     "problems": [
      "at the base fit a subject's Pareto k is 0.800, above 0.596: its proposal does not cover its integrand"
