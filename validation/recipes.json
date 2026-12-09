@@ -326,6 +326,13 @@
    ],
    "seconds": 55920.0
   },
+  "covariates-bayesian-stan": {
+   "head": "68c19f10c51f4bf1ab1998f3917b91c888aff76d",
+   "reports": [
+    "validation/covariates_bayesian/reports/stan.json"
+   ],
+   "seconds": 760.2
+  },
   "covariates-time-varying": {
    "head": "481abee47e03ce715093116454c278642b030291",
    "reports": [

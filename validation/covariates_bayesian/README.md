@@ -934,11 +934,30 @@ between-subject variance (mode 0.1, three degrees of freedom) in place of the fl
 - on the first dataset under the exported prior, by MANTRA's NUTS from each start (about 13 minutes
   a fit, which is why it is one dataset).
 
-A coefficient is selected when its 95% interval excludes zero. No MANTRA arm meets the declared
+MANTRA's samples were made by the binary the recorded run used and kept under `target/`; the
+run that wrote this report read them and ran Stan. A coefficient is selected when its 95% interval excludes zero. No MANTRA arm meets the declared
 qualification rule (R-hat up to 1.11), as in the recorded grid; the agreement below is what the
 unqualified chains are worth.
 
 <!-- stan:start -->
+CmdStan 2.36 through cmdstanpy 1.2.5.
+
+| design | dataset | prior on the variances | Stan: mean of the size-1 effects | Gibbs, from the base fit / from the truth | NUTS, from the base fit / from the truth | selected, Stan / Gibbs | clearance variance, Stan / Gibbs | largest difference over the 40 coefficients, in Stan's posterior SDs | Stan divergences, largest R-hat |
+|---|---|---|---|---|---|---|---|---|---|
+| as the study generates | 0 | as exported: variances flat | 0.03 | 0.03 / 0.03 | 0.03 / 0.03 | 0 / 0 of 5 | 10.49 / 10.29 | 0.19 | 0, 1.010 |
+| as the study generates | 0 | inverse-gamma on each variance | 0.37 | 0.55 / 0.54 | not run | 0 / 0 of 5 | 3.17 / 2.16 | 0.42 | 1, 1.025 |
+| as the study generates | 1 | as exported: variances flat | 0.02 | 0.02 / 0.02 | not run | 0 / 0 of 5 | 8.83 / 9.37 | 0.12 | 0, 1.008 |
+| as the study generates | 1 | inverse-gamma on each variance | 0.34 | 0.42 / 0.42 | not run | 0 / 0 of 5 | 2.45 / 2.13 | 0.20 | 0, 1.020 |
+| as the study generates | 2 | as exported: variances flat | 0.10 | 0.10 / 0.11 | not run | 0 / 0 of 5 | 4.68 / 4.67 | 0.12 | 0, 1.010 |
+| as the study generates | 2 | inverse-gamma on each variance | 0.36 | 0.38 / 0.38 | not run | 0 / 0 of 5 | 0.71 / 0.65 | 0.11 | 0, 1.003 |
+| sizes balanced over parameters | 0 | as exported: variances flat | 0.64 | 0.64 / 0.64 | not run | 1 / 1 of 5 | 2.76 / 2.70 | 0.09 | 2, 1.012 |
+| sizes balanced over parameters | 0 | inverse-gamma on each variance | 0.89 | 0.89 / 0.89 | not run | 3 / 3 of 5 | 0.34 / 0.36 | 0.09 | 5, 1.002 |
+| sizes balanced over parameters | 1 | as exported: variances flat | 0.42 | 0.42 / 0.43 | not run | 0 / 0 of 5 | 1.35 / 1.51 | 0.08 | 0, 1.008 |
+| sizes balanced over parameters | 1 | inverse-gamma on each variance | 0.61 | 0.62 / 0.62 | not run | 3 / 3 of 5 | 0.23 / 0.22 | 0.09 | 0, 1.004 |
+| sizes balanced over parameters | 2 | as exported: variances flat | 0.53 | 0.54 / 0.54 | not run | 1 / 1 of 5 | 0.72 / 0.72 | 0.06 | 0, 1.015 |
+| sizes balanced over parameters | 2 | inverse-gamma on each variance | 0.68 | 0.69 / 0.69 | not run | 3 / 3 of 5 | 0.24 / 0.23 | 0.13 | 1, 1.004 |
+
+![Stan against MANTRA](assets/stan.png)
 <!-- stan:end -->
 
 <!-- evidence-tier: full -->
