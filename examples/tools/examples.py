@@ -706,7 +706,15 @@ def first_reference(meta):
     if not references:
         return ""
     reference = references[0]
-    text = reference["citation"].split(".")[0].replace("|", "/")
+    authors = reference["citation"].split(".")[0].replace("|", "/")
+    names = [name.strip() for name in authors.split(",")]
+    # the first author and the year where the citation gives one ("Mould DR, Upton RN" -> "Mould and Upton")
+    surnames = [name.split()[0] for name in names if name]
+    text = (surnames[0] if len(surnames) == 1 else f"{surnames[0]} and {surnames[1]}" if len(surnames) == 2
+            else f"{surnames[0]} et al.")
+    year = re.search(r"\b(19|20)\d\d\b", reference["citation"])
+    if year:
+        text += f" {year.group(0)}"
     if reference.get("doi"):
         return f"[{text}](https://doi.org/{reference['doi']})"
     if reference.get("url"):
