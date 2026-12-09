@@ -1,0 +1,569 @@
+{
+  "capability_requirements": [
+    "covariate.time_invariant",
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "DEPOT",
+          "CENT",
+          "PERI",
+          "CINH"
+        ],
+        "derivatives": [
+          {
+            "args": [
+              {
+                "arg": {
+                  "id": "KA",
+                  "op": "fixed"
+                },
+                "op": "negate"
+              },
+              {
+                "id": "DEPOT",
+                "op": "state"
+              }
+            ],
+            "op": "multiply"
+          },
+          {
+            "args": [
+              {
+                "left": {
+                  "left": {
+                    "args": [
+                      {
+                        "id": "KA",
+                        "op": "fixed"
+                      },
+                      {
+                        "id": "DEPOT",
+                        "op": "state"
+                      }
+                    ],
+                    "op": "multiply"
+                  },
+                  "op": "subtract",
+                  "right": {
+                    "args": [
+                      {
+                        "denominator": {
+                          "id": "V2",
+                          "op": "fixed"
+                        },
+                        "numerator": {
+                          "id": "CL0_i",
+                          "op": "individual"
+                        },
+                        "op": "divide"
+                      },
+                      {
+                        "args": [
+                          {
+                            "id": "RCLF_i",
+                            "op": "individual"
+                          },
+                          {
+                            "args": [
+                              {
+                                "left": {
+                                  "op": "constant",
+                                  "value": 1.0
+                                },
+                                "op": "subtract",
+                                "right": {
+                                  "id": "RCLF_i",
+                                  "op": "individual"
+                                }
+                              },
+                              {
+                                "left": {
+                                  "op": "constant",
+                                  "value": 1.0
+                                },
+                                "op": "subtract",
+                                "right": {
+                                  "denominator": {
+                                    "args": [
+                                      {
+                                        "id": "IC50",
+                                        "op": "fixed"
+                                      },
+                                      {
+                                        "id": "CINH",
+                                        "op": "state"
+                                      }
+                                    ],
+                                    "op": "add"
+                                  },
+                                  "numerator": {
+                                    "id": "CINH",
+                                    "op": "state"
+                                  },
+                                  "op": "divide"
+                                }
+                              }
+                            ],
+                            "op": "multiply"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      {
+                        "id": "CENT",
+                        "op": "state"
+                      }
+                    ],
+                    "op": "multiply"
+                  }
+                },
+                "op": "subtract",
+                "right": {
+                  "args": [
+                    {
+                      "denominator": {
+                        "id": "V2",
+                        "op": "fixed"
+                      },
+                      "numerator": {
+                        "id": "Q",
+                        "op": "fixed"
+                      },
+                      "op": "divide"
+                    },
+                    {
+                      "id": "CENT",
+                      "op": "state"
+                    }
+                  ],
+                  "op": "multiply"
+                }
+              },
+              {
+                "args": [
+                  {
+                    "denominator": {
+                      "id": "V3",
+                      "op": "fixed"
+                    },
+                    "numerator": {
+                      "id": "Q",
+                      "op": "fixed"
+                    },
+                    "op": "divide"
+                  },
+                  {
+                    "id": "PERI",
+                    "op": "state"
+                  }
+                ],
+                "op": "multiply"
+              }
+            ],
+            "op": "add"
+          },
+          {
+            "left": {
+              "args": [
+                {
+                  "denominator": {
+                    "id": "V2",
+                    "op": "fixed"
+                  },
+                  "numerator": {
+                    "id": "Q",
+                    "op": "fixed"
+                  },
+                  "op": "divide"
+                },
+                {
+                  "id": "CENT",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "denominator": {
+                    "id": "V3",
+                    "op": "fixed"
+                  },
+                  "numerator": {
+                    "id": "Q",
+                    "op": "fixed"
+                  },
+                  "op": "divide"
+                },
+                {
+                  "id": "PERI",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "args": [
+              {
+                "id": "KIC",
+                "op": "fixed"
+              },
+              {
+                "left": {
+                  "denominator": {
+                    "id": "V2",
+                    "op": "fixed"
+                  },
+                  "numerator": {
+                    "id": "CENT",
+                    "op": "state"
+                  },
+                  "op": "divide"
+                },
+                "op": "subtract",
+                "right": {
+                  "id": "CINH",
+                  "op": "state"
+                }
+              }
+            ],
+            "op": "multiply"
+          }
+        ],
+        "dosing": {
+          "extravascular": {
+            "compartment": "DEPOT",
+            "dose_values": {
+              "bioavailability": {
+                "source": "literal",
+                "value": 0.876
+              },
+              "lag": {
+                "source": "literal",
+                "value": 0.237
+              }
+            },
+            "kind": "direct"
+          },
+          "mode": "routes"
+        },
+        "id": "VORICONAZOLE",
+        "kind": "generic_ode",
+        "state_units": {
+          "CENT": {
+            "symbol": "mg"
+          },
+          "CINH": {
+            "symbol": "mg/L"
+          },
+          "DEPOT": {
+            "symbol": "mg"
+          },
+          "PERI": {
+            "symbol": "mg"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "VORICONAZOLE",
+        "id": "CONC",
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SD_ADD"
+        },
+        "prediction": {
+          "output": {
+            "id": "CP"
+          }
+        },
+        "unit": {
+          "symbol": "mg/L"
+        }
+      }
+    ],
+    "id": "voriconazole-autoinhibition",
+    "individual_parameters": [
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "CL0",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "args": [
+                  {
+                    "args": [
+                      {
+                        "id": "B_CL_IM",
+                        "op": "fixed"
+                      },
+                      {
+                        "id": "CYP2C19",
+                        "op": "categorical_covariate_equals",
+                        "value": "IM"
+                      }
+                    ],
+                    "op": "multiply"
+                  },
+                  {
+                    "args": [
+                      {
+                        "id": "B_CL_PM",
+                        "op": "fixed"
+                      },
+                      {
+                        "id": "CYP2C19",
+                        "op": "categorical_covariate_equals",
+                        "value": "PM"
+                      }
+                    ],
+                    "op": "multiply"
+                  },
+                  {
+                    "id": "ETA_CL",
+                    "op": "random_effect"
+                  }
+                ],
+                "op": "add"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "CL0_i",
+        "unit": {
+          "symbol": "L/h"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "RCLF",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "args": [
+                  {
+                    "args": [
+                      {
+                        "id": "B_RCLF_IM",
+                        "op": "fixed"
+                      },
+                      {
+                        "id": "CYP2C19",
+                        "op": "categorical_covariate_equals",
+                        "value": "IM"
+                      }
+                    ],
+                    "op": "multiply"
+                  },
+                  {
+                    "args": [
+                      {
+                        "id": "B_RCLF_PM",
+                        "op": "fixed"
+                      },
+                      {
+                        "id": "CYP2C19",
+                        "op": "categorical_covariate_equals",
+                        "value": "PM"
+                      }
+                    ],
+                    "op": "multiply"
+                  },
+                  {
+                    "id": "ETA_RCLF",
+                    "op": "random_effect"
+                  }
+                ],
+                "op": "add"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "RCLF_i",
+        "unit": {
+          "symbol": "1"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "denominator": {
+              "id": "V2",
+              "op": "fixed"
+            },
+            "numerator": {
+              "id": "CENT",
+              "op": "state"
+            },
+            "op": "divide"
+          },
+          "id": "CP",
+          "unit": {
+            "symbol": "mg/L"
+          }
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "KA",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "value": 1.23
+      },
+      {
+        "domain": "positive",
+        "id": "V2",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 35.7
+      },
+      {
+        "domain": "positive",
+        "id": "Q",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "value": 10.9
+      },
+      {
+        "domain": "positive",
+        "id": "V3",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 58.9
+      },
+      {
+        "domain": "real",
+        "id": "B_CL_IM",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": -0.186
+      },
+      {
+        "domain": "real",
+        "id": "B_CL_PM",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": -0.746
+      },
+      {
+        "domain": "real",
+        "id": "B_RCLF_IM",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": -0.51
+      },
+      {
+        "domain": "real",
+        "id": "B_RCLF_PM",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": -0.44
+      },
+      {
+        "domain": "positive",
+        "id": "CL0",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "value": 45.3
+      },
+      {
+        "domain": "positive",
+        "id": "RCLF",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.162
+      },
+      {
+        "domain": "positive",
+        "id": "KIC",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "value": 0.002
+      },
+      {
+        "domain": "positive",
+        "id": "IC50",
+        "role": "structural",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "value": 0.01
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SD_ADD",
+        "role": "residual",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "value": 0.208
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.0448,
+            0.0
+          ],
+          [
+            0.0,
+            0.259
+          ]
+        ],
+        "effects": [
+          "ETA_CL",
+          "ETA_RCLF"
+        ],
+        "id": "IIV"
+      }
+    ]
+  }
+}

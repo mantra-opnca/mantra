@@ -1,0 +1,79 @@
+schema = "mantra.example/v1"
+slug = "voriconazole-autoinhibition"
+title = "Voriconazole auto-inhibition with a four-level CYP2C19 phenotype"
+section = "nonlinear-pk"
+summary = "Two-compartment oral kinetics whose clearance an empirical inhibition compartment lowers over days of twice-daily dosing; a categorical CYP2C19 phenotype (PM, IM, NM, RM) shifts the initial clearance and its uninhibitable fraction"
+tags = ["pk", "auto-inhibition", "time-dependent-clearance", "pharmacogenetics", "categorical-covariate", "oral", "repeated-dosing", "generic-ode", "blq", "held-parameter"]
+maturity = "runnable"
+provenance = "inspired"
+capabilities = ["generic_ode", "categorical_covariate", "categorical_covariate_equals", "route_dose_values", "absorption_lag", "additive_normal", "left_censoring", "held_parameters", "laplace_continuous"]
+validation_evidence = ["validation/categorical_covariates/README.md", "validation/ode/README.md"]
+model = "model.json"
+events = "events.json"
+extra_files = ["held.json"]
+
+[authoring]
+script = "build.sh"
+
+[[references]]
+citation = "Kim Y, Rhee SJ, Park WB, Yu KS, Jang IJ, Lee S. A personalized CYP2C19 phenotype-guided dosing regimen of voriconazole using a population pharmacokinetic analysis. J Clin Med. 2019;8(2):227."
+doi = "10.3390/jcm8020227"
+pmid = "30744151"
+role = "the inhibition-compartment clearance model (CL = CL0 x INH), the CYP2C19 effects on CL0 and RCLF, the parameter values and the dosing regimen"
+
+[[references]]
+citation = "Plock N, Buerger C, Joukhadar C, Kljucar S, Kloft C. Does linezolid inhibit its own metabolism? Population pharmacokinetics as a tool to explain the observed nonlinearity in both healthy volunteers and septic patients. Drug Metab Dispos. 2007;35(10):1816-1823."
+doi = "10.1124/dmd.106.013755"
+pmid = "17639029"
+role = "the empirical inhibition compartment Kim et al. adopted"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2361701
+description = "16 subjects (6 NM, 4 IM, 4 PM, 2 RM), 400 mg orally twice daily for two doses then 200 mg twice daily to day 7: nine samples each (three after the first dose, four morning troughs, one after the 144 h dose, one 12 h after the last), simulated from the model's own values; concentrations below 0.1 mg/L written as censored records."
+
+[data.lloq]
+CONC = 0.1
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "One replicate with random effects and residual noise drawn."
+args = ["simulate", "{model}", "{events}", "--seed", "12", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "typical-profile"
+tier = "full"
+description = "Each phenotype's typical predictions on the design (no random effects, no residual noise): troughs keep rising through day 7 as clearance falls."
+args = ["simulate", "{model}", "{events}", "--no-random-effects", "--no-residual-noise", "--seed", "1", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-8
+
+[[workflows]]
+name = "fit"
+tier = "full"
+description = "Fit from perturbed starting values with the default optimizer (rtr), IC50 held at 0.01 mg/L by a held-parameter request, with the default uncertainty step."
+args = ["fit", "{model}", "{events}", "--held-request", "{dir}/held.json", "--threads", "1", "--max-iterations", "150", "--output", "{out}"]
+start = { CL0 = 60.0, V2 = 45.0, RCLF = 0.25, KIC = 0.004 }
+rtol = 1e-4
+atol = 1e-7
