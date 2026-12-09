@@ -259,8 +259,24 @@ full fixed-effects model, SCM+ and COSSAC.
 
 ## 10. Decision
 
-Not yet recorded: the benchmark's protocol is frozen at gate G-P before the recorded runs, and
-this section is written from them.
+Neither route is promoted (recorded run of 2026-12-09, `validation/covariates_bayesian/README.md`,
+"Findings and decision"); both stay research.
+
+- The priors do what was asked of them: almost no null relationship selected at any sample size,
+  a mean-square error below the full model's and FREM's in every cell, and held-out density
+  kept at 12 subjects where the full model's collapses. They miss every effect at 12 subjects in the dense
+  cells and come within 0.05 of the full model's Type 2 error at 300.
+- Both samplers are calibrated by simulation, but the horseshoe's Metropolis-within-Gibbs chain
+  met the declared qualification rule in none of 47 direct fits, and NUTS on 40 coefficients is
+  not affordable at the study's scale. The group-LASSO prior, whose hyperparameters are drawn
+  exactly, qualified in 17 of 47.
+- On the bank, the posterior agrees with the direct one inside the frozen tolerance in 17 of 18
+  comparisons, but a bank passes its own check only where effects are few or weak: the
+  covariate-free model is the wrong centre for the draws otherwise.
+
+What would change the decision: a horseshoe hyperparameter step that mixes (a slice or
+parameter-expanded Gibbs draw in place of the walks), and a bank centred on a model that already
+carries the large effects.
 
 ## References
 

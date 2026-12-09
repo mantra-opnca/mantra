@@ -1149,6 +1149,18 @@
   "write": true
  },
  {
+  "script": "render_covariates_bayesian.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/covariates_bayesian/reports/study.json",
+   "validation/covariates_bayesian/reports/sbc.json"
+  ]
+ },
+ {
   "script": "render_posterior_sbc.py",
   "args": [
    "--mode",

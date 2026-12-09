@@ -83,9 +83,9 @@ A posterior arm selects a relationship where its central 95% interval excludes z
 <!-- samplers:end -->
 
 <!-- lasso:start -->
-| cell | replicate | lambda | path penalties with no fit | converged | objective | likelihood | path's | penalty | path's | largest coefficient difference | KKT residual | same groups | uncertainty refused |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| n30_s50 | 0 | 18.606 | 0 | yes | `lasso(LaplaceContinuous)` | 317.2702 | 317.2702 | 26.1091 | 26.1091 | 8.3e-08 | 8.2e-06 | yes | yes |
+| cell | replicate | lambda | path penalties with no fit | converged | objective | likelihood | path's | penalty | path's | largest coefficient difference | KKT residual | same groups | uncertainty refused | objective less the path's |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| n30_s50 | 0 | 18.606 | 0 | yes | `lasso(LaplaceContinuous)` | 317.2702 | 317.2702 | 26.1091 | 26.1091 | 8.3e-08 | 8.2e-06 | yes | yes | +2.9e-07 |
 <!-- lasso:end -->
 
 <!-- sbc:start -->

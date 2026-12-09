@@ -27,8 +27,13 @@ def check(condition, message):
         raise SystemExit(f"covariates_bayesian: {message}")
 
 
+# What section 6 of the page states of the recorded run.
+LASSO_AGREEMENT = {"same": 31, "same_with_a_negligible_group": 1, "higher_objective": 4}
+
+
 def study(report, mode):
     arms = set(report["arms"])
+    lasso_agreement = dict.fromkeys(LASSO_AGREEMENT, 0)
     for r in report["replicates"]:
         where = f"{r['cell']} replicate {r['replicate']}"
         check("inputs" not in r["failures"], f"{where}: the inputs failed: {r['failures'].get('inputs')}")
@@ -55,14 +60,66 @@ def study(report, mode):
             check(c["converged"], f"{where}: the catalog group LASSO did not meet its proximal condition")
             check(c["objective"] == "lasso(LaplaceContinuous)", f"{where}: objective {c['objective']}")
             check(c["uncertainty_unavailable"], f"{where}: a penalized fit reported an uncertainty")
-            check(c["selected"] == c["path_selected"], f"{where}: catalog groups {c['selected']}, "
-                  f"path {c['path_selected']}")
-            check(c["largest_coefficient_difference"] < 1e-3 and abs(c["likelihood"] - c["path_likelihood"]) < 1e-2
-                  and abs(c["penalty"] - c["path_penalty"]) < 1e-2,
-                  f"{where}: the catalog fit is not the path's solution ({c})")
+            gap = c["likelihood"] + c["penalty"] - c["path_likelihood"] - c["path_penalty"]
+            same = (c["largest_coefficient_difference"] < 1e-3 and abs(c["likelihood"] - c["path_likelihood"]) < 1e-2
+                    and abs(c["penalty"] - c["path_penalty"]) < 1e-2)
+            if mode == "smoke":
+                check(c["selected"] == c["path_selected"], f"{where}: catalog groups {c['selected']}, "
+                      f"path {c['path_selected']}")
+                check(same, f"{where}: the catalog fit is not the path's solution ({c})")
+            elif same:
+                # At a penalty where a group enters, a group of negligible norm is the same solution.
+                lasso_agreement["same"] += 1
+                lasso_agreement["same_with_a_negligible_group"] += c["selected"] != c["path_selected"]
+            else:
+                # Issue #392: the catalog fit starts its mode searches cold; a subject with two
+                # conditional modes then gives it another, higher, objective at the same parameters.
+                check(gap > 0.0, f"{where}: the catalog fit is below the path's solution by {-gap}")
+                lasso_agreement["higher_objective"] += 1
+    if mode == "full":
+        check(lasso_agreement == LASSO_AGREEMENT, f"the catalog fits against the path: {lasso_agreement}, "
+              f"the page states {LASSO_AGREEMENT}")
     for cell in report["cells"]:
         for m in cell["metrics"]:
             check(m["planned"] == cell["replicates"], f"{cell['cell']} {m['arm']}: denominator")
+    if mode == "full":
+        findings(report)
+
+
+def findings(report):
+    """What "Findings and decision" states of the recorded run."""
+    runs = report["replicates"]
+    check(len(runs) == 47 and len(report["cells"]) == 15, "47 datasets over 15 cells")
+    check(sum(len(r["failures"]) for r in runs) == 120 and sum(len(r["arms"]) for r in runs) == 407,
+          "120 failures against 407 arms that ran")
+    of = lambda cell, arm: next(m for m in cell["metrics"] if m["arm"] == arm)  # noqa: E731
+    priors = ["direct_rhs_gibbs", "direct_bgl_gibbs"]
+    type_1 = [of(c, a)["type_1"] for c in report["cells"] for a in priors]
+    check(max(type_1) <= 0.05 and sum(all(of(c, a)["type_1"] == 0 for a in priors) for c in report["cells"]) == 12,
+          "the priors' Type 1 error")
+    small = [c for c in report["cells"] if c["subjects"] == 12]
+    full = [of(c, a)["type_1"] for c in small for a in ("exact_ffem", "native_frem") if c["share_nonzero"] > 0]
+    check(min(full) >= 0.42 and max(full) <= 0.73, f"the estimators' Type 1 error at 12 subjects: {full}")
+    for c in small:
+        if c["share_nonzero"] >= 0.5:
+            check(all(of(c, a)["type_2"] == 1 for a in priors), f"{c['cell']}: the priors' Type 2 error")
+            check(of(c, "exact_ffem")["lpd_gain_over_null"]["mean"] < -1e97, f"{c['cell']}: the full model's held-out density")
+    paired = [p for p in report["paired"] if p["arm"].startswith("bank_")]
+    inside = [p for p in paired if p["median_abs_z"] < 0.5 and 0.8 <= p["median_sd_ratio"] <= 1.25]
+    check(len(paired) == 18 and len(inside) == 17, f"paired comparisons inside the tolerance: {len(inside)} of {len(paired)}")
+    qualified = lambda arm: [bool(r["arms"][arm]["qualified"]) for r in runs if arm in r["arms"]]  # noqa: E731
+    check(qualified("direct_rhs_gibbs") == [False] * 47, "the horseshoe's Gibbs fits' qualification")
+    check(sum(qualified("direct_bgl_gibbs")) == 17 and len(qualified("direct_bgl_gibbs")) == 47,
+          "the group-LASSO prior's Gibbs fits' qualification")
+    banks = [r["bank"] for r in runs]
+    check(sum(bool(b["built"]) for b in banks) == 41 and sum(bool(b["built"] and b["passed"]) for b in banks) == 13,
+          "banks built and passing their check")
+    for c in report["cells"]:
+        mine = of(c, "direct_rhs_gibbs")["mse"]
+        others = [of(c, a)["mse"] for a in ("exact_ffem", "native_frem")]
+        check(all(o is None or mine < o for o in others), f"{c['cell']}: the horseshoe's mean-square error")
+    gain = {c["cell"]: of(c, "direct_rhs_gibbs")["lpd_gain_over_null"]["mean"] for c in small}
+    check([round(gain[k]) for k in ("n12_s10", "n12_s50", "n12_s70")] == [188, 236, -467], f"held-out gains at 12 subjects: {gain}")
 
 
 def prior_grid(grid):

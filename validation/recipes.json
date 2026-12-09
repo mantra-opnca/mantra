@@ -317,6 +317,15 @@
    ],
    "seconds": 3.7
   },
+  "covariates-bayesian": {
+   "head": "751e5b5d093ac1ffcc4d7c6f5e5e58473fd5425c",
+   "reports": [
+    "validation/covariates_bayesian/reports/prior_grid.json",
+    "validation/covariates_bayesian/reports/sbc.json",
+    "validation/covariates_bayesian/reports/study.json"
+   ],
+   "seconds": 55920.0
+  },
   "covariates-time-varying": {
    "head": "481abee47e03ce715093116454c278642b030291",
    "reports": [

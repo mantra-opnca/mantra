@@ -145,10 +145,11 @@ def lasso_table(report):
                      number(c["converged"]), f"`{c['objective']}`", number(c["likelihood"], 4),
                      number(c["path_likelihood"], 4), number(c["penalty"], 4), number(c["path_penalty"], 4),
                      f"{c['largest_coefficient_difference']:.1e}", f"{c['kkt_residual']:.1e}",
-                     number(c["selected"] == c["path_selected"]), number(c["uncertainty_unavailable"])])
+                     number(c["selected"] == c["path_selected"]), number(c["uncertainty_unavailable"]),
+                     f"{c['likelihood'] + c['penalty'] - c['path_likelihood'] - c['path_penalty']:+.1e}"])
     return table(["cell", "replicate", "lambda", "path penalties with no fit", "converged", "objective",
                   "likelihood", "path's", "penalty", "path's", "largest coefficient difference", "KKT residual",
-                  "same groups", "uncertainty refused"], rows)
+                  "same groups", "uncertainty refused", "objective less the path's"], rows)
 
 
 def scaled(cell, short=False):
@@ -229,6 +230,9 @@ def posteriors_figure(report, path):
     firsts = [r for r in report["replicates"] if r["replicate"] == 0 and "direct_rhs_gibbs" in r["arms"]]
     if not firsts:
         return
+    if len(firsts) > 4:
+        # The whole grid is the tables'; the figure shows the cells where half the effects are real.
+        firsts = [r for r in firsts if abs(r["share"] - 0.5) < 1e-9]
     arms = [a for a in LABEL if any(a in r["arms"] for r in firsts)]
     pairs = sorted({p for r in firsts for p in r["arms"]["direct_rhs_gibbs"]["focus_draws"]})
     colour = {"posterior": style.SERIES[0], "sampling_law": style.SERIES[1], "post_selection": style.SERIES[2]}
@@ -278,7 +282,63 @@ def posteriors_figure(report, path):
     plt.close(fig)
 
 
+LPD_FLOOR = -1000.0
+GRID_ARMS = ["direct_rhs_gibbs", "direct_bgl_gibbs", "exact_ffem", "native_frem", "scm_plus", "cossac", "lasso"]
+
+
+def metrics_grid_figure(report, path):
+    """The full tier's figure: a column per sparsity (and the reduced grid), sample size along x."""
+    import matplotlib.pyplot as plt
+    import dashboard_style as style
+    style.use()
+    cells, kinds = report["cells"], report["arms"]
+    colour = {"posterior": style.SERIES[0], "sampling_law": style.SERIES[1], "post_selection": style.SERIES[2]}
+    marker = dict(zip(GRID_ARMS, ["o", "s", "X", "*", "D", "^", "v"]))
+    line = dict(zip(GRID_ARMS, ["-", "--", "-", "--", "-", "--", ":"]))
+    columns = sorted({(c.get("effect_scale", 1.0), c["share_nonzero"]) for c in cells}, key=lambda k: (-k[0], k[1]))
+    rows = [("mse", "mean-square error", "log"), ("type_1", "Type 1 error", None), ("type_2", "Type 2 error", None),
+            ("lpd", f"held-out gain over base (nats)\nvalues below {LPD_FLOOR:g} drawn at {LPD_FLOOR:g}", "symlog")]
+    fig, axes = plt.subplots(len(rows), len(columns), figsize=(3.4 * len(columns), 12), sharex=True, sharey="row",
+                             squeeze=False)
+    for j, (scale, share) in enumerate(columns):
+        mine = sorted((c for c in cells if c.get("effect_scale", 1.0) == scale and c["share_nonzero"] == share),
+                      key=lambda c: c["subjects"])
+        for i, (key, title, axis_scale) in enumerate(rows):
+            axis = axes[i][j]
+            for k, arm in enumerate(GRID_ARMS):
+                values = []
+                for c in mine:
+                    m = next((m for m in c["metrics"] if m["arm"] == arm), None)
+                    v = None if m is None else (m["lpd_gain_over_null"]["mean"] if key == "lpd" else m[key])
+                    if key == "lpd" and v is not None:
+                        v = max(v, LPD_FLOOR)
+                    values.append(np.nan if v is None else v)
+                axis.plot(np.arange(len(mine)) + (k - 3) * 0.04, values, marker=marker[arm], linestyle=line[arm],
+                          color=colour[kinds[arm]], markersize=6, linewidth=1.0, label=LABEL[arm])
+            if axis_scale == "log":
+                axis.set_yscale("log")
+            elif axis_scale == "symlog":
+                axis.set_yscale("symlog", linthresh=10.0)
+                axis.axhline(0.0, color=style.TEXT_MUTED, linewidth=0.8)
+            axis.set_xticks(range(len(mine)))
+            axis.set_xticklabels([f"n={c['subjects']}" for c in mine])
+            if j == 0:
+                axis.set_ylabel(title, fontsize=9)
+            if i == 0:
+                axis.set_title(f"{int(round(100 * share))}% non-zero" + ("" if scale == 1.0 else f", effects x{scale:g}"),
+                               fontsize=10)
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=len(GRID_ARMS), frameon=False, fontsize=9,
+               title="teal posterior, orange estimator, purple selection; a missing point is an arm with no "
+                     "successful run in the cell (the tables count them)", title_fontsize=8.5)
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
+    fig.savefig(path, dpi=110)
+    plt.close(fig)
+
+
 def metrics_figure(report, path):
+    if len(report["cells"]) > 1:
+        return metrics_grid_figure(report, path)
     import matplotlib.pyplot as plt
     import dashboard_style as style
     style.use()
