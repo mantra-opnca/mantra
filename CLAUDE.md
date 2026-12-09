@@ -17,6 +17,11 @@ refusals, named invariants and past defects that the entry does not state.
 | An objective, estimator, sampler, pipeline stage, population prior, or any capability named under "What MANTRA is" | that capability's paragraph in `docs/agent-context/capabilities.md`, then the doc it names |
 | A crate you have not worked in this session, a new module, or a new CLI command | that crate's entry in `docs/agent-context/repo-map.md` |
 
+A project hook enforces the first, second and fourth rows (`.claude/settings.json`,
+`.claude/hooks/agent_context.py`): an edit under `crates/`, `schemas/` or `fixtures/` is denied
+until the area's file was read in full in this session, and a compaction resets it. The third row
+has no path to key on, so it is yours to keep.
+
 Rules for using them:
 
 - If you are about to write code and have not read the matching file in this session, stop and
