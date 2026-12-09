@@ -1,0 +1,42 @@
+{
+ "converged": true,
+ "estimates": {
+  "parameters": {
+   "CL": 11.007281771388325,
+   "Q": 14.887675859969017,
+   "SIGMA_PROP": 0.10568899793385746,
+   "V1": 19.883551148096334,
+   "V2": 60.52529533486549
+  },
+  "random_effects": {
+   "IIV": [
+    [
+     0.05692006262185492,
+     0.00016171063385388628
+    ],
+    [
+     0.00016171063385388628,
+     0.013074384834010133
+    ]
+   ]
+  }
+ },
+ "latent_structure": "single_level",
+ "objective": -243.59063405608435,
+ "optimizer": "riemannian_trust_region_product_manifold",
+ "uncertainty": {
+  "metric_operator": "full_observed_laplace_hessian",
+  "qualified": true,
+  "standard_errors": {
+   "CL": 0.6620667505526788,
+   "Q": 0.34911088882744884,
+   "SIGMA_PROP": 0.005953513566432199,
+   "V1": 0.6937539860205294,
+   "V2": 0.895412411064537,
+   "omega_covariance[ETA_V1,ETA_CL]": 0.00836611504806373,
+   "omega_variance[ETA_CL]": 0.020404877634788113,
+   "omega_variance[ETA_V1]": 0.0069053721052920155
+  },
+  "status": "ok"
+ }
+}

@@ -1,0 +1,285 @@
+{
+  "capability_requirements": [
+    "covariate.time_invariant",
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "depot",
+          "central"
+        ],
+        "derivatives": [
+          {
+            "args": [
+              {
+                "arg": {
+                  "id": "KA_i",
+                  "op": "individual"
+                },
+                "op": "negate"
+              },
+              {
+                "id": "depot",
+                "op": "state"
+              }
+            ],
+            "op": "multiply"
+          },
+          {
+            "left": {
+              "args": [
+                {
+                  "id": "KA_i",
+                  "op": "individual"
+                },
+                {
+                  "id": "depot",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "denominator": {
+                    "id": "V_i",
+                    "op": "individual"
+                  },
+                  "numerator": {
+                    "id": "CL_i",
+                    "op": "individual"
+                  },
+                  "op": "divide"
+                },
+                {
+                  "id": "central",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          }
+        ],
+        "dosing": {
+          "extravascular": {
+            "compartment": "depot",
+            "kind": "direct",
+            "shapes": {
+              "finite": false,
+              "instantaneous": true
+            }
+          },
+          "mode": "routes"
+        },
+        "id": "PK",
+        "kind": "generic_ode",
+        "state_units": {
+          "central": {
+            "symbol": "mg"
+          },
+          "depot": {
+            "symbol": "mg"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "PK",
+        "id": "RELIEF",
+        "likelihood": {
+          "family": "ordered_logistic",
+          "kind": "distribution",
+          "parameters": {
+            "c1": {
+              "residual": {
+                "id": "C1"
+              }
+            },
+            "d2": {
+              "residual": {
+                "id": "D2"
+              }
+            },
+            "d3": {
+              "residual": {
+                "id": "D3"
+              }
+            },
+            "eta": {
+              "prediction": {
+                "link": "identity"
+              }
+            }
+          }
+        },
+        "prediction": {
+          "output": {
+            "id": "LOCATION"
+          }
+        },
+        "unit": {
+          "symbol": "1"
+        }
+      }
+    ],
+    "id": "ordinal-proportional-odds",
+    "individual_parameters": [
+      {
+        "expression": {
+          "id": "CLI",
+          "op": "covariate"
+        },
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        }
+      },
+      {
+        "expression": {
+          "id": "VI",
+          "op": "covariate"
+        },
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        }
+      },
+      {
+        "expression": {
+          "id": "KAI",
+          "op": "covariate"
+        },
+        "id": "KA_i",
+        "unit": {
+          "symbol": "1/h"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "args": [
+              {
+                "id": "ETA_U",
+                "op": "random_effect"
+              },
+              {
+                "denominator": {
+                  "args": [
+                    {
+                      "args": [
+                        {
+                          "id": "EC50",
+                          "op": "fixed"
+                        },
+                        {
+                          "id": "V_i",
+                          "op": "individual"
+                        }
+                      ],
+                      "op": "multiply"
+                    },
+                    {
+                      "id": "central",
+                      "op": "state"
+                    }
+                  ],
+                  "op": "add"
+                },
+                "numerator": {
+                  "args": [
+                    {
+                      "id": "EMAX",
+                      "op": "fixed"
+                    },
+                    {
+                      "id": "central",
+                      "op": "state"
+                    }
+                  ],
+                  "op": "multiply"
+                },
+                "op": "divide"
+              }
+            ],
+            "op": "add"
+          },
+          "id": "LOCATION",
+          "unit": {
+            "symbol": "1"
+          }
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "EMAX",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 4.0
+      },
+      {
+        "domain": "positive",
+        "id": "EC50",
+        "role": "structural",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "real",
+        "id": "C1",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "D2",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.5
+      },
+      {
+        "domain": "positive",
+        "id": "D3",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.5
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            1.0
+          ]
+        ],
+        "effects": [
+          "ETA_U"
+        ],
+        "id": "IIV"
+      }
+    ]
+  }
+}

@@ -1,0 +1,70 @@
+schema = "mantra.example/v1"
+slug = "transform-both-sides-box-cox"
+title = "Transform-both-sides residual error with a Box-Cox transform"
+section = "likelihoods"
+summary = "One-compartment oral PK whose residual is normal on a fitted Box-Cox scale of both observation and prediction (transform_both_sides); holding the shape at 1 gives the additive model for comparison"
+tags = ["pk", "oral", "closed-form", "residual-error", "dtbs", "box-cox", "held-parameters"]
+maturity = "runnable"
+provenance = "adapted"
+capabilities = ["one_compartment_linear", "extravascular_first_order", "transform_both_sides", "box_cox", "held_parameters", "laplace_continuous"]
+validation_evidence = ["validation/tbs_likelihoods/README.md", "validation/likelihood/README.md"]
+model = "model.json"
+events = "events.json"
+extra_files = ["design.py", "held-lambda.json"]
+
+[[references]]
+citation = "Dosne AG, Bergstrand M, Karlsson MO. A strategy for residual error modeling incorporating scedasticity of variance and distribution shape. J Pharmacokinet Pharmacodyn. 2016;43(2):137-151."
+doi = "10.1007/s10928-015-9460-y"
+role = "dynamic transform-both-sides (dTBS) residual error model with an estimated Box-Cox shape"
+
+[authoring]
+script = "build.sh"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2361105
+description = "24 subjects, 100 mg by mouth at time 0, eight samples to 12 h, simulated from the model's own values (residuals drawn on the Box-Cox scale)."
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "One replicate with random effects drawn and residuals drawn on the transformed scale."
+args = ["simulate", "{model}", "{events}", "--seed", "11", "--threads", "1", "--output", "{out}"]
+rtol = 1e-7
+atol = 1e-10
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-7
+atol = 1e-9
+
+[[workflows]]
+name = "fit"
+tier = "full"
+description = "Fit the PK parameters, the Box-Cox shape LAMBDA and the transformed-scale SD from an additive start (LAMBDA = 1) with the default optimizer (rtr)."
+args = ["fit", "{model}", "{events}", "--threads", "1", "--output", "{out}"]
+start = { CL = 3.0, V = 25.0, LAMBDA = 1.0, SIGMA_TBS = 0.5 }
+rtol = 1e-4
+atol = 1e-7
+
+[[workflows]]
+name = "fit-additive"
+tier = "full"
+description = "The same fit with LAMBDA held at 1 by an analysis request (`--held-request`): the additive normal model, whose objective the dTBS fit improves on."
+args = ["fit", "{model}", "{events}", "--held-request", "{dir}/held-lambda.json", "--threads", "1", "--output", "{out}"]
+start = { CL = 3.0, V = 25.0, LAMBDA = 1.0, SIGMA_TBS = 0.5 }
+rtol = 1e-4
+atol = 1e-7

@@ -1,0 +1,56 @@
+{
+ "capability_requirements": [
+  "iiv.lognormal",
+  "pk.one_compartment",
+  "route.iv_bolus"
+ ],
+ "execution": {
+  "components": [
+   {
+    "authored_kind": "one_compartment_linear",
+    "id": "PK",
+    "resolved_backend": null
+   }
+  ],
+  "notices": []
+ },
+ "migration": null,
+ "mu_reference": {
+  "not_referenced": [],
+  "referenced": [
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_CL",
+    "parameter": "CL_i",
+    "population": "CL",
+    "source": {
+     "kind": "proved"
+    }
+   },
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_V",
+    "parameter": "V_i",
+    "population": "V",
+    "source": {
+     "kind": "proved"
+    }
+   }
+  ]
+ },
+ "random_effect_transforms": [],
+ "reads": {
+  "clocks": [],
+  "time": {
+   "read": false,
+   "units": []
+  }
+ },
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": "one-compartment-iv-bolus",
+ "semantic_hash": "9e85f0e8f1415ff21815cca07039cd93d356f2dbd363742d86ea1169b5040030"
+}

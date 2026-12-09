@@ -1,0 +1,89 @@
+{
+ "capability_requirements": [
+  "clock.event_time",
+  "iiv.lognormal",
+  "pk.generic_ode"
+ ],
+ "execution": {
+  "components": [
+   {
+    "affine_in_state": {
+     "affine": false,
+     "reasons": [
+      {
+       "compartment": "GUT",
+       "reason": {
+        "kind": "time_coefficient"
+       }
+      },
+      {
+       "compartment": "REC",
+       "reason": {
+        "kind": "time_coefficient"
+       }
+      }
+     ]
+    },
+    "authored_kind": "generic_ode",
+    "executes_on": "integrator",
+    "id": "PK",
+    "resolved_backend": "integrator"
+   }
+  ],
+  "notices": []
+ },
+ "migration": null,
+ "mu_reference": {
+  "not_referenced": [],
+  "referenced": [
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_CL",
+    "parameter": "CL_i",
+    "population": "CL",
+    "source": {
+     "kind": "proved"
+    }
+   },
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_VC",
+    "parameter": "VC_i",
+    "population": "VC",
+    "source": {
+     "kind": "proved"
+    }
+   },
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_CLB",
+    "parameter": "CLB_i",
+    "population": "CLB",
+    "source": {
+     "kind": "proved"
+    }
+   }
+  ]
+ },
+ "random_effect_transforms": [],
+ "reads": {
+  "clocks": [],
+  "time": {
+   "read": true,
+   "units": [
+    {
+     "symbol": "h"
+    }
+   ]
+  }
+ },
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": "enterohepatic-recirculation",
+ "semantic_hash": "0ec125499a3e32b2c646036ece6c0132b18f0dcf9e339c42d5f565670e0817eb"
+}

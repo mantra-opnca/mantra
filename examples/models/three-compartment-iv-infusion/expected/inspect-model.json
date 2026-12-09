@@ -1,0 +1,66 @@
+{
+ "capability_requirements": [
+  "iiv.lognormal",
+  "pk.mammillary_linear"
+ ],
+ "execution": {
+  "components": [
+   {
+    "authored_kind": "mammillary_linear",
+    "id": "PK",
+    "resolved_backend": "analytical_spectral"
+   }
+  ],
+  "notices": []
+ },
+ "migration": null,
+ "mu_reference": {
+  "not_referenced": [],
+  "referenced": [
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_CL",
+    "parameter": "CL_i",
+    "population": "CL",
+    "source": {
+     "kind": "proved"
+    }
+   },
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_V1",
+    "parameter": "V1_i",
+    "population": "V1",
+    "source": {
+     "kind": "proved"
+    }
+   },
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_V2",
+    "parameter": "V2_i",
+    "population": "V2",
+    "source": {
+     "kind": "proved"
+    }
+   }
+  ]
+ },
+ "random_effect_transforms": [],
+ "reads": {
+  "clocks": [],
+  "time": {
+   "read": false,
+   "units": []
+  }
+ },
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": "three-compartment-iv-infusion",
+ "semantic_hash": "8a3dfef969c8c9fabbfd3fe73cf2b251fe1300ac97fe01527b33be8579b00589"
+}

@@ -1,0 +1,78 @@
+schema = "mantra.example/v1"
+slug = "two-compartment-iv"
+title = "Two-compartment IV bolus"
+section = "basic-pk"
+summary = "Biexponential disposition after an IV bolus: a mammillary_linear component with one peripheral, closed form (analytical spectral backend), the observed Laplace Hessian and conditional diagnostics"
+tags = ["pk", "iv-bolus", "two-compartment", "mammillary", "closed-form", "diagnostics"]
+maturity = "runnable"
+provenance = "inspired"
+capabilities = ["mammillary_linear", "iv_bolus", "proportional_normal", "laplace_continuous", "population_laplace_nll_observed_hessian", "diagnostics"]
+validation_evidence = ["validation/mammillary/README.md", "validation/analytical/README.md"]
+model = "model.json"
+events = "events.json"
+extra_files = ["design.py"]
+
+[authoring]
+script = "build.sh"
+
+[[references]]
+citation = "Mould DR, Upton RN. Basic concepts in population modeling, simulation, and model-based drug development - Part 2: introduction to pharmacokinetic modeling methods. CPT Pharmacometrics Syst Pharmacol. 2013;2:e38."
+doi = "10.1038/psp.2013.14"
+role = "model structure and terminology"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2361104
+description = "16 subjects, 100 mg IV bolus at time 0, twelve samples from 0.1 to 36 h, simulated from the model's own values."
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "Two replicates with random effects and residual noise drawn."
+args = ["simulate", "{model}", "{events}", "--seed", "11", "--replicates", "2", "--threads", "1", "--output", "{out}"]
+rtol = 1e-9
+atol = 1e-12
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-8
+atol = 1e-10
+
+[[workflows]]
+name = "information"
+tier = "quick"
+description = "population_laplace_nll_observed_hessian: the exact observed Hessian of the LaplaceContinuous objective at the package's values, in the fit's charts (log, log-Cholesky)."
+args = ["information", "{model}", "{events}", "--kind", "population_laplace_nll_observed_hessian", "--threads", "1", "--output", "{out}"]
+rtol = 1e-7
+atol = 1e-9
+
+[[workflows]]
+name = "diagnostics"
+tier = "quick"
+description = "Conditional diagnostics at the package's values: eta and epsilon shrinkage and each subject's empirical Bayes estimates."
+args = ["diagnostics", "{model}", "{events}", "--output", "{out}"]
+summary = ["eta_shrinkage[*].sd_shrinkage_percent", "epsilon_shrinkage.sd_shrinkage_percent", "subjects[*].eta"]
+rtol = 1e-7
+atol = 1e-9
+
+[[workflows]]
+name = "fit"
+tier = "quick"
+description = "Fit from perturbed starting values with the default optimizer (rtr) and the default uncertainty step; the default budget of 30 iterations is raised to 100."
+args = ["fit", "{model}", "{events}", "--threads", "1", "--max-iterations", "100", "--output", "{out}"]
+start = { CL = 6.0, V1 = 30.0, Q = 25.0, V2 = 40.0 }
+rtol = 1e-5
+atol = 1e-8

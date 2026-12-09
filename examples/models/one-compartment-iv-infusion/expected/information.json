@@ -1,0 +1,25 @@
+{
+ "censoring_treatment": "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation",
+ "chart": "log-positive",
+ "expectation": "continuous observation model at eta=0",
+ "factorization_status": "spd_cholesky",
+ "kind": "individual_expected_fim_at_eta_zero",
+ "missing_treatment": "excluded with explicit zero contribution",
+ "observation_model": "continuous_combined_normal",
+ "parameters": [
+  "log_CL",
+  "log_V"
+ ],
+ "random_effect_treatment": "conditional point eta=0; no marginalization",
+ "regularization": 0.0,
+ "values": [
+  [
+   7277.969009803735,
+   -879.552124958683
+  ],
+  [
+   -879.552124958683,
+   9029.618754549616
+  ]
+ ]
+}

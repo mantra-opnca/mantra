@@ -1,0 +1,14 @@
+{
+ "compiles": true,
+ "semantic_hash": "480dca42de8a68b876a06621c285067c14aaded6ddb06d3f07100d0e52f90f30",
+ "status": {
+  "compile_error": null,
+  "compiles": true,
+  "invalid": [],
+  "loadable": true,
+  "missing": [],
+  "next": [],
+  "ready": true,
+  "unread": []
+ }
+}

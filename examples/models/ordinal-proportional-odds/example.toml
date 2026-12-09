@@ -1,0 +1,83 @@
+schema = "mantra.example/v1"
+slug = "ordinal-proportional-odds"
+title = "Ordered categorical response by proportional odds"
+section = "likelihoods"
+summary = "A 0-3 pain-relief score after one oral dose: a cumulative-logit (proportional-odds) model whose location is an Emax function of the predicted concentration plus a subject effect (ordered_logistic)"
+tags = ["pd", "exposure-response", "ordinal", "proportional-odds", "sequential-pkpd", "output-port"]
+maturity = "runnable"
+provenance = "adapted"
+capabilities = ["generic_ode", "extravascular_route", "output_ports", "covariates", "distribution_ordered_logistic", "monte_carlo_score_metric", "laplace_continuous"]
+validation_evidence = ["validation/likelihood_library/README.md", "validation/ode/README.md"]
+model = "model.json"
+events = "events.json"
+extra_files = ["design.py"]
+
+[[references]]
+citation = "Sheiner LB. A new approach to the analysis of analgesic drug trials, illustrated with bromfenac data. Clin Pharmacol Ther. 1994;56(3):309-322."
+doi = "10.1038/clpt.1994.142"
+role = "mixed-effects proportional-odds model of an ordered analgesic response driven by drug concentration"
+
+[[references]]
+citation = "Zhang L, Beal SL, Sheiner LB. Simultaneous vs. sequential analysis for population PK/PD data I: best-case performance. J Pharmacokinet Pharmacodyn. 2003;30(6):387-404."
+doi = "10.1023/B:JOPA.0000012998.04442.1f"
+role = "sequential analysis with individual PK parameters fixed from a PK fit (IPP)"
+
+[authoring]
+script = "build.sh"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2361102
+description = "40 subjects in four arms (placebo, 25, 100, 400 mg as one oral dose), each subject's CL, V and KA given as covariates, seven pain-relief scores (coded 1-4) to 8 h, simulated from the model's own values."
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "Two replicates with the subject effects and the scores drawn."
+args = ["simulate", "{model}", "{events}", "--seed", "11", "--replicates", "2", "--threads", "1", "--output", "{out}"]
+rtol = 1e-7
+atol = 1e-10
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-7
+atol = 1e-9
+
+[[workflows]]
+name = "fit-bfgs"
+tier = "quick"
+description = "Fit Emax, EC50, the cutpoints and the subject variance from perturbed starting values with the gradient-only bfgs optimizer, which needs no expected information."
+args = ["fit", "{model}", "{events}", "--optimizer", "bfgs", "--threads", "1", "--output", "{out}"]
+start = { EMAX = 2.0, EC50 = 2.5 }
+rtol = 1e-4
+atol = 1e-7
+
+[[workflows]]
+name = "expected-information-refused"
+tier = "quick"
+description = "The default information kind (individual_expected_fim_at_eta_zero) needs a closed-form Fisher weight, which ordered_logistic does not declare: refused by name."
+args = ["information", "{model}", "{events}", "--threads", "1", "--output", "{out}"]
+expect_exit = 1
+expect_stderr = "no closed-form Fisher information is known for this family"
+
+[[workflows]]
+name = "fit"
+tier = "full"
+description = "The same fit with the default optimizer (rtr), whose metric falls back to a Monte Carlo score outer product: same estimates, slower, and an unqualified uncertainty report that says why."
+args = ["fit", "{model}", "{events}", "--threads", "1", "--output", "{out}"]
+start = { EMAX = 2.0, EC50 = 2.5 }
+rtol = 1e-4
+atol = 1e-7

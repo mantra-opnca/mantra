@@ -1,0 +1,74 @@
+schema = "mantra.example/v1"
+slug = "three-compartment-iv-infusion"
+title = "Three-compartment IV infusion (propofol-like)"
+section = "basic-pk"
+summary = "A one-hour constant-rate infusion into a three-compartment mammillary system at Schnider's propofol reference values, time in minutes, closed form"
+tags = ["pk", "iv-infusion", "three-compartment", "mammillary", "closed-form", "anaesthesia"]
+maturity = "runnable"
+provenance = "adapted"
+capabilities = ["mammillary_linear", "infusion", "block_diagonal_omega", "proportional_normal", "laplace_continuous"]
+validation_evidence = ["validation/mammillary/README.md"]
+model = "model.json"
+events = "events.json"
+extra_files = ["design.py"]
+
+[authoring]
+script = "build.sh"
+
+[[references]]
+citation = "Schnider TW, Minto CF, Gambus PL, Andresen C, Goodale DB, Shafer SL, Youngs EJ. The influence of method of administration and covariates on the pharmacokinetics of propofol in adult volunteers. Anesthesiology. 1998;88(5):1170-1182."
+doi = "10.1097/00000542-199805000-00006"
+role = "three-compartment structure and typical parameter values at the reference covariates"
+
+[[references]]
+citation = "Mould DR, Upton RN. Basic concepts in population modeling, simulation, and model-based drug development - Part 2: introduction to pharmacokinetic modeling methods. CPT Pharmacometrics Syst Pharmacol. 2013;2:e38."
+doi = "10.1038/psp.2013.14"
+role = "model structure and terminology"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2361106
+description = "16 subjects, 700 mg infused over 60 min, seventeen samples from 2 to 720 min, simulated from the model's own values."
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "inspect-model"
+tier = "quick"
+description = "The compiled plan: the mammillary component with two peripherals runs on the analytical spectral backend."
+args = ["inspect-model", "{model}", "--output", "{out}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "Two replicates with random effects and residual noise drawn."
+args = ["simulate", "{model}", "{events}", "--seed", "11", "--replicates", "2", "--threads", "1", "--output", "{out}"]
+rtol = 1e-9
+atol = 1e-12
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-8
+atol = 1e-10
+
+[[workflows]]
+name = "fit"
+tier = "quick"
+description = "Fit from perturbed starting values with the default optimizer (rtr) and the default uncertainty step."
+args = ["fit", "{model}", "{events}", "--threads", "1", "--output", "{out}"]
+start = { CL = 1.2, V1 = 7.0, Q2 = 2.0, V2 = 12.0, Q3 = 0.5, V3 = 350.0 }
+rtol = 1e-5
+atol = 1e-8

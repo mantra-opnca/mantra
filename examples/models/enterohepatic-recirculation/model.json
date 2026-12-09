@@ -1,0 +1,540 @@
+{
+  "capability_requirements": [
+    "clock.event_time",
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "GUT",
+          "CENT",
+          "PERI",
+          "REC"
+        ],
+        "derivatives": [
+          {
+            "left": {
+              "cmp": "ge",
+              "lhs": {
+                "op": "time",
+                "unit": {
+                  "symbol": "h"
+                }
+              },
+              "op": "select",
+              "otherwise": {
+                "op": "constant",
+                "value": 0.0
+              },
+              "rhs": {
+                "id": "TREC_i",
+                "op": "individual"
+              },
+              "then": {
+                "args": [
+                  {
+                    "id": "KB_i",
+                    "op": "individual"
+                  },
+                  {
+                    "id": "REC",
+                    "op": "state"
+                  }
+                ],
+                "op": "multiply"
+              }
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "id": "KA_i",
+                  "op": "individual"
+                },
+                {
+                  "id": "GUT",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "args": [
+              {
+                "left": {
+                  "args": [
+                    {
+                      "id": "KA_i",
+                      "op": "individual"
+                    },
+                    {
+                      "id": "GUT",
+                      "op": "state"
+                    }
+                  ],
+                  "op": "multiply"
+                },
+                "op": "subtract",
+                "right": {
+                  "args": [
+                    {
+                      "denominator": {
+                        "id": "VC_i",
+                        "op": "individual"
+                      },
+                      "numerator": {
+                        "args": [
+                          {
+                            "id": "CL_i",
+                            "op": "individual"
+                          },
+                          {
+                            "id": "CLB_i",
+                            "op": "individual"
+                          },
+                          {
+                            "id": "CLD_i",
+                            "op": "individual"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "op": "divide"
+                    },
+                    {
+                      "id": "CENT",
+                      "op": "state"
+                    }
+                  ],
+                  "op": "multiply"
+                }
+              },
+              {
+                "args": [
+                  {
+                    "denominator": {
+                      "id": "VP_i",
+                      "op": "individual"
+                    },
+                    "numerator": {
+                      "id": "CLD_i",
+                      "op": "individual"
+                    },
+                    "op": "divide"
+                  },
+                  {
+                    "id": "PERI",
+                    "op": "state"
+                  }
+                ],
+                "op": "multiply"
+              }
+            ],
+            "op": "add"
+          },
+          {
+            "left": {
+              "args": [
+                {
+                  "denominator": {
+                    "id": "VC_i",
+                    "op": "individual"
+                  },
+                  "numerator": {
+                    "id": "CLD_i",
+                    "op": "individual"
+                  },
+                  "op": "divide"
+                },
+                {
+                  "id": "CENT",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "denominator": {
+                    "id": "VP_i",
+                    "op": "individual"
+                  },
+                  "numerator": {
+                    "id": "CLD_i",
+                    "op": "individual"
+                  },
+                  "op": "divide"
+                },
+                {
+                  "id": "PERI",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "left": {
+              "args": [
+                {
+                  "denominator": {
+                    "id": "VC_i",
+                    "op": "individual"
+                  },
+                  "numerator": {
+                    "id": "CLB_i",
+                    "op": "individual"
+                  },
+                  "op": "divide"
+                },
+                {
+                  "id": "CENT",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "cmp": "ge",
+              "lhs": {
+                "op": "time",
+                "unit": {
+                  "symbol": "h"
+                }
+              },
+              "op": "select",
+              "otherwise": {
+                "op": "constant",
+                "value": 0.0
+              },
+              "rhs": {
+                "id": "TREC_i",
+                "op": "individual"
+              },
+              "then": {
+                "args": [
+                  {
+                    "id": "KB_i",
+                    "op": "individual"
+                  },
+                  {
+                    "id": "REC",
+                    "op": "state"
+                  }
+                ],
+                "op": "multiply"
+              }
+            }
+          }
+        ],
+        "dosing": {
+          "extravascular": {
+            "compartment": "GUT",
+            "kind": "direct"
+          },
+          "mode": "routes"
+        },
+        "id": "PK",
+        "kind": "generic_ode"
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "PK",
+        "id": "DV",
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SIGMA_ADD",
+          "sigma_prop": "SIGMA_PROP"
+        },
+        "prediction": {
+          "output": {
+            "id": "CP"
+          }
+        },
+        "unit": {
+          "symbol": "mg/L"
+        }
+      }
+    ],
+    "id": "enterohepatic-recirculation",
+    "individual_parameters": [
+      {
+        "expression": {
+          "id": "KA",
+          "op": "fixed"
+        },
+        "id": "KA_i",
+        "unit": {
+          "symbol": "1/h"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "CL",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_CL",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "VC",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_VC",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "VC_i",
+        "unit": {
+          "symbol": "L"
+        }
+      },
+      {
+        "expression": {
+          "id": "CLD",
+          "op": "fixed"
+        },
+        "id": "CLD_i",
+        "unit": {
+          "symbol": "L/h"
+        }
+      },
+      {
+        "expression": {
+          "id": "VP",
+          "op": "fixed"
+        },
+        "id": "VP_i",
+        "unit": {
+          "symbol": "L"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "CLB",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_CLB",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "CLB_i",
+        "unit": {
+          "symbol": "L/h"
+        }
+      },
+      {
+        "expression": {
+          "id": "KB",
+          "op": "fixed"
+        },
+        "id": "KB_i",
+        "unit": {
+          "symbol": "1/h"
+        }
+      },
+      {
+        "expression": {
+          "id": "TREC",
+          "op": "fixed"
+        },
+        "id": "TREC_i",
+        "unit": {
+          "symbol": "h"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "denominator": {
+              "id": "VC_i",
+              "op": "individual"
+            },
+            "numerator": {
+              "id": "CENT",
+              "op": "state"
+            },
+            "op": "divide"
+          },
+          "id": "CP"
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "KA",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "CL",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "value": 64.0
+      },
+      {
+        "domain": "positive",
+        "id": "VC",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 69.0
+      },
+      {
+        "domain": "positive",
+        "id": "CLD",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "value": 22.4
+      },
+      {
+        "domain": "positive",
+        "id": "VP",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 393.0
+      },
+      {
+        "domain": "positive",
+        "id": "CLB",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "value": 6.3
+      },
+      {
+        "domain": "positive",
+        "id": "KB",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "value": 5.0
+      },
+      {
+        "domain": "positive",
+        "id": "TREC",
+        "role": "structural",
+        "unit": {
+          "symbol": "h"
+        },
+        "value": 7.9
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SIGMA_ADD",
+        "role": "residual",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "value": 0.01
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SIGMA_PROP",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.1
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.09,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.09,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.09
+          ]
+        ],
+        "effects": [
+          "ETA_CL",
+          "ETA_VC",
+          "ETA_CLB"
+        ],
+        "id": "IIV",
+        "structure": {
+          "blocks": [
+            [
+              "ETA_CL"
+            ],
+            [
+              "ETA_VC"
+            ],
+            [
+              "ETA_CLB"
+            ]
+          ],
+          "kind": "block_diagonal"
+        }
+      }
+    ]
+  }
+}

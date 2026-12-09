@@ -1,0 +1,54 @@
+{
+ "capability_requirements": [
+  "covariate.time_invariant",
+  "iiv.lognormal",
+  "pk.generic_ode"
+ ],
+ "execution": {
+  "components": [
+   {
+    "affine_in_state": {
+     "affine": true,
+     "constant_terms": 0,
+     "nonzero_rates": 1
+    },
+    "authored_kind": "generic_ode",
+    "executes_on": "matrix_exponential",
+    "id": "PK",
+    "resolved_backend": "matrix_exponential"
+   }
+  ],
+  "notices": [
+   {
+    "authored_kind": "generic_ode",
+    "code": "proved_affine_matrix_exponential_backend",
+    "component_id": "PK",
+    "reason": "its derivatives are affine in its 1 compartments (y' = A y + b, with 1 nonzero rates and 0 constant terms, constant between events), so the same system is propagated exactly by the matrix exponential of its generator instead of the integrator; the model, its dosing and its read-out are unchanged, and `--generic-ode-backend integrator` integrates it",
+    "resolved_backend": "matrix_exponential"
+   }
+  ]
+ },
+ "migration": null,
+ "mu_reference": {
+  "not_referenced": [
+   {
+    "parameter": "V_i",
+    "reason": {
+     "kind": "form_not_recognized"
+    }
+   }
+  ],
+  "referenced": []
+ },
+ "random_effect_transforms": [],
+ "reads": {
+  "clocks": [],
+  "time": {
+   "read": false,
+   "units": []
+  }
+ },
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": "weibull-tte-exposure",
+ "semantic_hash": "352269f0fe232cbe730a7ecb06307843fd10a82adbaf45f958f8e8ff0f97c33f"
+}

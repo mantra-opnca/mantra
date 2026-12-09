@@ -1,0 +1,103 @@
+{
+ "censoring_treatment": "BLQ/M3 likelihood contribution included via the declared conditional likelihood; not separately decomposed by record for this operator",
+ "chart": "log-positive (fixed effects, residual parameters); log-cholesky (Omega)",
+ "expectation": "none - exact total derivative (observed curvature) of the full laplace_nll objective at the realized data and current theta",
+ "factorization_status": "spd_cholesky",
+ "kind": "population_laplace_nll_observed_hessian",
+ "missing_treatment": "excluded from the likelihood; not separately decomposed by record for this operator",
+ "observation_model": "continuous_proportional_normal",
+ "parameters": [
+  "log_CL",
+  "log_V1",
+  "log_Q",
+  "log_V2",
+  "log_SIGMA_PROP",
+  "omega_log_cholesky_0_0",
+  "omega_log_cholesky_1_0",
+  "omega_log_cholesky_1_1"
+ ],
+ "random_effect_treatment": "conditional mode differentiated exactly: the conditional_nll term via the implicit function theorem, and the Laplace log-determinant term's exact curvature via third/fourth-order derivatives of the conditional objective (closed-form for any Omega-direction pair, via Omega^-1's own exact matrix-calculus derivative) composed with first- and second-order implicit eta_hat sensitivities (issue #27) - no finite differencing anywhere in this quantity",
+ "regularization": 0.0,
+ "values": [
+  [
+   176.6195189838153,
+   -2.9721136146136615,
+   2.233235401909796,
+   -52.17725636869083,
+   -1.5666300578716301,
+   32.62903262737209,
+   -13.208786557850361,
+   0.08413008445771936
+  ],
+  [
+   -2.9721136146136615,
+   350.55461020599864,
+   -1.6631426463992975,
+   -66.19119224009597,
+   -3.755583108761293,
+   -0.6880693435001662,
+   107.09462132752368,
+   -5.433453692538899
+  ],
+  [
+   2.233235401909796,
+   -1.6631426463992975,
+   2605.740627990934,
+   -2049.7855620146206,
+   -83.19474987512258,
+   2.5537781268115447,
+   -8.867065455521892,
+   3.470316531389794
+  ],
+  [
+   -52.17725636869083,
+   -66.19119224009597,
+   -2049.7855620146206,
+   6828.346426488264,
+   31.633441399929605,
+   -18.115936788762916,
+   -42.80190604362892,
+   9.740382103747274
+  ],
+  [
+   -1.5666300578716301,
+   -3.755583108761293,
+   -83.19474987512258,
+   31.633441399929605,
+   357.3009784429922,
+   -0.14026236357316602,
+   -0.9086750976811566,
+   -0.45344789836816
+  ],
+  [
+   32.62903262737209,
+   -0.6880693435001662,
+   2.5537781268115447,
+   -18.115936788762916,
+   -0.14026236357316602,
+   23.03699243385593,
+   -1.7164615295805064,
+   0.00021691236276469295
+  ],
+  [
+   -13.208786557850361,
+   107.09462132752368,
+   -8.867065455521892,
+   -42.80190604362892,
+   -0.9086750976811566,
+   -1.7164615295805064,
+   254.8762848107931,
+   -0.9279200369284242
+  ],
+  [
+   0.08413008445771936,
+   -5.433453692538899,
+   3.470316531389794,
+   9.740382103747274,
+   -0.45344789836816,
+   0.00021691236276469295,
+   -0.9279200369284242,
+   12.455351986610639
+  ]
+ ]
+}

@@ -1,0 +1,387 @@
+{
+  "capability_requirements": [
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "GUT",
+          "AP",
+          "AM"
+        ],
+        "derivatives": [
+          {
+            "args": [
+              {
+                "arg": {
+                  "id": "KA_i",
+                  "op": "individual"
+                },
+                "op": "negate"
+              },
+              {
+                "id": "GUT",
+                "op": "state"
+              }
+            ],
+            "op": "multiply"
+          },
+          {
+            "left": {
+              "args": [
+                {
+                  "id": "KA_i",
+                  "op": "individual"
+                },
+                {
+                  "id": "GUT",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "denominator": {
+                    "id": "V_i",
+                    "op": "individual"
+                  },
+                  "numerator": {
+                    "id": "CL_i",
+                    "op": "individual"
+                  },
+                  "op": "divide"
+                },
+                {
+                  "id": "AP",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "left": {
+              "args": [
+                {
+                  "denominator": {
+                    "id": "V_i",
+                    "op": "individual"
+                  },
+                  "numerator": {
+                    "id": "CL_i",
+                    "op": "individual"
+                  },
+                  "op": "divide"
+                },
+                {
+                  "id": "AP",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "denominator": {
+                    "id": "VM_i",
+                    "op": "individual"
+                  },
+                  "numerator": {
+                    "id": "CLM_i",
+                    "op": "individual"
+                  },
+                  "op": "divide"
+                },
+                {
+                  "id": "AM",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          }
+        ],
+        "dosing": {
+          "extravascular": {
+            "compartment": "GUT",
+            "kind": "direct"
+          },
+          "mode": "routes"
+        },
+        "id": "PK",
+        "kind": "generic_ode"
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "PK",
+        "id": "PARENT",
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "PROP_P"
+        },
+        "prediction": {
+          "output": {
+            "id": "CP"
+          }
+        },
+        "unit": {
+          "symbol": "mg/L"
+        }
+      },
+      {
+        "component": "PK",
+        "id": "METABOLITE",
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "PROP_M"
+        },
+        "prediction": {
+          "output": {
+            "id": "CM"
+          }
+        },
+        "unit": {
+          "symbol": "mg/L"
+        }
+      }
+    ],
+    "id": "parent-metabolite",
+    "individual_parameters": [
+      {
+        "expression": {
+          "id": "KA",
+          "op": "fixed"
+        },
+        "id": "KA_i",
+        "unit": {
+          "symbol": "1/h"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "CL",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_CL",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "V",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_V",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "CLM",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_CLM",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "CLM_i",
+        "unit": {
+          "symbol": "L/h"
+        }
+      },
+      {
+        "expression": {
+          "id": "VM",
+          "op": "fixed"
+        },
+        "id": "VM_i",
+        "unit": {
+          "symbol": "L"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "denominator": {
+              "id": "V_i",
+              "op": "individual"
+            },
+            "numerator": {
+              "id": "AP",
+              "op": "state"
+            },
+            "op": "divide"
+          },
+          "id": "CP"
+        },
+        {
+          "expression": {
+            "denominator": {
+              "id": "VM_i",
+              "op": "individual"
+            },
+            "numerator": {
+              "id": "AM",
+              "op": "state"
+            },
+            "op": "divide"
+          },
+          "id": "CM"
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "KA",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "CL",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "value": 10.0
+      },
+      {
+        "domain": "positive",
+        "id": "V",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 50.0
+      },
+      {
+        "domain": "positive",
+        "id": "CLM",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "value": 20.0
+      },
+      {
+        "domain": "positive",
+        "id": "VM",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 30.0
+      },
+      {
+        "domain": "nonnegative",
+        "id": "PROP_P",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.1
+      },
+      {
+        "domain": "nonnegative",
+        "id": "PROP_M",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.1
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.09,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.04,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.09
+          ]
+        ],
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_CLM"
+        ],
+        "id": "IIV",
+        "structure": {
+          "blocks": [
+            [
+              "ETA_CL"
+            ],
+            [
+              "ETA_V"
+            ],
+            [
+              "ETA_CLM"
+            ]
+          ],
+          "kind": "block_diagonal"
+        }
+      }
+    ]
+  }
+}

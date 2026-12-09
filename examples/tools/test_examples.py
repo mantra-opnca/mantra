@@ -223,6 +223,14 @@ class Data(unittest.TestCase):
         self.assertEqual(design["records"][0]["kind"], "observation")
         self.assertEqual(design["records"][2]["kind"], "censored_observation", "a right-censored record stays")
 
+    def test_uloq_writes_and_reverts_a_right_censored_record(self):
+        events = {"records": [{"kind": "observation", "value": 400.0}, {"kind": "observation", "value": 30.0}]}
+        ex.apply_lloq(events, {}, {"*": 364.0})
+        self.assertEqual(events["records"][0], {"kind": "censored_observation", "direction": "right", "uloq": 364.0})
+        self.assertEqual(events["records"][1], {"kind": "observation", "value": 30.0})
+        design = ex.as_design(events, {}, {"*": 364.0})
+        self.assertEqual(design["records"][0], {"kind": "observation", "value": 0.0})
+
     def test_events_are_written_one_record_per_line(self):
         text = ex.dump_events({"schema_version": "v", "records": [{"a": 1}, {"b": 2}]})
         self.assertEqual(text, '{\n  "schema_version": "v",\n  "records": [\n    {"a": 1},\n    {"b": 2}\n  ]\n}\n')

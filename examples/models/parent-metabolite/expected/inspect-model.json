@@ -1,0 +1,80 @@
+{
+ "capability_requirements": [
+  "iiv.lognormal",
+  "pk.generic_ode"
+ ],
+ "execution": {
+  "components": [
+   {
+    "affine_in_state": {
+     "affine": true,
+     "constant_terms": 0,
+     "nonzero_rates": 5
+    },
+    "authored_kind": "generic_ode",
+    "executes_on": "matrix_exponential",
+    "id": "PK",
+    "resolved_backend": "matrix_exponential"
+   }
+  ],
+  "notices": [
+   {
+    "authored_kind": "generic_ode",
+    "code": "proved_affine_matrix_exponential_backend",
+    "component_id": "PK",
+    "reason": "its derivatives are affine in its 3 compartments (y' = A y + b, with 5 nonzero rates and 0 constant terms, constant between events), so the same system is propagated exactly by the matrix exponential of its generator instead of the integrator; the model, its dosing and its read-out are unchanged, and `--generic-ode-backend integrator` integrates it",
+    "resolved_backend": "matrix_exponential"
+   }
+  ]
+ },
+ "migration": null,
+ "mu_reference": {
+  "not_referenced": [],
+  "referenced": [
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_CL",
+    "parameter": "CL_i",
+    "population": "CL",
+    "source": {
+     "kind": "proved"
+    }
+   },
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_V",
+    "parameter": "V_i",
+    "population": "V",
+    "source": {
+     "kind": "proved"
+    }
+   },
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_CLM",
+    "parameter": "CLM_i",
+    "population": "CLM",
+    "source": {
+     "kind": "proved"
+    }
+   }
+  ]
+ },
+ "random_effect_transforms": [],
+ "reads": {
+  "clocks": [],
+  "time": {
+   "read": false,
+   "units": []
+  }
+ },
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": "parent-metabolite",
+ "semantic_hash": "eefcfdb56a0d03818d4be86c35b86ce14f0dc048f00f9cf09d7226c08a6e3670"
+}

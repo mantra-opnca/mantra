@@ -1,0 +1,732 @@
+{
+ "objective": 582.8606630965521,
+ "objective_name": "LaplaceContinuous",
+ "per_subject": [
+  {
+   "conditional_nll": 5.638496365435461,
+   "converged": true,
+   "laplace_nll": 6.328995744664889,
+   "subject": "s001"
+  },
+  {
+   "conditional_nll": 5.855838329702361,
+   "converged": true,
+   "laplace_nll": 6.546337708931789,
+   "subject": "s002"
+  },
+  {
+   "conditional_nll": 5.77131310701451,
+   "converged": true,
+   "laplace_nll": 6.461812486243938,
+   "subject": "s003"
+  },
+  {
+   "conditional_nll": 0.16356732270966745,
+   "converged": true,
+   "laplace_nll": 0.8540667019390951,
+   "subject": "s004"
+  },
+  {
+   "conditional_nll": 0.16356732270966745,
+   "converged": true,
+   "laplace_nll": 0.8540667019390951,
+   "subject": "s005"
+  },
+  {
+   "conditional_nll": 5.893387170440101,
+   "converged": true,
+   "laplace_nll": 6.583886549669529,
+   "subject": "s006"
+  },
+  {
+   "conditional_nll": 0.16356732270966745,
+   "converged": true,
+   "laplace_nll": 0.8540667019390951,
+   "subject": "s007"
+  },
+  {
+   "conditional_nll": 5.6602802494824855,
+   "converged": true,
+   "laplace_nll": 6.350779628711914,
+   "subject": "s008"
+  },
+  {
+   "conditional_nll": 0.16356732270966745,
+   "converged": true,
+   "laplace_nll": 0.8540667019390951,
+   "subject": "s009"
+  },
+  {
+   "conditional_nll": 6.633056888997473,
+   "converged": true,
+   "laplace_nll": 7.3235562682269,
+   "subject": "s010"
+  },
+  {
+   "conditional_nll": 0.16356732270966745,
+   "converged": true,
+   "laplace_nll": 0.8540667019390951,
+   "subject": "s011"
+  },
+  {
+   "conditional_nll": 0.16356732270966745,
+   "converged": true,
+   "laplace_nll": 0.8540667019390951,
+   "subject": "s012"
+  },
+  {
+   "conditional_nll": 0.16356732270966745,
+   "converged": true,
+   "laplace_nll": 0.8540667019390951,
+   "subject": "s013"
+  },
+  {
+   "conditional_nll": 5.6681253012461745,
+   "converged": true,
+   "laplace_nll": 6.358624680475602,
+   "subject": "s014"
+  },
+  {
+   "conditional_nll": 5.706439012869382,
+   "converged": true,
+   "laplace_nll": 6.396938392098809,
+   "subject": "s015"
+  },
+  {
+   "conditional_nll": 5.742956487336205,
+   "converged": true,
+   "laplace_nll": 6.433455866565632,
+   "subject": "s016"
+  },
+  {
+   "conditional_nll": 5.706892771419611,
+   "converged": true,
+   "laplace_nll": 6.397392150649038,
+   "subject": "s017"
+  },
+  {
+   "conditional_nll": 0.16356732270966745,
+   "converged": true,
+   "laplace_nll": 0.8540667019390951,
+   "subject": "s018"
+  },
+  {
+   "conditional_nll": 0.16356732270966745,
+   "converged": true,
+   "laplace_nll": 0.8540667019390951,
+   "subject": "s019"
+  },
+  {
+   "conditional_nll": 0.16356732270966745,
+   "converged": true,
+   "laplace_nll": 0.8540667019390951,
+   "subject": "s020"
+  },
+  {
+   "conditional_nll": 5.725185815018264,
+   "converged": true,
+   "laplace_nll": 6.415685194247692,
+   "subject": "s021"
+  },
+  {
+   "conditional_nll": 0.16356732270966745,
+   "converged": true,
+   "laplace_nll": 0.8540667019390951,
+   "subject": "s022"
+  },
+  {
+   "conditional_nll": 5.639132008878576,
+   "converged": true,
+   "laplace_nll": 6.3296313881080035,
+   "subject": "s023"
+  },
+  {
+   "conditional_nll": 0.16356732270966745,
+   "converged": true,
+   "laplace_nll": 0.8540667019390951,
+   "subject": "s024"
+  },
+  {
+   "conditional_nll": 5.639976126200918,
+   "converged": true,
+   "laplace_nll": 6.330475505430346,
+   "subject": "s025"
+  },
+  {
+   "conditional_nll": 5.713478680471453,
+   "converged": true,
+   "laplace_nll": 6.403978059700881,
+   "subject": "s026"
+  },
+  {
+   "conditional_nll": 5.6616974700075895,
+   "converged": true,
+   "laplace_nll": 6.352196849237018,
+   "subject": "s027"
+  },
+  {
+   "conditional_nll": 5.637852411331662,
+   "converged": true,
+   "laplace_nll": 6.32835179056109,
+   "subject": "s028"
+  },
+  {
+   "conditional_nll": 0.16356732270966745,
+   "converged": true,
+   "laplace_nll": 0.8540667019390951,
+   "subject": "s029"
+  },
+  {
+   "conditional_nll": 5.717900286573865,
+   "converged": true,
+   "laplace_nll": 6.408399665803293,
+   "subject": "s030"
+  },
+  {
+   "conditional_nll": 5.419489628695748,
+   "converged": true,
+   "laplace_nll": 6.109989007925176,
+   "subject": "s031"
+  },
+  {
+   "conditional_nll": 5.4694656154559045,
+   "converged": true,
+   "laplace_nll": 6.159964994685332,
+   "subject": "s032"
+  },
+  {
+   "conditional_nll": 5.292369942789853,
+   "converged": true,
+   "laplace_nll": 5.9828693220192815,
+   "subject": "s033"
+  },
+  {
+   "conditional_nll": 5.30995819562679,
+   "converged": true,
+   "laplace_nll": 6.000457574856219,
+   "subject": "s034"
+  },
+  {
+   "conditional_nll": 5.3149415611821,
+   "converged": true,
+   "laplace_nll": 6.005440940411528,
+   "subject": "s035"
+  },
+  {
+   "conditional_nll": 5.32841320392477,
+   "converged": true,
+   "laplace_nll": 6.018912583154197,
+   "subject": "s036"
+  },
+  {
+   "conditional_nll": 0.4351468308336728,
+   "converged": true,
+   "laplace_nll": 1.1256462100631004,
+   "subject": "s037"
+  },
+  {
+   "conditional_nll": 0.4562189925352127,
+   "converged": true,
+   "laplace_nll": 1.1467183717646403,
+   "subject": "s038"
+  },
+  {
+   "conditional_nll": 0.6557362489827094,
+   "converged": true,
+   "laplace_nll": 1.346235628212137,
+   "subject": "s039"
+  },
+  {
+   "conditional_nll": 5.662740112690099,
+   "converged": true,
+   "laplace_nll": 6.353239491919528,
+   "subject": "s040"
+  },
+  {
+   "conditional_nll": 5.283922920849724,
+   "converged": true,
+   "laplace_nll": 5.974422300079151,
+   "subject": "s041"
+  },
+  {
+   "conditional_nll": 5.3672557005632004,
+   "converged": true,
+   "laplace_nll": 6.057755079792628,
+   "subject": "s042"
+  },
+  {
+   "conditional_nll": 5.7774750764682725,
+   "converged": true,
+   "laplace_nll": 6.4679744556977,
+   "subject": "s043"
+  },
+  {
+   "conditional_nll": 0.39231305351015466,
+   "converged": true,
+   "laplace_nll": 1.082812432739582,
+   "subject": "s044"
+  },
+  {
+   "conditional_nll": 5.41715663939052,
+   "converged": true,
+   "laplace_nll": 6.107656018619949,
+   "subject": "s045"
+  },
+  {
+   "conditional_nll": 5.4877624190956364,
+   "converged": true,
+   "laplace_nll": 6.178261798325064,
+   "subject": "s046"
+  },
+  {
+   "conditional_nll": 5.380964117127064,
+   "converged": true,
+   "laplace_nll": 6.0714634963564915,
+   "subject": "s047"
+  },
+  {
+   "conditional_nll": 0.9384229494280907,
+   "converged": true,
+   "laplace_nll": 1.6289223286575183,
+   "subject": "s048"
+  },
+  {
+   "conditional_nll": 5.415235468392309,
+   "converged": true,
+   "laplace_nll": 6.105734847621736,
+   "subject": "s049"
+  },
+  {
+   "conditional_nll": 0.7040135918249684,
+   "converged": true,
+   "laplace_nll": 1.3945129710543962,
+   "subject": "s050"
+  },
+  {
+   "conditional_nll": 0.6295323997457778,
+   "converged": true,
+   "laplace_nll": 1.3200317789752054,
+   "subject": "s051"
+  },
+  {
+   "conditional_nll": 5.904539012838002,
+   "converged": true,
+   "laplace_nll": 6.59503839206743,
+   "subject": "s052"
+  },
+  {
+   "conditional_nll": 0.5982663219456963,
+   "converged": true,
+   "laplace_nll": 1.288765701175124,
+   "subject": "s053"
+  },
+  {
+   "conditional_nll": 0.3146486624527074,
+   "converged": true,
+   "laplace_nll": 1.005148041682135,
+   "subject": "s054"
+  },
+  {
+   "conditional_nll": 5.796677324696471,
+   "converged": true,
+   "laplace_nll": 6.487176703925899,
+   "subject": "s055"
+  },
+  {
+   "conditional_nll": 5.436996633005944,
+   "converged": true,
+   "laplace_nll": 6.1274960122353725,
+   "subject": "s056"
+  },
+  {
+   "conditional_nll": 5.779222280282423,
+   "converged": true,
+   "laplace_nll": 6.469721659511851,
+   "subject": "s057"
+  },
+  {
+   "conditional_nll": 0.487763252467593,
+   "converged": true,
+   "laplace_nll": 1.1782626316970206,
+   "subject": "s058"
+  },
+  {
+   "conditional_nll": 5.934077935371842,
+   "converged": true,
+   "laplace_nll": 6.62457731460127,
+   "subject": "s059"
+  },
+  {
+   "conditional_nll": 5.225249122607066,
+   "converged": true,
+   "laplace_nll": 5.915748501836493,
+   "subject": "s060"
+  },
+  {
+   "conditional_nll": 5.280597084047806,
+   "converged": true,
+   "laplace_nll": 5.9710964632772345,
+   "subject": "s061"
+  },
+  {
+   "conditional_nll": 1.16255418913387,
+   "converged": true,
+   "laplace_nll": 1.8530535683632974,
+   "subject": "s062"
+  },
+  {
+   "conditional_nll": 4.7574227751455,
+   "converged": true,
+   "laplace_nll": 5.447922154374927,
+   "subject": "s063"
+  },
+  {
+   "conditional_nll": 5.235895164942585,
+   "converged": true,
+   "laplace_nll": 5.9263945441720125,
+   "subject": "s064"
+  },
+  {
+   "conditional_nll": 0.545635671737565,
+   "converged": true,
+   "laplace_nll": 1.2361350509669928,
+   "subject": "s065"
+  },
+  {
+   "conditional_nll": 4.940694784704278,
+   "converged": true,
+   "laplace_nll": 5.631194163933706,
+   "subject": "s066"
+  },
+  {
+   "conditional_nll": 1.4064483436875534,
+   "converged": true,
+   "laplace_nll": 2.096947722916981,
+   "subject": "s067"
+  },
+  {
+   "conditional_nll": 5.328875314472381,
+   "converged": true,
+   "laplace_nll": 6.019374693701808,
+   "subject": "s068"
+  },
+  {
+   "conditional_nll": 5.1179798322839964,
+   "converged": true,
+   "laplace_nll": 5.808479211513424,
+   "subject": "s069"
+  },
+  {
+   "conditional_nll": 5.075894728515296,
+   "converged": true,
+   "laplace_nll": 5.766394107744723,
+   "subject": "s070"
+  },
+  {
+   "conditional_nll": 4.466698249996282,
+   "converged": true,
+   "laplace_nll": 5.15719762922571,
+   "subject": "s071"
+  },
+  {
+   "conditional_nll": 4.605105414903437,
+   "converged": true,
+   "laplace_nll": 5.295604794132865,
+   "subject": "s072"
+  },
+  {
+   "conditional_nll": 5.45161292452459,
+   "converged": true,
+   "laplace_nll": 6.142112303754018,
+   "subject": "s073"
+  },
+  {
+   "conditional_nll": 5.360464199008914,
+   "converged": true,
+   "laplace_nll": 6.050963578238342,
+   "subject": "s074"
+  },
+  {
+   "conditional_nll": 5.311853849463789,
+   "converged": true,
+   "laplace_nll": 6.002353228693217,
+   "subject": "s075"
+  },
+  {
+   "conditional_nll": 5.7845450143524815,
+   "converged": true,
+   "laplace_nll": 6.475044393581909,
+   "subject": "s076"
+  },
+  {
+   "conditional_nll": 5.062255666159678,
+   "converged": true,
+   "laplace_nll": 5.752755045389106,
+   "subject": "s077"
+  },
+  {
+   "conditional_nll": 5.0308203492133785,
+   "converged": true,
+   "laplace_nll": 5.721319728442806,
+   "subject": "s078"
+  },
+  {
+   "conditional_nll": 5.067313422200735,
+   "converged": true,
+   "laplace_nll": 5.757812801430163,
+   "subject": "s079"
+  },
+  {
+   "conditional_nll": 5.249338969631292,
+   "converged": true,
+   "laplace_nll": 5.93983834886072,
+   "subject": "s080"
+  },
+  {
+   "conditional_nll": 5.379368758781728,
+   "converged": true,
+   "laplace_nll": 6.069868138011156,
+   "subject": "s081"
+  },
+  {
+   "conditional_nll": 5.263403707997995,
+   "converged": true,
+   "laplace_nll": 5.953903087227422,
+   "subject": "s082"
+  },
+  {
+   "conditional_nll": 4.898037786812241,
+   "converged": true,
+   "laplace_nll": 5.588537166041668,
+   "subject": "s083"
+  },
+  {
+   "conditional_nll": 5.4504092602007885,
+   "converged": true,
+   "laplace_nll": 6.140908639430217,
+   "subject": "s084"
+  },
+  {
+   "conditional_nll": 0.6211144114159781,
+   "converged": true,
+   "laplace_nll": 1.311613790645406,
+   "subject": "s085"
+  },
+  {
+   "conditional_nll": 5.288941691820101,
+   "converged": true,
+   "laplace_nll": 5.9794410710495285,
+   "subject": "s086"
+  },
+  {
+   "conditional_nll": 5.126538930090223,
+   "converged": true,
+   "laplace_nll": 5.817038309319651,
+   "subject": "s087"
+  },
+  {
+   "conditional_nll": 4.995048494666585,
+   "converged": true,
+   "laplace_nll": 5.685547873896013,
+   "subject": "s088"
+  },
+  {
+   "conditional_nll": 5.284032097462648,
+   "converged": true,
+   "laplace_nll": 5.974531476692075,
+   "subject": "s089"
+  },
+  {
+   "conditional_nll": 5.065658652595106,
+   "converged": true,
+   "laplace_nll": 5.756158031824533,
+   "subject": "s090"
+  },
+  {
+   "conditional_nll": 4.784209235810048,
+   "converged": true,
+   "laplace_nll": 5.474708615039475,
+   "subject": "s091"
+  },
+  {
+   "conditional_nll": 5.381301058366301,
+   "converged": true,
+   "laplace_nll": 6.071800437595728,
+   "subject": "s092"
+  },
+  {
+   "conditional_nll": 5.185687562573991,
+   "converged": true,
+   "laplace_nll": 5.876186941803418,
+   "subject": "s093"
+  },
+  {
+   "conditional_nll": 5.091772000551047,
+   "converged": true,
+   "laplace_nll": 5.782271379780475,
+   "subject": "s094"
+  },
+  {
+   "conditional_nll": 5.242761133656798,
+   "converged": true,
+   "laplace_nll": 5.933260512886227,
+   "subject": "s095"
+  },
+  {
+   "conditional_nll": 4.849185207026915,
+   "converged": true,
+   "laplace_nll": 5.539684586256342,
+   "subject": "s096"
+  },
+  {
+   "conditional_nll": 3.965571390540906,
+   "converged": true,
+   "laplace_nll": 4.656070769770334,
+   "subject": "s097"
+  },
+  {
+   "conditional_nll": 6.158289281395482,
+   "converged": true,
+   "laplace_nll": 6.84878866062491,
+   "subject": "s098"
+  },
+  {
+   "conditional_nll": 4.704909979491397,
+   "converged": true,
+   "laplace_nll": 5.3954093587208245,
+   "subject": "s099"
+  },
+  {
+   "conditional_nll": 4.5642209399261935,
+   "converged": true,
+   "laplace_nll": 5.254720319155622,
+   "subject": "s100"
+  },
+  {
+   "conditional_nll": 5.011342272528019,
+   "converged": true,
+   "laplace_nll": 5.701841651757446,
+   "subject": "s101"
+  },
+  {
+   "conditional_nll": 6.396477309520687,
+   "converged": true,
+   "laplace_nll": 7.086976688750115,
+   "subject": "s102"
+  },
+  {
+   "conditional_nll": 4.280073497623871,
+   "converged": true,
+   "laplace_nll": 4.970572876853298,
+   "subject": "s103"
+  },
+  {
+   "conditional_nll": 4.173892629132568,
+   "converged": true,
+   "laplace_nll": 4.864392008361996,
+   "subject": "s104"
+  },
+  {
+   "conditional_nll": 4.7489775164610375,
+   "converged": true,
+   "laplace_nll": 5.439476895690465,
+   "subject": "s105"
+  },
+  {
+   "conditional_nll": 4.810315616584638,
+   "converged": true,
+   "laplace_nll": 5.500814995814066,
+   "subject": "s106"
+  },
+  {
+   "conditional_nll": 5.044279012782079,
+   "converged": true,
+   "laplace_nll": 5.734778392011506,
+   "subject": "s107"
+  },
+  {
+   "conditional_nll": 5.134787982009846,
+   "converged": true,
+   "laplace_nll": 5.825287361239274,
+   "subject": "s108"
+  },
+  {
+   "conditional_nll": 4.397088424098499,
+   "converged": true,
+   "laplace_nll": 5.087587803327926,
+   "subject": "s109"
+  },
+  {
+   "conditional_nll": 4.88139121225679,
+   "converged": true,
+   "laplace_nll": 5.571890591486218,
+   "subject": "s110"
+  },
+  {
+   "conditional_nll": 4.684800075714381,
+   "converged": true,
+   "laplace_nll": 5.375299454943809,
+   "subject": "s111"
+  },
+  {
+   "conditional_nll": 4.86718028628829,
+   "converged": true,
+   "laplace_nll": 5.557679665517718,
+   "subject": "s112"
+  },
+  {
+   "conditional_nll": 4.3352325849115365,
+   "converged": true,
+   "laplace_nll": 5.025731964140965,
+   "subject": "s113"
+  },
+  {
+   "conditional_nll": 4.792041331020071,
+   "converged": true,
+   "laplace_nll": 5.4825407102494985,
+   "subject": "s114"
+  },
+  {
+   "conditional_nll": 4.542201829390342,
+   "converged": true,
+   "laplace_nll": 5.232701208619769,
+   "subject": "s115"
+  },
+  {
+   "conditional_nll": 5.670449783681839,
+   "converged": true,
+   "laplace_nll": 6.360949162911266,
+   "subject": "s116"
+  },
+  {
+   "conditional_nll": 4.06819847537262,
+   "converged": true,
+   "laplace_nll": 4.7586978546020475,
+   "subject": "s117"
+  },
+  {
+   "conditional_nll": 5.817300045586235,
+   "converged": true,
+   "laplace_nll": 6.507799424815662,
+   "subject": "s118"
+  },
+  {
+   "conditional_nll": 4.808245933099112,
+   "converged": true,
+   "laplace_nll": 5.4987453123285395,
+   "subject": "s119"
+  },
+  {
+   "conditional_nll": 4.23963534921847,
+   "converged": true,
+   "laplace_nll": 4.930134728447898,
+   "subject": "s120"
+  }
+ ],
+ "status": "converged",
+ "subjects": {
+  "evaluated_subjects": 120,
+  "failed_subjects": 0,
+  "total_subjects": 120
+ }
+}

@@ -1,0 +1,214 @@
+{
+  "capability_requirements": [
+    "covariate.time_invariant",
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "central"
+        ],
+        "derivatives": [
+          {
+            "args": [
+              {
+                "denominator": {
+                  "id": "V_i",
+                  "op": "individual"
+                },
+                "numerator": {
+                  "arg": {
+                    "id": "CL_i",
+                    "op": "individual"
+                  },
+                  "op": "negate"
+                },
+                "op": "divide"
+              },
+              {
+                "id": "central",
+                "op": "state"
+              }
+            ],
+            "op": "multiply"
+          }
+        ],
+        "dosing": {
+          "dose_compartment": "central",
+          "mode": "direct"
+        },
+        "id": "PK",
+        "kind": "generic_ode",
+        "state_units": {
+          "central": {
+            "symbol": "mg"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "PK",
+        "id": "AE_ONSET",
+        "likelihood": {
+          "family": "weibull_ph",
+          "kind": "distribution",
+          "parameters": {
+            "k": {
+              "residual": {
+                "id": "K"
+              }
+            },
+            "lambda": {
+              "prediction": {
+                "link": "log"
+              }
+            }
+          }
+        },
+        "prediction": {
+          "output": {
+            "id": "LOG_LAMBDA"
+          }
+        },
+        "unit": {
+          "symbol": "1"
+        }
+      }
+    ],
+    "id": "weibull-tte-exposure",
+    "individual_parameters": [
+      {
+        "expression": {
+          "id": "CLI",
+          "op": "covariate"
+        },
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/d"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "VI",
+              "op": "covariate"
+            },
+            {
+              "arg": {
+                "id": "ETA_V",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        }
+      },
+      {
+        "expression": {
+          "denominator": {
+            "id": "CL_i",
+            "op": "individual"
+          },
+          "numerator": {
+            "id": "DOSE",
+            "op": "covariate"
+          },
+          "op": "divide"
+        },
+        "id": "AUC_i",
+        "unit": {
+          "symbol": "mg.d/L"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "args": [
+              {
+                "arg": {
+                  "id": "LAMBDA0",
+                  "op": "fixed"
+                },
+                "op": "log"
+              },
+              {
+                "args": [
+                  {
+                    "id": "BETA",
+                    "op": "fixed"
+                  },
+                  {
+                    "id": "AUC_i",
+                    "op": "individual"
+                  }
+                ],
+                "op": "multiply"
+              }
+            ],
+            "op": "add"
+          },
+          "id": "LOG_LAMBDA",
+          "unit": {
+            "symbol": "1"
+          }
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "LAMBDA0",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.0004
+      },
+      {
+        "domain": "real",
+        "id": "BETA",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/(mg.d)"
+        },
+        "value": 0.48
+      },
+      {
+        "domain": "positive",
+        "id": "K",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.3
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.04
+          ]
+        ],
+        "effects": [
+          "ETA_V"
+        ],
+        "id": "IIV"
+      }
+    ]
+  }
+}

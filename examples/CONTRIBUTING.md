@@ -48,7 +48,8 @@ Every new runnable example must answer these, mostly in its README:
 4. **Declare the data.** With `generator = "simulate"`, `python3 examples/tools/examples.py
    generate-data <slug>` simulates the design from the example's own model with the declared `seed`.
    It writes each observation to six significant digits, and every value below `[data.lloq]` (per
-   endpoint, or `"*"` for all) as a left-censored record. Use `generator = "script"` with `script =
+   endpoint, or `"*"` for all) as a left-censored record, and every value above `[data.uloq]` as a
+   right-censored one (an administrative end of follow-up for an event time, say). Use `generator = "script"` with `script =
    "generate.py"` only when `mantra simulate` cannot generate the data: an event time driven by a
    trajectory, for example. The script takes `--output PATH`, must be deterministic, and must not
    import MANTRA's production code. `generator = "none"` keeps a hand-written or promoted data set as

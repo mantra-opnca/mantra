@@ -1,0 +1,252 @@
+{
+  "capability_requirements": [
+    "covariate.time_invariant",
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "depot",
+          "central"
+        ],
+        "derivatives": [
+          {
+            "args": [
+              {
+                "arg": {
+                  "id": "KA_i",
+                  "op": "individual"
+                },
+                "op": "negate"
+              },
+              {
+                "id": "depot",
+                "op": "state"
+              }
+            ],
+            "op": "multiply"
+          },
+          {
+            "left": {
+              "args": [
+                {
+                  "id": "KA_i",
+                  "op": "individual"
+                },
+                {
+                  "id": "depot",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "denominator": {
+                    "id": "V_i",
+                    "op": "individual"
+                  },
+                  "numerator": {
+                    "id": "CL_i",
+                    "op": "individual"
+                  },
+                  "op": "divide"
+                },
+                {
+                  "id": "central",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          }
+        ],
+        "dosing": {
+          "extravascular": {
+            "compartment": "depot",
+            "kind": "direct",
+            "shapes": {
+              "finite": false,
+              "instantaneous": true
+            }
+          },
+          "mode": "routes"
+        },
+        "id": "PK",
+        "kind": "generic_ode",
+        "state_units": {
+          "central": {
+            "symbol": "mg"
+          },
+          "depot": {
+            "symbol": "mg"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "PK",
+        "id": "AE",
+        "likelihood": {
+          "family": "bernoulli",
+          "kind": "distribution",
+          "parameters": {
+            "theta": {
+              "prediction": {
+                "link": "logit"
+              }
+            }
+          }
+        },
+        "prediction": {
+          "output": {
+            "id": "LOGIT_P"
+          }
+        },
+        "unit": {
+          "symbol": "1"
+        }
+      }
+    ],
+    "id": "binary-logistic-exposure-response",
+    "individual_parameters": [
+      {
+        "expression": {
+          "id": "CLI",
+          "op": "covariate"
+        },
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        }
+      },
+      {
+        "expression": {
+          "id": "VI",
+          "op": "covariate"
+        },
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        }
+      },
+      {
+        "expression": {
+          "id": "KAI",
+          "op": "covariate"
+        },
+        "id": "KA_i",
+        "unit": {
+          "symbol": "1/h"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "arg": {
+                "id": "P0",
+                "op": "fixed"
+              },
+              "op": "logit"
+            },
+            {
+              "id": "ETA_B0",
+              "op": "random_effect"
+            }
+          ],
+          "op": "add"
+        },
+        "id": "B0_i",
+        "unit": {
+          "symbol": "1"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "args": [
+              {
+                "id": "B0_i",
+                "op": "individual"
+              },
+              {
+                "args": [
+                  {
+                    "id": "SLOPE",
+                    "op": "fixed"
+                  },
+                  {
+                    "denominator": {
+                      "id": "V_i",
+                      "op": "individual"
+                    },
+                    "numerator": {
+                      "id": "central",
+                      "op": "state"
+                    },
+                    "op": "divide"
+                  }
+                ],
+                "op": "multiply"
+              }
+            ],
+            "op": "add"
+          },
+          "id": "LOGIT_P",
+          "unit": {
+            "symbol": "1"
+          }
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": {
+          "bounded": {
+            "lower": 0.0,
+            "upper": 1.0
+          }
+        },
+        "id": "P0",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.08
+      },
+      {
+        "domain": "real",
+        "id": "SLOPE",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/mg"
+        },
+        "value": 0.8
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            1.0
+          ]
+        ],
+        "effects": [
+          "ETA_B0"
+        ],
+        "id": "IIV"
+      }
+    ]
+  }
+}

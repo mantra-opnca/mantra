@@ -52,7 +52,7 @@ EXAMPLE_KEYS = {
 WORKFLOW_KEYS = {"name", "tier", "args", "start", "rtol", "atol", "summary", "expect_exit", "expect_stderr",
                  "description"}
 REFERENCE_KEYS = {"citation", "doi", "pmid", "url", "role"}
-DATA_KEYS = {"kind", "license", "generator", "seed", "script", "lloq", "description"}
+DATA_KEYS = {"kind", "license", "generator", "seed", "script", "lloq", "uloq", "description"}
 PLACEHOLDER = re.compile(r"\{([A-Za-z0-9_.-]+)\}")
 SIMPLE_PLACEHOLDERS = {"model", "events", "dir", "out", "tmp"}
 # Fields that describe the run, not the result (a copy of the spirit of
@@ -368,30 +368,45 @@ def dump_events(document):
     return "\n".join(lines) + "\n"
 
 
-def as_design(events, lloq):
-    """The events as a design: a censored record the LLOQ rule wrote is an observation again."""
+def as_design(events, lloq, uloq=None):
+    """The events as a design: a censored record the LLOQ or ULOQ rule wrote is an observation again."""
+    uloq = uloq or {}
     design = json.loads(json.dumps(events))
     for record in design["records"]:
-        if record.get("kind") != "censored_observation" or record.get("direction", "left") != "left":
+        if record.get("kind") != "censored_observation":
             continue
-        limit = lloq.get(record.get("endpoint") or "*")
-        if limit is not None:
-            record.pop("lloq")
-            record.pop("direction", None)
-            record["kind"] = "observation"
-            record["value"] = 0.0
+        endpoint = record.get("endpoint") or "*"
+        direction = record.get("direction", "left")
+        if direction == "left" and lloq.get(endpoint) is not None:
+            record.pop("lloq", None)
+        elif direction == "right" and uloq.get(endpoint) is not None:
+            record.pop("uloq", None)
+        else:
+            continue
+        record.pop("direction", None)
+        record["kind"] = "observation"
+        record["value"] = 0.0
     return design
 
 
-def apply_lloq(events, lloq):
+def apply_lloq(events, lloq, uloq=None):
+    """Below `lloq`: a left-censored record. Above `uloq` (an administrative or upper limit): a
+    right-censored one. Limits are per endpoint, or `"*"` for every endpoint."""
+    uloq = uloq or {}
     for record in events["records"]:
         if record.get("kind") != "observation":
             continue
-        limit = lloq.get(record.get("endpoint") or "*")
-        if limit is not None and record["value"] < limit:
+        endpoint = record.get("endpoint") or "*"
+        low, high = lloq.get(endpoint), uloq.get(endpoint)
+        if low is not None and record["value"] < low:
             record.pop("value")
             record["kind"] = "censored_observation"
-            record["lloq"] = limit
+            record["lloq"] = low
+        elif high is not None and record["value"] > high:
+            record.pop("value")
+            record["kind"] = "censored_observation"
+            record["direction"] = "right"
+            record["uloq"] = high
 
 
 def simulated_events(mantra, directory, meta, work):
@@ -399,9 +414,9 @@ def simulated_events(mantra, directory, meta, work):
     data = meta["data"]
     events_path = directory / meta["events"]
     events = json.loads(events_path.read_text())
-    lloq = data.get("lloq", {})
+    lloq, uloq = data.get("lloq", {}), data.get("uloq", {})
     if data["generator"] == "simulate":
-        design = as_design(events, lloq)
+        design = as_design(events, lloq, uloq)
         design_path = work / "design.events.json"
         design_path.write_text(json.dumps(design))
         report_path = work / "simulation.json"
@@ -415,7 +430,7 @@ def simulated_events(mantra, directory, meta, work):
                 if record["source_row"] not in simulated:
                     raise Failure(f"the simulation reported no observation for source_row {record['source_row']}")
                 record["value"] = round_significant(simulated[record["source_row"]])
-        apply_lloq(design, lloq)
+        apply_lloq(design, lloq, uloq)
         return design
     if data["generator"] == "script":
         out = work / "generated.events.json"
@@ -555,8 +570,10 @@ def summarize_model_check(report):
 
 
 def summarize_information(report):
-    return {k: strip_volatile(report.get(k)) for k in ("kind", "parameters", "values", "factorization_status")
-            if k in report}
+    # what the quantity is (kind, chart, expectation, random-effect and record treatments) as well as its values
+    keys = ("kind", "chart", "expectation", "random_effect_treatment", "observation_model", "censoring_treatment",
+            "missing_treatment", "regularization", "parameters", "values", "factorization_status")
+    return {k: strip_volatile(report.get(k)) for k in keys if k in report}
 
 
 def summarize_inspect(report):
@@ -629,7 +646,7 @@ def run_workflows(mantra, directory, meta, tier, work, write=False):
             model = work / f"{name}.model.json"
             shutil.copyfile(directory / meta["model"], model)
             for parameter, value in workflow["start"].items():
-                must(mantra, ["model", "set-parameter", str(model), parameter, "--value", repr(float(value))],
+                must(mantra, ["model", "set-parameter", str(model), parameter, f"--value={float(value)!r}"],
                      f"workflow {name}: starting value of {parameter}")
         out = work / f"{name}.out.json"
         values = {"model": str(model), "events": str(directory / meta["events"]), "dir": str(directory),

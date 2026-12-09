@@ -1,0 +1,77 @@
+schema = "mantra.example/v1"
+slug = "parent-metabolite"
+title = "Parent and metabolite, two endpoints"
+section = "basic-pk"
+summary = "Oral parent drug forming one metabolite, written as a generic_ode that the compiler proves affine and runs on the matrix exponential; two concentration endpoints with their own residual parameters"
+tags = ["pk", "oral", "metabolite", "multi-endpoint", "generic-ode", "matrix-exponential"]
+maturity = "runnable"
+provenance = "inspired"
+capabilities = ["generic_ode", "proved_affine_matrix_exponential_backend", "output_ports", "multiple_endpoints", "block_diagonal_omega", "proportional_normal", "laplace_continuous"]
+validation_evidence = ["validation/multi_endpoint/README.md", "validation/generic_ode_affine/README.md"]
+model = "model.json"
+events = "events.json"
+extra_files = ["design.py"]
+
+[authoring]
+script = "build.sh"
+
+[[references]]
+citation = "Mould DR, Upton RN. Basic concepts in population modeling, simulation, and model-based drug development - Part 2: introduction to pharmacokinetic modeling methods. CPT Pharmacometrics Syst Pharmacol. 2013;2:e38."
+doi = "10.1038/psp.2013.14"
+role = "compartmental structure and terminology"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2361110
+description = "16 subjects, 200 mg orally at time 0, parent and metabolite concentrations at nine times from 0.5 to 24 h, simulated from the model's own values."
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "inspect-model"
+tier = "quick"
+description = "The compiled plan: the generic_ode is proved affine in its state and executes on the matrix exponential (notice proved_affine_matrix_exponential_backend)."
+args = ["inspect-model", "{model}", "--output", "{out}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "Two replicates with random effects and residual noise drawn."
+args = ["simulate", "{model}", "{events}", "--seed", "11", "--replicates", "2", "--threads", "1", "--output", "{out}"]
+rtol = 1e-9
+atol = 1e-12
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-8
+atol = 1e-10
+
+[[workflows]]
+name = "evaluate-integrator"
+tier = "quick"
+description = "The same objective with the ODE integrated instead (--generic-ode-backend integrator): it agrees with the matrix exponential to the integrator's tolerance."
+args = ["evaluate-population", "{model}", "{events}", "--generic-ode-backend", "integrator", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-8
+
+[[workflows]]
+name = "fit"
+tier = "quick"
+description = "Fit from perturbed starting values with the default optimizer (rtr) and the default uncertainty step."
+args = ["fit", "{model}", "{events}", "--threads", "1", "--output", "{out}"]
+start = { KA = 0.6, CL = 6.0, V = 80.0, CLM = 30.0, VM = 15.0 }
+rtol = 1e-5
+atol = 1e-8

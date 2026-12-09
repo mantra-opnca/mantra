@@ -203,9 +203,11 @@ multivariate support the grammar does not have): `von_mises`, `wiener`, multivar
   `skew_normal`, and `ordered_logistic` still declare `ExpectedInformationSupport::Unsupported`
   (`skew_normal`'s and `ordered_logistic`'s Fisher weights are structurally different derivations, not
   blocked by the trigamma/incomplete-beta gap that closed the others; `beta_binomial`'s compound-mixture
-  information is not a simple trigamma expression either), and expected-information consumers (expected
-  FIM, natural-gradient and Fisher-scoring optimizers) return an explicit error naming the reason;
-  observed-curvature and gradient-only optimizers are unaffected.
+  information is not a simple trigamma expression either). A consumer that needs the closed-form
+  per-record weight (`ExecutableModelPlan::require_expected_information`, e.g. the expected-FIM
+  `information` kinds) refuses such an endpoint by name; the fitters' Fisher-type metric (`rtr`,
+  natural-gradient, Fisher scoring) takes the Monte Carlo score outer product instead
+  (`uses_monte_carlo_information`), and observed-curvature and gradient-only optimizers are unaffected.
 
 ## Mixed likelihoods: inflation, hurdles and finite mixtures
 
@@ -424,10 +426,12 @@ change of variables in the density requires.
   `prediction` itself, the same convention the library documents for every other family without a closed-form
   mean.
 - **Simulation**: `transform_both_sides` desugars into a `custom` likelihood at compile time (see
-  Architecture below), which keeps `custom`'s own historical Gaussian-around-the-prediction draw — **not**
-  the transformed-scale distribution its expressions encode. Simulating the true dTBS-generating process (draw
-  on the transformed scale, invert the transform) is not yet implemented; treat simulated output from a
-  `transform_both_sides` endpoint as approximate until it is.
+  Architecture below), and a user-defined `custom` record is drawn from the law its expressions encode by
+  inverting the record's distribution function (`ObservationLaw::at_record(...).quantile(u)`, `mantra-engine`'s
+  `simulate.rs`), so a draw follows the transformed-scale distribution, not a Gaussian around the prediction
+  (found by the model example library, issue #236: with `lambda = 0` and `sigma = 0.5`, 440 draws gave
+  `ln(Y/C)` mean -0.016 and SD 0.52). A record whose density does not integrate to one over the observation's
+  support, such as a Box-Cox `lambda > 0` at a prediction near zero, is refused.
 - **Architecture**: compiles by desugaring into an equivalent `custom` likelihood
   (`desugar_transform_both_sides_likelihoods`, `crates/mantra-model/src/lib.rs`) before any other
   likelihood-kind dispatch runs, so every derivative, diagnostic and reporting path this grammar already has

@@ -1,0 +1,282 @@
+{
+  "capability_requirements": [
+    "covariate.time_invariant",
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "depot",
+          "central",
+          "EXPECTED"
+        ],
+        "derivatives": [
+          {
+            "args": [
+              {
+                "arg": {
+                  "id": "KA_i",
+                  "op": "individual"
+                },
+                "op": "negate"
+              },
+              {
+                "id": "depot",
+                "op": "state"
+              }
+            ],
+            "op": "multiply"
+          },
+          {
+            "left": {
+              "args": [
+                {
+                  "id": "KA_i",
+                  "op": "individual"
+                },
+                {
+                  "id": "depot",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "denominator": {
+                    "id": "V_i",
+                    "op": "individual"
+                  },
+                  "numerator": {
+                    "id": "CL_i",
+                    "op": "individual"
+                  },
+                  "op": "divide"
+                },
+                {
+                  "id": "central",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "denominator": {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "id": "IC50",
+                      "op": "fixed"
+                    },
+                    {
+                      "id": "V_i",
+                      "op": "individual"
+                    }
+                  ],
+                  "op": "multiply"
+                },
+                {
+                  "id": "central",
+                  "op": "state"
+                }
+              ],
+              "op": "add"
+            },
+            "numerator": {
+              "args": [
+                {
+                  "id": "BASE_i",
+                  "op": "individual"
+                },
+                {
+                  "id": "IC50",
+                  "op": "fixed"
+                },
+                {
+                  "id": "V_i",
+                  "op": "individual"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "divide"
+          }
+        ],
+        "dosing": {
+          "extravascular": {
+            "compartment": "depot",
+            "kind": "direct",
+            "shapes": {
+              "finite": false,
+              "instantaneous": true
+            }
+          },
+          "mode": "routes"
+        },
+        "id": "PK",
+        "kind": "generic_ode",
+        "state_units": {
+          "EXPECTED": {
+            "symbol": "1"
+          },
+          "central": {
+            "symbol": "mg"
+          },
+          "depot": {
+            "symbol": "mg"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "PK",
+        "id": "SEIZURES",
+        "likelihood": {
+          "family": "neg_binomial_2",
+          "kind": "distribution",
+          "parameters": {
+            "mu": {
+              "prediction": {
+                "link": "identity"
+              }
+            },
+            "phi": {
+              "residual": {
+                "id": "PHI"
+              }
+            }
+          }
+        },
+        "prediction": {
+          "output": {
+            "id": "MEAN_COUNT"
+          }
+        },
+        "unit": {
+          "symbol": "1"
+        }
+      }
+    ],
+    "id": "seizure-counts",
+    "individual_parameters": [
+      {
+        "expression": {
+          "id": "CLI",
+          "op": "covariate"
+        },
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/d"
+        }
+      },
+      {
+        "expression": {
+          "id": "VI",
+          "op": "covariate"
+        },
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        }
+      },
+      {
+        "expression": {
+          "id": "KAI",
+          "op": "covariate"
+        },
+        "id": "KA_i",
+        "unit": {
+          "symbol": "1/d"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "BASE",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_BASE",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "BASE_i",
+        "unit": {
+          "symbol": "1/d"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "id": "EXPECTED",
+            "op": "state"
+          },
+          "id": "MEAN_COUNT",
+          "unit": {
+            "symbol": "1"
+          }
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "BASE",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/d"
+        },
+        "value": 1.5
+      },
+      {
+        "domain": "positive",
+        "id": "IC50",
+        "role": "structural",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "value": 2.0
+      },
+      {
+        "domain": "positive",
+        "id": "PHI",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 4.0
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.5
+          ]
+        ],
+        "effects": [
+          "ETA_BASE"
+        ],
+        "id": "IIV"
+      }
+    ]
+  }
+}
