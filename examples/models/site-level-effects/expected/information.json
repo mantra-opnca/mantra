@@ -1,0 +1,69 @@
+{
+ "censoring_treatment": "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation",
+ "chart": "log-cholesky",
+ "expectation": "linearized (REML-style) expected information, occasion/group-aware",
+ "factorization_status": "spd_cholesky",
+ "kind": "variance_component_expected_information_log_cholesky",
+ "missing_treatment": "excluded with explicit zero contribution",
+ "observation_model": "continuous_combined_normal",
+ "parameters": [
+  "omega_log_cholesky_0_0",
+  "omega_log_cholesky_1_0",
+  "omega_log_cholesky_1_1",
+  "sigma_group_log_cholesky_0_0",
+  "log_SIGMA_ADD",
+  "log_SIGMA_PROP"
+ ],
+ "random_effect_treatment": "group-hub variance-component information does not decompose additively per subject or per record; its sandwich couples every member of a group (or unit) jointly through one dense Cholesky solve. This decomposition is only available at population/group granularity, which InformationDecomposition's subject-keyed schema does not represent; leaving subjects/records empty rather than fabricating a split",
+ "regularization": 0.0,
+ "values": [
+  [
+   35.812667203134076,
+   -4.456863187216117,
+   0.029905418474790998,
+   2.212378978397458,
+   0.4281107046062421,
+   1.7142084082996307
+  ],
+  [
+   -4.456863187216116,
+   457.69007988321573,
+   -4.510521428683124,
+   -0.27372917433050625,
+   -1.0814872073589594,
+   5.24218740947678
+  ],
+  [
+   0.029905418474791085,
+   -4.510521428683126,
+   49.60823596016369,
+   0.0018393862249788452,
+   0.34453072306054555,
+   4.480250693122689
+  ],
+  [
+   2.212378978397458,
+   -0.27372917433050625,
+   0.0018393862249788452,
+   14.932272600228778,
+   0.0264392785623557,
+   0.10627191199265512
+  ],
+  [
+   0.4281107046062421,
+   -1.0814872073589594,
+   0.34453072306054555,
+   0.0264392785623557,
+   18.182008230707368,
+   17.04537854847218
+  ],
+  [
+   1.7142084082996307,
+   5.24218740947678,
+   4.480250693122689,
+   0.10627191199265512,
+   17.04537854847218,
+   180.43911052342983
+  ]
+ ]
+}

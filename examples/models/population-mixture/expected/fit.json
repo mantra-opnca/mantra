@@ -1,0 +1,56 @@
+{
+ "converged": true,
+ "model.parameters[*].value": [
+  52.65398340720793,
+  0.9412065496604738,
+  0.01984316570350612,
+  0.10622572002052981,
+  10.377078010386745,
+  1.9473325547973075
+ ],
+ "model.population_mixture.weights": {
+  "initial": [
+   0.7666666184239486,
+   0.2333333815760514
+  ],
+  "kind": "fit"
+ },
+ "model.random_effects[0].covariance": [
+  [
+   0.05665053952343456,
+   0.017006802892025642,
+   -0.008713240576127388
+  ],
+  [
+   0.017006802892025642,
+   0.045886484774031816,
+   -0.01953690185688036
+  ],
+  [
+   -0.008713240576127388,
+   -0.01953690185688036,
+   0.018348527780758697
+  ]
+ ],
+ "objective": -206.47401739374175,
+ "objective_decomposition.objective_name": "LaplaceContinuous",
+ "optimizer": "riemannian_trust_region_product_manifold",
+ "uncertainty.parameter_summaries[*].natural.standard_deviation": [
+  2.3054886911160013,
+  0.03995813255399234,
+  0.5263034606236525,
+  0.18075840459527603,
+  0.0021503383305113448,
+  0.007549031550733402,
+  0.015517787396313976,
+  0.011813506208257683,
+  0.016008087096185605,
+  0.011458574323219705,
+  0.01029879921093177,
+  0.01324396558669971,
+  0.07722024107929633,
+  0.07722024107929633
+ ],
+ "uncertainty.qualification.qualified": false,
+ "uncertainty.request.metric_operator": "full_observed_laplace_hessian"
+}

@@ -1,0 +1,216 @@
+{
+  "capability_requirements": [
+    "iiv.lognormal",
+    "pk.one_compartment",
+    "route.extravascular_first_order"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "absorption_rate": "Ka_i",
+        "administration": "extravascular_first_order",
+        "clearance": "CL_i",
+        "id": "PK",
+        "kind": "one_compartment_linear",
+        "volume": "V_i"
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "PK",
+        "id": "DV",
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SIGMA_ADD",
+          "sigma_prop": "SIGMA_PROP"
+        },
+        "prediction": "central_concentration",
+        "unit": {
+          "symbol": "mg/L"
+        }
+      }
+    ],
+    "id": "population-mixture-metabolizer-phenotype",
+    "individual_parameters": [
+      {
+        "expression": {
+          "args": [
+            {
+              "class": "EM",
+              "mixture": "PHENOTYPE",
+              "op": "mixture_select",
+              "otherwise": {
+                "id": "CL_PM",
+                "op": "fixed"
+              },
+              "then": {
+                "id": "CL_EM",
+                "op": "fixed"
+              }
+            },
+            {
+              "arg": {
+                "id": "ETA_CL",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "V",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_V",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "Ka",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_KA",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "Ka_i",
+        "unit": {
+          "symbol": "1/h"
+        }
+      }
+    ],
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "V",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 50.0
+      },
+      {
+        "domain": "positive",
+        "id": "Ka",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SIGMA_ADD",
+        "role": "residual",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "value": 0.02
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SIGMA_PROP",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.1
+      },
+      {
+        "domain": "positive",
+        "id": "CL_EM",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "value": 10.0
+      },
+      {
+        "domain": "positive",
+        "id": "CL_PM",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "value": 2.0
+      }
+    ],
+    "population_mixture": {
+      "classes": [
+        {
+          "id": "EM"
+        },
+        {
+          "id": "PM"
+        }
+      ],
+      "id": "PHENOTYPE",
+      "weights": {
+        "initial": [
+          0.75,
+          0.25
+        ],
+        "kind": "fit"
+      }
+    },
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.04,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.04,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.09
+          ]
+        ],
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_KA"
+        ],
+        "id": "IIV"
+      }
+    ]
+  }
+}

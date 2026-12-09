@@ -1,0 +1,38 @@
+{
+ "class_counts": {
+  "EM": 23,
+  "PM": 7
+ },
+ "subjects[*].map_class": [
+  "PM",
+  "EM",
+  "PM",
+  "EM",
+  "EM",
+  "EM",
+  "EM",
+  "EM",
+  "PM",
+  "EM",
+  "EM",
+  "EM",
+  "EM",
+  "EM",
+  "EM",
+  "EM",
+  "PM",
+  "EM",
+  "EM",
+  "PM",
+  "PM",
+  "EM",
+  "EM",
+  "PM",
+  "EM",
+  "EM",
+  "EM",
+  "EM",
+  "EM",
+  "EM"
+ ]
+}

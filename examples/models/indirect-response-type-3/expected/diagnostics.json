@@ -1,0 +1,12 @@
+{
+ "epsilon_shrinkage.by_endpoint[*].sd_shrinkage_percent": [
+  15.074430228585545,
+  10.92661724282208
+ ],
+ "epsilon_shrinkage.observation_count": 470,
+ "eta_shrinkage[*].sd_shrinkage_percent": [
+  2.227170185281424,
+  -8.87962517169909,
+  18.5274265975659
+ ]
+}

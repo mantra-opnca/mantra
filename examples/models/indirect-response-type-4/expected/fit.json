@@ -1,0 +1,58 @@
+{
+ "converged": true,
+ "estimates": {
+  "parameters": {
+   "CL": 25.131249036618687,
+   "EC50": 6.594841075861466,
+   "EMAX": 4.111072323539912,
+   "KIN": 6.0526310632052605,
+   "KOUT": 0.23084111280702252,
+   "PROP_CP": 0.09703831484935842,
+   "PROP_R": 0.0743513237375379,
+   "V": 85.80072534888339
+  },
+  "random_effects": {
+   "IIV": [
+    [
+     0.09704880957820256,
+     0.018312853247191722,
+     -0.0012728489031739942
+    ],
+    [
+     0.018312853247191722,
+     0.03825551125135797,
+     0.01814632315753109
+    ],
+    [
+     -0.0012728489031739942,
+     0.01814632315753109,
+     0.030871109205665402
+    ]
+   ]
+  }
+ },
+ "latent_structure": "single_level",
+ "objective": 1325.365322329636,
+ "optimizer": "riemannian_trust_region_product_manifold",
+ "uncertainty": {
+  "metric_operator": "full_observed_laplace_hessian",
+  "qualified": true,
+  "standard_errors": {
+   "CL": 1.6092933718055342,
+   "EC50": 0.47143852801017877,
+   "EMAX": 0.06650722955067359,
+   "KIN": 0.2853211283338429,
+   "KOUT": 0.005680941488014139,
+   "PROP_CP": 0.00548292141345627,
+   "PROP_R": 0.0033963904175520203,
+   "V": 0.8173531923535603,
+   "omega_covariance[ETA_D50,ETA_CL]": 0.020841102652955322,
+   "omega_covariance[ETA_D50,ETA_KIN]": 0.01338550831759716,
+   "omega_covariance[ETA_KIN,ETA_CL]": 0.013120661789232086,
+   "omega_variance[ETA_CL]": 0.028098612108029147,
+   "omega_variance[ETA_D50]": 0.024257987502295686,
+   "omega_variance[ETA_KIN]": 0.011254650892644926
+  },
+  "status": "ok"
+ }
+}

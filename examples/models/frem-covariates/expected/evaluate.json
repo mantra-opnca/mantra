@@ -1,0 +1,192 @@
+{
+ "objective": 295.85754786202716,
+ "objective_name": "LaplaceContinuous",
+ "per_subject": [
+  {
+   "conditional_nll": 10.981958500168721,
+   "converged": true,
+   "laplace_nll": 15.287451058228836,
+   "subject": "s01"
+  },
+  {
+   "conditional_nll": 3.5829292059120412,
+   "converged": true,
+   "laplace_nll": 8.569503848763944,
+   "subject": "s02"
+  },
+  {
+   "conditional_nll": 4.57478255727033,
+   "converged": true,
+   "laplace_nll": 9.661487535457134,
+   "subject": "s03"
+  },
+  {
+   "conditional_nll": 11.301963425440647,
+   "converged": true,
+   "laplace_nll": 16.71027441698165,
+   "subject": "s04"
+  },
+  {
+   "conditional_nll": 4.708239186068794,
+   "converged": true,
+   "laplace_nll": 9.87476820052781,
+   "subject": "s05"
+  },
+  {
+   "conditional_nll": 5.235654013360467,
+   "converged": true,
+   "laplace_nll": 10.42882259966398,
+   "subject": "s06"
+  },
+  {
+   "conditional_nll": 4.877002091585835,
+   "converged": true,
+   "laplace_nll": 9.751665082346355,
+   "subject": "s07"
+  },
+  {
+   "conditional_nll": 4.85440415573613,
+   "converged": true,
+   "laplace_nll": 9.835444057270486,
+   "subject": "s08"
+  },
+  {
+   "conditional_nll": 3.755725320743657,
+   "converged": true,
+   "laplace_nll": 8.964812750574538,
+   "subject": "s09"
+  },
+  {
+   "conditional_nll": 3.9078571771290256,
+   "converged": true,
+   "laplace_nll": 9.024029468910292,
+   "subject": "s10"
+  },
+  {
+   "conditional_nll": 3.7331973060199903,
+   "converged": true,
+   "laplace_nll": 8.644393799263685,
+   "subject": "s11"
+  },
+  {
+   "conditional_nll": 3.598903298068846,
+   "converged": true,
+   "laplace_nll": 8.619596108784753,
+   "subject": "s12"
+  },
+  {
+   "conditional_nll": 2.0965883209120806,
+   "converged": true,
+   "laplace_nll": 6.993727840274442,
+   "subject": "s13"
+  },
+  {
+   "conditional_nll": 5.73888666774932,
+   "converged": true,
+   "laplace_nll": 10.53600412219957,
+   "subject": "s14"
+  },
+  {
+   "conditional_nll": 7.375150521409827,
+   "converged": true,
+   "laplace_nll": 12.599175767389594,
+   "subject": "s15"
+  },
+  {
+   "conditional_nll": 3.042296884320489,
+   "converged": true,
+   "laplace_nll": 8.28525940902496,
+   "subject": "s16"
+  },
+  {
+   "conditional_nll": 3.2642384072445623,
+   "converged": true,
+   "laplace_nll": 7.988371744666859,
+   "subject": "s17"
+  },
+  {
+   "conditional_nll": 0.8320177307325247,
+   "converged": true,
+   "laplace_nll": 5.954685368796346,
+   "subject": "s18"
+  },
+  {
+   "conditional_nll": 1.987825943776028,
+   "converged": true,
+   "laplace_nll": 7.009514481861583,
+   "subject": "s19"
+  },
+  {
+   "conditional_nll": 8.407664415988204,
+   "converged": true,
+   "laplace_nll": 13.784763169096042,
+   "subject": "s20"
+  },
+  {
+   "conditional_nll": 3.0295429330664607,
+   "converged": true,
+   "laplace_nll": 8.1031235913354,
+   "subject": "s21"
+  },
+  {
+   "conditional_nll": 5.245815100349031,
+   "converged": true,
+   "laplace_nll": 10.491235241034792,
+   "subject": "s22"
+  },
+  {
+   "conditional_nll": 6.043434224393277,
+   "converged": true,
+   "laplace_nll": 11.051074932682171,
+   "subject": "s23"
+  },
+  {
+   "conditional_nll": 0.4049914669003689,
+   "converged": true,
+   "laplace_nll": 5.605716675721045,
+   "subject": "s24"
+  },
+  {
+   "conditional_nll": 2.455502163505967,
+   "converged": true,
+   "laplace_nll": 7.455994962327477,
+   "subject": "s25"
+  },
+  {
+   "conditional_nll": 3.3225987841433327,
+   "converged": true,
+   "laplace_nll": 8.372608396796085,
+   "subject": "s26"
+  },
+  {
+   "conditional_nll": 5.929619496181355,
+   "converged": true,
+   "laplace_nll": 11.136327225194556,
+   "subject": "s27"
+  },
+  {
+   "conditional_nll": 8.096697920225742,
+   "converged": true,
+   "laplace_nll": 12.82405271218391,
+   "subject": "s28"
+  },
+  {
+   "conditional_nll": 10.599844200232496,
+   "converged": true,
+   "laplace_nll": 15.20808095493016,
+   "subject": "s29"
+  },
+  {
+   "conditional_nll": 1.9066885308598782,
+   "converged": true,
+   "laplace_nll": 7.085582339738718,
+   "subject": "s30"
+  }
+ ],
+ "status": "converged",
+ "subjects": {
+  "evaluated_subjects": 30,
+  "failed_subjects": 0,
+  "total_subjects": 30
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "rule": {
+  "before_first_boundary": "reject",
+  "sharing": {
+   "mode": "independent"
+  },
+  "trigger": {
+   "kind": "dose"
+  }
+ },
+ "summary": {
+  "groups_by_informativeness": {
+   "directly_observed": 48
+  },
+  "subjects": 16,
+  "subjects_by_group_count": {
+   "3": 16
+  },
+  "total_groups": 48,
+  "total_occasions": 48
+ },
+ "warnings": []
+}

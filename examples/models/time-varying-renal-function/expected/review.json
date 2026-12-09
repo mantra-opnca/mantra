@@ -1,0 +1,31 @@
+{
+ "covariates": [
+  {
+   "binding": {
+    "detail": "a series",
+    "state": "declared"
+   },
+   "id": "CRCL",
+   "read_by": [
+    "CL_i"
+   ]
+  }
+ ],
+ "data.covariate_check": {
+  "state": "passed"
+ },
+ "data.events_by_kind": {
+  "dose": 160,
+  "observation": 220,
+  "series_event": 80
+ },
+ "data.unit_boundary": {
+  "state": "passed",
+  "unverified": [],
+  "verified": [
+   "input port CRCL_IN: `mL/min` agrees with the events' `mL/min`",
+   "clearance/volume: time unit agrees with `h`",
+   "endpoint DV: `mg/L` agrees with the events"
+  ]
+ }
+}

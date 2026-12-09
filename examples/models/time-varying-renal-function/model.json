@@ -1,0 +1,186 @@
+{
+  "capability_requirements": [
+    "covariate.time_invariant",
+    "iiv.lognormal",
+    "pk.one_compartment",
+    "route.infusion"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "absorption_rate": null,
+        "administration": "infusion",
+        "clearance": "CL_i",
+        "id": "PK",
+        "kind": "one_compartment_linear",
+        "volume": "V_i"
+      }
+    ],
+    "covariates": [
+      {
+        "id": "CRCL",
+        "imputation": "step_forward"
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "PK",
+        "id": "DV",
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SIGMA_ADD",
+          "sigma_prop": "SIGMA_PROP"
+        },
+        "prediction": "central_concentration",
+        "unit": {
+          "symbol": "mg/L"
+        }
+      }
+    ],
+    "id": "time-varying-renal-function-vancomycin",
+    "individual_parameters": [
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "V",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_V",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "args": [
+                {
+                  "id": "CLNR",
+                  "op": "fixed"
+                },
+                {
+                  "args": [
+                    {
+                      "id": "SLOPE",
+                      "op": "fixed"
+                    },
+                    {
+                      "id": "CRCL",
+                      "op": "covariate"
+                    }
+                  ],
+                  "op": "multiply"
+                }
+              ],
+              "op": "add"
+            },
+            {
+              "arg": {
+                "id": "ETA_CL",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        }
+      }
+    ],
+    "interface": {
+      "inputs": [
+        {
+          "covariate": "CRCL",
+          "id": "CRCL_IN",
+          "unit": {
+            "symbol": "mL/min"
+          }
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "CLNR",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "value": 0.22
+      },
+      {
+        "domain": "positive",
+        "id": "SLOPE",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/h/(mL/min)"
+        },
+        "value": 0.0413
+      },
+      {
+        "domain": "positive",
+        "id": "V",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 50.0
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SIGMA_ADD",
+        "role": "residual",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SIGMA_PROP",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.1
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.04,
+            0.0
+          ],
+          [
+            0.0,
+            0.06
+          ]
+        ],
+        "effects": [
+          "ETA_V",
+          "ETA_CL"
+        ],
+        "id": "IIV"
+      }
+    ]
+  }
+}

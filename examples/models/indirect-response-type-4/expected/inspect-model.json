@@ -1,0 +1,78 @@
+{
+ "capability_requirements": [
+  "iiv.lognormal",
+  "pk.generic_ode"
+ ],
+ "execution": {
+  "components": [
+   {
+    "affine_in_state": {
+     "affine": false,
+     "reasons": [
+      {
+       "compartment": "R",
+       "reason": {
+        "kind": "state_in_denominator"
+       }
+      }
+     ]
+    },
+    "authored_kind": "generic_ode",
+    "executes_on": "integrator",
+    "id": "IDR",
+    "resolved_backend": "integrator"
+   }
+  ],
+  "notices": []
+ },
+ "migration": null,
+ "mu_reference": {
+  "not_referenced": [],
+  "referenced": [
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_CL",
+    "parameter": "CL_i",
+    "population": "CL",
+    "source": {
+     "kind": "proved"
+    }
+   },
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_KIN",
+    "parameter": "KIN_i",
+    "population": "KIN",
+    "source": {
+     "kind": "proved"
+    }
+   },
+   {
+    "chart": {
+     "kind": "log"
+    },
+    "effect": "ETA_D50",
+    "parameter": "EC50_i",
+    "population": "EC50",
+    "source": {
+     "kind": "proved"
+    }
+   }
+  ]
+ },
+ "random_effect_transforms": [],
+ "reads": {
+  "clocks": [],
+  "time": {
+   "read": false,
+   "units": []
+  }
+ },
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": "indirect-response-type-4",
+ "semantic_hash": "f45cf26cfc9e8d99252ac65b9b5a1fa12db2344de18563188a88a7abe19f4603"
+}

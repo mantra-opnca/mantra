@@ -1,0 +1,65 @@
+{
+ "converged": true,
+ "estimates": {
+  "parameters": {
+   "CL": 3.057592334853185,
+   "Ka": 1.3363485968597435,
+   "SIGMA_ADD": 0.057433588622867945,
+   "SIGMA_PROP": 0.09102062588169813,
+   "V": 31.560902423448635
+  },
+  "random_effects": {
+   "IIV": [
+    [
+     0.11294862965275569,
+     0.028399911225617736,
+     0.017402116318671935
+    ],
+    [
+     0.028399911225617736,
+     0.040094042183941796,
+     0.011828775659483407
+    ],
+    [
+     0.017402116318671935,
+     0.011828775659483407,
+     0.15986145345778743
+    ]
+   ],
+   "IOV": [
+    [
+     0.03371667668842174,
+     0.002593109120968287
+    ],
+    [
+     0.002593109120968287,
+     0.07498688364525878
+    ]
+   ]
+  }
+ },
+ "latent_structure": "occasion",
+ "objective": 335.884315246125,
+ "optimizer": "rtr[occasion; warm_start_with_predictor]",
+ "uncertainty": {
+  "metric_operator": null,
+  "qualified": true,
+  "standard_errors": {
+   "CL": 0.2701556534424142,
+   "Ka": 0.14724764559270193,
+   "SIGMA_ADD": 0.018333464068721057,
+   "SIGMA_PROP": 0.0047374923230332055,
+   "V": 1.6128826402128391,
+   "omega_covariance[ETA_KA,ETA_CL]": 0.03935369017439883,
+   "omega_covariance[ETA_KA,ETA_V]": 0.02282201859652149,
+   "omega_covariance[ETA_V,ETA_CL]": 0.01942504362374412,
+   "omega_variance[ETA_CL]": 0.04426147675957418,
+   "omega_variance[ETA_KA]": 0.06905905074622046,
+   "omega_variance[ETA_V]": 0.014773727606954862,
+   "pi_covariance[KAPPA_KA,KAPPA_CL]": 0.009928878362626153,
+   "pi_variance[KAPPA_CL]": 0.008924004849055249,
+   "pi_variance[KAPPA_KA]": 0.02199750282279526
+  },
+  "status": "ok"
+ }
+}

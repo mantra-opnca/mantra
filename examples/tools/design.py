@@ -14,7 +14,9 @@ placeholders that `examples.py generate-data` replaces with values the declared 
                                  covariates=[numeric_covariate("WT", "kg", 30, 150)]))
 
 Within a subject, records at one time run in this order: covariate values, observations scheduled
-`before_dose=True` (troughs), doses and resets, then the remaining observations.
+`before_dose=True` (troughs), state actions (doses, resets, series events, in the order they were
+added), then the remaining observations. An explicit `order` is written wherever it decides
+something; a record given its own `order` keeps it.
 """
 
 from __future__ import annotations
@@ -26,6 +28,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from examples import dump_events  # noqa: E402
 
 PLACEHOLDER_VALUE = 1.0
+# records that change the state or the inputs, whose order at one time must be explicit
+STATE_ACTIONS = ("dose", "reset", "series_event")
 
 
 class Subject:
@@ -86,15 +90,21 @@ def events_document(subjects, units, covariates=None, series=None, **header):
         items += subject.items
         items.sort(key=lambda item: (item[0], item[1]))
         trough_times = {time for time, rank, _ in items if rank == 1}
+        actions = {}
+        for time, rank, body in items:
+            if body["kind"] in STATE_ACTIONS:
+                actions[time] = actions.get(time, 0) + 1
         next_order = {}
         for time, rank, body in items:
-            # explicit orders only where they decide something: troughs, then doses, at one time
-            order = None
-            if time in trough_times and rank in (1, 2):
-                order = next_order.get(time, 0)
-                next_order[time] = order + 1
-            elif body["kind"] in ("dose", "reset"):
-                order = 0
+            # explicit orders only where they decide something: troughs, then state actions, at a
+            # time with a trough or with more than one state action
+            order = body.pop("order", None)
+            if order is None:
+                if (time in trough_times or actions.get(time, 0) > 1) and (rank == 1 or body["kind"] in STATE_ACTIONS):
+                    order = next_order.get(time, 0)
+                    next_order[time] = order + 1
+                elif body["kind"] in ("dose", "reset"):
+                    order = 0
             record = {"subject": subject.id, "time": time, "order": order, "source_row": row, **body}
             records.append(record)
             row += 1

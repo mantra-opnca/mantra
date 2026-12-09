@@ -1,0 +1,518 @@
+{
+  "capability_requirements": [
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "A1",
+          "A2",
+          "CE"
+        ],
+        "derivatives": [
+          {
+            "args": [
+              {
+                "left": {
+                  "args": [
+                    {
+                      "arg": {
+                        "denominator": {
+                          "id": "V1_i",
+                          "op": "individual"
+                        },
+                        "numerator": {
+                          "id": "CL_i",
+                          "op": "individual"
+                        },
+                        "op": "divide"
+                      },
+                      "op": "negate"
+                    },
+                    {
+                      "id": "A1",
+                      "op": "state"
+                    }
+                  ],
+                  "op": "multiply"
+                },
+                "op": "subtract",
+                "right": {
+                  "args": [
+                    {
+                      "denominator": {
+                        "id": "V1_i",
+                        "op": "individual"
+                      },
+                      "numerator": {
+                        "id": "Q",
+                        "op": "fixed"
+                      },
+                      "op": "divide"
+                    },
+                    {
+                      "id": "A1",
+                      "op": "state"
+                    }
+                  ],
+                  "op": "multiply"
+                }
+              },
+              {
+                "args": [
+                  {
+                    "denominator": {
+                      "id": "V2",
+                      "op": "fixed"
+                    },
+                    "numerator": {
+                      "id": "Q",
+                      "op": "fixed"
+                    },
+                    "op": "divide"
+                  },
+                  {
+                    "id": "A2",
+                    "op": "state"
+                  }
+                ],
+                "op": "multiply"
+              }
+            ],
+            "op": "add"
+          },
+          {
+            "left": {
+              "args": [
+                {
+                  "denominator": {
+                    "id": "V1_i",
+                    "op": "individual"
+                  },
+                  "numerator": {
+                    "id": "Q",
+                    "op": "fixed"
+                  },
+                  "op": "divide"
+                },
+                {
+                  "id": "A1",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "denominator": {
+                    "id": "V2",
+                    "op": "fixed"
+                  },
+                  "numerator": {
+                    "id": "Q",
+                    "op": "fixed"
+                  },
+                  "op": "divide"
+                },
+                {
+                  "id": "A2",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "args": [
+              {
+                "id": "KE0_i",
+                "op": "individual"
+              },
+              {
+                "left": {
+                  "denominator": {
+                    "id": "V1_i",
+                    "op": "individual"
+                  },
+                  "numerator": {
+                    "id": "A1",
+                    "op": "state"
+                  },
+                  "op": "divide"
+                },
+                "op": "subtract",
+                "right": {
+                  "id": "CE",
+                  "op": "state"
+                }
+              }
+            ],
+            "op": "multiply"
+          }
+        ],
+        "dosing": {
+          "dose_compartment": "A1",
+          "mode": "direct"
+        },
+        "id": "PKPD",
+        "kind": "generic_ode",
+        "state_units": {
+          "A1": {
+            "symbol": "mg"
+          },
+          "A2": {
+            "symbol": "mg"
+          },
+          "CE": {
+            "symbol": "mg/L"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "PKPD",
+        "id": "CONC",
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "PROP_CP"
+        },
+        "prediction": {
+          "output": {
+            "id": "CP"
+          }
+        },
+        "unit": {
+          "symbol": "mg/L"
+        }
+      },
+      {
+        "component": "PKPD",
+        "id": "PARALYSIS",
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SD_EFFECT"
+        },
+        "prediction": {
+          "output": {
+            "id": "EFFECT"
+          }
+        },
+        "unit": {
+          "symbol": "%"
+        }
+      }
+    ],
+    "id": "sigmoid-emax-effect-compartment",
+    "individual_parameters": [
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "CL",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_CL",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/min"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "V1",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_V1",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "V1_i",
+        "unit": {
+          "symbol": "L"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "KE0",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_KE0",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "KE0_i",
+        "unit": {
+          "symbol": "1/min"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "CE50",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_CE50",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "CE50_i",
+        "unit": {
+          "symbol": "mg/L"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "denominator": {
+              "id": "V1_i",
+              "op": "individual"
+            },
+            "numerator": {
+              "id": "A1",
+              "op": "state"
+            },
+            "op": "divide"
+          },
+          "id": "CP",
+          "unit": {
+            "symbol": "mg/L"
+          }
+        },
+        {
+          "expression": {
+            "denominator": {
+              "args": [
+                {
+                  "op": "constant",
+                  "value": 1.0
+                },
+                {
+                  "base": {
+                    "denominator": {
+                      "id": "CE50_i",
+                      "op": "individual"
+                    },
+                    "numerator": {
+                      "id": "CE",
+                      "op": "state"
+                    },
+                    "op": "divide"
+                  },
+                  "exponent": {
+                    "id": "GAMMA",
+                    "op": "fixed"
+                  },
+                  "op": "pow"
+                }
+              ],
+              "op": "add"
+            },
+            "numerator": {
+              "args": [
+                {
+                  "id": "EMAX",
+                  "op": "fixed"
+                },
+                {
+                  "base": {
+                    "denominator": {
+                      "id": "CE50_i",
+                      "op": "individual"
+                    },
+                    "numerator": {
+                      "id": "CE",
+                      "op": "state"
+                    },
+                    "op": "divide"
+                  },
+                  "exponent": {
+                    "id": "GAMMA",
+                    "op": "fixed"
+                  },
+                  "op": "pow"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "divide"
+          },
+          "id": "EFFECT",
+          "unit": {
+            "symbol": "%"
+          }
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "CL",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/min"
+        },
+        "value": 0.15
+      },
+      {
+        "domain": "positive",
+        "id": "V1",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 7.0
+      },
+      {
+        "domain": "positive",
+        "id": "Q",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/min"
+        },
+        "value": 0.5
+      },
+      {
+        "domain": "positive",
+        "id": "V2",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 14.0
+      },
+      {
+        "domain": "positive",
+        "id": "KE0",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/min"
+        },
+        "value": 0.13
+      },
+      {
+        "domain": "positive",
+        "id": "CE50",
+        "role": "structural",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "value": 0.37
+      },
+      {
+        "domain": "positive",
+        "id": "GAMMA",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 4.0
+      },
+      {
+        "domain": "positive",
+        "id": "EMAX",
+        "role": "structural",
+        "unit": {
+          "symbol": "%"
+        },
+        "value": 100.0
+      },
+      {
+        "domain": "nonnegative",
+        "id": "PROP_CP",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.1
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SD_EFFECT",
+        "role": "residual",
+        "unit": {
+          "symbol": "%"
+        },
+        "value": 3.0
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.09,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.04,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.09,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.04
+          ]
+        ],
+        "effects": [
+          "ETA_CL",
+          "ETA_V1",
+          "ETA_KE0",
+          "ETA_CE50"
+        ],
+        "id": "IIV"
+      }
+    ]
+  }
+}

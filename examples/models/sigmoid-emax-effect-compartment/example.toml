@@ -1,0 +1,69 @@
+schema = "mantra.example/v1"
+slug = "sigmoid-emax-effect-compartment"
+title = "Effect compartment with a sigmoid Emax response"
+section = "pharmacodynamics"
+summary = "Sheiner's effect compartment: two-compartment plasma kinetics, an effect site linked by ke0 and a Hill (sigmoid Emax) relation; plasma concentration and paralysis observed after three short infusions"
+tags = ["pd", "effect-compartment", "hysteresis", "sigmoid-emax", "generic-ode", "multi-endpoint"]
+maturity = "runnable"
+provenance = "adapted"
+capabilities = ["generic_ode", "matrix_exponential", "output_ports", "multiple_endpoints", "infusion", "proportional_normal", "additive_normal", "laplace_continuous"]
+validation_evidence = ["validation/model_composition/README.md", "validation/generic_ode_affine/README.md"]
+model = "model.json"
+events = "events.json"
+
+[authoring]
+script = "build.sh"
+
+[[references]]
+citation = "Sheiner LB, Stanski DR, Vozeh S, Miller RD, Ham J. Simultaneous modeling of pharmacokinetics and pharmacodynamics: application to d-tubocurarine. Clin Pharmacol Ther. 1979;25(3):358-371."
+doi = "10.1002/cpt1979253358"
+pmid = "761446"
+role = "model structure; ke0 and the steady-state concentration for 50% paralysis"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2361301
+description = "24 subjects, a 2-minute IV infusion of 6, 10 or 15 mg (8 per arm), plasma concentration at 8 times and paralysis at 13 times to 120 min, simulated from the model's own values."
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "One replicate with random effects and residual noise drawn."
+args = ["simulate", "{model}", "{events}", "--seed", "12", "--threads", "1", "--output", "{out}"]
+rtol = 1e-7
+atol = 1e-9
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-7
+atol = 1e-8
+
+[[workflows]]
+name = "information"
+tier = "quick"
+description = "The expected Fisher information of the structural parameters in log charts, summed over subjects with every random effect at zero (individual_expected_fim_at_eta_zero; conditional on eta = 0, not marginal), at the package's values."
+args = ["information", "{model}", "{events}", "--kind", "individual_expected_fim_at_eta_zero", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-8
+
+[[workflows]]
+name = "fit"
+tier = "full"
+description = "Fit from perturbed starting values with the default optimizer (rtr) and the default uncertainty step."
+args = ["fit", "{model}", "{events}", "--threads", "1", "--max-iterations", "80", "--output", "{out}"]
+start = { CL = 0.2, V1 = 9.0, KE0 = 0.08, CE50 = 0.5, GAMMA = 2.5, EMAX = 90.0 }
+rtol = 1e-4
+atol = 1e-7

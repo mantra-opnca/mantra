@@ -1,0 +1,59 @@
+{
+ "converged": true,
+ "model.parameters[*].value": [
+  4.602427266509171,
+  49.13941004692868,
+  0.34146764272169505,
+  0.08803726020645637
+ ],
+ "model.random_effects[0].covariance": [
+  [
+   0.037802614386869354,
+   0.0008630015117037761
+  ],
+  [
+   0.0008630015117037761,
+   0.017593365716856078
+  ]
+ ],
+ "model_events.counts": {
+  "applied": 16,
+  "beyond_horizon": 0,
+  "emitted": 16,
+  "refused": 0,
+  "resolved": 16,
+  "subjects": 16
+ },
+ "model_events.min_transversality": 1.5112609433669943,
+ "model_events.objective_name": "LaplaceContinuous",
+ "model_events.subjects[*].min_transversality": [
+  2.854370936860662,
+  2.9027565801854083,
+  3.550369442138252,
+  3.188241950243489,
+  2.5774041753988786,
+  3.2016979336842732,
+  3.5586282614277933,
+  1.5112609433669943,
+  2.399988767766124,
+  2.916837138807966,
+  3.036934941893446,
+  3.0665216277982363,
+  2.1307075136353637,
+  3.818082036411363,
+  2.244360845470263,
+  3.136543029839993
+ ],
+ "objective": 249.86963448791818,
+ "optimizer": "riemannian_trust_region_product_manifold",
+ "uncertainty.parameter_summaries[*].natural.standard_deviation": [
+  0.22627049706356273,
+  1.734502719019544,
+  0.08505371205231363,
+  0.00818353067249052,
+  0.013856348762717794,
+  0.006968996453881737,
+  0.00699421067743237
+ ],
+ "uncertainty.qualification.qualified": true
+}

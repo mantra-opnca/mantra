@@ -1,0 +1,85 @@
+{
+ "converged": true,
+ "estimates": {
+  "parameters": {
+   "CL": 4.080088307018829,
+   "Ka": 1.1301529937149397,
+   "MU_AGE": 1.2521995025478092,
+   "MU_WT": -0.012428308404744492,
+   "SIGMA_ADD": 0.05770600091727741,
+   "SIGMA_PROP": 0.09716019131177644,
+   "V": 19.24014285160598
+  },
+  "random_effects": {
+   "IIV": [
+    [
+     0.09961967473382673,
+     0.06018214854267631,
+     0.0,
+     0.07467395467161914,
+     -0.6061242551176338
+    ],
+    [
+     0.06018214854267631,
+     0.10766642415002556,
+     0.0,
+     0.1133892560698251,
+     -0.44764412032464
+    ],
+    [
+     0.0,
+     0.0,
+     0.1109703372512001,
+     0.0,
+     0.0
+    ],
+    [
+     0.07467395467161914,
+     0.1133892560698251,
+     0.0,
+     0.13980722689161973,
+     -0.29679117851785763
+    ],
+    [
+     -0.6061242551176338,
+     -0.44764412032464,
+     0.0,
+     -0.29679117851785763,
+     145.65862466679116
+    ]
+   ]
+  }
+ },
+ "latent_structure": "single_level",
+ "objective": 257.3591290063346,
+ "optimizer": "riemannian_trust_region_product_manifold",
+ "uncertainty": {
+  "metric_operator": "full_observed_laplace_hessian",
+  "qualified": true,
+  "standard_errors": {
+   "CL": 0.23826778243913552,
+   "Ka": 0.08067580957799605,
+   "MU_AGE": 2.4478635949493674,
+   "MU_WT": 0.0682659570824828,
+   "SIGMA_ADD": 0.007549220752887651,
+   "SIGMA_PROP": 0.008305578017386772,
+   "V": 1.2200487988939877,
+   "frem_covariance[Z_AGE,ETA_CL]": 0.7896103304470007,
+   "frem_covariance[Z_AGE,ETA_KA]": 0.0,
+   "frem_covariance[Z_AGE,ETA_V]": 0.8229474239872481,
+   "frem_covariance[Z_AGE,Z_WT]": 0.8950781610217556,
+   "frem_covariance[Z_WT,ETA_CL]": 0.025779410297056906,
+   "frem_covariance[Z_WT,ETA_KA]": 0.0,
+   "frem_covariance[Z_WT,ETA_V]": 0.031275342438453896,
+   "frem_variance[Z_AGE]": 41.14857297354404,
+   "frem_variance[Z_WT]": 0.036098070568405596,
+   "omega_covariance[ETA_KA,ETA_CL]": 0.0,
+   "omega_covariance[ETA_KA,ETA_V]": 0.0,
+   "omega_covariance[ETA_V,ETA_CL]": 0.023151124179973396,
+   "omega_variance[ETA_CL]": 0.026518631549022727,
+   "omega_variance[ETA_KA]": 0.03704883959592922,
+   "omega_variance[ETA_V]": 0.030466106597152237
+  },
+  "status": "ok"
+ }
+}

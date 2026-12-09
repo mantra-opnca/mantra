@@ -1,0 +1,39 @@
+{
+ "counts": {
+  "applied": 16,
+  "beyond_horizon": 0,
+  "emitted": 16,
+  "refused": 0,
+  "resolved": 16,
+  "subjects": 16
+ },
+ "subjects[0].crossings": [
+  {
+   "rule": "rescue",
+   "status": "applied",
+   "time": 7.585993763757002,
+   "transversality": 2.80981838578366
+  }
+ ],
+ "subjects[0].events": [
+  {
+   "administration": "iv",
+   "amount": 500.0,
+   "compartment": 0,
+   "firing": 0,
+   "kind": "dose",
+   "ordinal": 0,
+   "priority": 0,
+   "rank": 0,
+   "rule": "rescue",
+   "status": "applied",
+   "subject": "s01",
+   "time": 8.585993763757003,
+   "time_located": true,
+   "trigger": {
+    "kind": "threshold",
+    "time": 7.585993763757002
+   }
+  }
+ ]
+}

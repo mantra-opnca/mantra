@@ -1,0 +1,66 @@
+{
+ "counts": {
+  "applied": 16,
+  "beyond_horizon": 0,
+  "emitted": 16,
+  "refused": 0,
+  "resolved": 16,
+  "subjects": 16
+ },
+ "rules": [
+  {
+   "id": "rescue",
+   "position": 0,
+   "priority": 0,
+   "trigger": "threshold"
+  }
+ ],
+ "schema": "mantra.model-event-trace/v1alpha1",
+ "subjects[*].status": [
+  "resolved",
+  "resolved",
+  "resolved",
+  "resolved",
+  "resolved",
+  "resolved",
+  "resolved",
+  "resolved",
+  "resolved",
+  "resolved",
+  "resolved",
+  "resolved",
+  "resolved",
+  "resolved",
+  "resolved",
+  "resolved"
+ ],
+ "subjects[0].crossings": [
+  {
+   "rule": "rescue",
+   "status": "applied",
+   "time": 6.931471819638893,
+   "transversality": 2.999999990468411
+  }
+ ],
+ "subjects[0].events": [
+  {
+   "administration": "iv",
+   "amount": 500.0,
+   "compartment": 0,
+   "firing": 0,
+   "kind": "dose",
+   "ordinal": 0,
+   "priority": 0,
+   "rank": 0,
+   "rule": "rescue",
+   "status": "applied",
+   "subject": "s01",
+   "time": 7.931471819638893,
+   "time_located": true,
+   "trigger": {
+    "kind": "threshold",
+    "time": 6.931471819638893
+   }
+  }
+ ]
+}

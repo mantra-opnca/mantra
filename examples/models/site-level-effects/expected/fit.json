@@ -1,0 +1,46 @@
+{
+ "converged": true,
+ "estimates": {
+  "parameters": {
+   "CL": 3.916284428940664,
+   "SIGMA_ADD": 0.03250056239811382,
+   "SIGMA_PROP": 0.1008758026171594,
+   "V": 18.83984480831154
+  },
+  "random_effects": {
+   "IIV": [
+    [
+     0.03501724511726109,
+     0.004360516756426616
+    ],
+    [
+     0.004360516756426616,
+     0.051817749269881024
+    ]
+   ],
+   "IOG": [
+    [
+     0.084586366224591
+    ]
+   ]
+  }
+ },
+ "latent_structure": "group",
+ "objective": 76.33646920182919,
+ "optimizer": "rtr[group]",
+ "uncertainty": {
+  "metric_operator": null,
+  "qualified": true,
+  "standard_errors": {
+   "CL": 0.3857271394046659,
+   "SIGMA_ADD": 0.010607878272517622,
+   "SIGMA_PROP": 0.007449433561460575,
+   "V": 0.8118554741303602,
+   "omega_covariance[ETA_V,ETA_CL]": 0.009913502184566087,
+   "omega_variance[ETA_CL]": 0.011774992874174195,
+   "omega_variance[ETA_V]": 0.01439208045329947,
+   "sigma_group_variance[KAPPA_SITE]": 0.04347164565490228
+  },
+  "status": "ok"
+ }
+}

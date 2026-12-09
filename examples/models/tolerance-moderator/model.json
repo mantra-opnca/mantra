@@ -1,0 +1,444 @@
+{
+  "capability_requirements": [
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "A",
+          "R",
+          "M"
+        ],
+        "derivatives": [
+          {
+            "args": [
+              {
+                "arg": {
+                  "denominator": {
+                    "id": "V",
+                    "op": "fixed"
+                  },
+                  "numerator": {
+                    "id": "CL_i",
+                    "op": "individual"
+                  },
+                  "op": "divide"
+                },
+                "op": "negate"
+              },
+              {
+                "id": "A",
+                "op": "state"
+              }
+            ],
+            "op": "multiply"
+          },
+          {
+            "left": {
+              "denominator": {
+                "id": "M",
+                "op": "state"
+              },
+              "numerator": {
+                "args": [
+                  {
+                    "id": "KIN_i",
+                    "op": "individual"
+                  },
+                  {
+                    "args": [
+                      {
+                        "op": "constant",
+                        "value": 1.0
+                      },
+                      {
+                        "denominator": {
+                          "args": [
+                            {
+                              "id": "EC50_i",
+                              "op": "individual"
+                            },
+                            {
+                              "denominator": {
+                                "id": "V",
+                                "op": "fixed"
+                              },
+                              "numerator": {
+                                "id": "A",
+                                "op": "state"
+                              },
+                              "op": "divide"
+                            }
+                          ],
+                          "op": "add"
+                        },
+                        "numerator": {
+                          "args": [
+                            {
+                              "id": "EMAX",
+                              "op": "fixed"
+                            },
+                            {
+                              "denominator": {
+                                "id": "V",
+                                "op": "fixed"
+                              },
+                              "numerator": {
+                                "id": "A",
+                                "op": "state"
+                              },
+                              "op": "divide"
+                            }
+                          ],
+                          "op": "multiply"
+                        },
+                        "op": "divide"
+                      }
+                    ],
+                    "op": "add"
+                  }
+                ],
+                "op": "multiply"
+              },
+              "op": "divide"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "id": "KOUT",
+                  "op": "fixed"
+                },
+                {
+                  "id": "R",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "args": [
+              {
+                "id": "KTOL",
+                "op": "fixed"
+              },
+              {
+                "left": {
+                  "denominator": {
+                    "id": "R0_i",
+                    "op": "individual"
+                  },
+                  "numerator": {
+                    "id": "R",
+                    "op": "state"
+                  },
+                  "op": "divide"
+                },
+                "op": "subtract",
+                "right": {
+                  "id": "M",
+                  "op": "state"
+                }
+              }
+            ],
+            "op": "multiply"
+          }
+        ],
+        "dosing": {
+          "dose_compartment": "A",
+          "mode": "direct"
+        },
+        "id": "TOLERANCE",
+        "initial_state": {
+          "M": {
+            "source": "literal",
+            "value": 1.0
+          },
+          "R": {
+            "id": "R0_i",
+            "source": "individual"
+          }
+        },
+        "kind": "generic_ode",
+        "state_units": {
+          "A": {
+            "symbol": "mg"
+          },
+          "M": {
+            "symbol": "1"
+          },
+          "R": {
+            "symbol": "1"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "TOLERANCE",
+        "id": "CONC",
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "PROP_CP"
+        },
+        "prediction": {
+          "output": {
+            "id": "CP"
+          }
+        },
+        "unit": {
+          "symbol": "mg/L"
+        }
+      },
+      {
+        "component": "TOLERANCE",
+        "id": "RESPONSE",
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "PROP_R"
+        },
+        "prediction": {
+          "output": {
+            "id": "RESP"
+          }
+        },
+        "unit": {
+          "symbol": "1"
+        }
+      }
+    ],
+    "id": "tolerance-moderator",
+    "individual_parameters": [
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "CL",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_CL",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "KIN",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_KIN",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "KIN_i",
+        "unit": {
+          "symbol": "1/h"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "EC50",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_EC50",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "EC50_i",
+        "unit": {
+          "symbol": "mg/L"
+        }
+      },
+      {
+        "expression": {
+          "denominator": {
+            "id": "KOUT",
+            "op": "fixed"
+          },
+          "numerator": {
+            "id": "KIN_i",
+            "op": "individual"
+          },
+          "op": "divide"
+        },
+        "id": "R0_i",
+        "unit": {
+          "symbol": "1"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "denominator": {
+              "id": "V",
+              "op": "fixed"
+            },
+            "numerator": {
+              "id": "A",
+              "op": "state"
+            },
+            "op": "divide"
+          },
+          "id": "CP",
+          "unit": {
+            "symbol": "mg/L"
+          }
+        },
+        {
+          "expression": {
+            "id": "R",
+            "op": "state"
+          },
+          "id": "RESP",
+          "unit": {
+            "symbol": "1"
+          }
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "CL",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "value": 10.0
+      },
+      {
+        "domain": "positive",
+        "id": "V",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 20.0
+      },
+      {
+        "domain": "positive",
+        "id": "KIN",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "value": 100.0
+      },
+      {
+        "domain": "positive",
+        "id": "KOUT",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "EMAX",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 3.0
+      },
+      {
+        "domain": "positive",
+        "id": "EC50",
+        "role": "structural",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "value": 2.0
+      },
+      {
+        "domain": "positive",
+        "id": "KTOL",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "value": 0.07
+      },
+      {
+        "domain": "nonnegative",
+        "id": "PROP_CP",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.1
+      },
+      {
+        "domain": "nonnegative",
+        "id": "PROP_R",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.08
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.09,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.04,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.09
+          ]
+        ],
+        "effects": [
+          "ETA_CL",
+          "ETA_KIN",
+          "ETA_EC50"
+        ],
+        "id": "IIV"
+      }
+    ]
+  }
+}

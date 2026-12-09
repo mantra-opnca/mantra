@@ -1,0 +1,80 @@
+schema = "mantra.example/v1"
+slug = "tolerance-moderator"
+title = "Tolerance and rebound through a feedback moderator"
+section = "pharmacodynamics"
+summary = "A turnover response whose drug-stimulated production is divided by a moderator that follows the response: the effect fades during a 24-hour infusion (tolerance) and undershoots baseline after it (rebound)"
+tags = ["pd", "tolerance", "rebound", "feedback", "turnover", "generic-ode", "multi-endpoint", "infusion"]
+maturity = "runnable"
+provenance = "inspired"
+capabilities = ["generic_ode", "initial_state", "output_ports", "multiple_endpoints", "infusion", "proportional_normal", "laplace_continuous"]
+validation_evidence = ["validation/ode/README.md"]
+model = "model.json"
+events = "events.json"
+
+[authoring]
+script = "build.sh"
+
+[[references]]
+citation = "Gabrielsson J, Peletier LA. A flexible nonlinear feedback system that captures diverse patterns of adaptation and rebound. AAPS J. 2008;10(1):70-83."
+doi = "10.1208/s12248-008-9007-x"
+pmid = "18446507"
+role = "the family of feedback (moderator) tolerance models: the moderator divides the production of the response and turns over with one rate constant"
+
+[[references]]
+citation = "Wakelkamp M, Alván G, Gabrielsson J, Paintaud G. Pharmacodynamic modeling of furosemide tolerance after multiple intravenous administration. Clin Pharmacol Ther. 1996;60:75-88."
+doi = "10.1016/S0009-9236(96)90170-8"
+pmid = "8689815"
+role = "an indirect-response model with an added modifier compartment applied to clinical tolerance"
+
+[[references]]
+citation = "Porchet HC, Benowitz NL, Sheiner LB. Pharmacodynamic model of tolerance: application to nicotine. J Pharmacol Exp Ther. 1988;244(1):231-236."
+pmid = "3336000"
+role = "the alternative, antagonist-based tolerance model (tolerance without rebound), discussed in the README"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2361401
+description = "24 subjects, a 24-hour IV infusion at 10, 20 or 40 mg/h (8 per arm), plasma concentration at 6 times to 30 h and response at baseline and 17 times to 72 h, simulated from the model's own values."
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "One replicate with random effects and residual noise drawn."
+args = ["simulate", "{model}", "{events}", "--seed", "12", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "typical-profile"
+tier = "quick"
+description = "The typical subject's predictions on the design (no random effects, no residual noise): the response peaks, fades during the infusion and undershoots baseline after it."
+args = ["simulate", "{model}", "{events}", "--no-random-effects", "--no-residual-noise", "--seed", "1", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-8
+
+[[workflows]]
+name = "fit"
+tier = "full"
+description = "Fit from perturbed starting values with the default optimizer (rtr) and the default uncertainty step."
+args = ["fit", "{model}", "{events}", "--threads", "1", "--max-iterations", "80", "--output", "{out}"]
+start = { CL = 8.0, KIN = 80.0, KOUT = 0.7, EMAX = 2.0, EC50 = 3.0, KTOL = 0.12 }
+rtol = 1e-4
+atol = 1e-7

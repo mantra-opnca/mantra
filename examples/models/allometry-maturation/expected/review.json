@@ -1,0 +1,45 @@
+{
+ "covariates": [
+  {
+   "binding": {
+    "detail": "a time-invariant covariate",
+    "state": "declared"
+   },
+   "id": "PMA",
+   "read_by": [
+    "MF"
+   ]
+  },
+  {
+   "binding": {
+    "detail": "a time-invariant covariate",
+    "state": "declared"
+   },
+   "id": "WT",
+   "read_by": [
+    "FSIZE_CL",
+    "FSIZE_V"
+   ]
+  }
+ ],
+ "data.covariate_check": {
+  "state": "passed"
+ },
+ "data.events_by_kind": {
+  "censored_observation": 16,
+  "covariate_value": 60,
+  "dose": 30,
+  "observation": 224
+ },
+ "data.unit_boundary": {
+  "state": "passed",
+  "unverified": [],
+  "verified": [
+   "input port WT_IN: `kg` agrees with the events' `kg`",
+   "input port PMA_IN: `wk` agrees with the events' `wk`",
+   "central clearance/volume: time unit agrees with `h`",
+   "peripheral clearance/volume: time unit agrees with `h`",
+   "endpoint DV: `mg/L` agrees with the events"
+  ]
+ }
+}

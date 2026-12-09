@@ -548,6 +548,9 @@ def summarize_fit(report):
                if k in report}
     if isinstance(report.get("model"), dict):
         summary["estimates"] = model_estimates(report["model"])
+        mixture = report["model"].get("population_mixture")
+        if isinstance(mixture, dict):
+            summary["estimates"]["population_mixture"] = strip_volatile(mixture)
     uncertainty = report.get("uncertainty")
     if isinstance(uncertainty, dict):
         summary["uncertainty"] = {

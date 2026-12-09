@@ -1,0 +1,72 @@
+schema = "mantra.example/v1"
+slug = "indirect-response-type-4"
+title = "Indirect response model IV: stimulation of loss"
+section = "pharmacodynamics"
+summary = "Dayneka-Garg-Jusko model IV: the drug stimulates the first-order loss kout up to (1 + Emax)-fold, so the response falls below its baseline kin/kout; PK and response endpoints over a 100-fold dose range"
+tags = ["pd", "indirect-response", "turnover", "generic-ode", "multi-endpoint", "blq"]
+maturity = "runnable"
+provenance = "adapted"
+capabilities = ["generic_ode", "initial_state", "output_ports", "multiple_endpoints", "proportional_normal", "left_censoring", "laplace_continuous"]
+validation_evidence = ["validation/derived_metrics/README.md", "validation/ode/README.md"]
+model = "model.json"
+events = "events.json"
+
+[authoring]
+script = "build.sh"
+
+[[references]]
+citation = "Dayneka NL, Garg V, Jusko WJ. Comparison of four basic models of indirect pharmacodynamic responses. J Pharmacokinet Biopharm. 1993;21(4):457-478."
+doi = "10.1007/BF01061691"
+pmid = "8133465"
+role = "model structure (model IV) and parameter values (Table I)"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2361204
+description = "24 subjects, single IV bolus of 10, 100 or 1000 mg (8 per arm), concentration at 8 times to 24 h and response at baseline and 11 times to 72 h, simulated from the model's own values; concentrations below 0.5 ug/L written as censored records."
+
+[data.lloq]
+CONC = 0.5
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "One replicate with random effects and residual noise drawn."
+args = ["simulate", "{model}", "{events}", "--seed", "12", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-8
+
+[[workflows]]
+name = "fit"
+tier = "full"
+description = "Fit from perturbed starting values with the default optimizer (rtr) and the default uncertainty step."
+args = ["fit", "{model}", "{events}", "--threads", "1", "--max-iterations", "80", "--output", "{out}"]
+start = { CL = 18.0, KIN = 4.5, KOUT = 0.35, EMAX = 3.0, EC50 = 15.0 }
+rtol = 1e-4
+atol = 1e-7
+
+[[workflows]]
+name = "inspect-model"
+tier = "quick"
+description = "The compiled plan as the runtime sees it: parameters, random effects, states and endpoints."
+args = ["inspect-model", "{model}", "--output", "{out}"]
+rtol = 0.0
+atol = 0.0
