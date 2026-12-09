@@ -1,0 +1,323 @@
+# Capabilities in detail
+
+The long form of a section of [`CLAUDE.md`](../../CLAUDE.md), which holds the short one. Read this
+before changing the code it describes; when a capability is added, record it here and add one line
+to `CLAUDE.md`.
+
+MANTRA (Manifold Analysis and NLME Transport Runtime Architecture) is a
+geometry-first population PK/NLME runtime. The organizing idea is a **portable
+model package**: one scientific model definition should support simulation,
+likelihood evaluation, information analysis, fitting, and language bindings
+without being rebuilt per task, and without numerical policy or dataset
+bindings leaking into the model itself.
+
+Roadmap G0 is complete at the baseline recorded in `AGENTS.md`; G1 population
+geometry and commutability is the active release tier. This is still not a claim
+of broad compatibility with NONMEM, FOCEI, or other established modeling
+languages. Do not describe MANTRA as NONMEM/FOCEI-compatible; the population
+objective is named `LaplaceContinuous` deliberately to avoid that claim. An opt-in
+`AdaptiveGaussHermiteContinuous { nodes_per_dimension }` objective (issue #252, `docs/agq.md`) is an
+analysis request on `FitConfig`, never part of the model package or runtime policy, and is always named
+and declared; `n = 1` resolves to `LaplaceContinuous`. `LaplaceExpectedCurvatureContinuous` (issue #222, `docs/lower-laplace.md`) is a third
+marginal approximation: the one-node term at the exact mode with the expected-information
+curvature, exact gradient and Hessian through `mantra-information`'s
+`expected_curvature_closure.rs`; every site that routes by the approximation matches on
+`MarginalApproximation::kind()` exhaustively and every non-Laplace closure is chosen in
+`mantra-fit`'s `adaptive_closure.rs` (`NonLaplace`). `FirstOrderGaussianContinuous` (issue #305,
+`docs/first-order-recovery.md`) is a separately declared objective (`FitConfig::population_objective`,
+never a `MarginalApproximation`): the first-order Gaussian law at `eta = 0` with the observation
+variance `Var(y | mu)`, its exact score and full same-law Fisher from one assembly
+(`mantra-information`'s `first_order_gaussian.rs`), optimized only by `full-fisher-rao-trust-region`,
+whose result is a `mantra.stage-result` (`mantra-fit`'s `stage.rs`); on an occasion-level plan
+(issue #315) every kappa is linearized at zero with `eta`, `V = J blockdiag(Omega, Pi x K, Rho x M) J^T
++ R` read block by block (`linearization::linearized_covariance_blocks`), Pi's and Rho's log-Cholesky
+coordinates after Omega's, the jets from the occasion-aware pass, and a group level stays refused. Issue #222 (`docs/lower-laplace.md`)
+added `FirstOrderConditionalGaussianContinuous`, the same law linearized at each subject's exact
+conditional mode and differentiated through it (residual variance at the population prediction),
+through the one linearized-law builder (`mantra-information`'s `linearization.rs`, the caller
+declaring point and residual term); a fit of either law is a final estimate of that named law, its
+covariance the inverse of the same law's Fisher information over every block, Pi's and Rho's
+included (`first_order/uncertainty.rs`, #319), the
+conditional law's also with its modes and audit, and never an estimate of a marginal objective. `mantra fit-pipeline` (`mantra-fit`'s
+`pipeline.rs`, `docs/fit-pipeline.md`) runs ordered stages, each starting from exactly what the shared
+estimate transfer (`mantra_model::estimate_transfer`, also behind `project transfer`) writes into the
+package; a project runs each stage as an attempt linked by `initialized_from`. Only a final
+marginal-integral stage meeting its own convergence rule is authoritative. Issue #315 runs stages on
+every latent structure: a marginal stage on a structured plan is its structure's `rtr` fitter
+(`StagePayload::StructuredFit`, the tagged `AnyFitResult`, with the stage's own `latent_structure`
+settings), the first-order law runs on single-level and occasion-level plans, the iterative
+two-stage, conditional and prior-moment stages on single-level plans only, and a stage not defined
+for the plan's structure is refused by name before any stage runs (`PipelineRequest::validate_for`).
+`validation/occasion_first_order` is the evidence.
+`IterativeTwoStageGaussian` (issue #307, `docs/iterative-two-stage.md`; optimizer
+`iterative-two-stage`) is a second recovery stage, an EM iteration over the shared run context:
+each E-step is a complete production `LaplaceContinuous` evaluation read as a Gaussian at each
+subject's mode (`eta_whitened` and `W^-1` from the Laplace term's own factor, kept by the
+never-serialized `RuntimePolicy::retain_conditional_covariance`), and the M-step is the shared one
+in `mantra-fit`'s `expectation_maximization/` that SAEM (#54) and importance EM (#304) are to call
+unchanged: weighted latent points per subject, sufficient statistics through the one reducer,
+Omega in closed form through its factor (`L chol(S_w)`; dense, block-diagonal, held and `same`
+structures, never a projection), mu-referenced population parameters by GLS in the whitened basis
+(`mantra-model`'s `mu_reference.rs`: declared by `bounded_variability` at its desugaring or proved
+structurally; a time-invariant covariate's coefficient read by no other parameter is part of the
+mu, fixed adjustments are offsets, a time-varying or shared one goes to the surrogate, named), and
+the declared `ConditionalGaussianMomentSurrogate` (`Q = sum w [nll_obs + 1/2 tr(C A)]`, exact
+derivatives from the joint fourth-order pass) for everything else, by `rtr_core`. Its stops are
+named (`fixed_point`, `laplace_resolved`, `laplace_increase`, `budget`, `failed_subject_update`,
+...); a failed subject refuses the iteration by default, never leaves `N`. Its result carries a
+latent seed that a following stage uses by default (`StageRequest::latent_seed`,
+`FitConfig::latent_start`): it only starts the destination's searches. Linear-Gaussian EM/ECM and
+complete-data stationarity oracles are in `mantra-reference`'s `em.rs`. `PriorMomentGaussianContinuous` (issue #222, research pilot,
+`docs/lower-laplace.md`) is a third Gaussian law of the records beside the two first-order ones
+(`GaussianLaw::PriorMoment`, `FitConfig::population_objective`): the records' prior moments under a
+fixed closed-form product Gauss-Hermite rule (3 or 5 points per dimension) in the moving basis'
+whitened coordinates, its score and Fisher from the same law assembly
+(`mantra-information`'s `prior_moment_gaussian.rs`), refused by name outside single-level plans of at
+most three effects with an additive residual; it is not promoted, and its preregistered comparison is
+`validation/prior_moment_gaussian/`.
+
+`StochasticApproximationEm` (issue #54, `docs/saem.md`; optimizer `saem`, `--saem-request`) is an
+opt-in **reference** stage, never the production estimator and never called exact: SAEM whose
+E-step is Metropolis-Hastings chains on each subject's conditional distribution (`mantra-engine`'s
+`conditional_sampler.rs`: prior-independence, random-walk and coordinate-walk kernels in the
+whitened basis, scales adapted only while declared, every draw keyed by `(seed, run, iteration,
+subject, chain, kernel)`, a numerically failed proposal counted and named, never a draw) and whose
+M-step is the shared one unchanged: `SufficientStatistics::blend` for the stochastic-approximation
+average and `shifted` to re-centre it after each M-step, and the surrogate over the retained
+iterations' states with their averaging weights (`retained_iterations`; `surrogate::
+conditional_maximization` is the step both EM drivers take, and a draw costs it one second-order
+pass). Its two phase lengths are its budget (`FitConfig::max_iterations` is not read); a completed
+schedule is never convergence, only `stationary` is (the Newton decrement of the averaged
+complete-data score in the averaged information within `stationarity_tolerance`); it evaluates the
+declared evaluator once, at its last iterate, and is never authoritative in a pipeline. The default
+`step_exponent` is 0.7, not the textbook 1: the burn-in's iterates are unbiased but wander with a
+lag-one autocorrelation near 0.9 where EM is slow, and a `1/k` step removes the offset it ends at
+only polynomially (`validation/saem/README.md`, "Schedules"). Which records it takes is decided for
+the M-step over draws, never for the two-stage stage's spread term (issue #355,
+`expectation_maximization::Consumer::DrawMStep`): left-censored records on a built-in normal error
+(scored by their tail, `-ln Phi`) and `poisson` likelihoods, each recovered against an independent
+quadrature of the exact marginal (`validation/saem/README.md` section 7), by SAEM and by
+importance-sampling EM alike (issue #356 lifted the latter's `poisson` refusal: a custom likelihood's
+record derivatives are taken in `prediction / s` for `s` a power of two, and every jet's logarithm in
+its value's binary units, `mantra_model::binary_scale`, so `y / lambda^2` no longer overflows at a
+far-tail draw); every other censored or discrete family is refused naming what is not shown. The
+**Louis information**
+(`InformationKind::CompleteDataLouis`, `mantra-information`'s `louis.rs`; `mantra information
+--kind complete_data_louis --louis-request`) is the exact marginal likelihood's observed
+information by Louis' identity over the same sampler, with no Laplace approximation: an observed
+information, estimated stochastically, with the Monte Carlo error of every entry read across chains
+(a Student's t with `chains - 1` degrees of freedom) and the latent variable declared
+(`LatentCentering`, read from the M-step's mean design by `expectation_maximization::
+latent_centering`: the individual parameter wherever the plan is mu-referenced, since with the
+random effect held about 98% of the identity's first term is cancelled and the estimate has no
+digits). As an uncertainty metric (`MetricOperator::CompleteDataLouisInformation`) it is never
+qualified (`metric_monte_carlo`), and the dOFV test and connection-aware draws refuse it. The
+oracles are `mantra-reference`'s `saem.rs`; `validation/saem/` is the evidence.
+`ImportanceSamplingContinuous` (issue #54; optimizer `importance-sampling`, `--importance-request`,
+`mantra-engine`'s `importance_sampling.rs`, `mantra-fit`'s `importance/`) is the evaluation that
+follows a SAEM stage in a pipeline: a Monte Carlo estimate of the exact marginal likelihood at the
+point given, each subject's integral sampled from a Student's t or normal proposal at its
+conditional mode with the conditional covariance the Laplace term's own factor gives (the Laplace
+evaluation places the proposals and enters nothing else). It moves no parameter
+(`population_updates` must be zero), is never converged or
+authoritative, reports its standard error and its log's expected bias, keeps a zero-weight or
+numerically failed draw in the denominator (a failed draw unqualifies it), and is qualified only
+on its declared effective-sample-size rule. On request (`diagnostics`, issue #304) it adds each
+subject's Pareto `k` (R `posterior`'s `pareto_khat` to `1e-12`, never used to smooth) and a tail
+and a mode probe on their own streams; it reads a population prior as an added term.
+`ImportanceSamplingEm` (issue #304, `docs/importance-em.md`, `docs/extended-inference.md` section 4;
+optimizer `importance-em`, `--importance-em-request`, `mantra-fit`'s `importance_em/`) is Monte Carlo
+EM over the same sampler (`ProposalSampler`, whose stream is keyed by iterate and grows by appending,
+so a larger sample keeps its prefix) and the shared M-step unchanged: proposals by mode and curvature
+(IMPMAP-like), by the previous draws' moments (IMP-like) or a declared hybrid; only draws with a
+positive weight become points; each step accepted by Caffo, Jank and Jones's ascent rule (the change
+in `Q` at the same draws, its ratio-estimator standard error, appended draws until the lower bound is
+positive, the next start sized by their equation 15), `stationary` only on the upper bound below a
+declared tolerance at an iterate with no failed draw; its one objective is the evaluation-only
+estimate at its last iterate on its own streams, the surrogate and its changes reported apart.
+`BayesianJointContinuous` (issue #304, `docs/posterior-sampling.md`, `docs/extended-inference.md`
+section 5; optimizers `nuts` and `metropolis-gibbs`, `--sampling-request`, `mantra-fit`'s
+`posterior_sampling/`) is the joint posterior of the population parameters and every subject's
+random effects under a required population prior (each natural-measure factor with its Jacobian on
+the chart), sampled by NUTS on the non-centred state (`eta = B(c) w`) or Metropolis-within-Gibbs on
+the centred one (exact inverse-Wishart and mu-shear draws where they exist, walks elsewhere): a
+`StagePayload::PosteriorSample`, never converged or authoritative, with chart and natural summaries
+(natural ones from the mapped draws), rank-normalized R-hat, bulk and tail ESS and MCSEs
+(`mantra_engine::chain_diagnostics`), per-chain statistics, a declared qualification rule (a failed
+gradient or proposal after warm-up unqualifies it; one in warm-up or the step-size heuristic is reported,
+not unqualifying; a point of zero density, a zero-variance refusal whose observation lies outside its
+model included (`mantra_engine::zero_variance::is_zero_density`, gate GB), is a rejection counted as
+`zero_density` or a NUTS divergence, never a failure, and #312's refusal elsewhere is unchanged), and its draws as a `mantra.posterior-draws/v1alpha1`
+NDJSON artifact under the digest the result records (moved out of the result by a bundle writer). Its
+`model` is its start unless `output_model` declares a posterior mean or median, named as a summary;
+every reader of a marginal fit refuses it by name. `mantra simulate --posterior-sample` simulates one
+replicate per draw a declared thinning rule selects, of new subjects or of the sampled subjects at
+their retained effects (`posterior_sampling::posterior_predictive`,
+`mantra.posterior-predictive/v1alpha1`, read by `mantra vpc` as a posterior predictive check;
+`validation/posterior_predictive` is the evidence; `validation/posterior_sbc` calibrates both samplers by simulation, and `validation/posterior_stan` compares them with Stan on demand). `DiscreteMixingContinuous` (issue #304, `docs/nonparametric.md`, `docs/extended-inference.md` section 6;
+optimizer `npag`, `--support-request`, `mantra-fit`'s `nonparametric/`, the matrix in `mantra-engine`'s
+`support_likelihood.rs`) is NPAG: a discrete mixing distribution of the random effects on a support in a
+declared box (the package's Omega never read; each record scored by the package's residual error at the prediction, a departure from Pmetrics, NPAG's originator, whose assay error is evaluated at the observation, stated as such in `docs/nonparametric.md`), by Burke's primal-dual interior point on each grid
+(`interior_point.rs`, the `N x N` system, rows scaled, a certificate on the grid and off-grid probes never
+called one) and Yamada et al.'s adaptive grid (`grid.rs`: condense, expand, the `eps` schedule, named stops),
+the shared parameters by rounds of the shared surrogate's EM step at fixed support (mu-referenced fixed
+effects held as the support's reference); `StagePayload::SupportDistribution`, `mantra.support-distribution/
+v1alpha1`, `mantra simulate --support-distribution` (an inverse-CDF point per subject on a keyed stream), a
+declared subject bootstrap; multiplicative EM in `mantra-reference`'s `nonparametric.rs` is the oracle.
+Every stochastic path here is bitwise
+thread-invariant and one smoke holds it (`crates/mantra-fit/tests/stochastic_parallel_invariance.rs`,
+`just stochastic-invariance-smoke`: 1, 2 and 8 threads, with a failed subject, failed proposals,
+failed and appended draws, NUTS divergences and failed gradients, failed Gibbs proposals and resumed
+samplers; and the SAEM and sampler stages through the binary).
+
+The general first-order path (issue #341, `docs/execution-contract.md`,
+`validation/first_order_cost/`) changes in cost, never in bits:
+- A plan body keeps its data reads, residual parameter ids (`residual_parameter_count()` copies
+  nothing) and the one-compartment kernel's individual-parameter tape (`individual_tape.rs`), and a
+  value-only update carries them.
+- The first-order pass builds no per-record Hessian.
+- The posterior sampler's gradient binds each subject's covariates, as every other reader does.
+- Inline `ForwardValue` storage was slower than `Vec` and is parked as patches.
+- `first_order_allocations` holds a sampler gradient's allocation count.
+- Issue #362, still bit for bit: the one-compartment step reads its decay factors from the previous
+  step where the interval recurs (`kernel_steps::one_compartment::GapMemo`, inside the rates, so a
+  change of rates empties it). The first-order pass runs in lanes of `FirstOrderFixed<N, F64x<L>>`
+  (`first_order_lanes.rs`, `with_fixed_first_order_width!` up to 12) for every lane-form kernel.
+  It is reached through `lane_passes::observation_nll_joint_gradients` and `..._at`, scored by the
+  one `FirstOrderFrame`. The NUTS gradient (`PosteriorSampleResult.lanes`) and the quadrature
+  gradient's nodes take it under `--lanes`.
+
+A **population prior** (issue #202, `docs/population-priors.md`) is an analysis request,
+`mantra.population-prior/v1alpha1` (`FitConfig::population_prior`, `mantra fit --population-prior`),
+never part of a model package: declared factors (`scalar` normal/lognormal/student_t/beta/
+inverse_gamma, `multivariate_normal` over a named subset, `inverse_wishart` on one covariance unit,
+an explicit improper `flat`), each on a declared measure (`natural` or `chart`, never defaulted; no
+Jacobian is added because a fitter steps in a chart). Every catalog optimizer then minimizes the
+objective's negative log-likelihood plus the prior's (a MAP estimate, named `map(<objective>)`,
+recorded with both parts in `population_prior` on every result): one `ResolvedPopulationPrior`
+resolved against the plan once and bound by `(block, offset)` to each fitter's chart or theta order
+(`mantra-fit`'s `population_prior/`), added outside every likelihood routine and cache. The
+inverse-Wishart has two named readings, `nwpri` (`Psi = df * omega_p`, NONMEM's arithmetic as its
+7.5.1 guide's inverse-gamma substitution implies; its matrix is never called a mode) and `mode`
+(`Psi = (df + q + 1) M`); no NONMEM comparison was available and no compatibility is claimed. The
+iterative two-stage stage is a MAP-EM (conjugate Omega update, penalized GLS). A prior-informed
+fit's uncertainty report adds `posterior_local` (likelihood metric plus the prior's exact Hessian),
+which qualifies it; draws, dOFV, SIR and the covariate score screen refuse such a fit, and a project
+comparison ranks only fits under one prior (`CheckRule::PopulationPrior`). `mantra prior check`,
+`prior predictive` and `prior from-fit` (a verified bundle or a project attempt, by digest; marginal
+covariance; caller's degrees of freedom; events reuse refused) complete it.
+`validation/population_prior/` is the evidence.
+
+**Segmented IOV with inferred breakpoints** (issue #293, `docs/segmented-iov.md`,
+`validation/segmented_iov`): a random-effect block at `level: inferred_occasion` (`max_breakpoints`, a
+fixed or fitted `count_law`, `location_law: uniform_over_admissible_cut_sets`, `inadmissible_count:
+renormalize|error`, never defaulted) is an occasion effect whose boundaries are unknown. Every
+admissible cut set among a `mantra.segmentation-request/v1alpha1`'s candidate records is marginalized
+exactly as `SegmentedIovMixtureLaplace`: the log-sum-exp of occasion Laplace terms under `ln p_K - ln
+N_K - ln sum_A p`. It is never `LaplaceContinuous`. The pieces:
+
+- **Evaluation.** `mantra-engine`'s `segmentation.rs` enumerates the cut sets and gives the prior;
+  `mantra-information`'s `segmented_mixture_closure.rs` evaluates the objective, its occasion terms
+  through the exact log-determinant closure (`occasion_exact_closure.rs`; `--occasion-logdet exact`
+  opt-in for ordinary occasion fits), and `segmentation_report.rs` reports it (`mantra
+  inspect-segmentation`).
+- **Fitting.** `mantra-fit`'s `segmented_fit.rs` fits by an exact-Hessian trust region (`mantra fit
+  --segmentation-request`). A fitted count law that reaches a face of its simplex refits on that face
+  by its KKT condition (`segmented_count_face.rs`).
+- **Uncertainty and diagnostics.** The uncertainty is the observed Hessian's inverse. A collapsing
+  variance is named by the objective's empirical score information in chart units, since the
+  objective has no expected information.
+- **The comparator.** `SegmentedIovProfileMap` selects each subject's segmentation; its uncertainty is
+  refused.
+- **Simulation** (`mantra simulate --segmentation-request`) draws each subject's segmentation from
+  its prior.
+- **The sequential IMM** (`mantra imm`, `mantra-engine`'s `imm.rs`, Bayard and Jelliffe) filters each
+  subject over an NPAG stage's support named by digest. Each interval is restarted from the mixed
+  amounts as a literal `initial_state` at a `StateStart` and scored by the plan's own observation
+  term. It is exact with one point (the restart reproduces the uninterrupted likelihood), and checked
+  against `validation/scripts/imm_reference.py`.
+- **Stage 3** (continuous cut times, `--ordered-time`, `ordered_time.rs`: each count desugared into a
+  single-level model whose occasion effect switches by a `select` on the time clock at
+  order-statistic cut times) is a research evaluator only. Gate G3 declined it: its Laplace term over
+  the cut times errs by up to 1.28 nats against the exact integral (RQ5).
+
+A **held interior covariance cell** (issue #209, `docs/model-ir.md` "Held parameters",
+`mantra_model::held::HeldTarget::CovarianceCell`) holds one `Cov(a, b)` at its declared number while both
+variances are fit: a slice of the covariance cone, not an index exclusion, so its chart
+(`mantra-manifolds`' `CholeskyPattern::with_held_cells`, `factor_jets.rs`) drops the one coordinate of
+`L_ij` and solves it, `L_ij = (c - sum_{k<j} L_ik L_jk) / L_jj`, a bijection onto the whole slice (always
+positive definite, no branch); the value and its exact first and second derivatives are one primitive read
+by the natural Jacobian/Hessian, the moving basis (a dependent entry of `B`) and the EM M-step (a Newton
+solve of the constrained maximizer, `held_cell.rs`). The matrix carries `c` to the bit; `HeldFixed` is
+tagged on the cell alone. A held **correlation** (issue #325, `HeldTarget::CorrelationCell`) is the same
+chart family where the pair's second effect is its group's first (`L_ij = t sqrt(sum_{l != j} L_il^2)`,
+`t = rho / sqrt(1 - rho^2)`; at a later column no global chart exists, a quadratic with a negative
+discriminant, so the plan is reordered to put the shared effect first, and a correlation beside a covariance cell in its own row is refused by name, the two being held together in different rows), its cell tagged `held_correlation`
+with a standard error. An inverse-Wishart over a unit containing a held cell is the same density read on the
+slice (`inverse_wishart.rs`, the factor jets), a held cell works on a mixture and a FREM plan, the PharmPy
+adapter maps it to `Parameter(fix=True)`, and `same`/relation/group neighbours are refused by name. The occasion
+fitter reads a held request (issue #325, free-coordinate closures: `OmegaPrecomputedDerivatives::for_pi`/`for_rho`,
+the engine tensor's held residuals dropped, a fully held block a zero-dimension point), and its uncertainty report
+tags every held entry as the single-level report does (`OmegaCellClassifier`, `place_omega` and the Pi tier are
+shared with it), as do the group, group-chain and group-with-occasion fitters (the engine's observation tensor
+holds every residual and `restrict_to_free_residuals` drops the held rows), a structured pipeline stage's header
+naming what it held, and a group tier's own `Sigma_group` holds a group, a cell or a correlation as Pi does
+(`HeldParameters::group`, `group_free_coordinate_entries(tier)`, `OmegaPrecomputedDerivatives::for_group`, the
+report's `CovarianceTier` over `group_covariance_tier`); an occasion- or period-level (Pi, Rho) cell or
+correlation is the Omega cell's chart on a dense block (`free_pi_pattern`/`free_rho_pattern`,
+`pi_free_coordinate_entries`, the tiers' report through `CovarianceTier`); a held correlation beside a
+later column is held with the plan compiled in the order that puts the pair's shared effect first
+(`HeldParameters::reorders`; the fitted model lists the effects as the fit ran them). `validation/parameter_holding/` (Comparisons 4 and 5) is
+the evidence.
+
+**Parameter relations** (issue #98, `docs/model-ir.md` "Parameter relations",
+`mantra-model`'s `parameter_relations.rs`) are part of a model package: `same`, `factor` and the
+orderings `lt`/`le`/`gt`/`ge`, each naming dependents, same-length sources and (every kind but `same`)
+an auxiliary, an ordinary stored parameter that is the one coordinate the relation adds (a vector of
+dependents shares it; `positive` for a strict ordering, `nonnegative` on the square chart for `le`/`ge`,
+which reaches equality). Stored values that do not satisfy a relation are refused by name, and every
+coordinate mutator, transfer and design world completes the relations from what it wrote. A theta
+relation is lowered at compile time (every `fixed` read of a dependent rewritten, the dependents out
+of `fixed_parameter_ids`). A sigma relation is not lowered: the dependent keeps its residual slot but
+owns no coordinate, the auxiliary is a residual coordinate after the endpoints' slots, and every
+engine site folds what it computed on the slot onto source and auxiliary (`ResidualFold`), the
+higher-order passes composing duals; residual scales relate by ratio only. An Omega relation
+(`block`, `form: variance|sd`) is a scaled replica: the latent dependent sub-block a `same` replica of
+the source, every read `sqrt(s) eta'`, evaluations listing `latent_effects`, and the auxiliary
+informed on the fixed-effect metric as a covariance coordinate. Reports tag a dependent `derived`
+(or `tied_to`) with its chained Jacobian row. The occasion and group fitters refuse sigma relations (they read held parameters, issue #325). `validation/parameter_relations/` is the evidence.
+
+**Bayesian covariate search** (issue #379, research, `docs/bayesian-covariate-search.md`,
+`validation/covariates_bayesian/`): a grouped regularized horseshoe and a Bayesian group LASSO as one
+shared density (`mantra-fit`'s `population_prior/shrinkage.rs`: `ShrinkagePrior`, scale mixture
+`beta_k = z_k s_g(a) / u_k`, every scale's law a declared `ScaleDistribution`, never defaulted).
+- As population-prior factors (`regularized_horseshoe`, `bayesian_group_lasso`) they are
+  **hierarchical**: only `nuts` and `metropolis-gibbs` read one, and every reader that reports a
+  point refuses it by name (`population_prior::refuse_hierarchical`).
+- The sampled state gains the hyperparameters (`[c; w; a]`); a draw's `population` stays chart
+  coordinates and its `auxiliary` lists them, both skipped when empty so no existing artifact moves.
+  The Gibbs sampler's hyper step draws exactly where the law is conjugate and walks elsewhere.
+- `mantra held-out-density` (`posterior_sampling/held_out.rs`): held-out subjects' log predictive
+  density by importance sampling at each subject's mode, `PosteriorPredictiveHeldOutDensity` over a
+  sample's draws or `PlugInHeldOutDensity` at a fit, one estimator for both.
+- PostRe: `projpred`'s `reference: {kind: shrinkage, prior}` (`ShrinkagePotential`; the older
+  `horseshoe` arm is kept to the bit), `postre export` (a structure's package, prior and held
+  request with a provenance record; structure and starts only, never a recycled posterior as a
+  prior) and `postre decide` (a declared interval rule and contrast probabilities from draws, a
+  selection decision apart from the posterior).
+- `postre export` needs no bank (the fit and the request suffice) and writes the variances'
+  priors `flat`; with few subjects replace them by proper factors, or a large variance stands in
+  for the covariates (Stan agrees on that posterior: `just on-demand covariates-bayesian-stan`).
+  Neither route is promoted.
+
+**The group LASSO as a catalog optimizer** (issue #368, `docs/group-lasso.md`): `mantra fit
+--optimizer group-lasso --group-lasso-request FILE` (`FitConfig::group_lasso`,
+`group_lasso/catalog.rs`) is proximal Newton on `LaplaceContinuous` plus the penalty, single-level
+plans only, converged on the proximal condition. Its result is a `FitResult` with a `group_lasso`
+record (`lasso(<objective>)`, likelihood and penalty apart, each group's norm and KKT residual).
+`FitResult::penalized()` names it and every marginal-fit reader refuses it through
+`group_lasso::refuse_penalized` (uncertainty, SIR, the score screen's null, PostRe's banks,
+information criteria; `CheckRule::GroupLasso` in a project comparison); the default uncertainty
+step records `uncertainty_unavailable`. It refuses a population prior, model events, a mixture and
+a FREM plan. A catalog loop on a model with no real-domain coefficient skips it by
+`OptimizerKind::is_penalized`.
