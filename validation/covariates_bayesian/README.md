@@ -64,6 +64,19 @@ of this study's scripts).
    mode searches cold and finds the other one (issue #392, which is a property of every cold
    evaluation and not of this optimizer).
 
+8. **Against the published study, the 12-subject dense cells do not agree, and the sampler is the
+   likely reason.** At 40 and 300 subjects the horseshoe recovers the effects of size 1 (mean
+   posterior mean 1.00 and 0.99 in the 50% cells, every one selected), and Type 1, Type M and the
+   stepwise methods' exaggeration at 12 subjects are as Pourzanjani and Davis report. At 12
+   subjects their Figure 4 has the horseshoe's posterior means of a size-1 effect near 0.9 at every
+   sparsity. Here they are 0.74 at 10% non-zero and 0.05 and 0.06 at 50% and 70%, with none
+   selected, while COSSAC on the same data estimates 0.85 and selects 83% of them at 50%. These
+   are the fits where the Gibbs chains are worst (finding 5), every chain starts with the
+   coefficients at zero, and no cell of this size on the paper's grid was cross-checked by NUTS
+   or Stan. Findings 1 and 2 at 12 subjects with 50% and 70% non-zero are therefore not
+   established as properties of the prior; a Stan fit and dispersed starts on those datasets are
+   the check, and it has not been run.
+
 **Decision.** Neither route is promoted; both stay research. The priors do what the question asked
 (null effects shrunk, held-out density kept where unpenalized estimators lose it), but the
 horseshoe has no sampler here that both qualifies and is affordable (NUTS took about ten minutes

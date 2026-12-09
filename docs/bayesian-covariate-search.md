@@ -274,6 +274,11 @@ Neither route is promoted (recorded run of 2026-12-09, `validation/covariates_ba
   comparisons, but a bank passes its own check only where effects are few or weak: the
   covariate-free model is the wrong centre for the draws otherwise.
 
+- At 12 subjects with half or more of the effects real, the horseshoe's posterior means of the
+  largest effects are near zero where the published study has them near 0.9 and COSSAC finds them
+  in the same data. The chains there start at zero and mix worst, so this is read as a sampler
+  artifact until a Stan fit of those datasets says otherwise.
+
 What would change the decision: a horseshoe hyperparameter step that mixes (a slice or
 parameter-expanded Gibbs draw in place of the walks), and a bank centred on a model that already
 carries the large effects.

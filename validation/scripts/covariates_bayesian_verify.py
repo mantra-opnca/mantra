@@ -111,6 +111,20 @@ def findings(report):
     check(qualified("direct_rhs_gibbs") == [False] * 47, "the horseshoe's Gibbs fits' qualification")
     check(sum(qualified("direct_bgl_gibbs")) == 17 and len(qualified("direct_bgl_gibbs")) == 47,
           "the group-LASSO prior's Gibbs fits' qualification")
+    truth = {c["cell"]: c["truth"] for c in report["cells"]}
+
+    def largest(cell, arm):
+        """Mean signed estimate, and share selected, of the effects of size one."""
+        rows = [(e["estimate"] * (1 if truth[cell][p]["effect"] > 0 else -1), bool(e.get("selected")))
+                for r in runs if r["cell"] == cell and arm in r["arms"]
+                for p, e in r["arms"][arm]["estimates"].items() if abs(abs(truth[cell][p]["effect"]) - 1.0) < 1e-9]
+        return round(sum(v for v, _ in rows) / len(rows), 2), round(sum(s for _, s in rows) / len(rows), 2)
+
+    stated = {("n12_s10", "direct_rhs_gibbs"): (0.74, 0.33), ("n12_s50", "direct_rhs_gibbs"): (0.05, 0.0),
+              ("n12_s70", "direct_rhs_gibbs"): (0.06, 0.0), ("n12_s50", "cossac"): (0.85, 0.83),
+              ("n40_s50", "direct_rhs_gibbs"): (1.0, 1.0), ("n300_s50", "direct_rhs_gibbs"): (0.99, 1.0)}
+    for (cell, arm), expected in stated.items():
+        check(largest(cell, arm) == expected, f"{cell} {arm}: the size-one effects {largest(cell, arm)}, the page states {expected}")
     banks = [r["bank"] for r in runs]
     check(sum(bool(b["built"]) for b in banks) == 41 and sum(bool(b["built"] and b["passed"]) for b in banks) == 13,
           "banks built and passing their check")
