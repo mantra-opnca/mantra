@@ -1,0 +1,129 @@
+# Adding an example to the library
+
+An example is a directory under `examples/models/<slug>/` plus one line in
+`examples/models/catalog.toml`. The harness finds it from there. You never edit the runner or a
+second list of commands: the commands live in the example's own `example.toml`.
+
+## The checklist
+
+Every new runnable example must answer these, mostly in its README:
+
+- What scientific question and model family does it illustrate?
+- Which source does it reproduce, adapt or draw inspiration from (`provenance`)?
+- Are the data synthetic or redistributable, and under what terms (`[data]`)?
+- What are the units, parameter domains, covariates, random effects, endpoints, likelihoods,
+  censoring and missingness rules, and the order of simultaneous events?
+- Which commands should a user run, and which stable outputs show that they worked
+  (`[[workflows]]`, `expected/`)?
+- Which information quantity, objective or approximation does it report? Name it
+  (`LaplaceContinuous`; `full_observed_laplace_hessian`, ...). Never call an undeclared quantity
+  "the FIM".
+- Which unsupported features were considered, and was any lossy translation explicitly opted into?
+  An example must not approximate unsupported semantics silently to look runnable. If the model
+  cannot be expressed without loss, the entry is `blocked`, names the capability issue, and keeps the
+  intended estimand.
+- Does `python3 examples/tools/examples.py check <slug>` discover and run it?
+- Is scientific validation linked (`validation_evidence`) rather than implied by the regression check?
+
+## Step by step
+
+1. **Choose a slug and a section.** A slug is lower-case words joined by `-`. Add it to its
+   section's `examples` list in `catalog.toml`, in reading order.
+2. **Write the model.** Prefer authoring it with `mantra model` commands
+   ([`docs/model-authoring.md`](../docs/model-authoring.md)) in a `build.sh`, so a reader sees how the
+   package is built. The check replays `build.sh` and requires a package with the committed model's
+   semantic hash. The script reads `$MANTRA` (the binary) and `$MODEL` (the path to write):
+
+   ```sh
+   MANTRA=target/release/mantra MODEL=examples/models/<slug>/model.json sh examples/models/<slug>/build.sh
+   ```
+
+   A promoted fixture or a hand-written package needs no `build.sh`. Either way the model goes
+   through the compiled `ExecutableModelPlan` like any other: no example-only scientific code path.
+   Declare `[authoring] script = "build.sh"` when there is one.
+3. **Write the design.** Write `events.json` as a design with [`tools/design.py`](tools/design.py):
+   doses, sampling times, endpoints and covariates, with placeholder observation values. Keep
+   populations small: up to about 30 subjects and a few hundred records, so the file stays under
+   about 100 KB and a fit takes seconds.
+4. **Declare the data.** With `generator = "simulate"`, `python3 examples/tools/examples.py
+   generate-data <slug>` simulates the design from the example's own model with the declared `seed`.
+   It writes each observation to six significant digits, and every value below `[data.lloq]` (per
+   endpoint, or `"*"` for all) as a left-censored record. Use `generator = "script"` with `script =
+   "generate.py"` only when `mantra simulate` cannot generate the data: an event time driven by a
+   trajectory, for example. The script takes `--output PATH`, must be deterministic, and must not
+   import MANTRA's production code. `generator = "none"` keeps a hand-written or promoted data set as
+   it is.
+5. **Declare the workflows.** Each `[[workflows]]` entry has:
+   - `name`: also the name of its expected file;
+   - `tier`: `quick` (runs in `just examples-check`) or `full`;
+   - `description`;
+   - `args`: the `mantra` arguments. Placeholders are `{model}`, `{events}`, `{dir}` (the example
+     directory), `{out}` (this workflow's output file), `{tmp}`, and `{<earlier-workflow>.out}` to
+     chain outputs, for example `simulate --fit {fit.out}`;
+   - `rtol` and `atol`.
+
+   Optional keys:
+   - `start = { PARAM = value }`: copies the model and sets those population parameters with `mantra
+     model set-parameter` before the command runs, so a fit starts away from the values that
+     generated the data;
+   - `summary = ["path", ...]`: for a command without a built-in summary. Built-in summaries exist
+     for `model check`, `simulate`, `evaluate-population`, `fit`, `information` and `inspect-model`.
+     A path is dotted, with `[i]`, `[*]` or `[key=value]` selectors;
+   - `expect_exit` and `expect_stderr`: for a command the example shows being refused by name.
+
+   Keep each example's quick tier to a few seconds. Fits that take longer go in `full`.
+6. **Record the expectations.** Run `python3 examples/tools/examples.py refresh <slug>`, then read
+   `expected/*.json`: a fit that did not converge, or an estimate far from the generating value,
+   needs a reason in the README, not a silent snapshot. Then `python3 examples/tools/examples.py
+   check --tier full <slug>`.
+7. **Write the README** (template below), then run `python3 examples/tools/examples.py render` to
+   update the catalog table in `examples/README.md`.
+
+### Tolerances
+
+The same binary on the same machine reproduces every number exactly. The tolerances allow for other
+platforms and for deliberate numerical changes:
+- `model check`: `rtol = atol = 0` (the semantic hash is exact).
+- `simulate` and `evaluate-population`: about `1e-7` relative for closed-form models, looser for an
+  ODE.
+- `fit`: about `1e-4` relative.
+
+Do not loosen a tolerance to make a failure go away. Find out what moved.
+
+### References
+
+Cite every source with a DOI, PMID or URL that you have checked resolves to that work. Keep the DOI
+without `https://doi.org/`. If you cannot confirm an identifier, give the citation without one rather
+than guess. Do not call an adapted example a reproduction.
+
+## README template
+
+```markdown
+# <Title>
+
+<One paragraph: the scientific question and the model family.>
+
+**Provenance:** adapted from <source>. <What was changed and why.>
+**Status:** runnable. This example is a regression check, not validation; see <validation link>.
+
+## Model
+<Equations (plain text or LaTeX-free math), states and their units, parameter table with units,
+domains and values, random effects and their covariance, individual-parameter expressions.>
+
+## Data
+<Design: subjects, arms, doses and routes, sampling times, endpoints, covariates, censoring,
+simultaneous-event order. How it was generated (seed).>
+
+## Likelihood and objective
+<Each endpoint's likelihood; the population objective (LaplaceContinuous unless stated); the
+information quantity any workflow reports, named; optimizer and its expected-information support.>
+
+## Running it
+<The workflows' commands, copied from example.toml with real paths, and what each shows.>
+
+## Limitations
+<What the example does not show; unsupported features considered; differences from the source.>
+
+## References
+<Full citations with DOI links.>
+```

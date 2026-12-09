@@ -103,6 +103,24 @@ render:
 evidence-age *args:
     @python3 validation/scripts/evidence_age.py . {{args}}
 
+# Issue #236: the model example library under `examples/` (`examples/README.md`). `examples-check` is
+# the quick, offline tier: catalog and metadata, schemas, compilation, each example's regenerated data
+# and its quick workflows compared with `expected/`. `examples-full` runs every workflow, the slower
+# fits included; `examples-refresh` rewrites `expected/` (review the diff). A regression check of the
+# examples, not validation evidence.
+examples-check *args:
+    cargo build -q --release -p mantra-cli
+    python3 examples/tools/test_examples.py
+    python3 examples/tools/examples.py check {{args}}
+
+examples-full *args:
+    cargo build -q --release -p mantra-cli
+    python3 examples/tools/examples.py check --tier full {{args}}
+
+examples-refresh *args:
+    cargo build -q --release -p mantra-cli
+    python3 examples/tools/examples.py refresh {{args}}
+
 # On demand (issue #234): the recovery, uncertainty and Laplace-exactness tests that take over ~10 s each
 # in a debug build and are `#[ignore = "heavy: run with just check-heavy"]` so `check` stays a fast gate.
 # Run it before closing anything that touches mantra-fit's population-mixture, group/period chain,

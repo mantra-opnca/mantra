@@ -92,13 +92,14 @@ requests, and runtime policy remain detachable and independently versioned.
 ```text
 crates/                  Rust scientific kernels, API, CLI, reference path
 fixtures/                Small canonical model and event inputs
+examples/                Curated model example library, regression-checked by `just examples-check`
 validation/              Analytical, event, objective, geometry, and interop evidence
 adapters/pharmpy/        Bounded certificate-producing PharmPy adapter
 bindings/r/              Private mantra-r submodule / native R frontend
 publication/             Private mantra-pub submodule / manuscript scaffold
 ```
 
-See the [architecture note](docs/architecture.md), [validation index](validation/README.md),
+See the [model example library](examples/README.md), the [architecture note](docs/architecture.md), [validation index](validation/README.md),
 and full [scientific development specification](docs/fim_riemannian_nlme_engine_scientific_development_spec.md).
 
 > MANTRA is research software. It is not validated for clinical, regulatory, or

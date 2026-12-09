@@ -1,0 +1,61 @@
+schema = "mantra.example/v1"
+slug = "tmdd-full"
+title = "Full target-mediated drug disposition"
+section = "nonlinear-pk"
+summary = "Mager-Jusko full TMDD with a peripheral compartment: free drug, free target and complex as ODE states, dose ranging and repeated dosing in a stiff binding regime"
+tags = ["pk", "tmdd", "biologic", "generic-ode", "stiff", "multi-endpoint"]
+maturity = "runnable"
+provenance = "adapted"
+capabilities = ["generic_ode", "initial_state", "output_ports", "multiple_endpoints", "proportional_normal", "laplace_continuous"]
+validation_evidence = ["validation/global_start/fixtures/README.md", "validation/ode/README.md"]
+model = "model.json"
+events = "events.json"
+extra_files = ["requests/held-binding-constants.json"]
+
+[authoring]
+script = "build.sh"
+
+[[references]]
+citation = "Mager DE, Jusko WJ. General pharmacokinetic model for drugs exhibiting target-mediated drug disposition. J Pharmacokinet Pharmacodyn. 2001;28(6):507-532."
+doi = "10.1023/A:1014414520282"
+role = "model structure"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2361002
+description = "24 subjects in four IV arms (30, 300 and 3000 nmol single doses; 300 nmol every 14 days x3), free drug and total target at 13 times to 56 days, simulated from the model's own values."
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "One replicate with random effects and residual noise drawn."
+args = ["simulate", "{model}", "{events}", "--seed", "12", "--output", "{out}"]
+rtol = 1e-7
+atol = 1e-10
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-7
+atol = 1e-9
+
+[[workflows]]
+name = "fit"
+tier = "full"
+description = "Fit V, KEL, KSYN, their variances and the residual SDs from perturbed starting values (rtr), the binding and distribution constants held by an analysis request."
+args = ["fit", "{model}", "{events}", "--held-request", "{dir}/requests/held-binding-constants.json", "--no-uncertainty", "--threads", "1", "--output", "{out}"]
+start = { V = 4.0, KEL = 0.07, KSYN = 1.0 }
+rtol = 1e-4
+atol = 1e-7

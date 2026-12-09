@@ -1505,6 +1505,12 @@ bindings/r/          git submodule (private repo mantra-r) — native extendr R 
 publication/         git submodule (private repo mantra-pub) — manuscript scaffold
 schemas/             generated Draft 2020-12 JSON schemas + README
 fixtures/            small canonical model/event inputs (legacy and current schema versions)
+examples/            the curated model example library (#236, `examples/README.md`): one directory per
+                       example under `models/` (package, synthetic events, `example.toml` metadata and
+                       declared workflows, `expected/` summaries), indexed by `models/catalog.toml`; the
+                       harness `tools/examples.py` (stdlib + jsonschema, runs the release binary, never
+                       imports validation code) behind `just examples-check|examples-full|examples-refresh`.
+                       A regression check of the examples, never validation evidence
 validation/          checked-in machine-readable validation evidence, layered by
                       scientific invariant (see Testing philosophy below)
 ```
@@ -1531,6 +1537,7 @@ just on-demand RECIPE # run an on-demand study on a clean committed tree and sta
                       # (`validation/scripts/run_on_demand.py`; `--stale N` reruns the studies N commits behind)
 just render           # re-render every README table from its reports (`just check-renders` checks them)
 just coverage         # per-crate line/region/function coverage and its ratchet (issue #174; slow, not in check)
+just examples-check   # the model example library's quick, offline regression tier (#236; not in check)
 ```
 
 Try the CLI directly:

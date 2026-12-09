@@ -1,0 +1,65 @@
+schema = "mantra.example/v1"
+slug = "one-compartment-oral"
+title = "One-compartment oral absorption"
+section = "basic-pk"
+summary = "First-order absorption, lognormal IIV with a CL-V covariance, combined error, a BLQ record scored by M3"
+tags = ["pk", "oral", "closed-form", "blq", "starter"]
+maturity = "runnable"
+provenance = "inspired"
+capabilities = ["one_compartment_linear", "extravascular_first_order", "combined_normal", "left_censoring", "laplace_continuous"]
+validation_evidence = ["validation/analytical/README.md", "validation/basic/README.md"]
+model = "model.json"
+events = "events.json"
+
+[[references]]
+citation = "Mould DR, Upton RN. Basic concepts in population modeling, simulation, and model-based drug development - Part 2: introduction to pharmacokinetic modeling methods. CPT Pharmacometrics Syst Pharmacol. 2013;2:e38."
+doi = "10.1038/psp.2013.14"
+role = "model structure and terminology"
+
+[[references]]
+citation = "Beal SL. Ways to fit a PK model with some data below the quantification limit. J Pharmacokinet Pharmacodyn. 2001;28:481-504."
+doi = "10.1023/A:1012299115260"
+role = "M3 likelihood of a below-LLOQ record"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2361001
+description = "24 subjects, 100 mg oral at time 0, seven samples to 24 h, simulated from the model's own values; values below 0.1 mg/L written as censored records."
+
+[data.lloq]
+"*" = 0.1
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "Two replicates with random effects and residual noise drawn."
+args = ["simulate", "{model}", "{events}", "--seed", "11", "--replicates", "2", "--output", "{out}"]
+rtol = 1e-9
+atol = 1e-12
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-8
+atol = 1e-10
+
+[[workflows]]
+name = "fit"
+tier = "quick"
+description = "Fit from perturbed starting values with the default optimizer (rtr), with the default uncertainty step."
+args = ["fit", "{model}", "{events}", "--threads", "1", "--output", "{out}"]
+start = { CL = 3.0, V = 25.0, Ka = 0.8 }
+rtol = 1e-5
+atol = 1e-8

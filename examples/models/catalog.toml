@@ -1,0 +1,103 @@
+# The example library's index (issue #236). Every directory under examples/models/ is listed exactly once;
+# `python3 examples/tools/examples.py check` refuses a directory that is not, and a slug with no directory.
+schema = "mantra.example-catalog/v1"
+
+[[section]]
+id = "basic-pk"
+title = "Basic pharmacokinetics"
+description = "A progression for a new user: closed-form and ODE disposition, routes, repeated dosing, nonlinear elimination and absorption delays."
+examples = [
+  "one-compartment-iv-bolus",
+  "one-compartment-iv-infusion",
+  "one-compartment-oral",
+  "oral-lag-repeated-dosing",
+  "two-compartment-iv",
+  "two-compartment-oral",
+  "three-compartment-iv-infusion",
+  "michaelis-menten-elimination",
+  "transit-absorption",
+  "zero-first-order-absorption",
+  "parent-metabolite",
+  "enterohepatic-recirculation",
+]
+
+[[section]]
+id = "nonlinear-pk"
+title = "Nonlinear and time-dependent pharmacokinetics"
+description = "Target-mediated disposition, auto-inhibition and autoinduction: mechanisms whose clearance depends on the state."
+examples = ["tmdd-full", "voriconazole-autoinhibition", "carbamazepine-autoinduction"]
+
+[[section]]
+id = "pharmacodynamics"
+title = "Pharmacodynamics"
+description = "Exposure driving a response: direct and delayed effects, turnover, tolerance and haematological toxicity."
+examples = [
+  "sigmoid-emax-effect-compartment",
+  "indirect-response-type-1",
+  "indirect-response-type-2",
+  "indirect-response-type-3",
+  "indirect-response-type-4",
+  "tolerance-moderator",
+  "friberg-myelosuppression",
+]
+
+[[section]]
+id = "disease"
+title = "Disease and systems models"
+description = "Tumour growth, viral dynamics, glucose regulation and disease progression."
+examples = [
+  "simeoni-tumor-growth",
+  "claret-tumor-size",
+  "viral-kinetics-target-cell-limited",
+  "glucose-insulin-minimal-model",
+  "alzheimer-disease-progression",
+]
+
+[[section]]
+id = "discrete-latent"
+title = "Item response and hidden Markov models"
+description = "Several discrete observations of one latent process: a latent disability trajectory scored item by item, and a hidden disease state emitting a continuous measurement."
+examples = [
+  "irt-adas-cog-reduced",
+  "irt-mixed-item-3pl",
+  "hmm-fev1",
+  "hmm-fev1-arm-split",
+  "hmm-fev1-pro-bivariate",
+]
+
+[[section]]
+id = "likelihoods"
+title = "Likelihood families"
+description = "Binary, ordered categorical, count and zero-inflated observations, and a transformed residual."
+examples = [
+  "binary-logistic-exposure-response",
+  "ordinal-proportional-odds",
+  "seizure-counts",
+  "zero-inflated-counts",
+  "transform-both-sides-box-cox",
+]
+
+[[section]]
+id = "survival"
+title = "Time to event"
+description = "Parametric survival with exposure, and a joint model whose hazard follows the concentration over time."
+examples = ["weibull-tte-exposure", "joint-pk-tte-alectinib"]
+
+[[section]]
+id = "variability-covariates"
+title = "Variability structures and covariates"
+description = "Inter-occasion and between-site variability, subpopulations, full random-effect covariate modelling, size and maturation, and time-varying covariates."
+examples = [
+  "iov-occasions",
+  "population-mixture",
+  "site-level-effects",
+  "frem-covariates",
+  "allometry-maturation",
+  "time-varying-renal-function",
+]
+
+[[section]]
+id = "advanced"
+title = "Advanced model features"
+description = "Doses the model decides, models composed from parts, and a learned covariate effect."
+examples = ["model-events-rescue-dosing", "pkpd-composition", "neural-covariate-effect"]
