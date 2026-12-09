@@ -1312,6 +1312,17 @@ covariates-bayesian:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_covariates_bayesian.py . --mode full
     python3 validation/scripts/covariates_bayesian_verify.py . --mode full
 
+# Issue #379, on demand: the horseshoe's posterior on three of the study's 12-subject datasets and on the
+# same with effect sizes balanced over parameters, by Stan and by MANTRA's samplers from two starts each,
+# under the exported prior and under a proper prior on the variances. Needs cmdstanpy and CmdStan in
+# MANTRA_STAN_ENV (default ~/.mantra-envs/stan). About 50 minutes, 26 of them the two NUTS fits; a rerun
+# keeps the samples under target/covariates_bayesian/stan_check.
+covariates-bayesian-stan:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/covariates_bayesian_stan.py . --replicates 3 --balanced
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_covariates_bayesian.py . --mode full
+    python3 validation/scripts/covariates_bayesian_verify.py . --mode full
+
 # Issue #304, on demand: the preregistered calibration (validation/posterior_sbc/README.md), 1000
 # replicates per arm (NUTS, Metropolis-within-Gibbs, the control), on every core but two.
 posterior-sbc:

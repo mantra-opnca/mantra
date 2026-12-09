@@ -275,9 +275,20 @@ Neither route is promoted (recorded run of 2026-12-09, `validation/covariates_ba
   covariate-free model is the wrong centre for the draws otherwise.
 
 - At 12 subjects with half or more of the effects real, the horseshoe's posterior means of the
-  largest effects are near zero where the published study has them near 0.9 and COSSAC finds them
-  in the same data. The chains there start at zero and mix worst, so this is read as a sampler
-  artifact until a Stan fit of those datasets says otherwise.
+  largest effects are near zero where the published study has them near 0.9. Stan gives the same
+  posterior from the same model and prior, as do both samplers from two starts
+  (`just on-demand covariates-bayesian-stan`, section 8 of the page), so it is the study's setup
+  and not the implementation: `postre export` writes the between-subject variances flat, and the
+  study's generator puts every effect of size 1 on clearance. With a proper prior on each variance
+  and sizes balanced over parameters, Stan and MANTRA both put those effects at 0.6 to 0.9 and
+  select three of five. The recorded grid was not rerun that way.
+
+To run the analysis the paper describes: export the full structure (`postre export`, section 5),
+replace each `flat` factor on a variance in the exported prior by a proper one (an
+`inverse_wishart` on the single effect is an inverse-gamma on its variance,
+`docs/population-priors.md` section 8), and sample with `metropolis-gibbs` or `nuts`. A flat prior
+on a variance is improper for a hierarchical model with few subjects, and here it is what lets a
+large variance stand in for every covariate.
 
 What would change the decision: a horseshoe hyperparameter step that mixes (a slice or
 parameter-expanded Gibbs draw in place of the walks), and a bank centred on a model that already

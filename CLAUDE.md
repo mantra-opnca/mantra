@@ -305,6 +305,10 @@ shared density (`mantra-fit`'s `population_prior/shrinkage.rs`: `ShrinkagePrior`
   request with a provenance record; structure and starts only, never a recycled posterior as a
   prior) and `postre decide` (a declared interval rule and contrast probabilities from draws, a
   selection decision apart from the posterior).
+- `postre export` needs no bank (the fit and the request suffice) and writes the variances'
+  priors `flat`; with few subjects replace them by proper factors, or a large variance stands in
+  for the covariates (Stan agrees on that posterior: `just on-demand covariates-bayesian-stan`).
+  Neither route is promoted.
 
 **The group LASSO as a catalog optimizer** (issue #368, `docs/group-lasso.md`): `mantra fit
 --optimizer group-lasso --group-lasso-request FILE` (`FitConfig::group_lasso`,

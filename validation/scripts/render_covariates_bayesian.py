@@ -207,11 +207,97 @@ def sbc_table(layer, mode):
                   "failed transitions or proposals", "quantities outside the band"], rows) + "\n\n" + figures
 
 
+STAN_PRIORS = [("as exported: variances flat", "stan", ["gibbs_base", "gibbs_truth"], ["nuts_base", "nuts_truth"]),
+               ("inverse-gamma on each variance", "stan_variance", ["gibbs_base_variance", "gibbs_truth_variance"], [])]
+
+
+def stan_rows(stan):
+    """One row per dataset and prior of `reports/stan.json`: what each sampler says of the effects
+    of size one, and the largest difference between Stan and MANTRA over every coefficient."""
+    out = []
+    for dataset in stan["datasets"]:
+        arms, truth = dataset["arms"], dataset["truth"]
+        large = [pair for pair, effect in truth.items() if abs(abs(effect) - 1.0) < 1e-9]
+
+        def mean_large(arm):
+            return float(np.mean([arms[arm]["quantities"][p]["mean"] * np.sign(truth[p]) for p in large]))
+
+        def selected(arm):
+            return sum(arms[arm]["quantities"][p]["selected"] for p in large)
+
+        for prior, reference, gibbs, nuts in STAN_PRIORS:
+            ours = [a for a in gibbs + nuts if a in arms]
+            difference = max(abs(arms[reference]["quantities"][p]["mean"] - arms[a]["quantities"][p]["mean"])
+                             / arms[reference]["quantities"][p]["sd"] for a in ours for p in truth)
+            out.append({
+                "design": "sizes balanced over parameters" if dataset["cell"].endswith("_balanced") else "as the study generates",
+                "replicate": dataset["replicate"], "prior": prior, "large": len(large),
+                "stan": mean_large(reference), "gibbs": [mean_large(a) for a in gibbs],
+                "nuts": [mean_large(a) for a in nuts if a in arms],
+                "stan_selected": selected(reference), "gibbs_selected": selected(gibbs[0]),
+                "difference": float(difference),
+                "omega_cl": [arms[reference]["quantities"]["omega_CL"]["mean"], arms[gibbs[0]]["quantities"]["omega_CL"]["mean"]],
+                "stan_divergences": arms[reference]["divergences"],
+                "stan_r_hat": max(q["r_hat"] for q in arms[reference]["quantities"].values()),
+                "pairs": [(arms[reference]["quantities"][p]["mean"], arms[gibbs[0]]["quantities"][p]["mean"],
+                           arms[gibbs[1]]["quantities"][p]["mean"]) for p in truth]})
+    return out
+
+
+def stan_table(layer):
+    stan = read_json(layer / "reports" / "stan.json")
+    rows = [[r["design"], r["replicate"], r["prior"], number(r["stan"], 2),
+             " / ".join(number(v, 2) for v in r["gibbs"]),
+             " / ".join(number(v, 2) for v in r["nuts"]) or "not run",
+             f"{r['stan_selected']} / {r['gibbs_selected']} of {r['large']}",
+             f"{number(r['omega_cl'][0], 2)} / {number(r['omega_cl'][1], 2)}", number(r["difference"], 2),
+             f"{r['stan_divergences']}, {number(r['stan_r_hat'], 3)}"] for r in stan_rows(stan)]
+    versions = stan["versions"]
+    return (f"CmdStan {versions['cmdstan']} through cmdstanpy {versions['cmdstanpy']}.\n\n"
+            + table(["design", "dataset", "prior on the variances", "Stan: mean of the size-1 effects",
+                     "Gibbs, from the base fit / from the truth", "NUTS, from the base fit / from the truth",
+                     "selected, Stan / Gibbs", "clearance variance, Stan / Gibbs",
+                     "largest difference over the 40 coefficients, in Stan's posterior SDs",
+                     "Stan divergences, largest R-hat"], rows)
+            + "\n\n![Stan against MANTRA](assets/stan.png)")
+
+
+def stan_figure(layer, path):
+    """Every coefficient's posterior mean, MANTRA's Gibbs sampler against Stan, a panel per design and prior."""
+    import matplotlib.pyplot as plt
+    import dashboard_style as style
+    style.use()
+    rows = stan_rows(read_json(layer / "reports" / "stan.json"))
+    panels = sorted({(r["design"], r["prior"]) for r in rows}, key=lambda k: (k[0] != "as the study generates", k[1] != STAN_PRIORS[0][0]))
+    figure, axes = plt.subplots(1, len(panels), figsize=(4.0 * len(panels), 4.2), squeeze=False, sharex=True, sharey=True)
+    for axis, panel in zip(axes[0], panels):
+        axis.plot([-1.3, 1.3], [-1.3, 1.3], color=style.TEXT_MUTED, linewidth=0.8)
+        for r in rows:
+            if (r["design"], r["prior"]) != panel:
+                continue
+            pairs = np.array(r["pairs"])
+            axis.plot(pairs[:, 0], pairs[:, 1], marker="o", linestyle="", markersize=4, color=style.SERIES[0],
+                      alpha=0.7, label="Gibbs from the base fit" if r["replicate"] == 0 else None)
+            axis.plot(pairs[:, 0], pairs[:, 2], marker="x", linestyle="", markersize=4, color=style.SERIES[1],
+                      alpha=0.7, label="Gibbs from the truth" if r["replicate"] == 0 else None)
+        axis.set_title(f"{panel[0]}\n{panel[1]}", fontsize=9)
+        axis.set_xlabel("Stan: posterior mean of a coefficient")
+    axes[0][0].set_ylabel("MANTRA: posterior mean of the same coefficient")
+    axes[0][0].legend(loc="upper left", fontsize=8)
+    figure.tight_layout()
+    figure.savefig(path, dpi=150)
+    plt.close(figure)
+
+
 def blocks(report, layer, mode):
-    return {"design": design_text(report, mode), "metrics": metric_tables(report),
-            "coverage": coverage_table(report), "paired": paired_table(report),
-            "bank": bank_table(report), "samplers": sampler_table(report), "lasso": lasso_table(report),
-            "sbc": sbc_table(layer, mode)}
+    out = {"design": design_text(report, mode), "metrics": metric_tables(report),
+           "coverage": coverage_table(report), "paired": paired_table(report),
+           "bank": bank_table(report), "samplers": sampler_table(report), "lasso": lasso_table(report),
+           "sbc": sbc_table(layer, mode)}
+    if mode == "full":
+        # The comparison with Stan is on demand only: it has no smoke tier.
+        out["stan"] = stan_table(layer)
+    return out
 
 
 def gaussian_kde(draws, grid):
@@ -397,6 +483,8 @@ def main():
     (layer / "assets").mkdir(exist_ok=True)
     posteriors_figure(report, evidence_tier.asset_path(layer / "assets", "posteriors", "png", args.mode))
     metrics_figure(report, evidence_tier.asset_path(layer / "assets", "metrics", "png", args.mode))
+    if args.mode == "full":
+        stan_figure(layer, layer / "assets" / "stan.png")
     path = evidence_tier.splice_readme_blocks(layer, args.mode, rendered, TITLE, RECIPE)
     print(f"wrote {path.relative_to(root)}")
 

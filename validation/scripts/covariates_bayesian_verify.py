@@ -156,6 +156,35 @@ def sbc(report, mode):
                 check(not outside, f"sbc {name}: outside the band: {outside}")
 
 
+def stan(report):
+    """What the page states of the comparison with Stan (`reports/stan.json`)."""
+    import render_covariates_bayesian as render
+    rows = render.stan_rows(report)
+    check(len(rows) == 12, f"{len(rows)} Stan comparisons, the page states 12")
+    for r in rows:
+        where = f"{r['design']}, dataset {r['replicate']}, {r['prior']}"
+        check(r["stan_r_hat"] < 1.03 and r["stan_divergences"] <= 5, f"{where}: Stan did not sample cleanly")
+        # The two starts give one posterior.
+        check(abs(r["gibbs"][0] - r["gibbs"][1]) <= 0.02, f"{where}: the two Gibbs starts differ, {r['gibbs']}")
+    close = [r for r in rows if r["difference"] <= 0.25]
+    check(len(close) == 11 and max(r["difference"] for r in rows) < 0.45,
+          f"{len(close)} of 12 comparisons within 0.25 SD, largest {max(r['difference'] for r in rows):.2f}")
+    exported = [r for r in rows if r["design"] == "as the study generates" and r["prior"] == render.STAN_PRIORS[0][0]]
+    # As recorded: Stan too puts the size-one effects near zero, and agrees with Gibbs and NUTS.
+    check(all(r["stan"] <= 0.11 and abs(r["stan"] - g) <= 0.02 for r in exported for g in r["gibbs"] + r["nuts"]),
+          "Stan and MANTRA do not agree on the recorded design under the exported prior")
+    check(all(r["omega_cl"][0] > 4.0 for r in exported), "the clearance variance is not large under the flat prior")
+    proper = [r for r in rows if r["design"] == "as the study generates" and r["prior"] != render.STAN_PRIORS[0][0]]
+    check(all(0.3 <= r["stan"] <= 0.4 and 0.35 <= r["gibbs"][0] <= 0.6 for r in proper),
+          "the variance prior does not bring the effects partway back")
+    both = [r for r in rows if r["design"] != "as the study generates" and r["prior"] != render.STAN_PRIORS[0][0]]
+    check(all(0.6 <= r["stan"] <= 0.9 and abs(r["stan"] - r["gibbs"][0]) <= 0.02 and r["stan_selected"] == 3
+              and r["gibbs_selected"] == 3 for r in both),
+          "the balanced design under the variance prior does not recover the effects as stated")
+    flat_balanced = [r for r in rows if r["design"] != "as the study generates" and r["prior"] == render.STAN_PRIORS[0][0]]
+    check(all(0.4 <= r["stan"] <= 0.65 for r in flat_balanced), "the balanced design under the flat prior moved")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -167,6 +196,7 @@ def main():
     prior_grid(read_json(layer / "reports" / "prior_grid.json"))
     sbc(read_json(evidence_tier.report_path(layer / "reports", "sbc", args.mode)), args.mode)
     if args.mode == "full":
+        stan(read_json(layer / "reports" / "stan.json"))
         protocol = layer / "protocol.json"
         digest = hashlib.sha256(protocol.read_bytes()).hexdigest()
         check(report.get("protocol_sha256") == digest, "the study did not run under the committed protocol")

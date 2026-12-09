@@ -1157,7 +1157,8 @@
   "write": true,
   "needs": [
    "validation/covariates_bayesian/reports/study.json",
-   "validation/covariates_bayesian/reports/sbc.json"
+   "validation/covariates_bayesian/reports/sbc.json",
+   "validation/covariates_bayesian/reports/stan.json"
   ]
  },
  {

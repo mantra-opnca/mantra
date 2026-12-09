@@ -64,18 +64,29 @@ of this study's scripts).
    mode searches cold and finds the other one (issue #392, which is a property of every cold
    evaluation and not of this optimizer).
 
-8. **Against the published study, the 12-subject dense cells do not agree, and the sampler is the
-   likely reason.** At 40 and 300 subjects the horseshoe recovers the effects of size 1 (mean
-   posterior mean 1.00 and 0.99 in the 50% cells, every one selected), and Type 1, Type M and the
-   stepwise methods' exaggeration at 12 subjects are as Pourzanjani and Davis report. At 12
-   subjects their Figure 4 has the horseshoe's posterior means of a size-1 effect near 0.9 at every
-   sparsity. Here they are 0.74 at 10% non-zero and 0.05 and 0.06 at 50% and 70%, with none
-   selected, while COSSAC on the same data estimates 0.85 and selects 83% of them at 50%. These
-   are the fits where the Gibbs chains are worst (finding 5), every chain starts with the
-   coefficients at zero, and no cell of this size on the paper's grid was cross-checked by NUTS
-   or Stan. Findings 1 and 2 at 12 subjects with 50% and 70% non-zero are therefore not
-   established as properties of the prior; a Stan fit and dispersed starts on those datasets are
-   the check, and it has not been run.
+8. **Against the published study and against Stan** (section 8). At 40 and 300 subjects the
+   horseshoe recovers the effects of size 1 (mean posterior mean 1.00 and 0.99 in the 50% cells,
+   every one selected), and Type 1, Type M and the stepwise methods' exaggeration at 12 subjects
+   are as Pourzanjani and Davis report. At 12 subjects their Figure 4 has the horseshoe's
+   posterior means of a size-1 effect near 0.9 at every sparsity; here they are 0.74 at 10%
+   non-zero and 0.05 and 0.06 at 50% and 70%, with none selected, while COSSAC on the same data
+   estimates 0.85 and selects 83% of them at 50%. That is the posterior this study's setup
+   defines, not a sampler's failure: on three of the 50% datasets Stan, given the same model and
+   prior, puts the same effects at 0.03, 0.02 and 0.10, as do MANTRA's Gibbs sampler started at
+   the covariate-free fit and at the generating values, and NUTS from both. Two choices of the
+   setup make it so, and neither is the paper's:
+   - *The exported prior leaves the between-subject variances flat.* With 12 subjects the
+     posterior then explains clearance by a variance near 10 (the truth is 0.09) and no
+     covariate. Under an inverse-gamma on each variance (mode 0.1, three degrees of freedom) the
+     same effects are 0.34 to 0.37 in Stan and 0.38 to 0.55 in MANTRA.
+   - *The generator puts every effect of size 1 on clearance.* Sizes and parameters are dealt
+     with the same period of four, so clearance carries five effects of size 1 at once, where the
+     paper balances sizes over parameters. With the sizes balanced and the variance prior, the
+     effects of size 1 are 0.89, 0.61 and 0.68 in Stan and 0.89, 0.62 and 0.69 in MANTRA, three
+     of five selected by both in each dataset: the paper's behaviour.
+
+   Findings 1 and 2 at 12 subjects with 50% and 70% non-zero are therefore properties of this
+   grid's generator and variance prior. The recorded grid was not rerun under the other choices.
 
 **Decision.** Neither route is promoted; both stay research. The priors do what the question asked
 (null effects shrunk, held-out density kept where unpenalized estimators lose it), but the
@@ -85,7 +96,15 @@ slowly), and the bank route is confined to weak or few effects. The group-LASSO 
 Gibbs is the nearest to usable. `mantra fit --optimizer group-lasso` (issue #368) is delivered as
 built; its agreement with the path is section 6.
 
-Not done, against the plan: the Stan comparison and the PMX-CovEval scenarios, the many-covariate
+The implementation is consistent with Stan where the two were compared (section 8: the largest
+difference over 40 coefficients is within 0.25 of Stan's posterior standard deviations in 11 of 12
+comparisons and 0.42 in the other), so the paper's analysis can be run as it describes with what is
+here: the horseshoe factor, a proper prior on each variance declared beside it in the same prior
+document (`postre export` writes those factors flat; replace them), and either sampler. It stays
+research: the qualification rule is still not met, and only 12 posteriors were compared.
+
+Not done, against the plan: a rerun of the grid with balanced sizes and a proper variance prior,
+the Stan comparison beyond section 8's six datasets, the PMX-CovEval scenarios, the many-covariate
 rich and sparse scenarios, prediction-interval coverage of held-out observations, `postre refit`
 from an export record, and retained reference draws as a separate NDJSON artifact (they are
 inline). SCM+ on exact refits ran on one dataset.
@@ -896,5 +915,30 @@ one), which the same test must catch.
 
 ![Calibration, bgl](assets/sbc_bgl.png)
 <!-- sbc:end -->
+
+## 8. Against Stan
+
+`just on-demand covariates-bayesian-stan` (`reports/stan.json`). The question was whether the
+12-subject dense cells' posteriors, which disagree with the published study, are what the model and
+prior define. Three datasets of the 12-subject, 50% cell are regenerated from the study's seeds, and
+three more with the same relationships and signs but the sizes dealt so that every parameter has
+every size. Each is sampled under the exported prior and again with an inverse-gamma on each
+between-subject variance (mode 0.1, three degrees of freedom) in place of the flat factor:
+
+- by Stan, from the same model and prior written by hand (`fixtures/horseshoe.stan`), four chains
+  of 1000 after 1000 at `adapt_delta` 0.99, two started at the covariate-free fit and two at the
+  generating values. From Stan's default random starts every chain stayed where it began, with 70%
+  to 100% of its transitions divergent; those runs are not reported;
+- by MANTRA's Metropolis-within-Gibbs sampler from each of the same two starts (four chains of 8000
+  after 4000);
+- on the first dataset under the exported prior, by MANTRA's NUTS from each start (about 13 minutes
+  a fit, which is why it is one dataset).
+
+A coefficient is selected when its 95% interval excludes zero. No MANTRA arm meets the declared
+qualification rule (R-hat up to 1.11), as in the recorded grid; the agreement below is what the
+unqualified chains are worth.
+
+<!-- stan:start -->
+<!-- stan:end -->
 
 <!-- evidence-tier: full -->
