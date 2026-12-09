@@ -1,0 +1,32 @@
+{
+ "endpoints[*].endpoint": [
+  "FEV1_PBO",
+  "FEV1_TRT"
+ ],
+ "endpoints[*].summary": [
+  {
+   "expected_occupancy": [
+    245.20606163377028,
+    74.79393836622974
+   ],
+   "ks_statistic": 0.03575227818613114,
+   "mean_decoding_certainty": 0.9138223736376091,
+   "pseudo_residual_mean": -0.002342201209868131,
+   "pseudo_residual_sd": 1.0028892957745756,
+   "pseudo_residuals": 320,
+   "scored_records": 320
+  },
+  {
+   "expected_occupancy": [
+    271.50492256565536,
+    48.49507743434463
+   ],
+   "ks_statistic": 0.046453359541572425,
+   "mean_decoding_certainty": 0.9408813526405823,
+   "pseudo_residual_mean": -0.0018243135141678235,
+   "pseudo_residual_sd": 0.9761849561558371,
+   "pseudo_residuals": 320,
+   "scored_records": 320
+  }
+ ]
+}

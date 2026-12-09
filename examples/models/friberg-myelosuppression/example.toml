@@ -1,0 +1,67 @@
+schema = "mantra.example/v1"
+slug = "friberg-myelosuppression"
+title = "Chemotherapy-induced myelosuppression (Friberg)"
+section = "pharmacodynamics"
+summary = "Friberg's semimechanistic neutropenia model: proliferating cells, three transit compartments, circulating neutrophils with (Circ0/Circ)^gamma feedback and a linear drug effect, over three 21-day cycles"
+tags = ["pd", "myelosuppression", "neutropenia", "transit", "feedback", "oncology", "generic-ode", "multi-endpoint", "repeated-cycles"]
+maturity = "runnable"
+provenance = "adapted"
+capabilities = ["generic_ode", "initial_state", "output_ports", "multiple_endpoints", "infusion", "proportional_normal", "laplace_continuous"]
+validation_evidence = ["validation/model_events/README.md", "validation/ode/README.md"]
+model = "model.json"
+events = "events.json"
+
+[authoring]
+script = "build.sh"
+
+[[references]]
+citation = "Friberg LE, Henningsson A, Maas H, Nguyen L, Karlsson MO. Model of chemotherapy-induced myelosuppression with parameter consistency across drugs. J Clin Oncol. 2002;20(24):4713-4721."
+doi = "10.1200/JCO.2002.02.140"
+pmid = "12488418"
+role = "model structure and the docetaxel neutrophil parameter values"
+
+[[references]]
+citation = "Puisset F, Alexandre J, Treluyer JM, Raoul V, Roché H, Goldwasser F, Chatelut E. Clinical pharmacodynamic factors in docetaxel toxicity. Br J Cancer. 2007;97(3):290-296."
+doi = "10.1038/sj.bjc.6603872"
+pmid = "17595656"
+role = "Table 2 lists Friberg et al.'s docetaxel estimates (Circ0, MTT, gamma, Slope, their variability and residual error), the values used here"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2361501
+description = "24 subjects, three 1-hour IV infusions of 135 or 180 mg (12 per arm) every 21 days, plasma concentration at 5 times in cycle 1 and neutrophil counts before each cycle, on days 4, 7, 10 and 14 of each cycle and at the end, simulated from the model's own values."
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "One replicate with random effects and residual noise drawn."
+args = ["simulate", "{model}", "{events}", "--seed", "12", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-8
+
+[[workflows]]
+name = "fit"
+tier = "full"
+description = "Fit from perturbed starting values with the default optimizer (rtr) and the default uncertainty step."
+args = ["fit", "{model}", "{events}", "--threads", "1", "--max-iterations", "150", "--output", "{out}"]
+start = { CL = 28.0, CIRC0 = 4.0, MTT = 110.0, GAMMA = 0.25, SLOPE = 7.0 }
+rtol = 1e-4
+atol = 1e-7

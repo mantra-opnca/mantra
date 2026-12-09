@@ -1,0 +1,10 @@
+{
+  "schema_version": "mantra.held-parameter-request/v1alpha1",
+  "held": [
+    {
+      "kind": "random_effect_group",
+      "block": "IIV",
+      "effects": ["ETA_D0"]
+    }
+  ]
+}

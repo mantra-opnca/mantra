@@ -1,0 +1,14 @@
+{
+ "endpoints[0].summary": {
+  "expected_occupancy": [
+   416.86295000270235,
+   183.1370499972976
+  ],
+  "ks_statistic": 0.02439433433797389,
+  "mean_decoding_certainty": 0.956501593010132,
+  "pseudo_residual_mean": -0.018911973266562285,
+  "pseudo_residual_sd": 0.997027827794694,
+  "pseudo_residuals": 600,
+  "scored_records": 600
+ }
+}

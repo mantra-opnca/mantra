@@ -1,0 +1,295 @@
+{
+  "capability_requirements": [
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "A",
+          "CH"
+        ],
+        "derivatives": [
+          {
+            "args": [
+              {
+                "denominator": {
+                  "id": "V_i",
+                  "op": "individual"
+                },
+                "numerator": {
+                  "arg": {
+                    "id": "CL_i",
+                    "op": "individual"
+                  },
+                  "op": "negate"
+                },
+                "op": "divide"
+              },
+              {
+                "id": "A",
+                "op": "state"
+              }
+            ],
+            "op": "multiply"
+          },
+          {
+            "args": [
+              {
+                "id": "H0",
+                "op": "fixed"
+              },
+              {
+                "arg": {
+                  "args": [
+                    {
+                      "id": "BETA",
+                      "op": "fixed"
+                    },
+                    {
+                      "left": {
+                        "denominator": {
+                          "id": "V_i",
+                          "op": "individual"
+                        },
+                        "numerator": {
+                          "id": "A",
+                          "op": "state"
+                        },
+                        "op": "divide"
+                      },
+                      "op": "subtract",
+                      "right": {
+                        "op": "constant",
+                        "value": 0.6
+                      }
+                    }
+                  ],
+                  "op": "multiply"
+                },
+                "op": "exp"
+              }
+            ],
+            "op": "multiply"
+          }
+        ],
+        "dosing": {
+          "dose_compartment": "A",
+          "mode": "direct"
+        },
+        "id": "PKTTE",
+        "kind": "generic_ode"
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "PKTTE",
+        "id": "CONC",
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "PROP"
+        },
+        "prediction": {
+          "output": {
+            "id": "CONC"
+          }
+        },
+        "unit": {
+          "symbol": "mg/L"
+        }
+      },
+      {
+        "component": "PKTTE",
+        "id": "PFS",
+        "likelihood": {
+          "kind": "custom",
+          "observed_nll": {
+            "left": {
+              "id": "CH",
+              "op": "state"
+            },
+            "op": "subtract",
+            "right": {
+              "arg": {
+                "op": "prediction"
+              },
+              "op": "log"
+            }
+          },
+          "parameters": [],
+          "right_censored_nll": {
+            "id": "CH",
+            "op": "state"
+          }
+        },
+        "prediction": {
+          "output": {
+            "id": "HAZ"
+          }
+        },
+        "unit": {
+          "symbol": "1/d"
+        }
+      }
+    ],
+    "id": "joint-pk-tte-alectinib",
+    "individual_parameters": [
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "CL",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_CL",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/d"
+        }
+      },
+      {
+        "expression": {
+          "id": "V",
+          "op": "fixed"
+        },
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "denominator": {
+              "id": "V_i",
+              "op": "individual"
+            },
+            "numerator": {
+              "id": "A",
+              "op": "state"
+            },
+            "op": "divide"
+          },
+          "id": "CONC"
+        },
+        {
+          "expression": {
+            "args": [
+              {
+                "id": "H0",
+                "op": "fixed"
+              },
+              {
+                "arg": {
+                  "args": [
+                    {
+                      "id": "BETA",
+                      "op": "fixed"
+                    },
+                    {
+                      "left": {
+                        "denominator": {
+                          "id": "V_i",
+                          "op": "individual"
+                        },
+                        "numerator": {
+                          "id": "A",
+                          "op": "state"
+                        },
+                        "op": "divide"
+                      },
+                      "op": "subtract",
+                      "right": {
+                        "op": "constant",
+                        "value": 0.6
+                      }
+                    }
+                  ],
+                  "op": "multiply"
+                },
+                "op": "exp"
+              }
+            ],
+            "op": "multiply"
+          },
+          "id": "HAZ"
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "CL",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/d"
+        },
+        "value": 1966.0
+      },
+      {
+        "domain": "positive",
+        "id": "V",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 4016.0
+      },
+      {
+        "domain": "positive",
+        "id": "H0",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/d"
+        },
+        "value": 0.0027
+      },
+      {
+        "domain": "real",
+        "id": "BETA",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/mg"
+        },
+        "value": -3.0
+      },
+      {
+        "domain": "nonnegative",
+        "id": "PROP",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.15
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.12
+          ]
+        ],
+        "effects": [
+          "ETA_CL"
+        ],
+        "id": "IIV"
+      }
+    ]
+  }
+}

@@ -1,0 +1,281 @@
+{
+  "capability_requirements": [
+    "covariate.time_invariant",
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "T"
+        ],
+        "derivatives": [
+          {
+            "op": "constant",
+            "value": 1.0
+          }
+        ],
+        "dosing": {
+          "dose_compartment": "T",
+          "mode": "direct"
+        },
+        "id": "DISEASE",
+        "kind": "generic_ode"
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "DISEASE",
+        "id": "FEV1",
+        "likelihood": {
+          "initial": [
+            {
+              "state": "remission"
+            },
+            {
+              "logit": {
+                "residual": {
+                  "id": "PI_E"
+                }
+              },
+              "state": "exacerbation"
+            }
+          ],
+          "kind": "hidden_markov_likelihood",
+          "states": [
+            {
+              "emission": {
+                "family": "normal",
+                "kind": "distribution",
+                "parameters": {
+                  "mu": {
+                    "shifted": {
+                      "link": "identity",
+                      "shift": {
+                        "constant": {
+                          "value": 0.0
+                        }
+                      }
+                    }
+                  },
+                  "sigma": {
+                    "residual": {
+                      "id": "SIGMA"
+                    }
+                  }
+                }
+              },
+              "id": "remission"
+            },
+            {
+              "emission": {
+                "family": "normal",
+                "kind": "distribution",
+                "parameters": {
+                  "mu": {
+                    "shifted": {
+                      "link": "identity",
+                      "shift": {
+                        "residual": {
+                          "id": "SHIFT_E"
+                        }
+                      }
+                    }
+                  },
+                  "sigma": {
+                    "residual": {
+                      "id": "SIGMA"
+                    }
+                  }
+                }
+              },
+              "id": "exacerbation"
+            }
+          ],
+          "transitions": [
+            {
+              "from": "remission",
+              "to": [
+                {
+                  "state": "remission"
+                },
+                {
+                  "logit": {
+                    "residual": {
+                      "id": "T_RE"
+                    }
+                  },
+                  "state": "exacerbation"
+                }
+              ]
+            },
+            {
+              "from": "exacerbation",
+              "to": [
+                {
+                  "logit": {
+                    "residual": {
+                      "id": "T_ER"
+                    }
+                  },
+                  "state": "remission"
+                },
+                {
+                  "state": "exacerbation"
+                }
+              ]
+            }
+          ]
+        },
+        "prediction": {
+          "output": {
+            "id": "FEV1R"
+          }
+        },
+        "unit": {
+          "symbol": "L"
+        }
+      }
+    ],
+    "id": "hmm-fev1-two-state",
+    "individual_parameters": [
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "FEV1R",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_FEV1R",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            },
+            {
+              "args": [
+                {
+                  "op": "constant",
+                  "value": 1.0
+                },
+                {
+                  "args": [
+                    {
+                      "id": "E_TRT",
+                      "op": "fixed"
+                    },
+                    {
+                      "id": "TRT",
+                      "op": "covariate"
+                    }
+                  ],
+                  "op": "multiply"
+                }
+              ],
+              "op": "add"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "FEV1R_i",
+        "unit": {
+          "symbol": "L"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "id": "FEV1R_i",
+            "op": "individual"
+          },
+          "id": "FEV1R"
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "FEV1R",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 2.0
+      },
+      {
+        "domain": "real",
+        "id": "E_TRT",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.1
+      },
+      {
+        "domain": "real",
+        "id": "SHIFT_E",
+        "role": "residual",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": -0.25
+      },
+      {
+        "domain": "positive",
+        "id": "SIGMA",
+        "role": "residual",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 0.1225
+      },
+      {
+        "domain": "real",
+        "id": "PI_E",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": -2.197225
+      },
+      {
+        "domain": "real",
+        "id": "T_RE",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": -2.944439
+      },
+      {
+        "domain": "real",
+        "id": "T_ER",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": -1.734601
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.03
+          ]
+        ],
+        "effects": [
+          "ETA_FEV1R"
+        ],
+        "id": "IIV"
+      }
+    ]
+  }
+}

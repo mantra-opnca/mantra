@@ -1,0 +1,96 @@
+schema = "mantra.example/v1"
+slug = "hmm-fev1"
+title = "Two-state hidden Markov model of FEV1 (remission and exacerbation)"
+section = "discrete-latent"
+summary = "A hidden remission/exacerbation chain behind weekly FEV1, normal emissions with state-specific means, treatment on the FEV1 mean (a reduced univariate adaptation)"
+tags = ["hidden-markov", "copd", "respiratory", "latent-state", "generic-ode"]
+maturity = "runnable"
+provenance = "adapted"
+capabilities = ["hidden_markov_likelihood", "shifted_binding", "generic_ode", "output_ports", "covariates", "monte_carlo_score_metric", "laplace_continuous"]
+validation_evidence = ["validation/hidden_markov_likelihoods/README.md"]
+model = "model.json"
+events = "events.json"
+extra_files = ["design.py"]
+
+[authoring]
+script = "build.sh"
+
+[[references]]
+citation = "Brekkan A, Jönsson S, Karlsson MO, Plan EL. Handling underlying discrete variables with bivariate mixed hidden Markov models in NONMEM. J Pharmacokinet Pharmacodyn. 2019;46(6):591-604."
+doi = "10.1007/s10928-019-09658-z"
+role = "model structure and parameter values (the univariate FEV1 part, reduced)"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2365003
+description = "20 subjects (10 placebo, 10 on drug), weekly FEV1 at weeks 1-30, simulated from the model's own values (the hidden path drawn per subject)."
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "One replicate: random effects, each subject's hidden path and the emissions drawn (the emitting state is in each record's hidden_state)."
+args = ["simulate", "{model}", "{events}", "--seed", "13", "--threads", "1", "--output", "{out}"]
+rtol = 1e-9
+atol = 1e-12
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values (forward algorithm inside each subject's Laplace term)."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-8
+atol = 1e-10
+
+[[workflows]]
+name = "laplace-adequacy"
+tier = "quick"
+description = "Per subject, the predicted (third/fourth-order expansion) and measured (11-node adaptive Gauss-Hermite) change from the Laplace term at the package's values."
+args = ["laplace-adequacy", "{model}", "{events}", "--agq-nodes", "11", "--output", "{out}"]
+summary = ["objective_name", "corrected_objective_name", "totals"]
+rtol = 1e-7
+atol = 1e-9
+
+[[workflows]]
+name = "decode"
+tier = "quick"
+description = "State decoding at the package's values: forward-backward state probabilities, Viterbi path and forward pseudo-residuals."
+args = ["decode", "{model}", "{events}", "--output", "{out}"]
+summary = ["endpoints[0].states", "endpoints[0].summary"]
+rtol = 1e-7
+atol = 1e-9
+
+[[workflows]]
+name = "diagnostics-refused"
+tier = "quick"
+description = "Per-record residual diagnostics (IWRES, CWRES, NPDE) are refused by name for a hidden chain; decode is the replacement."
+args = ["diagnostics", "{model}", "{events}"]
+expect_exit = 1
+expect_stderr = "compute_population_diagnostics does not support a hidden_markov_likelihood"
+
+[[workflows]]
+name = "fit"
+tier = "full"
+description = "Fit AdaptiveGaussHermiteContinuous (11 nodes) from perturbed starting values with rtr, whose metric is the Monte Carlo score outer product."
+args = ["fit", "{model}", "{events}", "--agq-nodes", "11", "--threads", "1", "--output", "{out}"]
+start = { FEV1R = 1.8, E_TRT = 0.0, SIGMA = 0.2 }
+rtol = 1e-4
+atol = 1e-7
+
+[[workflows]]
+name = "decode-fit"
+tier = "full"
+description = "State decoding at the fitted values."
+args = ["decode", "{model}", "{events}", "--fit-result", "{fit.out}", "--output", "{out}"]
+summary = ["endpoints[0].summary"]
+rtol = 1e-6
+atol = 1e-8

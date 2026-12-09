@@ -1,0 +1,642 @@
+{
+  "capability_requirements": [
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "T"
+        ],
+        "derivatives": [
+          {
+            "op": "constant",
+            "value": 1.0
+          }
+        ],
+        "dosing": {
+          "dose_compartment": "T",
+          "mode": "direct"
+        },
+        "id": "DISEASE",
+        "kind": "generic_ode"
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "DISEASE",
+        "id": "ORI",
+        "likelihood": {
+          "family": "bernoulli",
+          "kind": "distribution",
+          "parameters": {
+            "theta": {
+              "prediction": {
+                "link": "logit"
+              }
+            }
+          }
+        },
+        "prediction": {
+          "output": {
+            "id": "ORI"
+          }
+        },
+        "unit": {
+          "symbol": "1"
+        }
+      },
+      {
+        "component": "DISEASE",
+        "id": "NAM",
+        "likelihood": {
+          "family": "bernoulli",
+          "kind": "distribution",
+          "parameters": {
+            "theta": {
+              "prediction": {
+                "link": "logit"
+              }
+            }
+          }
+        },
+        "prediction": {
+          "output": {
+            "id": "NAM"
+          }
+        },
+        "unit": {
+          "symbol": "1"
+        }
+      },
+      {
+        "component": "DISEASE",
+        "id": "CMD",
+        "likelihood": {
+          "family": "bernoulli",
+          "kind": "distribution",
+          "parameters": {
+            "theta": {
+              "prediction": {
+                "link": "logit"
+              }
+            }
+          }
+        },
+        "prediction": {
+          "output": {
+            "id": "CMD"
+          }
+        },
+        "unit": {
+          "symbol": "1"
+        }
+      },
+      {
+        "component": "DISEASE",
+        "id": "PRX",
+        "likelihood": {
+          "family": "bernoulli",
+          "kind": "distribution",
+          "parameters": {
+            "theta": {
+              "prediction": {
+                "link": "logit"
+              }
+            }
+          }
+        },
+        "prediction": {
+          "output": {
+            "id": "PRX"
+          }
+        },
+        "unit": {
+          "symbol": "1"
+        }
+      },
+      {
+        "component": "DISEASE",
+        "id": "LNG",
+        "likelihood": {
+          "family": "ordered_logistic",
+          "kind": "distribution",
+          "parameters": {
+            "c1": {
+              "residual": {
+                "id": "C1_LNG"
+              }
+            },
+            "d2": {
+              "residual": {
+                "id": "D2_LNG"
+              }
+            },
+            "d3": {
+              "residual": {
+                "id": "D3_LNG"
+              }
+            },
+            "eta": {
+              "prediction": {
+                "link": "identity"
+              }
+            }
+          }
+        },
+        "prediction": {
+          "output": {
+            "id": "LNG"
+          }
+        },
+        "unit": {
+          "symbol": "1"
+        }
+      },
+      {
+        "component": "DISEASE",
+        "id": "WFD",
+        "likelihood": {
+          "family": "ordered_logistic",
+          "kind": "distribution",
+          "parameters": {
+            "c1": {
+              "residual": {
+                "id": "C1_WFD"
+              }
+            },
+            "d2": {
+              "residual": {
+                "id": "D2_WFD"
+              }
+            },
+            "d3": {
+              "residual": {
+                "id": "D3_WFD"
+              }
+            },
+            "eta": {
+              "prediction": {
+                "link": "identity"
+              }
+            }
+          }
+        },
+        "prediction": {
+          "output": {
+            "id": "WFD"
+          }
+        },
+        "unit": {
+          "symbol": "1"
+        }
+      }
+    ],
+    "id": "irt-adas-cog-reduced",
+    "individual_parameters": [
+      {
+        "expression": {
+          "id": "ETA_D0",
+          "op": "random_effect"
+        },
+        "id": "D0_i",
+        "unit": {
+          "symbol": "1"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "SLOPE",
+              "op": "fixed"
+            },
+            {
+              "id": "ETA_S",
+              "op": "random_effect"
+            }
+          ],
+          "op": "add"
+        },
+        "id": "S_i",
+        "unit": {
+          "symbol": "1/a"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "args": [
+              {
+                "id": "A_ORI",
+                "op": "fixed"
+              },
+              {
+                "left": {
+                  "args": [
+                    {
+                      "id": "D0_i",
+                      "op": "individual"
+                    },
+                    {
+                      "args": [
+                        {
+                          "id": "S_i",
+                          "op": "individual"
+                        },
+                        {
+                          "id": "T",
+                          "op": "state"
+                        }
+                      ],
+                      "op": "multiply"
+                    }
+                  ],
+                  "op": "add"
+                },
+                "op": "subtract",
+                "right": {
+                  "id": "B_ORI",
+                  "op": "fixed"
+                }
+              }
+            ],
+            "op": "multiply"
+          },
+          "id": "ORI"
+        },
+        {
+          "expression": {
+            "args": [
+              {
+                "id": "A_NAM",
+                "op": "fixed"
+              },
+              {
+                "left": {
+                  "args": [
+                    {
+                      "id": "D0_i",
+                      "op": "individual"
+                    },
+                    {
+                      "args": [
+                        {
+                          "id": "S_i",
+                          "op": "individual"
+                        },
+                        {
+                          "id": "T",
+                          "op": "state"
+                        }
+                      ],
+                      "op": "multiply"
+                    }
+                  ],
+                  "op": "add"
+                },
+                "op": "subtract",
+                "right": {
+                  "id": "B_NAM",
+                  "op": "fixed"
+                }
+              }
+            ],
+            "op": "multiply"
+          },
+          "id": "NAM"
+        },
+        {
+          "expression": {
+            "args": [
+              {
+                "id": "A_CMD",
+                "op": "fixed"
+              },
+              {
+                "left": {
+                  "args": [
+                    {
+                      "id": "D0_i",
+                      "op": "individual"
+                    },
+                    {
+                      "args": [
+                        {
+                          "id": "S_i",
+                          "op": "individual"
+                        },
+                        {
+                          "id": "T",
+                          "op": "state"
+                        }
+                      ],
+                      "op": "multiply"
+                    }
+                  ],
+                  "op": "add"
+                },
+                "op": "subtract",
+                "right": {
+                  "id": "B_CMD",
+                  "op": "fixed"
+                }
+              }
+            ],
+            "op": "multiply"
+          },
+          "id": "CMD"
+        },
+        {
+          "expression": {
+            "args": [
+              {
+                "id": "A_PRX",
+                "op": "fixed"
+              },
+              {
+                "left": {
+                  "args": [
+                    {
+                      "id": "D0_i",
+                      "op": "individual"
+                    },
+                    {
+                      "args": [
+                        {
+                          "id": "S_i",
+                          "op": "individual"
+                        },
+                        {
+                          "id": "T",
+                          "op": "state"
+                        }
+                      ],
+                      "op": "multiply"
+                    }
+                  ],
+                  "op": "add"
+                },
+                "op": "subtract",
+                "right": {
+                  "id": "B_PRX",
+                  "op": "fixed"
+                }
+              }
+            ],
+            "op": "multiply"
+          },
+          "id": "PRX"
+        },
+        {
+          "expression": {
+            "args": [
+              {
+                "id": "A_LNG",
+                "op": "fixed"
+              },
+              {
+                "args": [
+                  {
+                    "id": "D0_i",
+                    "op": "individual"
+                  },
+                  {
+                    "args": [
+                      {
+                        "id": "S_i",
+                        "op": "individual"
+                      },
+                      {
+                        "id": "T",
+                        "op": "state"
+                      }
+                    ],
+                    "op": "multiply"
+                  }
+                ],
+                "op": "add"
+              }
+            ],
+            "op": "multiply"
+          },
+          "id": "LNG"
+        },
+        {
+          "expression": {
+            "args": [
+              {
+                "id": "A_WFD",
+                "op": "fixed"
+              },
+              {
+                "args": [
+                  {
+                    "id": "D0_i",
+                    "op": "individual"
+                  },
+                  {
+                    "args": [
+                      {
+                        "id": "S_i",
+                        "op": "individual"
+                      },
+                      {
+                        "id": "T",
+                        "op": "state"
+                      }
+                    ],
+                    "op": "multiply"
+                  }
+                ],
+                "op": "add"
+              }
+            ],
+            "op": "multiply"
+          },
+          "id": "WFD"
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "real",
+        "id": "SLOPE",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/a"
+        },
+        "value": 0.35
+      },
+      {
+        "domain": "positive",
+        "id": "A_ORI",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.5
+      },
+      {
+        "domain": "real",
+        "id": "B_ORI",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": -0.5
+      },
+      {
+        "domain": "positive",
+        "id": "A_NAM",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "real",
+        "id": "B_NAM",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "A_CMD",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 2.0
+      },
+      {
+        "domain": "real",
+        "id": "B_CMD",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.5
+      },
+      {
+        "domain": "positive",
+        "id": "A_PRX",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.2
+      },
+      {
+        "domain": "real",
+        "id": "B_PRX",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.0
+      },
+      {
+        "domain": "positive",
+        "id": "A_LNG",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.5
+      },
+      {
+        "domain": "positive",
+        "id": "A_WFD",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "real",
+        "id": "C1_LNG",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": -0.5
+      },
+      {
+        "domain": "positive",
+        "id": "D2_LNG",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.5
+      },
+      {
+        "domain": "positive",
+        "id": "D3_LNG",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.5
+      },
+      {
+        "domain": "real",
+        "id": "C1_WFD",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.0
+      },
+      {
+        "domain": "positive",
+        "id": "D2_WFD",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.2
+      },
+      {
+        "domain": "positive",
+        "id": "D3_WFD",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.2
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.15
+          ]
+        ],
+        "effects": [
+          "ETA_D0",
+          "ETA_S"
+        ],
+        "id": "IIV"
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "schema_version": "mantra.held-parameter-request/v1alpha1",
+  "held": [
+    {"kind": "random_effect_group", "block": "IIV", "effects": ["ETA_D0"]},
+    {"kind": "parameter", "id": "LC_REC"},
+    {"kind": "parameter", "id": "LC_CMD"},
+    {"kind": "parameter", "id": "LC_NAM"}
+  ]
+}

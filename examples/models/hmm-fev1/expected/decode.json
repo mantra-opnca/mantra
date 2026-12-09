@@ -1,0 +1,18 @@
+{
+ "endpoints[0].states": [
+  "remission",
+  "exacerbation"
+ ],
+ "endpoints[0].summary": {
+  "expected_occupancy": [
+   418.5277797814476,
+   181.4722202185524
+  ],
+  "ks_statistic": 0.026725605327191315,
+  "mean_decoding_certainty": 0.9558510419880171,
+  "pseudo_residual_mean": -0.038172578417245646,
+  "pseudo_residual_sd": 1.0306403707552998,
+  "pseudo_residuals": 600,
+  "scored_records": 600
+ }
+}

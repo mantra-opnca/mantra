@@ -1,0 +1,17 @@
+schema = "mantra.example/v1"
+slug = "hmm-fev1-pro-bivariate"
+title = "Bivariate hidden Markov model of FEV1 and a patient-reported outcome"
+section = "discrete-latent"
+summary = "FEV1 and a patient-reported outcome emitted by one shared remission/exacerbation chain, treatment on the transitions (Brekkan et al. 2019)"
+tags = ["hidden-markov", "copd", "respiratory", "latent-state", "bivariate", "multi-endpoint"]
+maturity = "blocked"
+provenance = "adapted"
+capabilities = ["hidden_markov_likelihood", "multiple_endpoints"]
+blocking_issues = [386]
+blocked_reason = "Two endpoints run two independent hidden chains (crates/mantra-engine/src/hidden_markov.rs, value_for_plan filters each endpoint's records), and an emission is univariate, so FEV1 and the PRO cannot be emitted by one shared state path (issue #386). The source's treatment acts on a transition logit, which cannot read a covariate (issue #385)."
+validation_evidence = ["validation/hidden_markov_likelihoods/README.md"]
+
+[[references]]
+citation = "Brekkan A, Jönsson S, Karlsson MO, Plan EL. Handling underlying discrete variables with bivariate mixed hidden Markov models in NONMEM. J Pharmacokinet Pharmacodyn. 2019;46(6):591-604."
+doi = "10.1007/s10928-019-09658-z"
+role = "model structure, parameter values and design"

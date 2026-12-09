@@ -1,0 +1,472 @@
+{
+  "capability_requirements": [
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "A",
+          "PROL",
+          "T1",
+          "T2",
+          "T3",
+          "CIRC"
+        ],
+        "derivatives": [
+          {
+            "args": [
+              {
+                "arg": {
+                  "denominator": {
+                    "id": "V",
+                    "op": "fixed"
+                  },
+                  "numerator": {
+                    "id": "CL",
+                    "op": "fixed"
+                  },
+                  "op": "divide"
+                },
+                "op": "negate"
+              },
+              {
+                "id": "A",
+                "op": "state"
+              }
+            ],
+            "op": "multiply"
+          },
+          {
+            "left": {
+              "args": [
+                {
+                  "id": "KTR_i",
+                  "op": "individual"
+                },
+                {
+                  "id": "PROL",
+                  "op": "state"
+                },
+                {
+                  "left": {
+                    "op": "constant",
+                    "value": 1.0
+                  },
+                  "op": "subtract",
+                  "right": {
+                    "args": [
+                      {
+                        "id": "SLOPE_i",
+                        "op": "individual"
+                      },
+                      {
+                        "denominator": {
+                          "id": "V",
+                          "op": "fixed"
+                        },
+                        "numerator": {
+                          "id": "A",
+                          "op": "state"
+                        },
+                        "op": "divide"
+                      }
+                    ],
+                    "op": "multiply"
+                  }
+                },
+                {
+                  "base": {
+                    "denominator": {
+                      "id": "CIRC",
+                      "op": "state"
+                    },
+                    "numerator": {
+                      "id": "CIRC0_i",
+                      "op": "individual"
+                    },
+                    "op": "divide"
+                  },
+                  "exponent": {
+                    "id": "GAMMA",
+                    "op": "fixed"
+                  },
+                  "op": "pow"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "id": "KTR_i",
+                  "op": "individual"
+                },
+                {
+                  "id": "PROL",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "args": [
+              {
+                "id": "KTR_i",
+                "op": "individual"
+              },
+              {
+                "left": {
+                  "id": "PROL",
+                  "op": "state"
+                },
+                "op": "subtract",
+                "right": {
+                  "id": "T1",
+                  "op": "state"
+                }
+              }
+            ],
+            "op": "multiply"
+          },
+          {
+            "args": [
+              {
+                "id": "KTR_i",
+                "op": "individual"
+              },
+              {
+                "left": {
+                  "id": "T1",
+                  "op": "state"
+                },
+                "op": "subtract",
+                "right": {
+                  "id": "T2",
+                  "op": "state"
+                }
+              }
+            ],
+            "op": "multiply"
+          },
+          {
+            "args": [
+              {
+                "id": "KTR_i",
+                "op": "individual"
+              },
+              {
+                "left": {
+                  "id": "T2",
+                  "op": "state"
+                },
+                "op": "subtract",
+                "right": {
+                  "id": "T3",
+                  "op": "state"
+                }
+              }
+            ],
+            "op": "multiply"
+          },
+          {
+            "args": [
+              {
+                "id": "KTR_i",
+                "op": "individual"
+              },
+              {
+                "left": {
+                  "id": "T3",
+                  "op": "state"
+                },
+                "op": "subtract",
+                "right": {
+                  "id": "CIRC",
+                  "op": "state"
+                }
+              }
+            ],
+            "op": "multiply"
+          }
+        ],
+        "dosing": {
+          "dose_compartment": "A",
+          "mode": "direct"
+        },
+        "id": "MYELO",
+        "initial_state": {
+          "CIRC": {
+            "id": "CIRC0_i",
+            "source": "individual"
+          },
+          "PROL": {
+            "id": "CIRC0_i",
+            "source": "individual"
+          },
+          "T1": {
+            "id": "CIRC0_i",
+            "source": "individual"
+          },
+          "T2": {
+            "id": "CIRC0_i",
+            "source": "individual"
+          },
+          "T3": {
+            "id": "CIRC0_i",
+            "source": "individual"
+          }
+        },
+        "kind": "generic_ode",
+        "state_units": {
+          "A": {
+            "symbol": "mg"
+          },
+          "CIRC": {
+            "symbol": "10*9/L"
+          },
+          "PROL": {
+            "symbol": "10*9/L"
+          },
+          "T1": {
+            "symbol": "10*9/L"
+          },
+          "T2": {
+            "symbol": "10*9/L"
+          },
+          "T3": {
+            "symbol": "10*9/L"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "MYELO",
+        "id": "CONC",
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "PROP_CP"
+        },
+        "prediction": {
+          "output": {
+            "id": "CP"
+          }
+        },
+        "unit": {
+          "symbol": "mg/L"
+        }
+      },
+      {
+        "component": "MYELO",
+        "id": "NEUTROPHILS",
+        "likelihood": {
+          "kind": "proportional_normal",
+          "sigma_prop": "PROP_ANC"
+        },
+        "prediction": {
+          "output": {
+            "id": "ANC"
+          }
+        },
+        "unit": {
+          "symbol": "10*9/L"
+        }
+      }
+    ],
+    "id": "friberg-myelosuppression",
+    "individual_parameters": [
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "CIRC0",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_CIRC0",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "CIRC0_i",
+        "unit": {
+          "symbol": "10*9/L"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "SLOPE",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_SLOPE",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "SLOPE_i",
+        "unit": {
+          "symbol": "L/mg"
+        }
+      },
+      {
+        "expression": {
+          "denominator": {
+            "id": "MTT",
+            "op": "fixed"
+          },
+          "numerator": {
+            "op": "constant",
+            "value": 4.0
+          },
+          "op": "divide"
+        },
+        "id": "KTR_i",
+        "unit": {
+          "symbol": "1/h"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "denominator": {
+              "id": "V",
+              "op": "fixed"
+            },
+            "numerator": {
+              "id": "A",
+              "op": "state"
+            },
+            "op": "divide"
+          },
+          "id": "CP",
+          "unit": {
+            "symbol": "mg/L"
+          }
+        },
+        {
+          "expression": {
+            "id": "CIRC",
+            "op": "state"
+          },
+          "id": "ANC",
+          "unit": {
+            "symbol": "10*9/L"
+          }
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "CL",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "value": 35.0
+      },
+      {
+        "domain": "positive",
+        "id": "V",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 50.0
+      },
+      {
+        "domain": "positive",
+        "id": "CIRC0",
+        "role": "structural",
+        "unit": {
+          "symbol": "10*9/L"
+        },
+        "value": 5.05
+      },
+      {
+        "domain": "positive",
+        "id": "MTT",
+        "role": "structural",
+        "unit": {
+          "symbol": "h"
+        },
+        "value": 88.7
+      },
+      {
+        "domain": "positive",
+        "id": "GAMMA",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.161
+      },
+      {
+        "domain": "positive",
+        "id": "SLOPE",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/mg"
+        },
+        "value": 10.6
+      },
+      {
+        "domain": "nonnegative",
+        "id": "PROP_CP",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.15
+      },
+      {
+        "domain": "nonnegative",
+        "id": "PROP_ANC",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.273
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.16,
+            0.0
+          ],
+          [
+            0.0,
+            0.3
+          ]
+        ],
+        "effects": [
+          "ETA_CIRC0",
+          "ETA_SLOPE"
+        ],
+        "id": "IIV"
+      }
+    ]
+  }
+}

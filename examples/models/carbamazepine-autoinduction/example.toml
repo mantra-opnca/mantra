@@ -1,0 +1,67 @@
+schema = "mantra.example/v1"
+slug = "carbamazepine-autoinduction"
+title = "Autoinduction by enzyme turnover (carbamazepine-like)"
+section = "nonlinear-pk"
+summary = "Clearance proportional to an enzyme pool whose production the drug stimulates (Emax) and which turns over with a 70-hour half-life: troughs rise, then fall over two weeks of twice-daily dosing, and decline faster after the last dose"
+tags = ["pk", "autoinduction", "time-dependent-clearance", "enzyme-turnover", "oral", "repeated-dosing", "generic-ode"]
+maturity = "runnable"
+provenance = "adapted"
+capabilities = ["generic_ode", "initial_state", "output_ports", "routes", "combined_normal", "laplace_continuous"]
+validation_evidence = ["validation/model_composition/README.md", "validation/ode/README.md"]
+model = "model.json"
+events = "events.json"
+
+[authoring]
+script = "build.sh"
+
+[[references]]
+citation = "Scheyer RD, Cramer JA, Mattson RH. A pharmacodynamic approach to the estimate of carbamazepine autoinduction. J Pharm Sci. 1994;83(4):491-494."
+doi = "10.1002/jps.2600830409"
+pmid = "8046601"
+role = "model structure: elimination proportional to an enzyme activity formed by an Emax function of carbamazepine concentration and lost by a first-order process"
+
+[[references]]
+citation = "Magnusson MO, Dahl ML, Cederberg J, Karlsson MO, Sandström R. Pharmacodynamics of carbamazepine-mediated induction of CYP3A4, CYP1A2, and Pgp as assessed by probe substrates midazolam, caffeine, and digoxin. Clin Pharmacol Ther. 2008;84(1):52-62."
+doi = "10.1038/sj.clpt.6100431"
+pmid = "17971810"
+role = "the CYP3A4 turnover half-life (70 h) used for KENZ"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2361601
+description = "16 subjects, 200 or 400 mg orally twice daily for 14 days (8 per arm): a first-dose profile, troughs on days 2, 4, 7, 10 and 13, a day-13 profile and four washout samples to 60 h after the last dose, simulated from the model's own values."
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "One replicate with random effects and residual noise drawn."
+args = ["simulate", "{model}", "{events}", "--seed", "12", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-8
+
+[[workflows]]
+name = "fit"
+tier = "full"
+description = "Fit from perturbed starting values with the default optimizer (rtr) and the default uncertainty step."
+args = ["fit", "{model}", "{events}", "--threads", "1", "--max-iterations", "150", "--output", "{out}"]
+start = { CL0 = 2.5, V = 70.0, KA = 0.8, KENZ = 0.02, EMAX = 1.2, EC50 = 3.0 }
+rtol = 1e-4
+atol = 1e-7

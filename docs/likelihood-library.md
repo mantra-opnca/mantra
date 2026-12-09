@@ -727,6 +727,12 @@ own state (inverse CDF). `crates/mantra-engine/tests/likelihood_state_reads.rs` 
 value scored by hand and to central differences, and `crates/mantra-fit/tests/state_reading_likelihood_recovery.rs`
 recovers the parameters through the default `Rtr` against a state-free control.
 
+That metric simulates every record, so it needs a likelihood the simulator can draw from. A time-to-event
+likelihood that reads a cumulative hazard state cannot be drawn this way: its event time is not located at
+the record time, and the draw is refused ("the density has no mass on the located support", issue #387).
+A fit of such a model is refused under `Rtr` and the other Monte Carlo score metric fitters; a
+gradient-only optimizer such as `lbfgs` fits it (`examples/models/joint-pk-tte-alectinib`).
+
 ## Simulation
 
 Each family is drawn from its own distribution: inverse-CDF where the quantile function is closed-form,

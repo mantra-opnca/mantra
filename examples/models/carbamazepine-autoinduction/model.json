@@ -1,0 +1,366 @@
+{
+  "capability_requirements": [
+    "iiv.lognormal",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "DEPOT",
+          "CENT",
+          "ENZ"
+        ],
+        "derivatives": [
+          {
+            "args": [
+              {
+                "arg": {
+                  "id": "KA",
+                  "op": "fixed"
+                },
+                "op": "negate"
+              },
+              {
+                "id": "DEPOT",
+                "op": "state"
+              }
+            ],
+            "op": "multiply"
+          },
+          {
+            "left": {
+              "args": [
+                {
+                  "id": "KA",
+                  "op": "fixed"
+                },
+                {
+                  "id": "DEPOT",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "denominator": {
+                    "id": "V_i",
+                    "op": "individual"
+                  },
+                  "numerator": {
+                    "args": [
+                      {
+                        "id": "CL0_i",
+                        "op": "individual"
+                      },
+                      {
+                        "id": "ENZ",
+                        "op": "state"
+                      }
+                    ],
+                    "op": "multiply"
+                  },
+                  "op": "divide"
+                },
+                {
+                  "id": "CENT",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "left": {
+              "args": [
+                {
+                  "id": "KENZ",
+                  "op": "fixed"
+                },
+                {
+                  "args": [
+                    {
+                      "op": "constant",
+                      "value": 1.0
+                    },
+                    {
+                      "denominator": {
+                        "args": [
+                          {
+                            "id": "EC50",
+                            "op": "fixed"
+                          },
+                          {
+                            "denominator": {
+                              "id": "V_i",
+                              "op": "individual"
+                            },
+                            "numerator": {
+                              "id": "CENT",
+                              "op": "state"
+                            },
+                            "op": "divide"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "numerator": {
+                        "args": [
+                          {
+                            "id": "EMAX",
+                            "op": "fixed"
+                          },
+                          {
+                            "denominator": {
+                              "id": "V_i",
+                              "op": "individual"
+                            },
+                            "numerator": {
+                              "id": "CENT",
+                              "op": "state"
+                            },
+                            "op": "divide"
+                          }
+                        ],
+                        "op": "multiply"
+                      },
+                      "op": "divide"
+                    }
+                  ],
+                  "op": "add"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "id": "KENZ",
+                  "op": "fixed"
+                },
+                {
+                  "id": "ENZ",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          }
+        ],
+        "dosing": {
+          "extravascular": {
+            "compartment": "DEPOT",
+            "kind": "direct"
+          },
+          "mode": "routes"
+        },
+        "id": "AUTOINDUCTION",
+        "initial_state": {
+          "ENZ": {
+            "source": "literal",
+            "value": 1.0
+          }
+        },
+        "kind": "generic_ode",
+        "state_units": {
+          "CENT": {
+            "symbol": "mg"
+          },
+          "DEPOT": {
+            "symbol": "mg"
+          },
+          "ENZ": {
+            "symbol": "1"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "AUTOINDUCTION",
+        "id": "CONC",
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SD_ADD",
+          "sigma_prop": "PROP"
+        },
+        "prediction": {
+          "output": {
+            "id": "CP"
+          }
+        },
+        "unit": {
+          "symbol": "mg/L"
+        }
+      }
+    ],
+    "id": "carbamazepine-autoinduction",
+    "individual_parameters": [
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "V",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_V",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        }
+      },
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "CL0",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "id": "ETA_CL0",
+                "op": "random_effect"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "CL0_i",
+        "unit": {
+          "symbol": "L/h"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "denominator": {
+              "id": "V_i",
+              "op": "individual"
+            },
+            "numerator": {
+              "id": "CENT",
+              "op": "state"
+            },
+            "op": "divide"
+          },
+          "id": "CP",
+          "unit": {
+            "symbol": "mg/L"
+          }
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "KA",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "value": 0.5
+      },
+      {
+        "domain": "positive",
+        "id": "V",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 90.0
+      },
+      {
+        "domain": "positive",
+        "id": "CL0",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "value": 1.8
+      },
+      {
+        "domain": "positive",
+        "id": "KENZ",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "value": 0.0099
+      },
+      {
+        "domain": "positive",
+        "id": "EMAX",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 2.0
+      },
+      {
+        "domain": "positive",
+        "id": "EC50",
+        "role": "structural",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "value": 5.0
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SD_ADD",
+        "role": "residual",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "value": 0.2
+      },
+      {
+        "domain": "nonnegative",
+        "id": "PROP",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.08
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.04,
+            0.0
+          ],
+          [
+            0.0,
+            0.09
+          ]
+        ],
+        "effects": [
+          "ETA_V",
+          "ETA_CL0"
+        ],
+        "id": "IIV"
+      }
+    ]
+  }
+}

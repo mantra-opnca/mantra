@@ -1,0 +1,120 @@
+{
+ "capability_requirements": [
+  "iiv.lognormal",
+  "pk.generic_ode"
+ ],
+ "execution": {
+  "components": [
+   {
+    "affine_in_state": {
+     "affine": true,
+     "constant_terms": 1,
+     "nonzero_rates": 0
+    },
+    "authored_kind": "generic_ode",
+    "executes_on": "matrix_exponential",
+    "id": "DISEASE",
+    "resolved_backend": "matrix_exponential"
+   }
+  ],
+  "notices": [
+   {
+    "authored_kind": "generic_ode",
+    "code": "proved_affine_matrix_exponential_backend",
+    "component_id": "DISEASE",
+    "reason": "its derivatives are affine in its 1 compartments (y' = A y + b, with 0 nonzero rates and 1 constant terms, constant between events), so the same system is propagated exactly by the matrix exponential of its generator instead of the integrator; the model, its dosing and its read-out are unchanged, and `--generic-ode-backend integrator` integrates it",
+    "resolved_backend": "matrix_exponential"
+   }
+  ]
+ },
+ "migration": null,
+ "mu_reference": {
+  "not_referenced": [
+   {
+    "parameter": "FEV1R_i",
+    "reason": {
+     "kind": "population_read_elsewhere",
+     "population": "FEV1R"
+    }
+   }
+  ],
+  "referenced": []
+ },
+ "parameter_relations": [
+  {
+   "id": "TIE_SHIFT_E",
+   "kind": "same",
+   "map": {
+    "kind": "identity"
+   },
+   "pairs": [
+    [
+     "SHIFT_E_TRT",
+     "SHIFT_E_PBO"
+    ]
+   ],
+   "target": {
+    "kind": "residual"
+   }
+  },
+  {
+   "id": "TIE_SIGMA",
+   "kind": "same",
+   "map": {
+    "kind": "identity"
+   },
+   "pairs": [
+    [
+     "SIGMA_TRT",
+     "SIGMA_PBO"
+    ]
+   ],
+   "target": {
+    "kind": "residual"
+   }
+  },
+  {
+   "id": "TIE_PI_E",
+   "kind": "same",
+   "map": {
+    "kind": "identity"
+   },
+   "pairs": [
+    [
+     "PI_E_TRT",
+     "PI_E_PBO"
+    ]
+   ],
+   "target": {
+    "kind": "residual"
+   }
+  },
+  {
+   "id": "TIE_T_ER",
+   "kind": "same",
+   "map": {
+    "kind": "identity"
+   },
+   "pairs": [
+    [
+     "T_ER_TRT",
+     "T_ER_PBO"
+    ]
+   ],
+   "target": {
+    "kind": "residual"
+   }
+  }
+ ],
+ "random_effect_transforms": [],
+ "reads": {
+  "clocks": [],
+  "time": {
+   "read": false,
+   "units": []
+  }
+ },
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": "hmm-fev1-arm-split",
+ "semantic_hash": "3d75e2ed71a1410f01e9dce89d144d75b09ebadad31ebbd22d5a43aee2f999e6"
+}

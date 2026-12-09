@@ -1,0 +1,69 @@
+schema = "mantra.example/v1"
+slug = "irt-mixed-item-3pl"
+title = "Item response model with 3PL binary items beside graded items"
+section = "discrete-latent"
+summary = "A longitudinal latent disability scored by three-parameter logistic binary items (a lower asymptote, written exactly as a point-mass mixture) and two ordered items"
+tags = ["item-response", "disease-progression", "3pl", "mixed-likelihood", "ordered-categorical", "generic-ode", "multi-endpoint", "held-parameters"]
+maturity = "runnable"
+provenance = "adapted"
+capabilities = ["generic_ode", "output_ports", "multiple_endpoints", "mixed_likelihood", "point_mass", "distribution_bernoulli", "distribution_ordered_logistic", "held_parameters", "laplace_continuous"]
+validation_evidence = ["validation/mixed_likelihoods/README.md", "validation/likelihood_library/README.md"]
+model = "model.json"
+events = "events.json"
+extra_files = ["held.json", "design.py"]
+
+[authoring]
+script = "build.sh"
+
+[[references]]
+citation = "Ueckert S, Plan EL, Ito K, Karlsson MO, Corrigan B, Hooker AC. Improved utilization of ADAS-cog assessment data through item response theory based pharmacometric modeling. Pharm Res. 2014;31(8):2152-2165."
+doi = "10.1007/s11095-014-1315-5"
+role = "model structure (3PL binary items with a lower asymptote, proportional-odds rated items, linear latent disability)"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2365002
+description = "30 subjects, four visits (0, 1, 2 and 3 years), five items per visit, simulated from the model's own values."
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "One replicate: random effects drawn and every item drawn from its own law (a 3PL item from its mixture)."
+args = ["simulate", "{model}", "{events}", "--seed", "13", "--threads", "1", "--output", "{out}"]
+rtol = 1e-9
+atol = 1e-12
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-8
+atol = 1e-10
+
+[[workflows]]
+name = "information-refused"
+tier = "quick"
+description = "The weighted-Jacobian expected information is refused by name for the ordered item LNG; the 3PL mixtures pass (their Fisher weight is enumerated exactly)."
+args = ["information", "{model}", "{events}", "--threads", "1"]
+expect_exit = 1
+expect_stderr = "weighted-Jacobian expected information needs closed-form expected information, which endpoint LNG does not have"
+
+[[workflows]]
+name = "fit"
+tier = "full"
+description = "Fit from perturbed starting values by lbfgs, holding Var(ETA_D0) = 1 and the three lower asymptotes at their calibrated values (held.json), with the default uncertainty step."
+args = ["fit", "{model}", "{events}", "--held-request", "{dir}/held.json", "--optimizer", "lbfgs", "--max-iterations", "300", "--threads", "1", "--output", "{out}"]
+start = { A_REC = 1.0, A_CMD = 1.2, A_NAM = 1.5, SLOPE = 0.2, A_LNG = 1.0 }
+rtol = 1e-4
+atol = 1e-7
