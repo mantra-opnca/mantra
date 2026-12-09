@@ -1,18 +1,30 @@
 # CLAUDE.md
 
-Guidance for Claude Code sessions working in this repository. This file is the short form. The
-long form of each section is under [`docs/agent-context/`](docs/agent-context/); read the relevant
-one before changing the code it describes:
+Guidance for Claude Code sessions working in this repository.
 
-| Section here | Long form |
+## Required reading before you edit
+
+**This file is an index, not the rules.** It was cut from about 160,000 characters to fit the
+context limit, and most of what a change must respect is no longer here. The detail lives in the
+files below. Open the matching file with the Read tool **before your first edit** in an area, every
+session, even when the task looks small: a one-line entry here usually stands for a paragraph of
+refusals, named invariants and past defects that the entry does not state.
+
+| If the task touches | Read first, in full |
 | --- | --- |
-| What MANTRA is, and each capability | `docs/agent-context/capabilities.md` |
-| Scientific constraints | `AGENTS.md`, then `docs/agent-context/scientific-constraints.md` |
-| The grammar boundary | `docs/agent-context/grammar-boundary.md`, `docs/model-ir.md` |
-| Repo map | `docs/agent-context/repo-map.md` |
+| Any code under `crates/` that scores, fits, samples, differentiates or reports uncertainty (`mantra-engine`, `mantra-information`, `mantra-fit`, `mantra-geometry`, `mantra-manifolds`) | `AGENTS.md`, then `docs/agent-context/scientific-constraints.md` |
+| The grammar, compiler, plan, a component kind, a likelihood kind, events, clocks, FREM, composition, authoring, networks (`mantra-model`, `mantra-authoring`, `mantra-data`, `schemas/`, `fixtures/`) | `docs/agent-context/grammar-boundary.md`, then `docs/model-ir.md` |
+| An objective, estimator, sampler, pipeline stage, population prior, or any capability named under "What MANTRA is" | that capability's paragraph in `docs/agent-context/capabilities.md`, then the doc it names |
+| A crate you have not worked in this session, a new module, or a new CLI command | that crate's entry in `docs/agent-context/repo-map.md` |
 
-When a capability is added, record it in the long form and add one line here. Keep this file
-under 40,000 characters.
+Rules for using them:
+
+- If you are about to write code and have not read the matching file in this session, stop and
+  read it. Do not infer a contract from this file's one-line entry or from the code alone.
+- When a one-line entry here and the long form seem to disagree, the long form and `AGENTS.md` win.
+- If you plan a change, say in the plan which of these files you read.
+- When you add or change a capability, update its paragraph in the long form in the same commit
+  and keep its line here to one line. Never grow this file past 40,000 characters; move detail out.
 
 ## What MANTRA is
 
@@ -37,7 +49,8 @@ Rules that hold for every objective and analysis below:
 - Failures stay in denominators and reports. Stochastic paths are keyed per draw and bitwise
   thread-invariant (`just stochastic-invariance-smoke`).
 
-Objectives and stages (each: name, issue, doc):
+Objectives and stages (each: name, issue, doc). Each line stands for a paragraph in
+`docs/agent-context/capabilities.md`; read that paragraph before changing or calling the capability:
 
 - `LaplaceContinuous`: the production marginal objective.
 - `AdaptiveGaussHermiteContinuous` (#252, `docs/agq.md`); `LaplaceExpectedCurvatureContinuous`
@@ -89,8 +102,9 @@ Analysis requests and research capabilities:
 
 ## Scientific constraints
 
-The authoritative, tool-agnostic list of invariants is [`AGENTS.md`](AGENTS.md): read it before
-touching model, engine, information, fit or geometry code. In short:
+The authoritative, tool-agnostic list of invariants is [`AGENTS.md`](AGENTS.md). Read it, and then
+`docs/agent-context/scientific-constraints.md`, before touching model, engine, information, fit or
+geometry code: the bullets below are headings for rules stated there, not the rules. In short:
 
 - A quantity like "the FIM" always states its expectation, chart and random-effect treatment.
 - Missing, censored, excluded, dose and observed are distinct record states, never merged or dropped.
@@ -130,6 +144,8 @@ Numerical rules that have each cost a defect (issue; evidence under `validation/
 
 The portable model boundary is `mantra.model-package/v1alpha5` ([`docs/model-ir.md`](docs/model-ir.md),
 [`docs/architecture.md`](docs/architecture.md)): a typed JSON graph, not embedded source or a DSL.
+Before changing anything a package can express, read `docs/agent-context/grammar-boundary.md`: each
+feature below has refusals and derivative contracts that only the long form states.
 
 - Compilation resolves the graph into an `ExecutableModelPlan`. Every production algorithm consumes
   the plan, never hard-coded CL/V/Ka fields or the source graph.
@@ -160,7 +176,8 @@ The portable model boundary is `mantra.model-package/v1alpha5` ([`docs/model-ir.
 
 ## Repo map
 
-One line per crate; the long form lists each crate's modules and commands.
+One line per crate. Before working in a crate, read its entry in
+`docs/agent-context/repo-map.md`, which names its modules, commands, contracts and evidence.
 
 ```text
 crates/
