@@ -1,0 +1,31 @@
+{
+ "analysis": "categorical_vpc",
+ "layers": [
+  {
+   "geom": "ribbon",
+   "name": "simulated proportion",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "simulated proportion",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "observed proportion",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "point",
+   "name": "observed proportion",
+   "role": "observed_statistic"
+  }
+ ],
+ "notes": [
+  "design assumptions: dosing and assessments as recorded; no dropout",
+  "fixed-estimate check: every replicate simulates the fitted estimates"
+ ],
+ "schema_version": "mantra.plot-spec/v1alpha2",
+ "title": "Categorical VPC \u00b7 RELIEF"
+}

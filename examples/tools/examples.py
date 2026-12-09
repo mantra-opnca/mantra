@@ -50,7 +50,8 @@ EXAMPLE_KEYS = {
     "workflows", "extra_files", "authoring",
 }
 WORKFLOW_KEYS = {"name", "tier", "args", "start", "rtol", "atol", "summary", "expect_exit", "expect_stderr",
-                 "description"}
+                 "description", "figure"}
+FIGURE_SUFFIXES = (".svg", ".png")
 REFERENCE_KEYS = {"citation", "doi", "pmid", "url", "role"}
 DATA_KEYS = {"kind", "license", "generator", "seed", "script", "lloq", "uloq", "description"}
 PLACEHOLDER = re.compile(r"\{([A-Za-z0-9_.-]+)\}")
@@ -203,7 +204,7 @@ def validate_example(directory, section_of):
     workflows = meta.get("workflows", [])
     if not workflows:
         problems.append(f"{name}: a runnable example declares at least one [[workflows]]")
-    names = {}
+    names, figures = {}, set()
     for index, workflow in enumerate(workflows):
         label = workflow.get("name", f"#{index}")
         for key in sorted(set(workflow) - WORKFLOW_KEYS):
@@ -229,6 +230,16 @@ def validate_example(directory, section_of):
                     continue
                 problems.append(f"{name}: workflow {label}: unknown placeholder {{{token}}}")
         expect_exit = workflow.get("expect_exit", 0)
+        figure = workflow.get("figure")
+        if figure is not None:
+            # an image the workflow draws ({out} is the image): compared byte for byte, no summary
+            if not (isinstance(figure, str) and figure.startswith("figures/") and figure.endswith(FIGURE_SUFFIXES)):
+                problems.append(f"{name}: workflow {label}: figure must be figures/<name>.svg or .png")
+            elif not (directory / figure).exists():
+                problems.append(f"{name}: workflow {label}: {figure} is missing (run refresh)")
+            figures.add(figure)
+            names[label] = tier
+            continue
         if expect_exit == 0:
             for key in ("rtol", "atol"):
                 if not isinstance(workflow.get(key), (int, float)):
@@ -238,9 +249,13 @@ def validate_example(directory, section_of):
         if expect_exit == 0 and not (directory / "expected" / f"{label}.json").exists():
             problems.append(f"{name}: workflow {label}: expected/{label}.json is missing (run refresh)")
         names[label] = tier
+    figure_workflows = {w.get("name") for w in workflows if w.get("figure") is not None}
     for stale in sorted((directory / "expected").glob("*.json")) if (directory / "expected").exists() else []:
-        if stale.stem not in names:
+        if stale.stem not in names or stale.stem in figure_workflows:
             problems.append(f"{name}: expected/{stale.name} belongs to no workflow")
+    for stale in sorted((directory / "figures").iterdir()) if (directory / "figures").exists() else []:
+        if f"figures/{stale.name}" not in figures:
+            problems.append(f"{name}: figures/{stale.name} belongs to no workflow")
     return meta, problems
 
 
@@ -583,6 +598,20 @@ def summarize_inspect(report):
     return strip_volatile(report)
 
 
+def summarize_vpc(report):
+    """A predictive check's summary: every stratum, bin, observed and simulated statistic and count, and
+    its notes; not the request (an input) or the sources (paths and digests of inputs)."""
+    return strip_volatile({k: v for k, v in report.items() if k not in ("request", "sources")})
+
+
+def summarize_plot(report):
+    """A figure specification: its title, analysis, layers and notes (the drawing is the figure workflow's)."""
+    layers = [{"name": layer.get("name"), "role": layer.get("role"), "geom": (layer.get("geom") or {}).get("kind")}
+              for layer in report.get("layers", [])]
+    return strip_volatile({"schema_version": report.get("schema_version"), "title": report.get("title"),
+                           "analysis": report.get("analysis"), "layers": layers, "notes": report.get("notes")})
+
+
 SUMMARIZERS = {
     "simulate": summarize_simulation,
     "evaluate-population": summarize_evaluation,
@@ -590,6 +619,9 @@ SUMMARIZERS = {
     "model check": summarize_model_check,
     "information": summarize_information,
     "inspect-model": summarize_inspect,
+    "vpc": summarize_vpc,
+    "nca-check": summarize_vpc,
+    "plot": summarize_plot,
 }
 
 
@@ -597,10 +629,15 @@ def command_of(args):
     return f"{args[0]} {args[1]}" if args[0] in ("model", "project", "prior", "frem", "job") else args[0]
 
 
+def figure_command(args):
+    """True for `plot <kind>` (a figure specification), which every `plot` builder shares a summary of."""
+    return args[0] == "plot" and len(args) > 1 and args[1] not in ("render", "validate", "migrate", "theme")
+
+
 def summarize(workflow, report):
     if workflow.get("summary"):
         return {path: strip_volatile(lookup(report, path)) for path in workflow["summary"]}
-    command = command_of(workflow["args"])
+    command = "plot" if figure_command(workflow["args"]) else command_of(workflow["args"])
     summarizer = SUMMARIZERS.get(command)
     if summarizer is None:
         raise Failure(f"workflow {workflow['name']}: `{command}` has no built-in summary; declare `summary` paths")
@@ -651,10 +688,15 @@ def run_workflows(mantra, directory, meta, tier, work, write=False):
             for parameter, value in workflow["start"].items():
                 must(mantra, ["model", "set-parameter", str(model), parameter, f"--value={float(value)!r}"],
                      f"workflow {name}: starting value of {parameter}")
-        out = work / f"{name}.out.json"
+        figure = workflow.get("figure")
+        out = work / (f"{name}.out{Path(figure).suffix}" if figure else f"{name}.out.json")
         values = {"model": str(model), "events": str(directory / meta["events"]), "dir": str(directory),
                   "out": str(out), "tmp": str(work)}
         values.update({f"{k}.out": str(v) for k, v in outputs.items()})
+        missing = [t for a in workflow["args"] for t in PLACEHOLDER.findall(a) if t not in values]
+        if missing:
+            problems.append(f"workflow {name}: not run, it reads {', '.join(missing)} of a workflow that failed")
+            continue
         args = [resolve(a, values) for a in workflow["args"]]
         started = time.monotonic()
         code, stdout, stderr = run(mantra, args, cwd=work)
@@ -670,6 +712,20 @@ def run_workflows(mantra, directory, meta, tier, work, write=False):
             print(f"    {name}: refused as declared ({seconds:.1f} s)", flush=True)
             continue
         outputs[name] = out
+        if figure:
+            committed = directory / figure
+            if not out.exists():
+                problems.append(f"workflow {name}: drew no {out.suffix} file")
+            elif write:
+                committed.parent.mkdir(exist_ok=True)
+                shutil.copyfile(out, committed)
+                print(f"    {name}: wrote {figure} ({out.stat().st_size} bytes, {seconds:.1f} s)", flush=True)
+            elif not committed.exists() or committed.read_bytes() != out.read_bytes():
+                problems.append(f"workflow {name}: the drawing differs from {figure} (refresh it, after "
+                                f"checking that the summaries it is drawn from still match)")
+            else:
+                print(f"    {name}: ok, {figure} identical ({seconds:.1f} s)", flush=True)
+            continue
         text = out.read_text() if out.exists() else stdout
         try:
             report = json.loads(text)

@@ -106,6 +106,14 @@ The checked fit starts from `LAMBDA0 = 0.001, BETA = 0.2, K = 1` and converges i
 `BETA` lies 1.6 standard errors above its generating value; one data set of 120 subjects says no
 more than that.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+A Kaplan-Meier check (`mantra.survival-vpc-request/v1alpha1`) by dose arm (`stratify` on `DOSE` with breaks 50, 150 and 300 mg): each arm's observed Kaplan-Meier curve against the 90% interval of the replicates' curves (band, median dashed), event times beyond 364 days censored there on both sides alike.
+
+![Kaplan-Meier predictive check by dose arm](figures/vpc.svg)
+
 ## Limitations
 
 - Exposure is one number per subject; the hazard does not follow the concentration over time

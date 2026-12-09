@@ -115,6 +115,14 @@ generating one at every subject. At the corners of that range it differs more (9
 8.6 against 5.6 L/h), where no subject was observed. The learned weights are not the generating
 weights, and no individual weight means anything on its own.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. Prediction-corrected, because the learned covariate effect gives each subject a different typical profile. One observed median of 21 statistics (at 12 h) falls just outside its interval.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - The covariate effect is learned from 24 subjects: interpolation within the observed

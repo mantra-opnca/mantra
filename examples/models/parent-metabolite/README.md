@@ -89,6 +89,16 @@ exponential is exact, the integrator accurate to its tolerances. The fit starts 
 The CLM row is the sample, not the fit: the 16 drawn `ETA_CLM` values have a mean of 0.12 (so the
 subjects' CLM averages about 22.6 L/h) and a sample variance of 0.022.
 
+## Predictive check
+
+The `vpc-parent-*` and `vpc-metabolite-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, requests `vpc-parent-request.json` and `vpc-metabolite-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. Every observed percentile of both endpoints lies inside its simulated interval.
+
+![Visual predictive check of the parent concentrations](figures/vpc-parent.svg)
+
+![Visual predictive check of the metabolite concentrations](figures/vpc-metabolite.svg)
+
 ## Limitations
 
 - `fm = 1` by construction, as above.

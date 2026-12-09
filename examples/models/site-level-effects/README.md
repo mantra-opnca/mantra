@@ -115,6 +115,7 @@ The naive objective is 6.9 higher with one fewer variance parameter.
 
 ## Limitations
 
+- No predictive-check figure: `mantra vpc` refuses a group-level plan, even for an uncorrected check (issue #393).
 - One unparented group tier. Deeper chains (arm within site within study) are fitted by the
   group-chain fitter, but the middle tier carries a variance bias that does not shrink with more
   studies (`validation/nested_random_effects`, RQ6); a crossed design (a forest of unrelated tiers)

@@ -80,6 +80,14 @@ qualified uncertainty report:
 | SIGMA_PROP | 0.1 | 0.101 | 0.006 |
 | Omega CL, V, MTT | 0.09, 0.04, 0.09 | 0.110, 0.038, 0.094 | 0.035, 0.013, 0.030 |
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. One observed percentile of 42 (the 95th at 4 h) falls just outside its interval.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - Savic et al.'s separate absorption rate constant is not included: with `ka = ktr` the absorption

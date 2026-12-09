@@ -124,6 +124,7 @@ information is reached through the fit's uncertainty report instead.
 
 ## Limitations
 
+- No predictive-check figure: `mantra vpc` refuses an occasion-level plan, even for an uncorrected check (issue #393).
 - At most one occasion-level block (plus an optional period block nested in it) and exactly one
   subject-level block are supported; a likelihood may not read an occasion effect.
 - `information`, `diagnostics` and `geometry` refuse occasion-level plans; the occasion fitter's

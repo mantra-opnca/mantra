@@ -68,11 +68,34 @@ Every new runnable example must answer these, mostly in its README:
      model set-parameter` before the command runs, so a fit starts away from the values that
      generated the data;
    - `summary = ["path", ...]`: for a command without a built-in summary. Built-in summaries exist
-     for `model check`, `simulate`, `evaluate-population`, `fit`, `information` and `inspect-model`.
+     for `model check`, `simulate`, `evaluate-population`, `fit`, `information`, `inspect-model`,
+     `vpc`, `nca-check` and every `plot <kind>` builder.
      A path is dotted, with `[i]`, `[*]` or `[key=value]` selectors;
-   - `expect_exit` and `expect_stderr`: for a command the example shows being refused by name.
+   - `expect_exit` and `expect_stderr`: for a command the example shows being refused by name;
+   - `figure = "figures/<name>.svg"`: the workflow draws an image (`{out}` is the image, so the
+     command is `mantra plot render ... --format svg --output {out}`). `refresh` writes it to that
+     path and `check` compares it byte for byte; it has no summary and no tolerance.
 
    Keep each example's quick tier to a few seconds. Fits that take longer go in `full`.
+
+   **A predictive-check figure.** Where the fit allows one, add four workflows after it, in the fit's
+   tier: `vpc-simulation` (`simulate {model} {events} --fit {fit.out} --replicates 200 --seed S`),
+   `vpc` (`vpc {model} {events} --fit {fit.out} --simulation {vpc-simulation.out} --request
+   {dir}/vpc-request.json`), `vpc-plot` (`plot vpc {vpc.out} --unit U`) and `vpc-figure` (`plot render
+   {vpc-plot.out} --format svg`, `figure = "figures/vpc.svg"`). The request is in the example
+   directory, listed in `extra_files`. Choose it from the design:
+   - a continuous endpoint: `mantra.vpc-request/v1alpha1`, nominal times as bins (`distinct_x`), and
+     `simulated_lloq` where the data carry a limit. Add `correction: prediction` where subjects' typical
+     profiles differ (doses, covariates), but not where it divides by a tiny typical prediction, as
+     near an LLOQ under saturable elimination;
+   - a binary, ordinal or count endpoint: `mantra.categorical-vpc-request/v1alpha1`, with `statistic:
+     at_least` for ordered categories, so no panel is the complement of another;
+   - an event time: `mantra.survival-vpc-request/v1alpha1`, stratified by arm;
+   - one figure per endpoint where there are several (`endpoint` in each request).
+
+   Read the figure before committing it, and say in the README what it shows, including any
+   observed statistic outside its interval. `mantra vpc` refuses occasion- and group-level plans
+   (issue #393) and FREM models; say so in the Limitations instead.
 6. **Record the expectations.** Run `python3 examples/tools/examples.py refresh <slug>`, then read
    `expected/*.json`: a fit that did not converge, or an estimate far from the generating value,
    needs a reason in the README, not a silent snapshot. Then `python3 examples/tools/examples.py

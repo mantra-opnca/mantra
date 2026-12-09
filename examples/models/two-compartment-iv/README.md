@@ -86,6 +86,14 @@ it then converges in 38 iterations with a qualified uncertainty report:
 The 16 drawn effects have sample variances 0.060 (CL) and 0.019 (V1) and an `ETA_CL` mean of 0.08,
 which account for the variance estimates and the high CL.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. Every observed percentile lies inside its simulated interval.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - Q and V2 carry no between-subject variability.

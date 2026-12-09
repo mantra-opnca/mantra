@@ -83,6 +83,14 @@ The checked fit starts from `CL = 5, V = 20`, converges and gives a qualified un
 
 The drawn `ETA_V` values have a sample variance of 0.060.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. Prediction-corrected (`correction: prediction`), because the two infusion durations give different profiles on one time axis: each value is scaled by the typical prediction of its bin over its own. The two peaks follow the ends of the 1 h and the 4 h infusions.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - One structural model and a fixed design; the information workflow reports a matrix, not an

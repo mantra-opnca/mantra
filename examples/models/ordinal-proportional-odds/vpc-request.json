@@ -1,0 +1,25 @@
+{
+  "schema_version": "mantra.categorical-vpc-request/v1alpha1",
+  "x": {
+    "kind": "time"
+  },
+  "binning": {
+    "kind": "distinct_x",
+    "maximum": 20
+  },
+  "categories": {
+    "kind": "levels",
+    "levels": [
+      1.0,
+      2.0,
+      3.0,
+      4.0
+    ]
+  },
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "minimum_records": 5,
+  "design_assumptions": "dosing and assessments as recorded; no dropout",
+  "failure_policy": "keep_in_denominator",
+  "statistic": "at_least"
+}

@@ -128,6 +128,7 @@ covariates).
 
 ## Limitations
 
+- No predictive-check figure: `mantra vpc` refuses a FREM model by name (it would evaluate the response model without the joint covariate density; issue #212), although `mantra frem simulate` draws the replicates.
 - Baseline (time-invariant) covariates only; a covariate measured with error over time is the
   longitudinal FREM (`frem.trajectories`, `validation/frem/longitudinal/`), and categorical ones take
   the general location model (`validation/frem/categorical/`). Neither is shown.

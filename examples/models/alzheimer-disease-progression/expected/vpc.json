@@ -1,0 +1,2850 @@
+{
+ "endpoint": "ADAS_COG",
+ "kind": "vpc",
+ "notes": [
+  "design assumptions: dosing and sampling as recorded; no dropout; no adaptive dosing",
+  "fixed-estimate check: every replicate simulates the fitted estimates"
+ ],
+ "other_states": {},
+ "replicates": 200,
+ "request_digest": "sha256:b81874b1cc42154e012d4ce6c5b3630ab15138f766adfce2f11de0b2af6ee671",
+ "schema_version": "mantra.vpc-summary/v1alpha1",
+ "strata": [
+  {
+   "bins": [
+    {
+     "lower": 0.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 17.74606
+      },
+      {
+       "probability": 0.5,
+       "value": 31.3393
+      },
+      {
+       "probability": 0.95,
+       "value": 62.35112499999994
+      }
+     ],
+     "observed_censored": 0,
+     "records": 30,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 12.481488455927654,
+       "median": 16.307037226740757,
+       "probability": 0.05,
+       "upper": 21.16587594194225
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 26.99457728284651,
+       "median": 30.3226761252739,
+       "probability": 0.5,
+       "upper": 34.9981579814989
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 45.40152224186168,
+       "median": 54.89507659520483,
+       "probability": 0.95,
+       "upper": 68.08540579487669
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 0.0,
+     "x": 0.0
+    },
+    {
+     "lower": 14.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 14.466445
+      },
+      {
+       "probability": 0.5,
+       "value": 29.875999999999998
+      },
+      {
+       "probability": 0.95,
+       "value": 59.97438999999994
+      }
+     ],
+     "observed_censored": 0,
+     "records": 30,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 12.27653598205242,
+       "median": 15.60937090784014,
+       "probability": 0.05,
+       "upper": 20.243271040631576
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 25.864361364375473,
+       "median": 30.20621312764437,
+       "probability": 0.5,
+       "upper": 34.296845925270006
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 45.25902321028929,
+       "median": 54.65544808842753,
+       "probability": 0.95,
+       "upper": 67.69474752377671
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 14.0,
+     "x": 14.0
+    },
+    {
+     "lower": 28.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 16.853725
+      },
+      {
+       "probability": 0.5,
+       "value": 28.0184
+      },
+      {
+       "probability": 0.95,
+       "value": 61.01479999999995
+      }
+     ],
+     "observed_censored": 0,
+     "records": 30,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 11.52127410826547,
+       "median": 15.564372416743089,
+       "probability": 0.05,
+       "upper": 19.70562171144692
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 25.90320006001919,
+       "median": 29.738487596609374,
+       "probability": 0.5,
+       "upper": 33.805148955206356
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 44.37123497915855,
+       "median": 54.68189016949822,
+       "probability": 0.95,
+       "upper": 66.9744451807411
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 28.0,
+     "x": 28.0
+    },
+    {
+     "lower": 56.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 16.73288
+      },
+      {
+       "probability": 0.5,
+       "value": 28.554499999999997
+      },
+      {
+       "probability": 0.95,
+       "value": 59.80715499999995
+      }
+     ],
+     "observed_censored": 0,
+     "records": 30,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 11.745080191380222,
+       "median": 15.50452960276794,
+       "probability": 0.05,
+       "upper": 19.99028254491227
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 25.780987662557777,
+       "median": 29.616434437048515,
+       "probability": 0.5,
+       "upper": 33.93956904746878
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 44.56308511182696,
+       "median": 53.92084648920274,
+       "probability": 0.95,
+       "upper": 67.24382699597302
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 56.0,
+     "x": 56.0
+    },
+    {
+     "lower": 91.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 15.649935
+      },
+      {
+       "probability": 0.5,
+       "value": 29.5036
+      },
+      {
+       "probability": 0.95,
+       "value": 58.574469999999955
+      }
+     ],
+     "observed_censored": 0,
+     "records": 30,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 11.522297877494958,
+       "median": 15.466670445850026,
+       "probability": 0.05,
+       "upper": 19.63106280783226
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 26.089594226361744,
+       "median": 30.08594856709768,
+       "probability": 0.5,
+       "upper": 33.9684577484857
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 45.43599849163939,
+       "median": 54.69567687444328,
+       "probability": 0.95,
+       "upper": 68.65018239656109
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 91.0,
+     "x": 91.0
+    },
+    {
+     "lower": 182.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 15.31371
+      },
+      {
+       "probability": 0.5,
+       "value": 31.53455
+      },
+      {
+       "probability": 0.95,
+       "value": 62.45743499999994
+      }
+     ],
+     "observed_censored": 0,
+     "records": 30,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 12.396908871477045,
+       "median": 16.46010833480286,
+       "probability": 0.05,
+       "upper": 20.377225827096744
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 26.882827111158026,
+       "median": 30.98547477548194,
+       "probability": 0.5,
+       "upper": 35.21733817065378
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 45.89672655972456,
+       "median": 56.02851986256631,
+       "probability": 0.95,
+       "upper": 69.78725786722642
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 182.0,
+     "x": 182.0
+    },
+    {
+     "lower": 273.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 17.768715
+      },
+      {
+       "probability": 0.5,
+       "value": 32.61885
+      },
+      {
+       "probability": 0.95,
+       "value": 62.53688499999995
+      }
+     ],
+     "observed_censored": 0,
+     "records": 30,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 13.586997472926738,
+       "median": 17.761945134534205,
+       "probability": 0.05,
+       "upper": 21.213685898266302
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 28.301310067597516,
+       "median": 31.99840252590367,
+       "probability": 0.5,
+       "upper": 36.688838351818234
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 47.718059725245624,
+       "median": 57.204656397436196,
+       "probability": 0.95,
+       "upper": 70.02777750520042
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 273.0,
+     "x": 273.0
+    },
+    {
+     "lower": 364.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 21.876665
+      },
+      {
+       "probability": 0.5,
+       "value": 31.563000000000002
+      },
+      {
+       "probability": 0.95,
+       "value": 64.26620499999996
+      }
+     ],
+     "observed_censored": 0,
+     "records": 30,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 13.88368169729411,
+       "median": 18.79002209604365,
+       "probability": 0.05,
+       "upper": 22.581393450093987
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 29.582201341249572,
+       "median": 33.39385255935305,
+       "probability": 0.5,
+       "upper": 37.89868014940222
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 49.17858510091096,
+       "median": 57.95601938027012,
+       "probability": 0.95,
+       "upper": 71.51648981122219
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 364.0,
+     "x": 364.0
+    },
+    {
+     "lower": 420.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 20.9424
+      },
+      {
+       "probability": 0.5,
+       "value": 34.204350000000005
+      },
+      {
+       "probability": 0.95,
+       "value": 63.74405499999996
+      }
+     ],
+     "observed_censored": 0,
+     "records": 30,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 16.992406040684937,
+       "median": 20.630451082011348,
+       "probability": 0.05,
+       "upper": 25.317355290122887
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 31.12141641961658,
+       "median": 35.640183968861336,
+       "probability": 0.5,
+       "upper": 40.05379070895433
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 50.35822446101841,
+       "median": 60.37981507738672,
+       "probability": 0.95,
+       "upper": 73.58025211483752
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 420.0,
+     "x": 420.0
+    },
+    {
+     "lower": 476.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 22.192075000000003
+      },
+      {
+       "probability": 0.5,
+       "value": 37.235600000000005
+      },
+      {
+       "probability": 0.95,
+       "value": 62.32381999999995
+      }
+     ],
+     "observed_censored": 0,
+     "records": 30,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 17.756517504720694,
+       "median": 21.98821955437162,
+       "probability": 0.05,
+       "upper": 26.290445047209047
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 32.39144034032877,
+       "median": 36.68130732622258,
+       "probability": 0.5,
+       "upper": 41.042839972572494
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 51.900834725631526,
+       "median": 60.78536781203836,
+       "probability": 0.95,
+       "upper": 73.73601727770912
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 476.0,
+     "x": 476.0
+    },
+    {
+     "lower": 546.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 23.586015
+      },
+      {
+       "probability": 0.5,
+       "value": 35.41215
+      },
+      {
+       "probability": 0.95,
+       "value": 68.91901499999994
+      }
+     ],
+     "observed_censored": 0,
+     "records": 30,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 18.333103176350015,
+       "median": 22.677067324590094,
+       "probability": 0.05,
+       "upper": 27.023221929047978
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 33.42300088807241,
+       "median": 37.55416292532918,
+       "probability": 0.5,
+       "upper": 42.666408556696354
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 53.34349476725305,
+       "median": 62.40508954563003,
+       "probability": 0.95,
+       "upper": 76.35943686301313
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 546.0,
+     "x": 546.0
+    }
+   ],
+   "name": "all",
+   "points": [
+    {
+     "censored": false,
+     "source_row": 0,
+     "subject": "pbo-01",
+     "value": 32.1133,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 11,
+     "subject": "pbo-02",
+     "value": 25.4794,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 22,
+     "subject": "pbo-03",
+     "value": 23.118,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 33,
+     "subject": "pbo-04",
+     "value": 31.4966,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 44,
+     "subject": "pbo-05",
+     "value": 23.4343,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 55,
+     "subject": "pbo-06",
+     "value": 37.8679,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 66,
+     "subject": "pbo-07",
+     "value": 21.4643,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 77,
+     "subject": "pbo-08",
+     "value": 72.799,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 88,
+     "subject": "pbo-09",
+     "value": 16.4145,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 99,
+     "subject": "pbo-10",
+     "value": 81.4809,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 110,
+     "subject": "t40-01",
+     "value": 22.1652,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 122,
+     "subject": "t40-02",
+     "value": 32.1908,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 134,
+     "subject": "t40-03",
+     "value": 17.818,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 146,
+     "subject": "t40-04",
+     "value": 17.6872,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 158,
+     "subject": "t40-05",
+     "value": 43.2647,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 170,
+     "subject": "t40-06",
+     "value": 37.2893,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 182,
+     "subject": "t40-07",
+     "value": 49.5815,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 194,
+     "subject": "t40-08",
+     "value": 31.182,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 206,
+     "subject": "t40-09",
+     "value": 38.5397,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 218,
+     "subject": "t40-10",
+     "value": 40.9471,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 230,
+     "subject": "t80-01",
+     "value": 28.3802,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 242,
+     "subject": "t80-02",
+     "value": 31.1438,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 254,
+     "subject": "t80-03",
+     "value": 29.5425,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 266,
+     "subject": "t80-04",
+     "value": 32.1953,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 278,
+     "subject": "t80-05",
+     "value": 30.6783,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 290,
+     "subject": "t80-06",
+     "value": 38.8221,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 302,
+     "subject": "t80-07",
+     "value": 33.4607,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 314,
+     "subject": "t80-08",
+     "value": 20.1935,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 326,
+     "subject": "t80-09",
+     "value": 20.7334,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 338,
+     "subject": "t80-10",
+     "value": 37.9866,
+     "x": 0.0
+    },
+    {
+     "censored": false,
+     "source_row": 1,
+     "subject": "pbo-01",
+     "value": 31.2563,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 12,
+     "subject": "pbo-02",
+     "value": 29.0747,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 23,
+     "subject": "pbo-03",
+     "value": 18.0422,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 34,
+     "subject": "pbo-04",
+     "value": 35.3259,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 45,
+     "subject": "pbo-05",
+     "value": 21.2991,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 56,
+     "subject": "pbo-06",
+     "value": 40.5832,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 67,
+     "subject": "pbo-07",
+     "value": 12.0049,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 78,
+     "subject": "pbo-08",
+     "value": 69.4333,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 89,
+     "subject": "pbo-09",
+     "value": 21.9852,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 100,
+     "subject": "pbo-10",
+     "value": 77.9736,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 112,
+     "subject": "t40-01",
+     "value": 23.9008,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 124,
+     "subject": "t40-02",
+     "value": 28.2682,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 136,
+     "subject": "t40-03",
+     "value": 28.576,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 148,
+     "subject": "t40-04",
+     "value": 8.88147,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 160,
+     "subject": "t40-05",
+     "value": 39.0335,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 172,
+     "subject": "t40-06",
+     "value": 38.2584,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 184,
+     "subject": "t40-07",
+     "value": 48.4135,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 196,
+     "subject": "t40-08",
+     "value": 28.6516,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 208,
+     "subject": "t40-09",
+     "value": 40.2031,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 220,
+     "subject": "t40-10",
+     "value": 40.5751,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 232,
+     "subject": "t80-01",
+     "value": 28.8124,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 244,
+     "subject": "t80-02",
+     "value": 28.0131,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 256,
+     "subject": "t80-03",
+     "value": 30.6773,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 268,
+     "subject": "t80-04",
+     "value": 36.8179,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 280,
+     "subject": "t80-05",
+     "value": 24.6873,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 292,
+     "subject": "t80-06",
+     "value": 35.5336,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 304,
+     "subject": "t80-07",
+     "value": 33.1295,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 316,
+     "subject": "t80-08",
+     "value": 17.475,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 328,
+     "subject": "t80-09",
+     "value": 22.9315,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 340,
+     "subject": "t80-10",
+     "value": 37.7982,
+     "x": 14.0
+    },
+    {
+     "censored": false,
+     "source_row": 2,
+     "subject": "pbo-01",
+     "value": 34.2005,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 13,
+     "subject": "pbo-02",
+     "value": 24.4746,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 24,
+     "subject": "pbo-03",
+     "value": 26.8649,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 35,
+     "subject": "pbo-04",
+     "value": 34.1087,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 46,
+     "subject": "pbo-05",
+     "value": 19.4979,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 57,
+     "subject": "pbo-06",
+     "value": 38.3677,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 68,
+     "subject": "pbo-07",
+     "value": 23.8715,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 79,
+     "subject": "pbo-08",
+     "value": 68.8943,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 90,
+     "subject": "pbo-09",
+     "value": 18.8696,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 101,
+     "subject": "pbo-10",
+     "value": 80.6674,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 113,
+     "subject": "t40-01",
+     "value": 20.5391,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 125,
+     "subject": "t40-02",
+     "value": 31.727,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 137,
+     "subject": "t40-03",
+     "value": 22.5941,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 149,
+     "subject": "t40-04",
+     "value": 16.5223,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 161,
+     "subject": "t40-05",
+     "value": 39.9579,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 173,
+     "subject": "t40-06",
+     "value": 31.282,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 185,
+     "subject": "t40-07",
+     "value": 51.3843,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 197,
+     "subject": "t40-08",
+     "value": 29.0781,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 209,
+     "subject": "t40-09",
+     "value": 39.2448,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 221,
+     "subject": "t40-10",
+     "value": 42.9137,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 233,
+     "subject": "t80-01",
+     "value": 22.936,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 245,
+     "subject": "t80-02",
+     "value": 22.5089,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 257,
+     "subject": "t80-03",
+     "value": 27.0902,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 269,
+     "subject": "t80-04",
+     "value": 28.7819,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 281,
+     "subject": "t80-05",
+     "value": 24.1056,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 293,
+     "subject": "t80-06",
+     "value": 33.6225,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 305,
+     "subject": "t80-07",
+     "value": 27.2549,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 317,
+     "subject": "t80-08",
+     "value": 13.4248,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 329,
+     "subject": "t80-09",
+     "value": 17.2588,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 341,
+     "subject": "t80-10",
+     "value": 31.8834,
+     "x": 28.0
+    },
+    {
+     "censored": false,
+     "source_row": 3,
+     "subject": "pbo-01",
+     "value": 37.5576,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 14,
+     "subject": "pbo-02",
+     "value": 20.6418,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 25,
+     "subject": "pbo-03",
+     "value": 22.0739,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 36,
+     "subject": "pbo-04",
+     "value": 35.7942,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 47,
+     "subject": "pbo-05",
+     "value": 29.7165,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 58,
+     "subject": "pbo-06",
+     "value": 45.1615,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 69,
+     "subject": "pbo-07",
+     "value": 17.8587,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 80,
+     "subject": "pbo-08",
+     "value": 68.3194,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 91,
+     "subject": "pbo-09",
+     "value": 22.4728,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 102,
+     "subject": "pbo-10",
+     "value": 79.5498,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 114,
+     "subject": "t40-01",
+     "value": 18.4067,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 126,
+     "subject": "t40-02",
+     "value": 26.453,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 138,
+     "subject": "t40-03",
+     "value": 20.1988,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 150,
+     "subject": "t40-04",
+     "value": 10.7973,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 162,
+     "subject": "t40-05",
+     "value": 42.3275,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 174,
+     "subject": "t40-06",
+     "value": 37.4273,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 186,
+     "subject": "t40-07",
+     "value": 49.4033,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 198,
+     "subject": "t40-08",
+     "value": 27.8881,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 210,
+     "subject": "t40-09",
+     "value": 37.7976,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 222,
+     "subject": "t40-10",
+     "value": 45.1015,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 234,
+     "subject": "t80-01",
+     "value": 30.9563,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 246,
+     "subject": "t80-02",
+     "value": 23.7494,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 258,
+     "subject": "t80-03",
+     "value": 27.9536,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 270,
+     "subject": "t80-04",
+     "value": 28.3829,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 282,
+     "subject": "t80-05",
+     "value": 28.7261,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 294,
+     "subject": "t80-06",
+     "value": 37.2811,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 306,
+     "subject": "t80-07",
+     "value": 28.2586,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 318,
+     "subject": "t80-08",
+     "value": 16.8959,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 330,
+     "subject": "t80-09",
+     "value": 16.5995,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 342,
+     "subject": "t80-10",
+     "value": 37.454,
+     "x": 56.0
+    },
+    {
+     "censored": false,
+     "source_row": 4,
+     "subject": "pbo-01",
+     "value": 36.7504,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 15,
+     "subject": "pbo-02",
+     "value": 20.33,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 26,
+     "subject": "pbo-03",
+     "value": 18.3283,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 37,
+     "subject": "pbo-04",
+     "value": 30.4689,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 48,
+     "subject": "pbo-05",
+     "value": 22.915,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 59,
+     "subject": "pbo-06",
+     "value": 43.6982,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 70,
+     "subject": "pbo-07",
+     "value": 20.0179,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 81,
+     "subject": "pbo-08",
+     "value": 64.7023,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 92,
+     "subject": "pbo-09",
+     "value": 22.8219,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 103,
+     "subject": "pbo-10",
+     "value": 84.8477,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 115,
+     "subject": "t40-01",
+     "value": 19.1974,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 127,
+     "subject": "t40-02",
+     "value": 31.1616,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 139,
+     "subject": "t40-03",
+     "value": 23.4823,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 151,
+     "subject": "t40-04",
+     "value": 15.7183,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 163,
+     "subject": "t40-05",
+     "value": 34.3443,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 175,
+     "subject": "t40-06",
+     "value": 38.0415,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 187,
+     "subject": "t40-07",
+     "value": 51.0849,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 199,
+     "subject": "t40-08",
+     "value": 28.5383,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 211,
+     "subject": "t40-09",
+     "value": 37.4972,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 223,
+     "subject": "t40-10",
+     "value": 38.5284,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 235,
+     "subject": "t80-01",
+     "value": 26.0247,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 247,
+     "subject": "t80-02",
+     "value": 22.4241,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 259,
+     "subject": "t80-03",
+     "value": 30.8999,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 271,
+     "subject": "t80-04",
+     "value": 23.5005,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 283,
+     "subject": "t80-05",
+     "value": 23.94,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 295,
+     "subject": "t80-06",
+     "value": 32.0352,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 307,
+     "subject": "t80-07",
+     "value": 33.9231,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 319,
+     "subject": "t80-08",
+     "value": 10.8035,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 331,
+     "subject": "t80-09",
+     "value": 15.594,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 343,
+     "subject": "t80-10",
+     "value": 40.9745,
+     "x": 91.0
+    },
+    {
+     "censored": false,
+     "source_row": 5,
+     "subject": "pbo-01",
+     "value": 35.4231,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 16,
+     "subject": "pbo-02",
+     "value": 19.1194,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 27,
+     "subject": "pbo-03",
+     "value": 25.4824,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 38,
+     "subject": "pbo-04",
+     "value": 31.7989,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 49,
+     "subject": "pbo-05",
+     "value": 31.9933,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 60,
+     "subject": "pbo-06",
+     "value": 42.4783,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 71,
+     "subject": "pbo-07",
+     "value": 26.4295,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 82,
+     "subject": "pbo-08",
+     "value": 72.1944,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 93,
+     "subject": "pbo-09",
+     "value": 19.3323,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 104,
+     "subject": "pbo-10",
+     "value": 86.5852,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 116,
+     "subject": "t40-01",
+     "value": 25.8488,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 128,
+     "subject": "t40-02",
+     "value": 31.8104,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 140,
+     "subject": "t40-03",
+     "value": 23.8224,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 152,
+     "subject": "t40-04",
+     "value": 16.9603,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 164,
+     "subject": "t40-05",
+     "value": 39.8632,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 176,
+     "subject": "t40-06",
+     "value": 40.761,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 188,
+     "subject": "t40-07",
+     "value": 50.5261,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 200,
+     "subject": "t40-08",
+     "value": 31.2702,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 212,
+     "subject": "t40-09",
+     "value": 37.3639,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 224,
+     "subject": "t40-10",
+     "value": 50.5567,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 236,
+     "subject": "t80-01",
+     "value": 26.9685,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 248,
+     "subject": "t80-02",
+     "value": 24.6124,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 260,
+     "subject": "t80-03",
+     "value": 34.848,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 272,
+     "subject": "t80-04",
+     "value": 29.3074,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 284,
+     "subject": "t80-05",
+     "value": 21.5562,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 296,
+     "subject": "t80-06",
+     "value": 41.5865,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 308,
+     "subject": "t80-07",
+     "value": 30.2918,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 320,
+     "subject": "t80-08",
+     "value": 11.3887,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 332,
+     "subject": "t80-09",
+     "value": 13.9665,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 344,
+     "subject": "t80-10",
+     "value": 39.7092,
+     "x": 182.0
+    },
+    {
+     "censored": false,
+     "source_row": 6,
+     "subject": "pbo-01",
+     "value": 37.1095,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 17,
+     "subject": "pbo-02",
+     "value": 25.8065,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 28,
+     "subject": "pbo-03",
+     "value": 26.2229,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 39,
+     "subject": "pbo-04",
+     "value": 37.2179,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 50,
+     "subject": "pbo-05",
+     "value": 22.1026,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 61,
+     "subject": "pbo-06",
+     "value": 52.0095,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 72,
+     "subject": "pbo-07",
+     "value": 23.3959,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 83,
+     "subject": "pbo-08",
+     "value": 71.1502,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 94,
+     "subject": "pbo-09",
+     "value": 23.8455,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 105,
+     "subject": "pbo-10",
+     "value": 87.3555,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 117,
+     "subject": "t40-01",
+     "value": 23.2851,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 129,
+     "subject": "t40-02",
+     "value": 30.2876,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 141,
+     "subject": "t40-03",
+     "value": 23.8728,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 153,
+     "subject": "t40-04",
+     "value": 20.9591,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 165,
+     "subject": "t40-05",
+     "value": 45.8662,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 177,
+     "subject": "t40-06",
+     "value": 40.2092,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 189,
+     "subject": "t40-07",
+     "value": 51.9677,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 201,
+     "subject": "t40-08",
+     "value": 28.5893,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 213,
+     "subject": "t40-09",
+     "value": 44.1735,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 225,
+     "subject": "t40-10",
+     "value": 39.0453,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 237,
+     "subject": "t80-01",
+     "value": 35.0011,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 249,
+     "subject": "t80-02",
+     "value": 24.2765,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 261,
+     "subject": "t80-03",
+     "value": 35.6538,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 273,
+     "subject": "t80-04",
+     "value": 29.0041,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 285,
+     "subject": "t80-05",
+     "value": 29.2819,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 297,
+     "subject": "t80-06",
+     "value": 36.9053,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 309,
+     "subject": "t80-07",
+     "value": 34.9501,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 321,
+     "subject": "t80-08",
+     "value": 14.7767,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 333,
+     "subject": "t80-09",
+     "value": 15.1584,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 345,
+     "subject": "t80-10",
+     "value": 44.5183,
+     "x": 273.0
+    },
+    {
+     "censored": false,
+     "source_row": 7,
+     "subject": "pbo-01",
+     "value": 36.4671,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 18,
+     "subject": "pbo-02",
+     "value": 24.1863,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 29,
+     "subject": "pbo-03",
+     "value": 28.4445,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 40,
+     "subject": "pbo-04",
+     "value": 35.7354,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 51,
+     "subject": "pbo-05",
+     "value": 32.374,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 62,
+     "subject": "pbo-06",
+     "value": 47.012,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 73,
+     "subject": "pbo-07",
+     "value": 22.8574,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 84,
+     "subject": "pbo-08",
+     "value": 72.3073,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 95,
+     "subject": "pbo-09",
+     "value": 27.9955,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 106,
+     "subject": "pbo-10",
+     "value": 83.5707,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 118,
+     "subject": "t40-01",
+     "value": 22.0778,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 130,
+     "subject": "t40-02",
+     "value": 35.4201,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 142,
+     "subject": "t40-03",
+     "value": 28.3395,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 154,
+     "subject": "t40-04",
+     "value": 18.0431,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 166,
+     "subject": "t40-05",
+     "value": 44.2329,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 178,
+     "subject": "t40-06",
+     "value": 36.7702,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 190,
+     "subject": "t40-07",
+     "value": 54.4382,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 202,
+     "subject": "t40-08",
+     "value": 26.2851,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 214,
+     "subject": "t40-09",
+     "value": 43.4154,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 226,
+     "subject": "t40-10",
+     "value": 50.5257,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 238,
+     "subject": "t80-01",
+     "value": 30.2751,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 250,
+     "subject": "t80-02",
+     "value": 25.4989,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 262,
+     "subject": "t80-03",
+     "value": 37.3097,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 274,
+     "subject": "t80-04",
+     "value": 29.3117,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 286,
+     "subject": "t80-05",
+     "value": 21.7121,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 298,
+     "subject": "t80-06",
+     "value": 33.4301,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 310,
+     "subject": "t80-07",
+     "value": 30.752,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 322,
+     "subject": "t80-08",
+     "value": 22.3885,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 334,
+     "subject": "t80-09",
+     "value": 26.0303,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 346,
+     "subject": "t80-10",
+     "value": 46.4813,
+     "x": 364.0
+    },
+    {
+     "censored": false,
+     "source_row": 8,
+     "subject": "pbo-01",
+     "value": 36.2351,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 19,
+     "subject": "pbo-02",
+     "value": 16.8796,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 30,
+     "subject": "pbo-03",
+     "value": 21.7828,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 41,
+     "subject": "pbo-04",
+     "value": 41.4216,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 52,
+     "subject": "pbo-05",
+     "value": 25.7788,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 63,
+     "subject": "pbo-06",
+     "value": 55.1706,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 74,
+     "subject": "pbo-07",
+     "value": 29.5037,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 85,
+     "subject": "pbo-08",
+     "value": 70.7587,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 96,
+     "subject": "pbo-09",
+     "value": 25.8718,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 107,
+     "subject": "pbo-10",
+     "value": 80.5947,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 119,
+     "subject": "t40-01",
+     "value": 24.6252,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 131,
+     "subject": "t40-02",
+     "value": 34.4789,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 143,
+     "subject": "t40-03",
+     "value": 23.5421,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 155,
+     "subject": "t40-04",
+     "value": 20.2548,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 167,
+     "subject": "t40-05",
+     "value": 46.452,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 179,
+     "subject": "t40-06",
+     "value": 41.729,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 191,
+     "subject": "t40-07",
+     "value": 52.3582,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 203,
+     "subject": "t40-08",
+     "value": 31.6023,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 215,
+     "subject": "t40-09",
+     "value": 39.584,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 227,
+     "subject": "t40-10",
+     "value": 46.657,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 239,
+     "subject": "t80-01",
+     "value": 36.9404,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 251,
+     "subject": "t80-02",
+     "value": 30.1096,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 263,
+     "subject": "t80-03",
+     "value": 39.8236,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 275,
+     "subject": "t80-04",
+     "value": 29.1879,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 287,
+     "subject": "t80-05",
+     "value": 26.4704,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 299,
+     "subject": "t80-06",
+     "value": 43.4567,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 311,
+     "subject": "t80-07",
+     "value": 33.9298,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 323,
+     "subject": "t80-08",
+     "value": 23.3002,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 335,
+     "subject": "t80-09",
+     "value": 31.1784,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 347,
+     "subject": "t80-10",
+     "value": 48.6328,
+     "x": 420.0
+    },
+    {
+     "censored": false,
+     "source_row": 9,
+     "subject": "pbo-01",
+     "value": 41.4176,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 20,
+     "subject": "pbo-02",
+     "value": 26.4468,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 31,
+     "subject": "pbo-03",
+     "value": 21.7144,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 42,
+     "subject": "pbo-04",
+     "value": 41.0043,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 53,
+     "subject": "pbo-05",
+     "value": 29.5305,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 64,
+     "subject": "pbo-06",
+     "value": 52.3999,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 75,
+     "subject": "pbo-07",
+     "value": 31.9156,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 86,
+     "subject": "pbo-08",
+     "value": 70.1981,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 97,
+     "subject": "pbo-09",
+     "value": 36.4335,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 108,
+     "subject": "pbo-10",
+     "value": 84.6088,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 120,
+     "subject": "t40-01",
+     "value": 27.7529,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 132,
+     "subject": "t40-02",
+     "value": 36.2513,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 144,
+     "subject": "t40-03",
+     "value": 29.7965,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 156,
+     "subject": "t40-04",
+     "value": 18.0828,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 168,
+     "subject": "t40-05",
+     "value": 45.8233,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 180,
+     "subject": "t40-06",
+     "value": 43.1821,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 192,
+     "subject": "t40-07",
+     "value": 52.6997,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 204,
+     "subject": "t40-08",
+     "value": 35.3294,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 216,
+     "subject": "t40-09",
+     "value": 40.2721,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 228,
+     "subject": "t40-10",
+     "value": 50.3809,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 240,
+     "subject": "t80-01",
+     "value": 40.5535,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 252,
+     "subject": "t80-02",
+     "value": 27.9121,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 264,
+     "subject": "t80-03",
+     "value": 39.2712,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 276,
+     "subject": "t80-04",
+     "value": 30.6055,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 288,
+     "subject": "t80-05",
+     "value": 22.7759,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 300,
+     "subject": "t80-06",
+     "value": 44.9553,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 312,
+     "subject": "t80-07",
+     "value": 38.0377,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 324,
+     "subject": "t80-08",
+     "value": 28.3109,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 336,
+     "subject": "t80-09",
+     "value": 27.2661,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 348,
+     "subject": "t80-10",
+     "value": 50.4459,
+     "x": 476.0
+    },
+    {
+     "censored": false,
+     "source_row": 10,
+     "subject": "pbo-01",
+     "value": 34.1484,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 21,
+     "subject": "pbo-02",
+     "value": 19.8409,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 32,
+     "subject": "pbo-03",
+     "value": 30.1291,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 43,
+     "subject": "pbo-04",
+     "value": 42.3672,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 54,
+     "subject": "pbo-05",
+     "value": 30.2619,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 65,
+     "subject": "pbo-06",
+     "value": 57.7393,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 76,
+     "subject": "pbo-07",
+     "value": 35.461,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 87,
+     "subject": "pbo-08",
+     "value": 77.6118,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 98,
+     "subject": "pbo-09",
+     "value": 37.6025,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 109,
+     "subject": "pbo-10",
+     "value": 90.2945,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 121,
+     "subject": "t40-01",
+     "value": 28.5461,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 133,
+     "subject": "t40-02",
+     "value": 36.7498,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 145,
+     "subject": "t40-03",
+     "value": 25.8683,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 157,
+     "subject": "t40-04",
+     "value": 24.1177,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 169,
+     "subject": "t40-05",
+     "value": 45.6562,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 181,
+     "subject": "t40-06",
+     "value": 40.9721,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 193,
+     "subject": "t40-07",
+     "value": 55.7414,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 205,
+     "subject": "t40-08",
+     "value": 34.9278,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 217,
+     "subject": "t40-09",
+     "value": 55.3177,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 229,
+     "subject": "t40-10",
+     "value": 58.2945,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 241,
+     "subject": "t80-01",
+     "value": 30.0809,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 253,
+     "subject": "t80-02",
+     "value": 32.9412,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 265,
+     "subject": "t80-03",
+     "value": 35.3633,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 277,
+     "subject": "t80-04",
+     "value": 34.312,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 289,
+     "subject": "t80-05",
+     "value": 31.5538,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 301,
+     "subject": "t80-06",
+     "value": 42.9841,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 313,
+     "subject": "t80-07",
+     "value": 36.4099,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 325,
+     "subject": "t80-08",
+     "value": 32.6841,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 337,
+     "subject": "t80-09",
+     "value": 23.151,
+     "x": 546.0
+    },
+    {
+     "censored": false,
+     "source_row": 349,
+     "subject": "t80-10",
+     "value": 54.0423,
+     "x": 546.0
+    }
+   ],
+   "simulated_absent": 0
+  }
+ ],
+ "time_unit": "d"
+}

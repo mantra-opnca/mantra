@@ -115,6 +115,14 @@ Every estimate is within about two standard errors of its generating value. `mod
 what the model reads from the data (WT by the two size factors, PMA by `MF`) and that both units
 agree with the events.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. Prediction-corrected (`correction: prediction`), because dose and clearance scale with weight and maturation from neonates to adults: uncorrected, the concentrations of one time axis would mix very different typical profiles. The simulation is censored at the 0.5 mg/L LLOQ, as the data are.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - Allometric exponents are fixed at 3/4 and 1, as the framework prescribes; estimating them, or using

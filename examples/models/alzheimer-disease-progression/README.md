@@ -107,6 +107,14 @@ seeds (11, 12, 13) gave `EPROT` 0.21, 0.55 and 0.31 and `ALPHA` 0.0158, 0.0158 a
 protective effect apart reliably needs more patients, a longer withdrawal or a delayed-start
 design.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check pools the placebo arm and the two dose arms. Every observed percentile lies inside its simulated interval.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - The drug effects are linear in the equilibrated dose rate; no PK, no Emax.

@@ -10,7 +10,7 @@ capabilities = ["generic_ode", "proved_affine_matrix_exponential_backend", "outp
 validation_evidence = ["validation/multi_endpoint/README.md", "validation/generic_ode_affine/README.md"]
 model = "model.json"
 events = "events.json"
-extra_files = ["design.py"]
+extra_files = ["design.py", "vpc-parent-request.json", "vpc-metabolite-request.json"]
 
 [authoring]
 script = "build.sh"
@@ -75,3 +75,65 @@ args = ["fit", "{model}", "{events}", "--threads", "1", "--output", "{out}"]
 start = { KA = 0.6, CL = 6.0, V = 80.0, CLM = 30.0, VM = 15.0 }
 rtol = 1e-5
 atol = 1e-8
+
+[[workflows]]
+name = "vpc-parent-simulation"
+tier = "quick"
+description = "200 replicates of the fitted model (`fit`) on the observed design, for the visual predictive check."
+args = ["simulate", "{model}", "{events}", "--fit", "{fit.out}", "--replicates", "200", "--seed", "2361610", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "vpc-parent"
+tier = "quick"
+description = "The visual predictive check of the fit: the observed statistics against the replicates (vpc-parent-request.json)."
+args = ["vpc", "{model}", "{events}", "--fit", "{fit.out}", "--simulation", "{vpc-parent-simulation.out}", "--request", "{dir}/vpc-parent-request.json", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "vpc-parent-plot"
+tier = "quick"
+description = "The check as a figure specification."
+args = ["plot", "vpc", "{vpc-parent.out}", "--unit", "mg/L", "--output", "{out}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "vpc-parent-figure"
+tier = "quick"
+description = "The figure drawn as SVG (figures/vpc-parent.svg, compared byte for byte)."
+args = ["plot", "render", "{vpc-parent-plot.out}", "--format", "svg", "--output", "{out}"]
+figure = "figures/vpc-parent.svg"
+
+[[workflows]]
+name = "vpc-metabolite-simulation"
+tier = "quick"
+description = "200 replicates of the fitted model (`fit`) on the observed design, for the visual predictive check."
+args = ["simulate", "{model}", "{events}", "--fit", "{fit.out}", "--replicates", "200", "--seed", "2361599", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "vpc-metabolite"
+tier = "quick"
+description = "The visual predictive check of the fit: the observed statistics against the replicates (vpc-metabolite-request.json)."
+args = ["vpc", "{model}", "{events}", "--fit", "{fit.out}", "--simulation", "{vpc-metabolite-simulation.out}", "--request", "{dir}/vpc-metabolite-request.json", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "vpc-metabolite-plot"
+tier = "quick"
+description = "The check as a figure specification."
+args = ["plot", "vpc", "{vpc-metabolite.out}", "--unit", "mg/L", "--output", "{out}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "vpc-metabolite-figure"
+tier = "quick"
+description = "The figure drawn as SVG (figures/vpc-metabolite.svg, compared byte for byte)."
+args = ["plot", "render", "{vpc-metabolite-plot.out}", "--format", "svg", "--output", "{out}"]
+figure = "figures/vpc-metabolite.svg"

@@ -72,6 +72,14 @@ The checked fit starts from `CL = 3, V = 25, Ka = 0.8`, set on a copy with `mant
 set-parameter`. It converges to `CL ≈ 3.95 L/h`, `V ≈ 20.1 L` and `Ka ≈ 1.14 1/h`, with a qualified
 uncertainty report (`expected/fit.json`).
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. Every observed percentile lies inside its simulated interval. At 24 h the 5th percentile and the median are undefined on both sides: most records there are below the 0.1 mg/L LLOQ, and the simulation is censored at the same limit.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - One correlated block. Inter-occasion variability, covariates and other residual models are in the

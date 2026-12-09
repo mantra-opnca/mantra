@@ -109,6 +109,14 @@ The `bfgs` report is qualified. Every estimate is within about two standard erro
 value; EC50 is the least precise (relative SE near 60%), as expected from 40 subjects of four-level
 data.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+A categorical check with `statistic: at_least`: the proportion of assessments at or above each relief level but the first (P(RELIEF >= k)), observed (line) against the 90% interval across the replicates (band, median dashed). The proportion in each category would carry one redundant panel; the tails carry none.
+
+![Categorical predictive check of the relief scores](figures/vpc.svg)
+
 ## Limitations
 
 - No placebo response over time and no informative dropout, both central to Sheiner's analysis of

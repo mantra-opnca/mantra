@@ -1,0 +1,1027 @@
+{
+ "endpoint": "AE_ONSET",
+ "notes": [
+  "event times beyond 364 censored at 364, observed and simulated alike",
+  "fixed-estimate check: every replicate simulates the fitted estimates"
+ ],
+ "other_states": {},
+ "replicates": 200,
+ "request_digest": "sha256:a12606f36d60a974b46472cbd1da34067f3160390acf6a2096ec6d3a1f51e269",
+ "schema_version": "mantra.survival-vpc-summary/v1alpha1",
+ "strata": [
+  {
+   "censored": 13,
+   "name": "DOSE < 50",
+   "observed_curve": [
+    {
+     "at_risk": 30,
+     "survival": 0.9666666666666667,
+     "time": 2.22001
+    },
+    {
+     "at_risk": 29,
+     "survival": 0.9333333333333333,
+     "time": 33.541
+    },
+    {
+     "at_risk": 28,
+     "survival": 0.9,
+     "time": 54.7937
+    },
+    {
+     "at_risk": 27,
+     "survival": 0.8666666666666667,
+     "time": 62.2246
+    },
+    {
+     "at_risk": 26,
+     "survival": 0.8333333333333334,
+     "time": 88.819
+    },
+    {
+     "at_risk": 25,
+     "survival": 0.8,
+     "time": 114.012
+    },
+    {
+     "at_risk": 24,
+     "survival": 0.7666666666666667,
+     "time": 115.399
+    },
+    {
+     "at_risk": 23,
+     "survival": 0.7333333333333334,
+     "time": 116.943
+    },
+    {
+     "at_risk": 22,
+     "survival": 0.7000000000000001,
+     "time": 155.725
+    },
+    {
+     "at_risk": 21,
+     "survival": 0.6666666666666667,
+     "time": 186.023
+    },
+    {
+     "at_risk": 20,
+     "survival": 0.6333333333333334,
+     "time": 194.429
+    },
+    {
+     "at_risk": 19,
+     "survival": 0.6000000000000001,
+     "time": 227.357
+    },
+    {
+     "at_risk": 18,
+     "survival": 0.5666666666666668,
+     "time": 227.698
+    },
+    {
+     "at_risk": 17,
+     "survival": 0.5333333333333334,
+     "time": 232.56
+    },
+    {
+     "at_risk": 16,
+     "survival": 0.5000000000000001,
+     "time": 240.844
+    },
+    {
+     "at_risk": 15,
+     "survival": 0.4666666666666668,
+     "time": 270.269
+    },
+    {
+     "at_risk": 14,
+     "survival": 0.43333333333333346,
+     "time": 334.883
+    }
+   ],
+   "observed_last": 364.0,
+   "points": [
+    {
+     "at_risk": 30,
+     "defined_replicates": 200,
+     "lower": 1.0,
+     "median": 1.0,
+     "observed": 1.0,
+     "time": 0.0,
+     "upper": 1.0
+    },
+    {
+     "at_risk": 29,
+     "defined_replicates": 200,
+     "lower": 0.9333333333333333,
+     "median": 1.0,
+     "observed": 0.9666666666666667,
+     "time": 28.0,
+     "upper": 1.0
+    },
+    {
+     "at_risk": 27,
+     "defined_replicates": 200,
+     "lower": 0.8666666666666667,
+     "median": 0.9333333333333333,
+     "observed": 0.9,
+     "time": 56.0,
+     "upper": 1.0
+    },
+    {
+     "at_risk": 26,
+     "defined_replicates": 200,
+     "lower": 0.8,
+     "median": 0.9,
+     "observed": 0.8666666666666667,
+     "time": 84.0,
+     "upper": 1.0
+    },
+    {
+     "at_risk": 25,
+     "defined_replicates": 200,
+     "lower": 0.7666666666666667,
+     "median": 0.8666666666666667,
+     "observed": 0.8333333333333334,
+     "time": 112.0,
+     "upper": 0.9666666666666667
+    },
+    {
+     "at_risk": 22,
+     "defined_replicates": 200,
+     "lower": 0.7000000000000001,
+     "median": 0.8,
+     "observed": 0.7333333333333334,
+     "time": 140.0,
+     "upper": 0.9
+    },
+    {
+     "at_risk": 21,
+     "defined_replicates": 200,
+     "lower": 0.6666666666666667,
+     "median": 0.7666666666666667,
+     "observed": 0.7000000000000001,
+     "time": 168.0,
+     "upper": 0.9
+    },
+    {
+     "at_risk": 19,
+     "defined_replicates": 200,
+     "lower": 0.6000000000000001,
+     "median": 0.7333333333333334,
+     "observed": 0.6333333333333334,
+     "time": 196.0,
+     "upper": 0.8333333333333334
+    },
+    {
+     "at_risk": 19,
+     "defined_replicates": 200,
+     "lower": 0.5333333333333334,
+     "median": 0.6666666666666667,
+     "observed": 0.6333333333333334,
+     "time": 224.0,
+     "upper": 0.8
+    },
+    {
+     "at_risk": 15,
+     "defined_replicates": 200,
+     "lower": 0.4666666666666668,
+     "median": 0.6333333333333334,
+     "observed": 0.5000000000000001,
+     "time": 252.0,
+     "upper": 0.7666666666666667
+    },
+    {
+     "at_risk": 14,
+     "defined_replicates": 200,
+     "lower": 0.43333333333333346,
+     "median": 0.5666666666666668,
+     "observed": 0.4666666666666668,
+     "time": 280.0,
+     "upper": 0.7000000000000001
+    },
+    {
+     "at_risk": 14,
+     "defined_replicates": 200,
+     "lower": 0.36666666666666675,
+     "median": 0.5333333333333334,
+     "observed": 0.4666666666666668,
+     "time": 308.0,
+     "upper": 0.6666666666666667
+    },
+    {
+     "at_risk": 13,
+     "defined_replicates": 200,
+     "lower": 0.3333333333333334,
+     "median": 0.5000000000000001,
+     "observed": 0.43333333333333346,
+     "time": 336.0,
+     "upper": 0.6333333333333334
+    },
+    {
+     "at_risk": 13,
+     "defined_replicates": 200,
+     "lower": 0.29833333333333334,
+     "median": 0.4666666666666668,
+     "observed": 0.43333333333333346,
+     "time": 364.0,
+     "upper": 0.6000000000000001
+    }
+   ],
+   "simulated_absent": 0,
+   "subjects": 30
+  },
+  {
+   "censored": 10,
+   "name": "DOSE in [50, 150)",
+   "observed_curve": [
+    {
+     "at_risk": 30,
+     "survival": 0.9666666666666667,
+     "time": 25.0278
+    },
+    {
+     "at_risk": 29,
+     "survival": 0.9333333333333333,
+     "time": 31.8118
+    },
+    {
+     "at_risk": 28,
+     "survival": 0.9,
+     "time": 40.9418
+    },
+    {
+     "at_risk": 27,
+     "survival": 0.8666666666666667,
+     "time": 77.029
+    },
+    {
+     "at_risk": 26,
+     "survival": 0.8333333333333334,
+     "time": 82.532
+    },
+    {
+     "at_risk": 25,
+     "survival": 0.8,
+     "time": 113.901
+    },
+    {
+     "at_risk": 24,
+     "survival": 0.7666666666666667,
+     "time": 127.891
+    },
+    {
+     "at_risk": 23,
+     "survival": 0.7333333333333334,
+     "time": 149.335
+    },
+    {
+     "at_risk": 22,
+     "survival": 0.7000000000000001,
+     "time": 158.381
+    },
+    {
+     "at_risk": 21,
+     "survival": 0.6666666666666667,
+     "time": 161.589
+    },
+    {
+     "at_risk": 20,
+     "survival": 0.6333333333333334,
+     "time": 175.023
+    },
+    {
+     "at_risk": 19,
+     "survival": 0.6000000000000001,
+     "time": 186.931
+    },
+    {
+     "at_risk": 18,
+     "survival": 0.5666666666666668,
+     "time": 192.717
+    },
+    {
+     "at_risk": 17,
+     "survival": 0.5333333333333334,
+     "time": 222.25
+    },
+    {
+     "at_risk": 16,
+     "survival": 0.5000000000000001,
+     "time": 267.64
+    },
+    {
+     "at_risk": 15,
+     "survival": 0.4666666666666668,
+     "time": 305.407
+    },
+    {
+     "at_risk": 14,
+     "survival": 0.43333333333333346,
+     "time": 308.582
+    },
+    {
+     "at_risk": 13,
+     "survival": 0.40000000000000013,
+     "time": 313.775
+    },
+    {
+     "at_risk": 12,
+     "survival": 0.36666666666666675,
+     "time": 344.134
+    },
+    {
+     "at_risk": 11,
+     "survival": 0.3333333333333334,
+     "time": 349.635
+    }
+   ],
+   "observed_last": 364.0,
+   "points": [
+    {
+     "at_risk": 30,
+     "defined_replicates": 200,
+     "lower": 1.0,
+     "median": 1.0,
+     "observed": 1.0,
+     "time": 0.0,
+     "upper": 1.0
+    },
+    {
+     "at_risk": 29,
+     "defined_replicates": 200,
+     "lower": 0.9,
+     "median": 0.9666666666666667,
+     "observed": 0.9666666666666667,
+     "time": 28.0,
+     "upper": 1.0
+    },
+    {
+     "at_risk": 27,
+     "defined_replicates": 200,
+     "lower": 0.8,
+     "median": 0.9,
+     "observed": 0.9,
+     "time": 56.0,
+     "upper": 0.9683333333333328
+    },
+    {
+     "at_risk": 25,
+     "defined_replicates": 200,
+     "lower": 0.7333333333333334,
+     "median": 0.8333333333333334,
+     "observed": 0.8333333333333334,
+     "time": 84.0,
+     "upper": 0.9333333333333333
+    },
+    {
+     "at_risk": 25,
+     "defined_replicates": 200,
+     "lower": 0.6333333333333334,
+     "median": 0.7666666666666667,
+     "observed": 0.8333333333333334,
+     "time": 112.0,
+     "upper": 0.9
+    },
+    {
+     "at_risk": 23,
+     "defined_replicates": 200,
+     "lower": 0.5666666666666668,
+     "median": 0.7000000000000001,
+     "observed": 0.7666666666666667,
+     "time": 140.0,
+     "upper": 0.8333333333333334
+    },
+    {
+     "at_risk": 20,
+     "defined_replicates": 200,
+     "lower": 0.4666666666666668,
+     "median": 0.6333333333333334,
+     "observed": 0.6666666666666667,
+     "time": 168.0,
+     "upper": 0.7666666666666667
+    },
+    {
+     "at_risk": 17,
+     "defined_replicates": 200,
+     "lower": 0.43333333333333346,
+     "median": 0.5666666666666668,
+     "observed": 0.5666666666666668,
+     "time": 196.0,
+     "upper": 0.7016666666666662
+    },
+    {
+     "at_risk": 16,
+     "defined_replicates": 200,
+     "lower": 0.36666666666666675,
+     "median": 0.5000000000000001,
+     "observed": 0.5333333333333334,
+     "time": 224.0,
+     "upper": 0.6333333333333334
+    },
+    {
+     "at_risk": 16,
+     "defined_replicates": 200,
+     "lower": 0.3000000000000001,
+     "median": 0.43333333333333346,
+     "observed": 0.5333333333333334,
+     "time": 252.0,
+     "upper": 0.6000000000000001
+    },
+    {
+     "at_risk": 15,
+     "defined_replicates": 200,
+     "lower": 0.26499999999999996,
+     "median": 0.40000000000000013,
+     "observed": 0.5000000000000001,
+     "time": 280.0,
+     "upper": 0.5333333333333334
+    },
+    {
+     "at_risk": 14,
+     "defined_replicates": 200,
+     "lower": 0.2333333333333334,
+     "median": 0.3333333333333334,
+     "observed": 0.4666666666666668,
+     "time": 308.0,
+     "upper": 0.4666666666666668
+    },
+    {
+     "at_risk": 12,
+     "defined_replicates": 200,
+     "lower": 0.20000000000000007,
+     "median": 0.3000000000000001,
+     "observed": 0.40000000000000013,
+     "time": 336.0,
+     "upper": 0.43333333333333346
+    },
+    {
+     "at_risk": 10,
+     "defined_replicates": 200,
+     "lower": 0.1333333333333334,
+     "median": 0.2666666666666667,
+     "observed": 0.3333333333333334,
+     "time": 364.0,
+     "upper": 0.40000000000000013
+    }
+   ],
+   "simulated_absent": 0,
+   "subjects": 30
+  },
+  {
+   "censored": 4,
+   "name": "DOSE in [150, 300)",
+   "observed_curve": [
+    {
+     "at_risk": 30,
+     "survival": 0.9666666666666667,
+     "time": 15.8786
+    },
+    {
+     "at_risk": 29,
+     "survival": 0.9333333333333333,
+     "time": 17.5571
+    },
+    {
+     "at_risk": 28,
+     "survival": 0.9,
+     "time": 18.0851
+    },
+    {
+     "at_risk": 27,
+     "survival": 0.8666666666666667,
+     "time": 29.9081
+    },
+    {
+     "at_risk": 26,
+     "survival": 0.8333333333333334,
+     "time": 40.3774
+    },
+    {
+     "at_risk": 25,
+     "survival": 0.8,
+     "time": 62.5655
+    },
+    {
+     "at_risk": 24,
+     "survival": 0.7666666666666667,
+     "time": 66.7228
+    },
+    {
+     "at_risk": 23,
+     "survival": 0.7333333333333334,
+     "time": 69.6495
+    },
+    {
+     "at_risk": 22,
+     "survival": 0.7000000000000001,
+     "time": 71.8051
+    },
+    {
+     "at_risk": 21,
+     "survival": 0.6666666666666667,
+     "time": 85.7933
+    },
+    {
+     "at_risk": 20,
+     "survival": 0.6333333333333334,
+     "time": 117.898
+    },
+    {
+     "at_risk": 19,
+     "survival": 0.6000000000000001,
+     "time": 126.831
+    },
+    {
+     "at_risk": 18,
+     "survival": 0.5666666666666668,
+     "time": 129.852
+    },
+    {
+     "at_risk": 17,
+     "survival": 0.5333333333333334,
+     "time": 143.466
+    },
+    {
+     "at_risk": 16,
+     "survival": 0.5000000000000001,
+     "time": 145.355
+    },
+    {
+     "at_risk": 15,
+     "survival": 0.4666666666666668,
+     "time": 151.186
+    },
+    {
+     "at_risk": 14,
+     "survival": 0.43333333333333346,
+     "time": 153.972
+    },
+    {
+     "at_risk": 13,
+     "survival": 0.40000000000000013,
+     "time": 163.944
+    },
+    {
+     "at_risk": 12,
+     "survival": 0.36666666666666675,
+     "time": 182.259
+    },
+    {
+     "at_risk": 11,
+     "survival": 0.3333333333333334,
+     "time": 190.988
+    },
+    {
+     "at_risk": 10,
+     "survival": 0.3000000000000001,
+     "time": 192.904
+    },
+    {
+     "at_risk": 9,
+     "survival": 0.2666666666666667,
+     "time": 197.504
+    },
+    {
+     "at_risk": 8,
+     "survival": 0.2333333333333334,
+     "time": 205.846
+    },
+    {
+     "at_risk": 7,
+     "survival": 0.20000000000000007,
+     "time": 221.056
+    },
+    {
+     "at_risk": 6,
+     "survival": 0.16666666666666674,
+     "time": 221.361
+    },
+    {
+     "at_risk": 5,
+     "survival": 0.1333333333333334,
+     "time": 300.663
+    }
+   ],
+   "observed_last": 364.0,
+   "points": [
+    {
+     "at_risk": 30,
+     "defined_replicates": 200,
+     "lower": 1.0,
+     "median": 1.0,
+     "observed": 1.0,
+     "time": 0.0,
+     "upper": 1.0
+    },
+    {
+     "at_risk": 27,
+     "defined_replicates": 200,
+     "lower": 0.8333333333333334,
+     "median": 0.9333333333333333,
+     "observed": 0.9,
+     "time": 28.0,
+     "upper": 1.0
+    },
+    {
+     "at_risk": 25,
+     "defined_replicates": 200,
+     "lower": 0.7000000000000001,
+     "median": 0.8333333333333334,
+     "observed": 0.8333333333333334,
+     "time": 56.0,
+     "upper": 0.9333333333333333
+    },
+    {
+     "at_risk": 21,
+     "defined_replicates": 200,
+     "lower": 0.5666666666666668,
+     "median": 0.7000000000000001,
+     "observed": 0.7000000000000001,
+     "time": 84.0,
+     "upper": 0.8333333333333334
+    },
+    {
+     "at_risk": 20,
+     "defined_replicates": 200,
+     "lower": 0.4666666666666668,
+     "median": 0.6000000000000001,
+     "observed": 0.6666666666666667,
+     "time": 112.0,
+     "upper": 0.7333333333333334
+    },
+    {
+     "at_risk": 17,
+     "defined_replicates": 200,
+     "lower": 0.36666666666666675,
+     "median": 0.5000000000000001,
+     "observed": 0.5666666666666668,
+     "time": 140.0,
+     "upper": 0.6666666666666667
+    },
+    {
+     "at_risk": 12,
+     "defined_replicates": 200,
+     "lower": 0.3000000000000001,
+     "median": 0.43333333333333346,
+     "observed": 0.40000000000000013,
+     "time": 168.0,
+     "upper": 0.5666666666666668
+    },
+    {
+     "at_risk": 9,
+     "defined_replicates": 200,
+     "lower": 0.20000000000000007,
+     "median": 0.3333333333333334,
+     "observed": 0.3000000000000001,
+     "time": 196.0,
+     "upper": 0.5000000000000001
+    },
+    {
+     "at_risk": 5,
+     "defined_replicates": 200,
+     "lower": 0.1333333333333334,
+     "median": 0.3000000000000001,
+     "observed": 0.16666666666666674,
+     "time": 224.0,
+     "upper": 0.43333333333333346
+    },
+    {
+     "at_risk": 5,
+     "defined_replicates": 200,
+     "lower": 0.10000000000000003,
+     "median": 0.2333333333333334,
+     "observed": 0.16666666666666674,
+     "time": 252.0,
+     "upper": 0.36666666666666675
+    },
+    {
+     "at_risk": 5,
+     "defined_replicates": 200,
+     "lower": 0.09833333333333329,
+     "median": 0.20000000000000007,
+     "observed": 0.16666666666666674,
+     "time": 280.0,
+     "upper": 0.3333333333333334
+    },
+    {
+     "at_risk": 4,
+     "defined_replicates": 200,
+     "lower": 0.0666666666666667,
+     "median": 0.16666666666666674,
+     "observed": 0.1333333333333334,
+     "time": 308.0,
+     "upper": 0.2683333333333328
+    },
+    {
+     "at_risk": 4,
+     "defined_replicates": 200,
+     "lower": 0.03333333333333335,
+     "median": 0.1333333333333334,
+     "observed": 0.1333333333333334,
+     "time": 336.0,
+     "upper": 0.2666666666666667
+    },
+    {
+     "at_risk": 4,
+     "defined_replicates": 200,
+     "lower": 0.03333333333333335,
+     "median": 0.10000000000000003,
+     "observed": 0.1333333333333334,
+     "time": 364.0,
+     "upper": 0.20000000000000007
+    }
+   ],
+   "simulated_absent": 0,
+   "subjects": 30
+  },
+  {
+   "censored": 0,
+   "name": "DOSE >= 300",
+   "observed_curve": [
+    {
+     "at_risk": 30,
+     "survival": 0.9666666666666667,
+     "time": 11.8394
+    },
+    {
+     "at_risk": 29,
+     "survival": 0.9333333333333333,
+     "time": 13.2194
+    },
+    {
+     "at_risk": 28,
+     "survival": 0.9,
+     "time": 28.9044
+    },
+    {
+     "at_risk": 27,
+     "survival": 0.8666666666666667,
+     "time": 31.5044
+    },
+    {
+     "at_risk": 26,
+     "survival": 0.8333333333333334,
+     "time": 35.5019
+    },
+    {
+     "at_risk": 25,
+     "survival": 0.8,
+     "time": 37.1647
+    },
+    {
+     "at_risk": 24,
+     "survival": 0.7666666666666667,
+     "time": 41.9191
+    },
+    {
+     "at_risk": 23,
+     "survival": 0.7333333333333334,
+     "time": 48.456
+    },
+    {
+     "at_risk": 22,
+     "survival": 0.7000000000000001,
+     "time": 52.2648
+    },
+    {
+     "at_risk": 21,
+     "survival": 0.6666666666666667,
+     "time": 52.503
+    },
+    {
+     "at_risk": 20,
+     "survival": 0.6333333333333334,
+     "time": 63.5103
+    },
+    {
+     "at_risk": 19,
+     "survival": 0.6000000000000001,
+     "time": 72.0487
+    },
+    {
+     "at_risk": 18,
+     "survival": 0.5666666666666668,
+     "time": 75.7255
+    },
+    {
+     "at_risk": 17,
+     "survival": 0.5333333333333334,
+     "time": 77.4714
+    },
+    {
+     "at_risk": 16,
+     "survival": 0.5000000000000001,
+     "time": 78.9894
+    },
+    {
+     "at_risk": 15,
+     "survival": 0.4666666666666668,
+     "time": 104.478
+    },
+    {
+     "at_risk": 14,
+     "survival": 0.43333333333333346,
+     "time": 112.0
+    },
+    {
+     "at_risk": 13,
+     "survival": 0.40000000000000013,
+     "time": 121.759
+    },
+    {
+     "at_risk": 12,
+     "survival": 0.36666666666666675,
+     "time": 122.223
+    },
+    {
+     "at_risk": 11,
+     "survival": 0.3333333333333334,
+     "time": 123.449
+    },
+    {
+     "at_risk": 10,
+     "survival": 0.3000000000000001,
+     "time": 134.09
+    },
+    {
+     "at_risk": 9,
+     "survival": 0.2666666666666667,
+     "time": 154.861
+    },
+    {
+     "at_risk": 8,
+     "survival": 0.2333333333333334,
+     "time": 161.545
+    },
+    {
+     "at_risk": 7,
+     "survival": 0.20000000000000007,
+     "time": 165.61
+    },
+    {
+     "at_risk": 6,
+     "survival": 0.16666666666666674,
+     "time": 169.153
+    },
+    {
+     "at_risk": 5,
+     "survival": 0.1333333333333334,
+     "time": 206.526
+    },
+    {
+     "at_risk": 4,
+     "survival": 0.10000000000000003,
+     "time": 208.924
+    },
+    {
+     "at_risk": 3,
+     "survival": 0.0666666666666667,
+     "time": 232.562
+    },
+    {
+     "at_risk": 2,
+     "survival": 0.03333333333333335,
+     "time": 265.529
+    },
+    {
+     "at_risk": 1,
+     "survival": 0.0,
+     "time": 311.315
+    }
+   ],
+   "observed_last": 311.315,
+   "points": [
+    {
+     "at_risk": 30,
+     "defined_replicates": 200,
+     "lower": 1.0,
+     "median": 1.0,
+     "observed": 1.0,
+     "time": 0.0,
+     "upper": 1.0
+    },
+    {
+     "at_risk": 28,
+     "defined_replicates": 200,
+     "lower": 0.765,
+     "median": 0.8666666666666667,
+     "observed": 0.9333333333333333,
+     "time": 28.0,
+     "upper": 0.9333333333333333
+    },
+    {
+     "at_risk": 20,
+     "defined_replicates": 200,
+     "lower": 0.5333333333333334,
+     "median": 0.6666666666666667,
+     "observed": 0.6666666666666667,
+     "time": 56.0,
+     "upper": 0.7666666666666667
+    },
+    {
+     "at_risk": 15,
+     "defined_replicates": 200,
+     "lower": 0.36666666666666675,
+     "median": 0.5000000000000001,
+     "observed": 0.5000000000000001,
+     "time": 84.0,
+     "upper": 0.6333333333333334
+    },
+    {
+     "at_risk": 14,
+     "defined_replicates": 200,
+     "lower": 0.2333333333333334,
+     "median": 0.36666666666666675,
+     "observed": 0.43333333333333346,
+     "time": 112.0,
+     "upper": 0.5000000000000001
+    },
+    {
+     "at_risk": 9,
+     "defined_replicates": 200,
+     "lower": 0.1333333333333334,
+     "median": 0.2666666666666667,
+     "observed": 0.3000000000000001,
+     "time": 140.0,
+     "upper": 0.40000000000000013
+    },
+    {
+     "at_risk": 6,
+     "defined_replicates": 200,
+     "lower": 0.10000000000000003,
+     "median": 0.20000000000000007,
+     "observed": 0.20000000000000007,
+     "time": 168.0,
+     "upper": 0.3000000000000001
+    },
+    {
+     "at_risk": 5,
+     "defined_replicates": 200,
+     "lower": 0.06499999999999995,
+     "median": 0.1333333333333334,
+     "observed": 0.16666666666666674,
+     "time": 196.0,
+     "upper": 0.2333333333333334
+    },
+    {
+     "at_risk": 3,
+     "defined_replicates": 200,
+     "lower": 0.03333333333333335,
+     "median": 0.10000000000000003,
+     "observed": 0.10000000000000003,
+     "time": 224.0,
+     "upper": 0.20000000000000007
+    },
+    {
+     "at_risk": 2,
+     "defined_replicates": 200,
+     "lower": 0.0,
+     "median": 0.0666666666666667,
+     "observed": 0.0666666666666667,
+     "time": 252.0,
+     "upper": 0.1333333333333334
+    },
+    {
+     "at_risk": 1,
+     "defined_replicates": 200,
+     "lower": 0.0,
+     "median": 0.05000000000000002,
+     "observed": 0.03333333333333335,
+     "time": 280.0,
+     "upper": 0.10000000000000003
+    },
+    {
+     "at_risk": 1,
+     "defined_replicates": 200,
+     "lower": 0.0,
+     "median": 0.03333333333333335,
+     "observed": 0.03333333333333335,
+     "time": 308.0,
+     "upper": 0.10000000000000003
+    },
+    {
+     "at_risk": 0,
+     "defined_replicates": 200,
+     "lower": 0.0,
+     "median": 0.03333333333333335,
+     "observed": 0.0,
+     "time": 336.0,
+     "upper": 0.06833333333333279
+    },
+    {
+     "at_risk": 0,
+     "defined_replicates": 200,
+     "lower": 0.0,
+     "median": 0.0,
+     "observed": 0.0,
+     "time": 364.0,
+     "upper": 0.0666666666666667
+    }
+   ],
+   "simulated_absent": 0,
+   "subjects": 30
+  }
+ ],
+ "time_unit": "d"
+}

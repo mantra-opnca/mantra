@@ -1,0 +1,34 @@
+{
+ "eta": {
+  "finite": 100800,
+  "max": 1.3271542307627457,
+  "min": -1.217227826077933,
+  "n": 100800,
+  "sum": 34.66877804840084,
+  "sum_of_squares": 8777.169565334989
+ },
+ "prediction": {
+  "finite": 33600,
+  "max": 8.943611105313762,
+  "min": 1.2349463336257549e-08,
+  "n": 33600,
+  "sum": 62726.4582922755,
+  "sum_of_squares": 176111.9232096311
+ },
+ "record_states": {
+  "censored": 1656,
+  "observed": 31944
+ },
+ "records": 33600,
+ "replicates": 200,
+ "schema_version": "mantra.simulation-report/v1alpha1",
+ "seed": 2361501,
+ "simulated_observation": {
+  "finite": 33600,
+  "max": 9.803238954488153,
+  "min": -0.20139477564248526,
+  "n": 33600,
+  "sum": 62751.0281917165,
+  "sum_of_squares": 177867.23183951763
+ }
+}

@@ -1,0 +1,2080 @@
+{
+ "endpoint": "DV",
+ "kind": "pcvpc",
+ "notes": [
+  "design assumptions: dosing and sampling as recorded; no dropout; no adaptive dosing",
+  "fixed-estimate check: every replicate simulates the fitted estimates"
+ ],
+ "other_states": {},
+ "replicates": 200,
+ "request_digest": "sha256:3b1886af6453ff27abf98216a91f2a7336a480fe912eff4e5da0b359b30dd4f9",
+ "schema_version": "mantra.vpc-summary/v1alpha1",
+ "strata": [
+  {
+   "bins": [
+    {
+     "lower": 2.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 11.419333189996566
+      },
+      {
+       "probability": 0.5,
+       "value": 17.138104807970578
+      },
+      {
+       "probability": 0.95,
+       "value": 24.640375279298887
+      }
+     ],
+     "observed_censored": 0,
+     "records": 20,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 9.381714232317778,
+       "median": 11.181352434946861,
+       "probability": 0.05,
+       "upper": 13.521544297509266
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 14.605611678490325,
+       "median": 16.379174323228362,
+       "probability": 0.5,
+       "upper": 18.564084500290665
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 20.51828534615795,
+       "median": 23.85403603445102,
+       "probability": 0.95,
+       "upper": 27.843694051274174
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4000,
+     "upper": 2.0,
+     "x": 2.0
+    },
+    {
+     "lower": 11.5,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 5.2782918499639155
+      },
+      {
+       "probability": 0.5,
+       "value": 8.631655869178338
+      },
+      {
+       "probability": 0.95,
+       "value": 13.663900588589193
+      }
+     ],
+     "observed_censored": 0,
+     "records": 20,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 4.992207987745148,
+       "median": 6.079180162436273,
+       "probability": 0.05,
+       "upper": 7.283157398846465
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 7.863950987868423,
+       "median": 8.79767796114816,
+       "probability": 0.5,
+       "upper": 9.806200655091745
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 10.731628962979082,
+       "median": 12.312468722502754,
+       "probability": 0.95,
+       "upper": 14.063926085369475
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4000,
+     "upper": 11.5,
+     "x": 11.5
+    },
+    {
+     "lower": 26.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 20.23131525186432
+      },
+      {
+       "probability": 0.5,
+       "value": 27.51681873265634
+      },
+      {
+       "probability": 0.95,
+       "value": 40.78077790903403
+      }
+     ],
+     "observed_censored": 0,
+     "records": 20,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 17.09786322011771,
+       "median": 20.152595067359663,
+       "probability": 0.05,
+       "upper": 23.13456355816962
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 24.902363128311272,
+       "median": 27.700960973756025,
+       "probability": 0.5,
+       "upper": 30.13830006548869
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 33.17121539710213,
+       "median": 37.699201380941204,
+       "probability": 0.95,
+       "upper": 44.068654455681795
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4000,
+     "upper": 26.0,
+     "x": 26.0
+    },
+    {
+     "lower": 35.5,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 10.250100129299367
+      },
+      {
+       "probability": 0.5,
+       "value": 14.336553122333038
+      },
+      {
+       "probability": 0.95,
+       "value": 20.119923080601698
+      }
+     ],
+     "observed_censored": 0,
+     "records": 20,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 7.827181498492066,
+       "median": 10.256711931877764,
+       "probability": 0.05,
+       "upper": 11.92204421187658
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 13.37350499497605,
+       "median": 15.052583431333202,
+       "probability": 0.5,
+       "upper": 16.880697919720546
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 18.229926593428136,
+       "median": 21.262556700068348,
+       "probability": 0.95,
+       "upper": 25.28511285074773
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4000,
+     "upper": 35.5,
+     "x": 35.5
+    },
+    {
+     "lower": 50.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 22.660165475872216
+      },
+      {
+       "probability": 0.5,
+       "value": 28.893818606141174
+      },
+      {
+       "probability": 0.95,
+       "value": 43.30480931270937
+      }
+     ],
+     "observed_censored": 0,
+     "records": 20,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 19.235319144814408,
+       "median": 22.5679415432514,
+       "probability": 0.05,
+       "upper": 25.94160169713339
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 28.142918771753788,
+       "median": 31.09313156643856,
+       "probability": 0.5,
+       "upper": 34.11331593575981
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 37.52686354954719,
+       "median": 42.11085572196541,
+       "probability": 0.95,
+       "upper": 48.815852730195985
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4000,
+     "upper": 50.0,
+     "x": 50.0
+    },
+    {
+     "lower": 59.5,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 12.60867486353294
+      },
+      {
+       "probability": 0.5,
+       "value": 18.24822484415663
+      },
+      {
+       "probability": 0.95,
+       "value": 30.16978363866026
+      }
+     ],
+     "observed_censored": 0,
+     "records": 20,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 8.509843813240394,
+       "median": 11.523214003650434,
+       "probability": 0.05,
+       "upper": 13.983385677353676
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 15.204972946499746,
+       "median": 17.351425287706956,
+       "probability": 0.5,
+       "upper": 19.884013210769744
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 22.58949278616344,
+       "median": 26.185635126768375,
+       "probability": 0.95,
+       "upper": 30.848210310629057
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4000,
+     "upper": 59.5,
+     "x": 59.5
+    },
+    {
+     "lower": 74.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 24.340526734992437
+      },
+      {
+       "probability": 0.5,
+       "value": 31.10101057069425
+      },
+      {
+       "probability": 0.95,
+       "value": 45.72508579608972
+      }
+     ],
+     "observed_censored": 0,
+     "records": 20,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 20.02981724738972,
+       "median": 23.277125689132056,
+       "probability": 0.05,
+       "upper": 26.765947413816424
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 28.72098004008722,
+       "median": 32.02529902535768,
+       "probability": 0.5,
+       "upper": 35.38333491784022
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 38.95064857824434,
+       "median": 43.98748678335169,
+       "probability": 0.95,
+       "upper": 50.039802440671934
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4000,
+     "upper": 74.0,
+     "x": 74.0
+    },
+    {
+     "lower": 83.5,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 13.014934023575329
+      },
+      {
+       "probability": 0.5,
+       "value": 16.35046248223853
+      },
+      {
+       "probability": 0.95,
+       "value": 33.36132269503473
+      }
+     ],
+     "observed_censored": 0,
+     "records": 20,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 8.37869645465067,
+       "median": 10.922311729222725,
+       "probability": 0.05,
+       "upper": 13.832610471817736
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 15.534073234138786,
+       "median": 17.696101546991294,
+       "probability": 0.5,
+       "upper": 20.160497903549963
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 22.473835407057287,
+       "median": 26.72627028263404,
+       "probability": 0.95,
+       "upper": 32.6273981884038
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4000,
+     "upper": 83.5,
+     "x": 83.5
+    },
+    {
+     "lower": 86.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 25.015332582590315
+      },
+      {
+       "probability": 0.5,
+       "value": 31.821537424235014
+      },
+      {
+       "probability": 0.95,
+       "value": 47.43549380283656
+      }
+     ],
+     "observed_censored": 0,
+     "records": 20,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 19.39565209806809,
+       "median": 23.247705337744804,
+       "probability": 0.05,
+       "upper": 26.33234486415009
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 28.66167059131083,
+       "median": 31.583358055913763,
+       "probability": 0.5,
+       "upper": 34.52783110097095
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 37.058179738549875,
+       "median": 43.048425973580706,
+       "probability": 0.95,
+       "upper": 49.83343969525024
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4000,
+     "upper": 86.0,
+     "x": 86.0
+    },
+    {
+     "lower": 90.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 15.07070096131437
+      },
+      {
+       "probability": 0.5,
+       "value": 22.024842776377064
+      },
+      {
+       "probability": 0.95,
+       "value": 31.210198119362676
+      }
+     ],
+     "observed_censored": 0,
+     "records": 20,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 13.745746523196429,
+       "median": 16.598703496875526,
+       "probability": 0.05,
+       "upper": 19.655377014112865
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 21.611122675215178,
+       "median": 23.856609704116494,
+       "probability": 0.5,
+       "upper": 26.765418293636117
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 29.782227766812564,
+       "median": 33.39233964924872,
+       "probability": 0.95,
+       "upper": 40.7234016213369
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4000,
+     "upper": 90.0,
+     "x": 90.0
+    },
+    {
+     "lower": 96.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 11.190346053112098
+      },
+      {
+       "probability": 0.5,
+       "value": 15.290546187244361
+      },
+      {
+       "probability": 0.95,
+       "value": 27.591891543945668
+      }
+     ],
+     "observed_censored": 0,
+     "records": 20,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 7.208885443136656,
+       "median": 9.790377333397155,
+       "probability": 0.05,
+       "upper": 11.875031699839802
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 13.759984257965908,
+       "median": 15.854289614099915,
+       "probability": 0.5,
+       "upper": 17.851808422626174
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 20.341649384040327,
+       "median": 24.022350739919794,
+       "probability": 0.95,
+       "upper": 29.548962660337207
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4000,
+     "upper": 96.0,
+     "x": 96.0
+    }
+   ],
+   "name": "all",
+   "points": [
+    {
+     "censored": false,
+     "source_row": 2,
+     "subject": "s01",
+     "value": 11.568061423843227,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 25,
+     "subject": "s02",
+     "value": 16.680538895629816,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 48,
+     "subject": "s03",
+     "value": 18.20129014081593,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 71,
+     "subject": "s04",
+     "value": 21.881403117944217,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 94,
+     "subject": "s05",
+     "value": 24.439550235048745,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 117,
+     "subject": "s06",
+     "value": 19.28973650163857,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 140,
+     "subject": "s07",
+     "value": 8.593496746909983,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 163,
+     "subject": "s08",
+     "value": 15.437777428524024,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 186,
+     "subject": "s09",
+     "value": 17.66711247976539,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 209,
+     "subject": "s10",
+     "value": 14.809136141199271,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 232,
+     "subject": "s11",
+     "value": 13.366806122025094,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 255,
+     "subject": "s12",
+     "value": 15.96807765503504,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 278,
+     "subject": "s13",
+     "value": 18.244802823631588,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 301,
+     "subject": "s14",
+     "value": 28.456051120051544,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 324,
+     "subject": "s15",
+     "value": 16.842054244191747,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 347,
+     "subject": "s16",
+     "value": 20.738297348827864,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 370,
+     "subject": "s17",
+     "value": 17.434155371749405,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 393,
+     "subject": "s18",
+     "value": 14.142282381326876,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 416,
+     "subject": "s19",
+     "value": 12.207301580643406,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 439,
+     "subject": "s20",
+     "value": 17.533193954659133,
+     "x": 2.0
+    },
+    {
+     "censored": false,
+     "source_row": 3,
+     "subject": "s01",
+     "value": 6.7759437176929165,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 26,
+     "subject": "s02",
+     "value": 10.378397191630548,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 49,
+     "subject": "s03",
+     "value": 12.333059378662819,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 72,
+     "subject": "s04",
+     "value": 10.691586761703396,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 95,
+     "subject": "s05",
+     "value": 14.977782495903103,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 118,
+     "subject": "s06",
+     "value": 11.50266962557381,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 141,
+     "subject": "s07",
+     "value": 5.6670066985110905,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 164,
+     "subject": "s08",
+     "value": 4.943234298434051,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 187,
+     "subject": "s09",
+     "value": 7.566777996080016,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 210,
+     "subject": "s10",
+     "value": 11.165639596852534,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 233,
+     "subject": "s11",
+     "value": 7.198317009458856,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 256,
+     "subject": "s12",
+     "value": 8.19754291573067,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 279,
+     "subject": "s13",
+     "value": 11.610259192954564,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 302,
+     "subject": "s14",
+     "value": 13.59474890925688,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 325,
+     "subject": "s15",
+     "value": 5.295926457939172,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 348,
+     "subject": "s16",
+     "value": 8.135373401956944,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 371,
+     "subject": "s17",
+     "value": 8.405978220684725,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 394,
+     "subject": "s18",
+     "value": 6.793184885491222,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 417,
+     "subject": "s19",
+     "value": 8.980661510159463,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 440,
+     "subject": "s20",
+     "value": 8.85733351767195,
+     "x": 11.5
+    },
+    {
+     "censored": false,
+     "source_row": 7,
+     "subject": "s01",
+     "value": 20.517054963221973,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 30,
+     "subject": "s02",
+     "value": 31.972892771657815,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 53,
+     "subject": "s03",
+     "value": 41.69434941590532,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 76,
+     "subject": "s04",
+     "value": 38.887466980401975,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 99,
+     "subject": "s05",
+     "value": 34.49018018267087,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 122,
+     "subject": "s06",
+     "value": 18.578279754515474,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 145,
+     "subject": "s07",
+     "value": 23.147227195704815,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 168,
+     "subject": "s08",
+     "value": 24.01634168563723,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 191,
+     "subject": "s09",
+     "value": 30.859961999167776,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 214,
+     "subject": "s10",
+     "value": 26.67063984692909,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 237,
+     "subject": "s11",
+     "value": 21.86217882864926,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 260,
+     "subject": "s12",
+     "value": 23.628834084770727,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 283,
+     "subject": "s13",
+     "value": 34.63133012784391,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 306,
+     "subject": "s14",
+     "value": 40.73269519814607,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 329,
+     "subject": "s15",
+     "value": 28.362997618383588,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 352,
+     "subject": "s16",
+     "value": 29.84225831052449,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 375,
+     "subject": "s17",
+     "value": 24.81945098817313,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 398,
+     "subject": "s18",
+     "value": 20.31831712014584,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 421,
+     "subject": "s19",
+     "value": 24.50550194454907,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 444,
+     "subject": "s20",
+     "value": 28.478407365807367,
+     "x": 26.0
+    },
+    {
+     "censored": false,
+     "source_row": 8,
+     "subject": "s01",
+     "value": 11.838078215763199,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 31,
+     "subject": "s02",
+     "value": 17.766366241510966,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 54,
+     "subject": "s03",
+     "value": 17.895640491836044,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 77,
+     "subject": "s04",
+     "value": 16.982114834868867,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 100,
+     "subject": "s05",
+     "value": 22.57068343299329,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 123,
+     "subject": "s06",
+     "value": 16.864370411421447,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 146,
+     "subject": "s07",
+     "value": 14.042141385174478,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 169,
+     "subject": "s08",
+     "value": 10.330841480111982,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 192,
+     "subject": "s09",
+     "value": 13.40802127008579,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 215,
+     "subject": "s10",
+     "value": 12.258400481845415,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 238,
+     "subject": "s11",
+     "value": 12.012645978335781,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 261,
+     "subject": "s12",
+     "value": 12.459993686304776,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 284,
+     "subject": "s13",
+     "value": 19.136410376984337,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 307,
+     "subject": "s14",
+     "value": 19.990935693633716,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 330,
+     "subject": "s15",
+     "value": 8.716014463859706,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 353,
+     "subject": "s16",
+     "value": 16.279648262055556,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 376,
+     "subject": "s17",
+     "value": 12.780125984193415,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 399,
+     "subject": "s18",
+     "value": 14.630964859491598,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 422,
+     "subject": "s19",
+     "value": 16.647379565848972,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 445,
+     "subject": "s20",
+     "value": 10.389350927742514,
+     "x": 35.5
+    },
+    {
+     "censored": false,
+     "source_row": 12,
+     "subject": "s01",
+     "value": 26.862111900230182,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 35,
+     "subject": "s02",
+     "value": 27.03834728110979,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 58,
+     "subject": "s03",
+     "value": 48.360283228982844,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 81,
+     "subject": "s04",
+     "value": 35.167762890547905,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 104,
+     "subject": "s05",
+     "value": 38.85656773858712,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 127,
+     "subject": "s06",
+     "value": 34.272735106357814,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 150,
+     "subject": "s07",
+     "value": 22.153528194186645,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 173,
+     "subject": "s08",
+     "value": 22.68683059596093,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 196,
+     "subject": "s09",
+     "value": 28.830691944487263,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 219,
+     "subject": "s10",
+     "value": 29.905424788960445,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 242,
+     "subject": "s11",
+     "value": 25.019715020124472,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 265,
+     "subject": "s12",
+     "value": 30.23279184613136,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 288,
+     "subject": "s13",
+     "value": 35.58275338432934,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 311,
+     "subject": "s14",
+     "value": 43.03873173816865,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 334,
+     "subject": "s15",
+     "value": 27.73289324475586,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 357,
+     "subject": "s16",
+     "value": 27.215867572417498,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 380,
+     "subject": "s17",
+     "value": 24.436601185464948,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 403,
+     "subject": "s18",
+     "value": 32.20696498957312,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 426,
+     "subject": "s19",
+     "value": 28.956945267795085,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 449,
+     "subject": "s20",
+     "value": 25.08635026591978,
+     "x": 50.0
+    },
+    {
+     "censored": false,
+     "source_row": 13,
+     "subject": "s01",
+     "value": 17.96974386365349,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 36,
+     "subject": "s02",
+     "value": 17.34207518899158,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 59,
+     "subject": "s03",
+     "value": 35.48165643342039,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 82,
+     "subject": "s04",
+     "value": 20.149433311501873,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 105,
+     "subject": "s05",
+     "value": 18.526705824659775,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 128,
+     "subject": "s06",
+     "value": 19.35192056685749,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 151,
+     "subject": "s07",
+     "value": 29.890211386304458,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 174,
+     "subject": "s08",
+     "value": 14.333842385811781,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 197,
+     "subject": "s09",
+     "value": 22.045212129664762,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 220,
+     "subject": "s10",
+     "value": 19.558215126595154,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 243,
+     "subject": "s11",
+     "value": 10.966448903622235,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 266,
+     "subject": "s12",
+     "value": 13.846555092063914,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 289,
+     "subject": "s13",
+     "value": 23.166254990671092,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 312,
+     "subject": "s14",
+     "value": 22.0346385932924,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 335,
+     "subject": "s15",
+     "value": 12.695107808791398,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 358,
+     "subject": "s16",
+     "value": 17.677517832445925,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 381,
+     "subject": "s17",
+     "value": 16.21118705366332,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 404,
+     "subject": "s18",
+     "value": 15.29782600894443,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 427,
+     "subject": "s19",
+     "value": 18.636468404982605,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 450,
+     "subject": "s20",
+     "value": 15.182848283507422,
+     "x": 59.5
+    },
+    {
+     "censored": false,
+     "source_row": 17,
+     "subject": "s01",
+     "value": 29.753582021186265,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 40,
+     "subject": "s02",
+     "value": 29.870195544004993,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 63,
+     "subject": "s03",
+     "value": 60.6263163246447,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 86,
+     "subject": "s04",
+     "value": 38.335612534493286,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 109,
+     "subject": "s05",
+     "value": 44.940810505113134,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 132,
+     "subject": "s06",
+     "value": 39.48141181469382,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 155,
+     "subject": "s07",
+     "value": 41.1079259612872,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 178,
+     "subject": "s08",
+     "value": 24.08531962867719,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 201,
+     "subject": "s09",
+     "value": 30.768936178665673,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 224,
+     "subject": "s10",
+     "value": 29.80141362028673,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 247,
+     "subject": "s11",
+     "value": 25.906194430238326,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 270,
+     "subject": "s12",
+     "value": 24.353958687956396,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 293,
+     "subject": "s13",
+     "value": 32.1246734723234,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 316,
+     "subject": "s14",
+     "value": 40.30168421789153,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 339,
+     "subject": "s15",
+     "value": 25.480299059992948,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 362,
+     "subject": "s16",
+     "value": 35.086841879878286,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 385,
+     "subject": "s17",
+     "value": 31.433084962722823,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 408,
+     "subject": "s18",
+     "value": 28.749268171055977,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 431,
+     "subject": "s19",
+     "value": 27.439568952192705,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 454,
+     "subject": "s20",
+     "value": 33.3349986659699,
+     "x": 74.0
+    },
+    {
+     "censored": false,
+     "source_row": 18,
+     "subject": "s01",
+     "value": 16.054141726524247,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 41,
+     "subject": "s02",
+     "value": 16.646783237952814,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 64,
+     "subject": "s03",
+     "value": 35.7733790072738,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 87,
+     "subject": "s04",
+     "value": 22.41935040372854,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 110,
+     "subject": "s05",
+     "value": 22.79869923961744,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 133,
+     "subject": "s06",
+     "value": 15.099059852622243,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 156,
+     "subject": "s07",
+     "value": 33.23437236281162,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 179,
+     "subject": "s08",
+     "value": 13.130096225450396,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 202,
+     "subject": "s09",
+     "value": 15.284508716304888,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 225,
+     "subject": "s10",
+     "value": 19.379832558107516,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 248,
+     "subject": "s11",
+     "value": 15.44934777344524,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 271,
+     "subject": "s12",
+     "value": 14.073649022996483,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 294,
+     "subject": "s13",
+     "value": 19.40261835518466,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 317,
+     "subject": "s14",
+     "value": 20.995706102283155,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 340,
+     "subject": "s15",
+     "value": 12.063678910727695,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 363,
+     "subject": "s16",
+     "value": 18.17976933766641,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 386,
+     "subject": "s17",
+     "value": 13.065000082146257,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 409,
+     "subject": "s18",
+     "value": 15.982386323818824,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 432,
+     "subject": "s19",
+     "value": 20.502358663547547,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 455,
+     "subject": "s20",
+     "value": 15.07249765359005,
+     "x": 83.5
+    },
+    {
+     "censored": false,
+     "source_row": 20,
+     "subject": "s01",
+     "value": 29.9810795464786,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 43,
+     "subject": "s02",
+     "value": 24.95612384942495,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 66,
+     "subject": "s03",
+     "value": 47.35066585593461,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 89,
+     "subject": "s04",
+     "value": 43.37656480470653,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 112,
+     "subject": "s05",
+     "value": 49.04722479397367,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 135,
+     "subject": "s06",
+     "value": 31.63858069108604,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 158,
+     "subject": "s07",
+     "value": 37.455831761146825,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 181,
+     "subject": "s08",
+     "value": 26.157037752836025,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 204,
+     "subject": "s09",
+     "value": 26.804283921655728,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 227,
+     "subject": "s10",
+     "value": 35.879238582310975,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 250,
+     "subject": "s11",
+     "value": 28.98972977358483,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 273,
+     "subject": "s12",
+     "value": 25.98869321128553,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 296,
+     "subject": "s13",
+     "value": 33.93808377293502,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 319,
+     "subject": "s14",
+     "value": 46.74231205271063,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 342,
+     "subject": "s15",
+     "value": 29.60361686029652,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 365,
+     "subject": "s16",
+     "value": 38.066962466171056,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 388,
+     "subject": "s17",
+     "value": 33.64669847921844,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 411,
+     "subject": "s18",
+     "value": 25.01844883170428,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 434,
+     "subject": "s19",
+     "value": 27.288951246650054,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 457,
+     "subject": "s20",
+     "value": 32.00449415738399,
+     "x": 86.0
+    },
+    {
+     "censored": false,
+     "source_row": 21,
+     "subject": "s01",
+     "value": 22.2265533003969,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 44,
+     "subject": "s02",
+     "value": 22.77908461057933,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 67,
+     "subject": "s03",
+     "value": 30.02757943560097,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 90,
+     "subject": "s04",
+     "value": 31.209829856312655,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 113,
+     "subject": "s05",
+     "value": 29.76292676296153,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 136,
+     "subject": "s06",
+     "value": 22.005296899168748,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 159,
+     "subject": "s07",
+     "value": 31.21719511731307,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 182,
+     "subject": "s08",
+     "value": 21.058117422396315,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 205,
+     "subject": "s09",
+     "value": 19.178928503712193,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 228,
+     "subject": "s10",
+     "value": 17.27549447351145,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 251,
+     "subject": "s11",
+     "value": 18.194618424297616,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 274,
+     "subject": "s12",
+     "value": 17.55062353530988,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 297,
+     "subject": "s13",
+     "value": 27.41193155879611,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 320,
+     "subject": "s14",
+     "value": 24.452870998700966,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 343,
+     "subject": "s15",
+     "value": 14.084075674594297,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 366,
+     "subject": "s16",
+     "value": 22.04438865358538,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 389,
+     "subject": "s17",
+     "value": 17.169116194203674,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 412,
+     "subject": "s18",
+     "value": 17.807676495561573,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 435,
+     "subject": "s19",
+     "value": 23.506833319874566,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 458,
+     "subject": "s20",
+     "value": 15.122628607983849,
+     "x": 90.0
+    },
+    {
+     "censored": false,
+     "source_row": 22,
+     "subject": "s01",
+     "value": 15.149074359632523,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 45,
+     "subject": "s02",
+     "value": 15.4320180148562,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 68,
+     "subject": "s03",
+     "value": 27.38822372888531,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 91,
+     "subject": "s04",
+     "value": 21.285521936072413,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 114,
+     "subject": "s05",
+     "value": 18.604980303363067,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 137,
+     "subject": "s06",
+     "value": 12.167627569718286,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 160,
+     "subject": "s07",
+     "value": 31.461580030092374,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 183,
+     "subject": "s08",
+     "value": 13.638629509491436,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 206,
+     "subject": "s09",
+     "value": 13.785848297192988,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 229,
+     "subject": "s10",
+     "value": 16.67035479327216,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 252,
+     "subject": "s11",
+     "value": 12.192173222355702,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 275,
+     "subject": "s12",
+     "value": 13.439746754711715,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 298,
+     "subject": "s13",
+     "value": 15.701690651803178,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 321,
+     "subject": "s14",
+     "value": 18.27202461294551,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 344,
+     "subject": "s15",
+     "value": 10.876217245003234,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 367,
+     "subject": "s16",
+     "value": 20.132281801713205,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 390,
+     "subject": "s17",
+     "value": 12.980311639648393,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 413,
+     "subject": "s18",
+     "value": 11.206879148275721,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 436,
+     "subject": "s19",
+     "value": 17.097866143512064,
+     "x": 96.0
+    },
+    {
+     "censored": false,
+     "source_row": 459,
+     "subject": "s20",
+     "value": 12.141992020883555,
+     "x": 96.0
+    }
+   ],
+   "simulated_absent": 0
+  }
+ ],
+ "time_unit": "h"
+}

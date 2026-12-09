@@ -107,6 +107,14 @@ effect: the naive slope is a quarter of the generating one and indistinguishable
 unexplained change in clearance moves into the intercept, the random effects and above all the
 residual error, and the objective is 113 higher on the same concentrations.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. Prediction-corrected, because each subject's clearance follows their own creatinine clearance series, so peaks and troughs differ by subject. One observed percentile of 33 (the 95th at 83.5 h) falls just outside its interval.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - Last observation carried forward is a modelling assumption, declared in the model; a renal

@@ -1,0 +1,32 @@
+{
+  "schema_version": "mantra.survival-vpc-request/v1alpha1",
+  "times": [
+    0.0,
+    28.0,
+    56.0,
+    84.0,
+    112.0,
+    140.0,
+    168.0,
+    196.0,
+    224.0,
+    252.0,
+    280.0,
+    308.0,
+    336.0,
+    364.0
+  ],
+  "administrative_censoring": 364.0,
+  "stratify": {
+    "covariate": "DOSE",
+    "breaks": [
+      50.0,
+      150.0,
+      300.0
+    ]
+  },
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "design_assumptions": "every subject followed for 52 weeks; no other dropout",
+  "failure_policy": "keep_in_denominator"
+}

@@ -85,6 +85,14 @@ uncertainty report:
 | SIGMA_PROP | 0.1 | 0.094 | 0.005 |
 | Omega CL, V, KA, TLAG | 0.09, 0.04, 0.09, 0.04 | 0.080, 0.043, 0.058, 0.027 | 0.028, 0.016, 0.033, 0.017 |
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. Over the first dose, the run to steady state and the last interval, one observed percentile of 57 (the 5th at 2 h) falls just outside its interval, about what 90% intervals lead one to expect.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - Steady state is reached by giving the doses: the events grammar (`mantra.events/v1alpha5`) has no

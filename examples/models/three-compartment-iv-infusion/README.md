@@ -80,6 +80,14 @@ default 30 iterations and gives a qualified uncertainty report:
 
 The 16 drawn `ETA_CL` values have a sample variance of 0.074, which the CL variance estimate follows.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. One observed percentile of 51 (the 95th at 10 min) falls just outside its interval.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - Schnider et al.'s covariate model (age, weight, height, lean body mass) is not included; every

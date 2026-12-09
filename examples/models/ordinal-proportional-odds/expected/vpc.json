@@ -1,0 +1,303 @@
+{
+ "categories": [
+  ">= 2",
+  ">= 3",
+  ">= 4"
+ ],
+ "endpoint": "RELIEF",
+ "notes": [
+  "fixed-estimate check: every replicate simulates the fitted estimates"
+ ],
+ "other_states": {},
+ "replicates": 200,
+ "request_digest": "sha256:3f3ca21a7499bb51a0a476978d709ee18685aabbcb8766adda0dac02df1d7f51",
+ "schema_version": "mantra.categorical-vpc-summary/v1alpha1",
+ "strata": [
+  {
+   "bins": [
+    {
+     "lower": 0.5,
+     "observed_counts": [
+      13,
+      11,
+      8,
+      8
+     ],
+     "proportions": [
+      {
+       "category": ">= 2",
+       "defined_replicates": 200,
+       "lower": 0.55,
+       "median": 0.6749999999999999,
+       "observed": 0.675,
+       "upper": 0.7512499999999996
+      },
+      {
+       "category": ">= 3",
+       "defined_replicates": 200,
+       "lower": 0.3487499999999999,
+       "median": 0.45,
+       "observed": 0.4,
+       "upper": 0.575
+      },
+      {
+       "category": ">= 4",
+       "defined_replicates": 200,
+       "lower": 0.175,
+       "median": 0.25,
+       "observed": 0.2,
+       "upper": 0.375
+      }
+     ],
+     "records": 40,
+     "simulated_absent": 0,
+     "simulated_expected": 8000,
+     "upper": 0.5,
+     "x": 0.5
+    },
+    {
+     "lower": 1.0,
+     "observed_counts": [
+      12,
+      8,
+      7,
+      13
+     ],
+     "proportions": [
+      {
+       "category": ">= 2",
+       "defined_replicates": 200,
+       "lower": 0.5737499999999999,
+       "median": 0.675,
+       "observed": 0.7,
+       "upper": 0.7999999999999999
+      },
+      {
+       "category": ">= 3",
+       "defined_replicates": 200,
+       "lower": 0.35,
+       "median": 0.475,
+       "observed": 0.5,
+       "upper": 0.6
+      },
+      {
+       "category": ">= 4",
+       "defined_replicates": 200,
+       "lower": 0.175,
+       "median": 0.275,
+       "observed": 0.325,
+       "upper": 0.3762499999999996
+      }
+     ],
+     "records": 40,
+     "simulated_absent": 0,
+     "simulated_expected": 8000,
+     "upper": 1.0,
+     "x": 1.0
+    },
+    {
+     "lower": 2.0,
+     "observed_counts": [
+      13,
+      7,
+      8,
+      12
+     ],
+     "proportions": [
+      {
+       "category": ">= 2",
+       "defined_replicates": 200,
+       "lower": 0.5987499999999999,
+       "median": 0.675,
+       "observed": 0.675,
+       "upper": 0.775
+      },
+      {
+       "category": ">= 3",
+       "defined_replicates": 200,
+       "lower": 0.375,
+       "median": 0.475,
+       "observed": 0.5,
+       "upper": 0.6
+      },
+      {
+       "category": ">= 4",
+       "defined_replicates": 200,
+       "lower": 0.175,
+       "median": 0.3,
+       "observed": 0.3,
+       "upper": 0.4
+      }
+     ],
+     "records": 40,
+     "simulated_absent": 0,
+     "simulated_expected": 8000,
+     "upper": 2.0,
+     "x": 2.0
+    },
+    {
+     "lower": 3.0,
+     "observed_counts": [
+      14,
+      10,
+      8,
+      8
+     ],
+     "proportions": [
+      {
+       "category": ">= 2",
+       "defined_replicates": 200,
+       "lower": 0.575,
+       "median": 0.6625,
+       "observed": 0.65,
+       "upper": 0.7749999999999999
+      },
+      {
+       "category": ">= 3",
+       "defined_replicates": 200,
+       "lower": 0.35,
+       "median": 0.475,
+       "observed": 0.4,
+       "upper": 0.5762499999999995
+      },
+      {
+       "category": ">= 4",
+       "defined_replicates": 200,
+       "lower": 0.17374999999999993,
+       "median": 0.275,
+       "observed": 0.2,
+       "upper": 0.3762499999999996
+      }
+     ],
+     "records": 40,
+     "simulated_absent": 0,
+     "simulated_expected": 8000,
+     "upper": 3.0,
+     "x": 3.0
+    },
+    {
+     "lower": 4.0,
+     "observed_counts": [
+      15,
+      10,
+      5,
+      10
+     ],
+     "proportions": [
+      {
+       "category": ">= 2",
+       "defined_replicates": 200,
+       "lower": 0.55,
+       "median": 0.65,
+       "observed": 0.625,
+       "upper": 0.775
+      },
+      {
+       "category": ">= 3",
+       "defined_replicates": 200,
+       "lower": 0.325,
+       "median": 0.45,
+       "observed": 0.375,
+       "upper": 0.55
+      },
+      {
+       "category": ">= 4",
+       "defined_replicates": 200,
+       "lower": 0.15,
+       "median": 0.25,
+       "observed": 0.25,
+       "upper": 0.375
+      }
+     ],
+     "records": 40,
+     "simulated_absent": 0,
+     "simulated_expected": 8000,
+     "upper": 4.0,
+     "x": 4.0
+    },
+    {
+     "lower": 6.0,
+     "observed_counts": [
+      10,
+      7,
+      9,
+      14
+     ],
+     "proportions": [
+      {
+       "category": ">= 2",
+       "defined_replicates": 200,
+       "lower": 0.5249999999999999,
+       "median": 0.625,
+       "observed": 0.75,
+       "upper": 0.7250000000000001
+      },
+      {
+       "category": ">= 3",
+       "defined_replicates": 200,
+       "lower": 0.275,
+       "median": 0.4,
+       "observed": 0.575,
+       "upper": 0.5249999999999999
+      },
+      {
+       "category": ">= 4",
+       "defined_replicates": 200,
+       "lower": 0.125,
+       "median": 0.225,
+       "observed": 0.35,
+       "upper": 0.35
+      }
+     ],
+     "records": 40,
+     "simulated_absent": 0,
+     "simulated_expected": 8000,
+     "upper": 6.0,
+     "x": 6.0
+    },
+    {
+     "lower": 8.0,
+     "observed_counts": [
+      21,
+      6,
+      5,
+      8
+     ],
+     "proportions": [
+      {
+       "category": ">= 2",
+       "defined_replicates": 200,
+       "lower": 0.45,
+       "median": 0.575,
+       "observed": 0.475,
+       "upper": 0.7
+      },
+      {
+       "category": ">= 3",
+       "defined_replicates": 200,
+       "lower": 0.25,
+       "median": 0.35,
+       "observed": 0.325,
+       "upper": 0.475
+      },
+      {
+       "category": ">= 4",
+       "defined_replicates": 200,
+       "lower": 0.1,
+       "median": 0.175,
+       "observed": 0.2,
+       "upper": 0.275
+      }
+     ],
+     "records": 40,
+     "simulated_absent": 0,
+     "simulated_expected": 8000,
+     "upper": 8.0,
+     "x": 8.0
+    }
+   ],
+   "name": "all"
+  }
+ ],
+ "time_unit": "h"
+}

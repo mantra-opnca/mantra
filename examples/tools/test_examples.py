@@ -62,6 +62,7 @@ class Library:
         (directory / "expected").mkdir(parents=True, exist_ok=True)
         (directory / "example.toml").write_text(text if text is not None else RUNNABLE.format(slug=slug))
         for name in files:
+            (directory / name).parent.mkdir(parents=True, exist_ok=True)
             (directory / name).write_text("{}")
         return directory
 
@@ -173,6 +174,26 @@ class MetadataGate(unittest.TestCase):
         library.example("a", files=("README.md", "model.json", "events.json", "expected/evaluate.json",
                                     "expected/gone.json"))
         self.assertRefused(library, "expected/gone.json belongs to no workflow")
+
+    def test_figure_workflows(self):
+        figure = RUNNABLE + """
+[[workflows]]
+name = "drawing"
+tier = "quick"
+args = ["plot", "render", "{{evaluate.out}}", "--format", "svg", "--output", "{{out}}"]
+figure = "{path}"
+"""
+        files = ("README.md", "model.json", "events.json", "expected/evaluate.json")
+        library = self.library({"s": ["a", "b", "c"]})
+        library.example("a", figure.format(slug="a", path="figures/check.svg"),
+                        files=files + ("figures/check.svg",))
+        library.example("b", figure.format(slug="b", path="figures/check.svg"), files=files)
+        library.example("c", figure.format(slug="c", path="check.pdf"), files=files + ("figures/old.svg",))
+        problems = library.problems()
+        self.assertFalse([p for p in problems if p.startswith("a:")], problems)
+        self.assertRefused(library, "b: workflow drawing: figures/check.svg is missing (run refresh)")
+        self.assertRefused(library, "c: workflow drawing: figure must be figures/<name>.svg or .png")
+        self.assertRefused(library, "c: figures/old.svg belongs to no workflow")
 
     def test_a_malformed_doi(self):
         library = self.library({"s": ["a"]})

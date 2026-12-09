@@ -84,6 +84,14 @@ zero-order input breaks the separation of variables), so the command fails namin
 the routes the component accepts, rather than approximating it. A Michaelis-Menten model with an
 infusion is written as a `generic_ode`, which integrates it numerically.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check pools the three dose levels, so the 95th percentile follows the 400 mg arm and the 5th percentile and the median the lower doses, which fall below the 0.05 mg/L LLOQ within hours (undefined there, on both sides alike). It is not prediction-corrected: with saturable elimination the typical prediction of a low dose late in the profile is tiny, and dividing by it inflated the corrected values near the LLOQ far beyond what the replicates show.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - The oracle in `validation/michaelis_menten/` checks the closed form's value and derivatives through

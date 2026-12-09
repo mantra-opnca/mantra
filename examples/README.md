@@ -30,6 +30,7 @@ Every example directory holds:
 | `events.json` | The data (`mantra.events/v1alpha5`), synthetic unless the example says otherwise |
 | `build.sh` | Where present: the `mantra model` commands that author `model.json`, replayed by the check |
 | `expected/` | The stable results of each workflow that the check compares against |
+| `figures/` | Where present: the fit's predictive check as SVG, drawn by `mantra plot` and shown in the README |
 
 Build the CLI once, then run an example's commands from the repository root, for example:
 
@@ -87,7 +88,7 @@ works offline and:
 4. runs every workflow of the tier in a temporary directory with the example's declared seeds, then
    compares a stable summary of each output with `expected/<workflow>.json` within the workflow's
    declared `rtol` and `atol`. Wall times, thread counts, host details, paths and timestamps are left
-   out of the summaries;
+   out of the summaries. A figure is compared byte for byte with its file under `figures/`;
 5. reports every failing example and exits non-zero.
 
 It never writes a checked-in file. `refresh` and `generate-data` are the commands that do. The

@@ -1,0 +1,31 @@
+{
+ "analysis": "survival_vpc",
+ "layers": [
+  {
+   "geom": "ribbon",
+   "name": "simulated survival",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "simulated survival",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "step",
+   "name": "observed Kaplan-Meier",
+   "role": "observed_statistic"
+  }
+ ],
+ "notes": [
+  "DOSE < 50: 30 subjects, 17 events, 13 censored",
+  "DOSE in [50, 150): 30 subjects, 20 events, 10 censored",
+  "DOSE in [150, 300): 30 subjects, 26 events, 4 censored",
+  "DOSE >= 300: 30 subjects, 30 events, 0 censored",
+  "design assumptions: every subject followed for 52 weeks; no other dropout",
+  "event times beyond 364 censored at 364, observed and simulated alike",
+  "fixed-estimate check: every replicate simulates the fitted estimates"
+ ],
+ "schema_version": "mantra.plot-spec/v1alpha2",
+ "title": "Kaplan-Meier VPC \u00b7 AE_ONSET"
+}
