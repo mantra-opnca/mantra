@@ -99,6 +99,14 @@ Freeing `LAMBDA` lowers the objective (a negative log-likelihood) by 26.5, a cha
 `-2 ln L` for one parameter. The structural estimates barely move: on these data the residual model
 matters for the residual parameters and the objective, not for CL and V.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit --capture-failures`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. Every observed percentile lies inside its interval. One subject-replicate of 4,800 could not be drawn: at its prediction the Box-Cox density on the observation's scale integrates to 0.996 rather than one (the transform's support ends at zero), and an unnormalised likelihood is not sampled. Its 8 records stay in the denominator as absent values, so the figure's intervals are marked unqualified, as they should be.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - The truncation at `g = -1/LAMBDA` is a property of the Box-Cox TBS model, not of MANTRA. The

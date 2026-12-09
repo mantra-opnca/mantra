@@ -1,0 +1,412 @@
+{
+ "endpoint": "CONC",
+ "kind": "pcvpc",
+ "notes": [
+  "design assumptions: dosing and sampling as recorded; no dropout; no adaptive dosing",
+  "fixed-estimate check: every replicate simulates the fitted estimates"
+ ],
+ "other_states": {},
+ "replicates": 200,
+ "request_digest": "sha256:28e877ce31f60efb681f073ebc9fe72be2ed78206d866c6b3d34b42f3d8c6b10",
+ "schema_version": "mantra.vpc-summary/v1alpha1",
+ "strata": [
+  {
+   "bins": [
+    {
+     "lower": 0.25,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 890.2104500000122
+      },
+      {
+       "probability": 0.5,
+       "value": 1104.6999999999534
+      },
+      {
+       "probability": 0.95,
+       "value": 1202.3045000000197
+      }
+     ],
+     "observed_censored": 0,
+     "records": 24,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 872.3134529994921,
+       "median": 929.177746307993,
+       "probability": 0.05,
+       "upper": 985.3506050739888
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 1027.3741808830348,
+       "median": 1067.5703828388662,
+       "probability": 0.5,
+       "upper": 1106.537023803488
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 1155.5039722207725,
+       "median": 1214.0391336642974,
+       "probability": 0.95,
+       "upper": 1273.490823057244
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4800,
+     "upper": 0.25,
+     "x": 0.25
+    },
+    {
+     "lower": 0.5,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 833.6566499999851
+      },
+      {
+       "probability": 0.5,
+       "value": 1017.6399999999414
+      },
+      {
+       "probability": 0.95,
+       "value": 1118.940000000008
+      }
+     ],
+     "observed_censored": 0,
+     "records": 24,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 797.7163198373162,
+       "median": 851.4633813970285,
+       "probability": 0.05,
+       "upper": 896.7255041996747
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 949.1756287866269,
+       "median": 995.6720900574791,
+       "probability": 0.5,
+       "upper": 1032.7873454512946
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 1079.5639871765898,
+       "median": 1136.0169215482247,
+       "probability": 0.95,
+       "upper": 1203.3633284216767
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4800,
+     "upper": 0.5,
+     "x": 0.5
+    },
+    {
+     "lower": 1.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 726.1158000000324
+      },
+      {
+       "probability": 0.5,
+       "value": 861.4654999992898
+      },
+      {
+       "probability": 0.95,
+       "value": 960.3596500000428
+      }
+     ],
+     "observed_censored": 0,
+     "records": 24,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 610.6783130485858,
+       "median": 696.7663473713956,
+       "probability": 0.05,
+       "upper": 745.4903772766281
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 808.0923180103058,
+       "median": 850.9753401704834,
+       "probability": 0.5,
+       "upper": 901.9026229965683
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 945.8045962281536,
+       "median": 1013.7898589306383,
+       "probability": 0.95,
+       "upper": 1078.9504904412515
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4800,
+     "upper": 1.0,
+     "x": 1.0
+    },
+    {
+     "lower": 2.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 388.74410000009897
+      },
+      {
+       "probability": 0.5,
+       "value": 595.9600000000767
+      },
+      {
+       "probability": 0.95,
+       "value": 764.2995999999998
+      }
+     ],
+     "observed_censored": 0,
+     "records": 24,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 353.98071144874217,
+       "median": 444.1651826475438,
+       "probability": 0.05,
+       "upper": 512.1298432668499
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 583.130734176854,
+       "median": 632.0791763057783,
+       "probability": 0.5,
+       "upper": 677.790446368768
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 748.1478532083389,
+       "median": 809.1758095382604,
+       "probability": 0.95,
+       "upper": 879.0230673812241
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4800,
+     "upper": 2.0,
+     "x": 2.0
+    },
+    {
+     "lower": 4.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 174.12265002374556
+      },
+      {
+       "probability": 0.5,
+       "value": 336.2934999985489
+      },
+      {
+       "probability": 0.95,
+       "value": 464.38815007648014
+      }
+     ],
+     "observed_censored": 0,
+     "records": 24,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 114.13529947098841,
+       "median": 180.42929213146655,
+       "probability": 0.05,
+       "upper": 243.0043744611836
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 298.71156706495367,
+       "median": 350.69354670793587,
+       "probability": 0.5,
+       "upper": 395.10742880902166
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 463.2112261986452,
+       "median": 539.3884293834068,
+       "probability": 0.95,
+       "upper": 621.3082946388994
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4800,
+     "upper": 4.0,
+     "x": 4.0
+    },
+    {
+     "censored_fraction": {
+      "observed": 0.0,
+      "simulated_lower": 0.0,
+      "simulated_median": 0.0,
+      "simulated_upper": 0.0
+     },
+     "lower": 8.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 30.515660267830064
+      },
+      {
+       "probability": 0.5,
+       "value": 90.35505100137706
+      },
+      {
+       "probability": 0.95,
+       "value": 196.61749867585812
+      }
+     ],
+     "observed_censored": 0,
+     "records": 24,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 200,
+       "lower": 12.082989050936414,
+       "median": 27.529679916369602,
+       "probability": 0.05,
+       "upper": 49.67991492686568
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 80.91903130484005,
+       "median": 105.58387147062912,
+       "probability": 0.5,
+       "upper": 136.334954869
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 182.86603384983783,
+       "median": 246.69356730569993,
+       "probability": 0.95,
+       "upper": 321.97472267189414
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4800,
+     "upper": 8.0,
+     "x": 8.0
+    },
+    {
+     "censored_fraction": {
+      "observed": 0.0,
+      "simulated_lower": 0.0,
+      "simulated_median": 0.041666666666666664,
+      "simulated_upper": 0.08333333333333333
+     },
+     "lower": 12.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "value": 5.457084264138571
+      },
+      {
+       "probability": 0.5,
+       "value": 25.13595108432031
+      },
+      {
+       "probability": 0.95,
+       "value": 71.73932403545996
+      }
+     ],
+     "observed_censored": 0,
+     "records": 24,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 172,
+       "lower": 1.1197620743830685,
+       "median": 4.67722602392535,
+       "probability": 0.05,
+       "upper": 11.502909753291409
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 21.135066890495946,
+       "median": 32.100247243974025,
+       "probability": 0.5,
+       "upper": 47.59017178743306
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 71.1633842693341,
+       "median": 108.80375739350703,
+       "probability": 0.95,
+       "upper": 163.90745511604874
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4800,
+     "upper": 12.0,
+     "x": 12.0
+    },
+    {
+     "censored_fraction": {
+      "observed": 0.4166666666666667,
+      "simulated_lower": 0.3333333333333333,
+      "simulated_median": 0.4583333333333333,
+      "simulated_upper": 0.5833333333333334
+     },
+     "lower": 24.0,
+     "observed": [
+      {
+       "probability": 0.05,
+       "undefined": "falls among censored records"
+      },
+      {
+       "probability": 0.5,
+       "value": 0.29448904452625635
+      },
+      {
+       "probability": 0.95,
+       "value": 4.9165831137703435
+      }
+     ],
+     "observed_censored": 10,
+     "records": 24,
+     "replicates_with_absent_values": 0,
+     "simulated": [
+      {
+       "defined_replicates": 0,
+       "probability": 0.05
+      },
+      {
+       "defined_replicates": 126,
+       "lower": 0.10580134698701071,
+       "median": 0.5001668391949236,
+       "probability": 0.5,
+       "upper": 1.5899259410394986
+      },
+      {
+       "defined_replicates": 200,
+       "lower": 4.299341647386832,
+       "median": 10.684095599535436,
+       "probability": 0.95,
+       "upper": 22.762612668294864
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 4800,
+     "upper": 24.0,
+     "x": 24.0
+    }
+   ],
+   "name": "all",
+   "simulated_absent": 0
+  }
+ ],
+ "time_unit": "h"
+}

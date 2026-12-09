@@ -101,6 +101,14 @@ estimates describe this sample. The standard error is conditional on the sample;
 the draw of the subjects. The two residual parameters trade against each other over this narrow
 concentration range.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The intervals are narrow because each subject has one test with 19 samples. Three observed percentiles of 57 fall just outside their intervals (the 95th at 120 and 180 min, the median at 240 min), about what 90% intervals lead one to expect.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - Insulin is a known input, as in the minimal model; its measurement error is ignored, and a

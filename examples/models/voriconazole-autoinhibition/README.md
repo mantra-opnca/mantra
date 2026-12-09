@@ -135,6 +135,14 @@ negative. The data set supports this: the objective is 46.55 at the estimates ag
 generating values. Only 8 of the 16 subjects (6 NM, 2 RM) inform the reference clearance, so this
 design separates the genotype groups' clearances better than it places the reference level.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. Prediction-corrected (`correction: prediction`), because the four CYP2C19 groups have different typical clearances, and censored at the 0.1 mg/L LLOQ as the data are. One observed percentile of 23 (the median at 4 h) falls just outside its interval. The rise of the troughs over the first week, as auto-inhibition lowers clearance, is within the replicates.
+
+![Prediction-corrected predictive check of the concentrations](figures/vpc.svg)
+
 ## Limitations
 
 - Not the source's model: one peripheral compartment fewer and an assumed inhibition-compartment

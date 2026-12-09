@@ -101,6 +101,14 @@ generated the data.
 
 `simulate --fit` then simulates the design at the fitted estimates (`simulate-fit` workflow).
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The simulation is censored at the 0.5 log10 TCID50/mL LLOQ, as the data are, and a percentile among censored records is undefined on both sides alike (the gaps at 0.5 d and after day 6). Two observed percentiles of 25 fall just outside their intervals.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - **Decay-rate exchange.** The input-output equation is symmetric in `delta` and `c`; only the

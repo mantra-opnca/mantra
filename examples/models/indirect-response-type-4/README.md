@@ -96,6 +96,16 @@ of each profile, and 24 subjects inform it and its variance loosely.
 `inspect-model` prints the compiled plan as the runtime sees it, including that the component
 executes on the integrator (the drug term makes the response equation non-affine in the state).
 
+## Predictive check
+
+The `vpc-conc-*` and `vpc-response-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, requests `vpc-conc-request.json` and `vpc-response-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figures are compared byte for byte by `check`; they are pictures of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The concentration check is prediction-corrected (three dose arms) and censored at the 0.5 ug/L LLOQ as the data are; the response check is not corrected. Three observed response percentiles of 36, all 5th percentiles, fall at or just outside their intervals, and one concentration median of 23 (at 0.5 h).
+
+![Prediction-corrected predictive check of the concentrations](figures/vpc-conc.svg)
+
+![Visual predictive check of the response](figures/vpc-response.svg)
+
 ## Limitations
 
 - One structural component holds the plasma kinetics and the response together: the response

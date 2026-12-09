@@ -91,7 +91,7 @@ variance on the logit scale from 32 subjects is estimated only roughly.
 
 The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
 
-A categorical check (`mantra.categorical-vpc-request/v1alpha1`) with `statistic: at_least`: the proportion of assessments with an adverse event (P(AE >= 1)) at each assessment time, observed (line) against the 90% interval of the same proportion across the replicates (band, median dashed). The dose arms are pooled.
+A categorical check (`mantra.categorical-vpc-request/v1alpha1`) with `statistic: at_least`: the proportion of assessments with an adverse event (P(AE >= 1)) at each assessment time, observed (line) against the 90% interval of the same proportion across the replicates (band, median dashed). The dose arms are pooled. One observed proportion of 8 (at 1 h, 0.22 against a lower bound of 0.25) falls just outside its interval.
 
 ![Categorical predictive check of the adverse-event proportion](figures/vpc.svg)
 

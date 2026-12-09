@@ -97,6 +97,16 @@ CE50 = 0.5, GAMMA = 2.5, EMAX = 90` and converges with a qualified uncertainty r
 | EMAX (%) | 100 | 99.8 | 0.66 |
 | omega² CL / V1 / KE0 / CE50 | 0.09 / 0.04 / 0.09 / 0.04 | 0.077 / 0.031 / 0.082 / 0.039 | 0.024 / 0.011 / 0.026 / 0.012 |
 
+## Predictive check
+
+The `vpc-conc-*` and `vpc-paralysis-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, requests `vpc-conc-request.json` and `vpc-paralysis-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figures are compared byte for byte by `check`; they are pictures of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The concentration check is prediction-corrected (the three dose arms); the paralysis check is not, since the effect saturates. One observed percentile of each endpoint falls just outside its interval (the concentration's 5th at 10 min; paralysis's 95th at 30 min). The paralysis percentiles reach slightly past 0 and 100% because the residual error is additive on a bounded scale.
+
+![Prediction-corrected predictive check of the concentrations](figures/vpc-conc.svg)
+
+![Visual predictive check of the paralysis](figures/vpc-paralysis.svg)
+
 ## Limitations
 
 - `EMAX` is estimated although paralysis cannot exceed 100%; the data near the ceiling pin it to

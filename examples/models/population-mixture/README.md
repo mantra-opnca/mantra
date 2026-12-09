@@ -118,6 +118,7 @@ shrinkage) assume one continuous eta per subject and refuse a `population_mixtur
 
 ## Limitations
 
+- No predictive-check figure: `mantra vpc` refuses a population-mixture plan, even for an uncorrected check (issue #393).
 - Classes differ here in a typical clearance only; a mixture may also split variances or other
   parameters (`add-mixture --split` per parameter), not shown.
 - Label switching: the likelihood is invariant to swapping the class labels when the classes'

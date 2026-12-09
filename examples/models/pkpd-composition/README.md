@@ -106,6 +106,16 @@ The checked fit starts from `pk.CL = 3, pk.V = 40, pd.KOUT = 0.3, pd.IC50 = 1.5`
 
 Every typical value is within 1.5 standard errors of its generating value.
 
+## Predictive check
+
+The `vpc-conc-*` and `vpc-response-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, requests `vpc-conc-request.json` and `vpc-response-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figures are compared byte for byte by `check`; they are pictures of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The concentration check is prediction-corrected (three dose arms); the response check is not. Every observed percentile lies inside its interval (21 concentration and 24 response statistics).
+
+![Prediction-corrected predictive check of the concentrations](figures/vpc-conc.svg)
+
+![Visual predictive check of the response](figures/vpc-response.svg)
+
 ## Limitations
 
 - Composition flattens to one `generic_ode`; MANTRA never runs two kernels side by side, so the

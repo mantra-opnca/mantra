@@ -112,6 +112,14 @@ subjects with three or four visits do not separate a lower asymptote from a shal
 the source calibrated its item parameters on thousands of subjects. To see it, run the fit with a
 held request that names only the `ETA_D0` group.
 
+## Predictive check
+
+The `vpc-lng-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-lng-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+A categorical check (`mantra.categorical-vpc-request/v1alpha1`, `statistic: at_least`) of the four-level language item (`LNG`): P(LNG >= 2, 3, 4) at each annual visit, observed (line) against the 90% interval across the replicates (band, median dashed). Every observed proportion lies inside its interval. The 3PL items are not checked: a categorical check refuses a `mixed_likelihood` endpoint as not discrete (issue #394).
+
+![Categorical predictive check of the ordered language item](figures/vpc-lng.svg)
+
 ## Limitations
 
 - The lower asymptotes are not estimated (above); a calibration cohort (many baseline-only

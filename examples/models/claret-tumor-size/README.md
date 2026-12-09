@@ -99,6 +99,14 @@ generating value:
 The variances of `KL` and `KD0` are estimated lower than generated: the realized random effects of
 this data set have variances 0.124 and 0.061, and 24 patients estimate a variance only roughly.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The two dose-intensity arms are pooled. One observed percentile of 21 (the 95th at week 24, 199 against an upper bound of 196 mm) falls just outside its interval, where regrowth after the last cycle starts to spread the arms.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - Exposure is a dose intensity, not drug concentration or AUC. A concentration-driven kill would

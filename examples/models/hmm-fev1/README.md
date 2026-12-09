@@ -137,6 +137,7 @@ illustrative.
 
 ## Limitations
 
+- No predictive-check figure: `mantra vpc` refuses a hidden Markov endpoint by name; such an endpoint needs a check of the decoded states, which is not built.
 - Treatment on the emission mean only, no variability on transitions (issue #385); no PRO (issue #386).
 - The objective's mode search is local: a subject with two conditional modes can give different
   objective values depending on where its search starts (above).

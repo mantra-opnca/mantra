@@ -97,6 +97,14 @@ The checked fit starts from `BASE = 1, IC50 = 4, PHI = 10` and converges in 6 it
 The uncertainty report is qualified. `simulate-fitted` simulates one replicate of the fitted model,
 the input of a predictive check.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+A categorical check (`mantra.categorical-vpc-request/v1alpha1`, `categories: counts` up to 4, `statistic: at_least`): the proportion of weekly counts at or above 1, 2, 3 and 4 at each assessment, observed (line) against the 90% interval across the replicates (band, median dashed). The three arms are pooled. Every observed proportion lies inside its interval; the proportions fall after day 14, when dosing starts.
+
+![Categorical predictive check of the weekly seizure counts](figures/vpc.svg)
+
 ## Limitations
 
 - Weekly totals carry no information on day-to-day dependence; Trocóniz et al. modelled Markov

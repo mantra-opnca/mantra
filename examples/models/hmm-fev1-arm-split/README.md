@@ -120,6 +120,7 @@ uncorrelated it would be about 0.5, so this design cannot claim the effect.
 
 ## Limitations
 
+- No predictive-check figure: `mantra vpc` refuses a hidden Markov endpoint by name; such an endpoint needs a check of the decoded states, which is not built.
 - Categorical, time-invariant treatment only (above); issue #385 for the general case.
 - The objective is the 11-node adaptive quadrature, not the exact marginal: a subject with two
   conditional modes is integrated by a grid centred on the one its mode search found.

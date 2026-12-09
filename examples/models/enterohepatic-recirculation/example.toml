@@ -10,7 +10,7 @@ capabilities = ["generic_ode", "integrator", "time_clock", "moving_switch", "out
 validation_evidence = ["validation/clocks/README.md", "validation/ode/README.md"]
 model = "model.json"
 events = "events.json"
-extra_files = ["design.py", "held.json"]
+extra_files = ["design.py", "held.json", "vpc-request.json"]
 
 [authoring]
 script = "build.sh"
@@ -76,3 +76,34 @@ args = ["fit", "{model}", "{events}", "--threads", "1", "--held-request", "{dir}
 start = { CL = 50.0, VC = 90.0, CLB = 4.0, TREC = 7.0 }
 rtol = 1e-4
 atol = 1e-7
+
+[[workflows]]
+name = "vpc-simulation"
+tier = "full"
+description = "200 replicates of the fitted model (`fit`) on the observed design, for the visual predictive check."
+args = ["simulate", "{model}", "{events}", "--fit", "{fit.out}", "--replicates", "200", "--seed", "2361611", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "vpc"
+tier = "full"
+description = "The visual predictive check of the fit: the observed statistics against the replicates (vpc-request.json)."
+args = ["vpc", "{model}", "{events}", "--fit", "{fit.out}", "--simulation", "{vpc-simulation.out}", "--request", "{dir}/vpc-request.json", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "vpc-plot"
+tier = "full"
+description = "The check as a figure specification."
+args = ["plot", "vpc", "{vpc.out}", "--unit", "mg/L", "--output", "{out}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "vpc-figure"
+tier = "full"
+description = "The figure drawn as SVG (figures/vpc.svg, compared byte for byte)."
+args = ["plot", "render", "{vpc-plot.out}", "--format", "svg", "--output", "{out}"]
+figure = "figures/vpc.svg"

@@ -133,6 +133,16 @@ example (standard errors in brackets):
 The estimates follow the realized sample rather than the generating values, and are within about
 two standard errors of the latter; thirty subjects estimate the slope variance only roughly.
 
+## Predictive check
+
+The `vpc-nam-*` and `vpc-lng-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, requests `vpc-nam-request.json` and `vpc-lng-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figures are compared byte for byte by `check`; they are pictures of this fit, not validation evidence.
+
+Two categorical checks (`mantra.categorical-vpc-request/v1alpha1`, `statistic: at_least`), one per item type: the binary naming item (`NAM`, P(NAM >= 1)) and the four-level language item (`LNG`, P(LNG >= 2, 3, 4)), at each annual visit, observed (line) against the 90% interval across the replicates (band, median dashed). Every observed proportion lies inside its interval. The other four items can be checked the same way.
+
+![Categorical predictive check of the binary naming item](figures/vpc-nam.svg)
+
+![Categorical predictive check of the ordered language item](figures/vpc-lng.svg)
+
 ## Limitations
 
 - No lower asymptote (guessing) on the binary items; `irt-mixed-item-3pl` adds it.

@@ -91,7 +91,7 @@ subjects' CLM averages about 22.6 L/h) and a sample variance of 0.022.
 
 ## Predictive check
 
-The `vpc-parent-*` and `vpc-metabolite-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, requests `vpc-parent-request.json` and `vpc-metabolite-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+The `vpc-parent-*` and `vpc-metabolite-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, requests `vpc-parent-request.json` and `vpc-metabolite-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figures are compared byte for byte by `check`; they are pictures of this fit, not validation evidence.
 
 Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. Every observed percentile of both endpoints lies inside its simulated interval.
 

@@ -104,6 +104,14 @@ parameters; with every parameter free and 20 subjects, a fit stopped after one i
 The 12 drawn `ETA_CLB` values have a sample variance of 0.149; twelve subjects estimate the
 variance of the recycled fraction only roughly.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. One observed percentile of 45 (the 5th at 6 h) falls just outside its interval. On the linear axis `mantra plot vpc` draws, the secondary peak near 9 h and the terminal phase are flattened against zero; a log axis is issue #395.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - One release per dose at a population time, as in Okusanya et al., who estimated a single recycling

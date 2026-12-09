@@ -128,6 +128,7 @@ rules generate. The commands that take a model with rules are `simulate`, `evalu
 
 ## Limitations
 
+- No predictive-check figure: `mantra vpc` refuses a model with `model_events` rules by name, since it would run the model without the doses they generate (see issue #393 for an uncorrected check).
 - The objective is discontinuous where a decision changes. A design with samples close to the
   crossing times lets the fit cross such a jump: a first draft of this example, with a rule that
   fired each time the concentration fell through the target (four rescues per subject) and samples

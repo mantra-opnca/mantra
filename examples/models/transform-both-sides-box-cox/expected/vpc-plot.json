@@ -1,0 +1,74 @@
+{
+ "analysis": "vpc",
+ "layers": [
+  {
+   "geom": "ribbon",
+   "name": "simulated 5th and 95th percentiles",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "ribbon",
+   "name": "simulated median",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "ribbon",
+   "name": "simulated 5th and 95th percentiles",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "simulated 5th and 95th percentiles",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "simulated median",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "simulated 5th and 95th percentiles",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "point",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "point",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "point",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  }
+ ],
+ "notes": [
+  "8 simulated values are absent (failed subject simulations); they stay in the denominator and no value is put in their place",
+  "design assumptions: dosing and sampling as recorded; no dropout; no adaptive dosing",
+  "endpoint `DV` has a custom likelihood, compared as a continuous variable",
+  "1 subject-replicate simulations failed: subject s09 replicate 24 (unsupported feature: cannot sample a user-defined likelihood: the density does not integrate to one (mass 0.995771); an unnormalised likelihood cannot be sampled)",
+  "fixed-estimate check: every replicate simulates the fitted estimates"
+ ],
+ "schema_version": "mantra.plot-spec/v1alpha2",
+ "title": "VPC \u00b7 DV"
+}

@@ -92,6 +92,14 @@ converges in 18 iterations (about 2 minutes) with a qualified uncertainty report
 | K1 (1/d) | 0.968 | 0.949 | 0.053 |
 | omega² W0, LAMBDA1, K2 | 0.04, 0.04, 0.09 | 0.045, 0.061, 0.115 | 0.014, 0.030, 0.043 |
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The control and the two paclitaxel arms are pooled, so the 95th percentile follows the controls and the 5th the treated mice. Three observed 5th percentiles of 30 statistics (at days 4, 10 and 14) fall just below their intervals.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - The plasma PK is fixed at the source's values (written as constants in the dynamics); PK

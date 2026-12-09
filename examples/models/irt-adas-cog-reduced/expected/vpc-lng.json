@@ -1,0 +1,183 @@
+{
+ "categories": [
+  ">= 2",
+  ">= 3",
+  ">= 4"
+ ],
+ "endpoint": "LNG",
+ "notes": [
+  "fixed-estimate check: every replicate simulates the fitted estimates"
+ ],
+ "other_states": {},
+ "replicates": 200,
+ "request_digest": "sha256:9a1ab401d83cc31d3026e389abe261fcafd6dd74483f2f08d89096d4a051c65b",
+ "schema_version": "mantra.categorical-vpc-summary/v1alpha1",
+ "strata": [
+  {
+   "bins": [
+    {
+     "lower": 0.0,
+     "observed_counts": [
+      14,
+      8,
+      3,
+      5
+     ],
+     "proportions": [
+      {
+       "category": ">= 2",
+       "defined_replicates": 200,
+       "lower": 0.33333333333333337,
+       "median": 0.4666666666666667,
+       "observed": 0.5333333333333333,
+       "upper": 0.6333333333333333
+      },
+      {
+       "category": ">= 3",
+       "defined_replicates": 200,
+       "lower": 0.13333333333333333,
+       "median": 0.23333333333333334,
+       "observed": 0.26666666666666666,
+       "upper": 0.3666666666666667
+      },
+      {
+       "category": ">= 4",
+       "defined_replicates": 200,
+       "lower": 0.03333333333333333,
+       "median": 0.1,
+       "observed": 0.16666666666666666,
+       "upper": 0.2
+      }
+     ],
+     "records": 30,
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 0.0,
+     "x": 0.0
+    },
+    {
+     "lower": 1.0,
+     "observed_counts": [
+      14,
+      5,
+      6,
+      5
+     ],
+     "proportions": [
+      {
+       "category": ">= 2",
+       "defined_replicates": 200,
+       "lower": 0.43333333333333335,
+       "median": 0.6000000000000001,
+       "observed": 0.5333333333333333,
+       "upper": 0.7333333333333334
+      },
+      {
+       "category": ">= 3",
+       "defined_replicates": 200,
+       "lower": 0.23333333333333334,
+       "median": 0.33333333333333337,
+       "observed": 0.3666666666666667,
+       "upper": 0.5
+      },
+      {
+       "category": ">= 4",
+       "defined_replicates": 200,
+       "lower": 0.1,
+       "median": 0.16666666666666666,
+       "observed": 0.16666666666666666,
+       "upper": 0.3
+      }
+     ],
+     "records": 30,
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 1.0,
+     "x": 1.0
+    },
+    {
+     "lower": 2.0,
+     "observed_counts": [
+      7,
+      6,
+      8,
+      9
+     ],
+     "proportions": [
+      {
+       "category": ">= 2",
+       "defined_replicates": 200,
+       "lower": 0.5983333333333333,
+       "median": 0.7333333333333334,
+       "observed": 0.7666666666666666,
+       "upper": 0.8349999999999995
+      },
+      {
+       "category": ">= 3",
+       "defined_replicates": 200,
+       "lower": 0.33333333333333337,
+       "median": 0.4666666666666667,
+       "observed": 0.5666666666666667,
+       "upper": 0.6333333333333333
+      },
+      {
+       "category": ">= 4",
+       "defined_replicates": 200,
+       "lower": 0.16666666666666666,
+       "median": 0.3,
+       "observed": 0.3,
+       "upper": 0.4666666666666667
+      }
+     ],
+     "records": 30,
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 2.0,
+     "x": 2.0
+    },
+    {
+     "lower": 3.0,
+     "observed_counts": [
+      7,
+      9,
+      3,
+      11
+     ],
+     "proportions": [
+      {
+       "category": ">= 2",
+       "defined_replicates": 200,
+       "lower": 0.6666666666666666,
+       "median": 0.8,
+       "observed": 0.7666666666666666,
+       "upper": 0.9333333333333333
+      },
+      {
+       "category": ">= 3",
+       "defined_replicates": 200,
+       "lower": 0.4666666666666667,
+       "median": 0.6,
+       "observed": 0.4666666666666667,
+       "upper": 0.7333333333333334
+      },
+      {
+       "category": ">= 4",
+       "defined_replicates": 200,
+       "lower": 0.26666666666666666,
+       "median": 0.4,
+       "observed": 0.36666666666666664,
+       "upper": 0.5333333333333333
+      }
+     ],
+     "records": 30,
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 3.0,
+     "x": 3.0
+    }
+   ],
+   "name": "all"
+  }
+ ],
+ "time_unit": "a"
+}

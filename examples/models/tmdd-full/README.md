@@ -104,6 +104,16 @@ The fit runs only in the full tier (`just examples-full`; about 3 minutes). It s
 `KEL = 0.07` and `KSYN = 1.0`, converges in 15 iterations, and returns `V ≈ 3.07 L`, `KEL ≈ 0.109 /d`
 and `KSYN ≈ 1.41 nmol/(L·d)` against the generating 3.0, 0.1 and 1.5 (`expected/fit.json`).
 
+## Predictive check
+
+The `vpc-free-drug-*` and `vpc-total-target-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, requests `vpc-free-drug-request.json` and `vpc-total-target-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figures are compared byte for byte by `check`; they are pictures of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The four arms are pooled and neither check is prediction-corrected: under target-mediated disposition the typical prediction of a low dose late in the profile is tiny, and dividing by it inflates the corrected values (as in the Michaelis-Menten example). Two observed percentiles of 39 fall just outside their intervals on each endpoint. On the linear axis the free-drug panel is dominated by the 3000 nmol arm and the lower arms lie flat near zero; a log axis is issue #395.
+
+![Visual predictive check of free drug](figures/vpc-free-drug.svg)
+
+![Visual predictive check of total target](figures/vpc-total-target.svg)
+
 ## Limitations
 
 - No QE, QSS or Michaelis-Menten approximation, and no comparison with one.

@@ -10,7 +10,7 @@ capabilities = ["generic_ode", "output_ports", "multiple_endpoints", "mixed_like
 validation_evidence = ["validation/mixed_likelihoods/README.md", "validation/likelihood_library/README.md"]
 model = "model.json"
 events = "events.json"
-extra_files = ["held.json", "design.py"]
+extra_files = ["held.json", "design.py", "vpc-lng-request.json"]
 
 [authoring]
 script = "build.sh"
@@ -67,3 +67,34 @@ args = ["fit", "{model}", "{events}", "--held-request", "{dir}/held.json", "--op
 start = { A_REC = 1.0, A_CMD = 1.2, A_NAM = 1.5, SLOPE = 0.2, A_LNG = 1.0 }
 rtol = 1e-4
 atol = 1e-7
+
+[[workflows]]
+name = "vpc-lng-simulation"
+tier = "full"
+description = "200 replicates of the fitted model (`fit`) on the observed design, for the categorical predictive check."
+args = ["simulate", "{model}", "{events}", "--fit", "{fit.out}", "--replicates", "200", "--seed", "2361995", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "vpc-lng"
+tier = "full"
+description = "The categorical predictive check of the fit: the observed statistics against the replicates (vpc-lng-request.json)."
+args = ["vpc", "{model}", "{events}", "--fit", "{fit.out}", "--simulation", "{vpc-lng-simulation.out}", "--request", "{dir}/vpc-lng-request.json", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "vpc-lng-plot"
+tier = "full"
+description = "The check as a figure specification."
+args = ["plot", "vpc", "{vpc-lng.out}", "--output", "{out}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "vpc-lng-figure"
+tier = "full"
+description = "The figure drawn as SVG (figures/vpc-lng.svg, compared byte for byte)."
+args = ["plot", "render", "{vpc-lng-plot.out}", "--format", "svg", "--output", "{out}"]
+figure = "figures/vpc-lng.svg"

@@ -92,6 +92,16 @@ default is 30). The uncertainty report is qualified:
 the covariance), at the package's values, the values that generated the data. It factors
 (`spd_cholesky`), so every coordinate is locally informed at the truth by this design.
 
+## Predictive check
+
+The `vpc-conc-*` and `vpc-response-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, requests `vpc-conc-request.json` and `vpc-response-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figures are compared byte for byte by `check`; they are pictures of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The concentration check is prediction-corrected (three dose arms) and censored at the 0.5 ug/L LLOQ as the data are; the response check is not corrected. Two observed response percentiles of 36 fall outside their intervals, both at 18 h (the median and the 95th, 140 against an upper bound of 125). With the three dose arms pooled, the 95th percentile there is the 1000 mg arm's extreme and the median falls between arms; two misses in 36 is fewer than 90% intervals lead one to expect.
+
+![Prediction-corrected predictive check of the concentrations](figures/vpc-conc.svg)
+
+![Visual predictive check of the response](figures/vpc-response.svg)
+
 ## Limitations
 
 - One structural component holds the plasma kinetics and the response together: the response

@@ -105,6 +105,14 @@ the data cover, the two agree: at `C = 5` mg/L the induction is 1.00 at the gene
 at the estimates, and at `C = 8` mg/L it is 1.23 and 1.27. A design with higher doses would separate
 them.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. Prediction-corrected (`correction: prediction`), because the dose arms differ. One observed percentile of 51 (the 5th at 316 h) falls just outside its interval. The troughs fall from about four days on as induction raises clearance, and the replicates follow them.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
 - The enzyme pool is latent; a study that measured a probe substrate (as Magnusson et al. did with

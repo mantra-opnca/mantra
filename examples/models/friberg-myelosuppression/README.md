@@ -94,6 +94,16 @@ qualified:
 
 Every estimate is within about 1.7 standard errors of its generating value.
 
+## Predictive check
+
+The `vpc-conc-*` and `vpc-neutrophils-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, requests `vpc-conc-request.json` and `vpc-neutrophils-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figures are compared byte for byte by `check`; they are pictures of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The two dose arms are pooled. Every observed percentile of both endpoints lies inside its simulated interval (15 concentration and 48 neutrophil statistics); the nadir near day 7 of each cycle and the rebound above baseline before the next are both reproduced.
+
+![Visual predictive check of the concentrations](figures/vpc-conc.svg)
+
+![Visual predictive check of the neutrophil counts](figures/vpc-neutrophils.svg)
+
 ## Limitations
 
 - The plasma kinetics are not docetaxel's; the example shows the myelosuppression structure, not a

@@ -99,6 +99,16 @@ EMAX = 2, EC50 = 3, KTOL = 0.12` and converges with a qualified uncertainty repo
 undershoot after it, and both carry information on the moderator's turnover. CL lands about two standard errors low; the objective there (1605.1) is 8.7 below its value
 at the generating parameters (1613.7, `expected/evaluate.json`).
 
+## Predictive check
+
+The `vpc-conc-*` and `vpc-response-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, requests `vpc-conc-request.json` and `vpc-response-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figures are compared byte for byte by `check`; they are pictures of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The concentration check is prediction-corrected (three infusion rates); the response check is not. Every observed percentile lies inside its interval (18 concentration and 54 response statistics); the peak, the fade during the infusion and the undershoot below baseline after it stops are all within the replicates.
+
+![Prediction-corrected predictive check of the concentrations](figures/vpc-conc.svg)
+
+![Visual predictive check of the response](figures/vpc-response.svg)
+
 ## Limitations
 
 - The moderator is driven by the response itself (`R / R0`); variants in which it is driven by the

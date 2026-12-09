@@ -98,6 +98,7 @@ demonstration of the likelihood, not a recovery study.
 
 ## Limitations
 
+- No predictive-check figure: a categorical check refuses a `mixed_likelihood` endpoint as not discrete, although this zero-inflated Poisson is (issue #394).
 - The zero-inflation probability is constant. A `mixed_likelihood` weight may instead be
   `linear_in_prediction` (its logit linear in the expected count), which this example does not use.
 - A hurdle (a truncated Poisson for the positive counts) is the same kind with `exclude: [0]` on the

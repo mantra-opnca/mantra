@@ -600,8 +600,13 @@ def summarize_inspect(report):
 
 def summarize_vpc(report):
     """A predictive check's summary: every stratum, bin, observed and simulated statistic and count, and
-    its notes; not the request (an input) or the sources (paths and digests of inputs)."""
-    return strip_volatile({k: v for k, v in report.items() if k not in ("request", "sources")})
+    its notes; not the request (an input), the sources (paths and digests of inputs) or each stratum's
+    observed points (the records of `events.json`, drawn in the figure that `check` compares)."""
+    kept = {k: v for k, v in report.items() if k not in ("request", "sources")}
+    if isinstance(kept.get("strata"), list):
+        kept["strata"] = [{k: v for k, v in stratum.items() if k != "points"} if isinstance(stratum, dict)
+                          else stratum for stratum in kept["strata"]]
+    return strip_volatile(kept)
 
 
 def summarize_plot(report):

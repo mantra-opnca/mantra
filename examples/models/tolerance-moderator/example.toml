@@ -11,6 +11,8 @@ validation_evidence = ["validation/ode/README.md"]
 model = "model.json"
 events = "events.json"
 
+extra_files = ["vpc-conc-request.json", "vpc-response-request.json"]
+
 [authoring]
 script = "build.sh"
 
@@ -78,3 +80,65 @@ args = ["fit", "{model}", "{events}", "--threads", "1", "--max-iterations", "80"
 start = { CL = 8.0, KIN = 80.0, KOUT = 0.7, EMAX = 2.0, EC50 = 3.0, KTOL = 0.12 }
 rtol = 1e-4
 atol = 1e-7
+
+[[workflows]]
+name = "vpc-conc-simulation"
+tier = "full"
+description = "200 replicates of the fitted model (`fit`) on the observed design, for the visual predictive check."
+args = ["simulate", "{model}", "{events}", "--fit", "{fit.out}", "--replicates", "200", "--seed", "2361901", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "vpc-conc"
+tier = "full"
+description = "The visual predictive check of the fit: the observed statistics against the replicates (vpc-conc-request.json)."
+args = ["vpc", "{model}", "{events}", "--fit", "{fit.out}", "--simulation", "{vpc-conc-simulation.out}", "--request", "{dir}/vpc-conc-request.json", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "vpc-conc-plot"
+tier = "full"
+description = "The check as a figure specification."
+args = ["plot", "vpc", "{vpc-conc.out}", "--unit", "mg/L", "--output", "{out}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "vpc-conc-figure"
+tier = "full"
+description = "The figure drawn as SVG (figures/vpc-conc.svg, compared byte for byte)."
+args = ["plot", "render", "{vpc-conc-plot.out}", "--format", "svg", "--output", "{out}"]
+figure = "figures/vpc-conc.svg"
+
+[[workflows]]
+name = "vpc-response-simulation"
+tier = "full"
+description = "200 replicates of the fitted model (`fit`) on the observed design, for the visual predictive check."
+args = ["simulate", "{model}", "{events}", "--fit", "{fit.out}", "--replicates", "200", "--seed", "2361991", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "vpc-response"
+tier = "full"
+description = "The visual predictive check of the fit: the observed statistics against the replicates (vpc-response-request.json)."
+args = ["vpc", "{model}", "{events}", "--fit", "{fit.out}", "--simulation", "{vpc-response-simulation.out}", "--request", "{dir}/vpc-response-request.json", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "vpc-response-plot"
+tier = "full"
+description = "The check as a figure specification."
+args = ["plot", "vpc", "{vpc-response.out}", "--unit", "1", "--output", "{out}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "vpc-response-figure"
+tier = "full"
+description = "The figure drawn as SVG (figures/vpc-response.svg, compared byte for byte)."
+args = ["plot", "render", "{vpc-response-plot.out}", "--format", "svg", "--output", "{out}"]
+figure = "figures/vpc-response.svg"
