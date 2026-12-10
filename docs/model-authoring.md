@@ -48,6 +48,12 @@ revision.
 | `remove_population_mixture {keep}` | removes the mixture (`mantra model remove-mixture`): every `mixture_select` or `mixture_condition` over it becomes the branch `keep` takes, and the parameters only the other classes read are removed; a kept class that overrides a block's covariance is refused |
 | `add_network {id, inputs, hidden, outputs, bias, method, seed}` | a feed-forward network (issue #56, `docs/neural-networks.md`; `mantra model add-network`): `inputs` with their unit and `(x - center) / scale`, `hidden` layers `{width, activation}` in order, then an identity output layer of one unit per entry of `outputs`; every weight (and with `bias` every bias) a new structural, real-domain, dimensionless parameter `<id>_L<l>_W<j>_<k>`/`<id>_L<l>_B<j>`, valued by the Glorot `method`'s draw from `seed` and recorded with the draw's digest. No call is written: read an output with `network(ID, [inputs...], OUTPUT)` |
 | `set_dose_value {slot, source}` | one slot of `dose_values`; `event` clears it |
+| `add_occasion_effect {effect, block, individual_parameter, rule, variance}` | an occasion-level random effect (issue #52; `mantra model add-occasion-effect`): `effect` with `variance` in the occasion-level `block`, declared under `rule` where the model has no occasion block (an existing one grows by a zero row and column and keeps its rule, which `rule` must equal; a second occasion-level block is refused), the parameter multiplied by `exp(effect)` |
+| `add_output {id, unit?, expression}`, `remove_output {id}` | an output port of the interface (issue #396; `add-output`, `remove-output`): a named quantity over the model's states, parameters, effects and covariates, which an endpoint observes with `prediction: {"output": {"id": ...}}`; the interface is declared where the model has none and dropped once it has no port; a port id already used and removing a port an endpoint observes (named) are refused |
+| `add_input {id, covariate, unit}`, `remove_input {id}` | an input port (issue #396; `add-input`, `remove-input`): the covariate a composition may connect a signal to, in the port's unit; a port id already used and a covariate another input names are refused |
+| `set_block_structure {block, structure?}` | a subject-level block's covariance structure (issue #396; `set-block-structure`): `block_diagonal {blocks}`, groups that partition its effects, or absent for the dense block; every covariance between two groups must already be exactly zero, in the matrix and in a declared factor, and a nonzero cell is refused by name (the compiler's own check, `RandomEffectBlock::check_covariance_structure`), never set to zero |
+| `set_covariate_imputation {covariate, imputation}` | a covariate's imputation between its series values (issue #396; `set-imputation`): the grammar's `step_forward`, `step_backward` or `smooth {curve}`, replacing a declaration the covariate has; `step_forward` is written as an entry too, though it is the default |
+| `set_block_level {block, level}` | the level a block is drawn at (issue #396; `set-level`): `subject`, `occasion {rule}`, `period {rule}`, `inferred_occasion {process}` or `group {covariate, parent?}`; a second occasion-tier block is refused, and so is a non-subject level for a block with `same` groups or a covariance structure (both subject level only) |
 | `add_iov_lumped {id, individual_parameter, block, rule, max_groups, variance}` | lumped inter-occasion variability (issue #183): `<id>_OCC1` .. `<id>_OCC<max_groups>` added to the subject block with `variance` and tied by `same`, the parameter multiplied by `exp` of their sum, and the `iov_lumped` declaration under the occasion `rule`; issue #50's catalog v2 screens it |
 | `add_trajectory {covariate, curve, unit, clock, form, parameters, random_effects?, measurement, output, endpoint, domain, window, time_origin, associated_effects?, structural_parameters?, replace_covariate_reads?}` | a FREM curve trajectory (issue #216, `docs/covariate-trajectories.md`): the covariate measured with error over time as an explicit curve in `clock` (a clock leaf). `form` is `linear` (intercept, slope), `exponential` (initial, asymptote, rate), `logistic` (lower, upper, rate, midpoint), `emax` (initial, emax, t50, hill; `x^h / (1 + x^h)`, `x = tau / t50`, defined from time zero) or `restricted_cubic_spline {knots}` (intercept, slope, one coefficient per interior knot, in the clock's unit; each knot is a solver stop where the curve is read by the dynamics); `parameters` gives the slots in that order (rates, t50 and hill `positive`); each of `random_effects` (`{parameter, effect, variance, entry}`, `multiplicative` or `additive`) goes in the subject block as its own block-diagonal group, merged with the groups of `associated_effects`; the curve, an output port that is exactly it, the measurement endpoint with `measurement {scale, error}` (`additive_normal` or `log_normal`) and the `frem.trajectories` entry are written; `structural_parameters` makes it structural, and `replace_covariate_reads` turns every `covariate` read of it into a read of the curve and removes its data declaration and input port |
 
@@ -113,6 +119,19 @@ mantra model add-network MODEL ID --input NAME:UNIT:CENTER:SCALE... [--hidden WI
     --network-output NAME:UNIT:TRANSFORM[:OFFSET:SCALE]... --seed S [--init glorot_uniform|glorot_normal] [--no-bias]
 mantra model remove-endpoint MODEL ID
 mantra model set-dose-value MODEL SLOT --source event|individual:ID|literal:X
+mantra model add-output MODEL ID --expression TEXT [--unit U]
+mantra model remove-output MODEL ID
+mantra model add-input MODEL ID --covariate COVARIATE --unit U
+mantra model remove-input MODEL ID
+mantra model set-block-structure MODEL BLOCK (--group E1,E2,... ... | --dense)
+mantra model set-imputation MODEL COVARIATE step_forward|step_backward|smooth[:linear|log]
+mantra model set-level MODEL BLOCK subject|group:COVARIATE[:PARENT]|occasion|period|inferred_occasion
+    [--trigger T --sharing S --before-first-boundary P [--missing-value M]] [--process JSON|@FILE]
+mantra model add-occasion-effect MODEL EFFECT INDIVIDUAL --block B --variance V
+    --trigger T --sharing S --before-first-boundary P [--missing-value M]
+mantra model add-mixture MODEL ID --class C... --weights W,... [--fixed-weights]
+    --split PARAMETER=V1,V2,...
+mantra model remove-mixture MODEL --keep CLASS
 mantra model rename MODEL --class C FROM TO
 mantra model relate MODEL ID same|factor|lt|le|gt|ge --dependent B... --source A... [--auxiliary D]
                                          [--form ratio|difference|variance|sd] [--block BLOCK]
@@ -126,6 +145,17 @@ word, a number, or a JSON literal (`--set 'peripherals=[{"clearance":"Q_i","volu
 so every field of every kind is reachable; `--json` gives the whole component and the flags apply
 on top. The five normal-family likelihoods are written by kind and `--residual`; any other kind by
 `--likelihood-json`.
+
+An occasion rule is given in the grammar's own words (issue #396): `--trigger` is `dose`,
+`dose:every_nth=N`, `dose:administration_change`, `dose:tag_change=TAG`, `series_occurrence:SERIES`
+or `series_change:SERIES`; `--sharing` is `independent` or `pooled_by_key:series_value=SERIES`,
+`pooled_by_key:dose_tag=TAG` or `pooled_by_key:administration`; `--before-first-boundary` is
+`reject`, `own_occasion` or `join_first`; `--missing-value` is `reject` or `as_level`. The first
+three are required, as the grammar requires them, and a rule flag on a level that takes none is
+refused. `mantra-authoring`'s `spec_text.rs` parses these and the structure, imputation and level
+specs, and prints them back for `show`. An output's expression reads a closed-form component's
+states by the names of the `generic_ode` it solves (`central`, `depot`, `peripheral_1`, ...), and
+the model then compiles as that `generic_ode` while the package keeps the closed form (issue #388).
 
 The oral one-compartment fixture, from nothing (`validation/model_authoring/` runs this and holds
 the result's semantic hash equal to the committed fixture's):
@@ -256,7 +286,12 @@ the package compiles (and the hash, or the compiler's reason), the parameters as
 unit, domain, role), each random-effect block with its level, effects and covariance rows,
 individual parameters as `id = <text>  [unit]`, the component's kind with its fields (a
 `generic_ode` as `states:` and `d(S)/dt = <text>`), the endpoints with their prediction and
-likelihood, the optional declarations present, and the compilation notices. `--format json` is
+likelihood, the optional declarations present, and the compilation notices. A declaration a leaf
+writes is printed in the form the leaf takes (issue #396): a block's `level: occasion --trigger dose
+--sharing independent --before-first-boundary reject` and `structure: --group ETA_CL,ETA_V --group
+ETA_KA`, each covariate's imputation (`WT: smooth:linear`), and the interface as `input WT_IN <- WT
+[kg]` and `output CONC = central / V_i  [mg/L]`. A test reads every committed model's forms back to
+their declarations (`every_declaration_with_a_leaf_prints_in_its_form_and_reads_back`). `--format json` is
 the same content typed: the package, the compilation, and `text`, every expression's text keyed by
 its JSON pointer within `scientific_model` (`/individual_parameters/0/expression`). The TUI's
 details pane (#189, stage 5) and #223's relation ledger read this rather than rendering their own.
@@ -271,13 +306,16 @@ list where not even one column fits), or as
 
 `rename {class, from, to}` walks the package as JSON and classifies every string by where it sits:
 the id of a population parameter, random effect, individual parameter, block, state, component,
-endpoint or covariate, or a string that is never one of those (a unit symbol, an enumeration word,
+endpoint, covariate, output port (issue #396: the port and every endpoint observing it) or the model
+itself, or a string that is never one of those (a unit symbol, an enumeration word,
 a label, a data name, a declaration's own id). A string equal to the old id at a position the walk
 does not classify refuses the rename naming the position, and a rename whose result does not
 compile where its source did is refused the same way: nothing is renamed by guess or in part.
 `crates/mantra-authoring/src/tests.rs::rename_reaches_every_position_and_round_trips` renames every
 declared id of every class in every model fixture of the repository to a fresh name and back, and
-holds the package byte-identical and its compile status unchanged.
+holds the package byte-identical and its compile status unchanged. Output ports and the model's id
+are namespaces of their own (a composition names a port after the endpoint or state it carries); a
+closed-form component's state names are the grammar's and are not renamed.
 
 ## A draft's status, and when an edit is a model
 
@@ -408,6 +446,7 @@ scientific claim, and a summary can itself mislead. No study of authors using it
 - No Lua (#19) and no callbacks: an operation composes the grammar and the compiler judges it.
 - A library or custom likelihood is added by `--likelihood-json`, not by flags of its own, this
   round; a hidden-Markov or aggregate endpoint is best written as JSON anyway.
+- Model-triggered events (#194) have no leaf yet: `model_events` is written with `patch` (#396).
 - A huge model does not need a second surface: a new component kind arrives with its grammar type,
   which `add-component --set`/`--json` already reaches, and its own operations if it needs them.
   The vocabulary is the stable surface.

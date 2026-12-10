@@ -193,6 +193,8 @@ fn declares(shape: &str, class: IdClass) -> bool {
             | ("scientific_model.components.compartments", IdClass::State)
             | ("scientific_model.endpoints.id", IdClass::Endpoint)
             | ("scientific_model.covariates.id", IdClass::Covariate)
+            | ("scientific_model.interface.outputs.id", IdClass::Output)
+            | ("scientific_model.id", IdClass::Model)
     )
 }
 
@@ -206,6 +208,8 @@ fn class_code(class: IdClass) -> &'static str {
         IdClass::Component => "component",
         IdClass::Endpoint => "endpoint",
         IdClass::Covariate => "covariate",
+        IdClass::Output => "output",
+        IdClass::Model => "model",
     }
 }
 
@@ -232,7 +236,10 @@ fn declaring_command(class: IdClass, id: &str, shape: &str) -> Option<String> {
             "mantra model add-endpoint {m} {id} --component COMPONENT --prediction PREDICTION \
              --likelihood KIND"
         ),
-        IdClass::Block | IdClass::State | IdClass::Covariate => return None,
+        IdClass::Output => {
+            format!("mantra model add-output {m} {id} --expression EXPRESSION --unit UNIT")
+        }
+        IdClass::Block | IdClass::State | IdClass::Covariate | IdClass::Model => return None,
     })
 }
 
@@ -256,7 +263,7 @@ pub(crate) fn undeclared_references(document: &Value) -> Vec<Finding> {
         }
         let known = declared.get(class_code(*class)).unwrap_or(&empty);
         let checked = match class {
-            IdClass::Covariate | IdClass::Block => false,
+            IdClass::Covariate | IdClass::Block | IdClass::Model => false,
             IdClass::State => !known.is_empty(),
             _ => true,
         };
@@ -302,7 +309,8 @@ fn named_declaration(document: &Value, message: &str) -> Option<(IdClass, String
             IdClass::Component => &["component"],
             IdClass::Endpoint => &["endpoint"],
             IdClass::Block => &["block"],
-            IdClass::State | IdClass::Covariate => continue,
+            IdClass::Output => &["output port", "output"],
+            IdClass::State | IdClass::Covariate | IdClass::Model => continue,
         };
         for word in words {
             for form in [format!("{word} {id}"), format!("{word} `{id}`")] {

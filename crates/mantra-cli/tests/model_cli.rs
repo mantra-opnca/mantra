@@ -1337,3 +1337,310 @@ fn plot_model_map_draws_a_map_document_of_either_version_as_the_model_s_map() {
         "{refused}"
     );
 }
+
+fn document(path: &str) -> Value {
+    serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+}
+
+/// Issue #396: the leaves for output and input ports, a block's structure and level, a
+/// covariate's imputation and an occasion effect write the grammar's declarations, `show` prints
+/// each in the form its leaf takes, each is undone by its counterpart, and a malformed flag is
+/// refused by name.
+#[test]
+fn port_structure_level_and_imputation_leaves_write_declarations_show_reads_as_leaves() {
+    let dir = scratch("declarations");
+    let m = dir.join("m.json");
+    let m = m.to_str().unwrap();
+    json(&["model", "new", m, "--template", "one_compartment_oral"]);
+    let start = fs::read(m).unwrap();
+    let report = edit(&[
+        "model",
+        "add-output",
+        m,
+        "CONC",
+        "--expression",
+        "central / V_i",
+        "--unit",
+        "mg/L",
+    ]);
+    assert_eq!(report["operations"][0]["kind"], "add_output");
+    for args in [
+        &["add-input", m, "WT_IN", "--covariate", "WT", "--unit", "kg"][..],
+        &[
+            "set-block-structure",
+            m,
+            "IIV",
+            "--group",
+            "ETA_CL,ETA_V",
+            "--group",
+            "ETA_KA",
+        ],
+        &["set-imputation", m, "WT", "step_backward"],
+        &[
+            "add-effect",
+            m,
+            "KAPPA_CL",
+            "--block",
+            "IOV",
+            "--variance",
+            "0.04",
+        ],
+        &[
+            "set-level",
+            m,
+            "IOV",
+            "occasion",
+            "--trigger",
+            "dose",
+            "--sharing",
+            "independent",
+            "--before-first-boundary",
+            "reject",
+        ],
+    ] {
+        let mut argv = vec!["model"];
+        argv.extend_from_slice(args);
+        edit(&argv);
+    }
+    let model = &document(m)["scientific_model"];
+    assert_eq!(
+        model["interface"]["outputs"][0]["expression"],
+        serde_json::json!({"op": "divide", "numerator": {"op": "state", "id": "central"},
+                           "denominator": {"op": "individual", "id": "V_i"}})
+    );
+    assert_eq!(
+        model["interface"]["inputs"][0],
+        serde_json::json!({"id": "WT_IN", "covariate": "WT", "unit": {"symbol": "kg"}})
+    );
+    assert_eq!(
+        model["covariates"],
+        serde_json::json!([{"id": "WT", "imputation": "step_backward"}])
+    );
+    assert_eq!(
+        model["random_effects"][1]["level"]["occasion"]["before_first_boundary"],
+        "reject"
+    );
+    let shown = text(&["model", "show", m]);
+    for line in [
+        "  output CONC = central / V_i  [mg/L]",
+        "  input WT_IN <- WT  [kg]",
+        "    structure: --group ETA_CL,ETA_V --group ETA_KA",
+        "    level: occasion --trigger dose --sharing independent --before-first-boundary reject",
+        "  WT: step_backward",
+    ] {
+        assert!(shown.contains(line), "`{line}` not in:\n{shown}");
+    }
+    // A port and the model are renamed by their own classes.
+    edit(&["model", "rename", m, "--class", "output", "CONC", "CP"]);
+    edit(&["model", "rename", m, "--class", "model", "m", "oral"]);
+    let model = &document(m)["scientific_model"];
+    assert_eq!(model["id"], "oral");
+    assert_eq!(model["interface"]["outputs"][0]["id"], "CP");
+
+    // Refusals, each naming what is wrong.
+    for (args, message) in [
+        (
+            vec!["set-level", m, "IOV", "occasion"],
+            "an occasion rule needs `--trigger`",
+        ),
+        (
+            vec!["set-level", m, "IIV", "subject", "--trigger", "dose"],
+            "takes no occasion rule",
+        ),
+        (
+            vec![
+                "set-level",
+                m,
+                "IOV",
+                "occasion",
+                "--trigger",
+                "hourly",
+                "--sharing",
+                "independent",
+                "--before-first-boundary",
+                "reject",
+            ],
+            "`hourly` is no occasion trigger",
+        ),
+        (
+            vec!["set-level", m, "IOV", "inferred_occasion"],
+            "needs `--process`",
+        ),
+        (
+            vec!["set-imputation", m, "WT", "cubic"],
+            "`cubic` is no imputation",
+        ),
+        (vec!["set-block-structure", m, "IIV"], "--group"),
+        (
+            vec![
+                "set-block-structure",
+                m,
+                "IIV",
+                "--group",
+                "ETA_CL",
+                "--dense",
+            ],
+            "cannot be used with",
+        ),
+        (
+            vec![
+                "set-block-structure",
+                m,
+                "IIV",
+                "--group",
+                "ETA_CL",
+                "--group",
+                "ETA_V,ETA_KA",
+            ],
+            "between ETA_V and ETA_CL in different block-diagonal groups",
+        ),
+        (
+            vec!["add-input", m, "WT2", "--covariate", "WT", "--unit", "kg"],
+            "already names the covariate `WT`",
+        ),
+        (
+            vec!["remove-output", m, "CONC"],
+            "declares no output `CONC`",
+        ),
+        (
+            vec!["rename", m, "--class", "port", "CP", "C"],
+            "invalid value 'port'",
+        ),
+    ] {
+        let mut argv = vec!["model"];
+        argv.extend(args.iter().copied());
+        let refused = failure(&argv);
+        assert!(refused.contains(message), "{args:?}: {refused}");
+    }
+
+    // Each is undone by its counterpart: the package is the template again.
+    for args in [
+        &["rename", m, "--class", "model", "oral", "m"][..],
+        &["remove-output", m, "CP"],
+        &["remove-input", m, "WT_IN"],
+        &["set-block-structure", m, "IIV", "--dense"],
+        &["set-level", m, "IOV", "subject"],
+        &["remove-effect", m, "KAPPA_CL"],
+    ] {
+        let mut argv = vec!["model"];
+        argv.extend_from_slice(args);
+        edit(&argv);
+    }
+    let mut back = document(m);
+    back["scientific_model"]
+        .as_object_mut()
+        .unwrap()
+        .remove("covariates");
+    assert_eq!(back, serde_json::from_slice::<Value>(&start).unwrap());
+
+    // An occasion effect in one leaf: the block, its rule and the factor on the parameter.
+    let o = dir.join("o.json");
+    let o = o.to_str().unwrap();
+    json(&["model", "new", o, "--template", "one_compartment_oral"]);
+    let report = edit(&[
+        "model",
+        "add-occasion-effect",
+        o,
+        "KAPPA_CL",
+        "CL_i",
+        "--block",
+        "IOV",
+        "--variance",
+        "0.04",
+        "--trigger",
+        "dose",
+        "--sharing",
+        "independent",
+        "--before-first-boundary",
+        "own_occasion",
+    ]);
+    assert_eq!(report["operations"][0]["kind"], "add_occasion_effect");
+    assert_eq!(report["compiles"], true, "{report}");
+    let model = &document(o)["scientific_model"];
+    assert_eq!(model["random_effects"][1]["effects"][0], "KAPPA_CL");
+    assert!(model["individual_parameters"][0]["expression"]
+        .to_string()
+        .contains("KAPPA_CL"));
+    assert!(failure(&[
+        "model",
+        "add-occasion-effect",
+        o,
+        "KAPPA_V",
+        "V_i",
+        "--block",
+        "IOV",
+        "--variance",
+        "0.04",
+    ])
+    .contains("an occasion rule needs `--trigger`"));
+}
+
+/// Issue #388, through the leaf that writes an output port: the one-compartment oral example
+/// observed through `CONC = central / V_i` executes as the `generic_ode` it solves, and its fit
+/// keeps the authored closed-form component and the port, reports its uncertainty, and reaches
+/// the closed-form fit's objective. Before the fix the result carried the lowered component and
+/// its uncertainty was refused.
+#[test]
+fn a_fit_through_an_output_port_keeps_the_closed_form_model_and_its_uncertainty() {
+    let dir = scratch("output-fit");
+    let example = root().join("examples/models/one-compartment-oral");
+    let m = dir.join("m.json");
+    let m = m.to_str().unwrap();
+    fs::copy(example.join("model.json"), m).unwrap();
+    let events = example.join("events.json");
+    let events = events.to_str().unwrap();
+    edit(&[
+        "model",
+        "add-output",
+        m,
+        "CONC",
+        "--expression",
+        "central / V_i",
+        "--unit",
+        "mg/L",
+    ]);
+    edit(&["model", "remove-endpoint", m, "DV"]);
+    let report = edit(&[
+        "model",
+        "add-endpoint",
+        m,
+        "DV",
+        "--component",
+        "PK",
+        "--prediction",
+        "output=CONC",
+        "--likelihood",
+        "combined_normal",
+        "--new-residual",
+        "sigma_add=SIGMA_ADD=0.05:mg/L",
+        "--new-residual",
+        "sigma_prop=SIGMA_PROP=0.1:1",
+        "--unit",
+        "mg/L",
+        "--require",
+        "compiles",
+    ]);
+    assert_eq!(report["status"]["ready"], true);
+    let fitted = json(&["fit", m, events]);
+    assert_eq!(fitted["converged"], true);
+    assert_eq!(
+        fitted["model"]["components"][0]["kind"],
+        "one_compartment_linear"
+    );
+    assert_eq!(fitted["model"]["interface"]["outputs"][0]["id"], "CONC");
+    assert!(
+        !fitted.to_string().contains("uncertainty_unavailable"),
+        "{}",
+        fitted["uncertainty"]
+    );
+    assert!(
+        fitted["uncertainty"]["parameters"].is_array()
+            || fitted["uncertainty"]["parameters"].is_object()
+    );
+    let closed = json(&["fit", example.join("model.json").to_str().unwrap(), events]);
+    let (a, b) = (
+        fitted["objective"].as_f64().unwrap(),
+        closed["objective"].as_f64().unwrap(),
+    );
+    assert!((a - b).abs() <= 1e-6 * b.abs(), "{a} against {b}");
+}

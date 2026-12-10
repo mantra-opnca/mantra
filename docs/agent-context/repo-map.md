@@ -29,7 +29,9 @@ crates/
   mantra-authoring    model authoring (#59): the one typed operation vocabulary (`TransformOperation`,
                        moved from mantra-project), `apply_operations` under a `Gate` (`Compile` for a
                        project revision, `Load` for a file edit, which reports whether the result
-                       compiles instead of refusing it), the structural diff and RFC 6902
+                       compiles instead of refusing it), the structural diff and RFC 6902; `spec_text`
+                       (#396) parses and prints the specs the declaration leaves take (structure,
+                       imputation, level and occasion rule), which `show` prints
   mantra-data          canonical event/data types built on mantra-types
   mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics;
                        `derived_metrics` (#64, #255; docs/derived-metrics.md): request v1alpha2 (v1alpha1

@@ -25,6 +25,7 @@ mod patch;
 mod rename;
 pub mod render;
 pub mod review;
+pub mod spec_text;
 pub mod status;
 pub mod templates;
 mod trajectory;

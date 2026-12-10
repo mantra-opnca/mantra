@@ -7,6 +7,7 @@ use serde_json::{json, Map, Value};
 use std::fmt::Write as _;
 
 use crate::expression_text::{node, print_value, Declarations};
+use crate::spec_text;
 
 /// What compiling the package says.
 pub struct Compilation {
@@ -187,7 +188,8 @@ pub fn render(package: &ModelPackage) -> String {
         .cloned()
         .unwrap_or_default();
     let _ = writeln!(out, "\nrandom effects ({} blocks)", blocks.len());
-    for block in &blocks {
+    for (index, block) in blocks.iter().enumerate() {
+        let typed = &package.scientific_model.random_effects[index];
         let effects: Vec<String> = block["effects"]
             .as_array()
             .into_iter()
@@ -223,10 +225,23 @@ pub fn render(package: &ModelPackage) -> String {
                 }
             }
         }
-        for key in ["same", "structure"] {
-            if !block[key].is_null() {
-                let _ = writeln!(out, "    {key}: {}", block[key]);
-            }
+        // A level and a structure in the form their leaves take (issue #396).
+        if !typed.level.is_subject() {
+            let _ = writeln!(
+                out,
+                "    level: {}",
+                spec_text::print_level(&typed.level).line()
+            );
+        }
+        if !block["same"].is_null() {
+            let _ = writeln!(out, "    same: {}", block["same"]);
+        }
+        if let Some(structure) = &typed.structure {
+            let _ = writeln!(
+                out,
+                "    structure: {}",
+                spec_text::structure_flags(Some(structure))
+            );
         }
     }
 
@@ -404,16 +419,56 @@ pub fn render(package: &ModelPackage) -> String {
         }
     }
 
+    // Covariate imputations and the interface in the form their leaves take (issue #396).
+    let covariates = &package.scientific_model.covariates;
+    if !covariates.is_empty() {
+        let _ = writeln!(out, "\ncovariates");
+        for declaration in covariates {
+            let _ = writeln!(
+                out,
+                "  {}: {}",
+                declaration.id.0,
+                spec_text::print_imputation(&declaration.imputation)
+            );
+        }
+    }
+    if let Some(interface) = &package.scientific_model.interface {
+        let _ = writeln!(out, "\ninterface");
+        for port in &interface.inputs {
+            let _ = writeln!(
+                out,
+                "  input {} <- {}  [{}]",
+                port.id.0, port.covariate.0, port.unit.symbol
+            );
+        }
+        for (port, value) in interface.outputs.iter().zip(
+            model["interface"]["outputs"]
+                .as_array()
+                .into_iter()
+                .flatten(),
+        ) {
+            let unit = port
+                .unit
+                .as_ref()
+                .map(|unit| format!("  [{}]", unit.symbol))
+                .unwrap_or_default();
+            let _ = writeln!(
+                out,
+                "  output {} = {}{unit}",
+                port.id.0,
+                text(&value["expression"])
+            );
+        }
+    }
+
     for (key, title) in [
         ("dose_values", "dose values"),
-        ("covariates", "covariates"),
         ("iov_lumped", "iov_lumped"),
         ("random_effect_transforms", "random-effect transforms"),
         ("population_mixture", "population mixture"),
         ("gauss_hermite_cohort", "Gauss-Hermite cohort"),
         ("residual_effects", "residual effects"),
         ("bounded_variability", "bounded variability"),
-        ("interface", "interface"),
         ("frem", "FREM covariates and trajectories"),
     ] {
         let value = &model[key];

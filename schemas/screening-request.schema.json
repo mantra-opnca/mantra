@@ -5240,17 +5240,31 @@
     },
     "IdClass": {
       "description": "The classes an id can be renamed in.",
-      "enum": [
-        "parameter",
-        "random_effect",
-        "individual",
-        "block",
-        "state",
-        "component",
-        "endpoint",
-        "covariate"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "parameter",
+            "random_effect",
+            "individual",
+            "block",
+            "state",
+            "component",
+            "endpoint",
+            "covariate"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "output",
+          "description": "An output port of the model's interface (issue #396), and every endpoint observing it.",
+          "type": "string"
+        },
+        {
+          "const": "model",
+          "description": "The scientific model's own id (issue #396), which nothing else reads.",
+          "type": "string"
+        }
+      ]
     },
     "IdentifiabilityRequest": {
       "additionalProperties": false,
@@ -14225,6 +14239,169 @@
           "required": [
             "kind",
             "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declares an output port of the model's interface (issue #396): a named quantity over the\nmodel's states, parameters, effects and covariates, which an endpoint may observe\n(`prediction: {\"output\": {\"id\": ...}}`) and a composition may link. The interface is\ndeclared where the model has none; an id an output already has is refused.",
+          "properties": {
+            "expression": {
+              "$ref": "#/$defs/Expression"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "add_output",
+              "type": "string"
+            },
+            "unit": {
+              "description": "The output's unit symbol; without one the output's unit is reported unverified.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "expression"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes an output port; one an endpoint observes is refused, naming the endpoint.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "remove_output",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declares an input port of the model's interface (issue #396): the covariate `covariate`,\nin `unit`, named as a place a composition may connect a signal. Standalone the model reads\nthe covariate from the data as it would without the port. An id a port already has, and a\ncovariate another input port names, are refused.",
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "add_input",
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "covariate",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes an input port.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "remove_input",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declares, or with no `structure` removes, a subject-level block's covariance structure\n(issue #396): the groups of a `block_diagonal` structure partition the block's effects, and\nevery covariance between two groups must already be exactly zero, in the matrix and in a\ndeclared Cholesky factor. A nonzero one is refused by its cell, never set to zero.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "set_block_structure",
+              "type": "string"
+            },
+            "structure": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CovarianceStructure"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "block"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declares how a covariate is imputed between its series values (issue #396), replacing a\ndeclaration it has. `step_forward` is written as an entry too, though it is the default\nfor a covariate with none.",
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "imputation": {
+              "$ref": "#/$defs/SeriesImputation"
+            },
+            "kind": {
+              "const": "set_covariate_imputation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate",
+            "imputation"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Sets the level a random-effect block is drawn at (issue #396): subject, occasion, period,\ninferred occasion or group. A second occasion-tier block, and a non-subject level on a\nblock with a `same` group or a covariance structure (both subject level only), are\nrefused.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "set_block_level",
+              "type": "string"
+            },
+            "level": {
+              "$ref": "#/$defs/RandomEffectLevel"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "level"
           ],
           "type": "object"
         },

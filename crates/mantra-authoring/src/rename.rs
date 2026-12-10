@@ -28,9 +28,27 @@ pub enum IdClass {
     Component,
     Endpoint,
     Covariate,
+    /// An output port of the model's interface (issue #396), and every endpoint observing it.
+    Output,
+    /// The scientific model's own id (issue #396), which nothing else reads.
+    Model,
 }
 
 impl IdClass {
+    /// Every class, in declaration order.
+    pub const ALL: [IdClass; 10] = [
+        Self::Parameter,
+        Self::RandomEffect,
+        Self::Individual,
+        Self::Block,
+        Self::State,
+        Self::Component,
+        Self::Endpoint,
+        Self::Covariate,
+        Self::Output,
+        Self::Model,
+    ];
+
     pub fn word(self) -> &'static str {
         match self {
             Self::Parameter => "population parameter",
@@ -41,6 +59,8 @@ impl IdClass {
             Self::Component => "component",
             Self::Endpoint => "endpoint",
             Self::Covariate => "covariate",
+            Self::Output => "output port",
+            Self::Model => "model",
         }
     }
 }
@@ -161,7 +181,14 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
     match keys {
         ["schema_version"] | ["capability_requirements"] => return Position::Known,
         ["data_bindings", ..] | ["extensions", ..] => return Position::Known,
-        ["scientific_model", "id"] => return Position::Known,
+        ["scientific_model", "id"] => return Position::Id(IdClass::Model),
+        // A processed value's source label is for a reader (issue #317), though a composition
+        // writes there the output port it read.
+        ["scientific_model", "processed_values", "source", "label"] => return Position::Known,
+        ["scientific_model", "interface", "outputs", "id"]
+        | ["scientific_model", "endpoints", "prediction", "output", "id"] => {
+            return Position::Id(IdClass::Output)
+        }
         ["scientific_model", "parameters", "id"] => return Position::Id(IdClass::Parameter),
         ["scientific_model", "random_effects", "id"] => return Position::Id(IdClass::Block),
         ["scientific_model", "individual_parameters", "id"] => {
@@ -263,6 +290,7 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
                 | "residual_effects"
                 | "bounded_variability"
                 | "parameter_relations"
+                | "processed_values"
                 | "inputs"
                 | "outputs"
                 | "states"
@@ -372,6 +400,8 @@ fn expression_position(op: &str, field: &str) -> Position {
             Position::Id(IdClass::Covariate)
         }
         ("summary" | "has_summary", "id") => Position::Known,
+        // A processed value (issue #317) is named by its declaration alone.
+        ("processed" | "has_processed", "id") => Position::Known,
         // A model event register (issue #326) is named by its rules alone; what a guard assesses
         // names an endpoint.
         ("register", "id") => Position::Known,
@@ -509,10 +539,26 @@ pub(crate) fn declared_in(document: &Value, class: IdClass) -> Vec<String> {
         IdClass::RandomEffect => d.random_effects.into_iter().collect(),
         IdClass::Individual => d.individuals.into_iter().collect(),
         IdClass::Covariate => d.covariates.into_iter().collect(),
-        IdClass::State => d.states.into_iter().collect(),
+        // A `generic_ode`'s compartments only: a closed-form kernel's state names, which an
+        // expression may read, are the grammar's and never renamed.
+        IdClass::State => model["components"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|component| component["kind"] == "generic_ode")
+            .flat_map(|component| component["compartments"].as_array().into_iter().flatten())
+            .filter_map(|state| state.as_str().map(String::from))
+            .collect(),
         IdClass::Block => ids("random_effects"),
         IdClass::Component => ids("components"),
         IdClass::Endpoint => ids("endpoints"),
+        IdClass::Output => model["interface"]["outputs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|e| e.get("id").and_then(Value::as_str).map(String::from))
+            .collect(),
+        IdClass::Model => model["id"].as_str().map(String::from).into_iter().collect(),
     }
 }
 
@@ -524,21 +570,27 @@ pub(crate) fn rename(document: &mut Value, class: IdClass, from: &str, to: &str)
     if !declared_in(document, class).iter().any(|id| id == from) {
         return Err(format!("the model declares no {} `{from}`", class.word()));
     }
-    let taken: Vec<IdClass> = [
-        IdClass::Parameter,
-        IdClass::RandomEffect,
-        IdClass::Individual,
-        IdClass::Block,
-        IdClass::State,
-        IdClass::Component,
-        IdClass::Endpoint,
-        IdClass::Covariate,
-    ]
-    .into_iter()
-    .filter(|c| declared_in(document, *c).iter().any(|id| id == to))
-    .collect();
+    // The model's own id is no name an expression or a declaration reads, and an output port is
+    // read only by the endpoints observing it (a composition names a port after the endpoint or
+    // state it carries), so each is a namespace of its own.
+    let namespace = |c: IdClass| match c {
+        IdClass::Model => 1,
+        IdClass::Output => 2,
+        _ => 0,
+    };
+    let taken: Vec<IdClass> = IdClass::ALL
+        .into_iter()
+        .filter(|c| namespace(*c) == namespace(class))
+        .filter(|c| declared_in(document, *c).iter().any(|id| id == to))
+        .collect();
     if let Some(class) = taken.first() {
-        return Err(format!("`{to}` is already a {} of the model", class.word()));
+        let word = class.word();
+        let article = if word.starts_with(['a', 'e', 'i', 'o', 'u']) {
+            "an"
+        } else {
+            "a"
+        };
+        return Err(format!("`{to}` is already {article} {word} of the model"));
     }
     let mut renamed = document.clone();
     let mut visit = |s: &mut String, position: Position, path: &str| -> Step<()> {

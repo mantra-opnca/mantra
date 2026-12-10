@@ -4,9 +4,10 @@
 //! (`apply.rs`), so what they recorded stays byte-identical.
 
 use mantra_model::{
-    DoseValueSource, DoseValueSources, Endpoint, Expression, IndividualParameter, ModelPackage,
-    ParameterDomain, ParameterRole, PopulationParameter, RandomEffectBlock, RandomEffectLevel,
-    StructuralComponent,
+    CovarianceStructure, CovariateDeclaration, DoseValueSource, DoseValueSources, Endpoint,
+    Expression, IndividualParameter, InputPort, ModelInterface, ModelPackage, OutputPort,
+    ParameterDomain, ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock,
+    RandomEffectLevel, SeriesImputation, StructuralComponent,
 };
 use mantra_types::{SemanticId, Unit};
 use serde_json::Value;
@@ -572,6 +573,217 @@ pub(crate) fn set_dose_value(
         {
             package.scientific_model.dose_values = None;
         }
+        Ok(())
+    })
+}
+
+/// Every port id of the interface, inputs and outputs.
+fn port_ids(package: &ModelPackage) -> BTreeSet<String> {
+    package
+        .scientific_model
+        .interface
+        .iter()
+        .flat_map(|interface| {
+            interface
+                .inputs
+                .iter()
+                .map(|port| port.id.0.clone())
+                .chain(interface.outputs.iter().map(|port| port.id.0.clone()))
+        })
+        .collect()
+}
+
+/// Drops an interface left with no port, so a port added and removed leaves the package as it
+/// was.
+fn drop_empty_interface(package: &mut ModelPackage) {
+    if package
+        .scientific_model
+        .interface
+        .as_ref()
+        .is_some_and(|i| i.inputs.is_empty() && i.outputs.is_empty())
+    {
+        package.scientific_model.interface = None;
+    }
+}
+
+pub(crate) fn add_output(
+    document: &mut Value,
+    output: &str,
+    unit_symbol: Option<&str>,
+    expression: &Expression,
+) -> Step<()> {
+    with_package(document, |package| {
+        if port_ids(package).contains(output) {
+            return Err(format!("the interface already has a port `{output}`"));
+        }
+        package
+            .scientific_model
+            .interface
+            .get_or_insert_with(ModelInterface::default)
+            .outputs
+            .push(OutputPort {
+                id: id(output),
+                unit: unit_symbol.map(unit),
+                expression: expression.clone(),
+            });
+        Ok(())
+    })
+}
+
+pub(crate) fn remove_output(document: &mut Value, output: &str) -> Step<()> {
+    with_package(document, |package| {
+        let model = &mut package.scientific_model;
+        if let Some(endpoint) = model.endpoints.iter().find(|endpoint| {
+            matches!(&endpoint.prediction, PredictionSource::Output { id } if id.0 == output)
+        }) {
+            return Err(format!(
+                "endpoint `{}` observes the output `{output}`; remove or repoint it first",
+                endpoint.id.0
+            ));
+        }
+        let outputs = &mut model
+            .interface
+            .as_mut()
+            .ok_or_else(|| format!("the model declares no output `{output}`"))?
+            .outputs;
+        let before = outputs.len();
+        outputs.retain(|port| port.id.0 != output);
+        if outputs.len() == before {
+            return Err(format!("the model declares no output `{output}`"));
+        }
+        drop_empty_interface(package);
+        Ok(())
+    })
+}
+
+pub(crate) fn add_input(
+    document: &mut Value,
+    input: &str,
+    covariate: &str,
+    unit_symbol: &str,
+) -> Step<()> {
+    with_package(document, |package| {
+        if port_ids(package).contains(input) {
+            return Err(format!("the interface already has a port `{input}`"));
+        }
+        let interface = package
+            .scientific_model
+            .interface
+            .get_or_insert_with(ModelInterface::default);
+        if let Some(other) = interface.inputs.iter().find(|p| p.covariate.0 == covariate) {
+            return Err(format!(
+                "the input port `{}` already names the covariate `{covariate}`",
+                other.id.0
+            ));
+        }
+        interface.inputs.push(InputPort {
+            id: id(input),
+            covariate: id(covariate),
+            unit: unit(unit_symbol),
+        });
+        Ok(())
+    })
+}
+
+pub(crate) fn remove_input(document: &mut Value, input: &str) -> Step<()> {
+    with_package(document, |package| {
+        let inputs = &mut package
+            .scientific_model
+            .interface
+            .as_mut()
+            .ok_or_else(|| format!("the model declares no input `{input}`"))?
+            .inputs;
+        let before = inputs.len();
+        inputs.retain(|port| port.id.0 != input);
+        if inputs.len() == before {
+            return Err(format!("the model declares no input `{input}`"));
+        }
+        drop_empty_interface(package);
+        Ok(())
+    })
+}
+
+fn block_mut<'a>(package: &'a mut ModelPackage, block: &str) -> Step<&'a mut RandomEffectBlock> {
+    package
+        .scientific_model
+        .random_effects
+        .iter_mut()
+        .find(|b| b.id.0 == block)
+        .ok_or_else(|| format!("the model declares no random-effect block `{block}`"))
+}
+
+pub(crate) fn set_block_structure(
+    document: &mut Value,
+    block: &str,
+    structure: Option<&CovarianceStructure>,
+) -> Step<()> {
+    with_package(document, |package| {
+        let owner = block_mut(package, block)?;
+        if structure.is_some() && !owner.level.is_subject() {
+            return Err(format!(
+                "block `{block}` is not subject level; a covariance structure is declared on a \
+                 subject-level block only"
+            ));
+        }
+        owner.structure = structure.cloned();
+        owner
+            .check_covariance_structure()
+            .map_err(|e| e.to_string())
+    })
+}
+
+pub(crate) fn set_covariate_imputation(
+    document: &mut Value,
+    covariate: &str,
+    imputation: SeriesImputation,
+) -> Step<()> {
+    with_package(document, |package| {
+        let declarations = &mut package.scientific_model.covariates;
+        match declarations.iter_mut().find(|d| d.id.0 == covariate) {
+            Some(existing) => existing.imputation = imputation,
+            None => declarations.push(CovariateDeclaration {
+                id: id(covariate),
+                imputation,
+            }),
+        }
+        Ok(())
+    })
+}
+
+pub(crate) fn set_block_level(
+    document: &mut Value,
+    block: &str,
+    level: &RandomEffectLevel,
+) -> Step<()> {
+    with_package(document, |package| {
+        if level.is_occasion_tier() {
+            if let Some(other) = package
+                .scientific_model
+                .random_effects
+                .iter()
+                .find(|b| b.id.0 != block && b.level.is_occasion_tier())
+            {
+                return Err(format!(
+                    "the model already declares the occasion-level block `{}`; a model has one",
+                    other.id.0
+                ));
+            }
+        }
+        let owner = block_mut(package, block)?;
+        if !level.is_subject() {
+            if !owner.same.is_empty() {
+                return Err(format!(
+                    "block `{block}` declares `same` groups, which are subject level only"
+                ));
+            }
+            if owner.structure.is_some() {
+                return Err(format!(
+                    "block `{block}` declares a covariance structure, which is subject level only; \
+                     remove it first (`set-block-structure --dense`)"
+                ));
+            }
+        }
+        owner.level = level.clone();
         Ok(())
     })
 }

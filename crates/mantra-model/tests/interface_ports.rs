@@ -222,11 +222,7 @@ fn a_lowered_plan_keeps_the_authored_model_and_lowers_again_on_every_recompile()
 
         // A recompile from the plan's model (here a move of every fixed coordinate) writes the
         // values into the authored component's model, and the plan it gives is lowered again.
-        let moved: Vec<f64> = plan
-            .fixed_coordinates()
-            .iter()
-            .map(|c| c + 0.125)
-            .collect();
+        let moved: Vec<f64> = plan.fixed_coordinates().iter().map(|c| c + 0.125).collect();
         let refitted = plan.with_fixed_coordinates(&moved).unwrap();
         assert_eq!(notice(&refitted), code);
         assert!(matches!(
@@ -237,7 +233,10 @@ fn a_lowered_plan_keeps_the_authored_model_and_lowers_again_on_every_recompile()
             refitted.model.components, package.scientific_model.components,
             "{code}: the authored component is what a fit writes into"
         );
-        assert_ne!(refitted.model.parameters, package.scientific_model.parameters);
+        assert_ne!(
+            refitted.model.parameters,
+            package.scientific_model.parameters
+        );
         assert_eq!(
             refitted.model.interface, package.scientific_model.interface,
             "{code}"

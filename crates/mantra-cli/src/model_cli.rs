@@ -99,7 +99,7 @@ impl Target {
     }
 }
 
-const ID_CLASSES: [&str; 8] = [
+const ID_CLASSES: [&str; 10] = [
     "parameter",
     "random_effect",
     "individual",
@@ -108,7 +108,43 @@ const ID_CLASSES: [&str; 8] = [
     "component",
     "endpoint",
     "covariate",
+    "output",
+    "model",
 ];
+
+/// An occasion rule as flags (issue #396), each in the grammar's own words; `mantra model
+/// set-level` and `add-occasion-effect` read it, and `show` prints a level in this form.
+#[derive(Debug, Args)]
+pub struct RuleFlags {
+    /// What opens an occasion: `dose`, `dose:every_nth=N`, `dose:administration_change`,
+    /// `dose:tag_change=TAG`, `series_occurrence:SERIES` or `series_change:SERIES`.
+    #[arg(long)]
+    pub trigger: Option<String>,
+    /// Whether occasions share a draw: `independent`, `pooled_by_key:series_value=SERIES`,
+    /// `pooled_by_key:dose_tag=TAG` or `pooled_by_key:administration`.
+    #[arg(long)]
+    pub sharing: Option<String>,
+    /// Records before a subject's first boundary: `reject`, `own_occasion` or `join_first`.
+    #[arg(long)]
+    pub before_first_boundary: Option<String>,
+    /// A consumed record in a declared missing state: `reject` or `as_level`. Given only where
+    /// the trigger or key reads a series or tag that admits one.
+    #[arg(long)]
+    pub missing_value: Option<String>,
+}
+
+impl RuleFlags {
+    fn spec(&self, level: String, process: Option<String>) -> authoring::spec_text::LevelSpec {
+        authoring::spec_text::LevelSpec {
+            level,
+            trigger: self.trigger.clone(),
+            sharing: self.sharing.clone(),
+            before_first_boundary: self.before_first_boundary.clone(),
+            missing_value: self.missing_value.clone(),
+            process,
+        }
+    }
+}
 
 const DOSE_SLOTS: [&str; 5] = ["amount", "rate", "duration", "lag", "bioavailability"];
 
@@ -531,18 +567,125 @@ pub enum ModelCommand {
         component: String,
         #[arg(long)]
         prediction: String,
+        /// The likelihood's kind (`additive_normal`, `proportional_normal`, ...; see `mantra model
+        /// explain likelihood`), its residual parameters named by `--residual` or declared by
+        /// `--new-residual`. Exactly one of `--likelihood` and `--likelihood-json` is given.
         #[arg(long)]
         likelihood: Option<String>,
+        /// A residual parameter of `--likelihood`'s kind: its field and the population parameter
+        /// it names (`sigma_prop=SIGMA_PROP`).
         #[arg(long = "residual", value_name = "KEY=ID")]
         residuals: Vec<String>,
         /// Declares a residual parameter and names it in the likelihood in the same edit
         /// (issue #336).
         #[arg(long = "new-residual", value_name = "FIELD=ID=VALUE:UNIT[:DOMAIN]")]
         new_residuals: Vec<String>,
+        /// The likelihood as JSON or `@FILE`, for any kind the grammar has, an expression field
+        /// as the grammar's typed graph.
         #[arg(long)]
         likelihood_json: Option<String>,
+        /// The endpoint's unit symbol, checked against its prediction's; without one the
+        /// endpoint's unit is reported unverified.
         #[arg(long)]
         unit: Option<String>,
+    },
+    /// Declares an output port of the model's interface (issue #396): a named quantity written as
+    /// text over the model's states, parameters, effects and covariates. An endpoint observes it
+    /// with `--prediction output=ID`, and a composition may link it. A closed-form component's
+    /// states are read by the names of the `generic_ode` it solves (`central`, `depot`,
+    /// `peripheral_1`, ...), which it then compiles as.
+    AddOutput {
+        #[command(flatten)]
+        target: Target,
+        id: String,
+        /// `central / V_i`: names are the model's declarations.
+        #[arg(long)]
+        expression: String,
+        /// The output's unit symbol; without one the output's unit is reported unverified.
+        #[arg(long)]
+        unit: Option<String>,
+    },
+    /// Removes an output port; one an endpoint observes is refused, naming the endpoint.
+    RemoveOutput {
+        #[command(flatten)]
+        target: Target,
+        id: String,
+    },
+    /// Declares an input port of the model's interface (issue #396): the covariate COVARIATE in
+    /// UNIT, named as a place a composition may connect a signal. Standalone the model reads the
+    /// covariate from the data as it would without the port.
+    AddInput {
+        #[command(flatten)]
+        target: Target,
+        id: String,
+        #[arg(long)]
+        covariate: String,
+        #[arg(long)]
+        unit: String,
+    },
+    /// Removes an input port.
+    RemoveInput {
+        #[command(flatten)]
+        target: Target,
+        id: String,
+    },
+    /// Declares a subject-level block's covariance block-diagonal in the groups `--group`
+    /// gives, which partition its effects, or with `--dense` removes the structure (issue #396).
+    /// Every covariance between two groups must already be exactly zero; a nonzero one is refused
+    /// by its cell, never set to zero.
+    SetBlockStructure {
+        #[command(flatten)]
+        target: Target,
+        block: String,
+        /// One group of effects, `E1,E2,...`; given once per group.
+        #[arg(
+            long = "group",
+            value_name = "E1,E2,...",
+            required_unless_present = "dense",
+            conflicts_with = "dense"
+        )]
+        groups: Vec<String>,
+        /// Every cell of the block estimated: no structure.
+        #[arg(long)]
+        dense: bool,
+    },
+    /// Declares how a covariate is imputed between its series values (issue #396):
+    /// `step_forward`, `step_backward`, `smooth` (linear), `smooth:linear` or `smooth:log`.
+    SetImputation {
+        #[command(flatten)]
+        target: Target,
+        covariate: String,
+        imputation: String,
+    },
+    /// Sets the level a random-effect block is drawn at (issue #396): `subject`,
+    /// `group:COVARIATE[:PARENT]`, `occasion` or `period` (each with its rule's flags), or
+    /// `inferred_occasion` (with `--process`). A model has one occasion-level block.
+    SetLevel {
+        #[command(flatten)]
+        target: Target,
+        block: String,
+        level: String,
+        #[command(flatten)]
+        rule: RuleFlags,
+        /// An inferred occasion's process as JSON or `@FILE` (`docs/segmented-iov.md` section 2).
+        #[arg(long)]
+        process: Option<String>,
+    },
+    /// Adds an occasion-level random effect EFFECT with `--variance` to `--block` (issue #52),
+    /// declared under the rule's flags if the model has no occasion block, and multiplies the
+    /// individual parameter INDIVIDUAL by `exp(EFFECT)`. An existing occasion block keeps its
+    /// rule, which the flags must state.
+    AddOccasionEffect {
+        #[command(flatten)]
+        target: Target,
+        effect: String,
+        individual: String,
+        #[arg(long)]
+        block: String,
+        #[arg(long)]
+        variance: f64,
+        #[command(flatten)]
+        rule: RuleFlags,
     },
     /// Removes an endpoint; a residual parameter no likelihood reads afterwards goes with it.
     RemoveEndpoint {
@@ -673,6 +816,14 @@ impl ModelCommand {
             Self::AddMixture { .. } => "model-add-mixture",
             Self::RemoveMixture { .. } => "model-remove-mixture",
             Self::AddNetwork { .. } => "model-add-network",
+            Self::AddOutput { .. } => "model-add-output",
+            Self::RemoveOutput { .. } => "model-remove-output",
+            Self::AddInput { .. } => "model-add-input",
+            Self::RemoveInput { .. } => "model-remove-input",
+            Self::SetBlockStructure { .. } => "model-set-block-structure",
+            Self::SetImputation { .. } => "model-set-imputation",
+            Self::SetLevel { .. } => "model-set-level",
+            Self::AddOccasionEffect { .. } => "model-add-occasion-effect",
         }
     }
 }
@@ -2369,6 +2520,116 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             let operation: TransformOperation = serde_json::from_value(operation)
                 .context("the trajectory is not a valid `add_trajectory` operation")?;
             edit(ctx, &target, vec![operation])
+        }
+        ModelCommand::AddOutput {
+            target,
+            id,
+            expression,
+            unit,
+        } => {
+            let expression = parse_expression(&expression, &declarations(&target.source()?)?)?;
+            edit(
+                ctx,
+                &target,
+                vec![TransformOperation::AddOutput {
+                    id,
+                    unit,
+                    expression,
+                }],
+            )
+        }
+        ModelCommand::RemoveOutput { target, id } => {
+            edit(ctx, &target, vec![TransformOperation::RemoveOutput { id }])
+        }
+        ModelCommand::AddInput {
+            target,
+            id,
+            covariate,
+            unit,
+        } => edit(
+            ctx,
+            &target,
+            vec![TransformOperation::AddInput {
+                id,
+                covariate,
+                unit,
+            }],
+        ),
+        ModelCommand::RemoveInput { target, id } => {
+            edit(ctx, &target, vec![TransformOperation::RemoveInput { id }])
+        }
+        ModelCommand::SetBlockStructure {
+            target,
+            block,
+            groups,
+            dense: _,
+        } => {
+            let structure =
+                authoring::spec_text::parse_structure(&groups).map_err(|e| anyhow!("{e}"))?;
+            edit(
+                ctx,
+                &target,
+                vec![TransformOperation::SetBlockStructure { block, structure }],
+            )
+        }
+        ModelCommand::SetImputation {
+            target,
+            covariate,
+            imputation,
+        } => {
+            let imputation =
+                authoring::spec_text::parse_imputation(&imputation).map_err(|e| anyhow!("{e}"))?;
+            edit(
+                ctx,
+                &target,
+                vec![TransformOperation::SetCovariateImputation {
+                    covariate,
+                    imputation,
+                }],
+            )
+        }
+        ModelCommand::SetLevel {
+            target,
+            block,
+            level,
+            rule,
+            process,
+        } => {
+            let process = process.as_deref().map(text_or_file).transpose()?;
+            let level = authoring::spec_text::parse_level(&rule.spec(level, process))
+                .map_err(|e| anyhow!("{e}"))?;
+            edit(
+                ctx,
+                &target,
+                vec![TransformOperation::SetBlockLevel { block, level }],
+            )
+        }
+        ModelCommand::AddOccasionEffect {
+            target,
+            effect,
+            individual,
+            block,
+            variance,
+            rule,
+        } => {
+            let rule = authoring::spec_text::parse_rule(
+                rule.trigger.as_deref(),
+                rule.sharing.as_deref(),
+                rule.before_first_boundary.as_deref(),
+                rule.missing_value.as_deref(),
+            )
+            .map_err(|e| anyhow!("{e}"))?;
+            edit(
+                ctx,
+                &target,
+                vec![TransformOperation::AddOccasionEffect {
+                    effect,
+                    block,
+                    individual_parameter: individual,
+                    rule,
+                    variance,
+                }],
+            )
         }
         ModelCommand::Rename {
             target,

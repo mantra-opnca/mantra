@@ -1,6 +1,6 @@
 use super::*;
 use crate::apply::id_of;
-use crate::test_support::{fixture, model_files};
+use crate::test_support::{fixture, model_files, root};
 use serde_json::{json, Value};
 
 fn apply_operations(
@@ -432,7 +432,67 @@ fn every_operation_word_is_its_serde_tag() {
         },
         TransformOperation::RemoveRelation { id: "R".into() },
     ];
-    assert_eq!(ops.len(), 21, "one instance per variant");
+    // The rest from their wire form, as a request would give them.
+    let rule = json!({"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
+                      "before_first_boundary": "reject"});
+    let param = |id: &str| json!({"id": id, "value": 1.0, "unit": "1", "domain": "real"});
+    let wire = [
+        json!({"kind": "add_covariate_term", "individual_parameter": "CL_i", "covariate": "WT",
+               "term": {"kind": "linear", "reference": 70.0, "chart": {"kind": "identity"}},
+               "entry": "multiplicative", "coefficients": [param("B")]}),
+        json!({"kind": "add_iov_lumped", "id": "L", "individual_parameter": "CL_i",
+               "block": "IIV", "rule": rule, "max_groups": 2, "variance": 0.1}),
+        json!({"kind": "add_occasion_effect", "effect": "K", "block": "IOV",
+               "individual_parameter": "CL_i", "rule": rule, "variance": 0.1}),
+        json!({"kind": "add_trajectory", "covariate": "BW", "curve": "BW_i", "unit": "kg",
+               "clock": {"op": "time", "unit": {"symbol": "h"}}, "form": {"kind": "linear"},
+               "parameters": [param("BW0"), param("BWS")],
+               "measurement": {"scale": "identity", "error": param("SIGMA_BW")},
+               "output": "BW_OUT", "endpoint": "BW_OBS", "domain": "positive",
+               "window": {"start": 0.0, "end": 1.0}, "time_origin": 0.0}),
+        json!({"kind": "add_population_mixture", "id": "M", "classes": ["A", "B"],
+               "weights": {"kind": "fit", "initial": [0.5, 0.5]},
+               "split": [{"parameter": "CL", "values": [1.0, 2.0]}]}),
+        json!({"kind": "remove_population_mixture", "keep": "A"}),
+        json!({"kind": "add_network", "id": "N",
+               "inputs": [{"id": "X", "unit": {"symbol": "L"}, "center": 0.0, "scale": 1.0}],
+               "outputs": [{"id": "Y", "unit": {"symbol": "1"}, "transform": "identity",
+                            "scale": 1.0}],
+               "bias": true, "method": "glorot_uniform", "seed": 1}),
+        json!({"kind": "add_output", "id": "CONC", "unit": "mg/L",
+               "expression": {"op": "constant", "value": 1.0}}),
+        json!({"kind": "remove_output", "id": "CONC"}),
+        json!({"kind": "add_input", "id": "WT_IN", "covariate": "WT", "unit": "kg"}),
+        json!({"kind": "remove_input", "id": "WT_IN"}),
+        json!({"kind": "set_block_structure", "block": "IIV",
+               "structure": {"kind": "block_diagonal", "blocks": [["ETA_CL"], ["ETA_V"]]}}),
+        json!({"kind": "set_covariate_imputation", "covariate": "WT",
+               "imputation": {"smooth": {"curve": "log"}}}),
+        json!({"kind": "set_block_level", "block": "IIV",
+               "level": {"group": {"covariate": "SITE"}}}),
+    ];
+    let mut ops = ops;
+    for value in wire {
+        ops.push(serde_json::from_value(value.clone()).unwrap_or_else(|e| panic!("{value}: {e}")));
+    }
+    // One instance per variant: the schema's list of kinds is the instances' list of words.
+    let schema = serde_json::to_value(schemars::schema_for!(TransformOperation)).unwrap();
+    let mut kinds: Vec<String> = schema["oneOf"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|variant| {
+            variant["properties"]["kind"]["const"]
+                .as_str()
+                .or_else(|| variant["properties"]["kind"]["enum"][0].as_str())
+                .unwrap()
+                .to_string()
+        })
+        .collect();
+    kinds.sort();
+    let mut words: Vec<String> = ops.iter().map(|op| op.word().to_string()).collect();
+    words.sort();
+    assert_eq!(words, kinds, "one instance per variant");
     for op in ops {
         let value = serde_json::to_value(&op).unwrap();
         assert_eq!(value["kind"], json!(op.word()));
@@ -896,16 +956,7 @@ fn derived_capabilities_are_the_one_compartment_family_s_own_lists() {
 
 #[test]
 fn rename_reaches_every_position_and_round_trips() {
-    let classes = [
-        IdClass::Parameter,
-        IdClass::RandomEffect,
-        IdClass::Individual,
-        IdClass::Block,
-        IdClass::State,
-        IdClass::Component,
-        IdClass::Endpoint,
-        IdClass::Covariate,
-    ];
+    let classes = IdClass::ALL;
     let mut failures = Vec::new();
     let mut renames = 0;
     for file in model_files() {
@@ -1594,16 +1645,7 @@ fn the_text_form_reads_scalar_lists_and_names_a_bad_scalar() {
 
 #[test]
 fn rename_classes_have_words_and_a_dangling_result_is_refused() {
-    for class in [
-        IdClass::Parameter,
-        IdClass::RandomEffect,
-        IdClass::Individual,
-        IdClass::Block,
-        IdClass::State,
-        IdClass::Component,
-        IdClass::Endpoint,
-        IdClass::Covariate,
-    ] {
+    for class in IdClass::ALL {
         assert!(!class.word().is_empty());
     }
     assert!(refused(
@@ -2289,5 +2331,73 @@ fn the_listing_names_each_random_effect_block_s_level() {
     let listing = render::render(&package);
     for line in ["  IIV (subject): ", "  IOV (occasion): ", "  IOG (group): "] {
         assert!(listing.contains(line), "{line} not in\n{listing}");
+    }
+}
+
+/// Issue #396: every level, covariance structure, imputation and output port a committed model
+/// declares (fixtures, validation and the example library) prints in the form its leaf takes, and
+/// that form reads back to the declaration.
+#[test]
+fn every_declaration_with_a_leaf_prints_in_its_form_and_reads_back() {
+    use crate::spec_text::{
+        parse_imputation, parse_level, parse_structure, print_imputation, print_level,
+        print_structure,
+    };
+    let mut files = model_files();
+    for entry in std::fs::read_dir(root().join("examples/models")).unwrap() {
+        let path = entry.unwrap().path().join("model.json");
+        if path.exists() {
+            files.push(path);
+        }
+    }
+    let mut seen = std::collections::BTreeMap::<&str, usize>::new();
+    for file in files {
+        let Ok(loaded) = mantra_model::load_model_package(&std::fs::read(&file).unwrap()) else {
+            continue;
+        };
+        let model = &loaded.package.scientific_model;
+        let at = file.display();
+        for block in &model.random_effects {
+            let printed = print_level(&block.level);
+            assert_eq!(parse_level(&printed).unwrap(), block.level, "{at}");
+            *seen.entry("level").or_default() += usize::from(!block.level.is_subject());
+            if let Some(structure) = &block.structure {
+                let groups = print_structure(structure);
+                assert_eq!(
+                    parse_structure(&groups).unwrap().as_ref(),
+                    Some(structure),
+                    "{at}"
+                );
+                *seen.entry("structure").or_default() += 1;
+            }
+        }
+        for declaration in &model.covariates {
+            let printed = print_imputation(&declaration.imputation);
+            assert_eq!(
+                parse_imputation(&printed).unwrap(),
+                declaration.imputation,
+                "{at}"
+            );
+            *seen.entry("imputation").or_default() += 1;
+        }
+        let d = crate::expression_text::Declarations::of_model(model);
+        for port in model.interface.iter().flat_map(|i| &i.outputs) {
+            let text = crate::expression_text::print(&port.expression, &d);
+            let back = crate::expression_text::parse(&text, &d)
+                .unwrap_or_else(|e| panic!("{at}: output {}: `{text}`: {e}", port.id.0));
+            assert_eq!(back, port.expression, "{at}: `{text}`");
+            *seen.entry("output").or_default() += 1;
+        }
+    }
+    for (what, least) in [
+        ("level", 10),
+        ("structure", 5),
+        ("imputation", 5),
+        ("output", 20),
+    ] {
+        assert!(
+            seen.get(what).copied().unwrap_or(0) >= least,
+            "only {seen:?} declarations seen"
+        );
     }
 }

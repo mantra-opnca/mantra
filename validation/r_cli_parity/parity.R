@@ -71,6 +71,20 @@ parity_cases <- function() {
       output = path)
     path
   }
+  # The oral fixture with an output port and with an input port (issue #396), written into a
+  # case's own directory as the input of the removal cases.
+  output_model <- function(out) {
+    path <- file.path(out, "with-output.model.json")
+    mantra::mantra_model_add_output(oral_model, "CONC", expression = "central / V_i",
+      unit = "mg/L", output = path)
+    path
+  }
+  input_model <- function(out) {
+    path <- file.path(out, "with-input.model.json")
+    mantra::mantra_model_add_input(oral_model, "WT_IN", covariate = "WT", unit = "kg",
+      output = path)
+    path
+  }
   fo_model <- file.path("validation", "first_order_gaussian", "fixtures", "oral_combined.model.json")
   fo_events <- file.path("validation", "first_order_gaussian", "fixtures", "oral.events.json")
   fo_pipeline <- file.path("crates", "mantra-cli", "tests", "fixtures", "first_order_then_laplace.pipeline.json")
@@ -332,6 +346,60 @@ parity_cases <- function() {
         source = "individual:Ka_i", output = file.path(out, "edited.json")),
       function(out) c("model", "set-dose-value", oral_model, "bioavailability",
         "--source", "individual:Ka_i", "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
+    # Issue #396: the declaration leaves. A removal starts from the R package's own addition,
+    # written into the case's directory, as remove-relation does.
+    case("model-add-output", "model add-output",
+      function(out) mantra::mantra_model_add_output(oral_model, "CONC",
+        expression = "central / V_i", unit = "mg/L", output = file.path(out, "edited.json")),
+      function(out) c("model", "add-output", oral_model, "CONC", "--expression", "central / V_i",
+        "--unit", "mg/L", "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-remove-output", "model remove-output",
+      function(out) mantra::mantra_model_remove_output(output_model(out), "CONC",
+        output = file.path(out, "edited.json")),
+      function(out) c("model", "remove-output", output_model(out), "CONC",
+        "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-add-input", "model add-input",
+      function(out) mantra::mantra_model_add_input(oral_model, "WT_IN", covariate = "WT",
+        unit = "kg", output = file.path(out, "edited.json")),
+      function(out) c("model", "add-input", oral_model, "WT_IN", "--covariate", "WT",
+        "--unit", "kg", "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-remove-input", "model remove-input",
+      function(out) mantra::mantra_model_remove_input(input_model(out), "WT_IN",
+        output = file.path(out, "edited.json")),
+      function(out) c("model", "remove-input", input_model(out), "WT_IN",
+        "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-set-block-structure", "model set-block-structure",
+      function(out) mantra::mantra_model_set_block_structure(oral_model, "IIV",
+        group = c("ETA_CL,ETA_V", "ETA_KA"), output = file.path(out, "edited.json")),
+      function(out) c("model", "set-block-structure", oral_model, "IIV",
+        "--group", "ETA_CL,ETA_V", "--group", "ETA_KA", "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-set-imputation", "model set-imputation",
+      function(out) mantra::mantra_model_set_imputation(oral_model, "WT", "smooth:log",
+        output = file.path(out, "edited.json")),
+      function(out) c("model", "set-imputation", oral_model, "WT", "smooth:log",
+        "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-set-level", "model set-level",
+      function(out) mantra::mantra_model_set_level(iov_model, "IOV", "occasion",
+        trigger = "dose:every_nth=2", sharing = "independent",
+        before_first_boundary = "own_occasion", output = file.path(out, "edited.json")),
+      function(out) c("model", "set-level", iov_model, "IOV", "occasion",
+        "--trigger", "dose:every_nth=2", "--sharing", "independent",
+        "--before-first-boundary", "own_occasion", "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-add-occasion-effect", "model add-occasion-effect",
+      function(out) mantra::mantra_model_add_occasion_effect(oral_model, "KAPPA_CL", "CL_i",
+        block = "IOV", variance = 0.04, trigger = "dose", sharing = "independent",
+        before_first_boundary = "reject", output = file.path(out, "edited.json")),
+      function(out) c("model", "add-occasion-effect", oral_model, "KAPPA_CL", "CL_i",
+        "--block", "IOV", "--variance", "0.04", "--trigger", "dose", "--sharing", "independent",
+        "--before-first-boundary", "reject", "--output", file.path(out, "edited.json")),
       report = "stdout", files = "edited.json", volatile = model_paths),
     case("model-rename", "model rename",
       function(out) mantra::mantra_model_rename(oral_model, "CL", "CLR", class = "parameter",

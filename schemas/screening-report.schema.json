@@ -2410,6 +2410,35 @@
       ],
       "type": "object"
     },
+    "CovarianceStructure": {
+      "description": "The structure of a random-effect block's covariance (issue #34).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The block's effects fall into `blocks`, a partition of its `effects` (a group need not be\ncontiguous in `effects`), and the covariance between effects in different groups is a\nstructural zero: declared exactly `0` in `covariance` and in `covariance_cholesky`, and\nnever estimated. Within a group the covariance is estimated in full. Singleton groups\ndeclare a structurally diagonal covariance. This is what keeps the random effects of\ncomposed models independent unless a joint block says otherwise.",
+          "properties": {
+            "blocks": {
+              "items": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "block_diagonal",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "blocks"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "CovariateChart": {
       "description": "The chart a numeric covariate's effect is written on: the coordinate `z(c)` its terms are\nfunctions of (issue #85).",
       "oneOf": [
@@ -7979,17 +8008,31 @@
     },
     "IdClass": {
       "description": "The classes an id can be renamed in.",
-      "enum": [
-        "parameter",
-        "random_effect",
-        "individual",
-        "block",
-        "state",
-        "component",
-        "endpoint",
-        "covariate"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "parameter",
+            "random_effect",
+            "individual",
+            "block",
+            "state",
+            "component",
+            "endpoint",
+            "covariate"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "output",
+          "description": "An output port of the model's interface (issue #396), and every endpoint observing it.",
+          "type": "string"
+        },
+        {
+          "const": "model",
+          "description": "The scientific model's own id (issue #396), which nothing else reads.",
+          "type": "string"
+        }
+      ]
     },
     "IdentifiabilityReport": {
       "additionalProperties": false,
@@ -8134,6 +8177,21 @@
         }
       ]
     },
+    "InadmissibleCount": {
+      "description": "What a count of positive declared mass with no admissible cut set does for a subject.",
+      "oneOf": [
+        {
+          "const": "renormalize",
+          "description": "The count law is conditioned on the counts that have an admissible cut set: the effective\nprior of `K` then depends on the subject's design.",
+          "type": "string"
+        },
+        {
+          "const": "error",
+          "description": "Such a subject is refused, naming the subject and the count.",
+          "type": "string"
+        }
+      ]
+    },
     "IndeterminacyReason": {
       "oneOf": [
         {
@@ -8187,6 +8245,35 @@
           "type": "string"
         }
       ]
+    },
+    "InferredOccasionProcess": {
+      "additionalProperties": false,
+      "description": "An inferred occasion process (issue #293, `docs/segmented-iov.md` section 2): the bound on the\nnumber of boundaries and the declared laws of their number and positions. Nothing here is\ndefaulted.",
+      "properties": {
+        "count_law": {
+          "$ref": "#/$defs/SegmentCountLaw"
+        },
+        "inadmissible_count": {
+          "$ref": "#/$defs/InadmissibleCount",
+          "description": "What a count of positive declared mass that has no admissible cut set for a subject does\n(`docs/segmented-iov.md` section 3)."
+        },
+        "location_law": {
+          "$ref": "#/$defs/SegmentLocationLaw"
+        },
+        "max_breakpoints": {
+          "description": "The largest number of boundaries a subject may have: a bound, not a complexity penalty.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_breakpoints",
+        "count_law",
+        "location_law",
+        "inadmissible_count"
+      ],
+      "type": "object"
     },
     "InformationDeclaration": {
       "additionalProperties": false,
@@ -14613,6 +14700,83 @@
       ],
       "type": "object"
     },
+    "RandomEffectLevel": {
+      "description": "The level at which a random-effect block is drawn (issue #52; `Period` added for issue #81\nStage 2a).",
+      "oneOf": [
+        {
+          "const": "subject",
+          "description": "One draw per subject (inter-individual variability).",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One draw per occasion group within a subject (inter-occasion variability), where occasions\nare defined by an event-triggered rule rather than a dataset occasion column.",
+          "properties": {
+            "occasion": {
+              "$ref": "#/$defs/OccasionRule"
+            }
+          },
+          "required": [
+            "occasion"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One draw per period group nested *within* an occasion group (issue #81 Stage 2a):\nbounds nesting depth at exactly three tiers (subject, occasion, period) rather than\nNONMEM's unbounded `$LEVEL` chain — no cited use case in #81 needs a fourth tier, and the\nStage 1 README's own non-goal is \"not committing to arbitrary-depth nesting up front.\"\nRequires the model to also declare exactly one `Occasion`-level block; a `Period` block\nwith no parent `Occasion` block is rejected the same as a malformed chain\n(`occasion_block()`).\n\n`compile()` builds a `CompiledPeriodBlock` for a `Period`-level block rather than rejecting\nit (issue #81 Stage 2a phase 2); the per-record individual-value/initial-state evaluators,\nthe kernel-execution paths that thread a `SubjectPeriodSchedule` (phases 2-3b), the declared\nprior `Sigma_latent`'s Rho tier, `occasion_information.rs`'s expected-information functions,\nthe `OccasionPopulationTreatment::JointLaplace` population objective/closure/experimental\nfitter (phase 4), `DerivativeScope::Truncated` (`block_elimination.rs`, both\n`BlockSearchDirection`s), the `OccasionPopulationTreatment::Composed` treatment's screening/\nmarginalization/both carriers, and held-Rho (phase 5) all understand it — `mantra\ndiagnostics`'s default occasion-aware path supports a period block end to end. **Still does\nnot reach `mantra fit`**: `fit_with_optimizer` rejects every occasion-level model outright,\nperiod or not, a separate pre-existing limitation. **Known gap:** a period's own washout\ntruncation under `Truncated` scope has no dropped-carry-over-sensitivity diagnostic, and\n`CarryOverCheck` cannot see it either (`lookahead` widens only the kappa window) — see\n`validation/nested_random_effects/README.md`'s stage table for the full phase history.",
+          "properties": {
+            "period": {
+              "$ref": "#/$defs/OccasionRule"
+            }
+          },
+          "required": [
+            "period"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One draw per segment of an **inferred** occasion process (issue #293,\n`docs/segmented-iov.md`): within a subject the block's effects are piecewise constant,\nswitching at up to `max_breakpoints` boundaries that are not observed. The boundaries are\nlatent and integrated out under the declared count and location laws; candidate positions\nand admissibility controls are an analysis request (`mantra.segmentation-request/\nv1alpha1`), never part of the model. Distinct from `Occasion`, whose boundaries an event\nrule observes. Compiles to the plan's occasion block with inferred boundaries; every path\nthat builds schedules from an observed rule refuses it by name.",
+          "properties": {
+            "inferred_occasion": {
+              "$ref": "#/$defs/InferredOccasionProcess"
+            }
+          },
+          "required": [
+            "inferred_occasion"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One draw per distinct resolved value of `covariate`, shared by every subject that resolves\nto it (issue #81 axis 1) -- a random effect *above* subject rather than below it, e.g. one\ndraw per site or study in a meta-analysis. `covariate` must name a declared, time-invariant\ncategorical covariate with forbidden missingness (issues #219/#220): the existing\n\"which group is this subject in\" mechanism, reused rather than a new declaration kind.\n\n`parent`, when set, names another declared `Group`-level block's own `covariate`, forming a\nchain (subject -> ... -> this tier -> parent tier -> ...) of arbitrary depth -- unlike\n`Occasion`/`Period`'s fixed two-tier cap, a meta-analysis's own nesting (arm -> site ->\nstudy -> ...) is not bounded in advance. `group_blocks()` validates the chain is acyclic and\nevery parent reference resolves to another declared `Group` block.\n\nStill unconditionally rejected by `group_blocks()`/`compile()` (issue #81 axis 1 phase 1):\nno compiled-plan, execution, information, or fit support exists yet. See\n`validation/nested_random_effects/README.md`'s stage table for phase history.",
+          "properties": {
+            "group": {
+              "additionalProperties": false,
+              "properties": {
+                "covariate": {
+                  "type": "string"
+                },
+                "parent": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "covariate"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "group"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "RankingVerdict": {
       "description": "Whether the compared objectives may enter one ranking.",
       "oneOf": [
@@ -15646,6 +15810,74 @@
         }
       ]
     },
+    "SegmentCountLaw": {
+      "description": "The law of a subject's number of boundaries `K = 0..max_breakpoints`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Fixed probabilities of `K = 0, 1, ..., max_breakpoints`, summing to one.",
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "probabilities": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "probabilities"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A truncated categorical law over `K = 0..max_breakpoints`, fitted on the additive-log-ratio\nchart of the counts of positive probability, the last of them the reference; `initial`\nholds its current probabilities (non-negative, summing to one), and a fit writes its\nestimate back here. A zero is a count held on a face of the simplex: a fit's estimate puts it\nthere where the minimum does, and a fit started from it may put mass back (issue #293).",
+          "properties": {
+            "initial": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "truncated_categorical",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "initial"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SegmentLocationLaw": {
+      "description": "The law of the boundaries' positions given their number.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every admissible cut set with `K` cuts equally likely given `K`.",
+          "properties": {
+            "kind": {
+              "const": "uniform_over_admissible_cut_sets",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "SelectComparison": {
       "description": "A small estimator-independent expression grammar, never embedded executable text.\nThe comparison a [`Expression::Select`] applies to its `lhs` and `rhs`.",
       "oneOf": [
@@ -15758,6 +15990,36 @@
         "above_threshold"
       ],
       "type": "object"
+    },
+    "SeriesImputation": {
+      "description": "How a series-backed covariate resolves at a query time between (or outside) its own declared\noccurrences (issue #60, Stage 2/3). Declared once per covariate id at the model level\n(`ScientificModel::covariates`), never on the event document's own `SeriesDeclaration`: how to\ninterpolate a time-varying value between its declared occurrences is a modeling assumption, not\na fact about what was measured, so — unlike *whether* a covariate is time-varying at all, which\ngenuinely is a fact about the data (a `CovariateDeclaration` vs. a `SeriesDeclaration` in the\nevent document) — it belongs with the model, exactly like a structural or error-model choice\nwould.\n\n`StepForward` (default) is \"in force from its own record onward\" (LOCF), kept as the default so\nevery model that doesn't declare an id in `covariates` keeps exactly today's behavior. Querying\nbefore the first declared occurrence is a runtime error — there is nothing to carry forward from\nyet.\n\n`StepBackward` (NOCB) is its structural mirror: a declared value is in force *from the previous\nrecord onward* (`StepForward`'s own convention is \"from its own record onward\"), so a leading\ngap before any occurrence is filled by the first known value (well-defined, not an error)\nrather than the trailing gap `StepForward` fills; both extend flat past their own last declared\nrecord, since there is nothing further to carry either direction once the data runs out. Which\nof the two neighboring values applies at an exact shared declared instant is this same kind of\nexplicit, named convention as `StepForward`'s own tie behavior — not a claim that either is\nmore \"correct\" — matching `abs`/`min`/`max`'s documented kink-convention precedent.\n\n`Smooth` interpolates between consecutive declared points along a declared [`SmoothCurve`]\nshape, flat before the first and after the last — an explicit nonsmooth-at-the-declared-points\nconvention, not an approximation of some hidden underlying smoother curve, matching\n`abs`/`min`/`max`'s existing documented kink convention. Only `generic_ode` evaluates it as a\ngenuine continuous function of integration time inside the ODE right-hand side, across every\ndriver including `crates/mantra-engine/src/ode.rs`'s `SecondOrderDual`/`HigherOrderDual`\n(issues #215/#217); `one_compartment_linear`/`mammillary_linear` instead resample it at every event time\nas an explicit approximation (their closed-form solution has no continuously-varying-coefficient\nform), which the CLI surfaces as a warning, never silently.\n\n`Smooth`'s own wire shape is `{\"smooth\": {\"curve\": \"linear\" | \"log\"}}` (`curve` optional,\ndefaulting to `linear`) — not the bare string `\"smooth\"` the unit variants get, because the\ncurve toggle needs somewhere to live; there is no implicit \"smooth means linear\" left\nunstated.",
+      "oneOf": [
+        {
+          "enum": [
+            "step_forward",
+            "step_backward"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "smooth": {
+              "properties": {
+                "curve": {
+                  "$ref": "#/$defs/SmoothCurve",
+                  "default": "linear"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "smooth"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Settings": {
       "additionalProperties": false,
@@ -15874,6 +16136,14 @@
         "aggregate"
       ],
       "type": "object"
+    },
+    "SmoothCurve": {
+      "description": "The curve shape `SeriesImputation::Smooth` interpolates along between consecutive declared\npoints (issue #60, Stage 3 toggle). Deliberately **not** the full flexibility of an\narbitrary user-supplied smoothing function — that would be exactly the kind of arbitrary\nuser-supplied code the grammar document declares out of scope — just the handful of shapes\nthat come up constantly in real covariate data, selected by a plain toggle.\n\n`Linear` (default) interpolates the raw value arithmetically:\n`v0 + (v1 - v0) * (t - t0) / (t1 - t0)`.\n\n`Log` interpolates the *logarithm* of the value arithmetically, then exponentiates back:\n`exp(ln(v0) + (ln(v1) - ln(v0)) * (t - t0) / (t1 - t0))`, i.e. geometric rather than\narithmetic interpolation — a constant *proportional*, not additive, rate of change between\ndeclared points, which is the shape many biological covariates that only take positive values\n(body weight trending over a study, viral load, an exposure trajectory) actually follow more\noften than a straight line does. Every declared point the interpolator is built from must be\nstrictly positive; a non-positive one is an explicit binding-time error naming the covariate,\nnever a silent fallback to `Linear` or a NaN reaching a solver.",
+      "enum": [
+        "linear",
+        "log"
+      ],
+      "type": "string"
     },
     "SpectralDirection": {
       "additionalProperties": false,
@@ -19018,6 +19288,169 @@
           "required": [
             "kind",
             "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declares an output port of the model's interface (issue #396): a named quantity over the\nmodel's states, parameters, effects and covariates, which an endpoint may observe\n(`prediction: {\"output\": {\"id\": ...}}`) and a composition may link. The interface is\ndeclared where the model has none; an id an output already has is refused.",
+          "properties": {
+            "expression": {
+              "$ref": "#/$defs/Expression"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "add_output",
+              "type": "string"
+            },
+            "unit": {
+              "description": "The output's unit symbol; without one the output's unit is reported unverified.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "expression"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes an output port; one an endpoint observes is refused, naming the endpoint.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "remove_output",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declares an input port of the model's interface (issue #396): the covariate `covariate`,\nin `unit`, named as a place a composition may connect a signal. Standalone the model reads\nthe covariate from the data as it would without the port. An id a port already has, and a\ncovariate another input port names, are refused.",
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "add_input",
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "covariate",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes an input port.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "remove_input",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declares, or with no `structure` removes, a subject-level block's covariance structure\n(issue #396): the groups of a `block_diagonal` structure partition the block's effects, and\nevery covariance between two groups must already be exactly zero, in the matrix and in a\ndeclared Cholesky factor. A nonzero one is refused by its cell, never set to zero.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "set_block_structure",
+              "type": "string"
+            },
+            "structure": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CovarianceStructure"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "block"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declares how a covariate is imputed between its series values (issue #396), replacing a\ndeclaration it has. `step_forward` is written as an entry too, though it is the default\nfor a covariate with none.",
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "imputation": {
+              "$ref": "#/$defs/SeriesImputation"
+            },
+            "kind": {
+              "const": "set_covariate_imputation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate",
+            "imputation"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Sets the level a random-effect block is drawn at (issue #396): subject, occasion, period,\ninferred occasion or group. A second occasion-tier block, and a non-subject level on a\nblock with a `same` group or a covariance structure (both subject level only), are\nrefused.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "set_block_level",
+              "type": "string"
+            },
+            "level": {
+              "$ref": "#/$defs/RandomEffectLevel"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "level"
           ],
           "type": "object"
         },

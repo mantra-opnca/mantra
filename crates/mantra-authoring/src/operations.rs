@@ -6,8 +6,8 @@ use mantra_model::frem_trajectory::{
     FremMeasurementScale, FremObservationWindow, FremTimeOrigin, FremTrajectoryDomain,
 };
 use mantra_model::{
-    DoseValueSource, Endpoint, Expression, OccasionRule, ParameterDomain, ParameterRole,
-    StructuralComponent,
+    CovarianceStructure, DoseValueSource, Endpoint, Expression, OccasionRule, ParameterDomain,
+    ParameterRole, RandomEffectLevel, SeriesImputation, StructuralComponent,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -282,6 +282,54 @@ pub enum TransformOperation {
     AddEndpoint { endpoint: Endpoint },
     /// Removes an endpoint; a residual parameter no likelihood reads afterwards is removed.
     RemoveEndpoint { id: String },
+    /// Declares an output port of the model's interface (issue #396): a named quantity over the
+    /// model's states, parameters, effects and covariates, which an endpoint may observe
+    /// (`prediction: {"output": {"id": ...}}`) and a composition may link. The interface is
+    /// declared where the model has none; an id an output already has is refused.
+    AddOutput {
+        id: String,
+        /// The output's unit symbol; without one the output's unit is reported unverified.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unit: Option<String>,
+        expression: Expression,
+    },
+    /// Removes an output port; one an endpoint observes is refused, naming the endpoint.
+    RemoveOutput { id: String },
+    /// Declares an input port of the model's interface (issue #396): the covariate `covariate`,
+    /// in `unit`, named as a place a composition may connect a signal. Standalone the model reads
+    /// the covariate from the data as it would without the port. An id a port already has, and a
+    /// covariate another input port names, are refused.
+    AddInput {
+        id: String,
+        covariate: String,
+        unit: String,
+    },
+    /// Removes an input port.
+    RemoveInput { id: String },
+    /// Declares, or with no `structure` removes, a subject-level block's covariance structure
+    /// (issue #396): the groups of a `block_diagonal` structure partition the block's effects, and
+    /// every covariance between two groups must already be exactly zero, in the matrix and in a
+    /// declared Cholesky factor. A nonzero one is refused by its cell, never set to zero.
+    SetBlockStructure {
+        block: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        structure: Option<CovarianceStructure>,
+    },
+    /// Declares how a covariate is imputed between its series values (issue #396), replacing a
+    /// declaration it has. `step_forward` is written as an entry too, though it is the default
+    /// for a covariate with none.
+    SetCovariateImputation {
+        covariate: String,
+        imputation: SeriesImputation,
+    },
+    /// Sets the level a random-effect block is drawn at (issue #396): subject, occasion, period,
+    /// inferred occasion or group. A second occasion-tier block, and a non-subject level on a
+    /// block with a `same` group or a covariance structure (both subject level only), are
+    /// refused.
+    SetBlockLevel {
+        block: String,
+        level: RandomEffectLevel,
+    },
     /// Renames an id of one class everywhere the package reads it; see `rename.rs`.
     Rename {
         class: IdClass,
@@ -450,6 +498,13 @@ impl TransformOperation {
             Self::AddPopulationMixture { .. } => "add_population_mixture",
             Self::RemovePopulationMixture { .. } => "remove_population_mixture",
             Self::AddNetwork { .. } => "add_network",
+            Self::AddOutput { .. } => "add_output",
+            Self::RemoveOutput { .. } => "remove_output",
+            Self::AddInput { .. } => "add_input",
+            Self::RemoveInput { .. } => "remove_input",
+            Self::SetBlockStructure { .. } => "set_block_structure",
+            Self::SetCovariateImputation { .. } => "set_covariate_imputation",
+            Self::SetBlockLevel { .. } => "set_block_level",
         }
     }
 }

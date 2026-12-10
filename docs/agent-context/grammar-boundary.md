@@ -202,6 +202,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   back, round trip exact over every fixture. A component kind's slots come from the grammar's schema
   (`kinds`, the refusal naming every field, `--scaffold`), `new --template` starts from a compiling
   package, and `rename` classifies every string position or refuses by name.
+  Issue #396 adds operations and leaves for output and input ports, a block's covariance structure
+  and level, a covariate's imputation and an occasion effect, with `output` and `model` rename
+  classes; their specs (`spec_text.rs`) are what `show` prints, read back over every committed model.
   Issue #336 (same doc) adds five behaviours, none a second language and none a new operation:
   a **draft status** on every edit report, `check`, `show --format json` and `mantra model status`
   (`status.rs`: `loadable`/`compiles`/`ready` apart, `ready` exactly the compiler's answer; every

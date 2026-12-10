@@ -459,6 +459,16 @@ pub struct RandomEffectBlock {
     pub structure: Option<CovarianceStructure>,
 }
 
+impl RandomEffectBlock {
+    /// Checks the block's declared covariance structure the way `compile()` does: the groups
+    /// partition its effects, none is empty, and every covariance between two groups is declared
+    /// exactly zero in the matrix and in a declared factor (issue #396: the authoring operation
+    /// that declares a structure refuses by this check before it writes one).
+    pub fn check_covariance_structure(&self) -> Result<()> {
+        resolve_covariance_structure(self).map(|_| ())
+    }
+}
+
 /// The structure of a random-effect block's covariance (issue #34).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -28180,7 +28190,7 @@ fn resolve_covariance_structure(block: &RandomEffectBlock) -> Result<Option<Vec<
                 .position(|effect| effect == id)
                 .ok_or_else(|| {
                     MantraError::Validation(format!(
-                        "block-diagonal group of random-effect block {} names {}, which is not                          one of its effects",
+                        "block-diagonal group of random-effect block {} names {}, which is not one of its effects",
                         block.id.0, id.0
                     ))
                 })?;
@@ -28213,7 +28223,7 @@ fn resolve_covariance_structure(block: &RandomEffectBlock) -> Result<Option<Vec<
                 let cell = [matrix[i][j], matrix[j].get(i).copied().unwrap_or(0.0)];
                 if group_of[i] != group_of[j] && cell.iter().any(|value| *value != 0.0) {
                     return Err(MantraError::Validation(format!(
-                        "random-effect block {} declares {} between {} and {} in different                          block-diagonal groups; a structural zero must be declared exactly 0",
+                        "random-effect block {} declares {} between {} and {} in different block-diagonal groups; a structural zero must be declared exactly 0",
                         block.id.0, what, block.effects[i].0, block.effects[j].0
                     )));
                 }
@@ -38879,8 +38889,14 @@ but the order-{} entry is {}",
             let fixed_map: BTreeMap<SemanticId, ForwardValue> = [
                 (SemanticId("CL".into()), ForwardValue::constant(5.0, 0)),
                 (SemanticId("WT".into()), ForwardValue::constant(70.0, 0)),
-                (equals("F"), ForwardValue::constant(f64::from(u8::from(sex == "F")), 0)),
-                (equals("M"), ForwardValue::constant(f64::from(u8::from(sex == "M")), 0)),
+                (
+                    equals("F"),
+                    ForwardValue::constant(f64::from(u8::from(sex == "F")), 0),
+                ),
+                (
+                    equals("M"),
+                    ForwardValue::constant(f64::from(u8::from(sex == "M")), 0),
+                ),
             ]
             .into_iter()
             .collect();

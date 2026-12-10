@@ -366,6 +366,28 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
         TransformOperation::SetComponent { component } => typed::set_component(document, component),
         TransformOperation::AddEndpoint { endpoint } => typed::add_endpoint(document, endpoint),
         TransformOperation::RemoveEndpoint { id } => typed::remove_endpoint(document, id),
+        TransformOperation::AddOutput {
+            id,
+            unit,
+            expression,
+        } => typed::add_output(document, id, unit.as_deref(), expression),
+        TransformOperation::RemoveOutput { id } => typed::remove_output(document, id),
+        TransformOperation::AddInput {
+            id,
+            covariate,
+            unit,
+        } => typed::add_input(document, id, covariate, unit),
+        TransformOperation::RemoveInput { id } => typed::remove_input(document, id),
+        TransformOperation::SetBlockStructure { block, structure } => {
+            typed::set_block_structure(document, block, structure.as_ref())
+        }
+        TransformOperation::SetCovariateImputation {
+            covariate,
+            imputation,
+        } => typed::set_covariate_imputation(document, covariate, *imputation),
+        TransformOperation::SetBlockLevel { block, level } => {
+            typed::set_block_level(document, block, level)
+        }
         TransformOperation::Rename { class, from, to } => {
             rename::rename(document, *class, from, to)
         }

@@ -488,7 +488,9 @@ pub struct Declarations {
     /// Declared covariates (`covariates`, `interface.inputs`, a group level's covariate) and every
     /// covariate an expression of the model already reads.
     pub covariates: BTreeSet<String>,
-    /// The `generic_ode` component's compartments.
+    /// The `generic_ode` component's compartments, or a closed-form component's state names
+    /// (`central`, `depot`, `peripheral_1`, ...: the `generic_ode` it solves, issue #396), which
+    /// an output port reads.
     pub states: BTreeSet<String>,
 }
 
@@ -502,6 +504,22 @@ impl Declarations {
 
     /// The declarations of a scientific model's JSON object.
     pub fn of_value(model: &Value) -> Self {
+        /// A closed-form component's state names: the compartments of the `generic_ode` its
+        /// lowering writes. None where the model does not load or the lowering refuses it.
+        fn closed_form_states(model: &Value) -> Vec<String> {
+            serde_json::from_value::<mantra_model::ScientificModel>(model.clone())
+                .ok()
+                .and_then(|model| mantra_model::composition::lower::lower_model(&model).ok())
+                .into_iter()
+                .flat_map(|(lowered, _)| lowered.components)
+                .flat_map(|component| match component {
+                    mantra_model::StructuralComponent::GenericOde { compartments, .. } => {
+                        compartments.into_iter().map(|state| state.0).collect()
+                    }
+                    _ => Vec::new(),
+                })
+                .collect()
+        }
         fn ids(list: &Value, key: &str) -> BTreeSet<String> {
             list.as_array()
                 .into_iter()
@@ -541,6 +559,8 @@ impl Declarations {
                         out.states.insert(id.to_string());
                     }
                 }
+            } else {
+                out.states.extend(closed_form_states(model));
             }
         }
         fn read_covariates(value: &Value, out: &mut BTreeSet<String>) {

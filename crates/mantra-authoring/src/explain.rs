@@ -197,6 +197,8 @@ fn class_word(class: IdClass) -> &'static str {
         IdClass::Component => "component",
         IdClass::Endpoint => "endpoint",
         IdClass::Covariate => "covariate",
+        IdClass::Output => "output",
+        IdClass::Model => "model",
     }
 }
 
@@ -592,10 +594,71 @@ fn route(topic: Topic, kind: &str) -> Route {
             operations: vec!["add_individual".into(), "set_expression".into()],
         },
         Topic::Operation => Route {
-            commands: vec![format!("mantra model apply {m} --op JSON")],
+            commands: dedicated_leaf(kind, m)
+                .into_iter()
+                .chain([format!("mantra model apply {m} --op JSON")])
+                .collect(),
             operations: vec![kind.to_string()],
         },
     }
+}
+
+/// The `mantra model` leaf that builds an operation, where one does (issue #396): its usage for
+/// the declarations issue #396 added a leaf for, its help for the others. `set_initial`,
+/// `add_peripheral`, `add_iov_lumped` and `set_covariance`'s cell by correlation are reached
+/// through `apply --op` or a macro, so they name none here.
+fn dedicated_leaf(operation: &str, m: &str) -> Option<String> {
+    let usage = match operation {
+        "add_output" => format!("mantra model add-output {m} ID --expression TEXT --unit UNIT"),
+        "remove_output" => format!("mantra model remove-output {m} ID"),
+        "add_input" => format!("mantra model add-input {m} ID --covariate COVARIATE --unit UNIT"),
+        "remove_input" => format!("mantra model remove-input {m} ID"),
+        "set_block_structure" => {
+            format!("mantra model set-block-structure {m} BLOCK --group E1,E2 --group E3")
+        }
+        "set_covariate_imputation" => {
+            format!("mantra model set-imputation {m} COVARIATE step_forward")
+        }
+        "set_block_level" => format!(
+            "mantra model set-level {m} BLOCK occasion --trigger dose --sharing independent \
+             --before-first-boundary reject"
+        ),
+        "add_occasion_effect" => format!(
+            "mantra model add-occasion-effect {m} EFFECT INDIVIDUAL --block BLOCK --variance \
+             VARIANCE --trigger dose --sharing independent --before-first-boundary reject"
+        ),
+        other => {
+            let leaf = match other {
+                "json_patch" => "patch",
+                "add_parameter" => "add-parameter",
+                "set_parameter" => "set-parameter",
+                "remove_parameter" => "remove-parameter",
+                "add_random_effect" => "add-effect",
+                "remove_random_effect" => "remove-effect",
+                "set_covariance" => "set-covariance",
+                "set_residual_error" => "set-residual-error",
+                "add_covariate_effect" => "add-covariate-effect",
+                "add_covariate_term" => "add-covariate-term",
+                "add_individual" => "add-individual",
+                "set_expression" => "set-expression",
+                "remove_individual" => "remove-individual",
+                "set_component" => "add-component",
+                "add_endpoint" => "add-endpoint",
+                "remove_endpoint" => "remove-endpoint",
+                "rename" => "rename",
+                "set_dose_value" => "set-dose-value",
+                "add_trajectory" => "add-trajectory",
+                "relate_parameters" => "relate",
+                "remove_relation" => "remove-relation",
+                "add_population_mixture" => "add-mixture",
+                "remove_population_mixture" => "remove-mixture",
+                "add_network" => "add-network",
+                _ => return None,
+            };
+            format!("mantra model {leaf} --help")
+        }
+    };
+    Some(usage)
 }
 
 fn explain_node(op: &str) -> Option<Explanation> {
