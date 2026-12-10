@@ -32,7 +32,11 @@ fn the_default_optimizer_recovers_a_treatment_effect_on_a_transition_logit() {
         marginal_approximation: quadrature,
         ..FitConfig::default()
     };
-    let policy = RuntimePolicy::default();
+    // The study's declared conditional-mode tolerance (`hidden_markov_logit_evidence`).
+    let policy = RuntimePolicy {
+        eta_tolerance: 1e-9,
+        ..RuntimePolicy::default()
+    };
     let fit = fit_with_optimizer(
         OptimizerKind::Rtr,
         &perturbed(&truth),

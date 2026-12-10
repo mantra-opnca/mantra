@@ -34,6 +34,18 @@ const VALUE_SEED: u64 = 20261211;
 const VALUE_SUBJECTS: usize = 12;
 const RECOVERY_SUBJECTS: usize = 200;
 const NODES: usize = 5;
+/// The conditional-mode tolerance the study declares. At the default `1e-5` the modes bias the
+/// objective along a step by more than the decrease the gradient predicts near the optimum, and two
+/// of five fits stalled there with a gradient norm near `3e-3` (seed 3 converged in 12 iterations
+/// at `1e-9`, to the same objective).
+const ETA_TOLERANCE: f64 = 1e-9;
+
+fn policy() -> RuntimePolicy {
+    RuntimePolicy {
+        eta_tolerance: ETA_TOLERANCE,
+        ..RuntimePolicy::default()
+    }
+}
 
 fn by_parameter(value: impl Fn(&str) -> f64) -> Value {
     Value::Object(
@@ -94,7 +106,7 @@ fn objective_at(
     evaluate_population_with_approximation(
         plan,
         population,
-        &RuntimePolicy::default(),
+        &policy(),
         approximation,
         None,
         None,
@@ -125,7 +137,7 @@ fn last_rejection(fit: &mantra_fit::FitResult) -> Value {
 
 fn recovery(seeds: &[u64]) -> Value {
     let truth = plan(true, true);
-    let policy = RuntimePolicy::default();
+    let policy = policy();
     let quadrature_config = FitConfig {
         max_iterations: 120,
         marginal_approximation: quadrature(),
@@ -180,6 +192,7 @@ omega_T {:.3}, objective {:.2} (truth {at_truth:.2}, control {:.2})",
             "cluster_records": clusters,
             "converged": fit.converged,
             "iterations": fit.iterations.len(),
+            "last_rejection": last_rejection(&fit),
             "metric": fit.metric,
             "objective": fit.objective,
             "objective_at_truth": at_truth,
@@ -228,6 +241,7 @@ omega_T {:.3}, objective {:.2} (truth {at_truth:.2}, control {:.2})",
         "weeks": WEEKS,
         "objective_name": "AdaptiveGaussHermiteContinuous",
         "nodes_per_dimension": NODES,
+        "eta_tolerance": ETA_TOLERANCE,
         "start": by_parameter(|id| estimate(&start.model, id)),
         "truth": truth_values,
         "fits": fits,

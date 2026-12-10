@@ -149,6 +149,10 @@ one chain whose logit reads the treatment covariate.
 The recovery fits below are on five-node adaptive Gauss-Hermite quadrature. On `LaplaceContinuous`, the first
 research-gated question below (issue #203) is sharper for a random effect on a transition logit than for one on the
 baseline: the reported Laplace arm reaches the truth's neighbourhood but stops short of the convergence test.
+The study declares a conditional-mode tolerance of `1e-9` (`RuntimePolicy::eta_tolerance`). At the default `1e-5` the
+modes bias the objective along a step by more than the decrease the gradient predicts near the optimum: two of five
+fits stopped at a plateau with a gradient norm near `3e-3`, and seed 3 converged in 12 iterations at `1e-9`, to the same
+objective.
 `just on-demand hidden-markov-logit-evidence` writes the report (about 30 minutes in a release build).
 
 <!-- expression_logits:start -->
