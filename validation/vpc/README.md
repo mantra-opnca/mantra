@@ -19,7 +19,8 @@ every subject on 100 mg. It runs `mantra vpc` for ten declared checks (`fixtures
   weight stratum).
 
 Three more checks declare a record selection, on a repeated-dose population of their own (see
-"Declared record selection" below). Categorical, Kaplan-Meier and derived-metric checks (a change from
+"Declared record selection" below). One more is an uncorrected check of an occasion-level plan on that
+population (see "Other latent structures" below). Categorical, Kaplan-Meier and derived-metric checks (a change from
 baseline, responders, competing events, scalars over subjects) have sections of their own below.
 
 A NumPy oracle then recomputes every statistic of every bin and compares it within a relative
@@ -47,9 +48,9 @@ the two are at most, relative to the check's value. The study takes a few second
 | Fit | `validation/basic/fixtures/simple_initial.model.json`: CL 4.115, V 19.54, Ka 1.171 (objective -124.3752, converged) |
 | Simulations | 200 replicates (seed 87; reference seed 88), 0 failed |
 | Repeated-dose population (selection checks) | 36 subjects in studies S1, S2, S3, 100 mg at 0, 24, 48 h, 7 samples after each dose; 714 observations, 42 censored; fit CL 3.806, V 19, Ka 1.346 (converged); simulated with seed 89, 0 failed |
-| Statistics compared with the oracle | 6,893 across 13 checks |
+| Statistics compared with the oracle | 7,370 across 14 checks |
 | Disagreements beyond a relative 1e-9 | 0 |
-| MANTRA revision | `cad39398c5` |
+| MANTRA revision | a working tree based at `dfa2022c86` with uncommitted changes to the code |
 <!-- summary:end -->
 
 ## Each check against the oracle
@@ -65,6 +66,7 @@ the two are at most, relative to the check's value. The study takes a few second
 | `edges_tad` | `vpc` | all | 5 | 495 | 22 | 1 | 109 | 0 | 2.7% |
 | `selected_last_dose` | `vpc` | all | 5 | 144 | 0 | 0 | 109 | 0 | 12.3% |
 | `selected_first_dose_pcvpc` | `pcvpc` | all | 5 | 210 | 10 | 1 | 109 | 0 | 8.5% |
+| `occasion_uncorrected` | `vpc` | all | 21 | 756 | 42 | 3 | 477 | 0 | 31.0% |
 <!-- checks:end -->
 
 ## Binless checks against the oracle
@@ -103,11 +105,16 @@ replicates:
   first design's seven nominal times would place most grid points between sample times, where one
   time's chance deviation repeats over several points; scattered times are what a binless check is
   for.
+- **A zero-inflated count:** the mixed-likelihood study's zero-inflated Poisson
+  (`validation/mixed_likelihoods/fixtures/`; a point mass at zero mixed with a Poisson, 24 subjects),
+  checked as the proportion of 0, 1, 2, 3 and 4 or more counts per sample time (issue #394). A mixture of
+  point masses and discrete distributions is a count; a mixture with a continuous component (a point
+  mass at zero mixed with a lognormal) is refused by name, naming the component.
 - **Event times:** a proportional-hazards Weibull event time (`fixtures/event_times.events.json`), each
   subject followed for 8 h and right-censored there. It is checked as Kaplan-Meier curves read every
   half hour with the follow-up declared as administrative censoring, overall and per dose group.
 
-Each runs against its true model and a misspecified control. For counts, the control has twice the
+The counts and event times run against their true model and a misspecified control. For counts, the control has twice the
 truth's volume; for event times, a Weibull shape of 1 instead of 1.6.
 
 A pure-Python oracle computes every value again from the event documents and simulation reports alone,
@@ -142,10 +149,10 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 | Event times | `validation/tte/fixtures/weibull_ph_right_censored.model.json`: 60 subjects followed for 8 h, 7 right-censored |
 | Counts at scattered times | the same model, 45 subjects, 315 records at times drawn from 0.25 to 24 h |
 | Simulations | 200 replicates (seed 87) per check |
-| Values compared with the oracle | 7,762 across 14 checks |
+| Values compared with the oracle | 7,950 across 15 checks |
 | Disagreements beyond a relative 1e-12 (1e-07 for a logit fit) | 0 |
-| Requests refused by name | 11 of 11 |
-| MANTRA revision | `cad39398c5` |
+| Requests refused by name | 12 of 12 |
+| MANTRA revision | a working tree based at `dfa2022c86` with uncommitted changes to the code |
 <!-- discrete_summary:end -->
 
 <!-- discrete_checks:start -->
@@ -162,6 +169,7 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 | `categorical_counts_selected` | categorical | Declared selection: the 50 and 100 mg groups, samples to 12 h | all | 188 | 0 | 3 of 30 |
 | `categorical_counts_kernel_selected` | categorical | Declared selection, binless: the 100 mg group from 1 h after the dose | all | 681 | 0 | 13 of 125 |
 | `survival_selected` | Kaplan-Meier | Declared selection: the 2 mg group | all | 221 | 0 | 0 of 17 |
+| `categorical_zero_inflated` | categorical | A zero-inflated Poisson (a point mass at zero mixed with a Poisson): 0, 1, 2, 3, 4 or more | all | 188 | 0 | 2 of 30 |
 | `survival` | Kaplan-Meier | Kaplan-Meier, read every half hour to the 8 h follow-up | all | 321 | 0 | 0 of 17 |
 | `survival_stratified` | Kaplan-Meier | The same per dose group | DOSEGRP = 1 mg, DOSEGRP = 2 mg | 429 | 0 | 0 of 34 |
 | `survival_control` | Kaplan-Meier | The first check on a Weibull shape of 1 (exponential) instead of 1.6 | all | 321 | 0 | 12 of 17 |
@@ -197,6 +205,7 @@ replicate:
 | a selection on the observed values | yes | Error: refusal_on_values.json is not a categorical VPC request (`schema_version` mantra.categorical-vpc-request/v1alpha1): unknown field `value`, expected one of `time`, `doses`, `covariates` |
 | a selection that leaves no record | yes | Error: the declared selection leaves no record of the 315 it was given: declared selection: 0 of 315 records (0 of 45 subjects) compared; left out 315 by time window |
 | a Kaplan-Meier check selected by time | yes | Error: the Kaplan-Meier VPC request is invalid: select: a Kaplan-Meier check selects subjects by baseline covariates only; an event record's time is its outcome, so a time window or dose number would select on the outcome (bound follow-up with `times` and `administrative_censoring`) |
+| a categorical check of a mixture with a continuous component | yes | Error: endpoint `Y` has a mixed_likelihood likelihood with a continuous component (lognormal), which is not discrete: a categorical check compares the categories of a mixture of point masses and discrete distributions |
 <!-- discrete_refusals:end -->
 
 <!-- discrete_gallery:start -->
@@ -243,6 +252,10 @@ replicate:
 **Declared selection: the 2 mg group** (`survival_selected`)
 
 ![Declared selection: the 2 mg group](assets/survival_selected.png)
+
+**A zero-inflated Poisson (a point mass at zero mixed with a Poisson): 0, 1, 2, 3, 4 or more** (`categorical_zero_inflated`)
+
+![A zero-inflated Poisson (a point mass at zero mixed with a Poisson): 0, 1, 2, 3, 4 or more](assets/categorical_zero_inflated.png)
 
 **Kaplan-Meier, read every half hour to the 8 h follow-up** (`survival`)
 
@@ -457,6 +470,26 @@ what was observed would compare a subset chosen by its outcome with simulations 
 requests, a level no subject has, a range on a categorical covariate and a selection that leaves nothing
 are refused by name (the refusals table above).
 
+## Other latent structures
+
+An uncorrected check compares the records with the replicates alone: it reads no population prediction
+(PRED), so it is accepted on any plan `mantra simulate` simulates (issue #393). The study checks one
+such plan, `fixtures/occasion.model.json`: the basic initial model with a clearance effect (variance
+0.04) drawn anew at each dose, written by `mantra model add-occasion-effect`. It is simulated 200 times
+at its own values (seed 90, no fit) on the repeated-dose population, and the check (`occasion_uncorrected`
+in "Each check against the oracle" above) is held to the same oracle, which forms no PRED for an uncorrected check.
+
+What reads PRED, or the design's dose times on a plan whose `model_events` rules generate doses of their
+own, is refused by name:
+
+<!-- structures:start -->
+| Request | Refused by name | Message |
+|---|---|---|
+| a prediction-corrected check of the occasion plan | yes | Error: a prediction- or reference-corrected check reads the population prediction (PRED), every random effect at zero, which is defined here for single-level plans; this plan has occasion-level random effects, where PRED would need a declared definition this check does not make. An uncorrected check (`correction: none`) reads no PRED and is accepted |
+| time after dose on a plan with `model_events` rules | yes | Error: `x: time_after_dose` reads the dose times of the observed design, and this model's `model_events` rules generate doses that are not in it and fall at another time in each replicate; check it against `x: time`, selecting records by time or by covariates |
+| a dose-number selection on a plan with `model_events` rules | yes | Error: a selection by dose number (`select.doses`) reads the dose times of the observed design, and this model's `model_events` rules generate doses that are not in it and fall at another time in each replicate; check it against `x: time`, selecting records by time or by covariates |
+<!-- structures:end -->
+
 ## Against mgcv (on demand)
 
 With two categories the binless check's penalized multinomial logit is an ordinary logistic P-spline:
@@ -565,6 +598,14 @@ Drawn by `mantra plot vpc` from the summaries above, rendered by `mantra plot re
 **VPC · DV** (`selected_last_dose`: `mantra plot vpc` of `selected_last_dose` --points)
 
 ![VPC · DV](assets/selected_last_dose.png)
+
+**VPC · DV** (`occasion_uncorrected`: `mantra plot vpc` of `occasion_uncorrected` --points)
+
+![VPC · DV](assets/occasion_uncorrected.png)
+
+**VPC · DV** (`vpc_log`: `mantra plot vpc` of `vpc` --points --y-scale log10)
+
+![VPC · DV](assets/vpc_log.png)
 <!-- gallery:end -->
 
 <!-- evidence-tier: full -->

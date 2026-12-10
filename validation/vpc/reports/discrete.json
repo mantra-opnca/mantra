@@ -456,6 +456,23 @@
       "figure": "assets/survival_selected.png"
     },
     {
+      "name": "categorical_zero_inflated",
+      "kind": "categorical",
+      "description": "A zero-inflated Poisson (a point mass at zero mixed with a Poisson): 0, 1, 2, 3, 4 or more",
+      "smoothing": [],
+      "selection": null,
+      "control": false,
+      "strata": [
+        "all"
+      ],
+      "compared": 188,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "outside_interval": 2,
+      "statistics": 30,
+      "figure": "assets/categorical_zero_inflated.png"
+    },
+    {
       "name": "survival",
       "kind": "survival",
       "description": "Kaplan-Meier, read every half hour to the 8 h follow-up",
@@ -585,8 +602,15 @@
       "message": "Error: the Kaplan-Meier VPC request is invalid: select: a Kaplan-Meier check selects subjects by baseline covariates only; an event record's time is its outcome, so a time window or dose number would select on the outcome (bound follow-up with `times` and `administrative_censoring`)",
       "expected_phrase": "an event record's time is its outcome",
       "phrase_found": true
+    },
+    {
+      "case": "a categorical check of a mixture with a continuous component",
+      "refused": true,
+      "message": "Error: endpoint `Y` has a mixed_likelihood likelihood with a continuous component (lognormal), which is not discrete: a categorical check compares the categories of a mixture of point masses and discrete distributions",
+      "expected_phrase": "a continuous component (lognormal)",
+      "phrase_found": true
     }
   ],
-  "head": "cad39398c57f5867f9a7308ef787ff7affb275a8",
-  "working_tree_dirty": false
+  "head": "dfa2022c8637c712ee8a42ceee808e635b4ed307",
+  "working_tree_dirty": true
 }

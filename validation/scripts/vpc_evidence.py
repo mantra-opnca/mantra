@@ -443,8 +443,12 @@ def oracle(req, observed_doc, reference_doc, sim, reference_sim, theta):
             bounds = [(edges[i], edges[i + 1]) for i in range(len(edges) - 1)]
         bins = []
         for (lower, upper), m in zip(bounds, members):
-            preds = {(r["subject"], r["source_row"]): pred_sum(doses[r["subject"]], r["time"], theta) for r in m}
-            pred_bin = q7(sorted(preds.values()), 0.5)
+            # An uncorrected check reads no PRED (issue #393): none is formed, and a plan without one
+            # (theta None) is checked all the same.
+            uncorrected = correction["kind"] == "none"
+            preds = {} if uncorrected else {(r["subject"], r["source_row"]): pred_sum(doses[r["subject"]], r["time"], theta)
+                                            for r in m}
+            pred_bin = None if uncorrected else q7(sorted(preds.values()), 0.5)
             refs = {(r["subject"], r["source_row"]): pred_sum(ref_doses[r["subject"]], r["time"], theta)
                     for r in m} if reference_doc is not None else {}
 
@@ -946,6 +950,45 @@ def compare(summary, expected):
     return compared, mismatches, pooled_gap
 
 
+# --- Other latent structures (issue #393) -------------------------------------------------
+
+# An occasion-level plan: the initial model with a clearance effect drawn anew at each dose, simulated
+# at its own values (no fit) on the repeated-dose design. Its population prediction is not "every
+# random effect at zero" by declaration, so only an uncorrected check reads it.
+OCCASION_MODEL = "validation/vpc/fixtures/occasion.model.json"
+OCCASION_CHECKS = [
+    ("occasion_uncorrected", request(binning={"kind": "distinct_x", "maximum": 40})),
+]
+RESCUE_MODEL = "validation/model_events/fixtures/rescue.model.json"
+RESCUE_EVENTS = "validation/model_events/fixtures/rescue.events.json"
+# Each refused request: what it asks, the plan, its events, and the phrase the refusal names.
+STRUCTURE_REFUSALS = [
+    ("a prediction-corrected check of the occasion plan", "occasion",
+     request(binning={"kind": "distinct_x", "maximum": 40}, correction={"kind": "prediction", "lower_bound": 0.0}),
+     "reads the population prediction (PRED)"),
+    ("time after dose on a plan with `model_events` rules", "rescue",
+     request(x={"kind": "time_after_dose"}, binning={"kind": "distinct_x", "maximum": 40}),
+     "`model_events` rules generate doses"),
+    ("a dose-number selection on a plan with `model_events` rules", "rescue",
+     request(binning={"kind": "distinct_x", "maximum": 40}, select={"doses": {"kind": "last"}}),
+     "`model_events` rules generate doses"),
+]
+
+
+def occasion_model(binary, root):
+    run(binary, "model", "add-occasion-effect", INITIAL, "KAPPA_CL", "CL_i", "--block", "IOV",
+        "--variance", "0.04", "--trigger", "dose", "--sharing", "independent",
+        "--before-first-boundary", "reject", "--require", "compiles",
+        "--output", str(root / OCCASION_MODEL))
+
+
+def refusal_of(binary, args):
+    done = subprocess.run([binary, *args], capture_output=True, text=True)
+    if done.returncode == 0:
+        return None
+    return done.stderr.strip().splitlines()[-1]
+
+
 # --- Figures --------------------------------------------------------------------------------
 
 
@@ -961,6 +1004,9 @@ FIGURES = [
     ("binless_aqr_stratified", "binless_aqr_stratified", ["--layout", "overlay"]),
     ("binless_censored_fraction", "binless_kernel", ["--censored-fraction"]),
     ("selected_last_dose", "selected_last_dose", ["--points"]),
+    ("occasion_uncorrected", "occasion_uncorrected", ["--points"]),
+    # Issue #395: the plain check on a log axis.
+    ("vpc_log", "vpc", ["--points", "--y-scale", "log10"]),
 ]
 
 
@@ -1002,19 +1048,33 @@ def main():
             str(REPLICATES), "--seed", "89", "--output", str(repeated_sim))
         repeated_report = json.loads(repeated_sim.read_text())
         repeated_doc = json.loads(repeated_path.read_text())
-        single = (observed_path, fit, sim, sim_report, observed_doc, theta)
-        repeated = (repeated_path, repeated_fit, repeated_sim, repeated_report, repeated_doc, repeated_theta)
+        # The occasion plan, simulated at its own values on the repeated-dose design.
+        occasion_model(binary, root)
+        occasion_sim = scratch / "occasion_simulation.json"
+        run(binary, "simulate", OCCASION_MODEL, str(repeated_path), "--replicates", str(REPLICATES),
+            "--seed", "90", "--output", str(occasion_sim))
+        occasion_report = json.loads(occasion_sim.read_text())
+        single = ("single", INITIAL, observed_path, fit, sim, sim_report, observed_doc, theta)
+        repeated = ("repeated", INITIAL, repeated_path, repeated_fit, repeated_sim, repeated_report, repeated_doc,
+                    repeated_theta)
+        # No fit, and no PRED: the oracle reads none for an uncorrected check.
+        occasion = ("occasion", OCCASION_MODEL, repeated_path, None, occasion_sim, occasion_report, repeated_doc,
+                    None)
         checks = []
         runs = [(name, req, reference, single) for name, req, reference in CHECKS]
         runs += [(name, req, False, repeated) for name, req in SELECTED_CHECKS]
+        runs += [(name, req, False, occasion) for name, req in OCCASION_CHECKS]
         for name, req, reference, design in runs:
-            design_path, design_fit, design_sim, design_report, design_doc, design_theta = design
+            (design_name, design_model, design_path, design_fit, design_sim, design_report, design_doc,
+             design_theta) = design
             request_path = layer / "fixtures" / "requests" / f"{name}.json"
             write_json(request_path, req)
             summary_path = layer / "reports" / "summaries" / f"{name}.json"
-            command = ["vpc", INITIAL, str(design_path.relative_to(root)), "--fit", str(design_fit),
-                       "--simulation", str(design_sim), "--request", str(request_path.relative_to(root)),
-                       "--output", str(summary_path)]
+            command = ["vpc", design_model, str(design_path.relative_to(root))]
+            if design_fit is not None:
+                command += ["--fit", str(design_fit)]
+            command += ["--simulation", str(design_sim), "--request", str(request_path.relative_to(root)),
+                        "--output", str(summary_path)]
             if reference:
                 command += ["--reference-events", str(reference_path.relative_to(root)),
                             "--reference-simulation", str(reference_sim)]
@@ -1048,7 +1108,7 @@ def main():
                              "subjects": mine.get("subjects"), "kept_subjects": mine.get("kept_subjects")}
             checks.append({
                 "name": name,
-                "design": "repeated" if design is repeated else "single",
+                "design": design_name,
                 "selection": selection,
                 "kind": summary["kind"],
                 "strata": [s["name"] for s in summary["strata"]],
@@ -1066,6 +1126,21 @@ def main():
                 "smoothing": [s.get("smoothing") for s in summary["strata"]] if binless else None,
                 "request_digest": summary["request_digest"],
             })
+        # What a check of another latent structure refuses, by name (issue #393).
+        rescue_sim = scratch / "rescue_simulation.json"
+        run(binary, "simulate", RESCUE_MODEL, RESCUE_EVENTS, "--replicates", "20", "--seed", "91",
+            "--output", str(rescue_sim))
+        plans = {"occasion": (OCCASION_MODEL, str(repeated_path.relative_to(root)), occasion_sim),
+                 "rescue": (RESCUE_MODEL, RESCUE_EVENTS, rescue_sim)}
+        refusals = []
+        for k, (what, plan, req, phrase) in enumerate(STRUCTURE_REFUSALS):
+            model, events_path, plan_sim = plans[plan]
+            request_path = scratch / f"refusal_{k}.json"
+            write_json(request_path, req)
+            message = refusal_of(binary, ["vpc", model, events_path, "--simulation", str(plan_sim),
+                                          "--request", str(request_path)])
+            refusals.append({"request": what, "plan": plan, "refused": message is not None,
+                             "names": message is not None and phrase in message, "message": message})
         figures = []
         for name, source, flags in FIGURES:
             spec = layer / "figures" / f"{name}.json"
@@ -1094,7 +1169,10 @@ def main():
                      "objective": repeated_fitted["objective"], "converged": repeated_fitted["converged"],
                      "seed": 89, "failures": len(repeated_report.get("failures", []))},
         "tolerance": TOLERANCE,
+        "occasion": {"model": OCCASION_MODEL, "events": "the repeated-dose population", "seed": 90,
+                     "failures": len(occasion_report.get("failures", []))},
         "checks": checks,
+        "refusals": refusals,
         "figures": figures,
     }
     evidence_provenance.stamp(report, root)
@@ -1111,6 +1189,11 @@ def main():
         raise SystemExit("no check had a censored record")
     if not fitted["converged"] or not repeated_fitted["converged"]:
         raise SystemExit("a fit did not converge")
+    for r in refusals:
+        if not r["names"]:
+            raise SystemExit(f"{r['request']}: not refused by name: {r['message']}")
+    if not any(c["design"] == "occasion" for c in checks):
+        raise SystemExit("no check of the occasion plan")
     selected = [c for c in checks if c["selection"]]
     if len(selected) != len(SELECTED_CHECKS) or any(c["selection"]["kept"] >= c["selection"]["records"]
                                                     for c in selected):

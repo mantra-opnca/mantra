@@ -172,6 +172,13 @@ def r_block(root):
     return first.rstrip("\n") + "\n\n" + table(["`quantreg::rqss`", ""], ["---", "---"], rows)
 
 
+def structures_block(report):
+    """What a check of another latent structure refuses, by name (issue #393)."""
+    rows = [[r["request"], "yes" if r["names"] else "no", (r["message"] or "").replace("|", "\\|")]
+            for r in report["refusals"]]
+    return table(["Request", "Refused by name", "Message"], ["---", "---", "---"], rows)
+
+
 def gallery_block(report):
     lines = []
     for f in report["figures"]:
@@ -319,6 +326,7 @@ def main():
         "gallery": gallery_block(report),
         "binless": binless_block(report),
         "selection": selection_block(root, report),
+        "structures": structures_block(report),
         "r_comparison": r_block(root),
         **discrete_blocks(root),
         **derived_blocks(root),

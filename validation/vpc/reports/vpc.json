@@ -75,6 +75,12 @@
     "failures": 0
   },
   "tolerance": 1e-09,
+  "occasion": {
+    "model": "validation/vpc/fixtures/occasion.model.json",
+    "events": "the repeated-dose population",
+    "seed": 90,
+    "failures": 0
+  },
   "checks": [
     {
       "name": "vpc",
@@ -2375,6 +2381,51 @@
         }
       ],
       "request_digest": "sha256:b94af69566536c24a391793d4f824c24c44c13a21f4011ec531544b41f8065ab"
+    },
+    {
+      "name": "occasion_uncorrected",
+      "design": "occasion",
+      "selection": null,
+      "kind": "vpc",
+      "strata": [
+        "all"
+      ],
+      "bins": 21,
+      "records": 756,
+      "censored": 42,
+      "undefined_observed": 3,
+      "excluded": 0,
+      "compared": 477,
+      "mismatches": [],
+      "pooled_control_largest_gap": 0.3100616825434577,
+      "tolerance": 1e-09,
+      "largest_curve_gap": null,
+      "curve_definition_differences": null,
+      "smoothing": null,
+      "request_digest": "sha256:04bb08e981133d1f446506279f6f10821d4498687f809df0f6bc5dc1886d6f10"
+    }
+  ],
+  "refusals": [
+    {
+      "request": "a prediction-corrected check of the occasion plan",
+      "plan": "occasion",
+      "refused": true,
+      "names": true,
+      "message": "Error: a prediction- or reference-corrected check reads the population prediction (PRED), every random effect at zero, which is defined here for single-level plans; this plan has occasion-level random effects, where PRED would need a declared definition this check does not make. An uncorrected check (`correction: none`) reads no PRED and is accepted"
+    },
+    {
+      "request": "time after dose on a plan with `model_events` rules",
+      "plan": "rescue",
+      "refused": true,
+      "names": true,
+      "message": "Error: `x: time_after_dose` reads the dose times of the observed design, and this model's `model_events` rules generate doses that are not in it and fall at another time in each replicate; check it against `x: time`, selecting records by time or by covariates"
+    },
+    {
+      "request": "a dose-number selection on a plan with `model_events` rules",
+      "plan": "rescue",
+      "refused": true,
+      "names": true,
+      "message": "Error: a selection by dose number (`select.doses`) reads the dose times of the observed design, and this model's `model_events` rules generate doses that are not in it and fall at another time in each replicate; check it against `x: time`, selecting records by time or by covariates"
     }
   ],
   "figures": [
@@ -2489,8 +2540,30 @@
       "title": "VPC \u00b7 DV",
       "layers": 13,
       "notes": 3
+    },
+    {
+      "name": "occasion_uncorrected",
+      "source": "occasion_uncorrected",
+      "flags": [
+        "--points"
+      ],
+      "title": "VPC \u00b7 DV",
+      "layers": 13,
+      "notes": 6
+    },
+    {
+      "name": "vpc_log",
+      "source": "vpc",
+      "flags": [
+        "--points",
+        "--y-scale",
+        "log10"
+      ],
+      "title": "VPC \u00b7 DV",
+      "layers": 13,
+      "notes": 6
     }
   ],
-  "head": "cad39398c57f5867f9a7308ef787ff7affb275a8",
-  "working_tree_dirty": false
+  "head": "dfa2022c8637c712ee8a42ceee808e635b4ed307",
+  "working_tree_dirty": true
 }

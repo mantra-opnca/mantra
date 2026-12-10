@@ -47,6 +47,9 @@ import evidence_provenance  # noqa: E402
 
 COUNT_MODEL = "validation/custom_likelihood/fixtures/one_compartment_poisson.model.json"
 EVENT_MODEL = "validation/tte/fixtures/weibull_ph_right_censored.model.json"
+# Issue #394: a mixture of a point mass at zero and a Poisson is a count.
+ZIP_MODEL = "validation/mixed_likelihoods/fixtures/zero_inflated_poisson.model.json"
+ZIP_EVENTS = "validation/mixed_likelihoods/fixtures/zero_inflated_poisson.events.json"
 REPLICATES = 200
 SEED = 87
 TOLERANCE = 1e-12
@@ -770,7 +773,8 @@ def main():
         for name, model, events in (("counts", COUNT_MODEL, counts_path), ("counts_control", count_control, counts_path),
                                     ("events", EVENT_MODEL, events_path), ("events_control", event_control, events_path),
                                     ("scattered", COUNT_MODEL, scattered_path),
-                                    ("scattered_control", count_control, scattered_path)):
+                                    ("scattered_control", count_control, scattered_path),
+                                    ("zero_inflated", ZIP_MODEL, ZIP_EVENTS)):
             path = scratch / f"{name}.simulation.json"
             run(binary, "simulate", str(model), str(events), "--replicates", str(REPLICATES), "--seed", str(SEED),
                 "--output", str(path))
@@ -812,6 +816,9 @@ def main():
             ("survival_selected", "survival", EVENT_MODEL, events_path, "events",
              survival_request(select={"covariates": [{"kind": "levels", "covariate": "DOSEGRP", "levels": ["2 mg"]}]}),
              "Declared selection: the 2 mg group"),
+            ("categorical_zero_inflated", "categorical", ZIP_MODEL, ZIP_EVENTS, "zero_inflated",
+             categorical_request(),
+             "A zero-inflated Poisson (a point mass at zero mixed with a Poisson): 0, 1, 2, 3, 4 or more"),
             ("survival", "survival", EVENT_MODEL, events_path, "events", survival_request(),
              "Kaplan-Meier, read every half hour to the 8 h follow-up"),
             ("survival_stratified", "survival", EVENT_MODEL, events_path, "events",
@@ -937,6 +944,20 @@ def main():
                  request_file("survival_window", survival_request(select={
                      "time": {"on": {"kind": "time"}, "to": 4.0}}))],
                 "an event record's time is its outcome")
+        # A hurdle of a point mass at zero and a lognormal is not a count (issue #394).
+        hurdle = json.loads(Path(ZIP_MODEL).read_text())
+        hurdle["scientific_model"]["endpoints"][0]["likelihood"]["components"][0] = {
+            "kind": "distribution", "family": "lognormal",
+            "parameters": {"mu": {"prediction": {}}, "sigma": {"constant": {"value": 0.5}}}}
+        hurdle_path = scratch / "hurdle.model.json"
+        write_json(hurdle_path, hurdle)
+        hurdle_sim = scratch / "hurdle.simulation.json"
+        run(binary, "simulate", str(hurdle_path), ZIP_EVENTS, "--replicates", "20", "--seed", str(SEED),
+            "--output", str(hurdle_sim))
+        refused("a categorical check of a mixture with a continuous component",
+                ["vpc", str(hurdle_path), ZIP_EVENTS, "--simulation", str(hurdle_sim), "--request",
+                 request_file("hurdle", categorical_request())],
+                "a continuous component (lognormal)")
     count_doc = json.loads(counts_path.read_text())
     event_doc = json.loads(events_path.read_text())
     report = {
