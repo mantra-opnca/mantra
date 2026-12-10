@@ -168,7 +168,7 @@ feature below has refusals and derivative contracts that only the long form stat
   administration: #171.
 - Likelihoods: built-in continuous and censored kinds, the `distribution` library (#82,
   `docs/likelihood-library.md`), `mixed_likelihood`, `observed_lag_likelihood`,
-  `hidden_markov_likelihood`, `transform_both_sides`, `sample_size_scaled` and aggregate records
+  `hidden_markov_likelihood`, `time_to_event` (#387, a hazard along the solve), `transform_both_sides`, `sample_size_scaled` and aggregate records
   (#188, #206, `validation/mbma`), and typed `custom` expressions. Each carries a typed
   `LikelihoodFamily` and declares its `ExpectedInformationSupport`. No arbitrary callbacks.
 - `v1alpha1` to `v1alpha4` are read-only migration inputs; new output is always v1alpha5.

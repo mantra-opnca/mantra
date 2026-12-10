@@ -2926,6 +2926,23 @@ pub enum ObservationLikelihood {
     },
     /// Convenience time-to-event likelihood: Exponential hazard equal to prediction.
     ExponentialTte,
+    /// A time-to-event endpoint whose hazard is driven by the trajectory (issue #387): the
+    /// endpoint's prediction *is* the hazard `h(t)`, an output port or a state of the
+    /// `generic_ode` component (a closed-form component runs as the `generic_ode` it solves), so
+    /// the hazard is written once. Compilation adds the cumulative hazard `H(t) = ∫ h`, from the
+    /// state start, as a state of the component, and scores the record at its own time: an event
+    /// (an observation whose value is its time) by `H(t) - ln h(t)`, a right-censored record (its
+    /// `uloq` its time) by `H(t)`. Simulation draws the event time by inverting `H` along the
+    /// subject's solve and censors it at the end of follow-up: a censored record's own time, or
+    /// the subject's value of the covariate `end_of_follow_up` names. One such record per subject;
+    /// left truncation and repeated events are not expressed.
+    TimeToEvent {
+        /// The covariate holding each subject's administrative end of follow-up, in the events'
+        /// time unit: where a simulated event time is censored when the template record is an
+        /// event. A censored template record is its own end of follow-up.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end_of_follow_up: Option<SemanticId>,
+    },
     /// Convenience binary likelihood: Bernoulli logit with probability equal to expit(prediction).
     BernoulliLogit,
     /// A library distribution (issue #82): a Stan-named family whose parameters are each bound to
@@ -3883,6 +3900,9 @@ pub enum LikelihoodFamily {
     /// A latent Markov chain over states that each emit a library distribution or mixture (issue
     /// #82, stage 7); scored at subject level by the forward algorithm.
     HiddenMarkovLikelihood,
+    /// A trajectory-driven time-to-event endpoint (issue #387): the prediction is the hazard and
+    /// a compiled state its integral; an event record is scored at its own time.
+    TimeToEvent,
     /// A user-authored `custom` likelihood: its distribution is whatever its expressions say.
     UserDefined,
 }
@@ -3899,6 +3919,7 @@ impl LikelihoodFamily {
             Self::MixedLikelihood => "mixed_likelihood",
             Self::ObservedLagLikelihood => "observed_lag_likelihood",
             Self::HiddenMarkovLikelihood => "hidden_markov_likelihood",
+            Self::TimeToEvent => "time_to_event",
             Self::UserDefined => "custom",
         }
     }
@@ -5818,7 +5839,26 @@ pub struct CompiledEndpoint {
     /// Each is an input of the record's likelihood beside the prediction, carrying the derivatives
     /// of the state; empty for every likelihood that reads none.
     pub state_reads: Vec<usize>,
+    /// For a `time_to_event` endpoint (issue #387): the compiled cumulative-hazard state and the
+    /// end-of-follow-up covariate. `None` for every other endpoint.
+    pub time_to_event: Option<CompiledTimeToEvent>,
 }
+
+/// A compiled `time_to_event` endpoint (issue #387). The endpoint's prediction is the hazard;
+/// `cumulative_state` is the compartment compilation added, `H(t) = ∫ h` from the state start.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledTimeToEvent {
+    /// The compiled compartment's name (`__time_to_event::<endpoint>`).
+    pub cumulative_state: SemanticId,
+    /// Its index in the `generic_ode` component's state.
+    pub cumulative_index: usize,
+    /// The covariate naming each subject's end of follow-up, if declared.
+    pub end_of_follow_up: Option<SemanticId>,
+}
+
+/// The prefix of the compartment compilation adds for a `time_to_event` endpoint (issue #387).
+pub const TIME_TO_EVENT_STATE_PREFIX: &str = "__time_to_event::";
+
 /// A dose quantity a decision can seed (issue #66 stage 3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum DoseSeedField {
@@ -18895,6 +18935,9 @@ which has no iov_lumped execution path (issue #183)"
         let observes_output = self.endpoints.iter().any(|endpoint| {
             matches!(endpoint.prediction, PredictionSource::Output { .. })
                 || likelihood_reads_state(&endpoint.likelihood)
+                // A time-to-event endpoint's cumulative hazard is a state compilation adds to the
+                // `generic_ode` (issue #387).
+                || matches!(endpoint.likelihood, ObservationLikelihood::TimeToEvent { .. })
         });
         if observes_output && self.model_events.is_empty() {
             if let [component] = self.components.as_slice() {
@@ -19002,6 +19045,9 @@ on the generic_ode it solves, and this one cannot be written as one (issue #197)
         let desugared_aggregate = desugared_mbma.desugar_aggregate_likelihoods()?;
         let desugared_sss = desugared_aggregate.desugar_sample_size_scaled_likelihoods()?;
         let desugared_tbs = desugared_sss.desugar_transform_both_sides_likelihoods()?;
+        // A time-to-event endpoint (issue #387) becomes a cumulative-hazard state and a `custom`
+        // likelihood reading it, so every derivative path is the state-reading likelihood's.
+        let desugared_tbs = desugared_tbs.desugar_time_to_event_likelihoods()?;
         // Bounded-variability declarations wrap `RandomEffect` leaves, which a declared
         // random-effect transform then rewrites, so this pass runs first (issue #109).
         let (desugared_bounded, declared_mu_references) =
@@ -19089,6 +19135,7 @@ on the generic_ode it solves, and this one cannot be written as one (issue #197)
                 .map_or(&[][..], |occasion| &occasion.kappa_ids),
         )?;
         self.mark_aggregate_endpoints(&mut plan)?;
+        self.mark_time_to_event_endpoints(&mut plan)?;
         plan.model_events = model_events::compile(&plan)?;
         plan.keep_occasion_models_on_the_integrator();
         Ok(plan)
@@ -20733,6 +20780,9 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
                 reads_observed_lag: likelihood_reads_observed_lag(&endpoint.likelihood),
                 summary_statistic_ids: likelihood_summary_statistic_ids(&endpoint.likelihood),
                 state_reads,
+                // Marked from the authored model after compilation (`mark_time_to_event_endpoints`):
+                // the desugared one this compiles has a `custom` likelihood there.
+                time_to_event: None,
             });
             residual_offset += residual_ids.len();
         }
@@ -21598,6 +21648,129 @@ for n",
         Ok(model)
     }
 
+    /// Expands every `time_to_event` endpoint (issue #387): the endpoint's prediction is the
+    /// hazard, so its expression (the output port's, or the observed state) becomes the
+    /// derivative of a compartment appended to the `generic_ode` component, starting at zero, and
+    /// the likelihood a `custom` one reading that state at the record: `H - ln h` for an event,
+    /// `H` for a right-censored record. No left- or interval-censored branch is declared, so such
+    /// a record is refused where it is scored. A no-op clone when there are none.
+    fn desugar_time_to_event_likelihoods(&self) -> Result<ScientificModel> {
+        if !self.endpoints.iter().any(|endpoint| {
+            matches!(
+                endpoint.likelihood,
+                ObservationLikelihood::TimeToEvent { .. }
+            )
+        }) {
+            return Ok(self.clone());
+        }
+        let mut model = self.clone();
+        let outputs: BTreeMap<SemanticId, Expression> = self
+            .interface
+            .iter()
+            .flat_map(|interface| &interface.outputs)
+            .map(|port| (port.id.clone(), port.expression.clone()))
+            .collect();
+        let [StructuralComponent::GenericOde {
+            compartments,
+            derivatives,
+            ..
+        }] = model.components.as_mut_slice()
+        else {
+            return Err(MantraError::Unsupported(
+                "a time_to_event endpoint integrates its hazard as a state of the model's one generic_ode component (issue #387); this model has none"
+                    .into(),
+            ));
+        };
+        for endpoint in &mut model.endpoints {
+            let ObservationLikelihood::TimeToEvent { .. } = &endpoint.likelihood else {
+                continue;
+            };
+            let hazard = match &endpoint.prediction {
+                PredictionSource::Output { id } => outputs.get(id).cloned().ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "time_to_event endpoint {} reads output {}, which the model does not declare",
+                        endpoint.id.0, id.0
+                    ))
+                })?,
+                PredictionSource::Compartment { id } => Expression::State { id: id.clone() },
+                PredictionSource::CentralConcentration => {
+                    return Err(MantraError::Unsupported(format!(
+                        "time_to_event endpoint {}: its prediction is its hazard, which must be an output port or a state of the generic_ode (issue #387), not central_concentration",
+                        endpoint.id.0
+                    )));
+                }
+            };
+            let state = SemanticId(format!("{TIME_TO_EVENT_STATE_PREFIX}{}", endpoint.id.0));
+            if compartments.contains(&state) {
+                return Err(MantraError::Validation(format!(
+                    "compartment {} is reserved for time_to_event endpoint {}'s cumulative hazard",
+                    state.0, endpoint.id.0
+                )));
+            }
+            compartments.push(state.clone());
+            derivatives.push(hazard);
+            let cumulative = Expression::State { id: state };
+            endpoint.likelihood = ObservationLikelihood::Custom {
+                parameters: Vec::new(),
+                observed_nll: Expression::Subtract {
+                    left: Box::new(cumulative.clone()),
+                    right: Box::new(Expression::Log {
+                        arg: Box::new(Expression::Prediction),
+                    }),
+                },
+                censored_nll: None,
+                right_censored_nll: Some(Box::new(cumulative)),
+                interval_censored_nll: None,
+                fisher_weight: None,
+                expected_observation: None,
+            };
+        }
+        Ok(model)
+    }
+
+    /// Marks every compiled endpoint whose authored likelihood is `time_to_event` (issue #387),
+    /// resolved against the restored model as the aggregate marking is: the family tag and the
+    /// compiled cumulative state, which simulation and the predictive checks dispatch on.
+    fn mark_time_to_event_endpoints(&self, plan: &mut ExecutableModelPlan) -> Result<()> {
+        for (index, endpoint) in self.endpoints.iter().enumerate() {
+            let ObservationLikelihood::TimeToEvent { end_of_follow_up } = &endpoint.likelihood
+            else {
+                continue;
+            };
+            let state = SemanticId(format!("{TIME_TO_EVENT_STATE_PREFIX}{}", endpoint.id.0));
+            let CompiledComponent::GenericOde(ode) = &plan.kernel else {
+                return Err(MantraError::Validation(format!(
+                    "time_to_event endpoint {} did not compile to a generic_ode",
+                    endpoint.id.0
+                )));
+            };
+            let cumulative_index = ode
+                .compartments
+                .iter()
+                .position(|id| *id == state)
+                .ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "time_to_event endpoint {} has no compiled cumulative-hazard state",
+                        endpoint.id.0
+                    ))
+                })?;
+            let compiled = &mut plan.endpoints[index];
+            let ResidualError::Custom(custom) = &mut compiled.residual else {
+                return Err(MantraError::Validation(format!(
+                    "time_to_event endpoint {} did not compile to a custom likelihood",
+                    endpoint.id.0
+                )));
+            };
+            custom.family = LikelihoodFamily::TimeToEvent;
+            compiled.time_to_event = Some(CompiledTimeToEvent {
+                cumulative_state: state,
+                cumulative_index,
+                end_of_follow_up: end_of_follow_up.clone(),
+            });
+        }
+        Ok(())
+    }
+
     /// Validates and expands `bounded_variability` declarations (issue #109) into ordinary
     /// individual-parameter expressions. A no-op clone when there are none.
     fn desugar_bounded_variability(
@@ -22161,6 +22334,7 @@ fn desugar_condition_sugar_in_likelihood(
         | ObservationLikelihood::Poisson
         | ObservationLikelihood::NegativeBinomial { .. }
         | ObservationLikelihood::ExponentialTte
+        | ObservationLikelihood::TimeToEvent { .. }
         | ObservationLikelihood::BernoulliLogit
         | ObservationLikelihood::Distribution { .. }
         | ObservationLikelihood::MixedLikelihood { .. }
@@ -26184,6 +26358,7 @@ fn likelihood_kind_name(likelihood: &ObservationLikelihood) -> &'static str {
         ObservationLikelihood::Poisson => "poisson",
         ObservationLikelihood::NegativeBinomial { .. } => "negative_binomial",
         ObservationLikelihood::ExponentialTte => "exponential_tte",
+        ObservationLikelihood::TimeToEvent { .. } => "time_to_event",
         ObservationLikelihood::BernoulliLogit => "bernoulli_logit",
         ObservationLikelihood::Distribution { .. } => "distribution",
         ObservationLikelihood::MixedLikelihood { .. } => "mixed_likelihood",
@@ -26239,6 +26414,7 @@ pub fn likelihood_residual_parameter_ids(likelihood: &ObservationLikelihood) -> 
         ObservationLikelihood::Poisson => vec![],
         ObservationLikelihood::NegativeBinomial { alpha } => vec![alpha.clone()],
         ObservationLikelihood::ExponentialTte => vec![],
+        ObservationLikelihood::TimeToEvent { .. } => vec![],
         ObservationLikelihood::BernoulliLogit => vec![],
         ObservationLikelihood::Distribution { family, parameters } => {
             distributions::residual_ids(*family, parameters)
@@ -27294,6 +27470,15 @@ pub fn resolve_likelihood(
         | ObservationLikelihood::MbmaTruncatedSummary { .. }
         | ObservationLikelihood::MbmaOrderStatisticSummary { .. } => {
             unreachable!("aggregate likelihoods are desugared before resolve_likelihood")
+        }
+        // Expanded before compilation (`desugar_time_to_event_likelihoods`); a likelihood resolved
+        // on its own (an aggregate term) never reaches here with one.
+        ObservationLikelihood::TimeToEvent { .. } => {
+            return Err(MantraError::Unsupported(
+                "a time_to_event likelihood is an endpoint's whole likelihood, compiled with its \
+cumulative-hazard state (issue #387); it cannot be a term or an emission"
+                    .into(),
+            ));
         }
         ObservationLikelihood::ExponentialTte => {
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {

@@ -248,7 +248,7 @@ fn explain_lists_the_grammar_and_its_examples_run() {
     let components = json(&["model", "explain", "component"]);
     assert_eq!(components["kinds"].as_array().unwrap().len(), 7);
     let likelihoods = json(&["model", "explain", "likelihood"]);
-    assert_eq!(likelihoods["kinds"].as_array().unwrap().len(), 20);
+    assert_eq!(likelihoods["kinds"].as_array().unwrap().len(), 21);
     assert!(
         text(&["model", "explain", "expression", "--format", "text"]).contains("  exp: exp(arg)")
     );

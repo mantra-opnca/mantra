@@ -6442,6 +6442,27 @@
         },
         {
           "additionalProperties": false,
+          "description": "A time-to-event endpoint whose hazard is driven by the trajectory (issue #387): the\nendpoint's prediction *is* the hazard `h(t)`, an output port or a state of the\n`generic_ode` component (a closed-form component runs as the `generic_ode` it solves), so\nthe hazard is written once. Compilation adds the cumulative hazard `H(t) = ∫ h`, from the\nstate start, as a state of the component, and scores the record at its own time: an event\n(an observation whose value is its time) by `H(t) - ln h(t)`, a right-censored record (its\n`uloq` its time) by `H(t)`. Simulation draws the event time by inverting `H` along the\nsubject's solve and censors it at the end of follow-up: a censored record's own time, or\nthe subject's value of the covariate `end_of_follow_up` names. One such record per subject;\nleft truncation and repeated events are not expressed.",
+          "properties": {
+            "end_of_follow_up": {
+              "description": "The covariate holding each subject's administrative end of follow-up, in the events'\ntime unit: where a simulated event time is censored when the template record is an\nevent. A censored template record is its own end of follow-up.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "time_to_event",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Convenience binary likelihood: Bernoulli logit with probability equal to expit(prediction).",
           "properties": {
             "kind": {

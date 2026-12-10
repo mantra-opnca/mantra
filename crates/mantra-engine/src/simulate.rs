@@ -448,6 +448,13 @@ pub fn sample_observation_noise_at(
 record at a time"
                     .into(),
             )),
+            // An event time is drawn by inverting the cumulative hazard along the subject's solve
+            // before the subject is predicted, which places the record (`time_to_event`).
+            LikelihoodFamily::TimeToEvent => Err(MantraError::Unsupported(
+                "a time_to_event record is drawn as an event time along the subject's solve, not \
+as a value at its template time (issue #387)"
+                    .into(),
+            )),
             // A user-authored likelihood declares no sampler, so it is drawn by inverse CDF from
             // the density it does declare (`observation_law`). An unnormalised or unlocatable
             // density is an explicit error, never a Gaussian stand-in.
@@ -475,6 +482,7 @@ pub(crate) fn simulate_subject_at_eta(
     config: &SimulationConfig,
     eta: &[f64],
 ) -> Result<Vec<SimulatedRecord>> {
+    crate::time_to_event::refuse(model, "a FREM simulation")?;
     let predictions = predictions_with_grid(model, subject, eta, config)?;
     add_residual_noise(
         model,
@@ -565,6 +573,10 @@ pub fn simulate_subject_stochastic_drawn(
         vec![0.0; model.eta_dimension()]
     };
 
+    // A time_to_event record is placed at its drawn event time before the subject is predicted
+    // (issue #387): the design the subject is solved on is then the drawn one.
+    let placed = crate::time_to_event::place_event_times(model, subject, replicate, config, &eta)?;
+    let subject = placed.as_ref().unwrap_or(subject);
     let predictions = if measured {
         crate::simulation_draws::with_measured(
             crate::simulation_draws::MeasuredReads {
@@ -652,6 +664,7 @@ fn simulate_subject_stochastic_with_group(
     };
 
     refuse_grid(subject, config, "a group-level simulation")?;
+    crate::time_to_event::refuse(model, "a group-level simulation")?;
     let predictions =
         simulate_subject_with_group(model, subject, &eta, &group, config.generic_ode_solver)?;
     add_residual_noise(
@@ -875,7 +888,15 @@ fn add_residual_noise(
                 dt: pred.time - time,
             });
         }
+        let time_to_event = model.endpoints[pred.endpoint].time_to_event.is_some();
         let (simulated_observation, record_state) = match pred.record_state {
+            // A time_to_event record was placed at its drawn event or censoring time before the
+            // subject was predicted (issue #387): its value is that time, and nothing is drawn.
+            PredictionRecordState::Observed | PredictionRecordState::Censored
+                if time_to_event && config.with_residual_noise =>
+            {
+                (Some(pred.time), pred.record_state)
+            }
             PredictionRecordState::Observed | PredictionRecordState::Censored => {
                 if let (Some(rng), Some(sampler)) =
                     (residual_rng.as_mut(), chains[pred.endpoint].as_mut())
@@ -1056,6 +1077,8 @@ pub fn simulate_subject_stochastic_record_keyed(
     } else {
         vec![0.0; model.eta_dimension()]
     };
+    let placed = crate::time_to_event::place_event_times(model, subject, replicate, config, &eta)?;
+    let subject = placed.as_ref().unwrap_or(subject);
     let predictions = predictions_with_grid(model, subject, &eta, config)?;
     add_residual_noise(
         model,
@@ -1196,6 +1219,7 @@ model has no period-level block"
         }
     }
     refuse_grid(subject, config, "an occasion-aware simulation")?;
+    crate::time_to_event::refuse(model, "an occasion-aware simulation")?;
     let predictions = crate::occasion_execution::simulate_subject_occasion_aware_with_period(
         model,
         subject,
@@ -1332,6 +1356,7 @@ schedule but the model has no period-level block"
     } else {
         vec![0.0; group.len()]
     };
+    crate::time_to_event::refuse(model, "an occasion-aware group simulation")?;
     let predictions =
         crate::occasion_execution::simulate_subject_occasion_aware_with_period_and_group(
             model,

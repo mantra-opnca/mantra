@@ -587,6 +587,7 @@ fn simulated_visit(r: &SimulatedRecord, lloq: Option<f64>) -> Result<Option<Visi
             }
         },
         SimulatedValue::CensoredAbove => Some(VisitValue::Above(r.uloq.expect("censored above"))),
+        SimulatedValue::CensoredAt(limit) => Some(VisitValue::Above(limit)),
         SimulatedValue::Absent | SimulatedValue::Unfollowed | SimulatedValue::Undefined => None,
     })
 }

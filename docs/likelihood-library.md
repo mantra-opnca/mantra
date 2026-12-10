@@ -727,11 +727,60 @@ own state (inverse CDF). `crates/mantra-engine/tests/likelihood_state_reads.rs` 
 value scored by hand and to central differences, and `crates/mantra-fit/tests/state_reading_likelihood_recovery.rs`
 recovers the parameters through the default `Rtr` against a state-free control.
 
-That metric simulates every record, so it needs a likelihood the simulator can draw from. A time-to-event
-likelihood that reads a cumulative hazard state cannot be drawn this way: its event time is not located at
-the record time, and the draw is refused ("the density has no mass on the located support", issue #387).
-A fit of such a model is refused under `Rtr` and the other Monte Carlo score metric fitters; a
-gradient-only optimizer such as `lbfgs` fits it (`examples/models/joint-pk-tte-alectinib`).
+That metric simulates every record, so it needs a likelihood the simulator can draw from. A
+hand-written time-to-event likelihood that reads a cumulative hazard state cannot be drawn this way: its
+event time is not located at the record time, and the draw is refused ("the density has no mass on the
+located support"). Declare such an endpoint with the `time_to_event` kind below, which the simulator
+draws.
+
+## A hazard driven by the trajectory: `time_to_event` (issue #387)
+
+```json
+{"id": "PFS", "component": "PKTTE", "prediction": {"output": {"id": "HAZ"}},
+ "likelihood": {"kind": "time_to_event", "end_of_follow_up": "FU"}}
+```
+
+The endpoint's **prediction is its hazard** `h(t)`, an output port or a compartment of the one
+`generic_ode` component (a closed-form component is lowered to the `generic_ode` it solves), read at
+every time along the subject's solve rather than at one record; `central_concentration` is refused by
+name. The hazard is declared once. The compiler adds the cumulative hazard as a state of the component,
+`__time_to_event::<endpoint>` with `dH/dt = h(t)` and `H = 0` at the start of the subject's state, and
+compiles the likelihood to a `custom` one over it (`desugar_time_to_event_likelihoods`,
+`crates/mantra-model/src/lib.rs`): an event at `T` scores `H(T) - ln h(T)`, a record right-censored at
+`F` scores `H(F)`. Every derivative path is the state-reading likelihood's above, with no code of its
+own, and the information is `ExpectedInformationSupport::MonteCarloScore`; the compiled endpoint's
+family is `LikelihoodFamily::TimeToEvent` and its plan carries `CompiledEndpoint::time_to_event`.
+
+**Records.** Each subject has at most one scored record of the endpoint:
+
+- an **event** is an `observation` at its time whose value is that time;
+- a **censoring** is a `censored_observation` at the censoring time, `direction: right`, with `uloq`
+  that time;
+- a missing or excluded record is kept in its state and scores nothing.
+
+Refused by name: two scored records of one endpoint in a subject ("repeated events are not
+expressed"), an event whose value is not its time, a right censoring whose limit is not its time, a
+left- or interval-censored record, an aggregate record, and a `reset` event in a subject with such
+an endpoint (it would clear the cumulative hazard). Left truncation (delayed entry) is not expressed.
+
+**Simulation.** The simulator draws `U` on the subject's keyed stream `time_to_event/<endpoint>`
+(`mantra-engine`'s `time_to_event.rs`) and solves the subject with the record moved to its end of
+follow-up `F`, watching `H` on the solver's dense output; where `H` reaches `-ln U` the root is located
+by the model-event Illinois search and the solve stops. The record is placed there as an event (value
+`T`), or right-censored at `F` with `uloq = F` when `H(F) < -ln U`. A negative hazard met on the way is
+refused by name. `F` is the record's own time where the template record is a censoring; where it is an
+event, it is the subject's covariate named by `end_of_follow_up`, refused by name when the likelihood
+declares none or the subject has no value. Draws are bitwise thread-invariant. The placed record can
+move past the subject's other records, which are kept: the simulator does not stop other endpoints'
+records after an event (no dropout). Simulation of an occasion-, group- or FREM-level plan, and of
+the per-record observation law, refuses the kind by name; so does a draw-based M-step (SAEM,
+importance EM, ITS).
+
+The Monte Carlo score metric's replicates take each placed record's time, so `rtr` fits the endpoint.
+A Kaplan-Meier VPC reads the endpoint as an event time (`docs/vpc.md`).
+`validation/tte/README.md` ("A hazard driven by the trajectory") is the evidence: event times against
+an independent SciPy oracle, the Kaplan-Meier estimate against the marginal survival, and recovery
+through `rtr` against a constant-hazard control.
 
 ## Simulation
 

@@ -287,8 +287,12 @@ and the replicates are summarized at each grid point.
 
 ## Time-to-event endpoints: `mantra.survival-vpc-request/v1alpha1`
 
-An event-time endpoint (`exponential_tte`, or the `exponential`, `weibull`, `weibull_ph`, `gompertz`,
-`log_logistic` or `lognormal` distribution) is checked by Kaplan-Meier curves.
+An event-time endpoint (`exponential_tte`, `time_to_event`, or the `exponential`, `weibull`,
+`weibull_ph`, `gompertz`, `log_logistic` or `lognormal` distribution) is checked by Kaplan-Meier
+curves. A `time_to_event` endpoint's hazard is driven by the trajectory (issue #387,
+`docs/likelihood-library.md`): the simulator places each subject's record at its drawn event time, or
+right-censored at the end of follow-up, which it declares (`SimulatedValue::CensoredAt`), so the
+template record may be an event with no limit of its own.
 
 - **Records:** a record's value is its event time. A record censored above its limit is right-censored
   there; a left- or interval-censored one is refused by name. The derived-metric check reads event

@@ -1026,6 +1026,144 @@
     ]
    }
   },
+  "time_to_event": {
+   "example": {
+    "base": "empty",
+    "operations": [
+     {
+      "kind": "add_parameter",
+      "id": "K",
+      "value": 0.2,
+      "unit": "1/h",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_random_effect",
+      "effect": "ETA_K",
+      "block": "IIV",
+      "variance": 0.09
+     },
+     {
+      "kind": "add_individual",
+      "id": "K_i",
+      "unit": "1/h",
+      "expression": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "K"
+        },
+        {
+         "op": "exp",
+         "arg": {
+          "op": "random_effect",
+          "id": "ETA_K"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "kind": "set_component",
+      "component": {
+       "kind": "generic_ode",
+       "id": "PK",
+       "compartments": [
+        "A"
+       ],
+       "derivatives": [
+        {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "negate",
+           "arg": {
+            "op": "individual",
+            "id": "K_i"
+           }
+          },
+          {
+           "op": "state",
+           "id": "A"
+          }
+         ]
+        }
+       ],
+       "dosing": {
+        "mode": "direct",
+        "dose_compartment": "A"
+       },
+       "state_units": {
+        "A": {
+         "symbol": "mg"
+        }
+       }
+      }
+     },
+     {
+      "kind": "add_parameter",
+      "id": "H0",
+      "value": 0.02,
+      "unit": "1/h",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "B",
+      "value": 0.004,
+      "unit": "1/(mg.h)",
+      "domain": "positive",
+      "role": "structural"
+     },
+     {
+      "kind": "add_output",
+      "id": "HAZ",
+      "unit": "1/h",
+      "expression": {
+       "op": "add",
+       "args": [
+        {
+         "op": "fixed",
+         "id": "H0"
+        },
+        {
+         "op": "multiply",
+         "args": [
+          {
+           "op": "fixed",
+           "id": "B"
+          },
+          {
+           "op": "state",
+           "id": "A"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "EVENT",
+       "component": "PK",
+       "prediction": {
+        "output": {
+         "id": "HAZ"
+        }
+       },
+       "likelihood": {
+        "kind": "time_to_event",
+        "end_of_follow_up": "FU"
+       }
+      }
+     }
+    ]
+   }
+  },
   "bernoulli_logit": {
    "example": {
     "base": "one_compartment_iv_bolus",

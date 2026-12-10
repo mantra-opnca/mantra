@@ -97,6 +97,7 @@ pub mod summary_statistics;
 pub mod support_likelihood;
 pub mod telemetry;
 pub mod time_grid;
+mod time_to_event;
 mod transit_absorption;
 pub mod unit_boundary;
 pub mod variability;
@@ -407,6 +408,12 @@ pub(crate) fn require_scorable_record(
     let aggregate_record = prediction.record_state == PredictionRecordState::Aggregate;
     let aggregate_likelihood = residual.scores_aggregate_records();
     if aggregate_record == aggregate_likelihood {
+        // A time_to_event record sits at its event or censoring time (issue #387).
+        if let ResidualError::Custom(custom) = residual {
+            if custom.family == mantra_model::LikelihoodFamily::TimeToEvent {
+                time_to_event::check_record(prediction)?;
+            }
+        }
         // Issue #312: a record at zero residual variance has no density to score; refused by name
         // here, the gate every per-record scoring path passes, never read against a floor.
         return zero_variance::require_positive_variance(prediction, residual);

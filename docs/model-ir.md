@@ -404,6 +404,18 @@ right and interval records the same way, pointing at the `distribution` family `
 all three. `exponential_tte` right-censors on `uloq` (`-ln S(t) = h * uloq`); it no longer reads
 `lloq`.
 
+**A hazard driven by the trajectory (issue #387).** `{"kind": "time_to_event", "end_of_follow_up":
+<covariate id, optional>}` reads the endpoint's prediction (an output port or a compartment of the one
+`generic_ode` component; a closed-form component is lowered to it) as the hazard at every time. The
+compiler appends the cumulative hazard state `__time_to_event::<endpoint>` (`dH/dt` the hazard) and
+compiles the likelihood to a state-reading `custom` (`H(T) - ln h(T)` for an event, `H(F)` for a
+right censoring), with `LikelihoodFamily::TimeToEvent` and `CompiledEndpoint::time_to_event` naming the
+state. An event record is an observation at its time with that time as its value; a censoring is
+right-censored at its time with `uloq` that time; one scored record per subject; left and interval
+censoring, aggregate records, repeated events and resets are refused by name. The simulator draws the
+event time along the solve and right-censors at the end of follow-up: a censored template's own time,
+or the subject's `end_of_follow_up` covariate. `docs/likelihood-library.md` has the contract.
+
 **Omega and sigma leaves (issue #97).** Two numeric leaves read the model's own variability
 parameters, legal wherever an expression is legal, each with a mandatory `form` (no default, so the
 variance and SD scales are never conflated):

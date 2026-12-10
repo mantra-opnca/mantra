@@ -297,7 +297,7 @@ fn simulated_on_scale(
         SimulatedValue::Value(y) if lloq.is_some_and(|l| y < l) => Some(f64::NEG_INFINITY),
         SimulatedValue::Value(y) => Some(correct(y)),
         SimulatedValue::Censored => Some(f64::NEG_INFINITY),
-        SimulatedValue::CensoredAbove => Some(f64::INFINITY),
+        SimulatedValue::CensoredAbove | SimulatedValue::CensoredAt(_) => Some(f64::INFINITY),
         SimulatedValue::Absent | SimulatedValue::Unfollowed | SimulatedValue::Undefined => None,
     }
 }

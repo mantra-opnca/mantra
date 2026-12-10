@@ -529,6 +529,11 @@
   "write": true
  },
  {
+  "script": "render_tte_trajectory.py",
+  "args": [],
+  "write": true
+ },
+ {
   "script": "render_uncertainty_failure.py",
   "args": [
    "--mode",

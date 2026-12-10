@@ -138,6 +138,8 @@ pub fn bind_subject_covariates(
     subject: &SubjectEvents,
 ) -> Result<Option<ExecutableModelPlan>> {
     crate::frem::check_trajectory_measurements(model, subject)?;
+    // A time_to_event endpoint's records, and what would clear its cumulative hazard (issue #387).
+    crate::time_to_event::check_subject(model, subject)?;
     if !model.uses_covariates()
         && !model.uses_categorical_covariates()
         && !model.uses_has_covariate_occurred()

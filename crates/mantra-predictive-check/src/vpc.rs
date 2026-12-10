@@ -1075,7 +1075,9 @@ pub fn summarize(
                             below += 1;
                             values.push(f64::NEG_INFINITY);
                         }
-                        SimulatedValue::CensoredAbove => values.push(f64::INFINITY),
+                        SimulatedValue::CensoredAbove | SimulatedValue::CensoredAt(_) => {
+                            values.push(f64::INFINITY)
+                        }
                         SimulatedValue::Absent => absent += 1,
                         SimulatedValue::Unfollowed => unfollowed += 1,
                         SimulatedValue::Undefined => undefined += 1,

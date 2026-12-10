@@ -186,6 +186,10 @@ pub enum SimulatedValue {
     Censored,
     /// Above the record's own upper limit.
     CensoredAbove,
+    /// Right-censored at a limit the simulation placed with the record: a `time_to_event` draw
+    /// with no event by the end of follow-up, at that time with its value and upper limit both that
+    /// time (issue #387). The template record may be an event with no limit of its own.
+    CensoredAt(f64),
     Absent,
     /// After the simulated subject's follow-up ended (a declared terminal event of a derived-metric
     /// check, `docs/vpc.md`): the record is not in that replicate, which is not a failure.
@@ -244,6 +248,14 @@ pub fn predictive(report: &SimulationReport) -> Result<(), String> {
 /// The simulated value of one record: its drawn value, or below or above its template's limit.
 pub fn simulated_value(record: &mantra_engine::SimulatedRecord) -> SimulatedValue {
     match (record.simulated_observation, record.record_state) {
+        // A `time_to_event` draw censored at the end of follow-up is placed at that time with its
+        // value and limit equal to it (issue #387). For any other record the three coincide only
+        // where the draw is censored at the record's own limit, which this reads the same way.
+        (Some(v), PredictionRecordState::Censored)
+            if record.uloq == Some(v) && record.time == v =>
+        {
+            SimulatedValue::CensoredAt(v)
+        }
         (Some(v), PredictionRecordState::Censored) if record.uloq.is_some_and(|u| v > u) => {
             SimulatedValue::CensoredAbove
         }
@@ -343,6 +355,7 @@ pub fn simulated_event_time(
             "the simulated event time is censored above a limit, and its record declares no \
              upper limit: the simulation is not of the record's events",
         )?)),
+        SimulatedValue::CensoredAt(limit) => Some(EventTime::Censored(limit)),
         SimulatedValue::Censored => None,
         // `Undefined` is drawn only by a derived series view, never at an event time.
         SimulatedValue::Absent | SimulatedValue::Unfollowed | SimulatedValue::Undefined => {

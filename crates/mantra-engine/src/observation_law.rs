@@ -113,7 +113,7 @@ fn is_discrete_family(family: &LikelihoodFamily) -> Option<bool> {
         LikelihoodFamily::MixedLikelihood
         | LikelihoodFamily::ObservedLagLikelihood
         | LikelihoodFamily::UserDefined => return None,
-        LikelihoodFamily::HiddenMarkovLikelihood => return None,
+        LikelihoodFamily::HiddenMarkovLikelihood | LikelihoodFamily::TimeToEvent => return None,
     })
 }
 
@@ -172,6 +172,15 @@ impl<'a> ObservationLaw<'a> {
                 if custom.aggregate.is_some() {
                     return Err(
                         "an aggregate likelihood scores a summary, not one observation".into(),
+                    );
+                }
+                // The record is placed at its event time: its value is no draw at a fixed time
+                // (issue #387).
+                if matches!(custom.family, LikelihoodFamily::TimeToEvent) {
+                    return Err(
+                        "a time_to_event record is placed at its event time, so it has no \
+law of a value at the record's time"
+                            .into(),
                     );
                 }
                 Ok(custom)

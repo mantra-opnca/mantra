@@ -104,6 +104,10 @@ fn draw_m_step_family_refusal(family: LikelihoodFamily) -> Option<&'static str> 
             "a hidden-Markov likelihood is a subject-level forward-algorithm marginal, not a sum \
              of record terms, and the stage's recovery on one is not shown (issue #355)",
         ),
+        LikelihoodFamily::TimeToEvent => Some(
+            "a time_to_event record reads its cumulative hazard from the subject's solve, and the \
+             stage's recovery on one is not shown (issues #355, #387)",
+        ),
         LikelihoodFamily::UserDefined => None,
     }
 }
@@ -118,7 +122,8 @@ fn continuous_only_refuses(family: LikelihoodFamily) -> bool {
         | LikelihoodFamily::ExponentialTte
         | LikelihoodFamily::MixedLikelihood
         | LikelihoodFamily::ObservedLagLikelihood
-        | LikelihoodFamily::HiddenMarkovLikelihood => true,
+        | LikelihoodFamily::HiddenMarkovLikelihood
+        | LikelihoodFamily::TimeToEvent => true,
         LikelihoodFamily::Distribution(family) => family.is_discrete(),
         LikelihoodFamily::UserDefined => false,
     }

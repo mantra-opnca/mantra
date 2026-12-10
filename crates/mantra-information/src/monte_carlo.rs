@@ -145,6 +145,9 @@ pub fn construct_replicate_population(
                                 subject.subject.0, event_rec.source_row
                             ))
                         })?;
+                    // A time_to_event record is placed at its drawn event or censoring time
+                    // (issue #387); every other record is simulated at its own time.
+                    new_rec.time = sim.time;
                     match sim.record_state {
                         PredictionRecordState::Observed => {
                             let value = sim.simulated_observation.ok_or_else(|| {
@@ -192,6 +195,9 @@ pub fn construct_replicate_population(
             }
             events.push(new_rec);
         }
+        // A placed record keeps the records' time order (a stable sort: a no-op where no record
+        // moved).
+        events.sort_by(|a, b| a.time.total_cmp(&b.time));
         subjects.push(SubjectEvents {
             subject: subject.subject.clone(),
             events,

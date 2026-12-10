@@ -1206,8 +1206,8 @@ fn golden(
 }
 
 /// The root of `f` between `a` (value `fa`) and `b` (value `fb`), of opposite signs, by the
-/// Illinois variant of regula falsi.
-fn illinois(
+/// Illinois variant of regula falsi. Also locates a simulated event time (issue #387).
+pub(crate) fn illinois(
     f: &mut dyn FnMut(f64) -> Result<f64>,
     mut a: f64,
     mut fa: f64,

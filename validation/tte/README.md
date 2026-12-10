@@ -18,9 +18,10 @@ interval-censored contributions and the direction-aware simulator are coded corr
   `exponential_tte` stored its right-censor time in the `lloq` slot, and the simulator treated every
   censored record as left-censored, which for a right-censored event time relabelled a draw as censored
   when it was *earlier* than the censor time: the reverse of the truth.
-- **Out of scope** (documented, not silently approximated): hazards driven by the structural component
-  over time (each record carries one prediction), left truncation, repeated events, and CDF-based
-  censoring for families without a closed-form CDF (gamma, beta, Student-t, discrete).
+- **A hazard driven by the trajectory** (issue #387): the `time_to_event` likelihood, whose hazard
+  is the endpoint's prediction at every time along the solve; see its section below.
+- **Out of scope** (documented, not silently approximated): left truncation, repeated events, and
+  CDF-based censoring for families without a closed-form CDF (gamma, beta, Student-t, discrete).
 
 ## How the evidence is built
 
@@ -61,6 +62,69 @@ violated. What each check would catch:
 | censored fraction vs `S(c)` | a censoring rule that does not follow the survival function |
 | Rust vs Python Kaplan-Meier | an error in either estimator |
 | recovery fits | a hazard or derivative wrong in a way that only shows through an optimizer |
+
+## A hazard driven by the trajectory (issue #387)
+
+The families above read one prediction per record. A `time_to_event` endpoint instead reads its
+prediction as the hazard `h(t)` at every time: the compiler adds the cumulative hazard
+`H(t) = int_0^t h` as a state of the subject's ODE, an event at `T` scores `H(T) - ln h(T)` and a
+record right-censored at `F` scores `H(F)`, both through the state-reading custom likelihood
+(`docs/likelihood-library.md`). The simulator draws `U` on the subject's keyed stream
+`time_to_event/<endpoint>` and places the record where `H` reaches `-ln U` on the solver's dense
+output, or right-censored at the end of follow-up. What each check would catch:
+
+| check | fails under |
+|---|---|
+| event or censoring against the oracle, subject by subject | a crossing found on the wrong step, a target of `ln U` or `1 - U`, a follow-up read from the wrong record |
+| event time against the oracle | a root left at a step boundary instead of located on the dense output |
+| Kaplan-Meier against the marginal survival (DKW) | a simulator drawing from the wrong law, or a random effect not applied to the hazard |
+| constant-hazard negative control | a metric too weak to see a simulator that ignored the trajectory |
+| recovery, and the control's objective | a likelihood or Monte Carlo metric that cannot see `B`, or replicates that move no event time |
+
+`cargo test -p mantra-engine --test time_to_event` checks the scored contributions against the
+closed form `H(t) = H0 t + B A0 (1 - exp(-k t)) / k`, the typed endpoint against the hand-written
+state-reading likelihood (bit for bit), the refusals, and thread invariance at 1, 2 and 8 threads;
+`cargo test -p mantra-fit --test time_to_event_recovery -- --ignored` is the recovery test.
+`just validation` runs the `tte_trajectory_evidence` example and
+`validation/scripts/render_tte_trajectory.py`, which fails when a criterion below is not met.
+
+<!-- trajectory:start -->
+### Event times against an independent oracle
+
+One replicate of 2000 subjects is simulated by the production simulator: a 100 mg bolus eliminating at `K exp(eta)` (`omega` = 0.1), the hazard `H0 + B A(t)`, follow-up to 48 h. The oracle solves each subject's event time again from the uniform the simulator drew, by quadrature of the hazard and a bracketing root (SciPy), and averages the survival over the random effect by a 60-node Gauss-Hermite rule. Censoring is administrative at one time, so before it the Kaplan-Meier estimate is the empirical survival and the DKW bound (confidence `1 - 0.001`) applies.
+
+| check | value | criterion |
+|---|--:|---|
+| subjects simulated (seed 20261210) | 2000 | — |
+| events / censored at follow-up | 1817 / 183 | — |
+| subjects whose event or censoring the oracle reproduces | 2000/2000 | all |
+| largest relative event-time error against the oracle | 8.1e-08 | at most 1e-06 |
+| Kaplan-Meier gap to the marginal survival | 0.0222 | below the DKW bound 0.0436 |
+| the same gap to a constant hazard `H0` (negative control) | 0.613 | above twice the bound, 0.0872 |
+| censored fraction / marginal S(48 h) | 0.0915 / 0.1032 | — |
+| binomial z of the censored fraction | -1.71 | within ±4 |
+
+### Recovery through the default optimizer
+
+5 data sets of 300 subjects (amounts at 0.5 to 8 h with a proportional error, and the event endpoint), each fitted with the default `rtr` from the start shown, on the Monte Carlo score metric, whose replicates draw event times through the same simulator. The control fits the same data with the hazard held at `H0` (no `B`).
+
+| parameter | truth | start | median estimate | range | criterion |
+|---|--:|--:|--:|---|--:|
+| `K` | 0.3 | 0.405 | 0.298 (-0.7%) | 0.293 to 0.304 | ±10% |
+| `H0` | 0.02 | 0.0156 | 0.02 (+0.1%) | 0.0172 to 0.0208 | ±25% |
+| `B` | 0.004 | 0.0054 | 0.00403 (+0.7%) | 0.00389 to 0.00423 | ±25% |
+| `PROP` | 0.1 | 0.149 | 0.0991 (-0.9%) | 0.0986 to 0.102 | ±10% |
+
+| seed | events | converged | objective minus objective at the truth | constant-hazard control minus fit (nats) |
+|--:|--:|:-:|--:|--:|
+| 1 | 267 | yes | -1.32 | 169.0 |
+| 2 | 272 | yes | -0.83 | 174.5 |
+| 3 | 270 | yes | -1.26 | 172.8 |
+| 4 | 268 | yes | -0.27 | 170.2 |
+| 5 | 266 | yes | -2.11 | 168.2 |
+
+![Kaplan-Meier against the marginal survival, and recovery](assets/tte-trajectory.png)
+<!-- trajectory:end -->
 
 ## Why `Rtr` stalled here and what fixed it (issue #200)
 
@@ -180,3 +244,5 @@ Families where `Rtr` did not converge: none. Before issue #200 was resolved this
 ## History
 
 - 2026-09-21 (4ccd6d5f, issue #200): the stall of `Rtr` on `weibull_ph` and `gompertz` was diagnosed from traces that were never written to a report: a `1e-6` metric entry made the Riemannian gradient `1e5` to `1e6` and a unit radius a step of about `1e3` in the log shape coordinate, so the first four candidates overflowed; overriding the entry with `10` or `400` made `Rtr` converge in 8 to 14 iterations on all 18 fits; superseded by the empirical residual metric described above and the recovery table in the evidence block; see git history at 4ccd6d5f.
+
+<!-- evidence-tier: full -->

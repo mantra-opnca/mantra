@@ -106,7 +106,12 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   subject level (`mantra-engine/src/hidden_markov.rs`), not a sum of per-record terms; it has no per-record
   Fisher weight (`ExpectedInformationSupport::MonteCarloScore`), so the fitters' metric is a Monte Carlo score
   outer product, and the block-eliminated occasion carrier, diagnostics and censored records are explicit
-  errors. Issue #188 extends the built-in normal family with `power_normal` (`sigma = sigma_prop *
+  errors. The `time_to_event` kind (#387, `docs/likelihood-library.md`) reads the endpoint's prediction
+  as a hazard along the solve: the compiler adds the cumulative-hazard state and compiles it to a
+  state-reading `custom` (`LikelihoodFamily::TimeToEvent`), one event or right-censored record per subject,
+  and the simulator places the record at its drawn event time or at the end of follow-up (a censored
+  template's time or the declared `end_of_follow_up` covariate, refused by name when absent); repeated
+  events, left truncation, resets and non-single-level simulation are refused by name. Issue #188 extends the built-in normal family with `power_normal` (`sigma = sigma_prop *
   |pred|^power`) and `combined_sd_normal` (SD-additive `sigma = sigma_add + sigma_prop*|pred|`, vs.
   `combined_normal`'s variance-additive form) as native `ResidualError` variants, and adds
   `transform_both_sides` (dTBS): the residual is `g(y) - g(pred)` on a fitted transform's scale (`box_cox`,

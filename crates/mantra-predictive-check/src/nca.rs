@@ -1020,7 +1020,9 @@ pub fn instances(
                         SimulatedValue::Censored => ProfileValue::Below {
                             lloq: own_lloq.or(request.simulated_lloq),
                         },
-                        SimulatedValue::CensoredAbove => ProfileValue::Above,
+                        SimulatedValue::CensoredAbove | SimulatedValue::CensoredAt(_) => {
+                            ProfileValue::Above
+                        }
                         // An NCA check reads no terminal event and no derived series:
                         // `Unfollowed` and `Undefined` are never drawn here.
                         SimulatedValue::Absent

@@ -2515,6 +2515,13 @@
    "command": "just covariate-plotset",
    "seconds": 10.0,
    "after": []
+  },
+  {
+   "command": "./target/release/examples/tte_trajectory_evidence",
+   "seconds": 230.0,
+   "after": [
+    106
+   ]
   }
  ],
  "epilogue": [

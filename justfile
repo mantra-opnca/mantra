@@ -2285,6 +2285,8 @@ validation-serial:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_likelihood_library.py . --mode smoke
     ./target/release/examples/tte_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_tte.py .
+    # Issue #387: a time_to_event endpoint whose hazard is driven by the trajectory.
+    ./target/release/examples/tte_trajectory_evidence
     python3 validation/scripts/generate_mixed_likelihood_grid.py .
     python3 validation/scripts/generate_mixed_likelihood_fixtures.py .
     ./target/release/examples/mixed_likelihood_evidence

@@ -138,7 +138,9 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
             endpoint.id.0,
             custom.family.name(),
             match custom.family {
-                F::ExponentialTte => "a Kaplan-Meier check, `mantra.survival-vpc-request/v1alpha1`",
+                F::ExponentialTte | F::TimeToEvent => {
+                    "a Kaplan-Meier check, `mantra.survival-vpc-request/v1alpha1`"
+                }
                 F::Distribution(d) if event_time_only(d) => {
                     "a Kaplan-Meier check, `mantra.survival-vpc-request/v1alpha1`"
                 }
@@ -159,7 +161,7 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
     match custom.family {
         F::Poisson | F::NegativeBinomial | F::BernoulliLogit => refused("discrete"),
         F::Distribution(d) if d.is_discrete() => refused("discrete"),
-        F::ExponentialTte => refused("time to event"),
+        F::ExponentialTte | F::TimeToEvent => refused("time to event"),
         F::Distribution(d) if event_time_only(d) => refused("time to event"),
         F::MixedLikelihood if discrete_mixture(custom) => {
             refused("a mixture of point masses and discrete distributions")
@@ -594,13 +596,16 @@ fn event_time_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<(), S
         }
     };
     match family {
+        // A trajectory-driven endpoint's record sits at its event or censoring time, its value
+        // the time and a censored record's limit its time (issue #387), so it reads as the others.
         F::ExponentialTte
+        | F::TimeToEvent
         | F::Distribution(
             D::Exponential | D::Weibull | D::WeibullPh | D::Gompertz | D::LogLogistic | D::Lognormal,
         ) => Ok(()),
         other => Err(format!(
             "endpoint `{}` has a {} likelihood, not one of the time-to-event families a Kaplan-Meier \
-             check reads (exponential_tte, exponential, weibull, weibull_ph, gompertz, log_logistic, lognormal)",
+             check reads (exponential_tte, time_to_event, exponential, weibull, weibull_ph, gompertz, log_logistic, lognormal)",
             endpoint.id.0,
             other.name()
         )),

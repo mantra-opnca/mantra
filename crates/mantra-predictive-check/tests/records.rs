@@ -34,6 +34,15 @@ fn a_drawn_value_is_censored_as_its_template_record_is() {
     assert_eq!(simulated_value(&censored), SimulatedValue::Censored);
     censored.uloq = None;
     assert_eq!(simulated_value(&censored), SimulatedValue::Censored);
+    // A `time_to_event` draw right-censored at the end of follow-up is placed there, its time,
+    // value and limit all that time (issue #387): it carries its own limit.
+    censored.time = v;
+    censored.uloq = Some(v);
+    assert_eq!(simulated_value(&censored), SimulatedValue::CensoredAt(v));
+    assert_eq!(
+        simulated_event_time(SimulatedValue::CensoredAt(v), None),
+        Ok(Some(EventTime::Censored(v)))
+    );
     let mut none = template;
     none.simulated_observation = None;
     assert_eq!(simulated_value(&none), SimulatedValue::Absent);
