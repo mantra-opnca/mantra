@@ -137,7 +137,7 @@
           "type": "number"
         },
         "time_gradient": {
-          "description": "The partial derivatives of the event time with respect to the evaluation's parameter\ncoordinates (first order), empty for a time that moves with none.",
+          "description": "The partial derivatives of the event time with respect to the evaluation's parameter\ncoordinates (first order), empty for a time that moves with none (written then as no\nfield, and read back so; issue #399).",
           "items": {
             "format": "double",
             "type": "number"
@@ -169,8 +169,7 @@
         "rank",
         "priority",
         "trigger",
-        "status",
-        "time_gradient"
+        "status"
       ],
       "type": "object"
     },
@@ -700,7 +699,7 @@
           "type": "array"
         },
         "model_events": {
-          "description": "What each subject's model event rules generated and decided, recorded by a simulation run\nwith guard reads or supplied draws (issue #326), by replicate and subject.",
+          "description": "What each subject's model event rules generated and decided in each replicate of a\nsingle-level stochastic simulation (issues #326, #399), by replicate and subject.",
           "items": {
             "$ref": "#/$defs/SimulatedModelEvents"
           },

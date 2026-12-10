@@ -5468,7 +5468,10 @@ impl Ctx<'_> {
     /// with each subject's random effects at the conditional modes the result lists (zero where it
     /// lists none). A subject whose schedule is refused is counted, with the reason.
     fn model_event_summary(&self, document: &Value) -> Option<Value> {
-        if self.command == "model-events" {
+        // A simulation records each replicate's generated events itself (`SimulationReport::
+        // model_events`): counts at one set of values would describe none of them, and they took
+        // the typed field's key (issue #399).
+        if matches!(self.command, "model-events" | "simulate") {
             return None;
         }
         let guard = self.model_events.borrow();

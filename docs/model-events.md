@@ -359,9 +359,12 @@ A result of a run whose model declares rules carries `model_events` (issue #194)
 events the rules generated for each subject (emitted, applied, beyond the horizon, refused), resolved
 at the result's own parameters (a fit result's `model`, else the package's values) and the
 conditional modes it lists, with the objective's name and every refused subject kept in the
-denominators with its reason. `mantra evaluate-population`, `fit`, `uncertainty` and a stochastic
-`simulate` write it; the zero-eta template `simulate` writes a bare array and carries none (use
-`mantra model-events`). The full trace is the command below.
+denominators with its reason. `mantra evaluate-population`, `fit` and `uncertainty` write it. A
+stochastic single-level `simulate` instead records what each subject's rules generated and decided in
+each replicate (`model_events`, a list by replicate and subject; issue #399), since each replicate
+draws its own random effects and so its own events: counts at one set of values would describe none
+of them. The zero-eta template `simulate` writes a bare array and carries neither (use `mantra
+model-events`). The full trace is the command below.
 
 `mantra model-events MODEL EVENTS [--random-effects FILE] [--output FILE]` writes
 `mantra.model-event-trace/v1alpha1` (`schemas/model-event-trace.schema.json`): per subject, every

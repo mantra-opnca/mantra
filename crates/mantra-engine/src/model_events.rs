@@ -1525,8 +1525,9 @@ pub struct GeneratedEventRecord {
     pub trigger: TriggerIdentity,
     pub status: GeneratedStatus,
     /// The partial derivatives of the event time with respect to the evaluation's parameter
-    /// coordinates (first order), empty for a time that moves with none.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    /// coordinates (first order), empty for a time that moves with none (written then as no
+    /// field, and read back so; issue #399).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub time_gradient: Vec<f64>,
     /// True where the event follows a located threshold crossing: its time is the located value,
     /// and its derivatives are found inside a solve (they are not listed here).

@@ -180,8 +180,8 @@ pub struct SimulationReport {
     pub failures: Vec<SimulationFailure>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub simulation_failure: Option<String>,
-    /// What each subject's model event rules generated and decided, recorded by a simulation run
-    /// with guard reads or supplied draws (issue #326), by replicate and subject.
+    /// What each subject's model event rules generated and decided in each replicate of a
+    /// single-level stochastic simulation (issues #326, #399), by replicate and subject.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub model_events: Vec<crate::model_events::SimulatedModelEvents>,
     /// The segmentation each subject drew in a simulation of an inferred occasion process (issue
@@ -1602,8 +1602,10 @@ fn simulate_population_stochastic_replicates_drawn(
         |replicate: usize, subject: &SubjectEvents| -> Result<Vec<SimulatedRecord>> {
             let model = model_for(replicate);
             let draws = replicate_draws.of(replicate);
-            if model.group_chain.is_empty() && draws.is_some() && !model.model_events.is_empty() {
-                // Record what the subject's rules generated and decided (issue #326).
+            if model.group_chain.is_empty() && !model.model_events.is_empty() {
+                // Record what the subject's rules generated and decided in this replicate (issue
+                // #326; every stochastic simulation since issue #399, where the CLI once wrote
+                // counts at the package's values under this key instead).
                 let (records, captured) = crate::model_events::capturing(|| {
                     simulate_subject_stochastic_drawn(model, subject, replicate, config, draws)
                 });

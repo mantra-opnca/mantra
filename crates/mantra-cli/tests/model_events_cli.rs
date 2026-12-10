@@ -80,7 +80,7 @@ fn a_refused_subject_stays_in_the_counts_with_its_reason() {
 }
 
 #[test]
-fn evaluate_population_and_simulate_carry_the_counts() {
+fn evaluate_population_carries_the_counts_and_simulate_each_replicates_events() {
     let evaluation = json_of("evaluation", "evaluate-population", MODEL, &[]);
     assert_eq!(evaluation["model_events"]["counts"]["applied"], 1);
     assert_eq!(
@@ -93,7 +93,21 @@ fn evaluate_population_and_simulate_carry_the_counts() {
         MODEL,
         &["--seed", "1", "--replicates", "2"],
     );
-    assert_eq!(simulation["model_events"]["counts"]["emitted"], 1);
+    // Issue #399: a simulation records each replicate's generated events itself (a typed list by
+    // replicate and subject), never counts at the package's values under the same key, and reads
+    // back as a simulation report.
+    let recorded = simulation["model_events"].as_array().unwrap();
+    assert_eq!(
+        recorded
+            .iter()
+            .map(|r| (
+                r["replicate"].as_u64().unwrap(),
+                r["events"].as_array().unwrap().len()
+            ))
+            .collect::<Vec<_>>(),
+        vec![(0, 1), (1, 1)]
+    );
+    let _: mantra_api::engine::SimulationReport = serde_json::from_value(simulation).unwrap();
 }
 
 #[test]

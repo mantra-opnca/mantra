@@ -122,7 +122,7 @@
           "type": "number"
         },
         "time_gradient": {
-          "description": "The partial derivatives of the event time with respect to the evaluation's parameter\ncoordinates (first order), empty for a time that moves with none.",
+          "description": "The partial derivatives of the event time with respect to the evaluation's parameter\ncoordinates (first order), empty for a time that moves with none (written then as no\nfield, and read back so; issue #399).",
           "items": {
             "format": "double",
             "type": "number"
@@ -154,8 +154,7 @@
         "rank",
         "priority",
         "trigger",
-        "status",
-        "time_gradient"
+        "status"
       ],
       "type": "object"
     },
