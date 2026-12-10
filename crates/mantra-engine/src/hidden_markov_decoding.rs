@@ -104,26 +104,25 @@ pub struct StateDecodingReport {
 
 fn transition_log_probabilities(
     chain: &CompiledCustomLikelihood,
+    logits: &BTreeMap<SemanticId, f64>,
     dt: Option<f64>,
 ) -> Result<Vec<Vec<f64>>> {
     Ok(
-        crate::hidden_markov::transition_probabilities_at(chain, dt)?
+        crate::hidden_markov::transition_probabilities_at(chain, logits, dt)?
             .into_iter()
             .map(|row| row.into_iter().map(math::ln).collect())
             .collect(),
     )
 }
 
-fn log_softmax(logits: &[CompiledHmmLogit], chain: &CompiledCustomLikelihood) -> Vec<f64> {
-    let values: Vec<f64> = logits
-        .iter()
-        .map(|logit| match logit {
-            CompiledHmmLogit::Constant(v) => *v,
-            CompiledHmmLogit::Residual(i) => chain.parameter_values[*i],
-        })
-        .collect();
+fn log_softmax(
+    logits: &[CompiledHmmLogit],
+    chain: &CompiledCustomLikelihood,
+    subject: &BTreeMap<SemanticId, f64>,
+) -> Result<Vec<f64>> {
+    let values = crate::hidden_markov::natural_logits(chain, logits, subject)?;
     let norm = mantra_types::math::log_sum_exp(&values);
-    values.iter().map(|v| v - norm).collect()
+    Ok(values.iter().map(|v| v - norm).collect())
 }
 
 /// The standard normal quantile, clamped to `[1e-14, 1 - 1e-14]`: the diagnostics' Acklam
@@ -239,7 +238,6 @@ fn decode_endpoint(
     eta: &[f64],
     seed: u64,
 ) -> Result<SubjectDecoding> {
-    let _ = model;
     let hmm = chain.hidden_markov.as_ref().expect("a hidden-Markov chain");
     let k = hmm.states.len();
     let emissions = Emissions {
@@ -265,7 +263,17 @@ fn decode_endpoint(
         })
         .collect();
     let t = rows.len();
-    let log_initial = log_softmax(&hmm.initial, chain);
+    // The subject's expression logits (issue #385), from its scored records' state.
+    let logits = if t == 0 || crate::hidden_markov::logit_states(chain).is_empty() {
+        BTreeMap::new()
+    } else {
+        crate::hidden_markov::subject_logits(
+            chain,
+            &model.endpoints[endpoint_index].id.0,
+            rows.iter().copied(),
+        )?
+    };
+    let log_initial = log_softmax(&hmm.initial, chain, &logits)?;
     let has_gap = hmm.has_gap_terms();
     // The transition into record i (i >= 1) at its gap since record i - 1.
     let transitions_into: Vec<Vec<Vec<f64>>> = (0..t)
@@ -275,7 +283,7 @@ fn decode_endpoint(
             } else {
                 Some(rows[i].time - rows[i - 1].time)
             };
-            transition_log_probabilities(chain, dt)
+            transition_log_probabilities(chain, &logits, dt)
         })
         .collect::<Result<_>>()?;
     // log emission per record and state.

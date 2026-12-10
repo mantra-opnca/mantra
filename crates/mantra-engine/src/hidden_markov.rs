@@ -128,15 +128,7 @@ fn gap_logit_rows<D: DualNumber>(
     dimension: usize,
 ) -> Result<Vec<Vec<D>>> {
     let hmm = chain.hidden_markov.as_ref().expect("a hidden-Markov chain");
-    let lookup = |logit: &CompiledHmmLogit| -> Result<D> {
-        match logit {
-            CompiledHmmLogit::Constant(v) => Ok(D::constant(*v, dimension)),
-            CompiledHmmLogit::Residual(i) => parameters
-                .get(&chain.parameter_ids[*i])
-                .cloned()
-                .ok_or_else(|| MantraError::Validation("hidden-Markov logit has no value".into())),
-        }
-    };
+    let lookup = |logit: &CompiledHmmLogit| logit_dual(chain, logit, parameters, dimension);
     let mut rows = Vec::with_capacity(hmm.transition.len());
     for (j, row) in hmm.transition.iter().enumerate() {
         let mut values = Vec::with_capacity(row.len());
@@ -173,20 +165,202 @@ fn log_softmax<D: DualNumber>(
 ) -> Result<Vec<D>> {
     let values: Vec<D> = logits
         .iter()
-        .map(|logit| match logit {
-            CompiledHmmLogit::Constant(value) => Ok(D::constant(*value, dimension)),
-            CompiledHmmLogit::Residual(index) => {
-                let id = &custom.parameter_ids[*index];
-                parameters.get(id).cloned().ok_or_else(|| {
-                    MantraError::Validation(format!(
-                        "hidden-Markov logit parameter {} has no value",
-                        id.0
-                    ))
-                })
-            }
-        })
+        .map(|logit| logit_dual(custom, logit, parameters, dimension))
         .collect::<Result<_>>()?;
     log_softmax_values(&values, dimension)
+}
+
+/// The id a compiled logit is looked up under in a forward pass's parameter map: a residual
+/// coordinate's id, or the constant state holding an expression logit (issue #385). `None` for a
+/// constant.
+fn logit_key<'a>(
+    chain: &'a CompiledCustomLikelihood,
+    logit: &CompiledHmmLogit,
+) -> Option<&'a SemanticId> {
+    match logit {
+        CompiledHmmLogit::Constant(_) => None,
+        CompiledHmmLogit::Residual(index) => Some(&chain.parameter_ids[*index]),
+        CompiledHmmLogit::State(index) => chain
+            .hidden_markov
+            .as_ref()
+            .map(|hmm| &hmm.logit_states[*index]),
+    }
+}
+
+/// A compiled logit as a dual of the pass: a constant, or the dual `parameters` holds for it.
+fn logit_dual<D: DualNumber>(
+    chain: &CompiledCustomLikelihood,
+    logit: &CompiledHmmLogit,
+    parameters: &BTreeMap<SemanticId, D>,
+    dimension: usize,
+) -> Result<D> {
+    if let CompiledHmmLogit::Constant(value) = logit {
+        return Ok(D::constant(*value, dimension));
+    }
+    let id = logit_key(chain, logit)
+        .ok_or_else(|| MantraError::Validation("a hidden-Markov logit has no key".into()))?;
+    parameters.get(id).cloned().ok_or_else(|| {
+        MantraError::Validation(format!("hidden-Markov logit {} has no value", id.0))
+    })
+}
+
+/// A compiled logit at its natural value: a constant, a residual coordinate's value, or the
+/// subject's expression logit from `logits` (issue #385).
+fn logit_natural(
+    chain: &CompiledCustomLikelihood,
+    logit: &CompiledHmmLogit,
+    logits: &BTreeMap<SemanticId, f64>,
+) -> Result<f64> {
+    match logit {
+        CompiledHmmLogit::Constant(value) => Ok(*value),
+        CompiledHmmLogit::Residual(index) => Ok(chain.parameter_values[*index]),
+        CompiledHmmLogit::State(_) => {
+            let id = logit_key(chain, logit).expect("a state logit has a key");
+            logits.get(id).copied().ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "hidden-Markov logit {} has no value for this subject",
+                    id.0
+                ))
+            })
+        }
+    }
+}
+
+/// The chain's expression-logit states (issue #385), empty when it has none.
+pub(crate) fn logit_states(chain: &CompiledCustomLikelihood) -> &[SemanticId] {
+    chain
+        .hidden_markov
+        .as_ref()
+        .map_or(&[][..], |hmm| hmm.logit_states.as_slice())
+}
+
+fn changed_logit(endpoint: &str) -> MantraError {
+    MantraError::Unsupported(format!(
+        "endpoint {endpoint}: a hidden chain's expression logit is one value per subject (issue \
+#385), and the state holding it changed between the subject's records; a dose or a reset that \
+reaches it is not expressed"
+    ))
+}
+
+/// The subject's expression logits at their values (issue #385), read from the records of one
+/// chain's endpoint: every record that carries the state carries the same values, or the subject
+/// is refused by name. Empty for a chain with none, or a subject with no record of the endpoint.
+pub(crate) fn subject_logits<'a>(
+    chain: &CompiledCustomLikelihood,
+    endpoint: &str,
+    records: impl IntoIterator<Item = &'a Prediction>,
+) -> Result<BTreeMap<SemanticId, f64>> {
+    let ids = logit_states(chain);
+    if ids.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let mut found: Option<BTreeMap<SemanticId, f64>> = None;
+    for record in records {
+        let Some(state) = &record.state else {
+            continue;
+        };
+        let values: BTreeMap<SemanticId, f64> = ids
+            .iter()
+            .map(|id| {
+                state
+                    .values
+                    .get(id)
+                    .copied()
+                    .map(|v| (id.clone(), v))
+                    .ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "endpoint {endpoint}: a record carries no value of logit state {}",
+                            id.0
+                        ))
+                    })
+            })
+            .collect::<Result<_>>()?;
+        match &found {
+            None => found = Some(values),
+            Some(first) if *first != values => return Err(changed_logit(endpoint)),
+            Some(_) => {}
+        }
+    }
+    found.ok_or_else(|| {
+        MantraError::Validation(format!(
+            "endpoint {endpoint}: no record carries the hidden chain's logit state (issue #385)"
+        ))
+    })
+}
+
+/// Inserts the chain's expression logits (issue #385) into a forward pass's `parameters`, as duals
+/// of the pass: `carried` gives the logit states as the first scored record carries them, already
+/// in the site's coordinate (mapped as the site maps that record's prediction). The subject's
+/// values are checked to be one per subject first. A no-op for a chain with none or no record.
+pub(crate) fn insert_logits<'a, D: DualNumber>(
+    chain: &CompiledCustomLikelihood,
+    endpoint: &str,
+    scored: &[&'a Prediction],
+    parameters: &mut BTreeMap<SemanticId, D>,
+    carried: impl FnOnce(&'a Prediction) -> Result<Vec<D>>,
+) -> Result<()> {
+    let ids = logit_states(chain);
+    let Some(first) = scored.first() else {
+        return Ok(());
+    };
+    if ids.is_empty() {
+        return Ok(());
+    }
+    subject_logits(chain, endpoint, scored.iter().copied())?;
+    let duals = carried(first)?;
+    if duals.len() != ids.len() {
+        return Err(MantraError::Validation(format!(
+            "endpoint {endpoint}: the pass carried {} logit states where the chain reads {}",
+            duals.len(),
+            ids.len()
+        )));
+    }
+    parameters.extend(ids.iter().cloned().zip(duals));
+    Ok(())
+}
+
+/// The scored records among `members`, as `insert_logits` reads them.
+pub(crate) fn scored_predictions<'a>(
+    members: &[&'a Prediction],
+    rows: &[(usize, Obs)],
+) -> Vec<&'a Prediction> {
+    rows.iter().map(|(i, _)| members[*i]).collect()
+}
+
+/// A second-order dual restricted to its last `width` slots (a wider joint pass read by an
+/// eta-only site).
+fn second_tail(dual: &SecondOrderDual, width: usize) -> Result<SecondOrderDual> {
+    let n = dual.gradient.len();
+    if n < width {
+        return Err(MantraError::Validation(format!(
+            "a carried logit state has width {n} where the site needs {width}"
+        )));
+    }
+    let start = n - width;
+    let mut out = SecondOrderDual::constant(dual.value, width);
+    for a in 0..width {
+        out.gradient[a] = dual.gradient[start + a];
+        for b in 0..width {
+            out.hessian[a][b] = dual.hessian[start + a][start + b];
+        }
+    }
+    Ok(out)
+}
+
+/// The carried state as second-order duals: a second-order pass's own, or a first-order pass's
+/// with the Hessian zero (a gradient-only site that runs the recursion on `SecondOrderDual`).
+fn carried_as_second(prediction: &Prediction) -> Result<Vec<SecondOrderDual>> {
+    if let Ok(values) = crate::state_likelihood::carried_second(prediction) {
+        return Ok(values.to_vec());
+    }
+    Ok(crate::state_likelihood::carried_first(prediction)?
+        .iter()
+        .map(|value| {
+            let mut dual = SecondOrderDual::constant(value.value, value.derivatives.len());
+            dual.gradient.clone_from(&value.derivatives);
+            dual
+        })
+        .collect())
 }
 
 fn log_softmax_values<D: DualNumber>(values: &[D], dimension: usize) -> Result<Vec<D>> {
@@ -206,20 +380,7 @@ fn generator_matrix<D: DualNumber>(
 ) -> Result<crate::hidden_markov_generator::Mat<D>> {
     let hmm = chain.hidden_markov.as_ref().expect("a hidden-Markov chain");
     let n = hmm.states.len();
-    let lookup = |logit: &CompiledHmmLogit| -> Result<D> {
-        match logit {
-            CompiledHmmLogit::Constant(value) => Ok(D::constant(*value, dimension)),
-            CompiledHmmLogit::Residual(index) => {
-                let id = &chain.parameter_ids[*index];
-                parameters.get(id).cloned().ok_or_else(|| {
-                    MantraError::Validation(format!(
-                        "hidden-Markov generator rate parameter {} has no value",
-                        id.0
-                    ))
-                })
-            }
-        }
-    };
+    let lookup = |logit: &CompiledHmmLogit| logit_dual(chain, logit, parameters, dimension);
     let mut q: Vec<Vec<D>> = Vec::with_capacity(n);
     for i in 0..n {
         let mut row = Vec::with_capacity(n);
@@ -391,11 +552,26 @@ pub(crate) fn value_for_plan(
         };
         let members: Vec<&Prediction> =
             predictions.iter().filter(|p| p.endpoint == index).collect();
-        let records: Vec<(Obs, SecondOrderDual)> = scored(members.iter().copied())?
+        let rows = scored(members.iter().copied())?;
+        let mut parameters = constant_parameters(chain, 0);
+        let logits = subject_logits(chain, &endpoint.id.0, scored_predictions(&members, &rows))
+            .or_else(|error| {
+                if rows.is_empty() {
+                    Ok(BTreeMap::new())
+                } else {
+                    Err(error)
+                }
+            })?;
+        parameters.extend(
+            logits
+                .into_iter()
+                .map(|(id, value)| (id, SecondOrderDual::constant(value, 0))),
+        );
+        let records: Vec<(Obs, SecondOrderDual)> = rows
             .into_iter()
             .map(|(i, y)| (y, SecondOrderDual::constant(members[i].prediction, 0)))
             .collect();
-        total += forward_nll(chain, &records, &constant_parameters(chain, 0), 0)?.value;
+        total += forward_nll(chain, &records, &parameters, 0)?.value;
     }
     Ok(total)
 }
@@ -421,7 +597,22 @@ pub(crate) fn eta_second_order(
             .iter()
             .filter(|s| s.prediction.endpoint == index)
             .collect();
-        let records: Vec<(Obs, SecondOrderDual)> = scored(members.iter().map(|s| &s.prediction))?
+        let predictions: Vec<&Prediction> = members.iter().map(|s| &s.prediction).collect();
+        let rows = scored(predictions.iter().copied())?;
+        let mut parameters = constant_parameters(chain, q);
+        insert_logits(
+            chain,
+            &endpoint.id.0,
+            &scored_predictions(&predictions, &rows),
+            &mut parameters,
+            |first| {
+                crate::state_likelihood::carried_second(first)?
+                    .iter()
+                    .map(|dual| second_tail(dual, q))
+                    .collect()
+            },
+        )?;
+        let records: Vec<(Obs, SecondOrderDual)> = rows
             .into_iter()
             .map(|(i, y)| {
                 let s = members[i];
@@ -435,7 +626,7 @@ pub(crate) fn eta_second_order(
                 )
             })
             .collect();
-        let total = forward_nll(chain, &records, &constant_parameters(chain, q), q)?;
+        let total = forward_nll(chain, &records, &parameters, q)?;
         value += total.value;
         // The endpoint's term is its forward marginal over every scored record (issue #225).
         endpoints.block(index, total.value, records.len());
@@ -466,7 +657,22 @@ pub(crate) fn eta_first_order(
             .iter()
             .filter(|s| s.prediction.endpoint == index)
             .collect();
-        let records: Vec<(Obs, SecondOrderDual)> = scored(members.iter().map(|s| &s.prediction))?
+        let predictions: Vec<&Prediction> = members.iter().map(|s| &s.prediction).collect();
+        let rows = scored(predictions.iter().copied())?;
+        let mut parameters = constant_parameters(chain, q);
+        insert_logits(
+            chain,
+            &endpoint.id.0,
+            &scored_predictions(&predictions, &rows),
+            &mut parameters,
+            |first| {
+                carried_as_second(first)?
+                    .iter()
+                    .map(|dual| second_tail(dual, q))
+                    .collect()
+            },
+        )?;
+        let records: Vec<(Obs, SecondOrderDual)> = rows
             .into_iter()
             .map(|(i, y)| {
                 let s = members[i];
@@ -475,7 +681,7 @@ pub(crate) fn eta_first_order(
                 (y, dual)
             })
             .collect();
-        let total = forward_nll(chain, &records, &constant_parameters(chain, q), q)?;
+        let total = forward_nll(chain, &records, &parameters, q)?;
         value += total.value;
         for (g, d) in gradient.iter_mut().zip(&total.gradient) {
             *g += d;
@@ -531,7 +737,32 @@ pub(crate) fn joint_second_order(
             .iter()
             .filter(|s| s.prediction.endpoint == index)
             .collect();
-        let records: Vec<(Obs, SecondOrderDual)> = scored(members.iter().map(|s| s.prediction))?
+        let predictions: Vec<&Prediction> = members.iter().map(|s| s.prediction).collect();
+        let rows = scored(predictions.iter().copied())?;
+        insert_logits(
+            chain,
+            &endpoint.id.0,
+            &scored_predictions(&predictions, &rows),
+            &mut parameters,
+            |first| {
+                carried_as_second(first)?
+                    .iter()
+                    .map(|carried| {
+                        let carried = second_tail(carried, p + q)?;
+                        let mut dual = SecondOrderDual::constant(carried.value, n);
+                        for a in 0..p + q {
+                            dual.gradient[struct_index(a)] = carried.gradient[a];
+                            for b in 0..p + q {
+                                dual.hessian[struct_index(a)][struct_index(b)] =
+                                    carried.hessian[a][b];
+                            }
+                        }
+                        Ok(dual)
+                    })
+                    .collect()
+            },
+        )?;
+        let records: Vec<(Obs, SecondOrderDual)> = rows
             .into_iter()
             .map(|(i, y)| {
                 let s = members[i];
@@ -626,7 +857,25 @@ pub(crate) fn directional(
             .iter()
             .filter(|s| s.prediction.endpoint == index)
             .collect();
-        let records: Vec<(Obs, SecondOrderDual)> = scored(members.iter().map(|s| &s.prediction))?
+        let predictions: Vec<&Prediction> = members.iter().map(|s| &s.prediction).collect();
+        let rows = scored(predictions.iter().copied())?;
+        insert_logits(
+            chain,
+            &endpoint.id.0,
+            &scored_predictions(&predictions, &rows),
+            &mut parameters,
+            |first| {
+                Ok(crate::state_likelihood::carried_first(first)?
+                    .iter()
+                    .map(|value| {
+                        let mut dual = SecondOrderDual::constant(value.value, m);
+                        dual.gradient.clone_from(&value.derivatives);
+                        dual
+                    })
+                    .collect())
+            },
+        )?;
+        let records: Vec<(Obs, SecondOrderDual)> = rows
             .into_iter()
             .map(|(i, y)| {
                 let mut dual = SecondOrderDual::constant(members[i].prediction.prediction, m);
@@ -660,7 +909,24 @@ pub(crate) fn eta_theta_cross(
             .iter()
             .filter(|s| s.prediction.endpoint == index)
             .collect();
-        let records: Vec<(Obs, SecondOrderDual)> = scored(members.iter().map(|s| &s.prediction))?
+        let predictions: Vec<&Prediction> = members.iter().map(|s| &s.prediction).collect();
+        let rows = scored(predictions.iter().copied())?;
+        let mut parameters = constant_parameters(chain, q + 1);
+        // The pass carries the state over `q` eta columns and the direction column, as the
+        // prediction's own gradient and cross terms are laid out.
+        insert_logits(
+            chain,
+            &endpoint.id.0,
+            &scored_predictions(&predictions, &rows),
+            &mut parameters,
+            |first| {
+                crate::state_likelihood::carried_second(first)?
+                    .iter()
+                    .map(|dual| second_tail(dual, q + 1))
+                    .collect()
+            },
+        )?;
+        let records: Vec<(Obs, SecondOrderDual)> = rows
             .into_iter()
             .map(|(i, y)| {
                 let s = members[i];
@@ -674,7 +940,7 @@ pub(crate) fn eta_theta_cross(
                 (y, dual)
             })
             .collect();
-        let total = forward_nll(chain, &records, &constant_parameters(chain, q + 1), q + 1)?;
+        let total = forward_nll(chain, &records, &parameters, q + 1)?;
         for (k, c) in cross.iter_mut().enumerate() {
             *c += total.hessian[k][q];
         }
@@ -691,6 +957,10 @@ pub(crate) struct AdjointSeed {
     pub prediction_gradient: std::collections::HashMap<(usize, usize), f64>,
     /// `(plan-wide residual coordinate, d nll / d coordinate)`.
     pub residual_gradient: Vec<(usize, f64)>,
+    /// `(source_row, endpoint)` -> `d nll / d state` of the chain's expression-logit states
+    /// (issue #385), in `state_reads` order, on the first scored record, which the logit is read
+    /// from; the backward sweep carries it to the parameters the logit's expression reads.
+    pub state_gradient: std::collections::HashMap<(usize, usize), Vec<f64>>,
 }
 
 pub(crate) fn adjoint_seed(
@@ -701,6 +971,7 @@ pub(crate) fn adjoint_seed(
     let mut seed = AdjointSeed {
         prediction_gradient: std::collections::HashMap::new(),
         residual_gradient: Vec::new(),
+        state_gradient: std::collections::HashMap::new(),
     };
     for (index, endpoint) in model.endpoints.iter().enumerate() {
         let Some(chain) = chain(&endpoint.residual) else {
@@ -710,7 +981,8 @@ pub(crate) fn adjoint_seed(
             predictions.iter().filter(|p| p.endpoint == index).collect();
         let rows = scored(members.iter().copied())?;
         let params = chain.parameter_ids.len();
-        let dimension = rows.len() + params;
+        let logits = logit_states(chain).len();
+        let dimension = rows.len() + params + logits;
         let mut parameters = BTreeMap::new();
         for (local, (id, natural)) in chain
             .parameter_ids
@@ -723,6 +995,25 @@ pub(crate) fn adjoint_seed(
             dual.gradient[rows.len() + local] = chart[a].0;
             parameters.insert(id.clone(), dual);
         }
+        // Each expression logit is its own slot after the residual ones (issue #385).
+        insert_logits(
+            chain,
+            &endpoint.id.0,
+            &scored_predictions(&members, &rows),
+            &mut parameters,
+            |first| {
+                let state = first.state.as_ref().expect("checked by subject_logits");
+                Ok(logit_states(chain)
+                    .iter()
+                    .enumerate()
+                    .map(|(l, id)| {
+                        let mut dual = SecondOrderDual::constant(state.values[id], dimension);
+                        dual.gradient[rows.len() + params + l] = 1.0;
+                        dual
+                    })
+                    .collect())
+            },
+        )?;
         let records: Vec<(Obs, SecondOrderDual)> = rows
             .iter()
             .enumerate()
@@ -742,6 +1033,12 @@ pub(crate) fn adjoint_seed(
                 endpoint.residual_range.start + local,
                 total.gradient[rows.len() + local],
             ));
+        }
+        if let (Some((first, _)), true) = (rows.first(), logits > 0) {
+            seed.state_gradient.insert(
+                (members[*first].source_row, index),
+                total.gradient[rows.len() + params..].to_vec(),
+            );
         }
     }
     Ok(seed)
@@ -769,21 +1066,30 @@ occasion-aware carrier"
     Ok(())
 }
 
-/// `softmax` of a row of compiled relative logits at the chain's current natural parameter values.
+/// A row of compiled relative logits at the chain's current natural parameter values and the
+/// subject's expression logits `subject` (issue #385).
+pub(crate) fn natural_logits(
+    chain: &CompiledCustomLikelihood,
+    logits: &[CompiledHmmLogit],
+    subject: &BTreeMap<SemanticId, f64>,
+) -> Result<Vec<f64>> {
+    logits
+        .iter()
+        .map(|logit| logit_natural(chain, logit, subject))
+        .collect()
+}
+
+/// `softmax` of a row of compiled relative logits at the chain's current natural parameter values
+/// and the subject's expression logits.
 pub(crate) fn probabilities(
     chain: &CompiledCustomLikelihood,
     logits: &[CompiledHmmLogit],
-) -> Vec<f64> {
-    let values: Vec<f64> = logits
-        .iter()
-        .map(|logit| match logit {
-            CompiledHmmLogit::Constant(value) => *value,
-            CompiledHmmLogit::Residual(index) => chain.parameter_values[*index],
-        })
-        .collect();
+    subject: &BTreeMap<SemanticId, f64>,
+) -> Result<Vec<f64>> {
+    let values = natural_logits(chain, logits, subject)?;
     let max = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let total: f64 = values.iter().map(|v| math::exp(v - max)).sum();
-    values.iter().map(|v| math::exp(v - max) / total).collect()
+    Ok(values.iter().map(|v| math::exp(v - max) / total).collect())
 }
 
 /// The natural-scale transition probabilities at gap `dt` (rows sum to one): each base logit plus its
@@ -793,6 +1099,7 @@ pub(crate) fn probabilities(
 /// discarded in favor of a real `dt` before it is read).
 pub(crate) fn transition_probabilities_at(
     chain: &CompiledCustomLikelihood,
+    subject: &BTreeMap<SemanticId, f64>,
     dt: Option<f64>,
 ) -> Result<Vec<Vec<f64>>> {
     let hmm = chain.hidden_markov.as_ref().expect("a hidden-Markov chain");
@@ -802,6 +1109,7 @@ pub(crate) fn transition_probabilities_at(
             .parameter_ids
             .iter()
             .zip(&chain.parameter_values)
+            .chain(subject.iter())
             .map(|(id, value)| {
                 (
                     id.clone(),
@@ -828,10 +1136,7 @@ pub(crate) fn transition_probabilities_at(
     for (j, row) in hmm.transition.iter().enumerate() {
         let mut values = Vec::with_capacity(row.len());
         for (k, logit) in row.iter().enumerate() {
-            let mut value = match logit {
-                CompiledHmmLogit::Constant(v) => *v,
-                CompiledHmmLogit::Residual(i) => chain.parameter_values[*i],
-            };
+            let mut value = logit_natural(chain, logit, subject)?;
             if let Some(dt) = dt {
                 for term in &hmm.transition_gap[j][k] {
                     let coefficient = match term.coefficient {
@@ -857,6 +1162,8 @@ pub(crate) fn transition_probabilities_at(
 /// likelihood's skip rule exactly.
 pub(crate) struct ChainSampler {
     chain: CompiledCustomLikelihood,
+    /// The subject's expression logits (issue #385).
+    logits: BTreeMap<SemanticId, f64>,
     emissions: Vec<ResidualError>,
     initial: Vec<f64>,
     transition: Vec<Vec<f64>>,
@@ -865,7 +1172,10 @@ pub(crate) struct ChainSampler {
 }
 
 impl ChainSampler {
-    pub(crate) fn new(chain: &CompiledCustomLikelihood) -> Result<Self> {
+    pub(crate) fn new(
+        chain: &CompiledCustomLikelihood,
+        logits: BTreeMap<SemanticId, f64>,
+    ) -> Result<Self> {
         let hmm = chain.hidden_markov.as_ref().ok_or_else(|| {
             MantraError::Validation("the likelihood is not a hidden-Markov chain".into())
         })?;
@@ -875,9 +1185,10 @@ impl ChainSampler {
                 .iter()
                 .map(|state| ResidualError::Custom(state.emission.clone()))
                 .collect(),
-            initial: probabilities(chain, &hmm.initial),
-            transition: transition_probabilities_at(chain, None)?,
+            initial: probabilities(chain, &hmm.initial, &logits)?,
+            transition: transition_probabilities_at(chain, &logits, None)?,
             chain: chain.clone(),
+            logits,
             state: None,
             previous_time: None,
         })
@@ -926,7 +1237,7 @@ impl ChainSampler {
                 let u = rng.sample_uniform();
                 if has_gap {
                     let dt = time - self.previous_time.expect("a previous scored record");
-                    let rows = transition_probabilities_at(&self.chain, Some(dt))?;
+                    let rows = transition_probabilities_at(&self.chain, &self.logits, Some(dt))?;
                     Self::pick(&rows[current], u)
                 } else {
                     Self::pick(&self.transition[current], u)

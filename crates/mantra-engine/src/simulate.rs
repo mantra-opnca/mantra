@@ -866,7 +866,22 @@ fn add_residual_noise(
     let mut chains: Vec<Option<crate::hidden_markov::ChainSampler>> = (0..model.endpoint_count())
         .map(|endpoint| {
             crate::hidden_markov::chain(model.endpoint_residual(endpoint))
-                .map(crate::hidden_markov::ChainSampler::new)
+                .map(|chain| {
+                    // The subject's expression logits (issue #385), from its records' state.
+                    let members = predictions.iter().filter(|p| p.endpoint == endpoint);
+                    let logits = if crate::hidden_markov::logit_states(chain).is_empty()
+                        || members.clone().next().is_none()
+                    {
+                        Default::default()
+                    } else {
+                        crate::hidden_markov::subject_logits(
+                            chain,
+                            &model.endpoints[endpoint].id.0,
+                            members,
+                        )?
+                    };
+                    crate::hidden_markov::ChainSampler::new(chain, logits)
+                })
                 .transpose()
         })
         .collect::<Result<_>>()?;

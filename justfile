@@ -2808,6 +2808,14 @@ hidden-markov-evidence-full: generate-hidden-markov-grid
     cargo run --release -p mantra-fit --example hidden_markov_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_hidden_markov_likelihoods.py .
 
+# Issue #385: a hidden chain's transition logit as an expression over a fixed effect, a covariate
+# and a random effect. Five data sets of 200 subjects fitted by the default `rtr` (each with a
+# control fit), about 40 minutes, so on demand; `just check` holds the value, every derivative
+# path, the sampler, decoding and the refusals (`hidden_markov_expression_logits.rs`).
+hidden-markov-logit-evidence:
+    cargo run --release -p mantra-fit --example hidden_markov_logit_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_hidden_markov_logits.py .
+
 # Full distribution likelihood library evidence study. `just validation` runs
 # a reduced --mode smoke slice inline instead — this is the on-demand full study. It owns the
 # README evidence block, `evidence.json` and the unmarked figures; the smoke slice writes

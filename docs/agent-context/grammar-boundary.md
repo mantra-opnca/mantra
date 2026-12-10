@@ -102,8 +102,10 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   data, its expected information is conditional on the realised lag. The `hidden_markov_likelihood` kind
   (#82, stage 7) puts a latent Markov chain behind an endpoint: states emit library `distribution`s or
   `mixed_likelihood`s (with the `shifted` binding `link^-1(prediction + shift)`), initial and transition
-  probabilities are relative logits, and the subject likelihood is a forward-algorithm marginal evaluated at
-  subject level (`mantra-engine/src/hidden_markov.rs`), not a sum of per-record terms; it has no per-record
+  probabilities are relative logits (a residual parameter, a constant or, since #385, a subject-level expression
+  over fixed effects, individual parameters, random effects and time-invariant covariates, lowered to a constant
+  `generic_ode` state the chain reads from its first scored record), and the subject likelihood is a
+  forward-algorithm marginal evaluated at subject level (`mantra-engine/src/hidden_markov.rs`), not a sum of per-record terms; it has no per-record
   Fisher weight (`ExpectedInformationSupport::MonteCarloScore`), so the fitters' metric is a Monte Carlo score
   outer product, and the block-eliminated occasion carrier, diagnostics and censored records are explicit
   errors. The `time_to_event` kind (#387, `docs/likelihood-library.md`) reads the endpoint's prediction
@@ -426,7 +428,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   dose (`simulate_subject_ode_scheduled_directional`; `resolve_adjoint_doses`, `AdjointDoseCotangents`). A
   mammillary `transit` submodel takes model `amount`/`lag`; every other absorption submodel's slots stay its
   own (decided). A closed-form component observed through an output port, or whose custom likelihood reads a
-  `state` leaf, compiles as the `generic_ode` it solves (notice `lowered_for_outputs`); the plan keeps the
+  `state` leaf, an individual parameter or a structural one through `fixed` (each held as a constant state
+  `__likelihood_individual::<id>`; until #402 such a read compiled and failed at run time), compiles as
+  the `generic_ode` it solves (notice `lowered_for_outputs`); the plan keeps the
   authored model, so a fit writes into the closed-form component and every recompile lowers again (#388,
   also for `lowered_for_model_events`). A state read in a
   likelihood travels on `Prediction::state` (`RecordState`: serialized amounts, never-serialized

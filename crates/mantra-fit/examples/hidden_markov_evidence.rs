@@ -1472,6 +1472,12 @@ fn implementation() -> Value {
         CompiledHmmLogit::Residual(i) => {
             format!("{} (residual coordinate {i})", custom.parameter_ids[*i].0)
         }
+        CompiledHmmLogit::State(i) => {
+            format!(
+                "{} (expression logit state, issue #385)",
+                hmm.logit_states[*i].0
+            )
+        }
     };
     let compiled = json!({
         "family": custom.family.name(),

@@ -7946,6 +7946,69 @@
       ],
       "type": "object"
     },
+    "HiddenLogit": {
+      "description": "A state logit (issue #385): a `residual` coordinate of the chain, a `constant`, or an\n`expression` over population parameters, individual parameters (and so random effects) and\ntime-invariant covariates, evaluated once per subject.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A fitted `role: residual` parameter with a `real` domain, used directly as the logit.",
+          "properties": {
+            "residual": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "residual"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A fixed logit.",
+          "properties": {
+            "constant": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "constant"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A subject-level expression. It may read `fixed` (structural-role parameters),\n`individual`, subject-level `random_effect` and `covariate` leaves; a covariate must be\ntime-invariant within each subject.",
+          "properties": {
+            "expression": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "expression"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "HiddenState": {
       "additionalProperties": false,
       "description": "One latent state and what it emits.",
@@ -7977,7 +8040,7 @@
         "logit": {
           "anyOf": [
             {
-              "$ref": "#/$defs/MixedWeight"
+              "$ref": "#/$defs/HiddenLogit"
             },
             {
               "type": "null"

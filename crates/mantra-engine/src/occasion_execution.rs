@@ -1960,7 +1960,10 @@ pub(crate) fn occasion_aware_observation_gradient_hessian_and_period(
             .iter()
             .filter(|b| b.endpoint == endpoint_idx)
             .collect();
-        if crate::state_likelihood::reads_state(&sensitivity.prediction) {
+        // A hidden chain's logit state is read by the forward recursion (issue #385).
+        if crate::state_likelihood::reads_state(&sensitivity.prediction)
+            && !crate::hidden_markov::is_hidden_markov(model.endpoint_residual(endpoint_idx))
+        {
             // The likelihood reads the state too (issue #197): the record's NLL as a dual in the
             // latent coordinates, through the prediction and the state the pass carried.
             if !bindings.is_empty() {

@@ -12,11 +12,11 @@
 //! step per *scored* record: a missing, excluded or censored record contributes neither an emission
 //! nor a transition.
 
-use super::mixed::{MixedComponent, MixedWeight};
+use super::mixed::MixedComponent;
 use super::{DistributionFamily, LagTransform, ParameterBinding, TermCoefficient};
 use crate::{
     CompiledHiddenMarkov, CompiledHiddenState, CompiledHmmGapTerm, CompiledHmmLogit,
-    CompiledLagCoefficient, ObservationLikelihood, ParameterDomain, ParameterRole,
+    CompiledLagCoefficient, Expression, ObservationLikelihood, ParameterDomain, ParameterRole,
     PopulationParameter, ResidualError,
 };
 use mantra_types::{MantraError, Result, SemanticId};
@@ -55,13 +55,29 @@ pub struct GapTerm {
     pub coefficient: TermCoefficient,
 }
 
+/// A state logit (issue #385): a `residual` coordinate of the chain, a `constant`, or an
+/// `expression` over population parameters, individual parameters (and so random effects) and
+/// time-invariant covariates, evaluated once per subject.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum HiddenLogit {
+    /// A fitted `role: residual` parameter with a `real` domain, used directly as the logit.
+    Residual { id: SemanticId },
+    /// A fixed logit.
+    Constant { value: f64 },
+    /// A subject-level expression. It may read `fixed` (structural-role parameters),
+    /// `individual`, subject-level `random_effect` and `covariate` leaves; a covariate must be
+    /// time-invariant within each subject.
+    Expression(Expression),
+}
+
 /// The relative logit of moving to (or starting in) `state`; the reference target omits it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct HiddenTarget {
     pub state: SemanticId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub logit: Option<MixedWeight>,
+    pub logit: Option<HiddenLogit>,
     /// Gap-dependent terms of a *transition* logit: `logit + sum coefficient * g(dt)`. Legal only on a
     /// transition target that carries a `logit` (never the reference, whose logit is the fixed zero the
     /// others are relative to, and never the initial distribution, which has no gap).
@@ -117,7 +133,7 @@ pub fn emission_likelihood(emission: &HiddenEmission) -> ObservationLikelihood {
 fn logit_ids<'a>(targets: impl IntoIterator<Item = &'a HiddenTarget>) -> Vec<SemanticId> {
     let mut ids = Vec::new();
     for target in targets {
-        if let Some(MixedWeight::Residual { id }) = &target.logit {
+        if let Some(HiddenLogit::Residual { id }) = &target.logit {
             ids.push(id.clone());
         }
         for term in &target.gap_terms {
@@ -245,13 +261,14 @@ transition model",
             }
             match &target.logit {
                 None => references += 1,
-                Some(MixedWeight::LinearInPrediction { .. }) => {
-                    return Err(structure_error(format!(
-                        "{what}: a state logit cannot depend on the prediction (use a `residual` \
-parameter or a `constant`)"
-                    )));
+                // A lowered logit reads its constant state (issue #385); an authored one is
+                // checked before it is lowered.
+                Some(HiddenLogit::Expression(Expression::State { id }))
+                    if id.0.starts_with(crate::HIDDEN_MARKOV_LOGIT_PREFIX) => {}
+                Some(HiddenLogit::Expression(expression)) => {
+                    check_logit_expression(what, &target.state, expression)?
                 }
-                Some(MixedWeight::Residual { .. } | MixedWeight::Constant { .. }) => {}
+                Some(HiddenLogit::Residual { .. } | HiddenLogit::Constant { .. }) => {}
             }
         }
         if seen.len() != names.len() {
@@ -417,7 +434,7 @@ pub fn validate_residual_bindings(
     let mut logit_seen = BTreeSet::new();
     for target in all_targets(initial, transitions) {
         let mut ids: Vec<(&SemanticId, &str)> = Vec::new();
-        if let Some(MixedWeight::Residual { id }) = &target.logit {
+        if let Some(HiddenLogit::Residual { id }) = &target.logit {
             ids.push((id, "logit"));
         }
         for term in &target.gap_terms {
@@ -502,17 +519,126 @@ own coordinate",
     Ok(())
 }
 
-fn compiled_logit(target: &HiddenTarget, ids: &[SemanticId]) -> CompiledHmmLogit {
-    match &target.logit {
+fn compiled_logit(
+    target: &HiddenTarget,
+    ids: &[SemanticId],
+    reads: &[SemanticId],
+) -> Result<CompiledHmmLogit> {
+    Ok(match &target.logit {
         None => CompiledHmmLogit::Constant(0.0),
-        Some(MixedWeight::Constant { value }) => CompiledHmmLogit::Constant(*value),
-        Some(MixedWeight::Residual { id }) => {
+        Some(HiddenLogit::Constant { value }) => CompiledHmmLogit::Constant(*value),
+        Some(HiddenLogit::Residual { id }) => {
             CompiledHmmLogit::Residual(ids.iter().position(|i| i == id).expect("collected id"))
         }
-        Some(MixedWeight::LinearInPrediction { .. }) => {
-            unreachable!("rejected by check_structure")
+        // Desugared into a constant state of the generic_ode before the chain is built
+        // (`ScientificModel::desugar_hidden_markov_logits`); `reads` is the chain's list of them.
+        Some(HiddenLogit::Expression(Expression::State { id })) => {
+            CompiledHmmLogit::State(reads.iter().position(|r| r == id).ok_or_else(|| {
+                structure_error(format!("the logit state {} was not collected", id.0))
+            })?)
         }
+        Some(HiddenLogit::Expression(_)) => {
+            return Err(structure_error(
+                "an expression logit reached the chain's compiler without being desugared",
+            ))
+        }
+    })
+}
+
+/// The data and record leaves an expression logit may not read (issue #385): a logit is one value
+/// per subject, read before any record, so nothing a record or a time supplies has a value there.
+const REFUSED_LOGIT_LEAVES: &[&str] = &[
+    "prediction",
+    "observation",
+    "state",
+    "lag",
+    "has_lag",
+    "dt",
+    "summary",
+    "has_summary",
+    "time",
+    "time_since",
+    "time_until",
+    "has_time_anchor",
+    "nominal_time",
+    "regimen_cycle_time",
+    "phase",
+    "calendar",
+    "processed",
+    "has_processed",
+    "model_event_reached",
+    "register",
+    "lloq",
+    "uloq",
+    "assessed",
+    "has_covariate_occurred",
+    "mixture_class_equals",
+    "mixture_select",
+    "mixture_condition",
+    "sigma",
+];
+
+fn collect_ops(value: &serde_json::Value, ops: &mut BTreeSet<String>) {
+    match value {
+        serde_json::Value::Object(map) => {
+            if let Some(serde_json::Value::String(op)) = map.get("op") {
+                ops.insert(op.clone());
+            }
+            map.values().for_each(|v| collect_ops(v, ops));
+        }
+        serde_json::Value::Array(items) => items.iter().for_each(|v| collect_ops(v, ops)),
+        _ => {}
     }
+}
+
+/// Refuses an expression logit's leaves that have no subject-level value (issue #385).
+pub(crate) fn check_logit_expression(
+    what: &str,
+    state: &SemanticId,
+    expression: &Expression,
+) -> Result<()> {
+    let mut ops = BTreeSet::new();
+    collect_ops(
+        &serde_json::to_value(expression).map_err(|e| structure_error(e.to_string()))?,
+        &mut ops,
+    );
+    if let Some(op) = REFUSED_LOGIT_LEAVES.iter().find(|op| ops.contains(**op)) {
+        return Err(structure_error(format!(
+            "{what}: the logit of {} reads `{op}`, which has no value for a subject-level logit \
+(issue #385: a logit may read fixed, individual, random_effect and covariate leaves)",
+            state.0
+        )));
+    }
+    Ok(())
+}
+
+/// The expression logits of a chain in the order their constant states are laid out: the initial
+/// distribution's, then each transition row's, in declared order (issue #385).
+pub fn expression_logits<'a>(
+    initial: &'a [HiddenTarget],
+    transitions: &'a [HiddenTransitionRow],
+) -> Vec<&'a Expression> {
+    all_targets(initial, transitions)
+        .filter_map(|target| match &target.logit {
+            Some(HiddenLogit::Expression(expression)) => Some(expression),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The constant states an already desugared chain reads its expression logits from, in layout
+/// order.
+pub fn logit_state_reads(
+    initial: &[HiddenTarget],
+    transitions: &[HiddenTransitionRow],
+) -> Vec<SemanticId> {
+    expression_logits(initial, transitions)
+        .into_iter()
+        .filter_map(|expression| match expression {
+            Expression::State { id } => Some(id.clone()),
+            _ => None,
+        })
+        .collect()
 }
 
 /// What the compiler needs from a built hidden-Markov likelihood.
@@ -534,6 +660,7 @@ pub fn build(
 ) -> Result<BuiltHiddenMarkov> {
     check_structure(states, initial, transitions, transition_rates)?;
     let ids = residual_ids(states, initial, transitions, transition_rates);
+    let reads = logit_state_reads(initial, transitions);
     let mut compiled_states = Vec::with_capacity(states.len());
     let mut uses_prediction = false;
     for state in states {
@@ -557,17 +684,17 @@ pub fn build(
     }
     // Tables are indexed by the declared state order, whatever order the wire lists them in.
     let index_of = |id: &SemanticId| states.iter().position(|s| s.id == *id).expect("checked");
-    let order_row = |targets: &[HiddenTarget]| -> Vec<CompiledHmmLogit> {
+    let order_row = |targets: &[HiddenTarget]| -> Result<Vec<CompiledHmmLogit>> {
         let mut row = vec![CompiledHmmLogit::Constant(0.0); states.len()];
         for target in targets {
-            row[index_of(&target.state)] = compiled_logit(target, &ids);
+            row[index_of(&target.state)] = compiled_logit(target, &ids, &reads)?;
         }
-        row
+        Ok(row)
     };
     let mut table = vec![Vec::new(); states.len()];
     let mut gap_table = vec![vec![Vec::new(); states.len()]; states.len()];
     for row in transitions {
-        table[index_of(&row.from)] = order_row(&row.to);
+        table[index_of(&row.from)] = order_row(&row.to)?;
         for target in &row.to {
             gap_table[index_of(&row.from)][index_of(&target.state)] = target
                 .gap_terms
@@ -611,7 +738,8 @@ pub fn build(
     Ok(BuiltHiddenMarkov {
         compiled: CompiledHiddenMarkov {
             states: compiled_states,
-            initial: order_row(initial),
+            initial: order_row(initial)?,
+            logit_states: reads,
             transition: table,
             transition_gap: gap_table,
             transition_rates: rate_table,

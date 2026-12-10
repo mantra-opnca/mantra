@@ -80,8 +80,8 @@ pub use quadrature::{
 };
 
 pub use distributions::hidden_markov::{
-    HiddenEmission, HiddenGeneratorRow, HiddenGeneratorTarget, HiddenState, HiddenTarget,
-    HiddenTransitionRow,
+    HiddenEmission, HiddenGeneratorRow, HiddenGeneratorTarget, HiddenLogit, HiddenState,
+    HiddenTarget, HiddenTransitionRow,
 };
 pub use distributions::mixed::{MixedComponent, MixedWeight, PredictionTransform};
 pub use distributions::observed_lag::{LagBranch, LagTransition};
@@ -4026,6 +4026,10 @@ pub struct CompiledHiddenMarkov {
     pub states: Vec<CompiledHiddenState>,
     /// Relative logit of starting in each state (the reference state carries `Constant(0)`).
     pub initial: Vec<CompiledHmmLogit>,
+    /// The constant states of the `generic_ode` that hold the chain's expression logits (issue
+    /// #385), in the order `CompiledHmmLogit::State` indexes them; they are the endpoint's
+    /// `state_reads`, so every pass carries them on the record in its own derivative algebra.
+    pub logit_states: Vec<SemanticId>,
     /// `transition[from][to]` is the relative logit of moving `from` -> `to`.
     pub transition: Vec<Vec<CompiledHmmLogit>>,
     /// `transition_gap[from][to]`: the gap-dependent terms added to that logit (empty for most).
@@ -4079,6 +4083,9 @@ pub enum CompiledHmmLogit {
     /// An index into the hidden-Markov likelihood's `parameter_values`.
     Residual(usize),
     Constant(f64),
+    /// An index into the chain's `logit_states`: an expression logit, read from the subject's
+    /// record state (issue #385).
+    State(usize),
 }
 
 impl CompiledCustomLikelihood {
@@ -5858,6 +5865,126 @@ pub struct CompiledTimeToEvent {
 
 /// The prefix of the compartment compilation adds for a `time_to_event` endpoint (issue #387).
 pub const TIME_TO_EVENT_STATE_PREFIX: &str = "__time_to_event::";
+
+/// The prefix of the constant states and synthetic individual parameters that hold a hidden
+/// chain's expression logits (issue #385): `__hidden_markov::<endpoint>::<n>`.
+pub const HIDDEN_MARKOV_LOGIT_PREFIX: &str = "__hidden_markov::";
+
+/// The prefix of the constant state compilation adds for an individual parameter a `custom`
+/// likelihood reads: `__likelihood_individual::<id>` starts at the individual parameter `<id>` and
+/// never moves, so the likelihood reads it on the record like any state, with its derivatives.
+pub const LIKELIHOOD_INDIVIDUAL_PREFIX: &str = "__likelihood_individual::";
+
+/// Whether a compartment is one compilation adds to hold a subject-level value (an expression
+/// logit or an individual parameter a likelihood reads), which may be negative.
+pub fn is_held_value_compartment(id: &str) -> bool {
+    id.starts_with(HIDDEN_MARKOV_LOGIT_PREFIX) || id.starts_with(LIKELIHOOD_INDIVIDUAL_PREFIX)
+}
+
+/// The expressions of a `custom` likelihood, the ones a record can be scored by and the declared
+/// Fisher weight and expected observation.
+fn custom_expressions_mut(likelihood: &mut ObservationLikelihood) -> Vec<&mut Expression> {
+    let ObservationLikelihood::Custom {
+        observed_nll,
+        censored_nll,
+        right_censored_nll,
+        interval_censored_nll,
+        fisher_weight,
+        expected_observation,
+        ..
+    } = likelihood
+    else {
+        return Vec::new();
+    };
+    [
+        Some(observed_nll),
+        censored_nll.as_mut(),
+        right_censored_nll.as_deref_mut(),
+        interval_censored_nll.as_deref_mut(),
+        fisher_weight.as_mut(),
+        expected_observation.as_mut(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// The prefix of the synthetic individual parameter compilation adds for a structural parameter a
+/// `custom` likelihood reads through `fixed`: `__likelihood_fixed::<id>` is `fixed(<id>)`, held as
+/// a constant state like any individual parameter the likelihood reads.
+pub const LIKELIHOOD_FIXED_PREFIX: &str = "__likelihood_fixed::";
+
+/// The structural-role parameters of a model, the ones a likelihood's `fixed` leaf reads through
+/// a synthetic individual parameter.
+fn structural_parameter_ids(parameters: &[PopulationParameter]) -> BTreeSet<SemanticId> {
+    parameters
+        .iter()
+        .filter(|parameter| parameter.role == ParameterRole::Structural)
+        .map(|parameter| parameter.id.clone())
+        .collect()
+}
+
+/// Whether a `custom` likelihood reads a subject-level value it has no parameter for: an
+/// individual parameter, or a structural parameter through `fixed`.
+fn custom_reads_subject_value(
+    likelihood: &ObservationLikelihood,
+    structural: &BTreeSet<SemanticId>,
+) -> bool {
+    let mut likelihood = likelihood.clone();
+    custom_expressions_mut(&mut likelihood)
+        .into_iter()
+        .any(|expression| {
+            !expression_leaf_ids(expression, "individual").is_empty()
+                || expression_leaf_ids(expression, "fixed")
+                    .iter()
+                    .any(|id| structural.contains(id))
+        })
+}
+
+/// `expression` with each `<op>(<id>)` leaf `rewrite` maps to a new leaf replaced by it.
+fn rewrite_leaves(
+    expression: &Expression,
+    op: &str,
+    rewrite: &dyn Fn(&str) -> Option<serde_json::Value>,
+) -> Result<Expression> {
+    fn walk(
+        value: &mut serde_json::Value,
+        op: &str,
+        rewrite: &dyn Fn(&str) -> Option<serde_json::Value>,
+    ) {
+        match value {
+            serde_json::Value::Object(map) => {
+                if map.get("op").and_then(|o| o.as_str()) == Some(op) {
+                    if let Some(new) = map.get("id").and_then(|id| id.as_str()).and_then(rewrite) {
+                        *value = new;
+                        return;
+                    }
+                }
+                map.values_mut().for_each(|v| walk(v, op, rewrite));
+            }
+            serde_json::Value::Array(items) => {
+                items.iter_mut().for_each(|v| walk(v, op, rewrite));
+            }
+            _ => {}
+        }
+    }
+    let mut value = serde_json::to_value(expression)
+        .map_err(|error| MantraError::Validation(error.to_string()))?;
+    walk(&mut value, op, rewrite);
+    serde_json::from_value(value).map_err(|error| MantraError::Validation(error.to_string()))
+}
+
+/// Whether `likelihood` is a hidden chain with an expression logit (issue #385).
+pub fn has_expression_logits(likelihood: &ObservationLikelihood) -> bool {
+    match likelihood {
+        ObservationLikelihood::HiddenMarkovLikelihood {
+            initial,
+            transitions,
+            ..
+        } => !distributions::hidden_markov::expression_logits(initial, transitions).is_empty(),
+        _ => false,
+    }
+}
 
 /// A dose quantity a decision can seed (issue #66 stage 3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -12450,7 +12577,9 @@ state"
                     &mut visiting,
                 )?,
             };
-            if !value.value().is_finite() || value.value() < 0.0 {
+            // A hidden chain's logit state holds a logit, not an amount (issue #385).
+            let amount = !is_held_value_compartment(&entry.compartment);
+            if !value.value().is_finite() || (amount && value.value() < 0.0) {
                 return Err(MantraError::Numerical(format!(
                     "initial amount for compartment {} must be finite and non-negative; got {}",
                     entry.compartment,
@@ -18938,6 +19067,14 @@ which has no iov_lumped execution path (issue #183)"
                 // A time-to-event endpoint's cumulative hazard is a state compilation adds to the
                 // `generic_ode` (issue #387).
                 || matches!(endpoint.likelihood, ObservationLikelihood::TimeToEvent { .. })
+                // An expression logit of a hidden chain is a constant state compilation adds to
+                // the `generic_ode` (issue #385).
+                || has_expression_logits(&endpoint.likelihood)
+                // So is a subject-level value a custom likelihood reads.
+                || custom_reads_subject_value(
+                    &endpoint.likelihood,
+                    &structural_parameter_ids(&self.parameters),
+                )
         });
         if observes_output && self.model_events.is_empty() {
             if let [component] = self.components.as_slice() {
@@ -19048,6 +19185,9 @@ on the generic_ode it solves, and this one cannot be written as one (issue #197)
         // A time-to-event endpoint (issue #387) becomes a cumulative-hazard state and a `custom`
         // likelihood reading it, so every derivative path is the state-reading likelihood's.
         let desugared_tbs = desugared_tbs.desugar_time_to_event_likelihoods()?;
+        let desugared_tbs = desugared_tbs
+            .desugar_hidden_markov_logits()?
+            .desugar_custom_individual_reads()?;
         // Bounded-variability declarations wrap `RandomEffect` leaves, which a declared
         // random-effect transform then rewrites, so this pass runs first (issue #109).
         let (desugared_bounded, declared_mu_references) =
@@ -21724,6 +21864,262 @@ for n",
                 fisher_weight: None,
                 expected_observation: None,
             };
+        }
+        Ok(model)
+    }
+
+    /// Lowers each expression logit of a hidden chain (issue #385) to a constant state of the
+    /// model's one `generic_ode`: a synthetic individual parameter `__hidden_markov::<endpoint>::<n>`
+    /// holds the expression, a compartment of the same name with derivative zero starts at it, and
+    /// the logit reads that state. The forward recursion then reads the logit on the record like
+    /// a state-reading likelihood reads the state, in each pass's own derivative algebra. A no-op
+    /// clone when no chain has one.
+    fn desugar_hidden_markov_logits(&self) -> Result<ScientificModel> {
+        if !self
+            .endpoints
+            .iter()
+            .any(|endpoint| has_expression_logits(&endpoint.likelihood))
+        {
+            return Ok(self.clone());
+        }
+        let subject_effects: BTreeSet<SemanticId> = self
+            .random_effects
+            .iter()
+            .filter(|block| block.level.is_subject())
+            .flat_map(|block| block.effects.iter().cloned())
+            .collect();
+        let residual_parameters: BTreeSet<SemanticId> = self
+            .parameters
+            .iter()
+            .filter(|parameter| parameter.role == ParameterRole::Residual)
+            .map(|parameter| parameter.id.clone())
+            .collect();
+        let mut model = self.clone();
+        let mut synthetic = Vec::new();
+        {
+            let [StructuralComponent::GenericOde {
+                compartments,
+                derivatives,
+                initial_state,
+                ..
+            }] = model.components.as_mut_slice()
+            else {
+                return Err(MantraError::Unsupported(
+                    "a hidden chain's expression logit is held as a constant state of the model's one generic_ode component (issue #385); this model has none"
+                        .into(),
+                ));
+            };
+            for endpoint in &mut model.endpoints {
+                let ObservationLikelihood::HiddenMarkovLikelihood {
+                    initial,
+                    transitions,
+                    ..
+                } = &mut endpoint.likelihood
+                else {
+                    continue;
+                };
+                let mut n = 0;
+                let targets = initial
+                    .iter_mut()
+                    .chain(transitions.iter_mut().flat_map(|row| row.to.iter_mut()));
+                for target in targets {
+                    let Some(HiddenLogit::Expression(expression)) = &mut target.logit else {
+                        continue;
+                    };
+                    distributions::hidden_markov::check_logit_expression(
+                        &format!("hidden_markov_likelihood of endpoint {}", endpoint.id.0),
+                        &target.state,
+                        expression,
+                    )?;
+                    for id in expression_leaf_ids(expression, "random_effect") {
+                        if !subject_effects.contains(&id) {
+                            return Err(MantraError::Unsupported(format!(
+                                "endpoint {}: the logit of {} reads random effect {}, which is not a subject-level effect; a hidden chain's logit is one value per subject (issue #385)",
+                                endpoint.id.0, target.state.0, id.0
+                            )));
+                        }
+                    }
+                    for id in expression_leaf_ids(expression, "fixed") {
+                        if residual_parameters.contains(&id) {
+                            return Err(MantraError::Unsupported(format!(
+                                "endpoint {}: the logit of {} reads residual-role parameter {} through `fixed`; a logit that is one residual coordinate is written `residual`, and an expression reads structural-role parameters (issue #385)",
+                                endpoint.id.0, target.state.0, id.0
+                            )));
+                        }
+                    }
+                    let id = SemanticId(format!(
+                        "{HIDDEN_MARKOV_LOGIT_PREFIX}{}::{n}",
+                        endpoint.id.0
+                    ));
+                    n += 1;
+                    if compartments.contains(&id) {
+                        return Err(MantraError::Validation(format!(
+                            "compartment {} is reserved for a hidden chain's logit",
+                            id.0
+                        )));
+                    }
+                    compartments.push(id.clone());
+                    derivatives.push(Expression::Constant { value: 0.0 });
+                    initial_state.insert(
+                        id.clone(),
+                        InitialValueSource::Individual { id: id.clone() },
+                    );
+                    synthetic.push(IndividualParameter {
+                        id: id.clone(),
+                        unit: Unit { symbol: "1".into() },
+                        expression: std::mem::replace(expression, Expression::State { id }),
+                    });
+                }
+            }
+        }
+        if let Some(clash) = synthetic
+            .iter()
+            .find(|p| model.individual_parameters.iter().any(|q| q.id == p.id))
+        {
+            return Err(MantraError::Validation(format!(
+                "individual parameter {} is reserved for a hidden chain's logit",
+                clash.id.0
+            )));
+        }
+        model.individual_parameters.extend(synthetic);
+        Ok(model)
+    }
+
+    /// Issue #402: lowers each individual parameter a `custom` likelihood reads, and each structural parameter
+    /// it reads through `fixed` (by way of a synthetic individual parameter
+    /// `__likelihood_fixed::<id>`), to a constant state of the model's one `generic_ode`: a
+    /// compartment `__likelihood_individual::<id>` with derivative zero starts at the parameter
+    /// and the likelihood reads that state, so every pass carries the parameter's derivatives on
+    /// the record as it carries a state's. The engine scores a record from its prediction, its
+    /// state and the likelihood's own (residual) parameters; either leaf read there directly has
+    /// no value. A parameter that reads time has no single value to hold, and a `fisher_weight`
+    /// that reads one has no meaning beside the Monte Carlo score metric: both are refused by
+    /// name. A no-op clone when no custom likelihood reads one.
+    fn desugar_custom_individual_reads(&self) -> Result<ScientificModel> {
+        let structural = structural_parameter_ids(&self.parameters);
+        if !self
+            .endpoints
+            .iter()
+            .any(|endpoint| custom_reads_subject_value(&endpoint.likelihood, &structural))
+        {
+            return Ok(self.clone());
+        }
+        let mut model = self.clone();
+        // A structural parameter read through `fixed` becomes a synthetic individual parameter
+        // first, and is then held like any other.
+        let mut synthetic: BTreeMap<SemanticId, IndividualParameter> = BTreeMap::new();
+        for endpoint in &mut model.endpoints {
+            if let ObservationLikelihood::Custom {
+                fisher_weight: Some(weight),
+                ..
+            } = &endpoint.likelihood
+            {
+                let reads = expression_leaf_ids(weight, "individual")
+                    .into_iter()
+                    .chain(
+                        expression_leaf_ids(weight, "fixed")
+                            .into_iter()
+                            .filter(|id| structural.contains(id)),
+                    )
+                    .next();
+                if let Some(id) = reads {
+                    return Err(MantraError::Unsupported(format!(
+                        "endpoint {}: the custom likelihood's fisher_weight reads {}, a \
+subject-level value; a likelihood that reads one has its information from the Monte Carlo score \
+metric, as one that reads the state does, and declares no fisher_weight",
+                        endpoint.id.0, id.0
+                    )));
+                }
+            }
+            for expression in custom_expressions_mut(&mut endpoint.likelihood) {
+                for id in expression_leaf_ids(expression, "fixed") {
+                    if !structural.contains(&id) {
+                        continue;
+                    }
+                    let unit = self
+                        .parameters
+                        .iter()
+                        .find(|parameter| parameter.id == id)
+                        .map(|parameter| parameter.unit.clone())
+                        .ok_or_else(|| {
+                            MantraError::Validation(format!("unresolved parameter {}", id.0))
+                        })?;
+                    let synthetic_id = SemanticId(format!("{LIKELIHOOD_FIXED_PREFIX}{}", id.0));
+                    synthetic
+                        .entry(synthetic_id.clone())
+                        .or_insert(IndividualParameter {
+                            id: synthetic_id,
+                            unit,
+                            expression: Expression::Fixed { id },
+                        });
+                }
+                *expression = rewrite_leaves(expression, "fixed", &|id| {
+                    structural.contains(&SemanticId(id.into())).then(|| {
+                        serde_json::json!({"op": "individual",
+                            "id": format!("{LIKELIHOOD_FIXED_PREFIX}{id}")})
+                    })
+                })?;
+            }
+        }
+        if let Some(clash) = synthetic
+            .keys()
+            .find(|id| model.individual_parameters.iter().any(|q| q.id == **id))
+        {
+            return Err(MantraError::Validation(format!(
+                "individual parameter {} is reserved for a structural parameter a likelihood reads",
+                clash.0
+            )));
+        }
+        model.individual_parameters.extend(synthetic.into_values());
+        let definitions: BTreeMap<SemanticId, &Expression> = model
+            .individual_parameters
+            .iter()
+            .map(|parameter| (parameter.id.clone(), &parameter.expression))
+            .collect();
+        let time_scoped = time_scoped_parameter_ids(&definitions);
+        let mut read = BTreeSet::new();
+        let mut endpoints = model.endpoints.clone();
+        for endpoint in &mut endpoints {
+            for expression in custom_expressions_mut(&mut endpoint.likelihood) {
+                for id in expression_leaf_ids(expression, "individual") {
+                    if time_scoped.contains(&id) {
+                        return Err(MantraError::Unsupported(format!(
+                            "endpoint {}: the custom likelihood reads individual parameter {}, which reads time; a likelihood reads an individual parameter as one value per subject, held from the start; read the time-varying quantity as an output port or a state instead",
+                            endpoint.id.0, id.0
+                        )));
+                    }
+                    read.insert(id);
+                }
+                *expression = rewrite_leaves(expression, "individual", &|id| {
+                    Some(serde_json::json!({"op": "state",
+                        "id": format!("{LIKELIHOOD_INDIVIDUAL_PREFIX}{id}")}))
+                })?;
+            }
+        }
+        model.endpoints = endpoints;
+        let [StructuralComponent::GenericOde {
+            compartments,
+            derivatives,
+            initial_state,
+            ..
+        }] = model.components.as_mut_slice()
+        else {
+            return Err(MantraError::Unsupported(
+                "a custom likelihood that reads an individual parameter reads it as a constant state of the model's one generic_ode component; this model has none"
+                    .into(),
+            ));
+        };
+        for id in read {
+            let state = SemanticId(format!("{LIKELIHOOD_INDIVIDUAL_PREFIX}{}", id.0));
+            if compartments.contains(&state) {
+                return Err(MantraError::Validation(format!(
+                    "compartment {} is reserved for an individual parameter a likelihood reads",
+                    state.0
+                )));
+            }
+            compartments.push(state.clone());
+            derivatives.push(Expression::Constant { value: 0.0 });
+            initial_state.insert(state, InitialValueSource::Individual { id });
         }
         Ok(model)
     }
@@ -24845,6 +25241,32 @@ parameter {}",
     Ok(compiled)
 }
 
+/// A hidden chain's expression logit (issue #385), and an individual parameter a custom likelihood
+/// reads, is one value per subject, held from the state start: a covariate that changes within the
+/// subject has no single value there, so it is refused by name rather than read at t = 0.
+fn refuse_series_backed_held_value(compartment: &str, id: &SemanticId) -> Result<()> {
+    if let Some(rest) = id.0.strip_prefix(HIDDEN_MARKOV_LOGIT_PREFIX) {
+        let endpoint = rest
+            .rsplit_once("::")
+            .map_or(rest, |(endpoint, _)| endpoint);
+        return Err(MantraError::Unsupported(format!(
+            "endpoint {endpoint}: a hidden chain's logit reads a covariate that changes within the \
+subject, and a logit is one value per subject (issue #385); declare the covariate time-invariant \
+or move the dependence into an emission"
+        )));
+    }
+    if compartment.starts_with(LIKELIHOOD_INDIVIDUAL_PREFIX) {
+        return Err(MantraError::Unsupported(format!(
+            "a custom likelihood reads individual parameter {}, which reads a covariate \
+that changes within the subject; a likelihood reads an individual parameter as one value per \
+subject, held from the start; declare the covariate time-invariant or read the quantity as an \
+output port",
+            id.0
+        )));
+    }
+    Ok(())
+}
+
 fn require_unique(ids: &mut BTreeSet<SemanticId>, id: &SemanticId, kind: &str) -> Result<()> {
     if id.0.trim().is_empty() {
         return Err(MantraError::Validation(format!(
@@ -25716,6 +26138,40 @@ fn likelihood_state_reads(
     kernel: &CompiledComponent,
     residual: ResidualError,
 ) -> Result<(Vec<usize>, ResidualError)> {
+    // A hidden chain reads its expression logits from their constant states (issue #385).
+    if let ObservationLikelihood::HiddenMarkovLikelihood {
+        initial,
+        transitions,
+        ..
+    } = likelihood
+    {
+        let ids = distributions::hidden_markov::logit_state_reads(initial, transitions);
+        if ids.is_empty() {
+            return Ok((Vec::new(), residual));
+        }
+        let CompiledComponent::GenericOde(ode) = kernel else {
+            return Err(MantraError::Validation(format!(
+                "endpoint {}: a hidden chain's expression logit needs a generic_ode component \
+(issue #385)",
+                endpoint.0
+            )));
+        };
+        let reads = ids
+            .iter()
+            .map(|id| {
+                ode.compartments
+                    .iter()
+                    .position(|c| c == id)
+                    .ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "endpoint {}: the logit state {} did not compile",
+                            endpoint.0, id.0
+                        ))
+                    })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        return Ok((reads, residual));
+    }
     let ObservationLikelihood::Custom {
         observed_nll,
         censored_nll,
@@ -26778,6 +27234,7 @@ one_compartment_linear or mammillary_linear component (issue #60, Stage 2)"
         for value in &self.initial_state {
             if let InitialValueSource::Individual { id } = &value.source {
                 if scoped.contains(id) {
+                    refuse_series_backed_held_value(&value.compartment, id)?;
                     return Err(MantraError::Validation(format!(
                         "initial state reads individual parameter {} (series-backed covariate, \
 issue #60, Stage 2), which is resolved once at t=0, not once per solver segment",
@@ -26872,6 +27329,7 @@ mammillary_linear structural parameter",
         for value in &self.initial_state {
             if let InitialValueSource::Individual { id } = &value.source {
                 if scoped.contains(id) {
+                    refuse_series_backed_held_value(&value.compartment, id)?;
                     return Err(MantraError::Validation(format!(
                         "initial state reads individual parameter {} (series-backed categorical \
 covariate, issue #187), which is resolved once at t=0, not once per solver segment",

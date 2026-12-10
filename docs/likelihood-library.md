@@ -306,8 +306,8 @@ marginal over the endpoint's records, attributed to the endpoint whole (`forward
 - Each state emits a library `distribution` or a `mixed_likelihood`. The **`shifted`** parameter binding,
   `parameter = link^-1(prediction + shift)` with a residual (any domain) or constant shift, lets states sit at their
   own offsets from one structural prediction; it is legal wherever a `prediction` binding is.
-- **Transitions are discrete-step relative logits** (`real` residual parameters or constants; in each distribution
-  exactly one target omits its `logit` and is the reference), as above, **or continuous-time** (issue #82, stage
+- **Transitions are discrete-step relative logits** (in each distribution exactly one target omits its `logit` and
+  is the reference), as above, **or continuous-time** (issue #82, stage
   8f): `transition_rates` in place of `transitions` declares each generator-matrix off-diagonal rate directly (a
   `positive`/`nonnegative`/`greater_than`-domain residual parameter or a non-negative constant; the diagonal,
   `-sum` of a row, is derived, never declared, and a state may have no row at all -- an absorbing state, no outward
@@ -319,6 +319,23 @@ marginal over the endpoint's records, attributed to the endpoint whole (`forward
     {"from": "calm",    "to": [{"state": "cluster", "rate": {"residual": {"id": "RATE_CB"}}}]},
     {"from": "cluster", "to": [{"state": "calm",    "rate": {"residual": {"id": "RATE_BC"}}}]}]
   ```
+- **A logit** (initial or transition) is a `real` residual parameter (`{"residual": {"id": ...}}`, a coordinate of
+  its own), a constant, or, since issue #385, an **expression** (`{"expression": {...}}`) over structural-role
+  parameters (`fixed`), individual parameters, subject-level random effects and covariates:
+  `{"expression": {"op": "add", "args": [{"op": "fixed", "id": "TCB"}, {"op": "multiply", "args": [{"op": "fixed",
+  "id": "BETA"}, {"op": "covariate", "id": "TRT"}]}, {"op": "random_effect", "id": "ETA_T"}]}}`. It is one value per
+  subject. Compilation lowers it to a constant state of the model's one `generic_ode` (a synthetic individual
+  parameter `__hidden_markov::<endpoint>::<n>` holds the expression, a compartment of that name with derivative zero
+  starts at it; a closed-form component is lowered to the `generic_ode` it solves, notice `lowered_for_outputs`), and
+  the chain reads it from the subject's first scored record's state like a state-reading likelihood
+  (`Prediction::state`), so every derivative order, the adjoint, the sampler and decoding take it in their own
+  algebra. Refused by name: a leaf with no subject-level value (`prediction`, `observation`, `state`, `lag`, a
+  clock, `assessed`, a register, a censoring limit, `sigma`, a mixture leaf), a residual-role parameter read
+  through `fixed` (write it `residual`), an occasion- or group-level effect, a covariate that changes within the
+  subject (a series covariate), and a subject whose logit state a dose or reset changes. The old
+  `linear_in_prediction` form was never accepted and is now not in the grammar. Evidence:
+  [`validation/hidden_markov_likelihoods/README.md`](../validation/hidden_markov_likelihoods/README.md),
+  "Logits that are expressions".
 - The chain steps once per scored record: a missing or excluded record contributes neither an emission nor a
   transition. A censored record's emission is scored through its state's own censored branch, where the state's
   family has one (issue #82, stage 8g/8e: the same per-family closed-form CDFs `docs/likelihood-library.md`'s
@@ -726,6 +743,20 @@ state is refused at compile time. Simulation draws each record from the declared
 own state (inverse CDF). `crates/mantra-engine/tests/likelihood_state_reads.rs` holds every path to the
 value scored by hand and to central differences, and `crates/mantra-fit/tests/state_reading_likelihood_recovery.rs`
 recovers the parameters through the default `Rtr` against a state-free control.
+
+**Individual and structural parameters.** A custom likelihood's expressions may also read an individual
+parameter (`{"op": "individual", ...}`) or a structural-role parameter through `fixed`. The engine scores a
+record from its prediction, its state and the likelihood's own residual parameters, so until issue #402 such
+a read compiled and then failed at run time ("unresolved individual parameter").
+Compilation now holds each one as a constant state of the `generic_ode`, the way an expression logit of a
+hidden chain is held (issue #385): a compartment `__likelihood_individual::<id>` with derivative zero starts at
+the parameter (a structural `fixed(X)` read by way of a synthetic individual parameter
+`__likelihood_fixed::X`), and the likelihood reads that state. Everything above then applies: every path
+carries its derivatives, and the information is the Monte Carlo score metric. Refused by name: an individual
+parameter that reads time (it has no single value to hold), one that reads a covariate changing within the
+subject, an occasion-level effect, and a `fisher_weight` that reads either kind of parameter.
+`crates/mantra-engine/tests/custom_likelihood_individual_reads.rs` holds the value to a hand computation and
+the derivatives to central differences.
 
 That metric simulates every record, so it needs a likelihood the simulator can draw from. A
 hand-written time-to-event likelihood that reads a cumulative hazard state cannot be drawn this way: its

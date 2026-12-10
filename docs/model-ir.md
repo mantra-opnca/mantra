@@ -494,7 +494,12 @@ depends on a parameter, prediction or random effect, so every eta derivative of 
 stays per-record. Only a plan whose likelihoods read a lag leaf derives lags; every other model, and
 its reports, are unchanged. Conditioning on a latent state is the `hidden_markov_likelihood` kind (`docs/likelihood-library.md`, #82): there
 the conditioning variable is not data, the likelihood is a subject-level forward-algorithm marginal, and the
-lag leaves play no part. Conditioning on a previous *prediction* is not provided.
+lag leaves play no part. Its initial and transition logits may be expressions over structural-role parameters,
+individual parameters, subject-level random effects and time-invariant covariates (issue #385,
+`HiddenLogit::Expression`): each is lowered to a constant `generic_ode` state `__hidden_markov::<endpoint>::<n>`
+started at a synthetic individual parameter of the same name, which the endpoint's `state_reads` carry on its
+records (`CompiledHiddenMarkov::logit_states`, `CompiledHmmLogit::State`). Conditioning on a previous *prediction*
+is not provided.
 
 **Aggregate records and summary statistics (issue #206).** A record may *summarize* an underlying
 sample rather than be one observation of it, as in meta-analysis of summary data (MBMA). Such a

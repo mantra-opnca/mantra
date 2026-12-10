@@ -165,6 +165,7 @@ fn a_state_order_on_the_wire_does_not_change_the_declared_order_of_the_tables() 
     let name_of = |logit: &CompiledHmmLogit| match logit {
         CompiledHmmLogit::Residual(index) => custom.parameter_ids[*index].0.clone(),
         CompiledHmmLogit::Constant(value) => format!("const {value}"),
+        CompiledHmmLogit::State(index) => hmm.logit_states[*index].0.clone(),
     };
     assert_eq!(hmm.states[0].id.0, "quiet");
     assert_eq!(name_of(&hmm.initial[0]), "const 0");
@@ -268,12 +269,15 @@ fn malformed_structures_are_rejected_with_specific_errors() {
         }),
         "every state exactly once",
     );
+    // A state logit has no prediction-linked form (issue #385 made it `HiddenLogit`, whose
+    // grammar has none); an expression logit reading the prediction is refused by name in
+    // `hidden_markov_expression_logits.rs`.
     rejects(
         &edit(two_state(), |l| {
             l["initial"][1]["logit"] = json!({"linear_in_prediction":
                 {"intercept": "PI_ACTIVE", "slope": "T_QA"}});
         }),
-        "cannot depend on the prediction",
+        "unknown variant `linear_in_prediction`",
     );
     rejects(
         &edit(two_state(), |l| {

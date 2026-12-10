@@ -328,6 +328,14 @@
   "write": true
  },
  {
+  "script": "render_hidden_markov_logits.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/hidden_markov_likelihoods/reports/expression_logits.json"
+  ]
+ },
+ {
   "script": "render_hidden_markov_spike.py",
   "args": [],
   "write": true

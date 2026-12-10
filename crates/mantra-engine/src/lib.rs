@@ -3574,12 +3574,13 @@ subject {} declares a state_start at {} (issue #303)",
             };
             if hidden_markov::is_hidden_markov(&endpoint.residual) {
                 let seed = chain_seed.as_ref().expect("a hidden-Markov seed exists");
-                return Ok(scalar(
-                    seed.prediction_gradient
-                        .get(&(prediction.source_row, prediction.endpoint))
-                        .copied()
-                        .unwrap_or(0.0),
-                ));
+                let key = (prediction.source_row, prediction.endpoint);
+                return Ok(ode::RecordCotangent {
+                    prediction: seed.prediction_gradient.get(&key).copied().unwrap_or(0.0),
+                    // The chain's expression logits are read from its first scored record's state
+                    // (issue #385), so their cotangent enters there.
+                    state: seed.state_gradient.get(&key).cloned().unwrap_or_default(),
+                });
             }
             if state_likelihood::reads_state(prediction) {
                 // A likelihood that reads the state (issue #197): its local derivatives in the
@@ -5596,7 +5597,11 @@ fn observation_nll_gradient_hessian_in_f64(
             .iter()
             .filter(|b| b.endpoint == endpoint_idx && b.level == ResidualEffectLevel::Subject)
             .collect();
-        if state_likelihood::reads_state(&sensitivity.prediction) {
+        // A hidden chain reads its expression logits from the state (issue #385), but its records
+        // are scored by the forward recursion below, never one by one.
+        if state_likelihood::reads_state(&sensitivity.prediction)
+            && !hidden_markov::is_hidden_markov(model.endpoint_residual(endpoint_idx))
+        {
             // The likelihood reads the state too (issue #197): the record's NLL as a dual in eta,
             // through the prediction and the state the pass carried.
             if !bindings.is_empty() {
@@ -7931,12 +7936,13 @@ pub(crate) fn add_hidden_markov_dual(
             .iter()
             .filter(|s| s.prediction.endpoint == index)
             .collect();
-        let records: Vec<(hidden_markov::Obs, HigherOrderDual)> =
-            hidden_markov::scored(members.iter().map(|s| &s.prediction))?
-                .into_iter()
-                .map(|(i, y)| (y, widen_structural(&members[i].dual, p, r, eta_width)))
-                .collect();
-        let parameters: std::collections::BTreeMap<mantra_types::SemanticId, HigherOrderDual> =
+        let predictions: Vec<&Prediction> = members.iter().map(|s| &s.prediction).collect();
+        let rows = hidden_markov::scored(predictions.iter().copied())?;
+        let records: Vec<(hidden_markov::Obs, HigherOrderDual)> = rows
+            .iter()
+            .map(|&(i, y)| (y, widen_structural(&members[i].dual, p, r, eta_width)))
+            .collect();
+        let mut parameters: std::collections::BTreeMap<mantra_types::SemanticId, HigherOrderDual> =
             chain
                 .parameter_ids
                 .iter()
@@ -7948,6 +7954,19 @@ pub(crate) fn add_hidden_markov_dual(
                     )
                 })
                 .collect();
+        // The chain's expression logits (issue #385), widened as the prediction is.
+        hidden_markov::insert_logits(
+            chain,
+            &endpoint.id.0,
+            &hidden_markov::scored_predictions(&predictions, &rows),
+            &mut parameters,
+            |first| {
+                Ok(state_likelihood::carried_higher(first)?
+                    .iter()
+                    .map(|dual| widen_structural(dual, p, r, eta_width))
+                    .collect())
+            },
+        )?;
         let nll = hidden_markov::forward_nll(chain, &records, &parameters, n)?;
         total = total.add_owned(&nll);
     }
@@ -8029,7 +8048,11 @@ pub(crate) fn observation_nll_gradient(
             .iter()
             .filter(|b| b.endpoint == endpoint_idx && b.level == ResidualEffectLevel::Subject)
             .collect();
-        if state_likelihood::reads_state(&sensitivity.prediction) {
+        // A hidden chain reads its expression logits from the state (issue #385), but its records
+        // are scored by the forward recursion below, never one by one.
+        if state_likelihood::reads_state(&sensitivity.prediction)
+            && !hidden_markov::is_hidden_markov(model.endpoint_residual(endpoint_idx))
+        {
             // The likelihood reads the state too (issue #197); the pass carried it over
             // `[fixed_log; eta]`, whose eta tail is this site's coordinate.
             if !bindings.is_empty() {

@@ -31,8 +31,9 @@ from a spike whose findings are in [`../hidden_markov_spike/README.md`](../hidde
   is legal wherever a `prediction` binding is.
 - **Probabilities are relative logits**, as in `mixed_likelihood`: in the initial distribution and in each
   transition row exactly one target omits its `logit` and is the reference, so `p_k = exp(l_k) / sum_j exp(l_j)`
-  and no sum-to-one constraint is needed. A logit is a `real` residual parameter or a constant, never a function
-  of the prediction, and each logit is its own coordinate.
+  and no sum-to-one constraint is needed. A logit is a `real` residual parameter (each its own coordinate), a
+  constant, or an expression over fixed effects, individual parameters, random effects and time-invariant
+  covariates (issue #385, below), never a function of the prediction.
 - **Transitions are discrete-step by default, or continuous-time** (issue #82, stage 8f): `transition_rates` in
   place of `transitions` declares each generator-matrix off-diagonal rate directly (a
   `positive`/`nonnegative`/`greater_than`-domain residual parameter or a non-negative constant; the diagonal,
@@ -128,6 +129,30 @@ pass under that mutation, because they check the derivative of *whatever* value 
 value is also checked against an independent oracle. The sampler test is a check of the sampler against the
 likelihood at the declared parameters (it stays green under this particular mutation, whose score mean happens to
 vanish there), not a value check.
+
+## Logits that are expressions (issue #385)
+
+An initial or transition logit may be `{"expression": ...}`: a subject-level expression over structural-role
+parameters, individual parameters (and so random effects) and time-invariant covariates, here
+`logit P(calm -> cluster) = TCB + BETA * TRT + ETA_T`. Compilation lowers it to a constant state of the model's
+`generic_ode` started at a synthetic individual parameter that holds the expression, and the chain reads it from the
+subject's first scored record's state, so the logit enters every carrier the way a state-reading likelihood's state
+does. `crates/mantra-engine/tests/hidden_markov_expression_logits.rs` holds the value to the all-paths oracle at the
+hand-computed logit; the joint gradient and Hessian to finite differences of the objective; orders three and four to
+finite differences of the next lower order; the eta-only, first-order, directional, cross and adjoint paths to the
+joint derivatives; the sampler's first transition to the logit's probability (4,000 replicates per arm); decoding to
+the forward marginal; and each refusal (a prediction, observation, clock or state leaf, a residual-role parameter
+through `fixed`, an occasion effect, a series covariate) to its message. The same file holds the
+`hmm-fev1-arm-split` example's two chains, one per arm, equal subject by subject and in the population objective to
+one chain whose logit reads the treatment covariate.
+
+The recovery fits below are on five-node adaptive Gauss-Hermite quadrature. On `LaplaceContinuous`, the first
+research-gated question below (issue #203) is sharper for a random effect on a transition logit than for one on the
+baseline: the reported Laplace arm reaches the truth's neighbourhood but stops short of the convergence test.
+`just on-demand hidden-markov-logit-evidence` writes the report (about 30 minutes in a release build).
+
+<!-- expression_logits:start -->
+<!-- expression_logits:end -->
 
 ## Research-gated open questions
 
