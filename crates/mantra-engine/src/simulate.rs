@@ -324,6 +324,22 @@ pub fn sample_aggregate_summary(
     sample_observation_noise_at(value_residual, prediction, record, rng)
 }
 
+/// Names the record a draw failed at (issue #390): the subject, source row, time and prediction,
+/// in the words issue #312's refusals use, before the sampler's own reason. The error keeps its
+/// kind.
+fn at_record(error: MantraError, pred: &crate::Prediction) -> MantraError {
+    let at = format!(
+        "subject {} row {} (time {}, prediction {})",
+        pred.subject.0, pred.source_row, pred.time, pred.prediction
+    );
+    match error {
+        MantraError::Validation(reason) => MantraError::Validation(format!("{at}: {reason}")),
+        MantraError::Unsupported(reason) => MantraError::Unsupported(format!("{at}: {reason}")),
+        MantraError::Numerical(reason) => MantraError::Numerical(format!("{at}: {reason}")),
+        other => other,
+    }
+}
+
 /// [`sample_observation_noise`] for a record that may carry an observed lag (issue #82, stage 6):
 /// an `observed_lag_likelihood` draws from the branch the lag selects.
 pub fn sample_observation_noise_with_lag(
@@ -890,7 +906,8 @@ fn add_residual_noise(
                             pred.prediction,
                             &pred.likelihood_record(),
                             rng,
-                        )?,
+                        )
+                        .map_err(|error| at_record(error, &pred))?,
                     };
                     if is_censored(pred.censoring(), noisy) {
                         (Some(noisy), PredictionRecordState::Censored)
@@ -920,7 +937,8 @@ fn add_residual_noise(
                             pred.prediction,
                             &pred.likelihood_record(),
                             rng,
-                        )?;
+                        )
+                        .map_err(|error| at_record(error, &pred))?;
                         (Some(value), PredictionRecordState::Aggregate)
                     }
                     (None, Some(_)) => (Some(pred.prediction), PredictionRecordState::Aggregate),
@@ -954,7 +972,8 @@ fn add_residual_noise(
                             pred.prediction,
                             &pred.likelihood_record(),
                             &mut rng,
-                        )?,
+                        )
+                        .map_err(|error| at_record(error, &pred))?,
                     };
                     (Some(noisy), PredictionRecordState::Observed)
                 } else {

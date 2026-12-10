@@ -292,3 +292,56 @@ fn a_failed_draw_is_counted_or_named_with_its_replicate_and_subject() {
         "{error}"
     );
 }
+
+/// A draw refused at one record names that record (issue #390): a Box-Cox transform-both-sides
+/// density with `lambda > 0` loses mass below zero at a prediction near zero, and the refusal says
+/// which subject, row, time and prediction it met, not only the mass.
+#[test]
+fn a_refused_draw_names_its_subject_row_time_and_prediction() {
+    let mut document: Value = serde_json::from_slice(ORAL).unwrap();
+    let science = &mut document["scientific_model"];
+    science["endpoints"][0]["likelihood"] = json!({
+        "kind": "transform_both_sides",
+        "error": {"kind": "additive_normal", "sigma_add": "SIGMA_TBS"},
+        "transform": {"kind": "box_cox", "lambda": "LAMBDA"}
+    });
+    let parameters = science["parameters"].as_array_mut().unwrap();
+    parameters.retain(|p| p["role"] != "residual");
+    parameters.push(
+        json!({"id": "LAMBDA", "value": 0.3, "unit": {"symbol": "1"},
+        "domain": "real", "role": "residual"}),
+    );
+    parameters.push(
+        json!({"id": "SIGMA_TBS", "value": 0.2, "unit": {"symbol": "1"},
+        "domain": "nonnegative", "role": "residual"}),
+    );
+    let plan = compile(&document);
+    let events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "records": [
+            {"subject": "late", "time": 0.0, "order": 0, "source_row": 0,
+             "kind": "dose", "administration": "extravascular", "amount": 100.0},
+            {"subject": "late", "time": 2.0, "order": null, "source_row": 1,
+             "kind": "observation", "value": 3.0},
+            {"subject": "late", "time": 72.0, "order": null, "source_row": 2,
+             "kind": "observation", "value": 0.01}
+        ]
+    });
+    let loaded = load_event_document(&serde_json::to_vec(&events).unwrap()).unwrap();
+    let population = compile_event_document(&loaded.document).unwrap();
+    let config = SimulationConfig {
+        replicates: 1,
+        with_random_effects: false,
+        ..Default::default()
+    };
+    let error =
+        simulate_population_stochastic(&plan, &population, &config, &RuntimePolicy::default(), "h")
+            .unwrap_err()
+            .to_string();
+    assert!(
+        error.contains("subject late row 2 (time 72, prediction ")
+            && error.contains("does not integrate to one"),
+        "{error}"
+    );
+}
