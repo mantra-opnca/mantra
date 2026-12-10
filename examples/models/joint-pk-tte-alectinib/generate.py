@@ -2,9 +2,8 @@
 
     .venv/bin/python3 examples/models/joint-pk-tte-alectinib/generate.py --output PATH
 
-`mantra simulate` cannot draw an event time from a hazard driven by the trajectory: it draws a value at
-a record's fixed time (issue #387). So this script draws the data itself, from the same model written
-here in closed form, with NumPy and SciPy only (it imports nothing from MANTRA):
+The data come from the same model written here in closed form, with NumPy and SciPy only (it imports
+nothing from MANTRA), so the example's data do not rest on the simulator it exercises:
 
 - concentration of a one-compartment model under a zero-order input R (mg/d) from time 0:
   C_i(t) = R / CL_i * (1 - exp(-CL_i / V * t)), CL_i = CL * exp(eta_i), eta_i ~ N(0, OMEGA2);
@@ -67,6 +66,9 @@ def main():
         noise = rng.normal(size=len(SAMPLE_DAYS))
         add({"subject": subject, "time": 0.0, "order": 0, "kind": "dose", "administration": "iv",
              "amount": RATE * FOLLOW_UP, "duration": FOLLOW_UP})
+        # The end of follow-up, which the model's simulator censors a drawn event time at.
+        add({"subject": subject, "time": 0.0, "order": None, "kind": "covariate_value", "covariate": "FU",
+             "value": FOLLOW_UP})
         for day, e in zip(SAMPLE_DAYS, noise):
             if day < time:
                 value = float(f"{concentration(day, cl) * (1.0 + PROP * e):.6g}")
@@ -80,7 +82,9 @@ def main():
                  "direction": "right", "uloq": FOLLOW_UP, "endpoint": "PFS"})
 
     head = {"schema_version": "mantra.events/v1alpha5",
-            "units": {"time": "d", "amount": "mg", "concentration": "mg/L"}}
+            "units": {"time": "d", "amount": "mg", "concentration": "mg/L"},
+            "covariates": [{"id": "FU", "value": {"type": "numeric", "unit": "d"},
+                            "missingness": {"policy": "forbidden"}}]}
     lines = ["{"]
     for key, value in head.items():
         lines.append(f"  {json.dumps(key)}: {json.dumps(value, separators=(', ', ': '))},")

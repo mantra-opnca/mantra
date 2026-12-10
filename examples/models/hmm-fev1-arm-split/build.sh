@@ -18,19 +18,17 @@ chain() {  # $1 = arm suffix, $2 = T_RE value
   q add-parameter --unit 1 --domain real --role residual -- "$m" PI_E_$1 -2.197225
   q add-parameter --unit 1 --domain real --role residual -- "$m" T_RE_$1 "$2"
   q add-parameter --unit 1 --domain real --role residual -- "$m" T_ER_$1 -0.847298
-  q add-endpoint "$m" FEV1_$1 --component DISEASE --prediction output=FEV1R --unit L --likelihood-json "{
-    \"kind\": \"hidden_markov_likelihood\",
-    \"states\": [
-      {\"id\": \"remission\", \"emission\": {\"kind\": \"distribution\", \"family\": \"normal\", \"parameters\": {
-        \"mu\": {\"shifted\": {\"link\": \"identity\", \"shift\": {\"constant\": {\"value\": 0.0}}}},
-        \"sigma\": {\"residual\": {\"id\": \"SIGMA_$1\"}}}}},
-      {\"id\": \"exacerbation\", \"emission\": {\"kind\": \"distribution\", \"family\": \"normal\", \"parameters\": {
-        \"mu\": {\"shifted\": {\"link\": \"identity\", \"shift\": {\"residual\": {\"id\": \"SHIFT_E_$1\"}}}},
-        \"sigma\": {\"residual\": {\"id\": \"SIGMA_$1\"}}}}}],
-    \"initial\": [{\"state\": \"remission\"}, {\"state\": \"exacerbation\", \"logit\": {\"residual\": {\"id\": \"PI_E_$1\"}}}],
-    \"transitions\": [
-      {\"from\": \"remission\", \"to\": [{\"state\": \"remission\"}, {\"state\": \"exacerbation\", \"logit\": {\"residual\": {\"id\": \"T_RE_$1\"}}}]},
-      {\"from\": \"exacerbation\", \"to\": [{\"state\": \"remission\", \"logit\": {\"residual\": {\"id\": \"T_ER_$1\"}}}, {\"state\": \"exacerbation\"}]}]}"
+  q add-endpoint "$m" FEV1_$1 --component DISEASE --prediction output=FEV1R --unit L --likelihood "
+    hidden_markov_likelihood(
+      states = [
+        {id = remission, emission = distribution(family = normal,
+          parameters = {mu = shifted(shift = 0.0), sigma = SIGMA_$1})},
+        {id = exacerbation, emission = distribution(family = normal,
+          parameters = {mu = shifted(shift = SHIFT_E_$1), sigma = SIGMA_$1})}],
+      initial = [{state = remission}, {state = exacerbation, logit = PI_E_$1}],
+      transitions = [
+        {from = remission, to = [{state = remission}, {state = exacerbation, logit = T_RE_$1}]},
+        {from = exacerbation, to = [{state = remission, logit = T_ER_$1}, {state = exacerbation}]}])"
 }
 # Brekkan et al.'s doubled-rate scenario: on placebo P(remission -> exacerbation) = 0.10 and
 # P(exacerbation -> remission) = 0.30 per week; on drug the first logit is lower by 1 (their SLP = 1):

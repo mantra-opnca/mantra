@@ -38,14 +38,15 @@ q add-output "$m" WFD --expression "A_WFD * (D0_i + S_i * T)"
 # response, so P(y = 1) = c + (1 - c) expit(a (D - b)). The 2PL component is the reference
 # (logit 0) and the point mass's relative logit is LC, so c = expit(LC).
 for id in REC CMD NAM; do
-  q add-endpoint "$m" $id --component DISEASE --prediction output=$id --unit 1 --likelihood-json "{
-    \"kind\": \"mixed_likelihood\", \"components\": [
-      {\"kind\": \"distribution\", \"family\": \"bernoulli\", \"parameters\": {\"theta\": {\"prediction\": {\"link\": \"logit\"}}}},
-      {\"kind\": \"point_mass\", \"value\": 1.0, \"weight\": {\"residual\": {\"id\": \"LC_$id\"}}}]}"
+  q add-endpoint "$m" $id --component DISEASE --prediction output=$id --unit 1 \
+    --likelihood "mixed_likelihood(components = [
+      distribution(family = bernoulli, parameters = {theta = prediction(link = logit)}),
+      point_mass(value = 1.0, weight = LC_$id)])"
 done
 # Ordered items, categories 1..4 (1 = no impairment): P(y <= k) = expit(c_k - a_j D).
 for id in LNG WFD; do
-  q add-endpoint "$m" $id --component DISEASE --prediction output=$id --unit 1 --likelihood-json \
-    "{\"kind\":\"distribution\",\"family\":\"ordered_logistic\",\"parameters\":{\"eta\":{\"prediction\":{\"link\":\"identity\"}},\"c1\":{\"residual\":{\"id\":\"C1_$id\"}},\"d2\":{\"residual\":{\"id\":\"D2_$id\"}},\"d3\":{\"residual\":{\"id\":\"D3_$id\"}}}}"
+  q add-endpoint "$m" $id --component DISEASE --prediction output=$id --unit 1 \
+    --likelihood "distribution(family = ordered_logistic,
+      parameters = {c1 = C1_$id, d2 = D2_$id, d3 = D3_$id, eta = prediction()})"
 done
 "$MANTRA" model check "$m" > /dev/null

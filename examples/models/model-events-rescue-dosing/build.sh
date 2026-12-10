@@ -15,8 +15,7 @@ q add-endpoint "$m" DV --component PK --prediction output=CONC --unit mg/L \
   --likelihood combined_normal --new-residual sigma_add=SIGMA_ADD=0.3:mg/L --new-residual sigma_prop=SIGMA_PROP=0.1:1
 # The rule: the first time the concentration falls through 10 mg/L, a 500 mg IV rescue dose is given
 # 1 h later (`lifecycle: once`). It is part of the model; the supplied events never change.
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/model_events","value":[{"id":"rescue","lifecycle":"once",
-  "trigger":{"kind":"threshold","direction":"falling","threshold":{"source":"literal","value":10.0},
-    "expression":{"op":"divide","numerator":{"op":"state","id":"A"},"denominator":{"op":"individual","id":"V_i"}}},
-  "events":[{"delay":{"source":"literal","value":1.0},"unit":{"symbol":"h"},
-    "action":{"kind":"dose","administration":"iv","amount":{"source":"literal","value":500.0}}}]}]}]' --require compiles
+q add-model-event "$m" --rule '{id = rescue, lifecycle = once,
+  trigger = threshold(direction = falling, expression = A / V_i, threshold = 10.0),
+  events = [{action = dose(administration = iv, amount = 500.0), delay = 1.0, unit = {symbol = h}}]}' \
+  --require compiles

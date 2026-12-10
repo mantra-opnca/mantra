@@ -1,0 +1,14 @@
+{
+ "chains[0].summary": {
+  "expected_occupancy": [
+   626.1648688826335,
+   573.8351311173666
+  ],
+  "ks_statistic": 0.010237932188876364,
+  "mean_decoding_certainty": 0.979312277851915,
+  "pseudo_residual_mean": 0.00047471178491188603,
+  "pseudo_residual_sd": 0.9878717719702423,
+  "pseudo_residuals": 2400,
+  "scored_records": 2400
+ }
+}

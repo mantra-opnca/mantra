@@ -1,0 +1,8 @@
+{
+ "status": {
+  "unavailable": {
+   "detail": "SharedHiddenChain: hidden chain copd is shared by endpoints FEV1, PRO: its forward marginal over their visits does not factorize by endpoint (issue #386)",
+   "reason": "subject_unavailable"
+  }
+ }
+}

@@ -23,5 +23,6 @@ q add-parameter "$m" C1 1.0 --unit 1 --domain real --role residual
 q add-parameter "$m" D2 1.5 --unit 1 --role residual
 q add-parameter "$m" D3 1.5 --unit 1 --role residual
 q add-endpoint "$m" RELIEF --component PK --prediction output=LOCATION --unit 1 \
-  --likelihood-json '{"kind":"distribution","family":"ordered_logistic","parameters":{"eta":{"prediction":{"link":"identity"}},"c1":{"residual":{"id":"C1"}},"d2":{"residual":{"id":"D2"}},"d3":{"residual":{"id":"D3"}}}}' \
+  --likelihood 'distribution(family = ordered_logistic, parameters = {c1 = C1, d2 = D2, d3 = D3,
+  eta = prediction()})' \
   --require compiles

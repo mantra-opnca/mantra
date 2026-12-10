@@ -2,16 +2,86 @@ schema = "mantra.example/v1"
 slug = "hmm-fev1-pro-bivariate"
 title = "Bivariate hidden Markov model of FEV1 and a patient-reported outcome"
 section = "discrete-latent"
-summary = "FEV1 and a patient-reported outcome emitted by one shared remission/exacerbation chain, treatment on the transitions (Brekkan et al. 2019)"
-tags = ["hidden-markov", "copd", "respiratory", "latent-state", "bivariate", "multi-endpoint"]
-maturity = "blocked"
+summary = "FEV1 and a patient-reported outcome emitted by one shared remission/exacerbation chain, correlated within each state, treatment and between-subject variability on the transition (Brekkan et al. 2019)"
+tags = ["hidden-markov", "copd", "respiratory", "latent-state", "bivariate", "multi-endpoint", "generic-ode"]
+maturity = "runnable"
 provenance = "adapted"
-capabilities = ["hidden_markov_likelihood", "multiple_endpoints"]
-blocking_issues = [386]
-blocked_reason = "Two endpoints run two independent hidden chains (crates/mantra-engine/src/hidden_markov.rs, value_for_plan filters each endpoint's records), and an emission is univariate, so FEV1 and the PRO cannot be emitted by one shared state path (issue #386). The source's treatment acts on a transition logit, which cannot read a covariate (issue #385)."
+capabilities = ["hidden_markov_chain_shared", "hidden_markov_correlation", "hidden_markov_expression_logit", "shifted_binding", "generic_ode", "output_ports", "covariates", "multiple_endpoints", "monte_carlo_score_metric", "adaptive_gauss_hermite"]
 validation_evidence = ["validation/hidden_markov_likelihoods/README.md"]
+model = "model.json"
+events = "events.json"
+
+[authoring]
+script = "build.sh"
 
 [[references]]
 citation = "Brekkan A, Jönsson S, Karlsson MO, Plan EL. Handling underlying discrete variables with bivariate mixed hidden Markov models in NONMEM. J Pharmacokinet Pharmacodyn. 2019;46(6):591-604."
 doi = "10.1007/s10928-019-09658-z"
 role = "model structure, parameter values and design"
+
+[data]
+kind = "synthetic"
+license = "Same terms as the repository (see LICENSE)"
+generator = "simulate"
+seed = 2365386
+description = "40 subjects (20 placebo, 20 on drug), FEV1 and the PRO at every weekly visit, weeks 1-30, simulated from the model's own values (one hidden path per subject, both outcomes drawn jointly at each visit)."
+
+[[workflows]]
+name = "model-check"
+tier = "quick"
+description = "Compile the package and report its semantic hash."
+args = ["model", "check", "{model}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "simulate"
+tier = "quick"
+description = "One replicate: random effects, each subject's one hidden path, and at each visit FEV1 and the PRO drawn jointly from the state's bivariate normal (the emitting state is in each record's hidden_state)."
+args = ["simulate", "{model}", "{events}", "--seed", "13", "--threads", "1", "--output", "{out}"]
+rtol = 1e-9
+atol = 1e-12
+
+[[workflows]]
+name = "evaluate"
+tier = "quick"
+description = "The LaplaceContinuous objective at the package's values (the shared chain's forward algorithm over visits inside each subject's Laplace term)."
+args = ["evaluate-population", "{model}", "{events}", "--output", "{out}"]
+rtol = 1e-8
+atol = 1e-10
+
+[[workflows]]
+name = "decode"
+tier = "quick"
+description = "State decoding at the package's values: the chain reported once, each record with its visit's state probabilities and its own forward pseudo-residual."
+args = ["decode", "{model}", "{events}", "--output", "{out}"]
+summary = ["chains[0].states", "chains[0].members", "chains[0].summary"]
+rtol = 1e-7
+atol = 1e-9
+
+[[workflows]]
+name = "decomposition-unavailable"
+tier = "quick"
+description = "The objective decomposition is unavailable by name: the shared chain's forward marginal does not factorize by endpoint."
+args = ["objective-decomposition", "{evaluate.out}", "--format", "json", "--output", "{out}"]
+summary = ["status"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "fit"
+tier = "full"
+description = "Fit AdaptiveGaussHermiteContinuous (3 nodes per dimension over the three random effects, grid anchored on the prior-floored conditional Hessian) from perturbed starting values with rtr, on the Monte Carlo score metric: no treatment effect, no correlation. Under the default anchor this fit stalls next to subject s17's fold (docs/agq.md, \"The grid anchor\")."
+args = ["fit", "{model}", "{events}", "--agq-nodes", "3", "--agq-anchor", "prior-floored", "--threads", "1", "--output", "{out}"]
+start = { SLP = 0.0, RHO_R = 0.0, RHO_E = 0.0, FEV1R = 1.9, PROR = 2.3 }
+rtol = 1e-4
+atol = 1e-7
+
+[[workflows]]
+name = "decode-fit"
+tier = "full"
+description = "State decoding at the fitted values."
+args = ["decode", "{model}", "{events}", "--fit-result", "{fit.out}", "--output", "{out}"]
+summary = ["chains[0].summary"]
+rtol = 1e-6
+atol = 1e-8

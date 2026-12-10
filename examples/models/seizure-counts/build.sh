@@ -25,5 +25,5 @@ q add-component "$m" generic_ode PK --state depot --state central --state EXPECT
 q add-parameter "$m" PHI 4.0 --unit 1 --role residual
 q add-output "$m" MEAN_COUNT --expression "EXPECTED" --unit 1
 q add-endpoint "$m" SEIZURES --component PK --prediction output=MEAN_COUNT --unit 1 \
-  --likelihood-json '{"kind":"distribution","family":"neg_binomial_2","parameters":{"mu":{"prediction":{"link":"identity"}},"phi":{"residual":{"id":"PHI"}}}}' \
+  --likelihood 'distribution(family = neg_binomial_2, parameters = {mu = prediction(), phi = PHI})' \
   --require compiles

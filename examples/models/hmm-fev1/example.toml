@@ -2,11 +2,11 @@ schema = "mantra.example/v1"
 slug = "hmm-fev1"
 title = "Two-state hidden Markov model of FEV1 (remission and exacerbation)"
 section = "discrete-latent"
-summary = "A hidden remission/exacerbation chain behind weekly FEV1, normal emissions with state-specific means, treatment on the FEV1 mean (a reduced univariate adaptation)"
+summary = "A hidden remission/exacerbation chain behind weekly FEV1, normal emissions with state-specific means, treatment and between-subject variability on the remission-to-exacerbation logit as published (a univariate adaptation)"
 tags = ["hidden-markov", "copd", "respiratory", "latent-state", "generic-ode"]
 maturity = "runnable"
 provenance = "adapted"
-capabilities = ["hidden_markov_likelihood", "shifted_binding", "generic_ode", "output_ports", "covariates", "monte_carlo_score_metric", "laplace_continuous"]
+capabilities = ["hidden_markov_likelihood", "hidden_markov_expression_logit", "shifted_binding", "generic_ode", "output_ports", "covariates", "monte_carlo_score_metric", "laplace_continuous", "adaptive_gauss_hermite"]
 validation_evidence = ["validation/hidden_markov_likelihoods/README.md"]
 model = "model.json"
 events = "events.json"
@@ -80,9 +80,9 @@ expect_stderr = "compute_population_diagnostics does not support a hidden_markov
 [[workflows]]
 name = "fit"
 tier = "full"
-description = "Fit AdaptiveGaussHermiteContinuous (11 nodes) from perturbed starting values with rtr, whose metric is the Monte Carlo score outer product."
+description = "Fit AdaptiveGaussHermiteContinuous (11 nodes per dimension over the two random effects) from perturbed starting values (no treatment effect) with rtr, whose metric is the Monte Carlo score outer product."
 args = ["fit", "{model}", "{events}", "--agq-nodes", "11", "--threads", "1", "--output", "{out}"]
-start = { FEV1R = 1.8, E_TRT = 0.0, SIGMA = 0.2 }
+start = { FEV1R = 1.8, SLP = 0.0, SIGMA = 0.2 }
 rtol = 1e-4
 atol = 1e-7
 

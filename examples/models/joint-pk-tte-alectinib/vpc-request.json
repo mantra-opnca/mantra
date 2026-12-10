@@ -1,0 +1,21 @@
+{
+  "schema_version": "mantra.survival-vpc-request/v1alpha1",
+  "endpoint": "PFS",
+  "times": [
+    0.0,
+    60.0,
+    120.0,
+    180.0,
+    240.0,
+    300.0,
+    360.0,
+    420.0,
+    480.0,
+    548.0
+  ],
+  "administrative_censoring": 548.0,
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "design_assumptions": "every subject followed for 548 days (18 months); no other dropout",
+  "failure_policy": "keep_in_denominator"
+}

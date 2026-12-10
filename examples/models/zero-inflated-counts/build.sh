@@ -25,7 +25,6 @@ q add-output "$m" MEAN_COUNT --expression "EXPECTED" --unit 1
 # structural zero (no seizure possible); otherwise the count is Poisson with mean EXPECTED.
 q add-parameter --unit 1 --domain real --role residual -- "$m" LOGIT_ZERO -0.5
 q add-endpoint "$m" SEIZURES --component PK --prediction output=MEAN_COUNT --unit 1 \
-  --likelihood-json '{"kind":"mixed_likelihood","components":[
-    {"kind":"distribution","family":"poisson","parameters":{"lambda":{"prediction":{}}}},
-    {"kind":"point_mass","value":0.0,"weight":{"residual":{"id":"LOGIT_ZERO"}}}]}' \
+  --likelihood 'mixed_likelihood(components = [distribution(family = poisson,
+  parameters = {lambda = prediction()}), point_mass(value = 0.0, weight = LOGIT_ZERO)])' \
   --require compiles

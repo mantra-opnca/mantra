@@ -1,0 +1,28 @@
+{
+ "analysis": "survival_vpc",
+ "layers": [
+  {
+   "geom": "ribbon",
+   "name": "simulated survival",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "simulated survival",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "step",
+   "name": "observed Kaplan-Meier",
+   "role": "observed_statistic"
+  }
+ ],
+ "notes": [
+  "all: 30 subjects, 21 events, 9 censored",
+  "design assumptions: every subject followed for 548 days (18 months); no other dropout",
+  "event times beyond 548 censored at 548, observed and simulated alike",
+  "fixed-estimate check: every replicate simulates the fitted estimates"
+ ],
+ "schema_version": "mantra.plot-spec/v1alpha2",
+ "title": "Kaplan-Meier VPC \u00b7 PFS"
+}

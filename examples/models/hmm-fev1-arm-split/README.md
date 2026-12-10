@@ -1,20 +1,21 @@
 # Hidden Markov FEV1 model with the treatment on the transitions, by arm-specific endpoints
 
 Brekkan et al. (2019) let the treatment change how often a COPD patient moves from remission into an
-exacerbation: a shift of the remission-to-exacerbation transition logit. MANTRA's hidden Markov
-likelihood cannot read a covariate in a transition logit (issue #385). For a **categorical**
-treatment the same model can still be written exactly: each arm's records go to an endpoint of their
-own, each endpoint carries its own copy of the chain, and every chain parameter the treatment does not
-change is tied across the two endpoints by a `same` relation. This example does that for two arms.
+exacerbation: a shift of the remission-to-exacerbation transition logit. Since issue #385 a transition
+logit may read the treatment covariate directly ([`hmm-fev1`](../hmm-fev1/README.md) does). For a
+**categorical** treatment the same model can also be written without it: each arm's records go to an
+endpoint of their own, each endpoint carries its own copy of the chain, and every chain parameter the
+treatment does not change is tied across the two endpoints by a `same` relation. This example does that
+for two arms, and shows the two forms are one model.
 
 **Provenance:** a reduced adaptation of the univariate FEV1 part of Brekkan et al. (2019), with their
 "doubled transition rates" simulation scenario (`P(R -> E) = 0.10`, `P(E -> R) = 0.30` per week) and
 their treatment effect `SLP = 1` on the R-to-E logit, written here so that the drug *lowers* it:
 `logit P(R -> E | drug) = logit P(R -> E | placebo) - 1`, i.e. `P = 0.039` on drug. The source's
 printed equation loses its parentheses in the versions we could read, so we state our sign
-convention rather than claim theirs. Changed as in [`hmm-fev1`](../hmm-fev1/README.md): no
-between-subject variability on the transition or on the exacerbation drop, no PRO endpoint, a small
-design, and `AdaptiveGaussHermiteContinuous` instead of SAEM.
+convention rather than claim theirs. Changed: no between-subject variability on the transition (an
+arm's chain cannot carry one) or on the exacerbation drop, no PRO endpoint, a small design, and
+`AdaptiveGaussHermiteContinuous` instead of SAEM.
 **Status:** runnable. This example is a regression check, not validation; see
 [`validation/hidden_markov_likelihoods/`](../../../validation/hidden_markov_likelihoods/README.md) for
 the chain and [`validation/parameter_relations/`](../../../validation/parameter_relations/README.md)
@@ -53,9 +54,10 @@ arm, so each subject's likelihood is the one chain of its arm, and the model is 
 model with `T_RE = T_RE_PBO + (T_RE_TRT - T_RE_PBO) * TRT`. This holds only for a time-invariant
 categorical covariate with few levels. It cannot express a continuous covariate (a dose or a
 concentration), a covariate that changes within a subject (a crossover would split one subject's
-chain into two independent chains), or variability between subjects on a transition. Issue #385
-tracks the general capability: transition and initial logits as expressions over parameters,
-individual parameters and covariates.
+chain into two independent chains), or variability between subjects on a transition. Those need the
+logit as an expression (issue #385), as in [`hmm-fev1`](../hmm-fev1/README.md):
+`logit = T_RE - SLP * covariate(TRT)`. `crates/mantra-engine/tests/hidden_markov_expression_logits.rs`
+holds the two forms equal, subject by subject and in the population objective, at matched values.
 
 ## Data
 
@@ -123,10 +125,11 @@ uncorrelated it would be about 0.5, so this design cannot claim the effect.
 ## Limitations
 
 - No predictive-check figure: `mantra vpc` refuses a hidden Markov endpoint by name; such an endpoint needs a check of the decoded states, which is not built.
-- Categorical, time-invariant treatment only (above); issue #385 for the general case.
+- Categorical, time-invariant treatment only (above); an expression logit for the general case.
 - The objective is the 11-node adaptive quadrature, not the exact marginal: a subject with two
   conditional modes is integrated by a grid centred on the one its mode search found.
-- No PRO (issue #386), no variability on transitions, small design.
+- No PRO (see [`hmm-fev1-pro-bivariate`](../hmm-fev1-pro-bivariate/README.md)), no variability on
+  transitions, small design.
 
 ## References
 

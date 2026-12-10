@@ -21,5 +21,5 @@ q add-parameter "$m" SLOPE 0.8 --unit L/mg --domain real
 # The linear predictor is an output port over the closed form's central amount (its state `central`).
 q add-output "$m" LOGIT_P --expression "B0_i + SLOPE * (central / V_i)" --unit 1
 q add-endpoint "$m" AE --component PK --prediction output=LOGIT_P --unit 1 \
-  --likelihood-json '{"kind":"distribution","family":"bernoulli","parameters":{"theta":{"prediction":{"link":"logit"}}}}' \
+  --likelihood 'distribution(family = bernoulli, parameters = {theta = prediction(link = logit)})' \
   --require compiles

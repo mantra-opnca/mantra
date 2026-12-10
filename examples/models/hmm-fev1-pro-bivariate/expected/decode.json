@@ -1,0 +1,22 @@
+{
+ "chains[0].members": [
+  "FEV1",
+  "PRO"
+ ],
+ "chains[0].states": [
+  "remission",
+  "exacerbation"
+ ],
+ "chains[0].summary": {
+  "expected_occupancy": [
+   662.4617711359127,
+   537.5382288640873
+  ],
+  "ks_statistic": 0.012109140160178444,
+  "mean_decoding_certainty": 0.9768609564431716,
+  "pseudo_residual_mean": 0.00044642137115702445,
+  "pseudo_residual_sd": 1.0033603215542055,
+  "pseudo_residuals": 2400,
+  "scored_records": 2400
+ }
+}

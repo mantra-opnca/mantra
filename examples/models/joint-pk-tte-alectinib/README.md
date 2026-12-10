@@ -4,9 +4,9 @@ Does a patient's drug exposure change their risk of disease progression? A joint
 from one likelihood: the concentration measurements inform each patient's individual pharmacokinetics,
 and the same individual concentration trajectory drives the hazard of progression, so uncertainty in a
 patient's exposure is integrated over rather than plugged in. This example is a population PK model
-with a progression hazard that follows the current concentration, written as one `generic_ode` whose
-second state is the cumulative hazard, with event and right-censored records scored by a `custom`
-likelihood that reads that state.
+with a progression hazard that follows the current concentration: a `time_to_event` endpoint
+(issue #387) whose prediction is the hazard, integrated by the compiler into a cumulative-hazard state,
+with event times drawn by the simulator.
 
 **Provenance:** inspired by Lin et al. (2024), a proof-of-concept joint model of alectinib trough
 concentrations and progression-free survival (PFS) in ALK-positive non-small-cell lung cancer. From the
@@ -23,9 +23,8 @@ clearance and volume are illustrative values chosen to give a steady state near 
 study data are used. (The task brief named "Groenland SL et al." for this DOI; the DOI resolves to Lin
 et al., cited below.)
 **Status:** runnable. This example is a regression check, not validation; parametric survival
-likelihoods are checked in [`validation/tte/`](../../../validation/tte/README.md), and the state-reading
-custom likelihood by `crates/mantra-engine/tests/likelihood_state_reads.rs` and
-`crates/mantra-fit/tests/state_reading_likelihood_recovery.rs`.
+likelihoods, and the trajectory-driven `time_to_event` endpoint with its event-time simulator, are
+checked in [`validation/tte/`](../../../validation/tte/README.md).
 
 ## Model
 
@@ -33,11 +32,12 @@ Time in days, amounts in mg, concentrations in mg/L. Drug input is a zero-order 
 (600 mg twice daily, averaged; see Limitations) into the central amount `A`:
 
     dA/dt  = R(t) - CL_i / V * A                    C(t) = A / V
-    dCH/dt = h(t) = H0 * exp(BETA * (C(t) - 0.6))   CH(0) = 0
+    h(t)   = H0 * exp(BETA * (C(t) - 0.6))          (output port HAZ, the PFS endpoint's prediction)
     CL_i = CL * exp(ETA_CL),   ETA_CL ~ N(0, 0.12)
 
-`CH` is the cumulative hazard `H(t) = integral_0^t h(s) ds`, integrated with the PK by the same solver.
-The output port `HAZ` is the current hazard `h(t)`. `0.6 mg/L` is a fixed reference concentration, so
+The model declares the hazard once, as the `PFS` endpoint's prediction; the compiler adds the
+cumulative hazard `H(t) = integral_0^t h(s) ds` as a state of the same `generic_ode`, integrated with
+the PK by the same solver. `0.6 mg/L` is a fixed reference concentration, so
 `H0` is the hazard at the reference and `exp(BETA * 0.1)` the hazard ratio per 0.1 mg/L.
 
 | Parameter | Value | Unit | Domain | Role |
@@ -56,24 +56,27 @@ subjects on the 1200 mg/d input for 548 days (18 months). For each subject the s
 computes `C(t)` in closed form, integrates `H(t)` by adaptive quadrature and solves `H(T) = -ln U` by
 Brent's method; a subject whose `H(548) < -ln U` is censored at 548 days. Concentrations are sampled
 at days 1, 7, 28, 84, 168 and 336 while the subject is progression-free, with 15% proportional error.
-The result: 21 progressions and 9 administratively censored subjects, 151 concentration records
-(211 records with the doses).
+The result: 21 progressions and 9 administratively censored subjects, 151 concentration records.
+Each subject also carries its end of follow-up, 548 days, as the covariate `FU`, which the model's
+`end_of_follow_up` names.
 
-Record states: a progression is an `observation` on endpoint `PFS` **at the event time** (its value
-repeats the time in days and is not read by the likelihood); a censored subject is a
-`censored_observation` with `direction: right` on `PFS` at 548 days (`uloq` 548, likewise not read).
+Record states: a progression is an `observation` on endpoint `PFS` **at the event time**, its value
+the time in days (a value that is not its own time is refused); a censored subject is a
+`censored_observation` with `direction: right` on `PFS` at 548 days.
 The dose record precedes every observation. Concentration samples after progression do not exist in
 the design (treatment and sampling stop at progression).
 
-`mantra simulate` cannot generate these data: it draws a *value* at a record's fixed time, and an event
-time driven by the concentration trajectory is a time, not a value (issue #387). The workflow
-`simulate-refused` shows the refusal by name.
+The data come from the independent script rather than `mantra simulate`, so that what the example
+checks of the simulator does not also produce its data. `mantra simulate` draws the same law: for each
+subject a uniform `U`, the time where `H(t) = -ln U` found on the solver's dense output, an
+observation at that time if it falls before `FU` and a right-censored record at `FU` otherwise
+(workflow `simulate`).
 
 ## Likelihood and objective
 
 - `CONC`: `proportional_normal` on the output `CONC`.
-- `PFS`: `custom`, reading the state `CH` at the record and the prediction `h(t)` (output `HAZ`):
-  an event contributes `-ln f(t) = CH(t) - ln h(t)`, a right-censored record `-ln S(t) = CH(t)`.
+- `PFS`: `time_to_event(end_of_follow_up = FU)` on the prediction `h(t)` (output `HAZ`): an event
+  contributes `-ln f(t) = H(t) - ln h(t)`, a right-censored record `-ln S(t) = H(t)`.
 
 The population objective is `LaplaceContinuous` over `ETA_CL`: each subject's concentrations and
 survival record are integrated over the same random effect. That is the joint likelihood. A
@@ -88,14 +91,11 @@ four subjects' conditional negative log-likelihoods at MANTRA's conditional mode
 `evaluate-population`'s `conditional_nll` to about 1e-9 (a one-off check while building the example,
 not part of the harness).
 
-**What runs.** A `custom` likelihood that reads a state declares `MonteCarloScore` expected
-information, so the default optimizer `rtr` builds its metric from simulated replicate data sets; that
-simulation is refused here for the same reason `simulate` is, so `rtr` is refused by name (workflow
-`fit-rtr-refused`). `lbfgs` needs only the gradient and fits. Its uncertainty step reports standard
-errors from `full_observed_laplace_hessian`, the observed Hessian of the Laplace objective in the
-declared charts. The fit uses `--generic-ode-rtol 1e-10`: at the default `1e-8` the line search
-stopped on a plateau with gradient norm 0.03 (a converged fit by the plateau rule, but an unqualified
-uncertainty report), at `1e-10` it meets the gradient tolerance and the report is qualified.
+**What runs.** A `time_to_event` endpoint declares `MonteCarloScore` expected information, so the
+default optimizer `rtr` builds its metric from simulated replicate data sets, each subject's event time
+drawn afresh. Its uncertainty step reports standard errors from `full_observed_laplace_hessian`, the
+observed Hessian of the Laplace objective in the declared charts. The fit and every simulation use
+`--generic-ode-rtol 1e-10`.
 
 ## Running it
 
@@ -105,15 +105,21 @@ From the repository root, after `cargo build --release -p mantra-cli`:
 D=examples/models/joint-pk-tte-alectinib
 target/release/mantra model check $D/model.json
 target/release/mantra evaluate-population $D/model.json $D/events.json --generic-ode-rtol 1e-10
-target/release/mantra simulate $D/model.json $D/events.json --seed 1 --threads 1     # refused (#387)
-target/release/mantra fit $D/model.json $D/events.json --threads 1                   # rtr: refused
-target/release/mantra fit $D/model.json $D/events.json --optimizer lbfgs --max-iterations 300 \
+target/release/mantra simulate $D/model.json $D/events.json --seed 11 --replicates 2 \
     --generic-ode-rtol 1e-10 --threads 1
+target/release/mantra fit $D/model.json $D/events.json --max-iterations 300 \
+    --generic-ode-rtol 1e-10 --threads 1 --output fit.json
+target/release/mantra simulate $D/model.json $D/events.json --fit fit.json --replicates 200 \
+    --seed 736 --generic-ode-rtol 1e-10 --threads 1 --output sim.json
+target/release/mantra vpc $D/model.json $D/events.json --fit fit.json --simulation sim.json \
+    --request $D/vpc-request.json --output vpc.json
 .venv/bin/python3 -I $D/generate.py --output /tmp/events.json                       # regenerate the data
 ```
 
 The checked fit starts from `CL = 1500, V = 3000, H0 = 0.002, BETA = 0` (no association), `PROP = 0.25`
-and converges (objective 24.773, qualified, `expected/fit.json`):
+and converges with the default `rtr` (objective 24.773, qualified, `expected/fit.json`), at the same
+objective and estimates as the earlier hand-written model's `lbfgs` fit, whose `custom` likelihood read
+a cumulative-hazard state it declared itself:
 
 | Parameter | Generating value | Estimate (SE) |
 |---|---|---|
@@ -127,17 +133,23 @@ and converges (objective 24.773, qualified, `expected/fit.json`):
 `BETA` is within one standard error of its generating value; with 21 events and a between-subject
 spread of steady-state concentration of about 0.2 mg/L, the association is estimated imprecisely.
 
+The Kaplan-Meier predictive check (`vpc-request.json`: 200 replicates of the fitted model on the
+observed design, each subject's progression time drawn from its own hazard and censored at its `FU`)
+keeps the observed curve inside the replicates' 90% interval over the 18 months:
+
+![Kaplan-Meier VPC of progression-free survival](figures/vpc.svg)
+
 ## Limitations
 
-- Event times cannot be simulated (issue #387), so no simulation-based workflow (VPC, Kaplan-Meier
-  check, posterior predictive) is declared.
+- A simulated progression does not stop the subject's concentration sampling: the simulator keeps
+  every other endpoint's records (no dropout after the event).
 - Twice-daily dosing is averaged to a zero-order input: a dose record every 12 hours for 18 months
   would make the events file hundreds of times larger, and with an elimination half-life of about 1.4
   days the within-day fluctuation is modest. The hazard therefore follows the smoothed concentration.
 - A constant baseline hazard; no averaged-exposure association (it would be a third state
   integrating `C`), no dose reductions or interruptions, no informative dropout.
-- The `PFS` records' values are not read; a typed time-to-event endpoint (issue #387's scope) would
-  carry the event time as such.
+- One event per subject: repeated events, left truncation and left- or interval-censored event
+  records are refused by name.
 
 ## References
 

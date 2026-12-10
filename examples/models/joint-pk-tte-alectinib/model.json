@@ -10,8 +10,7 @@
     "components": [
       {
         "compartments": [
-          "A",
-          "CH"
+          "A"
         ],
         "derivatives": [
           {
@@ -33,45 +32,6 @@
               {
                 "id": "A",
                 "op": "state"
-              }
-            ],
-            "op": "multiply"
-          },
-          {
-            "args": [
-              {
-                "id": "H0",
-                "op": "fixed"
-              },
-              {
-                "arg": {
-                  "args": [
-                    {
-                      "id": "BETA",
-                      "op": "fixed"
-                    },
-                    {
-                      "left": {
-                        "denominator": {
-                          "id": "V_i",
-                          "op": "individual"
-                        },
-                        "numerator": {
-                          "id": "A",
-                          "op": "state"
-                        },
-                        "op": "divide"
-                      },
-                      "op": "subtract",
-                      "right": {
-                        "op": "constant",
-                        "value": 0.6
-                      }
-                    }
-                  ],
-                  "op": "multiply"
-                },
-                "op": "exp"
               }
             ],
             "op": "multiply"
@@ -106,25 +66,8 @@
         "component": "PKTTE",
         "id": "PFS",
         "likelihood": {
-          "kind": "custom",
-          "observed_nll": {
-            "left": {
-              "id": "CH",
-              "op": "state"
-            },
-            "op": "subtract",
-            "right": {
-              "arg": {
-                "op": "prediction"
-              },
-              "op": "log"
-            }
-          },
-          "parameters": [],
-          "right_censored_nll": {
-            "id": "CH",
-            "op": "state"
-          }
+          "end_of_follow_up": "FU",
+          "kind": "time_to_event"
         },
         "prediction": {
           "output": {

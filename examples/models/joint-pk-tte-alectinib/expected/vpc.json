@@ -1,0 +1,128 @@
+{
+ "endpoint": "PFS",
+ "notes": [
+  "event times beyond 548 censored at 548, observed and simulated alike",
+  "fixed-estimate check: every replicate simulates the fitted estimates"
+ ],
+ "other_states": {},
+ "replicates": 200,
+ "request_digest": "sha256:85994d04bc608da6681a32f8138f0d704842032d5399f7ae777b41304056a2f8",
+ "schema_version": "mantra.survival-vpc-summary/v1alpha1",
+ "strata": [
+  {
+   "censored": 9,
+   "name": "all",
+   "observed_curve": [
+    {
+     "at_risk": 30,
+     "survival": 0.9666666666666667,
+     "time": 33.8353
+    },
+    {
+     "at_risk": 29,
+     "survival": 0.9333333333333333,
+     "time": 51.6568
+    },
+    {
+     "at_risk": 28,
+     "survival": 0.9,
+     "time": 60.6082
+    },
+    {
+     "at_risk": 27,
+     "survival": 0.8666666666666667,
+     "time": 61.6753
+    },
+    {
+     "at_risk": 26,
+     "survival": 0.8333333333333334,
+     "time": 65.773
+    },
+    {
+     "at_risk": 25,
+     "survival": 0.8,
+     "time": 66.1687
+    },
+    {
+     "at_risk": 24,
+     "survival": 0.7666666666666667,
+     "time": 99.8485
+    },
+    {
+     "at_risk": 23,
+     "survival": 0.7333333333333334,
+     "time": 192.0907
+    },
+    {
+     "at_risk": 22,
+     "survival": 0.7000000000000001,
+     "time": 211.6018
+    },
+    {
+     "at_risk": 21,
+     "survival": 0.6666666666666667,
+     "time": 213.283
+    },
+    {
+     "at_risk": 20,
+     "survival": 0.6333333333333334,
+     "time": 215.5624
+    },
+    {
+     "at_risk": 19,
+     "survival": 0.6000000000000001,
+     "time": 220.0369
+    },
+    {
+     "at_risk": 18,
+     "survival": 0.5666666666666668,
+     "time": 251.5249
+    },
+    {
+     "at_risk": 17,
+     "survival": 0.5333333333333334,
+     "time": 315.2472
+    },
+    {
+     "at_risk": 16,
+     "survival": 0.5000000000000001,
+     "time": 320.7226
+    },
+    {
+     "at_risk": 15,
+     "survival": 0.4666666666666668,
+     "time": 323.7566
+    },
+    {
+     "at_risk": 14,
+     "survival": 0.43333333333333346,
+     "time": 356.0952
+    },
+    {
+     "at_risk": 13,
+     "survival": 0.40000000000000013,
+     "time": 404.1603
+    },
+    {
+     "at_risk": 12,
+     "survival": 0.36666666666666675,
+     "time": 410.8471
+    },
+    {
+     "at_risk": 11,
+     "survival": 0.3333333333333334,
+     "time": 468.4761
+    },
+    {
+     "at_risk": 10,
+     "survival": 0.3000000000000001,
+     "time": 499.0423
+    }
+   ],
+   "observed_last": 548.0,
+   "simulated_absent": 0,
+   "subjects": 30
+  }
+ ],
+ "time_unit": "d"
+}

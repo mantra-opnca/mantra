@@ -18,5 +18,6 @@ q add-component "$m" one_compartment_linear PK --set clearance=CL_i --set volume
 q add-parameter "$m" LAMBDA 0.3 --unit 1 --domain real --role residual
 q add-parameter "$m" SIGMA_TBS 0.2 --unit 1 --domain nonnegative --role residual
 q add-endpoint "$m" DV --component PK --prediction central_concentration --unit mg/L \
-  --likelihood-json '{"kind":"transform_both_sides","transform":{"kind":"box_cox","lambda":"LAMBDA"},"error":{"kind":"additive_normal","sigma_add":"SIGMA_TBS"}}' \
+  --likelihood 'transform_both_sides(error = additive_normal(sigma_add = SIGMA_TBS),
+  transform = box_cox(lambda = LAMBDA))' \
   --require compiles
