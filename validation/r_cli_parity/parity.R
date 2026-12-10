@@ -375,7 +375,7 @@ parity_cases <- function() {
       report = "stdout", files = "edited.json", volatile = model_paths),
     case("model-set-block-structure", "model set-block-structure",
       function(out) mantra::mantra_model_set_block_structure(oral_model, "IIV",
-        group = c("ETA_CL,ETA_V", "ETA_KA"), output = file.path(out, "edited.json")),
+        groups = c("ETA_CL,ETA_V", "ETA_KA"), output = file.path(out, "edited.json")),
       function(out) c("model", "set-block-structure", oral_model, "IIV",
         "--group", "ETA_CL,ETA_V", "--group", "ETA_KA", "--output", file.path(out, "edited.json")),
       report = "stdout", files = "edited.json", volatile = model_paths),
