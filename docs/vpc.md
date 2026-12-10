@@ -410,7 +410,13 @@ outer percentiles one colour, the median another), the replicates' median of eac
 its ribbon's colour, and the observed percentiles in ink with their points; `--points` adds the compared
 records beneath, faint. A stratified check is one panel per stratum, or with `--layout overlay` one panel with
 the strata told apart by colour. A corrected check is titled as one. `--censored-fraction` draws the
-fraction below the limit instead. The notes say which percentiles are undefined where, the design
+fraction below the limit instead. `--y-scale log10` (issue #395) draws y on a log scale, as a
+concentration usually is read: a terminal phase, a secondary peak or the records near a limit are no
+longer flattened against zero. A percentile, interval bound or record at or below zero has no place
+on it: the renderer leaves it out and counts it per layer and panel in a note, and nothing is
+clipped (an additive error's lower interval bounds often fall there). The option is refused with
+`--censored-fraction` and for a categorical, Kaplan-Meier or derived-metric check, whose proportions
+and probabilities are zero where nothing happened. The notes say which percentiles are undefined where, the design
 assumptions, whether the check is fixed-estimate, and each interval's definition; a theme's `notes:
 count|hidden` keeps them in the metadata only.
 

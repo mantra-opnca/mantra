@@ -158,7 +158,8 @@ crates/
                        of a search, stepwise search or screen in fixed status order; LASSO and projection
                        paths), `covariate_correlation.rs` (observed covariates, a FREM joint block),
                        `vpc::vpc_pair_figure` (two summaries of one check as a stratum by model grid, refused
-                       unless request, events, endpoint and strata agree); `mantra plot covariate-effects|
+                       unless request, events, endpoint and strata agree), a log y axis on a VPC (#395,
+                       `VpcFigure::y_transform`); `mantra plot covariate-effects|
                        frem-variability|covariate-search|covariate-correlation`, `plot vpc --against`
   mantra-predictive-check  predictive checks (#87, docs/vpc.md): `mantra vpc` reads a fit, the observed events and
                        a simulation of the fitted model (`simulate --fit`, model hash checked, grid records left

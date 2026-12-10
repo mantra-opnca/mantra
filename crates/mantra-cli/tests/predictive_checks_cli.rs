@@ -1132,3 +1132,84 @@ fn a_discrete_mixture_is_checked_by_its_categories_and_a_continuous_component_is
         "{error}"
     );
 }
+
+/// Issue #395: `--y-scale log10` declares the y scale's transform and changes no value; the
+/// renderer leaves a value at or below zero out and says how many per layer, exactly where the
+/// summary has one. A proportion (the censored fraction, a categorical check) takes no log axis.
+#[test]
+fn a_log_y_axis_is_declared_and_what_it_cannot_place_is_counted() {
+    let dir = scratch("log-axis");
+    let summaries = Path::new("validation/vpc/reports/summaries");
+    // An additive error's 5th percentile can fall below zero: one interval's lower bound does here.
+    let mut below = read(&summaries.join("vpc.json"));
+    below["strata"][0]["bins"][0]["simulated"][0]["lower"] = json!(-0.01);
+    write(&dir.join("below.json"), &below);
+    let mut placed = Vec::new();
+    for name in ["vpc.json", "pcvpc.json", "stratified.json", "below.json"] {
+        let path = if name == "below.json" {
+            dir.join(name)
+        } else {
+            root().join(summaries).join(name)
+        };
+        let summary = s(&path);
+        let linear = ok(&["plot", "vpc", &summary, "--points"]);
+        let log = ok(&["plot", "vpc", &summary, "--points", "--y-scale", "log10"]);
+        assert_eq!(log["y"]["transform"], "log10", "{name}");
+        assert_ne!(linear["y"]["transform"], "log10", "{name}");
+        assert_eq!(log["tables"], linear["tables"], "{name}");
+        assert_eq!(log["notes"], linear["notes"], "{name}");
+        // Whether any drawn y value is at or below zero, read from the summary itself.
+        let doc = read(&path);
+        let mut nonpositive = false;
+        for stratum in doc["strata"].as_array().unwrap() {
+            for bin in stratum["bins"].as_array().unwrap() {
+                for q in bin["simulated"].as_array().unwrap() {
+                    for k in ["lower", "median", "upper"] {
+                        nonpositive |= q[k].as_f64().is_some_and(|v| v <= 0.0);
+                    }
+                }
+                for q in bin["observed"].as_array().unwrap() {
+                    nonpositive |= q["value"].as_f64().is_some_and(|v| v <= 0.0);
+                }
+            }
+            for p in stratum["points"].as_array().unwrap() {
+                nonpositive |= p["value"].as_f64().is_some_and(|v| v <= 0.0);
+            }
+        }
+        let figure = write(&dir.join(format!("log.{name}")), &log);
+        let svg = dir.join(format!("{name}.svg"));
+        ok(&[
+            "plot",
+            "render",
+            &figure,
+            "--format",
+            "svg",
+            "--output",
+            &s(&svg),
+        ]);
+        let drawn = fs::read_to_string(&svg).unwrap();
+        assert_eq!(
+            drawn.contains("values not on the log10 y scale"),
+            nonpositive,
+            "{name}"
+        );
+        placed.push(nonpositive);
+    }
+    assert_eq!(placed, [false, false, false, true]);
+    let plain = s(&summaries.join("vpc.json"));
+    let error = refused(&[
+        "plot",
+        "vpc",
+        &plain,
+        "--censored-fraction",
+        "--y-scale",
+        "log10",
+    ]);
+    assert!(error.contains("takes no log axis"), "{error}");
+    let counts = s(&summaries.join("categorical_counts.json"));
+    let error = refused(&["plot", "vpc", &counts, "--y-scale", "log10"]);
+    assert!(
+        error.contains("mantra.categorical-vpc-summary/v1alpha1"),
+        "{error}"
+    );
+}

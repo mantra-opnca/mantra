@@ -9,7 +9,7 @@
 use crate::GroupLayout;
 use crate::{
     builder, Column, ColumnRole, DataTable, FacetScales, Figure, Geom, IntervalDefinition, Layer,
-    Mapping, Qualification, Scale, SeriesRole, StatRecord,
+    Mapping, Qualification, Scale, SeriesRole, StatRecord, Transform,
 };
 use mantra_predictive_check::vpc::{
     Bandwidth, BinlessMethod, Binning, Lambda, VpcSummary, XVariable,
@@ -138,6 +138,10 @@ pub struct VpcFigure {
     /// The compared records themselves, beneath the statistics.
     pub points: bool,
     pub layout: GroupLayout,
+    /// The y axis's transform (issue #395): linear by default, or `log10`, on which a value at or
+    /// below zero has no place. The renderer leaves such a value out and counts it in a note per
+    /// layer and panel; nothing is clipped.
+    pub y_transform: Transform,
 }
 
 /// The figure of a VPC summary.
@@ -159,7 +163,9 @@ pub fn vpc_figure(summary: &VpcSummary, options: &VpcFigure) -> Figure {
     let mut figure = Figure::new(
         format!("{} · {}", kind_title(summary), summary.endpoint),
         Scale::continuous(x_label).with_unit(x_unit),
-        Scale::continuous(y_label).with_unit(y_unit),
+        Scale::continuous(y_label)
+            .with_unit(y_unit)
+            .with_transform(options.y_transform),
     );
     builder::stamp(&mut figure, "vpc");
     figure.analysis = Some(summary.kind.clone());
@@ -954,6 +960,48 @@ mod tests {
         // The records lie beneath, faint.
         assert_eq!(overlaid.layers[0].id, "records");
         assert_eq!(overlaid.layers[0].opacity, Some(0.35));
+    }
+
+    /// Issue #395: the y axis is linear unless a log axis is asked for, and then on every panel of
+    /// a single check and of a matched pair; no value of the tables is changed to fit it.
+    #[test]
+    fn a_log_y_axis_is_declared_on_the_scale_and_leaves_the_values_as_they_are() {
+        let s = summary(true, Some(0.5), false);
+        let linear = vpc_figure(&s, &VpcFigure::default());
+        assert_eq!(linear.y.transform(), Transform::Linear);
+        let log = VpcFigure {
+            y_transform: Transform::Log10,
+            points: true,
+            ..VpcFigure::default()
+        };
+        let figure = vpc_figure(&s, &log);
+        assert_eq!(figure.y.transform(), Transform::Log10);
+        assert!(
+            figure.problems(&[]).is_empty(),
+            "{:?}",
+            figure.problems(&[])
+        );
+        let with_points = vpc_figure(
+            &s,
+            &VpcFigure {
+                points: true,
+                ..VpcFigure::default()
+            },
+        );
+        assert_eq!(figure.tables, with_points.tables);
+        assert_eq!(figure.notes, with_points.notes);
+        let with_events = |mut s: VpcSummary, hash: &str| {
+            s.sources
+                .insert("events_fingerprint".into(), "sha256:e".into());
+            s.sources.insert("model_hash".into(), hash.into());
+            s
+        };
+        let (base, refit) = (
+            with_events(summary(true, None, false), "aaaa"),
+            with_events(summary(true, None, true), "bbbb"),
+        );
+        let pair = vpc_pair_figure(("base", &base), ("refit", &refit), &log).unwrap();
+        assert_eq!(pair.y.transform(), Transform::Log10);
     }
 
     #[test]

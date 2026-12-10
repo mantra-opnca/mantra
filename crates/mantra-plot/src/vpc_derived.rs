@@ -92,6 +92,7 @@ pub fn derived_figure(
                     y_unit: None,
                     points: false,
                     layout,
+                    ..VpcFigure::default()
                 },
             );
             figure.title = format!("Derived-metric VPC · {name}");

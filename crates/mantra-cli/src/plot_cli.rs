@@ -112,6 +112,14 @@ pub enum LayoutArg {
     Overlay,
 }
 
+/// The scale of a VPC's y axis (issue #395).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum YScaleArg {
+    Linear,
+    /// Base-10 logarithmic: a value at or below zero is not drawn, and is counted in a note.
+    Log10,
+}
+
 impl From<LayoutArg> for plot::GroupLayout {
     fn from(layout: LayoutArg) -> Self {
         match layout {
@@ -1100,6 +1108,12 @@ pub enum PlotCommand {
         /// The endpoint's unit (the time unit is the events').
         #[arg(long)]
         unit: Option<String>,
+        /// The y axis of a continuous check (issue #395): `log10` draws a concentration on a log
+        /// scale; a percentile, interval bound or record at or below zero is then not drawn and is
+        /// counted in a note, never clipped. Refused with `--censored-fraction` and for a
+        /// categorical, Kaplan-Meier or derived-metric check.
+        #[arg(long, value_enum, default_value_t = YScaleArg::Linear)]
+        y_scale: YScaleArg,
         /// For a derived-metric check, the view drawn, by name (the first where absent).
         #[arg(long)]
         view: Option<String>,
@@ -2931,6 +2945,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             layout,
             censored_fraction,
             unit,
+            y_scale,
             view,
             against,
             labels,
@@ -2950,6 +2965,20 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             if against.is_some() && schema != mantra_api::predictive_check::vpc::VPC_SUMMARY_SCHEMA
             {
                 bail!("--against draws a matched pair of continuous VPC summaries; this summary is {schema}");
+            }
+            if y_scale != YScaleArg::Linear
+                && schema != mantra_api::predictive_check::vpc::VPC_SUMMARY_SCHEMA
+            {
+                bail!(
+                    "--y-scale log10 draws a continuous check's values; this summary is {schema}, whose \
+                     proportions, survival probabilities or derived values it does not take"
+                );
+            }
+            if y_scale != YScaleArg::Linear && censored_fraction {
+                bail!(
+                    "--y-scale log10 draws the check's percentiles; the censored fraction is a \
+                     proportion that is zero wherever nothing is censored, so it takes no log axis"
+                );
             }
             if schema != derived::DERIVED_METRIC_VPC_SUMMARY_SCHEMA && view.is_some() {
                 bail!("--view names a view of a derived-metric check; this summary is {schema}");
@@ -3001,6 +3030,10 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 y_unit: unit,
                 points,
                 layout,
+                y_transform: match y_scale {
+                    YScaleArg::Linear => plot::Transform::Linear,
+                    YScaleArg::Log10 => plot::Transform::Log10,
+                },
             };
             let mut second = None;
             let mut figure = if let (Some(against), Some(labels)) = (&against, &labels) {

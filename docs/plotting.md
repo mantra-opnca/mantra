@@ -755,7 +755,11 @@ on a mark that is not a filled region (points, lines) is the marks' own, so `--p
 compared records faint beneath. Strata are panels, or with `--layout overlay` one panel told apart by colour
 (a line or ribbon whose layer maps `fill` takes its group's level colour). A binless check's curves
 carry no point marks and its smoothing is one note. `--censored-fraction` draws the fraction below the
-limit, observed against the replicates' interval.
+limit, observed against the replicates' interval. `--y-scale log10` (issue #395) puts `transform:
+log10` on the y scale of a continuous check, with `--against` on both columns; the tables are
+unchanged, and a value at or below zero is left out by the renderer and counted per layer and panel,
+never clipped. A proportion (the censored fraction, a categorical, Kaplan-Meier or derived-metric
+check) takes no log axis and is refused by name.
 
 `mantra plot vpc SUMMARY --against SUMMARY --labels base,refit` (issue #380) draws two summaries as one
 check of two models: a stratum by model grid on shared axes, the second model's layers out of the
