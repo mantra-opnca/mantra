@@ -18559,6 +18559,16 @@ impl ScientificModel {
         if let Some(lower) = &combined_lower {
             covariance = covariance_from_lower(lower);
         }
+        // A declared structure of the subject block (issue #34) gains each further tier as a group
+        // of its own, its cross-tier cells zero as above: without them the view's groups would
+        // not name the occasion effects, and a structured subject block beside an occasion block
+        // was refused for it (found under issue #396).
+        if let Some(CovarianceStructure::BlockDiagonal { blocks }) = subject.structure.as_mut() {
+            blocks.push(occasion.effects.clone());
+            if let Some(period) = &period {
+                blocks.push(period.effects.clone());
+            }
+        }
         subject.effects.extend(occasion.effects);
         if let Some(period) = period {
             subject.effects.extend(period.effects);
