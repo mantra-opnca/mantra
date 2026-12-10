@@ -177,3 +177,74 @@ fn package_json_round_trip() -> Value {
     let declared: ModelPackage = serde_json::from_value(package()).unwrap();
     serde_json::to_value(&declared).unwrap()
 }
+
+/// Issue #388: lowering a closed-form component for execution leaves the model alone. The plan
+/// carries the authored package, so a fit writes its values into the model it was given, and every
+/// recompile from that model lowers it again and says so.
+#[test]
+fn a_lowered_plan_keeps_the_authored_model_and_lowers_again_on_every_recompile() {
+    let fixture = || -> Value {
+        serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+    };
+    let mut observed = fixture();
+    observed["scientific_model"]["interface"] = json!({"outputs": [{
+        "id": "CONC", "unit": {"symbol": "mg/L"},
+        "expression": {"op": "divide", "numerator": state("central"), "denominator": individual("V_i")}
+    }]});
+    observed["scientific_model"]["endpoints"][0]["prediction"] = json!({"output": {"id": "CONC"}});
+    let mut with_rule = fixture();
+    with_rule["scientific_model"]["model_events"] = json!([{
+        "id": "stop",
+        "trigger": {"kind": "state_start"},
+        "events": [{"delay": {"source": "literal", "value": 24.0}, "unit": {"symbol": "h"},
+                    "action": {"kind": "breakpoint"}}]
+    }]);
+    for (package, code) in [
+        (observed, "lowered_for_outputs"),
+        (with_rule, "lowered_for_model_events"),
+    ] {
+        let package = load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package;
+        let plan = package.compile().unwrap();
+        assert!(matches!(
+            plan.kernel,
+            mantra_model::CompiledComponent::GenericOde(_)
+        ));
+        assert_eq!(plan.model, package.scientific_model, "{code}");
+        let notice = |plan: &mantra_model::ExecutableModelPlan| {
+            serde_json::to_value(plan.compilation_notices()).unwrap()[0]["code"].clone()
+        };
+        assert_eq!(notice(&plan), code);
+
+        // A recompile from the plan's model (here a move of every fixed coordinate) writes the
+        // values into the authored component's model, and the plan it gives is lowered again.
+        let moved: Vec<f64> = plan
+            .fixed_coordinates()
+            .iter()
+            .map(|c| c + 0.125)
+            .collect();
+        let refitted = plan.with_fixed_coordinates(&moved).unwrap();
+        assert_eq!(notice(&refitted), code);
+        assert!(matches!(
+            refitted.kernel,
+            mantra_model::CompiledComponent::GenericOde(_)
+        ));
+        assert_eq!(
+            refitted.model.components, package.scientific_model.components,
+            "{code}: the authored component is what a fit writes into"
+        );
+        assert_ne!(refitted.model.parameters, package.scientific_model.parameters);
+        assert_eq!(
+            refitted.model.interface, package.scientific_model.interface,
+            "{code}"
+        );
+        assert_eq!(
+            refitted.model.endpoints, package.scientific_model.endpoints,
+            "{code}"
+        );
+    }
+}

@@ -1851,7 +1851,11 @@ state names, routes and read-out unchanged), and the plan says so in the compila
 `lowered_for_outputs`, naming the backend it resolved to: the matrix exponential for a linear kernel,
 which propagates it exactly, the integrator for Michaelis-Menten. What the lowering cannot write (an
 absorption submodel, a dose split across depots, a zero-order elimination clamped at zero) is refused
-by name. `crates/mantra-engine/tests/output_endpoints_closed_form.rs` holds a depot amount, a state
+by name. The lowering is how the plan executes, never a change of model (issue #388): the plan
+carries the authored package (`ExecutableModelPlan::model`), so a fit writes its estimates into the
+closed-form component and its output port, a reader comparing the fitted model with the package it
+was given finds them equal, and every recompile lowers again; the same holds for
+`lowered_for_model_events`. `crates/mantra-engine/tests/output_endpoints_closed_form.rs` holds a depot amount, a state
 ratio and a peripheral amount to the closed forms and an independent `generic_ode`, at every
 derivative order and under occasion-level effects. The output is evaluated
 on the state's jets at the observation time, at every derivative order the state carries, so its

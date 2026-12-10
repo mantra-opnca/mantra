@@ -18877,9 +18877,7 @@ which has no iov_lumped execution path (issue #183)"
 on the generic_ode it solves, and this one cannot be written as one (issue #197): {error}"
                         ))
                     })?;
-                    let mut plan = lowered
-                        .with_declared_factor_covariances()?
-                        .compile_with_covariances_written_out()?;
+                    let mut plan = self.compile_lowered(&lowered)?;
                     if let CompiledComponent::GenericOde(ode) = &mut plan.kernel {
                         ode.lowered_from = Some(kind);
                         ode.lowered_for_outputs = true;
@@ -18905,9 +18903,7 @@ on the generic_ode it solves, and this one cannot be written as one (issue #197)
                              solves, and this one cannot be written as one (issues #194, #326): {error}"
                         ))
                     })?;
-                    let mut plan = lowered
-                        .with_declared_factor_covariances()?
-                        .compile_with_covariances_written_out()?;
+                    let mut plan = self.compile_lowered(&lowered)?;
                     if let CompiledComponent::GenericOde(ode) = &mut plan.kernel {
                         ode.lowered_from = Some(kind);
                     }
@@ -18917,6 +18913,20 @@ on the generic_ode it solves, and this one cannot be written as one (issue #197)
         }
         self.with_declared_factor_covariances()?
             .compile_with_covariances_written_out()
+    }
+
+    /// Compile `lowered`, the `generic_ode` this closed-form model solves (issues #197, #326), and
+    /// keep this model, the authored one, on the plan. The lowering is how the plan executes, never
+    /// a change of model (issue #388): a fit writes its values into the model the plan carries, and
+    /// a reader compares that with the package it was given. Every recompile from the plan's model
+    /// lowers it again.
+    fn compile_lowered(&self, lowered: &ScientificModel) -> Result<ExecutableModelPlan> {
+        let authored = self.with_declared_factor_covariances()?.into_owned();
+        let mut plan = lowered
+            .with_declared_factor_covariances()?
+            .compile_with_covariances_written_out()?;
+        plan.model = authored;
+        Ok(plan)
     }
 
     fn compile_with_covariances_written_out(&self) -> Result<ExecutableModelPlan> {

@@ -606,9 +606,16 @@ fn the_lowering_moves_model_dose_values_and_refuses_a_smooth_covariate() {
                      "expression": {"op": "constant", "value": 0.5}}));
     science["dose_values"] = json!({"lag": {"source": "individual", "id": "LAG_i"}});
     science["model_events"] = mark.clone();
+    // The plan keeps the authored model (issue #388); the lowering it executes moves the block.
     let plan = compile(&model).unwrap();
-    assert!(plan.model.dose_values.is_none());
-    let dosing = serde_json::to_value(&plan.model.components[0]).unwrap()["dosing"].clone();
+    assert!(plan.model.dose_values.is_some());
+    assert!(matches!(
+        plan.kernel,
+        mantra_model::CompiledComponent::GenericOde(_)
+    ));
+    let (lowered, _) = mantra_model::composition::lower::lower_model(&plan.model).unwrap();
+    assert!(lowered.dose_values.is_none());
+    let dosing = serde_json::to_value(&lowered.components[0]).unwrap()["dosing"].clone();
     assert_eq!(
         dosing["extravascular"]["dose_values"]["lag"]["id"], "LAG_i",
         "{dosing}"

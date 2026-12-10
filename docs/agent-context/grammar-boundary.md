@@ -413,7 +413,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   dose (`simulate_subject_ode_scheduled_directional`; `resolve_adjoint_doses`, `AdjointDoseCotangents`). A
   mammillary `transit` submodel takes model `amount`/`lag`; every other absorption submodel's slots stay its
   own (decided). A closed-form component observed through an output port, or whose custom likelihood reads a
-  `state` leaf, compiles as the `generic_ode` it solves (notice `lowered_for_outputs`). A state read in a
+  `state` leaf, compiles as the `generic_ode` it solves (notice `lowered_for_outputs`); the plan keeps the
+  authored model, so a fit writes into the closed-form component and every recompile lowers again (#388,
+  also for `lowered_for_model_events`). A state read in a
   likelihood travels on `Prediction::state` (`RecordState`: serialized amounts, never-serialized
   `CarriedState` duals), every derivative site evaluates the record's NLL in its own algebra
   (`mantra-engine`'s `state_likelihood.rs`), and its expected information is the Monte Carlo score metric.
