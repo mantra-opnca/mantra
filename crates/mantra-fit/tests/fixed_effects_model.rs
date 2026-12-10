@@ -60,7 +60,8 @@ fn least_squares() -> (f64, f64, f64, f64, f64) {
     let theta = points.iter().map(|(t, y)| t * y).sum::<f64>() / stt;
     let rss: f64 = points.iter().map(|(t, y)| (y - theta * t).powi(2)).sum();
     let sigma = (rss / n).sqrt();
-    let nll = 0.5 * n * (2.0 * std::f64::consts::PI * sigma * sigma).ln() + 0.5 * n;
+    let nll =
+        0.5 * n * mantra_types::math::ln(2.0 * std::f64::consts::PI * sigma * sigma) + 0.5 * n;
     (
         theta,
         sigma,
