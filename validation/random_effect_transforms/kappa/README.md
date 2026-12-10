@@ -94,7 +94,7 @@ much), so it could not show absorption; it was strengthened rather than tuned pe
 |---|---:|---|---|---|
 | identity, `fit` (occasion fitter) | `-930.84` | yes (17 it) | **`2.62e-18`** (rejects; skew, `epsilon = 0.49`) | 14.35 (`CL`; `+12.9%`) |
 | shash, `fit` (occasion fitter) | `-975.68` | yes (39 it) | `0.41` | 12.88 (`+1.3%`) |
-| tukey_g_h, `fit` (occasion fitter) | `-975.57` | yes (23 it) | `0.28` | 12.95 (`+1.9%`) |
+| tukey_g_h, `fit` (occasion fitter) | `-975.57` | yes (30 it) | `0.28` | 12.95 (`+1.9%`) |
 | shash on `iov_lumped` group etas, `fit --optimizer rtr` | `-975.78` | yes (35 it) | (not an occasion report) | 12.88 (`+1.3%`) |
 <!-- arms:end -->
 
@@ -120,10 +120,10 @@ that shape SDs are sane, and that the provenance names the block used):
 <!-- uncertainty-sd:start -->
 | Parameter | identity | shash (occasion) | tukey_g_h (occasion) |
 |---|---:|---:|---:|
-| `CL` | 0.064 | 0.486 | 0.067 |
-| `V` | 0.155 | 0.147 | 0.146 |
-| shape 1 (`epsilon` / `g`) |  | 0.067 | 0.015 |
-| shape 2 (`delta` / `h`) |  | 0.027 | 0.009 |
+| `CL` | 0.370 | 2.504 | 0.379 |
+| `V` | 0.772 | 0.772 | 0.772 |
+| shape 1 (`epsilon` / `g`) |  | 0.345 | 0.092 |
+| shape 2 (`delta` / `h`) |  | 0.135 | 0.052 |
 | `Pi` | 0.027 | 0.004 | 0.023 |
 <!-- uncertainty-sd:end -->
 
@@ -146,11 +146,11 @@ not where the fit is, so it is now `fit_metric_provenance`, on the eta path as o
 ### SHASH on a kappa under the occasion fitter
 
 <!-- open-finding:start -->
-The occasion shash fit converges in 39 iterations (gradient `6.8e-6`), `0.10` nat above the `iov_lumped` fit
+The occasion shash fit converges in 39 iterations (gradient `6.5e-6`), `0.10` nat above the `iov_lumped` fit
 of the same model, which converges in 35.
 <!-- open-finding:end -->
 <!-- open-tail:start -->
-`tukey_g_h` (no `T(0)` shift) converges in 23 iterations.
+`tukey_g_h` (no `T(0)` shift) converges in 30 iterations.
 <!-- open-tail:end -->
 An earlier, unstamped run of this study (before issue #279's revision stamps) recorded this fit not
 reaching the gradient tolerance in 500 iterations (gradient `0.015`, objective `-975.53`), with

@@ -33,7 +33,7 @@ Checks, each of which fails under a plausible wrong implementation:
    is the linearized marginal law's information at each unit's joint conditional mode (issue #330). Before the uncertainty metric used the same conditional fallback, a
    `tukey_g_h` shape parameter's metric row was the ridge alone (`1e-6`), giving a coordinate
    variance of `1e6`, and shash's `CL` a standard deviation of ~18 -- an SD that is checked here to
-   be far below that. The report's `status` is `ok` for every arm: `Auto`'s switch note says how the
+   be below 5 (about 2.5 since issue #330's fixed block, on the `CL`-`epsilon` ridge). The report's `status` is `ok` for every arm: `Auto`'s switch note says how the
    fit's own metric was built, so it is `fit_metric_provenance`, not a boundary diagnostic, and
    does not unqualify the report (issue #390; before it, the declared arms were `warning`).
 """
@@ -210,7 +210,10 @@ def main():
     assert tukey_sd["KAPPA_CL_G"] < 0.1 and tukey_sd["KAPPA_CL_H"] < 0.1, tukey_sd
     shash_sd = rows["declared_shash"]["uncertainty"]["natural_standard_deviations"]
     assert shash_sd["KAPPA_CL_EPSILON"] < 0.5 and shash_sd["KAPPA_CL_DELTA"] < 0.5, shash_sd
-    assert shash_sd["CL"] < 2.0, shash_sd
+    # The ridge-alone failure gave shash's `CL` an SD of ~18. Since issue #330 the fixed block
+    # carries the random effects' variance, which widens every arm's `CL` SD about 5-6x (identity
+    # 0.064 -> 0.37); shash's sits on the `CL`-`epsilon` ridge (correlation ~ -1) at ~2.5.
+    assert shash_sd["CL"] < 5.0, shash_sd
 
     findings["arms"] = rows
     findings["notes"] = {

@@ -32,93 +32,96 @@
       },
       "pi": 0.5154463724009177,
       "boundary_diagnostics": [],
-      "cli_diagnostics_score_p_value": 3.030165084737144e-18,
+      "fit_metric_provenance": [],
+      "cli_diagnostics_score_p_value": 3.0301631493469673e-18,
       "uncertainty": {
         "status": "ok",
         "qualified": true,
-        "fixed_block": "latent_zero_expected",
+        "fixed_block": "linearized_marginal_at_conditional_modes",
         "natural_standard_deviations": {
-          "CL": 0.06415213850611821,
-          "V": 0.1549309270666937,
-          "omega_variance[ETA_V]": 0.004763838507340549,
-          "pi_variance[KAPPA_CL]": 0.02658796400441306,
-          "SIGMA_ADD": 0.0015833063099490138
+          "CL": 0.3699089006294978,
+          "V": 0.7716011902029091,
+          "omega_variance[ETA_V]": 0.004763838507336574,
+          "pi_variance[KAPPA_CL]": 0.02658796400501664,
+          "SIGMA_ADD": 0.0015833063099485861
         }
       }
     },
     "declared_shash": {
-      "objective": -975.6813695966069,
+      "objective": -975.6813695038554,
       "converged": true,
       "iterations": 39,
-      "final_gradient_norm": 6.838364026060327e-06,
-      "kappa_shash_score_p_value": 0.4075284679062624,
+      "final_gradient_norm": 6.540106516548172e-06,
+      "kappa_shash_score_p_value": 0.4075288786616604,
       "kappa_shash_classification": "Gaussian consistent (no significant latent skewness or tail departure)",
       "estimated_kappa_count": 800,
       "parameters": {
-        "CL": 4.729251187277487,
-        "V": 49.99801329300874,
-        "SIGMA_ADD": 0.13785318709814975,
-        "KAPPA_CL_EPSILON": 0.539061869767542,
-        "KAPPA_CL_DELTA": 0.6107490390083568
+        "CL": 4.729250539817517,
+        "V": 49.99801330694528,
+        "SIGMA_ADD": 0.13785318709461578,
+        "KAPPA_CL_EPSILON": 0.5390620593179946,
+        "KAPPA_CL_DELTA": 0.6107491867566459
       },
-      "pi": 0.08353037749736272,
-      "boundary_diagnostics": [
+      "pi": 0.08353041083546002,
+      "boundary_diagnostics": [],
+      "fit_metric_provenance": [
         "fixed_effect_metric = Auto replaced the latent=0 expected-information fixed-effect metric block with conditional Gauss-Newton at each subject's joint [eta; kappa] mode in 34 of 34 metric assemblies, because the latent=0 block was numerically rank-deficient there (a fixed parameter the latent=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter on an eta or a kappa; issues #190/#191)"
       ],
-      "objective_improvement_over_identity": 44.83846906325857,
-      "median_cl": 12.878203957796824,
-      "median_cl_relative_error": 0.012993200553074846,
-      "cli_diagnostics_score_p_value": 0.4027591321723808,
+      "objective_improvement_over_identity": 44.83846897050705,
+      "median_cl": 12.878203959942523,
+      "median_cl_relative_error": 0.012993200721854503,
+      "cli_diagnostics_score_p_value": 0.40275957159913084,
       "uncertainty": {
-        "status": "warning",
-        "qualified": false,
-        "fixed_block": "conditional_gauss_newton",
+        "status": "ok",
+        "qualified": true,
+        "fixed_block": "linearized_marginal_at_conditional_modes",
         "natural_standard_deviations": {
-          "CL": 0.4856214988987601,
-          "V": 0.14687490956412463,
-          "KAPPA_CL_EPSILON": 0.06716593635533342,
-          "KAPPA_CL_DELTA": 0.02672096184826504,
-          "omega_variance[ETA_V]": 0.004763877035135156,
-          "pi_variance[KAPPA_CL]": 0.004331833591064414,
-          "SIGMA_ADD": 0.0015811639731750106
+          "CL": 2.5044949292079743,
+          "V": 0.7717742291768419,
+          "KAPPA_CL_EPSILON": 0.3446569377117597,
+          "KAPPA_CL_DELTA": 0.1354353800665778,
+          "omega_variance[ETA_V]": 0.0047638769608016225,
+          "pi_variance[KAPPA_CL]": 0.004331835321234458,
+          "SIGMA_ADD": 0.0015811639731244515
         }
       }
     },
     "declared_tukey_g_h": {
-      "objective": -975.5673276230923,
+      "objective": -975.5673276044124,
       "converged": true,
-      "iterations": 23,
-      "final_gradient_norm": 1.429422638871836e-06,
-      "kappa_shash_score_p_value": 0.27730629231792203,
+      "iterations": 30,
+      "final_gradient_norm": 2.9482333884658537e-06,
+      "kappa_shash_score_p_value": 0.2773056912963507,
       "kappa_shash_classification": "Gaussian consistent (no significant latent skewness or tail departure)",
       "estimated_kappa_count": 800,
       "parameters": {
-        "CL": 12.952380758421622,
-        "V": 49.9985142187832,
-        "SIGMA_ADD": 0.1378471174532345,
-        "KAPPA_CL_G": 0.4492268709284779,
-        "KAPPA_CL_H": 0.030550944657673097
+        "CL": 12.952382466541792,
+        "V": 49.9985089196448,
+        "SIGMA_ADD": 0.13784711713373451,
+        "KAPPA_CL_G": 0.44922711263366966,
+        "KAPPA_CL_H": 0.03055110468077629
       },
-      "pi": 0.44528516328857093,
-      "boundary_diagnostics": [
+      "pi": 0.4452851437382894,
+      "boundary_diagnostics": [],
+      "fit_metric_provenance": [
         "fixed_effect_metric = Auto replaced the latent=0 expected-information fixed-effect metric block with conditional Gauss-Newton at each subject's joint [eta; kappa] mode in 21 of 21 metric assemblies, because the latent=0 block was numerically rank-deficient there (a fixed parameter the latent=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter on an eta or a kappa; issues #190/#191)"
       ],
-      "objective_improvement_over_identity": 44.724427089743926,
-      "median_cl": 12.952380758421622,
-      "median_cl_relative_error": 0.018827911271894537,
-      "cli_diagnostics_score_p_value": 0.27899405447924386,
+      "objective_improvement_over_identity": 44.72442707106404,
+      "median_cl": 12.952382466541792,
+      "median_cl_relative_error": 0.018828045631788415,
+      "cli_diagnostics_score_p_value": 0.2789933715685589,
       "uncertainty": {
-        "status": "warning",
-        "qualified": false,
-        "fixed_block": "conditional_gauss_newton",
+        "status": "ok",
+        "qualified": true,
+        "fixed_block": "linearized_marginal_at_conditional_modes",
         "natural_standard_deviations": {
-          "CL": 0.0668000761234182,
-          "V": 0.14634080998544155,
-          "KAPPA_CL_G": 0.015348656389165643,
-          "KAPPA_CL_H": 0.009429251794933957,
-          "omega_variance[ETA_V]": 0.004763378402497921,
-          "pi_variance[KAPPA_CL]": 0.023086527578804063,
-          "SIGMA_ADD": 0.0015810979630591358
+          "CL": 0.3794664601486624,
+          "V": 0.7717384745678719,
+          "KAPPA_CL_G": 0.09243109907522361,
+          "KAPPA_CL_H": 0.05245292255258494,
+          "omega_variance[ETA_V]": 0.004763378563994936,
+          "pi_variance[KAPPA_CL]": 0.02308652659587959,
+          "SIGMA_ADD": 0.0015810979593757297
         }
       }
     },
@@ -136,7 +139,6 @@
       "median_cl": 12.879229293302322,
       "median_cl_relative_error": 0.013073852940531872,
       "boundary_diagnostics": [
-        "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 30 of 30 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)",
         "the trust region found no step the objective could resolve, with the current point evaluated again from fresh conditional-mode searches (generic_ode solver tolerance, or the conditional-mode tolerance that biases the objective along a step by more than the decrease the gradient predicts): it stopped under the same plateau gradient bound an accepted step is held to, so the fit is reported as converged although the gradient norm is above gradient_tolerance"
       ]
     }

@@ -394,13 +394,15 @@ def kappa_blocks(layer):
         ["---", "---:", "---:", "---:"],
         sd_rows,
     )
-    for arm in (shash, tukey):
+    for arm in (identity, shash, tukey):
         require(
-            arm["uncertainty"]["status"] == "warning" and not arm["uncertainty"]["qualified"],
-            "a declared arm's uncertainty is no longer the unqualified warning the page describes",
+            arm["uncertainty"]["status"] == "ok" and arm["uncertainty"]["qualified"],
+            "an arm's uncertainty is no longer the qualified `ok` the page describes (issue #390)",
         )
-        require(arm["uncertainty"]["fixed_block"] == "conditional_gauss_newton", "the declared arms use another fixed block")
-    require(identity["uncertainty"]["qualified"], "the identity arm's uncertainty is no longer qualified")
+        require(
+            arm["uncertainty"]["fixed_block"] == "linearized_marginal_at_conditional_modes",
+            "an arm uses another fixed block than the page describes (issue #330)",
+        )
     pi_prose = (
         f"`Pi` SDs are conditional on a raw-latent `Pi` that itself changes with the transform "
         f"(`{num(identity['pi'], 2)}`\nidentity, `{num(shash['pi'], 2)}` shash, `{num(tukey['pi'], 2)}` tukey)"
