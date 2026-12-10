@@ -59,11 +59,13 @@ pub(crate) trait TrustRegionProblem {
     /// for the opt-in stop on a nearly singular one.
     fn block_curvatures(&self) -> Vec<BlockCurvature>;
     /// Evaluates the current point again with every conditional-mode search started afresh, not
-    /// from the warm start the point was reached with, adopts that evaluation and refreshes the
-    /// gradient, Hessian and metric there (issue #34). `Ok(false)` for a problem that cannot. An
-    /// error leaves the problem at the point and evaluation it had.
-    fn reevaluate_cold(&mut self) -> Result<bool> {
-        Ok(false)
+    /// from the warm start the point was reached with, and refreshes the gradient, Hessian and
+    /// metric there (issue #34). It adopts each subject's lower mode of the two (issue #392), or
+    /// the fresh evaluation where the plan does not compare two starts, and returns the fresh
+    /// evaluation's objective. `Ok(None)` for a problem that cannot. An error leaves the problem at
+    /// the point and evaluation it had.
+    fn reevaluate_cold(&mut self) -> Result<Option<f64>> {
+        Ok(None)
     }
     /// What the objective cannot resolve at the current point apart from its conditional modes:
     /// `generic_ode` solver error (issue #254). Zero unless the problem says otherwise.
@@ -364,14 +366,22 @@ pub(crate) fn run_trust_region_for<P: TrustRegionProblem>(
             if !base_reevaluated {
                 base_reevaluated = true;
                 let warm = problem.objective();
-                if matches!(problem.reevaluate_cold(), Ok(true)) {
-                    let fresh = problem.objective();
+                if let Ok(Some(fresh)) = problem.reevaluate_cold() {
+                    let adopted = problem.objective();
                     resolution = resolution.max((warm - fresh).abs());
                     (grad_riemann, grad_norm) = riemannian_gradient(problem)?;
-                    rejection_detail = Some(format!(
-                        "the current point was evaluated again from fresh conditional-mode \
-                         searches: objective {warm} -> {fresh}"
-                    ));
+                    rejection_detail = Some(if adopted == fresh {
+                        format!(
+                            "the current point was evaluated again from fresh conditional-mode \
+                             searches: objective {warm} -> {fresh}"
+                        )
+                    } else {
+                        format!(
+                            "the current point was evaluated again from fresh conditional-mode \
+                             searches (objective {fresh}) and each subject kept the lower of its \
+                             two modes: objective {warm} -> {adopted}"
+                        )
+                    });
                 }
             } else if pred_reduction < resolution {
                 at_resolution = true;

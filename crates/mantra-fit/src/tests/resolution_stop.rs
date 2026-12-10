@@ -78,12 +78,13 @@ impl TrustRegionProblem for Offset {
     fn block_curvatures(&self) -> Vec<mantra_engine::prior_whitened_curvature::BlockCurvature> {
         Vec::new()
     }
-    fn reevaluate_cold(&mut self) -> Result<bool> {
-        if self.can_reevaluate {
-            self.reevaluations += 1;
-            self.base_objective = 0.5 * self.point[0] * self.point[0] - self.fresh_bias;
+    fn reevaluate_cold(&mut self) -> Result<Option<f64>> {
+        if !self.can_reevaluate {
+            return Ok(None);
         }
-        Ok(self.can_reevaluate)
+        self.reevaluations += 1;
+        self.base_objective = 0.5 * self.point[0] * self.point[0] - self.fresh_bias;
+        Ok(Some(self.base_objective))
     }
 }
 

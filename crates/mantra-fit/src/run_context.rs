@@ -423,43 +423,51 @@ impl<'a> FitRunContext<'a> {
     /// first evaluation of a fit is, rather than from the modes the point was reached with (issue
     /// #34). Two such evaluations agree to the conditional-mode tolerance, which is what the
     /// trust region's stop at the objective's resolution measures with it.
-    pub(crate) fn cold_trial(&self) -> Result<Trial> {
+    ///
+    /// Returns the trial to adopt and the objective of the evaluation with every search started
+    /// afresh. Where the plan compares two starts (issue #392), the trial keeps each subject at
+    /// the fresh mode unless its current one is resolvably lower; otherwise it is the fresh
+    /// evaluation itself.
+    pub(crate) fn cold_trial(&self) -> Result<(Trial, f64)> {
         mantra_engine::eval_counts::bump_trial();
-        let evaluation = if crate::adaptive_closure::NonLaplace::of(
-            self.config.marginal_approximation,
-        )
-        .is_some()
-        {
-            mantra_engine::evaluate_population_with_approximation_and_mixture_cache(
+        let cold = crate::two_start::evaluate(
+            &self.model,
+            &self.active_population,
+            self.policy,
+            self.config,
+            None,
+            None,
+        )?;
+        let fresh_objective =
+            with_prior(cold.objective_value()?, &self.prior, self.population_prior);
+        let evaluation = if crate::two_start::compares_two_starts(&self.model) {
+            crate::two_start::merge_two_starts(
                 &self.model,
                 &self.active_population,
                 self.policy,
-                self.config.marginal_approximation,
-                None,
-                None,
-                None,
+                self.config,
+                self.evaluation.clone(),
+                cold,
+                crate::conditional_hessian_audit::ModeStart::PriorMean,
             )?
+            .evaluation
         } else {
-            evaluate_population_with_predicted_seed(
-                &self.model,
-                &self.active_population,
-                self.policy,
-                None,
-                None,
-                None,
-            )?
+            cold
         };
         let objective = with_prior(
             evaluation.objective_value()?,
             &self.prior,
             self.population_prior,
         );
-        Ok(Trial {
-            model: self.model.clone(),
-            evaluation,
-            objective,
-            population_prior: self.population_prior,
-        })
+        Ok((
+            Trial {
+                model: self.model.clone(),
+                evaluation,
+                objective,
+                population_prior: self.population_prior,
+            },
+            fresh_objective,
+        ))
     }
 
     /// Makes an accepted trial the current point: its model, evaluation and objective, its modes

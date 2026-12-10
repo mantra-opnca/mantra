@@ -21,7 +21,17 @@ result, its boundary diagnostics and on stderr, and a block that could not be
 audited is named too. The threshold (`conditional_hessian_flag_below`, default
 0.3) is an analysis request on `FitConfig`; the stop on such a block
 (`StoppingPolicy::conditional_hessian_stop_below`) is opt-in.
-`validation/laplace_curvature/README.md` is the evidence. A record whose residual variance is zero (a
+`validation/laplace_curvature/README.md` is the evidence. The reported point of a single-level
+fit keeps each subject's lower mode (issue #392, `mantra-fit`'s `two_start.rs`): the closing
+evaluation searches every mode from its warm start and from the prior mean and keeps the lower
+joint objective; a subject whose two searches end apart is named in the audit's
+`start_dependent_modes` and its boundary line, whichever won; a fit whose objective the kept
+modes lower is `converged = false` with the subjects named. Searches within `1e-6 * max(1,
+|value|)` of each other are one mode and keep the warm search (byte-identical); `rtr`'s fresh
+re-evaluation (#34) takes the fresh search instead, except where the warm mode is resolvably
+lower, and measures the resolution from the fresh evaluation. A
+population mixture and the structured fitters keep their warm closing evaluation.
+A record whose residual variance is zero (a
 proportional or power error at a zero prediction: before the first dose, inside a lag) has no density
 and is refused by name on every path that scores or weights it (issue #312,
 `ResidualError::scorable_variance`: zero or non-finite, never a floor; a tiny positive variance is scored;

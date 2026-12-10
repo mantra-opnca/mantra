@@ -129,10 +129,24 @@ the decrease the model predicts near an optimum. One PPP&D stage of the sequenti
 gradient bound, a refused trial that evaluated is met by evaluating the current point again from fresh
 conditional-mode searches (`TrustRegionProblem::reevaluate_cold`; `Rtr` implements it, the latent-structure
 fitters do not yet), recorded in that iteration's `rejection_detail`. The difference between the two evaluations
-measures what the objective resolves there. A later refused trial whose predicted decrease is below it, or a
+measures what the objective resolves there. The point then takes each subject's fresh search, except where its
+warm mode is resolvably lower (issue #392, below): a fresh search can stop on a higher mode of a multimodal conditional. A later refused trial whose predicted decrease is below it, or a
 radius that collapses with every trial since the last step evaluated, ends the fit as
 `converged = true` with `stopped_at_noise_floor = true` and the diagnostic that says so. Outside the bound a
 collapse stays `converged = false` (issue #178). Evidence: `validation/model_composition/README.md` section 5.
+
+**A reported point keeps each subject's lower mode (issue #392).** A fit's mode searches are warm-started from the
+point before, so where a subject's conditional has more than one mode (a hidden-Markov likelihood's, issue #203) they
+stay on the one the path reached, and a fresh evaluation of the reported estimates can find another. Every
+single-level fit's closing evaluation (`finalize_result`, `mantra-fit`'s `two_start.rs`) therefore searches each
+subject's mode from its warm start and from the prior mean, keeps the one with the lower joint objective
+`-ln p(y | eta) - ln p(eta)`, and names every subject whose two searches end more than `1e-6 * max(1, |value|)` apart in
+the conditional-Hessian audit's `start_dependent_modes` and its boundary line, whichever start won, so its uncertainty
+is not qualified. Where the kept modes lower the population objective, the optimizer stopped on another surface and
+the fit is `converged = false` with a line naming the subjects. A converged search is never replaced by one that did
+not converge; a population mixture keeps its classes' own warm starts (issue #175) and is not compared, nor are the
+structured fitters' closing evaluations yet. The choice is a function of each subject's two searches, so it is
+thread-invariant, and a fit whose starts agree is byte-identical.
 
 **A fit that follows a Laplace block toward a singular Hessian says so (issue #271).** A Laplace block (a subject's
 random effects; a subject's `[eta; kappa; period]`; a group's or a group-chain unit's joint latent vector) contributes

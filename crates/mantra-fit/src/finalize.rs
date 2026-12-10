@@ -5,8 +5,8 @@ use crate::block_evaluations::{REGULARIZED_NOT_EXACT, REQUIRED_DAMPING, UNCONVER
 use crate::*;
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
-    compute_population_diagnostics, evaluate_population_with_predicted_seed, solve_cholesky,
-    DiagnosticsConfig, MixtureModeCache, PopulationEvaluation, SubjectModeCache,
+    compute_population_diagnostics, solve_cholesky, DiagnosticsConfig, MixtureModeCache,
+    PopulationEvaluation, SubjectModeCache,
 };
 use mantra_information::population_observed_hessian_decomposition;
 use mantra_manifolds::symmetric_eigenvalues;
@@ -641,27 +641,17 @@ fn evaluate_closing_population(
     config: &FitConfig,
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
-) -> Result<mantra_engine::PopulationEvaluation> {
-    if crate::adaptive_closure::NonLaplace::of(config.marginal_approximation).is_some() {
-        mantra_engine::evaluate_population_with_approximation_and_mixture_cache(
-            model,
-            population,
-            policy,
-            config.marginal_approximation,
-            cache,
-            None,
-            mixture_cache,
-        )
-    } else {
-        evaluate_population_with_predicted_seed(
-            model,
-            population,
-            policy,
-            cache,
-            None,
-            mixture_cache,
-        )
-    }
+) -> Result<(crate::two_start::TwoStartEvaluation, Option<String>)> {
+    let warm = crate::two_start::evaluate(model, population, policy, config, cache, mixture_cache)?;
+    let warm_objective = warm.objective_value().ok();
+    // Issue #392: every subject's mode is searched from the prior mean too, and the lower kept.
+    let two_start =
+        crate::two_start::two_start_evaluation(model, population, policy, config, warm)?;
+    let not_converged = match warm_objective {
+        Some(objective) => crate::two_start::not_converged_reason(objective, &two_start)?,
+        None => None,
+    };
+    Ok((two_start, not_converged))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -688,19 +678,26 @@ pub(crate) fn finalize_result(
     // sometimes numerically bad seed for every other class. Without `mixture_cache` here, a
     // well-separated fitted mixture's non-MAP classes cold-started from that mismatched seed could
     // fail to reach a positive-definite mode outright at this last, otherwise-unguarded evaluation.
+    let start_dependent_modes;
+    let two_start_not_converged;
     let (active_population, population_evaluation) = if !policy.capture_subject_failures
         || policy.retry_captured_subjects
         || permanently_excluded.is_empty()
     {
-        let eval =
+        let (two_start, reason) =
             evaluate_closing_population(&model, population, policy, config, cache, mixture_cache)?;
         // The caller's own population: nothing to copy, and the streams the run prepared for
         // its subjects serve the closing passes too (issue #17).
-        (std::borrow::Cow::Borrowed(population), eval)
+        start_dependent_modes = two_start.start_dependent_modes;
+        two_start_not_converged = reason;
+        (std::borrow::Cow::Borrowed(population), two_start.evaluation)
     } else {
         let active = population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject));
-        let mut eval =
+        let (two_start, reason) =
             evaluate_closing_population(&model, &active, policy, config, cache, mixture_cache)?;
+        start_dependent_modes = two_start.start_dependent_modes;
+        two_start_not_converged = reason;
+        let mut eval = two_start.evaluation;
         eval.total_subjects = population.subjects.len();
         for failure in permanently_excluded.values() {
             eval.failures.push(failure.clone());
@@ -949,11 +946,20 @@ pub(crate) fn finalize_result(
                     &active_population,
                     &population_evaluation.failures,
                 )?,
-            ),
+            )
+            .with_start_dependent_modes(start_dependent_modes),
             config.conditional_hessian_flag_below()?,
         ),
         &mut boundary_diagnostics,
     );
+    // Issue #392: a fit whose reported point moved to lower modes stopped on another objective.
+    let converged = match two_start_not_converged {
+        Some(reason) => {
+            boundary_diagnostics.push(reason);
+            false
+        }
+        None => converged,
+    };
     let diag_config = DiagnosticsConfig::default();
     // The fitted model's own semantic hash (issue #255: it was the model id), so a reader of the
     // fit's diagnostics can check the model it holds is the fitted one.

@@ -1367,8 +1367,8 @@ impl TrustRegionProblem for RtrProblem<'_> {
     fn block_curvatures(&self) -> Vec<mantra_engine::prior_whitened_curvature::BlockCurvature> {
         self.run.block_curvatures()
     }
-    fn reevaluate_cold(&mut self) -> Result<bool> {
-        let trial = self.run.cold_trial()?;
+    fn reevaluate_cold(&mut self) -> Result<Option<f64>> {
+        let (trial, fresh_objective) = self.run.cold_trial()?;
         self.run
             .decompositions
             .next_is(crate::objective_trace::AcceptanceCause::ColdReevaluation);
@@ -1385,7 +1385,7 @@ impl TrustRegionProblem for RtrProblem<'_> {
                 self.metric = metric;
                 self.metric_factor = metric_factor;
                 self.add_boundary_curvature()?;
-                Ok(true)
+                Ok(Some(fresh_objective))
             }
             Err(error) => {
                 self.run.restore(previous);

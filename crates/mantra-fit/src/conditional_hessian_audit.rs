@@ -98,6 +98,35 @@ pub struct FlaggedBlock {
     pub reported_hessian_log_determinant: Option<f64>,
 }
 
+/// Which of a block's two conditional-mode searches the reported point keeps (issue #392).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ModeStart {
+    /// The search from the mode the fit reached the point with.
+    WarmStart,
+    /// The search from the prior mean.
+    PriorMean,
+}
+
+/// A block whose conditional-mode searches from its warm start and from the prior mean end at
+/// joint objectives the evaluation resolves apart (issue #392): its conditional distribution has
+/// more than one local mode, and its Laplace term depends on which one a search reaches. The
+/// reported point keeps the lower.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StartDependentMode {
+    pub block: String,
+    pub kept: ModeStart,
+    /// `-ln p(y | eta) - ln p(eta)` at the mode the warm search reached.
+    pub warm_start_joint_objective: f64,
+    /// The same at the mode the search from the prior mean reached.
+    pub prior_mean_start_joint_objective: f64,
+    /// The block's term of the objective at the warm mode.
+    pub warm_start_term: f64,
+    /// The block's term of the objective at the prior-mean mode.
+    pub prior_mean_start_term: f64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct UnauditedBlock {
@@ -133,6 +162,10 @@ pub struct ConditionalHessianAudit {
     /// Most nearly singular first.
     pub flagged: Vec<FlaggedBlock>,
     pub not_audited: Vec<UnauditedBlock>,
+    /// Blocks whose two conditional-mode searches disagree at the reported point (issue #392);
+    /// absent where every block's agree, or where the fitter does not compare two starts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub start_dependent_modes: Vec<StartDependentMode>,
     pub message: String,
 }
 
@@ -156,9 +189,17 @@ pub(crate) struct AuditContext {
     pub block_kind: BlockKind,
     pub blocks_without_evaluation: usize,
     pub remedy: Remedy,
+    /// What the two-start evaluation of the reported point found (issue #392).
+    pub start_dependent_modes: Vec<StartDependentMode>,
 }
 
 impl AuditContext {
+    /// The blocks whose two conditional-mode searches disagree at the reported point.
+    pub(crate) fn with_start_dependent_modes(mut self, modes: Vec<StartDependentMode>) -> Self {
+        self.start_dependent_modes = modes;
+        self
+    }
+
     /// The context of a single-level fit: its declared objective, and the remedy that objective
     /// and this model admit.
     pub(crate) fn single_level(
@@ -206,6 +247,7 @@ impl AuditContext {
             block_kind,
             blocks_without_evaluation,
             remedy,
+            start_dependent_modes: Vec::new(),
         }
     }
 
@@ -220,6 +262,7 @@ impl AuditContext {
             remedy: Remedy::NoQuadratureObjective {
                 fitter: "the segmented occasion fit",
             },
+            start_dependent_modes: Vec::new(),
         }
     }
 
@@ -235,6 +278,7 @@ impl AuditContext {
             block_kind,
             blocks_without_evaluation,
             remedy: Remedy::NoQuadratureObjective { fitter },
+            start_dependent_modes: Vec::new(),
         }
     }
 }
@@ -312,7 +356,7 @@ pub(crate) fn audit_blocks(
             reported_hessian_log_determinant: block.reported_log_determinant,
         });
     }
-    if flagged.is_empty() && not_audited.is_empty() {
+    if flagged.is_empty() && not_audited.is_empty() && context.start_dependent_modes.is_empty() {
         return None;
     }
     flagged.sort_by(|left, right| {
@@ -334,6 +378,7 @@ pub(crate) fn audit_blocks(
         blocks_without_evaluation: context.blocks_without_evaluation,
         flagged,
         not_audited,
+        start_dependent_modes: context.start_dependent_modes.clone(),
         message,
     })
 }
@@ -433,6 +478,33 @@ fn message(
                 format!("{fitter} has no adaptive-quadrature objective to compare against")
             }
         });
+    }
+    let modes = &context.start_dependent_modes;
+    if !modes.is_empty() {
+        sentences.push(format!(
+            "{} of {total_blocks} {} {} more than one conditional mode: the searches from the \
+             warm start and from the prior mean end at different joint objectives, and the \
+             reported point keeps the lower ({}), so {} Laplace term depends on which mode a \
+             search reaches (issue #392)",
+            modes.len(),
+            kind.noun(total_blocks),
+            if modes.len() == 1 { "has" } else { "have" },
+            named(modes, |mode| format!(
+                "{}: {} from the warm start, {} from the prior mean, kept the {}",
+                mode.block,
+                significant(mode.warm_start_joint_objective),
+                significant(mode.prior_mean_start_joint_objective),
+                match mode.kept {
+                    ModeStart::WarmStart => "warm start's",
+                    ModeStart::PriorMean => "prior mean's",
+                }
+            )),
+            if modes.len() == 1 {
+                "its"
+            } else {
+                "each one's"
+            },
+        ));
     }
     if !not_audited.is_empty() {
         sentences.push(format!(
@@ -572,6 +644,7 @@ mod tests {
             block_kind: BlockKind::Subject,
             blocks_without_evaluation: 0,
             remedy,
+            start_dependent_modes: Vec::new(),
         }
     }
 
