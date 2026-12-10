@@ -281,7 +281,9 @@ Neither route is promoted (recorded run of 2026-12-09, `validation/covariates_ba
   and not the implementation: `postre export` writes the between-subject variances flat, and the
   study's generator puts every effect of size 1 on clearance. With a proper prior on each variance
   and sizes balanced over parameters, Stan and MANTRA both put those effects at 0.6 to 0.9 and
-  select three of five. The recorded grid was not rerun that way.
+  select three of five. The recorded grid was not rerun that way (#398, closed unrun): a rerun
+  would give the grid's selection and size rates under the paper's setup, which section 8 of the
+  page implies but does not measure.
 
 To run the analysis the paper describes: export the full structure (`postre export`, section 5),
 replace each `flat` factor on a variance in the exported prior by a proper one (an

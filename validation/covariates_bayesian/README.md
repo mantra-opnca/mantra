@@ -109,6 +109,12 @@ rich and sparse scenarios, prediction-interval coverage of held-out observations
 from an export record, and retained reference draws as a separate NDJSON artifact (they are
 inline). SCM+ on exact refits ran on one dataset.
 
+The grid rerun was closed without running (#398). Section 8 shows what it would most likely find:
+on six datasets under that setup, Stan and MANTRA put the size-1 effects at 0.6 to 0.9 and select
+three of five. The rerun would turn that into selection and size rates over the whole grid,
+comparable with the paper's tables, and still has value for anyone who needs those rates
+(about 15.5 hours).
+
 ## 1. Design, arms and priors
 
 Two grids, one protocol:
