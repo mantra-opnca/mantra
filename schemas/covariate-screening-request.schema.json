@@ -263,7 +263,7 @@
         },
         {
           "const": "auto",
-          "description": "`EtaZeroExpected`, except at an iterate where that block is numerically rank-deficient\n([`fixed_effect_metric_is_degenerate`]), where the whole block is replaced by\n`ConditionalGaussNewton` — never a per-coordinate mix of the two sources. Identical to the\nhistorical eta=0 metric bit for bit wherever the eta=0 block has full numerical rank;\nevery switch is counted and reported in `FitResult::boundary_diagnostics`. The default\nsince issue #190's decision gate.",
+          "description": "`EtaZeroExpected`, except at an iterate where that block is numerically rank-deficient\n([`fixed_effect_metric_is_degenerate`]), where the whole block is replaced by\n`ConditionalGaussNewton` — never a per-coordinate mix of the two sources. Identical to the\nhistorical eta=0 metric bit for bit wherever the eta=0 block has full numerical rank;\nevery switch is counted and reported in `FitResult::fit_metric_provenance`. The default\nsince issue #190's decision gate.",
           "type": "string"
         }
       ]

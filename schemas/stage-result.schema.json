@@ -1266,6 +1266,13 @@
           "description": "The objective the fit minimised, under its own name.",
           "type": "string"
         },
+        "start_dependent_modes": {
+          "description": "Blocks whose two conditional-mode searches disagree at the reported point (issue #392);\nabsent where every block's agree, or where the fitter does not compare two starts.",
+          "items": {
+            "$ref": "#/$defs/StartDependentMode"
+          },
+          "type": "array"
+        },
         "statistic": {
           "description": "What was measured, in full.",
           "type": "string"
@@ -10979,6 +10986,21 @@
         }
       ]
     },
+    "ModeStart": {
+      "description": "Which of a block's two conditional-mode searches the reported point keeps (issue #392).",
+      "oneOf": [
+        {
+          "const": "warm_start",
+          "description": "The search from the mode the fit reached the point with.",
+          "type": "string"
+        },
+        {
+          "const": "prior_mean",
+          "description": "The search from the prior mean.",
+          "type": "string"
+        }
+      ]
+    },
     "ModelEventAction": {
       "description": "What an emitted event does.",
       "oneOf": [
@@ -18690,6 +18712,47 @@
         "objective",
         "total_subjects",
         "failed_subjects"
+      ],
+      "type": "object"
+    },
+    "StartDependentMode": {
+      "additionalProperties": false,
+      "description": "A block whose conditional-mode searches from its warm start and from the prior mean end at\njoint objectives the evaluation resolves apart (issue #392): its conditional distribution has\nmore than one local mode, and its Laplace term depends on which one a search reaches. The\nreported point keeps the lower.",
+      "properties": {
+        "block": {
+          "type": "string"
+        },
+        "kept": {
+          "$ref": "#/$defs/ModeStart"
+        },
+        "prior_mean_start_joint_objective": {
+          "description": "The same at the mode the search from the prior mean reached.",
+          "format": "double",
+          "type": "number"
+        },
+        "prior_mean_start_term": {
+          "description": "The block's term of the objective at the prior-mean mode.",
+          "format": "double",
+          "type": "number"
+        },
+        "warm_start_joint_objective": {
+          "description": "`-ln p(y | eta) - ln p(eta)` at the mode the warm search reached.",
+          "format": "double",
+          "type": "number"
+        },
+        "warm_start_term": {
+          "description": "The block's term of the objective at the warm mode.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "block",
+        "kept",
+        "warm_start_joint_objective",
+        "prior_mean_start_joint_objective",
+        "warm_start_term",
+        "prior_mean_start_term"
       ],
       "type": "object"
     },
